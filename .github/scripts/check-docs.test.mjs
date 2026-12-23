@@ -8,6 +8,7 @@ const baseConfig = {
   extensions: ['.ts', '.json', '.md', '.sh'],
   budgets: [{pattern: 'README.md', words: 20}],
   defaultBudget: 50,
+  glossaryEntryWords: 10,
 };
 
 const synthetic = {
@@ -90,6 +91,28 @@ test('reports a doc over its word budget, counted like wc -w', () => {
       'apps/demo/docs/guide.md:1: 51 words is over its 50-word budget: shorten it, or raise that number to a multiple of 250 with 100 words to spare',
     ],
   );
+});
+
+test('reports a glossary entry over its word limit, without counting its words to avoid', () => {
+  const config = {
+    ...baseConfig,
+    docs: [...baseConfig.docs, 'GLOSSARY.md'],
+    defaultBudget: 100,
+    glossaryEntryWords: 6,
+  };
+  const glossary = [
+    '# Demo',
+    'An introduction that is longer than any entry may be.',
+    '## Language',
+    '**At limit**:\nOne two three.\nFour five six.\n_Avoid_: seven, eight, nine',
+    '**Over limit**:\nOne two three four.\n\nFive six seven.\n_Avoid_: eight',
+    '## More\n\nA section introduction that is longer than any entry.',
+    '**Last one**:\nOne two three four five six seven eight.',
+  ].join('\n\n');
+  assert.deepEqual(run({'GLOSSARY.md': `${glossary}\n`}, config), [
+    'GLOSSARY.md:12: "Over limit" has 7 words, over the limit of 6 for an entry: keep what the term is and move its rules to the doc for their area',
+    'GLOSSARY.md:22: "Last one" has 8 words, over the limit of 6 for an entry: keep what the term is and move its rules to the doc for their area',
+  ]);
 });
 
 test('lets a doc exceed its budget only up to an override with a reason', () => {

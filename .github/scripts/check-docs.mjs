@@ -59,6 +59,9 @@ function validateConfig(config) {
       errors.push(`override for ${file} needs a one-line \`reason\``);
     }
   }
+  if (!Number.isInteger(config.glossaryEntryWords)) {
+    errors.push('`glossaryEntryWords` must be an integer');
+  }
   for (const [index, entry] of (config.allowMissing ?? []).entries()) {
     if (!Array.isArray(entry?.paths) || entry.paths.length === 0) {
       errors.push(`allowMissing[${index}] needs a list of \`paths\` globs`);
@@ -83,6 +86,23 @@ function overLimit(doc, words, limit) {
 function baseBudget(file, config) {
   const rule = (config.budgets ?? []).find((budget) => globToRegExp(budget.pattern).test(file));
   return rule ? rule.words : config.defaultBudget;
+}
+
+function glossaryEntries(text) {
+  const entries = [];
+  let entry = null;
+  for (const [index, line] of text.split('\n').entries()) {
+    const term = /^\*\*([^*]+)\*\*:(.*)$/.exec(line);
+    if (term) {
+      entry = {term: term[1], line: index + 1, words: countWords(term[2])};
+      entries.push(entry);
+    } else if (/^#+ /.test(line)) {
+      entry = null;
+    } else if (entry && !line.startsWith('_Avoid_:')) {
+      entry.words += countWords(line);
+    }
+  }
+  return entries;
 }
 
 function isSkippedToken(token) {
@@ -222,6 +242,16 @@ export function checkDocs({tracked, read, config}) {
       }
     } else if (words > budget) {
       report(1, overLimit(doc, words, `${budget}-word budget`));
+    }
+
+    for (const entry of doc === 'GLOSSARY.md' ? glossaryEntries(text) : []) {
+      if (entry.words > config.glossaryEntryWords) {
+        report(
+          entry.line,
+          `"${entry.term}" has ${entry.words} words, over the limit of ${config.glossaryEntryWords} for an entry: ` +
+            'keep what the term is and move its rules to the doc for their area',
+        );
+      }
     }
 
     for (const segment of codeSegments(text)) {

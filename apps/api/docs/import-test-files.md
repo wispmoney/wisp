@@ -10,6 +10,8 @@ Each file, hand-made or rewritten from a public export, has its own folder under
 
 Every verified bank in `BANK_LIST` needs a rewritten file read by one of its readers (`src/app/modules/file-import/parsers/tables/bank-list.spec.ts`, which names the exceptions).
 
+What makes a bank verified is a real export that one of Wisp's own readers reads correctly, row for row. A real export is an owner's own, a public anonymised one of any year, or an example the bank publishes, when its help shows that private customers can download that format. A hand-made sample or a layout from the column mapper never does.
+
 ## Checking a hand-made file
 
 A file modelled on a real or public export must share none of its values. Keep that export outside the repo and run `npm run import-file:check-copied -- <original> <new file>` in `apps/api`. It names each value both files hold by its first place and its size, never the value, in two lists:

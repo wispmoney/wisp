@@ -137,4 +137,4 @@ Once names or accounts are linked, the price and due date come from the payments
 
 ## What is found but not listed
 
-Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
+Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. Hiding a series takes it out of Recurring's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
