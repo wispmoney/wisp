@@ -2,6 +2,7 @@ import {Combobox} from '@base-ui/react/combobox';
 import {Check} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
+import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
 import {CHOICE, ChoiceLabel, Tick} from './choice';
@@ -63,7 +64,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='sticky top-0 z-10 bg-paper pb-1.5 [--spacing-focus-offset:var(--spacing-focus-inset)]'>
+        <div className='sticky top-0 z-10 bg-paper pb-1.5'>
           <SearchField label={label} input={<Combobox.Input />} />
         </div>
         {instead || (
@@ -83,7 +84,7 @@ export function SearchList(props: SearchListProps) {
                 value={item}
                 render={<button type='button' />}
                 nativeButton
-                className={CHOICE}
+                className={cn(CHOICE, 'scroll-mt-search-room')}
               >
                 <ChoiceLabel mark={item.mark} checked={checked}>
                   {item.label}

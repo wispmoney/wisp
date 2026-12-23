@@ -153,23 +153,21 @@ export function AmountPane({
   const currency = useReportingCurrency().data?.currency ?? 'your main currency';
   return (
     <div className='flex flex-col gap-3'>
-      <div className='[--spacing-focus-offset:var(--spacing-focus-inset)]'>
-        <Tabs
-          label='Amount'
-          value={text.exact ? 'exact' : 'range'}
-          onValueChange={(value) =>
-            onTextChange({
-              ...text,
-              exact: value === 'exact',
-              max: value === 'exact' ? text.min : '',
-            })
-          }
-          items={[
-            {value: 'range', label: 'Range'},
-            {value: 'exact', label: 'Exact'},
-          ]}
-        />
-      </div>
+      <Tabs
+        label='Amount'
+        value={text.exact ? 'exact' : 'range'}
+        onValueChange={(value) =>
+          onTextChange({
+            ...text,
+            exact: value === 'exact',
+            max: value === 'exact' ? text.min : '',
+          })
+        }
+        items={[
+          {value: 'range', label: 'Range'},
+          {value: 'exact', label: 'Exact'},
+        ]}
+      />
       <div className='grid grid-cols-2 gap-2.25'>
         <TextField
           label={text.exact ? 'Amount' : 'At least'}

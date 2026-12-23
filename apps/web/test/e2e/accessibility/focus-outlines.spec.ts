@@ -10,7 +10,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {cutOutlines} from '../../utils/focus';
+import {hiddenOutlines} from '../../utils/focus';
 import {atLargeText, expectLoaded, expectTheme, storeTheme} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -90,33 +90,39 @@ for (const width of [1440, 390]) {
   }
 }
 
-for (const width of [320, 390, 1440])
-  test(`at ${width}px, also at 150% text, every control on Home, in the filters and in a transaction’s note shows its whole outline`, async ({
+for (const width of [320, 390, 834, 1440])
+  test(`at ${width}px, also at 150% text, every control on Home and Transactions shows its whole outline, at rest and after scrolling`, async ({
     page,
     bankData,
   }) => {
     test.slow();
-    await page.setViewportSize({width, height: 844});
+    await page.setViewportSize({width, height: 700});
     await page.clock.setFixedTime(OCTOBER_NOW);
     for (const bank of lateSavingsHome()) await bankData(bank);
     const walk = async (stops: number) => {
-      const {seen, faults} = await cutOutlines(page, stops);
+      const {seen, faults} = await hiddenOutlines(page, stops);
       expect(faults).toEqual([]);
       return seen;
+    };
+    const {rows} = transactionList(page);
+    const listed = async (path = '/transactions') => {
+      await page.goto(path);
+      await expect(rows.first()).toBeVisible();
     };
     const open = {
       home: async () => {
         await page.goto('/');
         await expect(home(page).figure).toBeVisible();
       },
+      list: () => listed(),
+      search: () => listed('/transactions?search=Example'),
       filters: async () => {
-        await page.goto('/transactions');
-        await expect(transactionList(page).rows.first()).toBeVisible();
+        await listed();
         await filterPanel(page).trigger.click();
         await filterPanel(page).open('Amount');
       },
       note: async () => {
-        await page.goto('/transactions');
+        await listed();
         await transactionRow(page, 'Example Bookshop').open.click();
         await transactionDetails(page).note.click();
         await expect(transactionDetails(page).noteText).toBeVisible();
@@ -124,16 +130,18 @@ for (const width of [320, 390, 1440])
     };
     for (const [show, least] of [
       [open.home, 12],
+      [open.list, 12],
+      [open.search, 8],
       [open.filters, 4],
       [open.note, 3],
     ] as const) {
       await show();
       await expectLoaded(page);
-      expect(await walk(60)).toBeGreaterThanOrEqual(least);
+      expect(await walk(40)).toBeGreaterThanOrEqual(least);
       await show();
       await expectLoaded(page);
       await atLargeText(page, async () => {
-        await walk(60);
+        await walk(40);
       });
     }
   });

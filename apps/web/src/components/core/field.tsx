@@ -9,7 +9,7 @@ import {
 } from 'react';
 
 const FIELD_BOX =
-  'field-ring flex min-h-field w-full items-center has-disabled:opacity-50 gap-2.5 rounded-field bg-surface px-3 font-text text-ink-quiet [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke';
+  'focus-inside field-ring flex min-h-field w-full items-center has-disabled:opacity-50 gap-2.5 rounded-field bg-surface px-3 font-text text-ink-quiet [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke';
 const FIELD_INPUT =
   'h-field min-w-0 flex-1 bg-transparent text-field text-ink outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-auto';
 

@@ -375,7 +375,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           aria-label={`Dates: ${scope}`}
           disabled={picking}
           onClick={(event) => openLayer(event.currentTarget, 'date')}
-          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
+          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft focus-inside enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
         >
           {scope}
           <ChevronDown aria-hidden className='size-4 icon-stroke' />
@@ -482,65 +482,67 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <>
         {header}
         {searchLine}
-        <div
-          inert={picking || undefined}
-          className={cn(
-            '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet',
-            picking && 'opacity-80',
+        <GroupTop of={groupTop}>
+          <div
+            inert={picking || undefined}
+            className={cn(
+              '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
+              picking && 'opacity-80',
+            )}
+          >
+            {metaStart()}
+            {isFiltered &&
+              totals &&
+              !totalsPlaceholder &&
+              filters.baseAmount !== 'MISSING' &&
+              !wide && <MissingAmounts totals={totals} />}
+            {categorize}
+            {rows.length > 0 && (
+              <Button
+                variant='text'
+                className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
+                ref={startButton}
+                disabled={!isListCurrent}
+                onClick={(event) => pickNone(event.currentTarget)}
+              >
+                Select
+              </Button>
+            )}
+          </div>
+          {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
+            <Card
+              data-testid='waiting-note'
+              className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
+              title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
+              detail={
+                <>
+                  {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
+                  <Link to='/settings/categories' className={TEXT_LINK}>
+                    AI allowance
+                  </Link>
+                </>
+              }
+              action={
+                <span className='flex items-center gap-1'>
+                  {!filters.waiting && (
+                    <Button variant='soft' onClick={showWaiting}>
+                      Show
+                    </Button>
+                  )}
+                  <IconButton
+                    label='Close'
+                    icon={<X />}
+                    onClick={() =>
+                      dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                    }
+                  />
+                </span>
+              }
+            />
           )}
-        >
-          {metaStart()}
-          {isFiltered &&
-            totals &&
-            !totalsPlaceholder &&
-            filters.baseAmount !== 'MISSING' &&
-            !wide && <MissingAmounts totals={totals} />}
-          {categorize}
-          {rows.length > 0 && (
-            <Button
-              variant='text'
-              className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
-              ref={startButton}
-              disabled={!isListCurrent}
-              onClick={(event) => pickNone(event.currentTarget)}
-            >
-              Select
-            </Button>
-          )}
-        </div>
-        {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-          <Card
-            data-testid='waiting-note'
-            className='mb-2'
-            title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
-            detail={
-              <>
-                {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                <Link to='/settings/categories' className={TEXT_LINK}>
-                  AI allowance
-                </Link>
-              </>
-            }
-            action={
-              <span className='flex items-center gap-1'>
-                {!filters.waiting && (
-                  <Button variant='soft' onClick={showWaiting}>
-                    Show
-                  </Button>
-                )}
-                <IconButton
-                  label='Close'
-                  icon={<X />}
-                  onClick={() =>
-                    dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                  }
-                />
-              </span>
-            }
-          />
-        )}
-        {bulkEditing}
-        <GroupTop of={groupTop}>{list()}</GroupTop>
+          {bulkEditing}
+          {list()}
+        </GroupTop>
       </>
     );
   };

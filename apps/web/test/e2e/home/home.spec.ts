@@ -1,9 +1,10 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {
   HOME_NOW,
   OCTOBER_NOW,
+  cashFlowBankData,
   homeBankData,
   inLargeForints,
   lateSavingsHome,
@@ -97,6 +98,30 @@ test.describe('Home', () => {
   });
 });
 
+const sizesPerRow = async (table: Locator) => {
+  const sizes = await table
+    .getByRole('row')
+    .filter({has: table.page().getByRole('link')})
+    .evaluateAll((rows) =>
+      rows.map(
+        (row) =>
+          new Set([...row.querySelectorAll('.figure')].map((el) => getComputedStyle(el).fontSize))
+            .size,
+      ),
+    );
+  return [...new Set(sizes)];
+};
+
+const MONTHS: Record<string, Record<string, number>> = {
+  EUR: {
+    '2026-07': 1234567.89,
+    '2026-08': 980.25,
+    '2026-09': 12345.67,
+    '2026-10': 9900.4,
+  },
+  HUF: {'2026-07': 12345678, '2026-08': 9900, '2026-09': 980000, '2026-10': 99000},
+};
+
 test.describe('Home on a phone', () => {
   test.use({
     timezoneId: 'Europe/Amsterdam',
@@ -148,7 +173,7 @@ test.describe('Home on a phone', () => {
       for (const bank of lateSavingsHome()) await bankData(inLargeForints(bank));
       await page.goto('/');
       const {figure, phoneBalance, dailyFigures, dailyTable} = home(page);
-      await expect(figure).toHaveText(/^HUF\s\d{2},\d{3},\d{3}$/);
+      await expect(figure).toHaveText(/^HUF\s\d{2},\d{3},\d{3}(\.\d{2})?$/);
       await expect(phoneBalance).toContainText(/HUF\s\d{3},\d{3},\d{3}/);
       await expectLoaded(page);
       const whole = async () => {
@@ -160,11 +185,48 @@ test.describe('Home on a phone', () => {
         await dailyFigures.click();
         await expect(dailyTable).toBeVisible();
         await whole();
+        expect(await sizesPerRow(dailyTable)).toEqual([1]);
         await page.keyboard.press('Escape');
         await expect(dailyTable).toBeHidden();
       };
       await check();
       await atLargeText(page, check);
+    });
+
+  for (const [currency, spent] of Object.entries(MONTHS))
+    test(`in ${currency}, the chart keeps its place in every month, whatever its amounts and with or without a usual, also at 150% text`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      const data = cashFlowBankData({
+        firstMonth: '2026-06',
+        spending: (month) => ({HOUSING_AND_UTILITIES: spent[month] ?? 500}),
+      });
+      for (const account of data.accounts) {
+        account.currency = currency;
+        for (const row of account.transactions!) row.currency = currency;
+      }
+      await bankData(data);
+      const {spending, figure, chart} = home(page);
+      const place = async () =>
+        Math.round((await boxOf(chart)).y - (await boxOf(spending.getByRole('heading').first())).y);
+      const places = {usual: new Set<number>(), large: new Set<number>()};
+      for (const width of [320, 390]) {
+        await page.setViewportSize({width, height: 844});
+        for (const seen of Object.values(places)) seen.clear();
+        for (const month of Object.keys(spent)) {
+          await page.goto(`/?period=${month}-01`);
+          await expect(figure).toBeVisible();
+          await expectLoaded(page);
+          places.usual.add(await place());
+          await atLargeText(page, async () => {
+            places.large.add(await place());
+          });
+        }
+        expect([...places.usual], `${width}px`).toHaveLength(1);
+        expect([...places.large], `${width}px at 150% text`).toHaveLength(1);
+      }
     });
 
   test('fits the screen, and the balance leaves out a hidden account and keeps its date whole at 150% text', async ({

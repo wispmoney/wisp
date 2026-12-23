@@ -2,6 +2,8 @@ import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {COLUMNS, LEAD_COLUMNS} from './row-columns';
+
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
   title: ReactNode;
   value?: ReactNode;
@@ -10,26 +12,6 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
   lead?: ReactNode;
   cells?: [ReactNode, ReactNode];
 } & ({leading: ReactNode; detail?: ReactNode} | {leading?: undefined; detail?: undefined});
-
-const GRID = {
-  plain: 'grid-cols-[minmax(0,1fr)_max-content]',
-  lead: 'grid-cols-[max-content_minmax(0,1fr)_max-content]',
-  cells: cn(
-    'grid-cols-[minmax(0,1fr)_max-content]',
-    'wide:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
-    'roomy:grid-cols-[minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
-  ),
-  leadCells: cn(
-    'grid-cols-[max-content_minmax(0,1fr)_max-content]',
-    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
-    'roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
-  ),
-};
-
-const LAYOUTS = [
-  ['plain', 'cells'],
-  ['lead', 'leadCells'],
-] as const;
 
 const NARROW = {
   row: cn(
@@ -86,14 +68,14 @@ export function Row({
   type = 'button',
   ...props
 }: RowProps) {
-  const layout = LAYOUTS[lead === undefined ? 0 : 1][cells ? 1 : 0];
+  const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
   return (
     <button
       type={type}
       aria-current={selected || undefined}
       className={cn(
         LINE,
-        detail || cells ? ['grid', GRID[layout], detail && NARROW.row] : ONE_LINE,
+        detail || cells ? ['grid', cells ? cellColumns : plain, detail && NARROW.row] : ONE_LINE,
         lead !== undefined && 'min-h-dated-row',
         'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
         className,

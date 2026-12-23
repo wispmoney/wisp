@@ -1,4 +1,4 @@
-import {format, parseISO} from 'date-fns';
+import {format, parseISO, subDays} from 'date-fns';
 
 import {getFormatter} from '@/features/dashboard/utils/money';
 import {formatCurrency} from '@/utils/format-currency';
@@ -15,6 +15,14 @@ export function rangeLabel(from: string, to: string) {
     return `${format(start, 'd')} – ${format(end, 'd MMM')}`;
   return `${format(start, 'd MMM')} – ${format(end, 'd MMM')}`;
 }
+
+export const longestRange = (monthStarts: string[]) =>
+  monthStarts
+    .slice(1)
+    .map((start, i) =>
+      rangeLabel(start, format(subDays(parseISO(monthStarts[i]), 1), 'yyyy-MM-dd')),
+    )
+    .reduce((longest, label) => (label.length > longest.length ? label : longest));
 
 export const centsMoney = (cents: number, currency: string) =>
   formatCurrency(cents / 100, currency);

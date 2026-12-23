@@ -40,7 +40,7 @@ import type {Step} from './transaction-details';
 const NAV_ROW =
   'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
-  'row-surface flex min-h-property w-full items-center justify-between gap-2 text-left font-text wide:pointer-fine:min-h-property-wide';
+  'row-surface flex min-h-property w-full flex-wrap content-center items-center gap-x-2 text-left font-text wide:pointer-fine:min-h-property-wide';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
 const IDENTITY = 'flex flex-col items-center text-center';
@@ -48,26 +48,36 @@ const MARK_SPACE = 'flex w-full justify-center pt-2 pb-3';
 const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
-  'flex min-w-0 items-center gap-1.5 text-property-value text-action underline decoration-action/25 underline-offset-4';
+  'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
 function Field({
   label,
   value,
+  mark,
+  oneLine = false,
   onClick,
   busy = false,
   testId,
 }: {
   label: string;
-  value: ReactNode;
+  value: string;
+  mark?: ReactNode;
+  oneLine?: boolean;
   onClick?: () => void;
   busy?: boolean;
   testId?: string;
 }) {
+  const content = (
+    <>
+      {mark}
+      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
+    </>
+  );
   if (!onClick)
     return (
       <div data-testid={testId} className={cn(FIELD, 'cursor-default')}>
         <span className={FIELD_LABEL}>{label}</span>
-        <span className='min-w-0 truncate text-property-value'>{value}</span>
+        <span className={FIELD_VALUE}>{content}</span>
       </div>
     );
   return (
@@ -79,7 +89,11 @@ function Field({
       onClick={busy ? undefined : onClick}
     >
       <span className={FIELD_LABEL}>{label}</span>
-      <span className={FIELD_VALUE}>{value}</span>
+      <span
+        className={cn(FIELD_VALUE, 'text-action underline decoration-action/25 underline-offset-4')}
+      >
+        {content}
+      </span>
     </button>
   );
 }
@@ -214,12 +228,8 @@ export function DetailsStep({
             <Field
               label={flash ?? 'Category'}
               testId='transaction-category'
-              value={
-                <>
-                  <CategoryMark transaction={transaction} size='cell' />
-                  {categoryValue(transaction)}
-                </>
-              }
+              mark={<CategoryMark transaction={transaction} size='cell' />}
+              value={categoryValue(transaction)}
               busy={correction.undo.kind === 'undoing'}
               onClick={() => onStep('category')}
             />
@@ -233,7 +243,8 @@ export function DetailsStep({
           <Field
             label='Note'
             testId='transaction-note'
-            value={<span className='truncate'>{transaction.note || 'Add note'}</span>}
+            value={transaction.note || 'Add note'}
+            oneLine
             onClick={() => onStep('note')}
           />
           <Field
@@ -305,14 +316,10 @@ function OtherSide({
     <Field
       label='Other side'
       testId='movement-counterpart'
-      value={
-        <span className='text-right wrap-anywhere'>
-          {[
-            accountNameOf(counterpart),
-            signedAmount(Number(counterpart.amount), counterpart.currency),
-          ].join(' · ')}
-        </span>
-      }
+      value={[
+        accountNameOf(counterpart),
+        signedAmount(Number(counterpart.amount), counterpart.currency),
+      ].join(' · ')}
       onClick={() => onOpen(counterpart.id)}
     />
   );
@@ -488,7 +495,7 @@ function DetailsBones() {
         {['w-16', 'w-8', 'w-9', 'w-14'].map((label) => (
           <div key={label} className={FIELD}>
             <Bone className={cn('text-property', label)} />
-            <Bone className='w-20 text-property-value' />
+            <Bone className='ml-auto w-20 text-property-value' />
           </div>
         ))}
       </div>

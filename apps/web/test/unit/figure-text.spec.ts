@@ -1,6 +1,7 @@
+import {readFileSync} from 'node:fs';
 import {expect, test} from 'vitest';
 
-import {longestOf, measured, smallCents} from '../../src/utils/figure-text';
+import {WIDTH, longestOf, measured, smallCents} from '../../src/utils/figure-text';
 
 test('a figure is measured by its length, currency letters, separators and smaller cents', () => {
   expect(measured({text: '-SEK 1,234.50', cents: 2})).toEqual({
@@ -26,4 +27,15 @@ test('the longest of several figures is the one that takes the most room, where 
 test('an amount’s smaller cents are as many as its currency has', () => {
   expect(smallCents(1234.5, 'EUR')).toEqual({text: '€1,234.50', cents: 2});
   expect(smallCents(1234, 'JPY')).toMatchObject({cents: 0});
+});
+
+test('the widths that pick the longest figure are the ones the styles fit it with', () => {
+  const css = readFileSync('src/index.css', 'utf8');
+  const width = (rule: RegExp) => Number(css.match(rule)?.[1]);
+  expect(WIDTH).toEqual({
+    digit: width(/var\(--figure-digit, ([\d.]+)\)/),
+    mark: width(/var\(--figure-mark, ([\d.]+)\)/),
+    letter: width(/var\(--figure-letters\) \* ([\d.]+)/),
+    centsScale: width(/--cents-scale: ([\d.]+);/),
+  });
 });

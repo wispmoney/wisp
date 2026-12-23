@@ -7,8 +7,8 @@ import {WidestLabel} from './widest-label';
 
 const BAR_BUTTON = cn(
   'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action text-bar text-ink',
-  'hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
-  '[--spacing-focus-offset:var(--spacing-focus-inset)] [&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
+  'focus-inside hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
+  '[&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
 const ACTION = cn(
   BAR_BUTTON,

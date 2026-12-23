@@ -1,6 +1,6 @@
 import {cn} from '@/utils/cn';
 
 export const ACTION_LINK = cn(
-  'hit-area press -mx-bleed inline-flex min-h-link items-center gap-link-gap rounded-focus px-bleed',
+  'focus-inside hit-area press -mx-bleed inline-flex min-h-link items-center gap-link-gap rounded-focus px-bleed',
   'font-text text-link text-action underline-offset-3 hover:underline',
 );

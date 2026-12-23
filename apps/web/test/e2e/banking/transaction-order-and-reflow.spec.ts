@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   Account,
   BankImportList,
@@ -359,6 +359,31 @@ const rowsOffTheirList = (page: Page) =>
     }),
   );
 
+const textOutside = (row: Locator) =>
+  row.evaluate((element) => {
+    const edge = element.getBoundingClientRect();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const outside: string[] = [];
+    const above: DOMRect[] = [];
+    while (walker.nextNode()) {
+      const text = document.createRange();
+      text.selectNodeContents(walker.currentNode);
+      for (const line of text.getClientRects()) {
+        const covered = above.some(
+          (one) =>
+            line.left < one.right - 1 &&
+            one.left < line.right - 1 &&
+            line.top < one.bottom - 1 &&
+            one.top < line.bottom - 1,
+        );
+        if (covered || line.left < edge.left - 1 || line.right > edge.right + 1)
+          outside.push(walker.currentNode.textContent!);
+      }
+      above.push(...text.getClientRects());
+    }
+    return outside;
+  });
+
 const outsideDetails = (page: Page) =>
   transactionDetails(page).root.evaluate((element) => {
     const edge = element.getBoundingClientRect().right;
@@ -510,12 +535,60 @@ for (const width of [390, 320])
           boxOf(label),
           boxOf(value),
         ]);
-        expect(valueBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
+        const besideOrUnder = Math.max(
+          valueBox.x - (labelBox.x + labelBox.width),
+          valueBox.y - (labelBox.y + labelBox.height),
+        );
+        expect(besideOrUnder).toBeGreaterThanOrEqual(0);
         expect(valueBox.x + valueBox.width).toBeLessThanOrEqual(row.x + row.width);
         expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
       await expectNoHorizontalOverflow(page);
     });
+  });
+
+for (const width of [250, 275])
+  test(`at 150% text at ${width} px, every value in the details lies whole inside its row, whatever the category, and the note ends in an ellipsis`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const row = {
+      amount: '-42.50',
+      bookingDate: '2026-08-24',
+      categoryStatus: 'COMPLETED' as const,
+      note: 'Example note that is longer than the line it has',
+      tags: [
+        {name: 'ExampleLongTagName', color: 'blue' as const},
+        {name: 'Holiday in the summer', color: 'teal' as const},
+      ],
+    };
+    const {bankAccounts} = await bankData({
+      accounts: [
+        {
+          name: 'Example Household Account',
+          transactions: (
+            ['ENTERTAINMENT', 'TRANSPORTATION', 'HOUSING_AND_UTILITIES', 'HEALTH'] as const
+          ).map((category) => ({...row, category, description: `Example ${category}`})),
+        },
+      ],
+    });
+    await page.setViewportSize({width, height: 852});
+    const details = transactionDetails(page);
+    for (const id of bankAccounts[0].transactionIds) {
+      await page.goto(`/transactions?transactionId=${id}`);
+      await expect(details.category).toBeVisible();
+      await animationsSettled(details.root);
+      await openBankDetails(page);
+      await atLargeText(page, async () => {
+        expect(await outsideDetails(page)).toEqual([]);
+        for (const property of [details.category, details.tags, details.inTotals])
+          expect(await textOutside(property)).toEqual([]);
+        const note = details.note.locator('> span > span');
+        await expect(note).toHaveCSS('text-overflow', 'ellipsis');
+        await expectNoHorizontalOverflow(page);
+      });
+    }
   });
 
 test('an account without transactions says none are here yet once the list has loaded, and points to connecting a bank', async ({

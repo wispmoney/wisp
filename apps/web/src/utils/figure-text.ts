@@ -16,10 +16,15 @@ export const measured = ({text, cents = 0}: FigureText) =>
     '--figure-cents': cents,
   }) as CSSProperties;
 
-const lengthOf = ({text, cents = 0}: FigureText) => text.length - 0.75 * marks(text) - 0.3 * cents;
+export const WIDTH = {digit: 0.68, mark: 0.16, letter: 0.7, centsScale: 0.68};
+
+const widthOf = ({text, cents = 0}: FigureText) => {
+  const digits = text.length - marks(text) - letters(text) - cents * (1 - WIDTH.centsScale);
+  return digits * WIDTH.digit + marks(text) * WIDTH.mark + letters(text) * WIDTH.letter;
+};
 
 export const longestOf = (figures: FigureText[]) =>
-  figures.reduce((longest, figure) => (lengthOf(figure) > lengthOf(longest) ? figure : longest), {
+  figures.reduce((longest, figure) => (widthOf(figure) > widthOf(longest) ? figure : longest), {
     text: '',
   });
 

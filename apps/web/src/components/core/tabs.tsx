@@ -21,7 +21,7 @@ export function Tabs({label, value, onValueChange, items, children}: TabsProps) 
             key={tab}
             value={tab}
             {...data}
-            className='hit-area min-h-control press cursor-pointer rounded-segment px-2 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press hover:text-ink-soft data-active:text-ink'
+            className='hit-area min-h-control press cursor-pointer rounded-segment px-2 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             {name}
           </BaseTabs.Tab>

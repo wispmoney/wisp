@@ -53,24 +53,11 @@ export function MoneyWords({size, children}: {size: keyof typeof LOOK; children:
 
 type FigureRoomProps = ComponentProps<'div'> & {
   longest: FigureText;
-  display?: boolean;
   as?: 'line' | 'pair' | 'column';
 };
 
 const ROOM = {line: 'figure-line', pair: 'figure-pair', column: 'figure-column'} as const;
 
-export function FigureRoom({
-  longest,
-  display = false,
-  as = 'line',
-  className,
-  ...props
-}: FigureRoomProps) {
-  return (
-    <div
-      className={cn('figure', display && 'figure-display', ROOM[as], className)}
-      style={measured(longest)}
-      {...props}
-    />
-  );
+export function FigureRoom({longest, as = 'line', className, ...props}: FigureRoomProps) {
+  return <div className={cn('figure', ROOM[as], className)} style={measured(longest)} {...props} />;
 }

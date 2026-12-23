@@ -49,7 +49,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
       <Link
         to='/accounts'
         data-testid='balance'
-        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text'
+        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside'
       >
         {badge && <BankDot className='absolute top-1.5 right-0' />}
         <small className='flex text-detail text-ink-quiet'>

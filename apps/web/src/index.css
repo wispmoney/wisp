@@ -221,6 +221,7 @@
 
 @theme static {
   --container-phone: 17.5rem;
+  --container-reading: 11rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -625,6 +626,7 @@
   --spacing-preview-row: 56px;
   --spacing-preview-mark: 33px;
   --spacing-target-mark: 37px;
+  --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);
@@ -720,13 +722,11 @@
 }
 
 @utility figure-display {
-  --figure-least: 1.7rem;
   --figure-digit: 0.56;
   --figure-mark: 0.19;
 }
 
 @utility figure-display-even {
-  --figure-least: 1.7rem;
   --figure-digit: 0.57;
   --figure-mark: 0.19;
 }
@@ -747,7 +747,6 @@
 @utility figure-line {
   container-type: inline-size;
   flex: 1 1 var(--figure-need);
-  min-width: calc(var(--figure-heading, 0) * 0.5em);
 }
 
 @utility figure-pair {
@@ -997,6 +996,27 @@
   max-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) - var(--drawer-keyboard-inset, 0px)
   );
+}
+
+@utility focus-inside {
+  --spacing-focus-offset: var(--spacing-focus-inset);
+}
+
+@utility scroll-below-group {
+  scroll-margin-top: calc(var(--group-top, 0px) + max(var(--spacing-group-head), 3.6rem));
+}
+
+@utility scroll-ring {
+  &:has(> :focus-visible)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border-radius: inherit;
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-inset);
+    pointer-events: none;
+  }
 }
 
 @utility focus-ring {

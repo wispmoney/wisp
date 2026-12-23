@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
-import type {CSSProperties, MouseEvent} from 'react';
+import type {MouseEvent} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {Layer} from '@/components/core/layer';
@@ -19,12 +19,11 @@ type DailyFiguresProps = {
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
 };
 
-const ROW = 'flex flex-wrap items-baseline gap-x-1.5 border-b border-rule py-2';
-const DAY = 'w-13 shrink-0 text-left font-normal';
-const CELL = 'figure figure-line text-right font-normal';
-const THROUGH = 'Through the day';
-const USUAL = 'Usual';
-const ONLY = 'On the day';
+const ROW =
+  'figure relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--figure-need)),1fr))] items-baseline gap-x-1.5 border-b border-rule py-2 pl-14.5';
+const DAY = 'absolute top-2 left-0 text-left font-normal';
+const HEAD = 'w-max max-w-[calc(100%+(--spacing(7)))] justify-self-end text-right font-normal';
+const CELL = '@container text-right font-normal';
 const LINK = 'rounded-focus text-action hit-area hover:underline';
 
 export function DailyFigures({
@@ -44,11 +43,7 @@ export function DailyFigures({
       [through, usual, only].map((cents) => ({text: centsMoney(cents ?? 0, currency)})),
     ),
   );
-  const column = (heading: string) => ({
-    className: CELL,
-    style: {...measured(longest), '--figure-heading': heading.length} as CSSProperties,
-  });
-  const [through, usual, only] = [THROUGH, USUAL, ONLY].map(column);
+  const row = {role: 'row', className: ROW, style: measured(longest)};
   const money = (cents: number) => (
     <Figure size='detail' longest={longest}>
       {centsMoney(cents, currency)}
@@ -63,20 +58,20 @@ export function DailyFigures({
       >
         <caption className='sr-only'>Spending by day, with links to its transactions</caption>
         <thead role='rowgroup' className='text-ink-quiet'>
-          <tr role='row' className={ROW}>
+          <tr {...row}>
             <th role='columnheader' scope='col' className={DAY}>
               Day
             </th>
-            <th role='columnheader' scope='col' {...through}>
-              {THROUGH}
+            <th role='columnheader' scope='col' className={HEAD}>
+              Through the day
             </th>
             {compared && (
-              <th role='columnheader' scope='col' {...usual}>
-                {USUAL}
+              <th role='columnheader' scope='col' className={HEAD}>
+                Usual
               </th>
             )}
-            <th role='columnheader' scope='col' {...only}>
-              {ONLY}
+            <th role='columnheader' scope='col' className={HEAD}>
+              On the day
             </th>
           </tr>
         </thead>
@@ -84,7 +79,7 @@ export function DailyFigures({
           {days.map((day) => {
             const links = spendingLinks(pace, day.date);
             return (
-              <tr key={day.date} role='row' className={ROW}>
+              <tr key={day.date} {...row}>
                 <th role='rowheader' scope='row' className={DAY}>
                   <span aria-hidden>{dayLabel(day.date)}</span>
                   <span className='sr-only'>{longDayLabel(day.date)}</span>
@@ -93,13 +88,13 @@ export function DailyFigures({
                   <td
                     role='cell'
                     colSpan={compared ? 3 : 2}
-                    className='flex-1 text-right text-ink-quiet'
+                    className='col-span-full text-right text-ink-quiet'
                   >
                     No data
                   </td>
                 ) : (
                   <>
-                    <td role='cell' {...through}>
+                    <td role='cell' className={CELL}>
                       <Link
                         to='/transactions'
                         search={links.through}
@@ -110,11 +105,11 @@ export function DailyFigures({
                       </Link>
                     </td>
                     {compared && (
-                      <td role='cell' {...usual}>
+                      <td role='cell' className={CELL}>
                         {day.usual !== null && money(day.usual)}
                       </td>
                     )}
-                    <td role='cell' {...only}>
+                    <td role='cell' className={CELL}>
                       <Link
                         to='/transactions'
                         search={links.only}

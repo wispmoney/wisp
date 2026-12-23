@@ -342,6 +342,30 @@ const FOCUS_INSIDE = {
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
 const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
 
+const FIGURE_SIZES = [
+  ['total', {rest: 56.16, wide: 61.6, fitted: 14.27}],
+  ['side-total', {rest: 40.32, wide: 40.32, fitted: 14.04}],
+  ['figure', {rest: 40.8, wide: 33.28, fitted: 14.04}],
+  ['portfolio', {rest: 18, wide: 18, fitted: 12.02}],
+  ['stat', {rest: 21.12, wide: 18.56, fitted: 12.02}],
+  ['amount', {rest: 15.36, wide: 13.76, fitted: 12.02}],
+  ['meta', {rest: 13.44, wide: 13.44, fitted: 12.02}],
+  ['control', {rest: 13.44, wide: 13.44, fitted: 12.02}],
+  ['body', {rest: 14, wide: 14, fitted: 12}],
+  ['body-small', {rest: 13, wide: 13, fitted: 12}],
+  ['delta', {rest: 12.32, wide: 13.52, fitted: 12.02}],
+  ['link', {rest: 14.8, wide: 13.84, fitted: 12.02}],
+  ['detail', {rest: 12.8, wide: 12.8, fitted: 12.02}],
+] as const;
+const figureSizes = FIGURE_SIZES.flatMap(([size, {rest, wide, fitted}]): Expectation[] => [
+  {sample: `figure-${size}`, both: {fontSize: rest}, wide: {fontSize: wide}},
+  {
+    sample: `figure-${size}-fitted`,
+    both: {fontSize: fitted},
+    wide: {fontSize: Math.min(wide, fitted)},
+  },
+]);
+
 export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
     {
@@ -386,9 +410,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'soft-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'soft-press', ...PRESS},
     {
@@ -417,9 +441,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'link-text-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '8px'},
-      wide: {...FOCUS.wide, borderRadius: '6px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
   ],
   'Text button': [
@@ -441,9 +465,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'text-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '8px'},
-      wide: {...FOCUS.wide, borderRadius: '6px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
@@ -506,9 +530,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'icon-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-press', ...PRESS},
     {sample: 'icon-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
@@ -522,9 +546,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'icon-link-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-link-press', ...PRESS},
     {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
@@ -737,6 +761,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > :last-child',
       both: {width: 176, paddingLeft: 0},
     },
+    ...figureSizes,
+    {sample: 'figure-line', part: '.figure', both: {width: 148}},
+    {sample: 'figure-line-wrapped', part: '.figure', both: {width: 176}},
+    {sample: 'figure-column', part: ':scope > :last-child', both: {width: 88}},
+    {
+      sample: 'figure-column-wide',
+      part: ':scope > :last-child',
+      both: {width: 143.16},
+      wide: {width: 128.24},
+    },
+    {
+      sample: 'money-words',
+      part: '.figure',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+    },
+    {sample: 'money-words-fitted', part: '.figure', both: {fontSize: 12.02}},
     {sample: 'hold-room', both: {width: 176, height: 86.44}},
     {
       sample: 'section-heading',
@@ -998,9 +1039,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'tab-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '13px'},
-      wide: {...FOCUS.wide, borderRadius: '9px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '13px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '9px'},
     },
     {sample: 'tab-press', ...PRESS},
   ],
@@ -1246,9 +1287,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'date-focus',
       part: ':has(> input)',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '16px'},
-      wide: {...FOCUS.wide, borderRadius: '12px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
     {sample: 'date-disabled', part: ':has(> input)', both: {opacity: '0.5'}},
   ],
@@ -1269,9 +1310,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'search-focus',
       part: 'label',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '16px'},
-      wide: {...FOCUS.wide, borderRadius: '12px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
     {sample: 'search-disabled', part: 'label', both: {opacity: '0.5'}},
   ],

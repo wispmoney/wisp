@@ -41,10 +41,10 @@ export function TransactionListRow({
     transaction.category && !uncategorized
       ? BANK_TRANSACTION_CATEGORY_META[transaction.category].label
       : BANK_TRANSACTION_UNCATEGORIZED_LABEL;
-  const shown =
-    inMainCurrency === undefined
-      ? `+${formatMoney(transaction.amount, transaction.currency)}`
-      : formatMoney(Math.abs(Number(transaction.amountInBaseCurrency)), inMainCurrency);
+  const converted =
+    inMainCurrency !== undefined &&
+    formatMoney(Math.abs(Number(transaction.amountInBaseCurrency)), inMainCurrency);
+  const lengthOnly = `+${formatMoney(Math.abs(Number(transaction.amount)), transaction.currency)}`;
   return (
     <Link
       {...link}
@@ -75,11 +75,9 @@ export function TransactionListRow({
             )}
           </p>
         </div>
-        <Figure size='body' longest={{text: shown}} className='ml-auto numeric'>
-          {inMainCurrency === undefined ? (
+        <Figure size='body' longest={{text: converted || lengthOnly}} className='ml-auto numeric'>
+          {converted || (
             <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
-          ) : (
-            shown
           )}
         </Figure>
       </div>

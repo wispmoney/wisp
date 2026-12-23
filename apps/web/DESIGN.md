@@ -60,7 +60,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one outline everywhere, apart from hover.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one uncovered outline, apart from hover.
 - Pressing, hovering, focusing or loading moves and resizes nothing.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 

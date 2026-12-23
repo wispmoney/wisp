@@ -3,6 +3,7 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
+import {LEAD_COLUMNS} from '@/components/core/row-columns';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -20,18 +21,21 @@ type TransactionListProps = {
   onOpen: (id: string, trigger: HTMLButtonElement) => void;
 };
 
-const LIST = 'flex flex-col';
+const LIST = 'flex flex-col [&_button]:scroll-below-group';
 
-function ColumnHeads() {
+function ColumnHeads({hasAccounts}: {hasAccounts: boolean}) {
   return (
     <div
       aria-hidden
-      className='sticky top-(--group-top,0) z-10 hidden min-h-column-head grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))] items-center gap-row-gap border-b border-rule bg-paper font-text text-column text-ink-quiet wide:grid roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]'
+      className={cn(
+        'sticky top-(--group-top,0) z-10 hidden min-h-column-head items-center gap-row-gap border-b border-rule bg-paper font-text text-column text-ink-quiet wide:grid',
+        LEAD_COLUMNS.cells,
+      )}
     >
       <span className='min-w-(--lead-width,auto)'>Date</span>
       <span>Merchant</span>
       <span>Category</span>
-      <span className='hidden roomy:block'>Account</span>
+      <span className='hidden roomy:block'>{hasAccounts && 'Account'}</span>
       <span className='text-right'>Amount</span>
     </div>
   );
@@ -46,7 +50,7 @@ export function TransactionList({
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {rowAccount} = useActiveBankAccounts();
+  const {rowAccount, showsAccountFilter} = useActiveBankAccounts();
   const now = parseISO(today);
   const clearOfDock = picking?.active && 'pb-bar-room [&_button]:scroll-mb-bar-room';
   const withYear = transactions.some(
@@ -74,14 +78,13 @@ export function TransactionList({
         longest={longest}
         data-testid='bank-transaction-ledger'
         className={cn(
-          '@container/rows',
           withYear
             ? '[--lead-width:var(--spacing-date-year)]'
             : '[--lead-width:var(--spacing-date)]',
           clearOfDock,
         )}
       >
-        <ColumnHeads />
+        <ColumnHeads hasAccounts={showsAccountFilter} />
         <ul aria-label='Transactions' className={LIST}>
           {transactions.map(row)}
         </ul>
@@ -99,7 +102,7 @@ export function TransactionList({
       as='column'
       longest={longest}
       data-testid='bank-transaction-ledger'
-      className={cn('@container/rows flex flex-col gap-2.75', clearOfDock)}
+      className={cn('flex flex-col gap-2.75', clearOfDock)}
     >
       {[...days].map(([day, rows]) => {
         const title = dayTitle(day, now);

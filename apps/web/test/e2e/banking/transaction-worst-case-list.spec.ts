@@ -199,6 +199,9 @@ test('keeps rows, tiles and the Category column in place with worst-case values'
   await expect(list.rows).toHaveCount(4);
   await expect(account(PAYROLL_REFERENCE)).toHaveCount(0);
   const oneAccount = await expectColumnsAligned(page, 'one');
+  const heads = page.getByRole('main').getByText(/^(Merchant|Account|Amount)$/);
+  await page.goto(`/transactions?search=${encodeURIComponent(CAFE)}`);
+  await expect(heads).toHaveText(['Merchant', 'Amount']);
 
   await signInAsNewUser(page);
   await seedWorstCase(page, bankData);
@@ -208,6 +211,8 @@ test('keeps rows, tiles and the Category column in place with worst-case values'
   await expect(account(UNCONVERTED)).toHaveText(WORST_ALIAS);
   await expect(account(CAFE)).toHaveText(CLOSED_NAME);
   expect(await expectColumnsAligned(page, 'several'), 'Category column').toBe(oneAccount);
+  await page.goto(`/transactions?search=${encodeURIComponent(CAFE)}`);
+  await expect(heads).toHaveText(['Merchant', 'Account', 'Amount']);
 });
 
 const PHONE_LINES = [/^Waiting · /, /^Categorizing… · /, /^Left out · /, /^Hidden account · /];

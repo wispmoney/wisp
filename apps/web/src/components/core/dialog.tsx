@@ -40,7 +40,7 @@ export function Dialog({
             'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0',
           )}
         >
-          <ScrollArea className='-mx-edge min-h-0 wide:-mx-6' viewportClassName='focus-ring'>
+          <ScrollArea className='-mx-edge min-h-0 wide:-mx-6'>
             <div className='flex flex-col gap-2 px-edge pb-1 wide:px-6'>
               <AlertDialog.Title className='font-text text-sheet-title text-balance'>
                 {title}

@@ -35,7 +35,13 @@ import {
   spendingDays,
   spendingLinks,
 } from '../utils/spending-days';
-import {centsMoney, dayLabel, longDayLabel, rangeLabel} from '../utils/spending-words';
+import {
+  centsMoney,
+  dayLabel,
+  longDayLabel,
+  longestRange,
+  rangeLabel,
+} from '../utils/spending-words';
 import {DailyFigures} from './daily-figures';
 import {type Failure, LoadFailed} from './load-failed';
 import {SpendingChart} from './spending-chart';
@@ -131,36 +137,40 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
   const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
   const starts = ownerMonthStarts(today, startDay);
   const label = pace ? rangeLabel(pace.start, pace.scope.through ?? pace.end) : 'This month';
+  const button = {
+    variant: 'soft',
+    icon: wide ? <CalendarDays aria-hidden /> : undefined,
+    trailingIcon: <ChevronDown aria-hidden />,
+  } as const;
   return (
-    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3 max-wide:[--spacing-focus-offset:var(--spacing-focus-inset)]'>
+    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
       <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
-      <Menu
-        title='Month'
-        trigger={
-          <Button
-            variant='soft'
-            icon={wide ? <CalendarDays aria-hidden /> : undefined}
-            trailingIcon={<ChevronDown aria-hidden />}
-            aria-label={`Month, ${label}`}
-            data-testid='month-button'
-          >
-            {label}
-          </Button>
-        }
-      >
-        <MenuRadioGroup
-          value={pace?.start ?? ''}
-          onValueChange={(period) =>
-            void navigate({search: (previous) => ({accounts: previous.accounts, period})})
+      <div className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
+        <Button {...button} aria-hidden className='invisible'>
+          {longestRange(starts)}
+        </Button>
+        <Menu
+          title='Month'
+          trigger={
+            <Button {...button} aria-label={`Month, ${label}`} data-testid='month-button'>
+              {label}
+            </Button>
           }
         >
-          {starts.map((start) => (
-            <MenuRadioItem key={start} value={start}>
-              {monthName(start, today)}
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
-      </Menu>
+          <MenuRadioGroup
+            value={pace?.start ?? ''}
+            onValueChange={(period) =>
+              void navigate({search: (previous) => ({accounts: previous.accounts, period})})
+            }
+          >
+            {starts.map((start) => (
+              <MenuRadioItem key={start} value={start}>
+                {monthName(start, today)}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </Menu>
+      </div>
     </div>
   );
 }
@@ -369,43 +379,45 @@ function SpendingFigure({
     />
   );
   return (
-    <div
-      className='flex min-h-reading flex-wrap items-center gap-x-reading-gap'
-      data-testid='spending-reading'
-    >
-      <FigureRoom
-        display
-        longest={longest}
-        className='min-h-total content-center [--figure-beside:--spacing(7)]'
+    <div className='@container/reading'>
+      <div
+        className='flex min-h-reading items-center gap-x-reading-gap @max-reading/reading:flex-wrap'
+        data-testid='spending-reading'
       >
-        {href && day && currency ? (
-          <Link
-            data-home-focus='figure'
-            to='/transactions'
-            search={href}
-            onClick={(event) => onOpen(href, event)}
-            aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
-            data-testid='spending-figure'
-            className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top'
-          >
-            {total}
-            <ChevronRight
-              aria-hidden
-              className='size-4.5 shrink-0 icon-stroke text-ink-quiet group-hover:text-action'
-            />
-          </Link>
-        ) : (
-          <span
-            data-testid='spending-figure'
-            className='inline-flex max-w-full items-center align-top'
-          >
-            {total}
-          </span>
-        )}
-      </FigureRoom>
-      <Button variant='text' className={cn('ml-auto', !picked && 'invisible')} onClick={onReset}>
-        Reset
-      </Button>
+        <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)] @max-reading/reading:basis-full'>
+          {href && day && currency ? (
+            <Link
+              data-home-focus='figure'
+              to='/transactions'
+              search={href}
+              onClick={(event) => onOpen(href, event)}
+              aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
+              data-testid='spending-figure'
+              className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top'
+            >
+              {total}
+              <ChevronRight
+                aria-hidden
+                className='size-4.5 shrink-0 icon-stroke text-ink-quiet group-hover:text-action'
+              />
+            </Link>
+          ) : (
+            <span
+              data-testid='spending-figure'
+              className='inline-flex max-w-full items-center align-top'
+            >
+              {total}
+            </span>
+          )}
+        </div>
+        <Button
+          variant='text'
+          className={cn('ml-auto shrink-0', !picked && 'invisible')}
+          onClick={onReset}
+        >
+          Reset
+        </Button>
+      </div>
     </div>
   );
 }
@@ -439,7 +451,8 @@ function Delta({
     <Comparison pace={of} comparison={comparison} day={day} currency={currency} names={names} />
   );
   const roomOf = (of: ScopedSpendingPace, days: SpendingDays) => [
-    days.comparison === 'usual' && comparison(of, days, widestDay(of, days.days, day)),
+    comparison(of, {...days, comparison: 'usual'}, widestDay(of, days.days, day)),
+    comparison(of, {...days, comparison: 'too-little-history'}, day),
     days.counted && comparison(of, days, days.counted),
   ];
   const room = [

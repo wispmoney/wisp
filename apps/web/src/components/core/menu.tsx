@@ -88,7 +88,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
               decorative
               onClose={() => setOpen(false)}
             />
-            <div className='-mx-bleed min-h-0 flex-1 overflow-auto overscroll-contain px-bleed pb-2'>
+            <div className='-mx-bleed min-h-0 flex-1 overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside'>
               {children}
             </div>
           </BaseMenu.Popup>

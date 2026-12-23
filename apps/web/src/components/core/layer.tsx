@@ -59,7 +59,7 @@ function Body({content, presentation}: {content: HTMLElement; presentation: Pres
   return (
     <ScrollArea
       className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
-      viewportClassName='scroll-py-focus-room focus-ring focus-visible:[--spacing-focus-offset:var(--spacing-focus-inset)]'
+      viewportClassName='scroll-py-focus-room'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>

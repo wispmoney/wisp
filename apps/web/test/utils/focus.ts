@@ -8,34 +8,40 @@ const focused = (page: Page) =>
     if (!element || element === document.body) return null;
     const name = (element.getAttribute('aria-label') ?? element.textContent ?? '').slice(0, 40);
 
-    type Ring = {owner: Element; inside: boolean; edges: number[]};
-    const ringOf = (owner: Element, pseudo?: '::before' | '::after'): Ring[] => {
-      const style = getComputedStyle(owner, pseudo);
+    type Side = 'left' | 'top' | 'right' | 'bottom';
+    const SIDES: Side[] = ['left', 'top', 'right', 'bottom'];
+    type Ring = {
+      owner: HTMLElement;
+      pseudo: boolean;
+      layer: string;
+      width: number;
+      corner: number;
+      insets: Record<Side, number>;
+    };
+    const ringOf = (owner: Element, part?: '::before' | '::after'): Ring[] => {
+      const style = getComputedStyle(owner, part);
       const width = parseFloat(style.outlineWidth);
       if (style.outlineStyle === 'none' || !width) return [];
-      if (pseudo && (style.content === 'none' || style.position !== 'absolute')) return [];
-      const box = owner.getBoundingClientRect();
-      const inset = (side: 'Left' | 'Top' | 'Right' | 'Bottom') =>
-        pseudo
-          ? parseFloat(getComputedStyle(owner)[`border${side}Width`]) +
-            parseFloat(style[side.toLowerCase() as 'left'])
-          : 0;
+      if (part && (style.content === 'none' || style.position !== 'absolute')) return [];
       const reach = width + parseFloat(style.outlineOffset);
+      const insets = Object.fromEntries(
+        SIDES.map((side) => [side, (part ? parseFloat(style[side]) : 0) - reach]),
+      ) as Record<Side, number>;
+      const corner = parseFloat(style.borderTopLeftRadius) || 0;
       return [
         {
-          owner,
-          inside: !!pseudo,
-          edges: [
-            box.left + inset('Left') - reach,
-            box.top + inset('Top') - reach,
-            box.right - inset('Right') + reach,
-            box.bottom - inset('Bottom') + reach,
-          ],
+          owner: owner as HTMLElement,
+          pseudo: !!part,
+          layer: part ? style.zIndex : 'auto',
+          width,
+          corner,
+          insets,
         },
       ];
     };
-    const near = [element, ...element.querySelectorAll('*')];
-    for (let up = element.parentElement; up && near.length < 60; up = up.parentElement)
+    const scrolls = element.scrollHeight > element.clientHeight + 1 && element.tabIndex === 0;
+    const near = [element, ...(scrolls ? [] : element.querySelectorAll('*'))];
+    for (let up = element.parentElement, i = 0; up && i < 6; up = up.parentElement, i += 1)
       near.push(up);
     for (const beside of [element.previousElementSibling, element.nextElementSibling])
       if (beside) near.push(beside);
@@ -45,49 +51,102 @@ const focused = (page: Page) =>
       ...ringOf(owner, '::after'),
     ]);
 
-    const cut = ({owner, inside, edges: [left, top, right, bottom]}: Ring) => {
-      const areas = [{left: 0, top: 0, right: innerWidth, bottom: innerHeight}];
-      for (
-        let clip = inside ? owner : owner.parentElement;
-        clip && clip !== document.body;
-        clip = clip.parentElement
-      ) {
-        const {overflowX, overflowY, position} = getComputedStyle(clip);
-        if (overflowX !== 'visible' || overflowY !== 'visible') {
-          const box = clip.getBoundingClientRect();
-          const x = box.left + clip.clientLeft;
-          const y = box.top + clip.clientTop;
-          areas.push({left: x, top: y, right: x + clip.clientWidth, bottom: y + clip.clientHeight});
-        }
-        if (position === 'fixed') break;
-      }
-      return areas.some(
-        (area) =>
-          left < area.left - 0.5 ||
-          top < area.top - 0.5 ||
-          right > area.right + 0.5 ||
-          bottom > area.bottom + 0.5,
-      );
+    const SCROLLBAR = '[class~="group/bar"]';
+    const covers = (over: Element) => {
+      if (over.closest(SCROLLBAR)) return false;
+      if (!over.checkVisibility({opacityProperty: true})) return false;
+      const {backgroundColor, backgroundImage} = getComputedStyle(over);
+      return backgroundImage !== 'none' || !/(?:, 0|\/ 0)\)$|^transparent$/.test(backgroundColor);
     };
+
+    const hiddenSides = ({owner, pseudo, layer, width, corner, insets}: Ring) => {
+      const holdsChildren = !(
+        owner instanceof HTMLInputElement || owner instanceof HTMLTextAreaElement
+      );
+      const host = holdsChildren ? owner : owner.parentElement!;
+      const spot = document.createElement('span');
+      spot.setAttribute(
+        'style',
+        `all: initial; position: absolute; pointer-events: auto; z-index: ${layer};`,
+      );
+      const placed = getComputedStyle(host).position;
+      const before = host.style.position;
+      if (placed === 'static') host.style.position = 'relative';
+      host.append(spot);
+      const box = owner.getBoundingClientRect();
+      const frame = host.getBoundingClientRect();
+      const border = pseudo ? getComputedStyle(owner) : null;
+      const edge = (side: Side) =>
+        insets[side] + (border ? parseFloat(border.getPropertyValue(`border-${side}-width`)) : 0);
+      const [left, top, right, bottom] = [
+        box.left + edge('left'),
+        box.top + edge('top'),
+        box.right - edge('right'),
+        box.bottom - edge('bottom'),
+      ];
+      const scale = frame.width / (host.offsetWidth || frame.width);
+      Object.assign(spot.style, {
+        left: `${(left - frame.left) / scale - host.clientLeft + host.scrollLeft}px`,
+        top: `${(top - frame.top) / scale - host.clientTop + host.scrollTop}px`,
+        width: `${(right - left) / scale}px`,
+        height: `${(bottom - top) / scale}px`,
+      });
+      const stroke = Math.min(width / 2, 1);
+      const round = Math.min(Math.max(corner, 1), (right - left) / 2 - 1, (bottom - top) / 2 - 1);
+      const along = (from: number, to: number) => {
+        const [first, last] = [from + round, to - round];
+        const steps = Math.max(1, Math.ceil((last - first) / 6));
+        return Array.from({length: steps + 1}, (_, i) => first + ((last - first) * i) / steps);
+      };
+      const points: Record<Side, [number, number][]> = {
+        left: along(top, bottom).map((y) => [left + stroke, y]),
+        right: along(top, bottom).map((y) => [right - stroke, y]),
+        top: along(left, right).map((x) => [x, top + stroke]),
+        bottom: along(left, right).map((x) => [x, bottom - stroke]),
+      };
+      const hidden = ([x, y]: [number, number]) => {
+        const stack = document.elementsFromPoint(x, y);
+        const depth = stack.indexOf(spot);
+        return depth < 0 || stack.slice(0, depth).some((over) => over !== owner && covers(over));
+      };
+      const sides = SIDES.filter((side) => points[side].some(hidden));
+      spot.remove();
+      if (placed === 'static') host.style.position = before;
+      return sides;
+    };
+
+    // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
+    const reachable = document.createElement('style');
+    reachable.textContent = '* { pointer-events: auto !important; }';
+    document.head.append(reachable);
     element.dataset.focusKey ??= String(document.querySelectorAll('[data-focus-key]').length);
-    const fault = rings.length === 0 ? 'no outline' : 'cut off';
+    const hidden = [...new Set(rings.flatMap(hiddenSides))];
+    reachable.remove();
+    const faults = hidden.map((side) => `${side} hidden`);
     return {
       key: element.dataset.focusKey,
       name,
-      faults: rings.length === 0 || rings.some(cut) ? [fault] : [],
+      faults: rings.length === 0 ? ['no outline'] : faults,
     };
   });
 
-export async function cutOutlines(page: Page, stops: number) {
-  const seen = new Set<string>();
-  const faults: string[] = [];
-  for (let presses = 0; presses < stops; presses += 1) {
-    await page.keyboard.press('Tab');
-    const now = await focused(page);
-    if (!now) continue;
-    if (seen.has(now.key)) break;
-    seen.add(now.key);
-    faults.push(...now.faults.map((fault) => `${now.name}: ${fault}`));
+export async function hiddenOutlines(page: Page, stops: number) {
+  const everSeen = new Set<string>();
+  const faults = new Set<string>();
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const seen = new Set<string>();
+    for (let presses = 0; presses < stops; presses += 1) {
+      await page.keyboard.press(key);
+      const now = await focused(page);
+      if (!now) {
+        if (seen.size > 0) break;
+        continue;
+      }
+      if (seen.has(now.key)) break;
+      seen.add(now.key);
+      everSeen.add(now.key);
+      for (const fault of now.faults) faults.add(`${now.name}: ${fault}`);
+    }
   }
-  return {seen: seen.size, faults};
+  return {seen: everSeen.size, faults: [...faults]};
 }

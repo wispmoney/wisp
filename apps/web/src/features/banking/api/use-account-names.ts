@@ -1,11 +1,15 @@
+import {useQuery} from '@tanstack/react-query';
 import type {BankAccount} from '@wisp/contracts';
 import {useCallback, useMemo} from 'react';
 
 import {accountName, accountNames} from '../utils/bank-account-name';
-import {useGetAllBankConnections} from './use-get-all-bank-connections';
+import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 
 export function useAccountNames() {
-  const {bankConnections} = useGetAllBankConnections();
+  const {data: bankConnections} = useQuery({
+    ...bankConnectionsQueryOptions,
+    refetchOnMount: false,
+  });
   return useMemo(
     () => accountNames((bankConnections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
     [bankConnections],

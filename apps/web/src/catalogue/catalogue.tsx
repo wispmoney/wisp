@@ -31,7 +31,7 @@ import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
 import {FailedRead} from '@/components/core/failed-read';
 import {SearchField} from '@/components/core/field';
-import {Figure, FigureRoom} from '@/components/core/figure';
+import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -309,6 +309,71 @@ function FigurePair({sample, figures}: {sample: string; figures: string[]}) {
   );
 }
 
+const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
+  total: 'Total',
+  'side-total': 'Total in the side column',
+  figure: 'Figure of a transaction',
+  portfolio: 'Portfolio',
+  stat: 'Stat',
+  amount: 'Amount of a row',
+  meta: 'Line above a list',
+  control: 'Row of a control',
+  body: 'Text',
+  'body-small': 'Small text',
+  delta: 'Comparison',
+  link: 'Link',
+  detail: 'Detail',
+};
+const LONG_FIGURE = '−€123,456,789.12';
+
+function FigureSizes() {
+  return Object.entries(FIGURE_SIZES).map(([size, name]) => (
+    <Specimen key={size} state={`${name}, at rest and fitted`}>
+      {[
+        ['', '€12.50', 'w-60'],
+        ['-fitted', LONG_FIGURE, 'w-28'],
+      ].map(([state, text, width]) => (
+        <div key={state} className={cn('@container', width)}>
+          <Figure
+            data-sample={`figure-${size}${state}`}
+            size={size as keyof typeof FIGURE_SIZES}
+            longest={{text}}
+          >
+            {text}
+          </Figure>
+        </div>
+      ))}
+    </Specimen>
+  ));
+}
+
+function FigureLine({sample, text}: {sample: string; text: string}) {
+  return (
+    <div data-sample={sample} className='flex flex-wrap items-center gap-x-3'>
+      <FigureRoom longest={{text}}>
+        <Figure size='stat' longest={{text}}>
+          {text}
+        </Figure>
+      </FigureRoom>
+      <span className='w-20 font-text text-detail'>Beside it</span>
+    </div>
+  );
+}
+
+function FigureColumn({sample, text}: {sample: string; text: string}) {
+  return (
+    <FigureRoom as='column' longest={{text}}>
+      <div
+        data-sample={sample}
+        className='grid grid-cols-[minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column))]'
+      >
+        <span>Merchant</span>
+        <span className='text-right font-text text-amount'>{text}</span>
+      </div>
+    </FigureRoom>
+  );
+}
+
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
   return (
@@ -379,6 +444,31 @@ export function Catalogue() {
                 figures={['€123,456,789.12', '−€123,456,789.12']}
               />
             </div>
+          </Specimen>
+          <FigureSizes />
+          <Specimen state='Figure beside something'>
+            <div className='w-60'>
+              <FigureLine sample='figure-line' text='€12.50' />
+            </div>
+          </Specimen>
+          <Specimen state='Figure on its own line'>
+            <div className='w-44'>
+              <FigureLine sample='figure-line-wrapped' text={LONG_FIGURE} />
+            </div>
+          </Specimen>
+          <Specimen state='Column as wide as its longest amount'>
+            <div className='w-80'>
+              <FigureColumn sample='figure-column' text='€12.50' />
+              <FigureColumn sample='figure-column-wide' text={LONG_FIGURE} />
+            </div>
+          </Specimen>
+          <Specimen state='Amount within a sentence, at rest and fitted'>
+            <p data-sample='money-words' className='@container w-60 font-text text-link'>
+              <MoneyWords size='link'>€12.50 more than usual</MoneyWords>
+            </p>
+            <p data-sample='money-words-fitted' className='@container w-28 font-text text-link'>
+              <MoneyWords size='link'>{`${LONG_FIGURE} more than usual`}</MoneyWords>
+            </p>
           </Specimen>
           <Specimen state='Room held for longer text'>
             <div data-sample='hold-room' className='w-44 font-text'>
