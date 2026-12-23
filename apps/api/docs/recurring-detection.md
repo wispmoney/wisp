@@ -68,7 +68,7 @@ A single run replaces the result of the first two readings unless they found a f
 
 So 10.00 for a year, a skipped month and 15.00 for a year are one series. With a second plan of 25.00 beside them, they are two.
 
-A single payment at another amount can fill a cycle its series would otherwise miss. Read by price, only a series that changed price takes it, and only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). Read by run, the payment that keeps the gaps closest to the rhythm is taken: with 60.00 every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
+A single payment at another amount can fill a cycle its series would otherwise miss. Read by price, only a series that changed price takes it, and only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). Read by run, the payment that keeps the gaps closest to the rhythm is taken: with 60.00 on the 1st of every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
 
 Payments before a four-weekly price starts, such as a sign-up charge, are dropped unless they are a series by themselves (`qualifiedBillingHistory`).
 
