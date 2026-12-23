@@ -16,15 +16,16 @@ const inOrder = <T>(values: readonly T[]): T[] =>
 
 const withoutPadding = (stored: string | null) => stored && stored.replace(/(\.\d\d\d*?)0+$/, '$1');
 
-const oneLine = (text: string | null) => text && text.replace(/[\r\n]+/g, ' ');
+const singleSpaced = (text: string | null) => text && text.replace(/\s+/g, ' ');
 
 const DESCRIPTION_LENGTH = 500;
 
 const asStored = (row: NormalizedRow): NormalizedRow => ({
 	...row,
 	amount: withoutPadding(row.amount)!,
-	description: oneLine(row.description)?.slice(0, DESCRIPTION_LENGTH) ?? null,
-	remittanceInformation: oneLine(row.remittanceInformation),
+	counterpartyName: singleSpaced(row.counterpartyName),
+	description: singleSpaced(row.description)?.slice(0, DESCRIPTION_LENGTH) ?? null,
+	remittanceInformation: singleSpaced(row.remittanceInformation),
 });
 
 function statedBalance({closingBalance, rows}: ExpectedStatement): StatementBalance | null {
