@@ -1,0 +1,18 @@
+{
+	"bank": "santander-es",
+	"format": "xlsx",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/sergiofdezmunguia/personal-os",
+			"commit": "588a3504901828315d8e476cb12fc014378dce19",
+			"path": "src/personal_os/finance/importers/santander.py"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The shape an importer's code describes, not a file seen from the bank: account lines above the table, newest row first, and amounts and balances as text with a typographic minus (U+2212)."
+}

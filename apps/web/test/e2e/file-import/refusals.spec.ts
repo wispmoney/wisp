@@ -1,10 +1,12 @@
-import type {CreateBankRequest} from '@wisp/contracts';
+import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 import {UNKNOWN_TABLE, camt053, rabobankExport, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
+const VERIFIED = BANK_LIST.find((bank) => bank.id === 'rabobank')!;
+const UNVERIFIED = BANK_LIST.find((bank) => bank.id === 'boursobank')!;
 const APRIL = statementFile(
   'statement-april.xml',
   camt053({
@@ -60,26 +62,58 @@ test.describe('files an import refuses', () => {
     expect(uploads).toBe(1);
   });
 
-  test('an old Excel file is refused with the formats to download instead', async ({
+  test('an old Excel file is refused with the formats to download instead, and its bank can be named unless it is verified', async ({
     page,
     freshAccount: _account,
   }) => {
     const title = "Old Excel files aren't supported";
+    const oldExcel = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0];
     await page.goto('/accounts');
     const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([
-      statementFile(
-        'statement.xls',
-        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]),
-      ),
-    ]);
+    const tellUs = files.sheet.getByRole('button', {name: 'Tell us your bank'});
+    const chooseOldExcel = async () => {
+      await files.fileInput.setInputFiles([statementFile('statement.xls', Buffer.from(oldExcel))]);
+      await expect(files.alert.getByText(title)).toBeVisible();
+    };
+    const changeBankTo = async (name: string) => {
+      await files.sheet.getByRole('button', {name: 'Change bank'}).click();
+      await files.sheet.getByRole('searchbox', {name: 'Search banks in every country'}).fill(name);
+      await files.sheet.getByRole('button', {name}).click();
+      await expect(files.alert).toHaveCount(0);
+    };
 
+    await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+    await files.drop(page.getByRole('main'), [{name: 'statement.xls', content: oldExcel}]);
     await expect(files.alert.getByText(title)).toBeVisible();
     await expect(files.alert).toContainText(
       'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.',
     );
     expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
+
+    const sent = page.waitForRequest(`${API_URL}/bank-imports/bank-requests`);
+    await tellUs.click();
+    await files.sheet.getByLabel('Bank name').fill('Example Old Excel Bank');
+    await files.sheet.getByRole('button', {name: 'Excel'}).click();
+    await files.sheet.getByRole('button', {name: 'Send'}).click();
+    await expect(files.sheet.getByRole('status')).toContainText('We read every request');
+    expect((await sent).postDataJSON()).toEqual({
+      bankName: 'Example Old Excel Bank',
+      country: 'NL',
+      fileTypes: ['excel'],
+    } satisfies CreateBankRequest);
+    await files.done.click();
+
+    await files.open();
+    await chooseOldExcel();
+    await expect(tellUs).toBeVisible();
+
+    await changeBankTo(UNVERIFIED.name);
+    await chooseOldExcel();
+    await expect(tellUs).toBeVisible();
+
+    await changeBankTo(VERIFIED.name);
+    await chooseOldExcel();
+    await expect(tellUs).toHaveCount(0);
   });
 
   test('a PDF statement is refused with the formats to download instead, and a bank with nothing else can be named', async ({

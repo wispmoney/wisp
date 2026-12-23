@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {addDataSheet} from './add-data-sheet';
 import {sidebar} from './sidebar';
 
-type DroppedFile = {name: string; content: string};
+type DroppedFile = {name: string; content: string | number[]};
 
 export function statementImport(page: Page) {
   const sheet = addDataSheet(page).root;
@@ -43,7 +43,10 @@ export function statementImport(page: Page) {
     async drop(target: Locator, files: DroppedFile[]) {
       const transfer = await page.evaluateHandle((dropped) => {
         const data = new DataTransfer();
-        for (const {name, content} of dropped) data.items.add(new File([content], name));
+        for (const {name, content} of dropped)
+          data.items.add(
+            new File([typeof content === 'string' ? content : Uint8Array.from(content)], name),
+          );
         return data;
       }, files);
       await target.dispatchEvent('dragenter', {dataTransfer: transfer});

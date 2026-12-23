@@ -73,6 +73,13 @@ function validateConfig(config) {
   return errors;
 }
 
+const RAISE_WITH_ROOM = 'shorten it, or raise that number to a multiple of 250 with 100 words to spare';
+
+function overLimit(doc, words, limit) {
+  const message = `${words} words is over its ${limit}`;
+  return posix.basename(doc) === 'AGENTS.md' ? message : `${message}: ${RAISE_WITH_ROOM}`;
+}
+
 function baseBudget(file, config) {
   const rule = (config.budgets ?? []).find((budget) => globToRegExp(budget.pattern).test(file));
   return rule ? rule.words : config.defaultBudget;
@@ -211,10 +218,10 @@ export function checkDocs({tracked, read, config}) {
       if (words <= budget) {
         report(1, `${words} words is within the ${budget}-word budget: remove its override`);
       } else if (words > override.words) {
-        report(1, `${words} words is over its ${override.words}-word override`);
+        report(1, overLimit(doc, words, `${override.words}-word override`));
       }
     } else if (words > budget) {
-      report(1, `${words} words is over its ${budget}-word budget`);
+      report(1, overLimit(doc, words, `${budget}-word budget`));
     }
 
     for (const segment of codeSegments(text)) {
