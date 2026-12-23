@@ -1034,7 +1034,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'field-error',
-      part: ':scope > div > div:last-child',
+      part: '[role=status] > div',
       ...paint('color', COLOURS.negative),
     },
   ],

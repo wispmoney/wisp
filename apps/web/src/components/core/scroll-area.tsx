@@ -7,15 +7,18 @@ const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 type ScrollAreaProps = {
+  label: string;
   className?: string;
   viewportClassName?: string;
   children?: ReactNode;
 };
 
-export function ScrollArea({className, viewportClassName, children}: ScrollAreaProps) {
+export function ScrollArea({label, className, viewportClassName, children}: ScrollAreaProps) {
   if (COARSE_POINTER)
     return (
       <div
+        role='group'
+        aria-label={label}
         className={cn(
           'overflow-auto overscroll-contain focus-ring focus-inside',
           className,
@@ -28,6 +31,8 @@ export function ScrollArea({className, viewportClassName, children}: ScrollAreaP
   return (
     <BaseScrollArea.Root className={cn('scroll-ring relative flex flex-col', className)}>
       <BaseScrollArea.Viewport
+        role='group'
+        aria-label={label}
         className={cn(
           'min-h-0 flex-1 overscroll-contain rounded-[inherit] outline-none',
           viewportClassName,

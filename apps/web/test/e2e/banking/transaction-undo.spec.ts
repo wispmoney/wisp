@@ -67,6 +67,7 @@ test('a correction made while Undo is still reading the transaction back stays',
     await chooseCategory(page, 'Eating out');
     await details.update.click();
     await expect(details.button(/Saving…/)).toHaveAttribute('aria-busy', 'true');
+    await expect(details.root.getByRole('status').filter({hasText: 'Saving…'})).toHaveCount(1);
     expect(await stored(page, ids.slice(0, 1))).toEqual([UNCATEGORIZED]);
     expect(sent).toEqual([]);
   } finally {
@@ -245,6 +246,7 @@ test('when only the answer to Undo is lost, Wisp says it is unsure, and Undo aga
   try {
     await details.undo.click();
     await expect.poll(() => release.held.length).toBe(1);
+    await expect(details.root.getByRole('status')).toHaveText('Undoing…');
   } finally {
     release();
   }

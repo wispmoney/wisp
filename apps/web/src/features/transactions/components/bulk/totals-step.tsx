@@ -1,5 +1,5 @@
 import {PreviewRow} from '@/components/core/preview-row';
-import {Tabs} from '@/components/core/tabs';
+import {TabPanel, Tabs} from '@/components/core/tabs';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
@@ -54,19 +54,8 @@ export function BulkTotalsStep({
   const {rowAccount} = useActiveBankAccounts();
   const canGoEitherWay = mayDifferInTotals(draft);
   const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
-  return (
-    <div className='flex flex-col'>
-      {canGoEitherWay && (
-        <Tabs
-          label='In totals'
-          value={leaveOut ? 'out' : 'in'}
-          onValueChange={(value) => onChange(value === 'out')}
-          items={[
-            {value: 'out', label: 'Leave out'},
-            {value: 'in', label: 'Count again'},
-          ]}
-        />
-      )}
+  const change = (
+    <>
       <div className='grid *:col-start-1 *:row-start-1'>
         {[true, false]
           .filter((way) => canGoEitherWay || way === leaveOut)
@@ -97,6 +86,21 @@ export function BulkTotalsStep({
           and {(selected - EXAMPLES).toLocaleString()} more
         </p>
       )}
-    </div>
+    </>
+  );
+  if (!canGoEitherWay) return change;
+  const way = leaveOut ? 'out' : 'in';
+  return (
+    <Tabs
+      label='In totals'
+      value={way}
+      onValueChange={(value) => onChange(value === 'out')}
+      items={[
+        {value: 'out', label: 'Leave out'},
+        {value: 'in', label: 'Count again'},
+      ]}
+    >
+      <TabPanel value={way}>{change}</TabPanel>
+    </Tabs>
   );
 }

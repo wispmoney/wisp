@@ -98,7 +98,7 @@ test.describe('the top bar', () => {
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 
-  test('underlines the open page in the action colour, and a hovered item takes that colour', async ({
+  test('underlines the open page in the action colour, or the text colour where the browser forces colours, and a hovered item takes the action colour', async ({
     page,
   }) => {
     await page.goto('/');
@@ -121,6 +121,11 @@ test.describe('the top bar', () => {
     });
     await other.hover();
     await expect(other).toHaveCSS('color', action);
+
+    await page.emulateMedia({forcedColors: 'active'});
+    const {underline} = await itemLook(open);
+    const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(underline?.colour).not.toBe(paper);
   });
 
   test('sits over the page column, which scrolls inside under its own bar that widens on hover and while dragged', async ({

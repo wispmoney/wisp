@@ -21,7 +21,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
+import {type ComponentProps, Fragment, useLayoutEffect, useRef, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
@@ -110,8 +110,10 @@ function chartDays({missing = [] as number[], through = 14, usual = true} = {}):
 }
 
 function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
     <SpendingChart
+      ref={ref}
       days={days}
       at={at}
       currency='EUR'
@@ -487,7 +489,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Focus on a part that scrolls'>
             <FocusedWithin data-sample='scroll-focus' parts='[data-id$="viewport"]'>
-              <ScrollArea className='h-20 rounded-focus'>
+              <ScrollArea label='Long name' className='h-20 rounded-focus'>
                 <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
               </ScrollArea>
             </FocusedWithin>

@@ -4,6 +4,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {addDataSheet, expect, home, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
 import {
+  atDoubleText,
   atLargeText,
   atUsualText,
   boxOf,
@@ -98,6 +99,9 @@ for (const {width, at, text} of [
   {width: 250, at: atUsualText, text: 'usual'},
   {width: 320, at: atLargeText, text: '150%'},
   {width: 390, at: atLargeText, text: '150%'},
+  {width: 320, at: atDoubleText, text: '200%'},
+  {width: 390, at: atDoubleText, text: '200%'},
+  {width: 430, at: atDoubleText, text: '200%'},
 ])
   test(`at ${text} text on a ${width}px phone, the dock shows each page's whole name, apart from the next`, async ({
     page,
@@ -115,7 +119,10 @@ for (const {width, at, text} of [
             const text = document.createRange();
             text.selectNodeContents(label);
             const {left, right} = text.getBoundingClientRect();
-            return {left, right, isWhole: label.scrollWidth <= label.clientWidth + 1};
+            const isWhole =
+              label.scrollWidth <= label.clientWidth + 1 &&
+              label.scrollHeight <= label.clientHeight + 1;
+            return {left, right, isWhole};
           }),
         ),
       );
@@ -124,7 +131,7 @@ for (const {width, at, text} of [
       expect(names[0].left).toBeGreaterThanOrEqual(dock.x);
       expect(names[3].right).toBeLessThanOrEqual(dock.x + dock.width);
       for (const [index, {left}] of names.slice(1).entries())
-        expect(left).toBeGreaterThan(names[index].right + 1);
+        expect(left).toBeGreaterThan(names[index].right + 4);
     });
   });
 

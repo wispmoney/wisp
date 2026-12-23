@@ -258,7 +258,7 @@ test.describe('on a phone', () => {
       });
     });
 
-  test('tapping the chart reads that day until Reset goes back to the latest day', async ({
+  test('tapping the chart reads that day until Reset goes back to the latest day, on the chart and without scrolling', async ({
     page,
     bankData,
   }) => {
@@ -273,9 +273,14 @@ test.describe('on a phone', () => {
       'aria-valuetext',
       '3 November, €1,200.00 spent, usual €1,361.33',
     );
+    const scrolled = () => pageScroller(page).evaluate((element) => element.scrollTop);
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, 40));
+    const before = await scrolled();
     await reset.tap();
     await expect(chart).toHaveAttribute('aria-valuetext', /^5 November/);
     await expect(reset).toHaveCount(0);
+    await expect(chart).toBeFocused();
+    expect(await scrolled()).toBe(before);
   });
 
   test('dragging along the chart reads each day without a request or a history entry, and the page scrolls', async ({

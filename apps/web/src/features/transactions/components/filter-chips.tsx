@@ -19,7 +19,7 @@ export function FilterChips({
   chips: Chip[];
   onEdit: (facet: Facet, opener: HTMLElement) => void;
   onRemove: (key: Chip['key']) => Promise<void>;
-  onClear: () => void;
+  onClear: () => Promise<void>;
   fallbackFocus: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -56,7 +56,10 @@ export function FilterChips({
         );
       })}
       {chips.length > 1 && (
-        <Button variant='text' onClick={onClear}>
+        <Button
+          variant='text'
+          onClick={() => void onClear().then(() => requestAnimationFrame(fallbackFocus))}
+        >
           Clear all
         </Button>
       )}
