@@ -69,6 +69,13 @@ test('a chosen range is refused with the reason and the field to change', () => 
     field: 'to',
     text: RANGE_PROBLEMS.endsFirst,
   });
+  for (const [from, to, field] of [
+    ['20266-10-12', '2026-10-12', 'from'],
+    ['12026-10-12', '12026-10-13', 'from'],
+    ['2026-10-01', '20266-10-12', 'to'],
+    ['2026-10-01', '122026-10-12', 'to'],
+  ])
+    expect(problem(from, to), `${from} ${to}`).toEqual({field, text: RANGE_PROBLEMS.longYear});
   const longest = daysAfter('2016-01-01', REPORT_CUSTOM_PERIOD_MAX_DAYS - 1);
   expect(problem('2016-01-01', longest)).toBeNull();
   expect(problem('2016-01-01', daysAfter(longest, 1))).toEqual({

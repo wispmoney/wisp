@@ -93,7 +93,7 @@ export function AccountChooser({
         </div>
       )}
       {!failure && accounts?.length !== 0 && (
-        <div className='flex flex-wrap items-center gap-x-6 font-text'>
+        <div className='flex flex-wrap items-center gap-x-6 font-text pointer-coarse:min-h-touch'>
           <p
             role={accounts && 'status'}
             className='mr-auto text-detail text-ink-quiet tabular-nums'

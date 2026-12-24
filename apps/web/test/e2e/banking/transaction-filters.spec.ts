@@ -318,7 +318,7 @@ test.describe('the date range filter', () => {
     await expect(datesButton(page, '10 Mar 2025 – 31 Dec 2025')).toBeVisible();
   });
 
-  test('a first date after the last says so and holds Show until the range is whole again', async ({
+  test('a range that cannot be searched says why and holds Show until it is whole again', async ({
     page,
   }) => {
     await page.goto(`/transactions?date=${dateParam('2025-01-01', '2025-12-31')}`);
@@ -327,6 +327,9 @@ test.describe('the date range filter', () => {
     await dates.from.fill('2026-08-20');
     await expect(dates.to).toHaveAccessibleDescription(error);
     await expect(dates.root.getByRole('status').filter({hasText: error})).toHaveCount(1);
+    await expect(dates.show).toBeDisabled();
+    await dates.to.fill('12026-08-24');
+    await expect(dates.to).toHaveAccessibleDescription('Enter a year with 4 digits.');
     await expect(dates.show).toBeDisabled();
     await dates.to.fill('2026-08-24');
     await expect(dates.root.getByText(error)).toHaveCount(0);

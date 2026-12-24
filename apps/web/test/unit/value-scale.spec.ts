@@ -53,16 +53,15 @@ test('every value lies inside the plot, and the base is zero or the end of the a
     }
 });
 
-test('short axis labels are written in full when shortening would repeat one', () => {
-  expect(axisLabels([0, 50_000, 100_000, 150_000], 'EUR', false)).toEqual([
-    '€0',
-    '€500',
-    '€1k',
-    '€1.5k',
+test('an axis label states the amount of its line', () => {
+  const labels = (cents: number[], wide: boolean) => axisLabels(cents, 'EUR', wide);
+  expect(labels([0, 50_000, 100_000, 150_000], false)).toEqual(['€0', '€500', '€1k', '€1.5k']);
+  expect(labels([0, 50_000, 100_000, 150_000], true)).toEqual(['€0', '€500', '€1,000', '€1,500']);
+  expect(labels([942_000, 942_100, 942_200], false)).toEqual(['€9,420', '€9,421', '€9,422']);
+  expect(labels([9_350_000, 9_375_000, 9_400_000], false)).toEqual([
+    '€93,500',
+    '€93,750',
+    '€94,000',
   ]);
-  expect(axisLabels([942_000, 942_100, 942_200], 'EUR', false)).toEqual([
-    '€9,420',
-    '€9,421',
-    '€9,422',
-  ]);
+  expect(labelled([700])).toEqual([0, 5, 10, 15]);
 });

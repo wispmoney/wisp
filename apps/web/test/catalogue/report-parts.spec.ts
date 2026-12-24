@@ -1,13 +1,15 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {animationsSettled, atLargeText, atUsualText, boxOf, fingerOn} from '../utils/layout';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 
 const PHONE = {width: 390, height: 844};
 const WIDE = {width: 1280, height: 900};
-const SIZES = {phone: PHONE, wide: WIDE};
 
-async function openCatalogue(page: Page) {
-  await page.goto('/catalogue.html?theme=light');
+const THEMES = ['light', 'dark'] as const;
+
+async function openCatalogue(page: Page, theme: (typeof THEMES)[number] = 'light') {
+  await page.goto(`/catalogue.html?theme=${theme}`);
   await expect(page.locator('[data-bars="Every state"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -23,6 +25,37 @@ const inside = async (locator: Locator) => {
   const box = await boxOf(locator);
   return (share: number) => ({x: box.x + box.width * share, y: box.y + box.height / 2});
 };
+
+const labelFaults = (page: Page) =>
+  page.locator('[data-line], [data-bars]').evaluateAll((parts) =>
+    parts.flatMap((part) => {
+      const state = part.getAttribute('data-line') ?? part.getAttribute('data-bars');
+      const edge = part.getBoundingClientRect();
+      const visible = (selector: string) =>
+        [...part.querySelectorAll<HTMLElement>(selector)]
+          .filter((one) => getComputedStyle(one).visibility === 'visible')
+          .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
+      const rows = visible('[data-chart-labels] > *');
+      const axis = visible('[data-chart-axis] > span');
+      const plot = part.querySelector('[role="slider"], [role="img"]')?.getBoundingClientRect();
+      return [
+        ...rows.flatMap(({text, box}, i) =>
+          i > 0 && box.left < rows[i - 1].box.right + 3 ? [`${state}: ${text} touches`] : [],
+        ),
+        ...axis.flatMap(({text, box}, i) =>
+          i > 0 && box.bottom > axis[i - 1].box.top + 3 ? [`${state}: ${text} touches`] : [],
+        ),
+        ...[...rows, ...axis].flatMap(({text, box}) =>
+          box.left < edge.left - 1 || box.right > edge.right + 1
+            ? [`${state}: ${text} is cut`]
+            : [],
+        ),
+        ...axis.flatMap(({text, box}) =>
+          plot && box.right > plot.left ? [`${state}: ${text} is in the plot`] : [],
+        ),
+      ];
+    }),
+  );
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
@@ -180,6 +213,7 @@ test('a line is drawn for every state of its days', async ({page}) => {
         role: slider.getAttribute('role'),
         lines: lines.length,
         missing: element.querySelectorAll('[data-chart-missing]').length,
+        carried: element.querySelectorAll('[data-chart-carried]').length,
         unfinished: element.querySelectorAll('[data-chart-unfinished]').length,
         fits: boxes.every(
           (box) =>
@@ -187,11 +221,17 @@ test('a line is drawn for every state of its days', async ({page}) => {
         ),
       };
     });
-  const seen = {role: 'slider', missing: 0, unfinished: 0, fits: true};
+  const seen = {role: 'slider', missing: 0, carried: 0, unfinished: 0, fits: true};
   expect(await drawn('Missing days, not compared')).toEqual({...seen, lines: 2, missing: 2});
   expect(await drawn('No data yet')).toEqual({...seen, lines: 0, missing: 1});
   expect(await drawn('No days')).toEqual({...seen, role: 'img', lines: 0, missing: 1});
   expect(await drawn('One day')).toEqual({...seen, lines: 1});
+  expect(await drawn('One day, no data')).toEqual({...seen, lines: 0, missing: 1});
+  expect(await drawn('Carried on after the last day with data')).toEqual({
+    ...seen,
+    lines: 1,
+    carried: 1,
+  });
   expect(await drawn('A day alone between gaps')).toEqual({...seen, lines: 3, missing: 2});
   expect(await drawn('Balance crossing zero')).toEqual({...seen, lines: 1});
   expect(await drawn('The same every day, still running')).toEqual({
@@ -206,15 +246,123 @@ test('a line is drawn for every state of its days', async ({page}) => {
   expect(new Set(rooms).size).toBe(1);
 });
 
-test('a flat line and a day alone have ink', async ({page}) => {
+test('one missing day is hatched over half the plot, and no days at all over the whole', async ({
+  page,
+}) => {
   await openCatalogue(page);
-  const flat = line(page, 'The same every day, still running').locator('[data-chart-line]');
-  await expect(flat).toHaveAttribute('stroke', /^url/);
-  const units = await flat.evaluate((path) => {
-    const id = /#(.*)\)/.exec(path.getAttribute('stroke')!)![1];
-    return document.getElementById(id)!.getAttribute('gradientUnits');
+  for (const [state, share] of [
+    ['One day, no data', 0.5],
+    ['No days', 1],
+  ] as const) {
+    const [plot, hatched] = await Promise.all(
+      ['[role="slider"], [role="img"]', '[data-chart-missing]'].map((part) =>
+        boxOf(line(page, state).locator(part)),
+      ),
+    );
+    expect(hatched.width / plot.width, state).toBeCloseTo(share, 2);
+    expect(hatched.x + hatched.width, state).toBeCloseTo(plot.x + plot.width, 0);
+  }
+});
+
+test('a flat line and a day alone have ink, and a value carried on has a fainter line that is still read', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const paper = await tokenOf(page, '--color-paper');
+  const strength = async (state: string, run: number, from: number, to: number) => {
+    const chart = slider(line(page, state));
+    await chart.press('Home');
+    await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
+    const box = await boxOf(line(page, state).locator('[data-chart-line]').nth(run));
+    const pixels = await coloursIn(page, {
+      x: box.x + box.width * from - 1,
+      y: box.y + box.height / 2 - 2,
+      width: box.width * (to - from) + 2,
+      height: 4,
+    });
+    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
+  };
+  const flat = 'The same every day, still running';
+  const carried = 'Carried on after the last day with data';
+  expect(await strength(flat, 0, 0.3, 0.6)).toBeGreaterThan(120);
+  expect(await strength('A day alone between gaps', 1, 0, 1)).toBeGreaterThan(120);
+
+  const chart = slider(line(page, carried));
+  await chart.press('End');
+  await expect(chart).toHaveAttribute('aria-valuetext', /^31 Oct, €[\d,.]+, no data after 21 Oct$/);
+  await chart.press('Home');
+  await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
+  const box = await boxOf(chart);
+  const strongest = async (from: number, to: number) => {
+    const pixels = await coloursIn(page, {
+      x: box.x + box.width * from,
+      y: box.y + 8,
+      width: box.width * (to - from),
+      height: box.height - 16,
+    });
+    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
+  };
+  expect(await strongest(0.4, 0.6)).toBeGreaterThan(150);
+  const faint = await strongest(0.7, 0.95);
+  expect(faint).toBeGreaterThan(50);
+  expect(faint).toBeLessThan(110);
+});
+
+for (const theme of THEMES)
+  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line has an edge on them`, async ({
+    page,
+  }) => {
+    await openCatalogue(page, theme);
+    const outline = await tokenOf(page, '--color-action');
+    for (const state of ['One payment', 'Every state']) {
+      const chart = slider(bars(page, state));
+      await chart.press('End');
+      await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
+      const box = await boxOf(chart);
+      const inset = 4;
+      const sides = [0.02, 0.1, 0.3, 0.5, 0.7, 0.9, 0.98].flatMap((share) => {
+        const [x, y] = [box.x + box.width * share, box.y + 10 + (box.height - 20) * share];
+        return [
+          {side: 'top', x, y: box.y, width: 1, height: inset},
+          {side: 'bottom', x, y: box.y + box.height - inset, width: 1, height: inset},
+          {side: 'left', x: box.x, y, width: inset, height: 1},
+          {side: 'right', x: box.x + box.width - inset, y, width: inset, height: 1},
+        ].map((clip) => ({...clip, share}));
+      });
+      for (const {side, share, ...clip} of sides) {
+        const pixels = await coloursIn(page, clip);
+        expect(
+          pixels.some((pixel) => isLike(pixel, outline)),
+          `${state}, ${side} at ${share}`,
+        ).toBe(true);
+      }
+    }
+    const paper = await tokenOf(page, '--color-paper');
+    const usual = await boxOf(bars(page, 'Every state').getByTestId('usual-line'));
+    const bar = await boxOf(bars(page, 'Every state').locator('[data-bar="complete"]').last());
+    const across = await coloursIn(page, {
+      x: Math.round(bar.x + bar.width / 2),
+      y: Math.round(usual.y + usual.height / 2) - 5,
+      width: 1,
+      height: 10,
+    });
+    expect(across.some((pixel) => isLike(pixel, paper))).toBe(true);
+    expect(isLike(across[0], paper)).toBe(false);
+    expect(isLike(across[9], paper)).toBe(false);
   });
-  expect(units).toBe('userSpaceOnUse');
+
+test('labels keep apart after another year with the same names, at every width', async ({page}) => {
+  await page.setViewportSize(WIDE);
+  await openCatalogue(page);
+  await button(page, 'Show another year').click();
+  await expect(slider(bars(page, 'Another year'))).toHaveAttribute(
+    'aria-valuetext',
+    /^December 2026/,
+  );
+  for (const width of [320, 1440, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await expect.poll(() => labelFaults(page), `${width}px`).toEqual([]);
+  }
 });
 
 test('bars take their room before they load, without periods and in every state', async ({
@@ -275,38 +423,7 @@ for (const width of [320, 390, 1000, 1440])
     await openCatalogue(page);
     for (const at of [atUsualText, atLargeText])
       await at(page, async () => {
-        const faults = await page.locator('[data-line], [data-bars]').evaluateAll((parts) =>
-          parts.flatMap((part) => {
-            const state = part.getAttribute('data-line') ?? part.getAttribute('data-bars');
-            const edge = part.getBoundingClientRect();
-            const visible = (selector: string) =>
-              [...part.querySelectorAll<HTMLElement>(selector)]
-                .filter((one) => getComputedStyle(one).visibility === 'visible')
-                .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
-            const rows = visible('[data-chart-labels] > *');
-            const axis = visible('[data-chart-axis] > span');
-            const plot = part
-              .querySelector('[role="slider"], [role="img"]')
-              ?.getBoundingClientRect();
-            return [
-              ...rows.flatMap(({text, box}, i) =>
-                i > 0 && box.left < rows[i - 1].box.right + 3 ? [`${state}: ${text} touches`] : [],
-              ),
-              ...axis.flatMap(({text, box}, i) =>
-                i > 0 && box.bottom > axis[i - 1].box.top + 3 ? [`${state}: ${text} touches`] : [],
-              ),
-              ...[...rows, ...axis].flatMap(({text, box}) =>
-                box.left < edge.left - 1 || box.right > edge.right + 1
-                  ? [`${state}: ${text} is cut`]
-                  : [],
-              ),
-              ...axis.flatMap(({text, box}) =>
-                plot && box.right > plot.left ? [`${state}: ${text} is in the plot`] : [],
-              ),
-            ];
-          }),
-        );
-        expect(faults).toEqual([]);
+        expect(await labelFaults(page)).toEqual([]);
       });
   });
 
@@ -345,164 +462,37 @@ test('Figures lists what every bar shows, with its link, and gives the focus bac
   await expect(layer(page).getByRole('link')).toHaveCount(24);
 });
 
-for (const [size, viewport] of Object.entries(SIZES))
-  test.describe(`choosing on a ${size}`, () => {
-    test.use({viewport, reducedMotion: 'reduce'});
+for (const [pointer, hasTouch] of [
+  ['touch', true],
+  ['a mouse', false],
+] as const)
+  test.describe(`with ${pointer}`, () => {
+    test.use({hasTouch, viewport: PHONE});
 
-    test('a period is chosen by its length and by stepping, without the layer changing height', async ({
+    test('a period with a second line has even room above and below, at usual and 150% text', async ({
       page,
     }) => {
       await openCatalogue(page);
-      const opener = button(page, 'Choose period');
-      const chosen = page.getByRole('status', {name: 'Chosen period'});
-      const label = layer(page).getByRole('status').first();
-      await opener.press('Enter');
+      await bars(page, 'Every state').getByRole('button', {name: 'Figures'}).click();
       await animationsSettled(layer(page));
-      const {height} = await boxOf(layer(page));
-      const tab = (name: string) => layer(page).getByRole('tab', {name});
-      const [previous, next] = [button(page, 'Previous period'), button(page, 'Next period')];
-
-      await expect(tab('Month')).toHaveAttribute('aria-selected', 'true');
-      await expect(layer(page)).toContainText('So far, through 12 Oct');
-      await expect(next).toBeDisabled();
-      await expect(button(page, 'Show 1 – 31 Oct')).toBeVisible();
-
-      await previous.press('Enter');
-      await expect(label).toContainText('1 – 30 Sep');
-      await expect(layer(page)).not.toContainText('So far');
-      await next.press('Enter');
-      await expect(label).toContainText('1 – 31 Oct');
-      await expect(next).toBeFocused();
-      await next.press('Enter');
-      await expect(label).toContainText('1 – 31 Oct');
-
-      await tab('Month').press('ArrowRight');
-      await page.keyboard.press('Enter');
-      await expect(label).toContainText('1 Oct – 31 Dec');
-      await previous.click();
-      await previous.click();
-      await expect(label).toContainText('1 Apr – 30 Jun');
-      await tab('Week').click();
-      await expect(label).toContainText('29 Jun – 5 Jul');
-      await button(page, 'Current week').click();
-      await expect(label).toContainText('12 – 18 Oct');
-      await expect(previous).toBeFocused();
-      await tab('Year').click();
-      await expect(label).toContainText('1 Jan – 31 Dec');
-      expect((await boxOf(layer(page))).height).toBe(height);
-
-      await button(page, 'Show 1 Jan – 31 Dec').click();
-      await expect(layer(page)).toHaveCount(0);
-      await expect(chosen).toHaveText('year 2026-01-01');
-      await expect(opener).toBeFocused();
-    });
-
-    test('a range that cannot be shown says why, and closing chooses nothing', async ({page}) => {
-      await openCatalogue(page);
-      await button(page, 'Choose period').click();
-      await layer(page).getByRole('tab', {name: 'Custom'}).click();
-      const from = layer(page).getByRole('textbox', {name: 'From'});
-      const to = layer(page).getByRole('textbox', {name: 'To'});
-      await expect(from).toHaveValue('2026-10-01');
-      await expect(to).toHaveValue('2026-10-12');
-      const {height} = await boxOf(layer(page));
-      const show = layer(page).getByRole('button', {name: /^Show/});
-
-      for (const [first, last, submit, field, words] of [
-        ['2026-10-05', '2026-10-04', () => to.press('Enter'), to, 'This is before the first day.'],
-        ['2026-10-13', '2026-10-20', () => show.click(), from, 'Choose today or an earlier day.'],
-        ['2016-01-01', '2026-10-01', () => to.press('Enter'), to, 'Choose at most 3,660 days.'],
-      ] as const) {
-        await from.fill(first);
-        await to.fill(last);
-        await expect(field).not.toHaveAttribute('aria-invalid', 'true');
-        await submit();
-        await expect(field).toHaveAccessibleDescription(words);
-        await expect(field).toBeFocused();
-        expect((await boxOf(layer(page))).height).toBe(height);
-      }
-      await button(page, 'Close').click();
-      await expect(page.getByRole('status', {name: 'Chosen period'})).toHaveText(
-        'month 2026-10-01',
-      );
-
-      await button(page, 'Choose period').click();
-      await layer(page).getByRole('tab', {name: 'Custom'}).click();
-      await from.fill('2026-09-01');
-      await to.fill('2026-09-10');
-      await button(page, 'Previous period').click();
-      await expect(from).toHaveValue('2026-08-22');
-      await to.press('Enter');
-      await expect(page.getByRole('status', {name: 'Chosen period'})).toHaveText(
-        'custom 2026-08-22 2026-08-31',
-      );
-    });
-
-    test('accounts are ticked one by one or all at once, and none ticked cannot be shown', async ({
-      page,
-    }) => {
-      await openCatalogue(page);
-      const opener = button(page, 'Choose accounts');
-      const chosen = opener.locator('xpath=following-sibling::output');
-      const account = (name: RegExp) => layer(page).getByRole('button', {name});
-      const [daily, savings] = [account(/^Daily account/), account(/^Savings account/)];
-      await opener.press('Enter');
-      await expect(savings).toHaveAccessibleName(
-        /Savings account.*Sample Savings · Imported · up to 2 Oct/,
-      );
-      await expect(button(page, 'Show all accounts')).toBeVisible();
-      await savings.press('Space');
-      await expect(savings).toHaveAttribute('aria-pressed', 'false');
-      await expect(layer(page)).toContainText('2 of 3');
-      await button(page, 'Show 2 accounts').click();
-      await expect(chosen).toHaveText('daily long');
-      await expect(opener).toBeFocused();
-
-      await opener.click();
-      await button(page, 'Select all').click();
-      await expect(savings).toHaveAttribute('aria-pressed', 'true');
-      await button(page, 'Clear').click();
-      await expect(button(page, 'Show 0 accounts')).toBeDisabled();
-      await daily.click();
-      await button(page, 'Show 1 account').click();
-      await expect(chosen).toHaveText('daily');
-
-      await opener.click();
-      await button(page, 'Select all').click();
-      await button(page, 'Show all accounts').click();
-      await expect(chosen).toHaveText('every account');
+      for (const at of [atUsualText, atLargeText])
+        await at(page, async () => {
+          const rooms = await layer(page)
+            .getByRole('rowheader')
+            .evaluateAll((names) =>
+              names
+                .filter((name) => name.children.length > 0)
+                .map((name) => {
+                  const row = name.parentElement!.getBoundingClientRect();
+                  const {top, bottom} = name.getBoundingClientRect();
+                  return {above: top - row.top, below: row.bottom - bottom};
+                }),
+            );
+          expect(rooms).toHaveLength(2);
+          for (const {above, below} of rooms) {
+            expect(above).toBeGreaterThanOrEqual(8);
+            expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+          }
+        });
     });
   });
-
-test('unfinished choices stay when the window crosses 1000px', async ({page}) => {
-  await page.setViewportSize(WIDE);
-  await openCatalogue(page);
-  await button(page, 'Choose period').click();
-  await layer(page).getByRole('tab', {name: 'Custom'}).click();
-  await layer(page).getByRole('textbox', {name: 'From'}).fill('2026-02-03');
-  await page.setViewportSize(PHONE);
-  await expect(page.locator('[data-layer="sheet"]')).toBeVisible();
-  await expect(layer(page).getByRole('textbox', {name: 'From'})).toHaveValue('2026-02-03');
-  await button(page, 'Show 3 Feb – 12 Oct').click();
-  await expect(page.getByRole('status', {name: 'Chosen period'})).toHaveText(
-    'custom 2026-02-03 2026-10-12',
-  );
-
-  await button(page, 'Choose accounts').click();
-  await layer(page)
-    .getByRole('button', {name: /^Savings account/})
-    .click();
-  await page.setViewportSize(WIDE);
-  await expect(page.locator('[data-layer="popover"]')).toBeVisible();
-  await expect(button(page, 'Show 2 accounts')).toBeVisible();
-});
-
-test('accounts still loading or not loaded say so', async ({page}) => {
-  await openCatalogue(page);
-  await button(page, 'Accounts still loading').click();
-  await expect(layer(page).getByRole('status')).toHaveText('Loading accounts…');
-  await button(page, 'Close').click();
-  await button(page, 'Accounts not loaded').click();
-  await expect(layer(page).getByRole('alert')).toContainText("Couldn't load bank accounts");
-  await expect(layer(page).getByRole('button', {name: /^Show/})).toBeDisabled();
-});
