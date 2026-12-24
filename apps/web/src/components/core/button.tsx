@@ -48,7 +48,10 @@ const VARIANTS = {
 const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
-  start: 'right-0 left-bleed justify-end',
+  start: cn(
+    'inset-x-0 justify-center before:w-bleed before:min-w-ring-room before:shrink-2',
+    'after:w-ring-gap after:min-w-ring-room after:grow',
+  ),
 } as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
@@ -188,7 +191,7 @@ export function Button({
             waitsAt && WAITS_AT[waitsAt],
           )}
         >
-          <span className='mr-auto'>{waitingLabel}</span>
+          <span className='shrink-0'>{waitingLabel}</span>
         </span>
       )}
     </>

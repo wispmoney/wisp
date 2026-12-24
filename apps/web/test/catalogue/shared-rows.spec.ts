@@ -269,16 +269,18 @@ test('two actions of a page state share one middle', async ({page}) => {
   expect(filled.y + filled.height / 2).toBeCloseTo(text.y + text.height / 2, 0);
 });
 
-const SIZES = [320, 390, 1000, 1440].flatMap((width) => [
-  {width, text: atUsualText, at: `${width}px`},
-  {width, text: atLargeText, at: `${width}px, 150% text`},
-]);
+const sizesAt = (widths: number[]) =>
+  widths.flatMap((width) => [
+    {width, text: atUsualText, at: `${width}px`},
+    {width, text: atLargeText, at: `${width}px, 150% text`},
+  ]);
 
 test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
   page,
 }) => {
+  test.slow();
   await openCatalogue(page);
-  for (const {width, text, at} of SIZES) {
+  for (const {width, text, at} of sizesAt([320, 360, 390, 430, 1440])) {
     await page.setViewportSize({width, height: 900});
     await text(page, async () => {
       const alone = sample(page, 'retry-page');
@@ -291,11 +293,23 @@ test('Try again on a page stands in its middle, and in every block 24 px from an
       expect(busy.left - ring.left, at).toBeGreaterThan(3);
       expect(ring.right - busy.right, at).toBeGreaterThan(3);
       const start = sample(page, 'text-busy-start');
-      const [box, said] = [await pressArea(start), await wordsAt(start, 'Trying')];
+      await start.focus();
+      const [box, said] = [await boxOf(start), await wordsAt(start, 'Trying')];
+      const outline = await start.evaluate((button) => {
+        const {outlineStyle, outlineWidth, outlineOffset} = getComputedStyle(button, '::after');
+        return {
+          outlineStyle,
+          inside: parseFloat(outlineWidth) === -parseFloat(outlineOffset),
+          width: parseFloat(outlineWidth),
+        };
+      });
+      expect(outline, at).toMatchObject({outlineStyle: 'solid', inside: true});
+      const before = said.left - box.x - outline.width;
+      const after = box.x + box.width - outline.width - said.right;
+      expect(Math.min(before, after), at).toBeGreaterThanOrEqual(1);
       const {x} = await boxOf(start.locator('svg'));
-      const latest = box.right - (said.right - said.left);
-      expect(said.left, at).toBeCloseTo(Math.min(x, latest), 0);
-      expect(text === atLargeText || latest >= x, at).toBe(true);
+      expect(said.left, at).toBeLessThan(x + 0.5);
+      expect(said.left > x - 0.5 || after < 3.1, at).toBe(true);
     });
   }
   await page.setViewportSize({width: 390, height: 900});
@@ -391,7 +405,7 @@ test('in forced colours the open row keeps an edge that other rows lack', async 
 
 test('titles of link rows start at one place with and without an amount', async ({page}) => {
   await openCatalogue(page);
-  for (const {width, text, at} of SIZES) {
+  for (const {width, text, at} of sizesAt([320, 390, 1000, 1440])) {
     await page.setViewportSize({width, height: 900});
     await text(page, async () => {
       const plain = await wordsAt(sample(page, 'row-link'), 'Example Shop');
