@@ -218,15 +218,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const focusFilters = () => filtersButton.current?.focus({preventScroll: true});
   const chipOrFilters = (opener: HTMLElement | null) =>
     opener?.isConnected ? opener : filtersButton.current;
-  const focusIfChipLeft = (opener: HTMLElement | null) =>
-    requestAnimationFrame(() => {
-      if (!opener?.isConnected) focusFilters();
-    });
   const applySort = (order: Sort) => {
     setSorting((current) => ({...current, open: false}));
     void navigate({
       search: (prev) => ({...prev, sort: isDefaultSort(order) ? undefined : order}),
-    }).then(() => focusIfChipLeft(sorting.opener));
+    });
   };
   const clearAndFocusFilters = (keys: readonly string[]) =>
     void clearKeys(keys).then(() => requestAnimationFrame(focusFilters));
@@ -243,7 +239,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         ...next,
         search: prev.search,
       }),
-    }).then(() => focusIfChipLeft(layer.opener));
+    });
   };
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});

@@ -576,14 +576,22 @@ for (const theme of ['light', 'dark'] as const)
       await heading.hover();
       await animationsSettled(row);
       const alone = await bandAcross(heading);
-      for (const state of ['data-highlighted', 'data-picked', 'data-selected']) {
-        await row.evaluate((element, name) => element.setAttribute(name, ''), state);
+      for (const under of ['its lower edge', 'its line']) {
+        for (const state of ['data-highlighted', 'data-picked', 'data-selected']) {
+          await row.evaluate((element, name) => element.setAttribute(name, ''), state);
+          await animationsSettled(row);
+          const seen = await bandAcross(heading);
+          expect(seen.equals(alone), `${state} under ${under} at ${width}px`).toBe(true);
+          await row.evaluate((element, name) => element.removeAttribute(name), state);
+        }
+        await row.press('Shift');
         await animationsSettled(row);
-        expect((await bandAcross(heading)).equals(alone), `${state} at ${width}px`).toBe(true);
-        await row.evaluate((element, name) => element.removeAttribute(name), state);
+        const seen = await bandAcross(heading);
+        expect(seen.equals(alone), `focused under ${under} at ${width}px`).toBe(true);
+        await row.evaluate((element) => {
+          element.blur();
+          element.style.translate = '0 -2rem';
+        });
       }
-      await row.press('Shift');
-      await animationsSettled(row);
-      expect((await bandAcross(heading)).equals(alone), `focused at ${width}px`).toBe(true);
     }
   });
