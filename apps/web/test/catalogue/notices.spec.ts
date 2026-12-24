@@ -32,7 +32,7 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
 const FAILURE = "Couldn't save the note. Try again.";
 const PLAIN = 'Export ready';
 const STAYS = /Can't save data for offline use/;
-const SHEETS = ['filters-open', 'menu-open', 'dialog-open'];
+const LAYERS = {'filter sheet': 'filters-open', menu: 'menu-open', dialog: 'dialog-open'};
 
 const announced = (page: Page) =>
   page.evaluateHandle(() => {
@@ -62,26 +62,37 @@ for (const [name, viewport] of Object.entries({
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
 
-    test('a failure over an open sheet, menu or dialog can be pressed and leaves it open, and a success waits for it to close', async ({
-      page,
-    }) => {
-      await page.clock.install();
-      await openCatalogue(page);
-      for (const opener of SHEETS) {
+    for (const [name, opener] of Object.entries(LAYERS))
+      test(`a failure over an open ${name} can be pressed and leaves it open, and a success waits for it to close`, async ({
+        page,
+      }) => {
+        await page.clock.install();
+        await openCatalogue(page);
         await page.locator(`[data-sample="${opener}"]`).click();
         await animationsSettled(layer(page));
         await raiseFromCode(page, 'plain', PLAIN);
         await page.clock.runFor(10_000);
         expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
-        for (const name of ['Try again', 'Close']) {
+        for (const label of ['Try again', 'Close']) {
           await raiseFromCode(page, 'failure', FAILURE);
           await expect(toasts(page)).toContainText(FAILURE);
-          const button = await boxOf(toasts(page).getByRole('button', {name}));
+          const button = await boxOf(toasts(page).getByRole('button', {name: label}));
           await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
           await expect(toasts(page)).toBeHidden();
           await expect(layer(page)).toBeVisible();
         }
+
+        await raiseFromCode(page, 'failure', FAILURE);
+        await expect(toasts(page)).toContainText(FAILURE);
+        await page.keyboard.press('F6');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await expect(toasts(page).getByRole('button', {name: 'Try again'})).toBeFocused();
+        await expect(layer(page)).toBeVisible();
+        await page.keyboard.press('Enter');
+        await expect(toasts(page)).toBeHidden();
+        await expect(layer(page)).toBeVisible();
 
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);
@@ -91,8 +102,7 @@ for (const [name, viewport] of Object.entries({
         await expect(toasts(page)).toBeVisible();
         await page.clock.runFor(1_100);
         await expect(toasts(page)).toBeHidden();
-      }
-    });
+      });
 
     test('messages show one at a time, and one that stays comes back until it is closed', async ({
       page,
@@ -116,6 +126,14 @@ for (const [name, viewport] of Object.entries({
       await expect(toasts(page)).toContainText(STAYS);
       await close(page).click();
       await expect(page.locator('[data-notices] p')).toHaveCount(0);
+
+      await page.mouse.move(0, 0);
+      await raise(page, 'notice-failure-open');
+      await raise(page, 'notice-stays-open');
+      await expect(page.locator('[data-notices] p')).toHaveCount(3);
+      await expect(toasts(page)).toHaveText(FAILURE);
+      await page.clock.runFor(6_100);
+      await expect(toasts(page)).toContainText(STAYS);
     });
 
     test('a waiting message becomes its result in place, and a repeated message replaces itself', async ({
