@@ -374,6 +374,15 @@
   --text-field-label--letter-spacing: -0.026em;
   --text-field-label--font-weight: 400;
 
+  --text-code: 1.45rem;
+  --text-code--line-height: 1.2;
+  --text-code--letter-spacing: var(--spacing-code-gap);
+  --text-code--font-weight: 550;
+  --text-backup-code: 1.1rem;
+  --text-backup-code--line-height: 1.5;
+  --text-backup-code--letter-spacing: 0.08em;
+  --text-backup-code--font-weight: 550;
+
   --text-tab: 0.72rem;
   --text-tab-fit: min(
     var(--text-tab),
@@ -677,6 +686,8 @@
   --spacing-target-mark: 37px;
   --spacing-group-room: max(var(--spacing-group-head), 3.6rem);
   --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
+  --spacing-code-gap: 0.24em;
+  --spacing-picker-chrome: 92px;
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);
@@ -1113,6 +1124,19 @@
   max-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) - var(--drawer-keyboard-inset, 0px)
   );
+}
+
+@utility min-h-picker-list {
+  min-height: calc(
+    100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -
+      max(env(safe-area-inset-bottom), var(--spacing) * 3) - var(--spacing-picker-chrome) +
+      var(--spacing) * 3 - var(--drawer-keyboard-inset, 0px)
+  );
+  @variant wide {
+    min-height: calc(
+      var(--spacing-popover-max) - var(--spacing-picker-chrome) + var(--spacing) * 2
+    );
+  }
 }
 
 @utility focus-inside {

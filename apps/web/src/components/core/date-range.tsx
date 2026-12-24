@@ -1,5 +1,3 @@
-import type {ReactNode} from 'react';
-
 import {Choice} from './choice';
 import {DateField} from './field';
 
@@ -10,7 +8,7 @@ type DateRangeProps = {
   presets: DatePreset[];
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
-  error?: ReactNode;
+  error?: string;
 };
 
 export function DateRange({presets, value, onChange, error}: DateRangeProps) {

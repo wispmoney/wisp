@@ -1,0 +1,58 @@
+import {CircleAlert} from 'lucide-react';
+import type {ReactNode} from 'react';
+
+import {cn} from '@/utils/cn';
+
+export type FailureInPlace = {text: string | undefined; room: readonly string[]};
+
+const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
+
+type GivesWayProps = {
+  failure: FailureInPlace;
+  id?: string;
+  announced?: boolean;
+  className?: string;
+  children: ReactNode;
+};
+
+export function GivesWay({
+  failure: {text, room},
+  id,
+  announced = true,
+  className,
+  children,
+}: GivesWayProps) {
+  return (
+    <span
+      className={cn(
+        'grid grid-cols-1 items-center *:col-start-1 *:row-start-1 *:min-w-0 [&_svg]:icon-stroke',
+        className,
+      )}
+    >
+      <span
+        data-gives-way
+        className={cn('wrap-anywhere', text !== undefined && 'pointer-events-none opacity-0')}
+      >
+        {children}
+      </span>
+      {room.map((words) => (
+        <span
+          key={words}
+          aria-hidden
+          data-words={words}
+          className='invisible after:content-[attr(data-words)]'
+        >
+          {ICON}
+        </span>
+      ))}
+      <span id={id} role={announced ? 'alert' : undefined} className='text-negative'>
+        {text !== undefined && (
+          <>
+            {ICON}
+            {text}
+          </>
+        )}
+      </span>
+    </span>
+  );
+}
