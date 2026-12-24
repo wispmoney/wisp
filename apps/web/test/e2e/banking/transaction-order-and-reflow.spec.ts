@@ -197,14 +197,14 @@ async function chooseOrder(
   page: Page,
   current: string,
   next: string,
-  by: {by: string; order: string},
+  expectedSort: {by: string; order: string},
 ) {
   const response = page.waitForResponse((reply) => {
     const url = new URL(reply.url());
     return (
       url.pathname.endsWith('/bank-transactions') &&
-      url.searchParams.get('sort[by]') === by.by &&
-      url.searchParams.get('sort[order]') === by.order
+      url.searchParams.get('sort[by]') === expectedSort.by &&
+      url.searchParams.get('sort[order]') === expectedSort.order
     );
   });
   const sort = sortMenu(page);

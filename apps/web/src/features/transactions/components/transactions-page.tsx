@@ -390,7 +390,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const header = (
-    <header className='flex flex-wrap items-center justify-between gap-x-3'>
+    <header className='flex flex-wrap items-center justify-between gap-x-2'>
       <h1
         ref={heading}
         tabIndex={-1}
@@ -711,7 +711,6 @@ function MoreMenu({
         icon={<ArrowDownUp />}
         value={order}
         opensDialog
-        disabled={isEmpty}
         onSelect={() => requestAnimationFrame(() => onSort(trigger.current))}
       >
         {SORT_BY}

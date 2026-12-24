@@ -1169,13 +1169,19 @@
 
 @utility pinned {
   position: sticky;
-  &::before {
+  &::before,
+  &::after {
     content: '';
     position: absolute;
-    inset: calc(var(--pinned-line, 0px) * -1) calc(var(--pinned-past, var(--spacing-past-pinned)) * -1)
-      0;
-    z-index: -1;
+    inset-block: calc(var(--pinned-line, 0px) * -1) 0;
+    width: var(--pinned-past, var(--spacing-past-pinned));
     background-color: inherit;
+  }
+  &::before {
+    right: 100%;
+  }
+  &::after {
+    left: 100%;
   }
 }
 

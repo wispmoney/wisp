@@ -354,10 +354,12 @@ test('at 390px and 150% text a page that brings the first second amount leaves t
 for (const [width, theme] of [
   [320, 'dark'],
   [390, 'light'],
+  [390, 'dark'],
   [1000, 'light'],
+  [1000, 'dark'],
   [1440, 'dark'],
 ] as const)
-  test(`at ${width}px in ${theme}, a hovered, pressed, focused or open row shows nothing beside the day heading or the search line it passes under`, async ({
+  test(`at ${width}px in ${theme}, a hovered, pressed, open or focused row shows nothing beside the day heading or the search line it passes under`, async ({
     page,
     bankData,
   }) => {
@@ -385,23 +387,41 @@ for (const [width, theme] of [
       return (await bandAcross(bar)).toString('base64');
     };
 
-    await expect(row).toBeVisible();
-    await passUnder(heading);
-    const headingAlone = await shows(heading);
-    const box = await boxOf(row);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 6);
-    expect(await shows(heading), 'hovered').toBe(headingAlone);
-    await page.mouse.down();
-    expect(await shows(heading), 'pressed').toBe(headingAlone);
-    await awayFromRows();
-    await page.mouse.up();
-    await passUnder(list.toolbar);
-    const lineAlone = await shows(list.toolbar);
+    const states = {
+      hovered: async () => {
+        const box = await boxOf(row);
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
+        await expect(row).toHaveCSS('cursor', 'pointer');
+        return awayFromRows;
+      },
+      pressed: async () => {
+        await states.hovered();
+        await page.mouse.down();
+        return async () => {
+          await awayFromRows();
+          await page.mouse.up();
+          await page.evaluate(() => getSelection()!.removeAllRanges());
+        };
+      },
+      open: async () => {
+        await row.evaluate((element) => element.setAttribute('aria-current', 'true'));
+        return () => row.evaluate((element) => element.removeAttribute('aria-current'));
+      },
+      focused: async () => {
+        await row.press('Shift');
+        await expect(row).toBeFocused();
+        return () => row.blur();
+      },
+    };
 
-    await row.press('Shift');
-    await passUnder(heading);
-    await expect(row).toBeFocused();
-    expect(await shows(heading), 'focused').toBe(headingAlone);
-    await passUnder(list.toolbar);
-    expect(await shows(list.toolbar), 'focused').toBe(lineAlone);
+    await expect(row).toBeVisible();
+    for (const bar of [heading, list.toolbar]) {
+      await passUnder(bar);
+      const alone = await shows(bar);
+      for (const [state, enter] of Object.entries(states)) {
+        const leave = await enter();
+        expect(await shows(bar), state).toBe(alone);
+        await leave();
+      }
+    }
   });
