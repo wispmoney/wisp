@@ -6,12 +6,13 @@ import {
 } from '@tanstack/react-router';
 import {type MouseEvent, useEffect, useRef} from 'react';
 
+import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {HomeSearch} from './utils/home-search';
 import type {HomeSectionKey} from './utils/section-layout';
 
-type HomeOpener = {part: HomeSectionKey | 'spending' | 'balance'; name: string};
+type HomeOpener = {part: HomeSectionKey | 'spending' | 'balance' | 'title'; name: string};
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -21,7 +22,7 @@ declare module '@tanstack/react-router' {
 
 export type HomeLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
 
-type OpenerLink = HomeLink & {
+export type OpenerLink = HomeLink & {
   'data-report-opener': string;
   onClick: (event: MouseEvent) => void;
 };
@@ -57,7 +58,7 @@ const shownIn = (part: string, selector: string) =>
     ...document.querySelectorAll<HTMLElement>(
       `[data-home-part='${part}'] ${selector}, [data-home-part='${part}']${selector}`,
     ),
-  ].find((element) => element.checkVisibility());
+  ].find(isShown);
 
 export function useFocusOpener(search: HomeSearch) {
   const {key, opener, entry} = useLocation({

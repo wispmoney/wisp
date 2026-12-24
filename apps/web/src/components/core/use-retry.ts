@@ -1,5 +1,7 @@
 import {type RefObject, useEffect, useRef, useState} from 'react';
 
+import {isShown} from '@/utils/is-shown';
+
 const FOCUSABLE =
   ':is(a[href], button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])';
 
@@ -9,10 +11,7 @@ const follows = (from: Element, element: Element) =>
 
 export function placeOf(shown: HTMLElement) {
   const around = shown.closest('[data-layer]') ?? document;
-  const focusable = () =>
-    [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) =>
-      element.checkVisibility({visibilityProperty: true}),
-    );
+  const focusable = () => [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isShown);
   const all = focusable();
   const next = all.find((element) => follows(shown, element));
   const before = all.filter((element) => follows(element, shown)).pop();
