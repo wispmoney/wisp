@@ -20,7 +20,7 @@ import {API_URL, APP_ORIGIN_HEADERS, expect, home, test, transactionRow} from '.
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {boxOf} from '../../utils/layout';
+import {boxOf, layoutShifts} from '../../utils/layout';
 import {leftOverFigure, spentFigure} from '../../utils/trends';
 
 const QUESTION = 'Which currency should totals use?';
@@ -136,62 +136,6 @@ test.describe('Home and Trends figures while the main currency changes', () => {
       .getByRole('link', {name: 'Home', exact: true})
       .click();
     await expect(home(page).figure).toContainText('£');
-  });
-
-  test('the transactions list holds the place of second amounts until the main currency is known, and leaves out converted ones while they are recalculated', async ({
-    page,
-    bankData,
-  }) => {
-    await page.clock.setFixedTime(TODAY);
-    await page.setViewportSize({width: 1440, height: 900});
-    const payment = (index: number, amount: string, currency: string, instructed: string) => ({
-      currency,
-      name: `Example ${currency} Account`,
-      transactions: [
-        shopRow(index, '2026-11-09', {
-          amount,
-          instructedAmount: instructed,
-          instructedCurrency: currency === 'EUR' ? 'USD' : 'EUR',
-        }),
-      ],
-    });
-    await bankData({accounts: [payment(0, '-23.10', 'EUR', '25.00')]});
-    await bankData({accounts: [payment(1, '-20.00', 'GBP', '23.40')]});
-    const abroad = transactionRow(page, 'Example Shop 1').amounts;
-    const pounds = transactionRow(page, 'Example Shop 2').amounts;
-    const tops = async () =>
-      Promise.all([abroad.first(), pounds.first()].map(async (amount) => (await boxOf(amount)).y));
-
-    const release = await holdRequests(page, '**/reporting-currency');
-    let held: number[];
-    try {
-      await page.goto('/transactions');
-      await expect(abroad.first()).toHaveText('-€23.10');
-      await expect(abroad.nth(1)).toBeHidden();
-      await expect(pounds.nth(1)).toBeHidden();
-      held = await tops();
-    } finally {
-      release();
-    }
-    await expect(abroad.nth(1)).toBeVisible();
-    await expect(abroad).toHaveText(['-€23.10', '-$25.00']);
-    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
-    expect(await tops()).toEqual(held);
-
-    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
-    await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
-      const list = (await (await route.fetch()).json()) as BankTransactionsResponse;
-      return fulfillJson<BankTransactionsResponse>(route, {
-        ...list,
-        transactions: list.transactions.map((row) => ({
-          ...row,
-          amountInBaseCurrency: row.amountInBaseCurrency ?? '-19.80',
-        })),
-      });
-    });
-    await page.reload();
-    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
-    await expect(abroad).toHaveText(['-€23.10']);
   });
 
   test('Home and Trends show no figures before the reporting currency is known', async ({
@@ -418,5 +362,81 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     const ranked = page.getByRole('region', {name: 'By merchant'});
     await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
     await expect(ranked.getByRole('listitem')).toHaveCount(0);
+  });
+});
+
+test.describe('second amounts in the transactions list while the main currency changes', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({
+    serviceWorkers: 'block',
+    timezoneId: 'Europe/Amsterdam',
+    viewport: {width: 1440, height: 900},
+  });
+
+  const abroadAndPounds = async (page: Page, bankData: BankData) => {
+    await page.clock.setFixedTime(TODAY);
+    const paid = (index: number, amount: string, currency: string, original: [string, string]) =>
+      bankData({
+        accounts: [
+          {
+            currency,
+            name: `Example ${currency} Account`,
+            transactions: [
+              shopRow(index, '2026-11-09', {
+                amount,
+                instructedAmount: original[0],
+                instructedCurrency: original[1],
+              }),
+            ],
+          },
+        ],
+      });
+    await paid(0, '-23.10', 'EUR', ['25.00', 'USD']);
+    await paid(1, '-20.00', 'GBP', ['23.40', 'EUR']);
+    return {
+      abroad: transactionRow(page, 'Example Shop 1').amounts,
+      pounds: transactionRow(page, 'Example Shop 2').amounts,
+    };
+  };
+
+  test('their place is held until the main currency is known', async ({page, bankData}) => {
+    const {abroad, pounds} = await abroadAndPounds(page, bankData);
+    const places = () => Promise.all([abroad.first(), pounds.first()].map(boxOf));
+    const release = await holdRequests(page, '**/reporting-currency');
+    let held: Awaited<ReturnType<typeof places>>;
+    try {
+      await page.goto('/transactions');
+      await expect(abroad.first()).toHaveText('-€23.10');
+      await expect(abroad.nth(1)).toBeHidden();
+      await expect(pounds.nth(1)).toBeHidden();
+      held = await places();
+    } finally {
+      release();
+    }
+    await expect(abroad.nth(1)).toBeVisible();
+    await expect(abroad).toHaveText(['-€23.10', '-$25.00']);
+    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
+    expect(layoutShifts(held, await places())).toEqual([]);
+  });
+
+  test('converted ones stay away while they are recalculated, original ones show', async ({
+    page,
+    bankData,
+  }) => {
+    const {abroad, pounds} = await abroadAndPounds(page, bankData);
+    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
+    await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
+      const list = (await (await route.fetch()).json()) as BankTransactionsResponse;
+      return fulfillJson<BankTransactionsResponse>(route, {
+        ...list,
+        transactions: list.transactions.map((row) => ({
+          ...row,
+          amountInBaseCurrency: row.amountInBaseCurrency ?? '-19.80',
+        })),
+      });
+    });
+    await page.goto('/transactions');
+    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
+    await expect(abroad).toHaveText(['-€23.10']);
   });
 });
