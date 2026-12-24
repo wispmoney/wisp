@@ -4,8 +4,9 @@ import type {ReactNode} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
+import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {SectionSkeleton} from '@/components/shared/page-section';
-import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
+import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';

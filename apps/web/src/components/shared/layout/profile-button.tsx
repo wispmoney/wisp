@@ -1,0 +1,30 @@
+import {Link} from '@tanstack/react-router';
+import {UserRound} from 'lucide-react';
+
+import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
+import {cn} from '@/utils/cn';
+
+import {PROFILE, PROFILE_MARK} from './profile-look';
+
+function initialOf(name: string | undefined) {
+  const [first] = name?.trim() ?? '';
+  return first ? first.toLocaleUpperCase() : undefined;
+}
+
+export function ProfileButton({className}: {className?: string}) {
+  const settingsOpen = useIsSettingsOpen();
+  const initial = initialOf(useCurrentAccount({skipFetch: true}).currentAccount?.name);
+  return (
+    <Link
+      to='/settings'
+      aria-label='Settings'
+      aria-current={settingsOpen ? 'page' : undefined}
+      data-testid='profile-button'
+      className={cn(PROFILE, className)}
+    >
+      {initial ?? <UserRound aria-hidden className='size-soft-glyph icon-stroke' />}
+      <span aria-hidden className={PROFILE_MARK} />
+    </Link>
+  );
+}

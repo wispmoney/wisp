@@ -50,11 +50,11 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
-import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
@@ -252,7 +252,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const status = savedDataStatus(pages);
   const failure = useHeldFailure(
     {...pages, isError: status.isError},
-    pages.data === undefined,
+    pages.data === undefined || pages.isPlaceholderData,
     JSON.stringify([filters, sort]),
   );
   const isError = failure !== undefined;
@@ -767,7 +767,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
     setInput(search || '');
   }
   const settled = useDebouncedValue(input);
-  const settingsOpen = useSettingsView() !== undefined;
+  const settingsOpen = useIsSettingsOpen();
   useEffect(() => {
     const next = settled.trim() || undefined;
     if (settingsOpen || settled !== input || next === search) return;

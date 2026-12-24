@@ -4,23 +4,18 @@ import {
   ChartNoAxesCombined,
   House,
   type LucideIcon,
-  Plus,
   ReceiptText,
-  UserRound,
   Wallet,
 } from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
-import {IconButton} from '@/components/core/icon-button';
-import {useAddData} from '@/features/add-data/use-add-data';
-import {useSettingsView} from '@/features/settings/utils/settings-address';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
 import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
-import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
+import {NAV, NAV_ITEM, PAGE_LINK} from './nav-look';
 import {NavSurface} from './nav-surface';
 import {useNavBadges} from './use-nav-badges';
 import {useShrinkWhileScrolling} from './use-shrink-while-scrolling';
@@ -40,11 +35,9 @@ const NAV_ITEMS: NavItem[] = [
   {label: 'Accounts', to: '/accounts', icon: Wallet, wideOnly: true},
 ];
 
-const SETTINGS = '/settings';
-
 function useIsCurrent() {
   const pathname = useLocation({select: (location) => location.pathname});
-  const settingsOpen = useSettingsView() !== undefined;
+  const settingsOpen = useIsSettingsOpen();
   const wide = useIsWide();
   const within = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   return (item: NavItem) =>
@@ -82,31 +75,4 @@ export function AppNav() {
       })}
     </nav>
   );
-}
-
-function initialOf(name: string | undefined) {
-  const [first] = name?.trim() ?? '';
-  return first ? first.toLocaleUpperCase() : undefined;
-}
-
-export function ProfileButton({className}: {className?: string}) {
-  const settingsOpen = useSettingsView() !== undefined;
-  const initial = initialOf(useCurrentAccount({skipFetch: true}).currentAccount?.name);
-  return (
-    <Link
-      to={SETTINGS}
-      aria-label='Settings'
-      aria-current={settingsOpen ? 'page' : undefined}
-      data-testid='profile-button'
-      className={cn(PROFILE, className)}
-    >
-      {initial ?? <UserRound aria-hidden className='size-soft-glyph icon-stroke' />}
-      <span aria-hidden className={PROFILE_MARK} />
-    </Link>
-  );
-}
-
-export function AddDataButton({className}: {className?: string}) {
-  const {openMenu} = useAddData();
-  return <IconButton label='Add data' icon={<Plus />} onClick={openMenu} className={className} />;
 }
