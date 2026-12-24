@@ -1951,10 +1951,7 @@
     button,
     summary,
     input:is([type='checkbox'], [type='radio']),
-    label:has(
-      input:is([type='checkbox'], [type='radio']),
-      button:is([role='checkbox'], [role='switch'])
-    ),
+    label:has(input:is([type='checkbox'], [type='radio']), button:is([role='checkbox'], [role='switch'])),
     [role='option'],
     [role^='menuitem']
   ) {
