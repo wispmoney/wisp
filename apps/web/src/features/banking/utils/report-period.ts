@@ -5,7 +5,7 @@ import {
 } from '@wisp/contracts';
 import {differenceInCalendarDays, format, parseISO, startOfWeek} from 'date-fns';
 
-import {daysAfter} from '@/utils/day-labels';
+import {FOUR_DIGIT_YEAR, daysAfter, hasFourDigitYear} from '@/utils/day-labels';
 
 import {monthsAfter, ownerMonthStart} from './owner-months';
 
@@ -44,6 +44,7 @@ export type RangeProblem = {field: 'from' | 'to'; text: string};
 
 export const RANGE_PROBLEMS = {
   missing: 'Choose a date.',
+  longYear: FOUR_DIGIT_YEAR,
   startsLater: 'Choose today or an earlier day.',
   endsFirst: 'This is before the first day.',
   tooLong: `Choose at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS.toLocaleString('en')} days.`,
@@ -51,8 +52,10 @@ export const RANGE_PROBLEMS = {
 
 export function rangeProblem({from, to}: DayRange, today: string): RangeProblem | null {
   if (!from) return {field: 'from', text: RANGE_PROBLEMS.missing};
+  if (!hasFourDigitYear(from)) return {field: 'from', text: RANGE_PROBLEMS.longYear};
   if (from > today) return {field: 'from', text: RANGE_PROBLEMS.startsLater};
   if (!to) return {field: 'to', text: RANGE_PROBLEMS.missing};
+  if (!hasFourDigitYear(to)) return {field: 'to', text: RANGE_PROBLEMS.longYear};
   if (to < from) return {field: 'to', text: RANGE_PROBLEMS.endsFirst};
   if (daysIn({from, to}) > REPORT_CUSTOM_PERIOD_MAX_DAYS)
     return {field: 'to', text: RANGE_PROBLEMS.tooLong};

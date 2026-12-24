@@ -1,14 +1,17 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Layer} from '@/components/core/layer';
-import {WidestLabel} from '@/components/core/widest-label';
+import {WordBone} from '@/components/core/line-bone';
 import type {Failure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 
 import type {ReportAccount} from '../utils/report-account';
 import {BankMark} from './bank-mark';
+import {countOf} from './picker-parts';
 
 type AccountChooserProps = {
   open: boolean;
@@ -19,9 +22,6 @@ type AccountChooserProps = {
   value: string[] | undefined;
   onChoose: (bankAccountIds: string[] | undefined) => void;
 };
-
-const EVERY = 'Select all';
-const NONE = 'Clear';
 
 export function AccountChooser({
   open,
@@ -43,7 +43,18 @@ export function AccountChooser({
   const isEvery = ticked.length === listed.length;
   const toggle = (id: string) =>
     setDraft(ticked.includes(id) ? ticked.filter((one) => one !== id) : [...ticked, id]);
-  const plural = ticked.length === 1 ? 'account' : 'accounts';
+  const canSelectAll = accounts ? !isEvery : draft !== undefined;
+  const canClear = accounts ? ticked.length > 0 : true;
+  const selectAll = useRef<HTMLButtonElement>(null);
+  const clear = useRef<HTMLButtonElement>(null);
+  const tickAll = () => {
+    flushSync(() => setDraft(undefined));
+    clear.current!.focus();
+  };
+  const tickNone = () => {
+    flushSync(() => setDraft([]));
+    selectAll.current!.focus();
+  };
 
   return (
     <Layer
@@ -59,7 +70,7 @@ export function AccountChooser({
             onClose();
           }}
         >
-          {isEvery ? 'Show all accounts' : `Show ${ticked.length} ${plural}`}
+          {isEvery ? 'Show all accounts' : `Show ${countOf(ticked.length, 'account', 'accounts')}`}
         </Button>
       }
     >
@@ -72,33 +83,57 @@ export function AccountChooser({
           className='py-3'
         />
       )}
-      {!failure && !accounts && <ChoiceBones label='Loading accounts…' count={3} />}
-      {!failure && accounts && (
-        <>
-          <div className='flex flex-wrap items-center justify-between gap-x-4 font-text'>
-            <p role='status' className='text-detail text-ink-quiet tabular-nums'>
-              {`${ticked.length} of ${listed.length}`}
-            </p>
-            <Button variant='text' onClick={() => setDraft(isEvery ? [] : undefined)}>
-              <WidestLabel labels={[EVERY, NONE]} className='justify-items-end'>
-                {isEvery ? NONE : EVERY}
-              </WidestLabel>
-            </Button>
-          </div>
-          {accounts.map(({id, name, bankName, artwork, freshness}) => (
-            <Choice
-              key={id}
-              many
-              checked={ticked.includes(id)}
-              mark={<BankMark round name={bankName} artwork={artwork} />}
-              detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
-              onClick={() => toggle(id)}
-            >
-              {name}
-            </Choice>
-          ))}
-        </>
+      {!failure && accounts?.length === 0 && (
+        <div className='flex flex-col items-start gap-1 py-3 font-text'>
+          <p className='text-copy text-pretty text-ink'>No accounts to choose from</p>
+          <p className='text-detail text-pretty text-ink-quiet'>
+            Hidden accounts aren&apos;t in reports. You can show them again in Accounts.
+          </p>
+          <TextLink to='/accounts'>Open Accounts</TextLink>
+        </div>
       )}
+      {!failure && accounts?.length !== 0 && (
+        <div className='flex flex-wrap items-center gap-x-6 font-text'>
+          <p
+            role={accounts && 'status'}
+            className='mr-auto text-detail text-ink-quiet tabular-nums'
+          >
+            {accounts ? `${ticked.length} of ${listed.length}` : <WordBone className='w-10' />}
+          </p>
+          <Button
+            ref={selectAll}
+            variant='text'
+            disabled={!accounts}
+            className={cn(!canSelectAll && 'invisible')}
+            onClick={tickAll}
+          >
+            Select all
+          </Button>
+          <Button
+            ref={clear}
+            variant='text'
+            disabled={!accounts}
+            className={cn(!canClear && 'invisible')}
+            onClick={tickNone}
+          >
+            Clear
+          </Button>
+        </div>
+      )}
+      {!failure && !accounts && <ChoiceBones detailed label='Loading accounts…' count={3} />}
+      {!failure &&
+        accounts?.map(({id, name, bankName, artwork, freshness}) => (
+          <Choice
+            key={id}
+            many
+            checked={ticked.includes(id)}
+            mark={<BankMark round name={bankName} artwork={artwork} />}
+            detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
+            onClick={() => toggle(id)}
+          >
+            {name}
+          </Choice>
+        ))}
     </Layer>
   );
 }

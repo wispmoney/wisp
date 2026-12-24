@@ -54,8 +54,10 @@ export function TextField({label, hint, error, ...props}: TextFieldProps) {
   );
 }
 
+const LAST_FOUR_DIGIT_DAY = '9999-12-31';
+
 export function DateField(props: Omit<TextFieldProps, 'type'>) {
-  return <TextField type='date' {...props} />;
+  return <TextField type='date' max={LAST_FOUR_DIGIT_DAY} {...props} />;
 }
 
 export function RowField(props: InputProps) {

@@ -7,6 +7,7 @@ import {DateField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {Tabs} from '@/components/core/tabs';
+import {WidestLabel} from '@/components/core/widest-label';
 import {cn} from '@/utils/cn';
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
 
@@ -34,25 +35,26 @@ type PeriodChooserProps = {
 
 const LONGEST_RANGE = '28 Sep 2025 – 28 Sep 2026';
 
-function Steady({longest, children}: {longest: string; children: string}) {
-  return (
-    <span className='grid items-center *:col-start-1 *:row-start-1'>
-      <span>{children}</span>
-      <span aria-hidden className='invisible'>
-        {longest}
-      </span>
-    </span>
-  );
-}
-
-type Draft = {interval: PeriodInterval; day: string; custom: DayRange | null};
+type Draft = {
+  interval: PeriodInterval;
+  day: string;
+  custom: DayRange | null;
+  ownRange: boolean;
+};
 
 const earlier = (one: string, other: string) => (one < other ? one : other);
 
-function draftOf({interval, period, to}: ReportPeriodQuery, today: string): Draft {
-  if (interval !== 'custom') return {interval, day: period, custom: null};
+function draftOf(
+  {interval, period, to}: ReportPeriodQuery,
+  today: string,
+  startDay: number,
+): Draft {
+  if (interval !== 'custom') {
+    const {to: end} = periodAround(interval, period, startDay);
+    return {interval, day: earlier(end, today), custom: null, ownRange: false};
+  }
   const custom = {from: period, to: to ?? period};
-  return {interval, day: earlier(custom.to, today), custom};
+  return {interval, day: earlier(custom.to, today), custom, ownRange: true};
 }
 
 export function PeriodChooser({
@@ -64,25 +66,25 @@ export function PeriodChooser({
   value,
   onChoose,
 }: PeriodChooserProps) {
-  const [draft, setDraft] = useState(() => draftOf(value, today));
+  const [draft, setDraft] = useState(() => draftOf(value, today, startDay));
   const [showsProblem, setShowsProblem] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setDraft(draftOf(value, today));
+      setDraft(draftOf(value, today, startDay));
       setShowsProblem(false);
     }
   }
   const formId = useId();
   const back = useRef<HTMLButtonElement>(null);
-  const {interval, day} = draft;
+  const {interval, day, ownRange} = draft;
   const isCustom = interval === 'custom';
 
   const rangeIn = (length: PeriodInterval): DayRange => {
     if (length !== 'custom') return periodAround(length, day, startDay);
     if (draft.custom) return draft.custom;
-    const {from, to} = interval === 'custom' ? {from: day, to: day} : rangeIn(interval);
+    const {from, to} = rangeIn(interval);
     return {from, to: earlier(to, today)};
   };
   const range = rangeIn(interval);
@@ -93,13 +95,20 @@ export function PeriodChooser({
   const label = problem ? 'Choose the days' : datedRangeLabel(range.from, range.to, today);
 
   const goTo = (to: DayRange) =>
-    setDraft({interval, day: earlier(to.to, today), custom: isCustom ? to : draft.custom});
+    setDraft({
+      interval,
+      day: earlier(to.to, today),
+      custom: isCustom ? to : draft.custom,
+      ownRange: isCustom || ownRange,
+    });
   const changeLength = (length: PeriodInterval) => {
     setShowsProblem(false);
+    const kept = ownRange ? draft.custom : null;
     setDraft({
       interval: length,
       day,
-      custom: length === 'custom' ? rangeIn('custom') : draft.custom,
+      custom: length === 'custom' ? rangeIn('custom') : kept,
+      ownRange,
     });
   };
   const editDays = (days: Partial<DayRange>) => {
@@ -109,6 +118,7 @@ export function PeriodChooser({
       interval,
       day: rangeProblem(custom, today) ? day : earlier(custom.to, today),
       custom,
+      ownRange: true,
     });
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -145,9 +155,9 @@ export function PeriodChooser({
       onClose={onClose}
       footer={
         <Button type='submit' form={formId}>
-          <Steady longest={`Show ${LONGEST_RANGE}`}>
+          <WidestLabel holdsHeight labels={[`Show ${LONGEST_RANGE}`]}>
             {problem ? 'Show these days' : `Show ${label}`}
-          </Steady>
+          </WidestLabel>
         </Button>
       }
     >
@@ -176,7 +186,9 @@ export function PeriodChooser({
             role='status'
             className='min-w-0 flex-1 text-center text-choice text-balance tabular-nums'
           >
-            <Steady longest={LONGEST_RANGE}>{label}</Steady>
+            <WidestLabel holdsHeight labels={[LONGEST_RANGE]}>
+              {label}
+            </WidestLabel>
           </p>
           <IconButton
             label='Next period'

@@ -4,12 +4,14 @@ import {
   isAmountBound,
 } from '@/features/banking/types/bank-transaction';
 import {isExactAmount, toAmountBound} from '@/features/banking/utils/amount-filter';
+import {FOUR_DIGIT_YEAR, hasFourDigitYear} from '@/utils/day-labels';
 
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
 
 export function datesError(filters: Filters) {
   const {from, to} = filters.date ?? {};
+  if ([from, to].some((date) => date && !hasFourDigitYear(date))) return FOUR_DIGIT_YEAR;
   if (from && to && from > to) return 'The start date is after the end date.';
   return null;
 }
