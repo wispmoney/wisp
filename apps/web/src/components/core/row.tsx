@@ -91,9 +91,9 @@ export function RowLine({
 const CELL =
   'hidden min-w-0 items-center gap-1.75 text-cell text-ink-soft wide:flex [&>span]:min-w-0';
 
-const FREE = 'flex w-full items-center text-left font-text text-ink tabular-nums';
+const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
-  wrapped: 'min-h-row gap-x-row-gap py-1.5 text-row',
+  wrapped: 'tabular-nums min-h-row gap-x-row-gap py-1.5 text-row',
   ruled: 'gap-x-3 border-t border-rule py-3.5 text-nav-title',
 };
 

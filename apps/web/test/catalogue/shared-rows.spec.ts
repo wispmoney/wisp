@@ -10,11 +10,11 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const tops = (part: Locator) =>
+const placeOf = (part: Locator) =>
   part.evaluate((element) =>
     [element, ...element.querySelectorAll('p, h2, h3, button')].map((one) => {
-      const {top, height} = one.getBoundingClientRect();
-      return [Math.round((top + scrollY) * 10) / 10, Math.round(height * 10) / 10];
+      const {top, left, width, height} = one.getBoundingClientRect();
+      return [top + scrollY, left, width, height].map((value) => Math.round(value * 10) / 10);
     }),
   );
 
@@ -45,13 +45,13 @@ for (const [size, title] of [
       }).observe(element, {childList: true, subtree: true, characterData: true});
     });
     const said = () => page.evaluate(() => (window as unknown as {said: string[]}).said.length);
-    const before = await tops(part);
+    const before = await placeOf(part);
 
     await retry.focus();
     await retry.press('Enter');
     await expect(retry).toHaveAttribute('aria-disabled', 'true');
     await expect(retry).toBeFocused();
-    expect(await tops(part)).toEqual(before);
+    expect(await placeOf(part)).toEqual(before);
     expect(await said()).toBe(0);
     await retry.press('Enter');
 
@@ -131,15 +131,14 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
 test('saving a value in place says so without moving its row', async ({page}) => {
   await openCatalogue(page);
   const row = sample(page, 'property-field');
-  await row.scrollIntoViewIfNeeded();
-  const before = await boxOf(row);
+  const before = await placeOf(row);
   const status = row.getByRole('status');
   await expect(status).toBeEmpty();
   await sample(page, 'property-save').click();
   await expect(status).toHaveText('Saving…');
-  expect(await boxOf(row)).toEqual(before);
+  expect(await placeOf(row)).toEqual(before);
   await expect(status).toHaveText('Saved');
-  expect(await boxOf(row)).toEqual(before);
+  expect(await placeOf(row)).toEqual(before);
 });
 
 test('a switch row switches wherever it is pressed except on its action, and says its new state', async ({
@@ -168,13 +167,12 @@ test('a task that is starting keeps focus and its size, and takes no second pres
 }) => {
   await openCatalogue(page);
   const reconnect = sample(page, 'task-reconnect');
-  await reconnect.scrollIntoViewIfNeeded();
-  const before = await boxOf(reconnect);
+  const before = await placeOf(reconnect);
   await reconnect.press('Enter');
   await expect(reconnect).toHaveAccessibleName('Starting…');
   await expect(reconnect).toHaveAttribute('aria-disabled', 'true');
   await expect(reconnect).toBeFocused();
-  expect(await boxOf(reconnect)).toEqual(before);
+  expect(await placeOf(reconnect)).toEqual(before);
 });
 
 test('a row that opens a page is a link that can open in a new tab', async ({page}) => {

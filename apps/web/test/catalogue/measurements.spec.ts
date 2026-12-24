@@ -559,11 +559,10 @@ for (const width of [320, 390, 1280]) {
       const drawn = (on: Page) =>
         on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
-            const grows = control.matches('[data-property]')
-              ? 46
-              : control.matches('[data-option], [data-field] > input, [data-variant="field"]')
-                ? 44
-                : 0;
+            const grows = Object.entries({
+              '[data-property]': 46,
+              '[data-option], [data-field] > input, [data-variant="field"]': 44,
+            }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
             const box = control.getBoundingClientRect();
             return {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
