@@ -426,9 +426,9 @@ for (const {viewport, dialogs, close} of [
     await expect(details.amount).toBeVisible();
     const facts = await openBankDetails(page);
     expect(
-      await facts
-        .locator('dl')
-        .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length),
+      await facts.evaluate(
+        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+      ),
     ).toBe(1);
     await expectNoHorizontalOverflow(page);
     expect((await boxOf(details.root)).width).toBeLessThanOrEqual(viewport.width);
