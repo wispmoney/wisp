@@ -59,7 +59,7 @@ function AccessStep({title, intro, children}: AccessStepProps) {
 
 export function AccessPage({onBack, ...step}: AccessStepProps & {onBack?: () => void}) {
   return (
-    <div data-testid='auth-page' className='min-h-dvh bg-paper text-ink'>
+    <div data-testid='auth-page' data-access-page='' className='min-h-dvh bg-paper text-ink'>
       <ContentThemeColor />
       <div className='access-page'>
         <header className='flex h-access-top shrink-0 items-center'>

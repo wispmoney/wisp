@@ -1982,7 +1982,7 @@
   html {
     @apply bg-background;
   }
-  html:has([data-app-shell]),
+  html:has([data-app-shell], [data-access-page]),
   [data-app-shell] {
     --color-background: var(--color-paper);
   }
