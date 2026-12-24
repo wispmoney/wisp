@@ -77,6 +77,11 @@ check_repository() {
 		node .github/scripts/check-repo.mjs || rc=1
 		node .github/scripts/check-suppressions.mjs || rc=1
 		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
+		if [[ -d $root/apps/web/node_modules ]]; then
+			node .github/scripts/check-email-colours.mjs || rc=1
+		else
+			echo "check-changed: apps/web has no node_modules, so the email colours are left to CI" >&2
+		fi
 		if [[ -d $bin ]]; then
 			node .github/scripts/check-comments.mjs || rc=1
 			git diff --quiet "$base" HEAD -- .github/scripts || node --test .github/scripts/*.test.mjs || rc=1

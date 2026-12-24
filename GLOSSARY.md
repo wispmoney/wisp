@@ -228,13 +228,13 @@ _Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-fact
 An owner's transactions that wait for them to pick a category. **Waiting** transactions are not among them, except in a breakdown, whose Uncategorized line is every transaction without a usable category.
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
-**Upcoming**:
-The page of expected bills and income: when each **recurring payment** is next due, and every recurring payment, hidden and ended ones included. Its address is `/upcoming`.
-_Avoid_: Recurring (as a page name), bills, scheduled
-
 **Undo**:
 Taking back an owner's newest correction: a category with the transactions that followed it, or a **tag** or **leaving out of totals** put on several at once.
 _Avoid_: revert, rollback, restore
+
+**Upcoming**:
+The page of expected bills and income: when each **recurring payment** is next due, and every recurring payment, hidden and ended ones included. Its address is `/upcoming`.
+_Avoid_: Recurring (as a page name), bills, scheduled
 
 **Usual pace**:
 How much an owner usually has spent by each day of a period: the average of their newest complete periods of the same kind before it.
