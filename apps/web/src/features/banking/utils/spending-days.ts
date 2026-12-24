@@ -1,9 +1,10 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
-import {addDays, format, parseISO} from 'date-fns';
 
-import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
-import {flowDrill} from '@/features/banking/utils/drill-links';
+import {daysAfter} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
+
+import type {BankTransactionSearchParams} from '../types/bank-transaction';
+import {flowDrill} from './drill-links';
 
 export type SpendingDay = {
   day: number;
@@ -21,9 +22,6 @@ export type SpendingDays = {
   counted: SpendingDay | null;
   comparison: Comparison;
 };
-
-export const dateOfDay = (start: string, day: number) =>
-  format(addDays(parseISO(start), day - 1), 'yyyy-MM-dd');
 
 function comparisonOf(pace: ScopedSpendingPace): Comparison {
   if (pace.spending === null) return 'unknown';
@@ -44,7 +42,7 @@ export function spendingDays(pace: ScopedSpendingPace): SpendingDays {
     const usual = pace.usual?.daily[index];
     return {
       day,
-      date: dateOfDay(pace.start, day),
+      date: daysAfter(pace.start, day - 1),
       known,
       through: known ? toCents(entry.cumulative) : null,
       only: known ? toCents(entry.spending) : null,

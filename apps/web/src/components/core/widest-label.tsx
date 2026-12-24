@@ -5,23 +5,31 @@ import {cn} from '@/utils/cn';
 export function WidestLabel({
   labels,
   icon,
+  holdsHeight = false,
   className,
   children,
 }: {
   labels: string[];
   icon?: ReactNode;
+  holdsHeight?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const beside = icon !== undefined && 'flex items-center gap-link-gap';
   return (
-    <span className={cn('grid *:col-start-1 *:row-start-1', className)}>
+    <span
+      className={cn('grid *:col-start-1 *:row-start-1', holdsHeight && 'items-center', className)}
+    >
       {labels.map((label) => (
         <span
           key={label}
           aria-hidden
           data-label={label}
-          className={cn('invisible h-0 after:content-[attr(data-label)]', beside)}
+          className={cn(
+            'invisible after:content-[attr(data-label)]',
+            !holdsHeight && 'h-0',
+            beside,
+          )}
         >
           {icon}
         </span>

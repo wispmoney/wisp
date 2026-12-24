@@ -4,7 +4,8 @@ import {
   MAX_DAYS_BEHIND,
   type ReportScope,
 } from '@wisp/contracts';
-import {format, parseISO, subDays} from 'date-fns';
+
+import {dayLabel, daysAfter, rangeLabel} from '@/utils/day-labels';
 
 export type ScopeNotes = {
   chosen: string[] | undefined;
@@ -43,7 +44,7 @@ function notesOf(
   chosen: string[] | undefined,
   today: string,
 ): ScopeNotes {
-  const oldest = format(subDays(parseISO(today), MAX_DAYS_BEHIND), 'yyyy-MM-dd');
+  const oldest = daysAfter(today, -MAX_DAYS_BEHIND);
   const counted = covered.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId));
   const isCurrent = ({coveredThrough}: DataCoverageAccount) =>
     coveredThrough !== null && coveredThrough >= oldest;
@@ -83,3 +84,15 @@ export const startedInWindow = ({from, accounts}: DataCoverage): ReportScope['ne
       ? [{bankAccountId, coveredFrom: ranges[0].from}]
       : [],
   );
+
+type Names = (id: string) => string;
+
+export const missingDaysNote = (
+  {bankAccountId, from, to}: ReportScope['missingDays'][number],
+  names: Names,
+) => `${names(bankAccountId)} has no data for ${rangeLabel(from, to)}`;
+
+export const newAccountNote = (
+  {bankAccountId, coveredFrom}: ReportScope['newAccounts'][number],
+  names: Names,
+) => `${names(bankAccountId)} counts from ${dayLabel(coveredFrom)}`;

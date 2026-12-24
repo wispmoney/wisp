@@ -620,6 +620,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Icon button': [
     {
+      sample: 'icon-locked',
+      both: {width: 44, height: 44, opacity: '0.5'},
+      wide: {width: 36, height: 36},
+      ...paint('color', INK),
+    },
+    {
       sample: 'icon',
       both: {width: 44, height: 44, borderRadius: '999px'},
       wide: {width: 36, height: 36, borderRadius: '8px'},
@@ -915,7 +921,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
   ],
-  'Spending chart': [
+  'Line chart': [
     {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
     {
       sample: 'spending-chart',
@@ -940,6 +946,96 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         lightWide: '#c13360',
         darkWide: '#ff93ad',
       }),
+    },
+  ],
+  'Period bars': [
+    {
+      sample: '[data-bars="Every state"]',
+      part: '[role="slider"]',
+      both: {height: 189},
+      wide: {height: 216},
+    },
+    {
+      sample: '[data-bars="Every state"]',
+      part: '[data-chart-reading] p',
+      both: {fontFamily: GEIST, fontSize: 13.44},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: '[data-bars="Every state"]',
+      part: '[data-chart-reading] b',
+      both: {fontWeight: '600'},
+      ...paint('color', INK),
+    },
+    {
+      sample: '[data-bars="Twelve months, money out and in"]',
+      part: '[data-bar-mark]',
+      both: {width: 8, height: 12},
+    },
+    {
+      sample: '[data-bars="Every state"]',
+      part: 'ul',
+      both: {fontFamily: GEIST, fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Report table': [
+    {
+      sample: SHEET,
+      opener: '[data-bars="Every state"] button',
+      part: 'tbody th',
+      both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '400'},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: '[data-bars="Every state"] button',
+      part: 'thead tr',
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: SHEET,
+      opener: '[data-bars="Every state"] button',
+      part: 'tbody a',
+      ...paint('color', ACTION),
+    },
+  ],
+  'Period and account choosers': [
+    {
+      sample: SHEET,
+      opener: 'choose-period',
+      part: 'form [role="status"]',
+      both: {fontFamily: GEIST, fontSize: 15.36},
+      wide: {fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'Choose accounts',
+      part: '[aria-pressed]',
+      both: {height: 52.3125, columnGap: 12},
+      wide: {height: 50.875},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'Choose accounts',
+      part: '[role="status"]',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Report notes': [
+    {
+      sample: '[data-notes="Accounts chosen"]',
+      part: 'p',
+      both: {fontFamily: GEIST, fontSize: 13.44},
+      ...paint('color', INK_SOFT),
+    },
+    {
+      sample: '[data-notes="Accounts chosen"]',
+      part: 'a, button',
+      ...paint('color', ACTION),
     },
   ],
   Loading: [
@@ -1056,6 +1152,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Choice list': [
+    {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child',
+      both: {height: 52.3125, columnGap: 12},
+      wide: {height: 50.875},
+    },
+    {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 31, height: 31},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child > :last-child',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paint('backgroundColor', SURFACE),
+    },
     {
       sample: 'choice',
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
@@ -1506,6 +1620,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
   ],
   Tabs: [
+    {
+      sample: 'tabs-wrap',
+      part: '[role="tablist"]',
+      both: {width: 240, height: 94, borderRadius: '16px'},
+      wide: {height: 78, borderRadius: '9px'},
+      ...paint('backgroundColor', SURFACE),
+    },
     {
       sample: 'tabs',
       part: '[role="tablist"]',

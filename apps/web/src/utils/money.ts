@@ -30,3 +30,6 @@ export function formatMoney(value: string | number, currency: string | null) {
     ? formatCurrency(amount, currency)
     : getFormatter('plain', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(amount);
 }
+
+export const centsMoney = (cents: number, currency: string) =>
+  formatCurrency(cents / 100, currency);

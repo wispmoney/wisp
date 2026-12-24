@@ -4,18 +4,24 @@ import {
   isAmountBound,
 } from '@/features/banking/types/bank-transaction';
 import {isExactAmount, toAmountBound} from '@/features/banking/utils/amount-filter';
+import {FOUR_DIGIT_YEAR, hasFourDigitYear} from '@/utils/day-labels';
 
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
 
-export const DATES_ERROR = 'The start date is after the end date.';
+const DATES_SWAPPED = 'The start date is after the end date.';
+export const DATES_ERRORS = [DATES_SWAPPED, FOUR_DIGIT_YEAR] as const;
 const NOT_AN_AMOUNT = 'Enter an amount, such as 25 or 25.50.';
 const AMOUNTS_SWAPPED = 'The lowest amount is above the highest.';
 export const AMOUNT_ERRORS = [NOT_AN_AMOUNT, AMOUNTS_SWAPPED] as const;
 
-export function datesError(filters: Filters) {
+export type DatesError = {field: 'from' | 'to'; text: string};
+
+export function datesError(filters: Filters): DatesError | null {
   const {from, to} = filters.date ?? {};
-  if (from && to && from > to) return DATES_ERROR;
+  if (from && !hasFourDigitYear(from)) return {field: 'from', text: FOUR_DIGIT_YEAR};
+  if (to && !hasFourDigitYear(to)) return {field: 'to', text: FOUR_DIGIT_YEAR};
+  if (from && to && from > to) return {field: 'to', text: DATES_SWAPPED};
   return null;
 }
 

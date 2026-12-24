@@ -5,6 +5,7 @@ import {extendTailwindMerge} from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
+      radius: ['check'],
       spacing: [
         'mark',
         'access-top',
