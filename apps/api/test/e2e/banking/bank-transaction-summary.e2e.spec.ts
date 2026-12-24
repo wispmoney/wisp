@@ -1,4 +1,4 @@
-import type {BankTransactionReviewCounts, BankTransactionsResponse} from '@wisp/contracts';
+import type {BankTransactionDayTotals, BankTransactionReviewCounts, BankTransactionsResponse} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
@@ -186,30 +186,42 @@ describe('Bank transaction summary', () => {
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
 			days: [
-				{date: '2026-10-09', spending: '0.00', income: '0.00', net: '0.00'},
-				{date: '2026-10-08', spending: '0.00', income: '2000.00', net: '2000.00'},
-				{date: '2026-10-07', spending: '3.00', income: '0.00', net: '-3.00'},
-				{date: '2026-10-06', spending: '-5.00', income: '0.00', net: '5.00'},
-				{date: '2026-10-05', spending: '50.00', income: '0.00', net: '-50.00'},
-				{date: '2026-10-03', spending: '7.70', income: '0.00', net: '-7.70'},
-				{date: '2026-10-02', spending: '11.60', income: '0.00', net: '-11.60'},
-				{date: '2026-10-01', spending: '12.30', income: '0.00', net: '-12.30'},
+				{date: '2026-10-09', spending: '0.00', income: '0.00', net: '0.00', count: 3},
+				{date: '2026-10-08', spending: '0.00', income: '2000.00', net: '2000.00', count: 2},
+				{date: '2026-10-07', spending: '3.00', income: '0.00', net: '-3.00', count: 1},
+				{date: '2026-10-06', spending: '-5.00', income: '0.00', net: '5.00', count: 1},
+				{date: '2026-10-05', spending: '50.00', income: '0.00', net: '-50.00', count: 1},
+				{date: '2026-10-03', spending: '7.70', income: '0.00', net: '-7.70', count: 2},
+				{date: '2026-10-02', spending: '11.60', income: '0.00', net: '-11.60', count: 1},
+				{date: '2026-10-01', spending: '12.30', income: '0.00', net: '-12.30', count: 1},
 			],
 		});
 
-		for (const filter of [{'filter[categories][]': 'GROCERIES'}, {'filter[search]': 'Example filter'}, {}]) {
+		for (const filter of [
+			{'filter[categories][]': 'GROCERIES'},
+			{'filter[search]': 'Example filter'},
+			{'filter[categories][]': 'UNCATEGORIZED'},
+			{},
+		]) {
 			const query = {...filter, 'filter[date][from]': '2026-07-01', 'filter[date][to]': '2026-10-31'};
-			const [{body: days}, {body: totals}] = await Promise.all([
+			const [{body: days}, {body: totals}, {body: listed}] = await Promise.all([
 				agent.get(DAY_TOTALS).query(query).expect(200),
 				agent.get(TOTALS).query(query).expect(200),
+				agent
+					.get(LIST)
+					.query({...query, 'pagination[pageSize]': 100})
+					.expect(200),
 			]);
+			const {transactions} = listed as BankTransactionsResponse;
+			expect(transactions.length).toBeGreaterThan(0);
+			expect((days as BankTransactionDayTotals).days.map(({date, count}) => ({date, count}))).toEqual(
+				[...new Set(transactions.map(({date}) => date))].map((date) => ({
+					date,
+					count: transactions.filter((row) => row.date === date).length,
+				})),
+			);
 			const sum = (field: 'spending' | 'income') =>
-				euros(
-					(days.days as Array<Record<typeof field, string>>).reduce(
-						(total, day) => total + cents(day[field]),
-						0,
-					),
-				);
+				euros((days as BankTransactionDayTotals).days.reduce((total, day) => total + cents(day[field]), 0));
 			expect({spending: sum('spending'), income: sum('income')}).toEqual({
 				spending: totals.spending,
 				income: totals.income,
@@ -228,7 +240,7 @@ describe('Bank transaction summary', () => {
 
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
-			days: [{date: '2026-10-02', spending: '999.00', income: '0.00', net: '-999.00'}],
+			days: [{date: '2026-10-02', spending: '999.00', income: '0.00', net: '-999.00', count: 1}],
 		});
 	});
 
@@ -242,7 +254,7 @@ describe('Bank transaction summary', () => {
 
 		expect(body).toEqual({
 			baseCurrency: null,
-			days: [{date: '2026-10-02', spending: '0.00', income: '0.00', net: '0.00'}],
+			days: [{date: '2026-10-02', spending: '0.00', income: '0.00', net: '0.00', count: 1}],
 		});
 	});
 

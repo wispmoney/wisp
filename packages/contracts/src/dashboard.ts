@@ -306,6 +306,8 @@ export type BankTransactionDayTotal = {
 	spending: string;
 	income: string;
 	net: string;
+	/** Every filtered row of the day, also those that count in no total. */
+	count: number;
 };
 
 /** `GET /bank-transactions/day-totals`: the totals of each day with filtered rows, newest first. */

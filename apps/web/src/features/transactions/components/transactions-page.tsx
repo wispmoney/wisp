@@ -95,15 +95,6 @@ const NOTHING_YET = 'No transactions yet';
 
 type Layer = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
-const DAY_GROUPS_OFF = [
-  'search',
-  'merchantGroup',
-  'categories',
-  'tagIds',
-  'uncategorized',
-  'waiting',
-] as const;
-
 export function TransactionsPage({searchParams}: {searchParams: BankTransactionSearchParams}) {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
@@ -279,7 +270,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (isEmptied && !document.querySelector(':focus'))
       heading.current?.focus({preventScroll: true});
   }, [isEmptied]);
-  const byDay = sort.by === 'date' && !DAY_GROUPS_OFF.some((key) => isFilterSet(filters[key]));
   const scope =
     filters.date?.from || filters.date?.to ? dateLabel(filters.date, today) : 'All time';
 
@@ -444,7 +434,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       >
         <TransactionList
           transactions={rows}
-          byDay={byDay}
+          byDay={sort.by === 'date'}
           today={today}
           openId={transactionId}
           dayTotals={dayTotals}

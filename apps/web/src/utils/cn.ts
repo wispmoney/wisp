@@ -7,7 +7,6 @@ const twMerge = extendTailwindMerge({
     theme: {
       spacing: [
         'mark',
-        'dated-mark',
         'identity-mark',
         'identity-mark-wide',
         'effect-mark',
@@ -59,7 +58,6 @@ const twMerge = extendTailwindMerge({
           'scope',
           'date',
           'cell',
-          'column',
           'identity',
           'figure',
           'figure-wide',

@@ -10,6 +10,7 @@ import {COLUMNS, LEAD_COLUMNS} from './row-columns';
 type Drawing = {
   title: ReactNode;
   value?: ReactNode;
+  secondValue?: ReactNode;
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
@@ -22,7 +23,7 @@ type Drawing = {
 
 type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
-type FreeLook = Omit<Drawing, 'lead' | 'cells'>;
+type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
@@ -40,7 +41,7 @@ const ICON_TONES = {
 
 const NARROW = {
   row: cn(
-    '[--row-inset:calc(var(--row-mark,var(--spacing-mark))+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
+    '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
     '@max-phone/rows:flex @max-phone/rows:flex-wrap @max-phone/rows:content-center @max-phone/rows:items-baseline @max-phone/rows:gap-y-0 @max-phone/rows:py-1 @max-phone/rows:pl-(--row-inset)',
     '@max-phone/rows:after:order-2 @max-phone/rows:after:basis-full',
   ),
@@ -49,6 +50,10 @@ const NARROW = {
   title:
     '@max-phone/rows:flex-1 @max-phone/rows:basis-title-room @max-phone/rows:has-data-pending:basis-title-room-pending',
   value: '@max-phone/rows:order-1 @max-phone/rows:ml-auto',
+  values: '@max-phone/rows:contents',
+  secondValue: '@max-phone/rows:order-5 @max-phone/rows:mt-0 @max-phone/rows:ml-auto',
+  secondValueUnderValue:
+    '@max-phone/rows:order-1 @max-phone/rows:mt-0 @max-phone/rows:basis-full @max-phone/rows:text-right',
   lead: '@max-phone/rows:order-3',
   detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
   afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
@@ -102,13 +107,26 @@ const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3'};
 
 type Drawn = {className: string; children: ReactNode};
 
-function drawList({leading, title, detail, value, incoming = false, lead, cells}: Drawing): Drawn {
+function drawList({
+  leading,
+  title,
+  detail,
+  value,
+  secondValue,
+  incoming = false,
+  lead,
+  cells,
+}: Drawing): Drawn {
   const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const amount = value !== undefined && (
+    <span className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}>
+      {value}
+    </span>
+  );
   return {
     className: cn(
       LINE,
       detail || cells ? ['grid', cells ? cellColumns : plain, detail && NARROW.row] : ONE_LINE,
-      lead !== undefined && 'min-h-dated-row',
     ),
     children: (
       <>
@@ -155,12 +173,21 @@ function drawList({leading, title, detail, value, incoming = false, lead, cells}
             </span>
           </>
         )}
-        {value !== undefined && (
-          <span
-            className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}
-          >
-            {value}
+        {secondValue ? (
+          <span className={cn('ml-auto flex flex-col items-end', detail && NARROW.values)}>
+            {amount}
+            <span
+              className={cn(
+                'mt-0.75 text-detail whitespace-nowrap text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft',
+                detail && (lead === undefined ? NARROW.secondValue : NARROW.secondValueUnderValue),
+                cells && 'wide:-mt-px wide:leading-none',
+              )}
+            >
+              {secondValue}
+            </span>
           </span>
+        ) : (
+          amount
         )}
       </>
     ),
@@ -248,6 +275,7 @@ function draw<Rest>({
   title,
   detail,
   value,
+  secondValue,
   incoming,
   lead,
   cells,
@@ -257,7 +285,19 @@ function draw<Rest>({
   className,
   ...rest
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
-  const parts = {title, value, incoming, leading, detail, lead, cells, icon, iconTone, attention};
+  const parts = {
+    title,
+    value,
+    secondValue,
+    incoming,
+    leading,
+    detail,
+    lead,
+    cells,
+    icon,
+    iconTone,
+    attention,
+  };
   const drawn = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return {
     className: cn(

@@ -155,7 +155,7 @@ export function BankTransactionDetails({
                   }
                 />
                 <Detail
-                  label='Instructed amount'
+                  label='Original amount'
                   value={
                     transaction.instructedAmount && transaction.instructedCurrency
                       ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
