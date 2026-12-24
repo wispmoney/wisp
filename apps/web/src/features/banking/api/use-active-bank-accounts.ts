@@ -23,7 +23,7 @@ export const useActiveBankAccounts = () => {
   const status = savedDataStatus({...query, data: bankConnections});
   const failure = useHeldFailure(
     {...query, isError: status.isError},
-    bankConnections === undefined,
+    bankConnections === undefined || status.isError,
   );
   const isPending = status.isPending && !failure;
 
