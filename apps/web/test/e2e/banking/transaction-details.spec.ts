@@ -210,7 +210,7 @@ test.describe('the transaction list and its details', () => {
       ['Merchant category code', '5814'],
       ['Provider classification', 'Card payment'],
       ['Balance after transaction', '100.50 EUR'],
-      ['Instructed amount', '4.50 USD'],
+      ['Original amount', '4.50 USD'],
       ['Exchange rate', '1 USD ≈ 0.9234 EUR · SPOT'],
       ['Payment reference', 'reference-coffee · RF'],
     ])

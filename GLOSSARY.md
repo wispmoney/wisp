@@ -148,6 +148,10 @@ _Avoid_: large purchase, big expense, outlier
 The account that runs Wisp, set by ops and never through the app.
 _Avoid_: admin, superuser
 
+**Original amount**:
+What a payment was made for in another currency than its account's, as the bank sent it.
+_Avoid_: instructed amount (in the UI)
+
 **Out-of-date account**:
 In a report, an account whose last covered day is too long before the report's date (`MAX_DAYS_BEHIND`), or that has no data.
 _Avoid_: stale account, inactive account, late account

@@ -672,11 +672,15 @@ export class BankTransactionSummaryService {
 			await this.createTotalsQuery(owner.id, filter)
 		)
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
+			.addSelect('COUNT(*)::int', 'count')
 			.andWhere('"transaction"."date" IS NOT NULL')
 			.groupBy('"transaction"."date"')
 			.orderBy('"transaction"."date"', 'DESC')
-			.getRawMany<TotalsRow & {date: string}>();
-		return {baseCurrency: totalsCurrency(owner), days: rows.map((row) => ({date: row.date, ...toTotals(row)}))};
+			.getRawMany<TotalsRow & {date: string; count: number}>();
+		return {
+			baseCurrency: totalsCurrency(owner),
+			days: rows.map((row) => ({date: row.date, ...toTotals(row), count: row.count})),
+		};
 	}
 
 	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQuery['filter']) {

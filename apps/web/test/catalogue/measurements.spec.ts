@@ -236,15 +236,18 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
       await openCatalogue(page);
       const parts = await page.locator(located(sample)).evaluate((row) => {
         const left = row.getBoundingClientRect().left;
-        const [date, main, amount] = row.children;
+        const [date, main, amounts] = row.children;
+        const [amount, second] = amounts.childElementCount ? amounts.children : [amounts];
         const [mark, text] = main.children;
         const [title, detail] = text.children;
         return Object.fromEntries(
-          Object.entries({row, mark, title, amount, date, detail}).map(([name, part]) => {
-            const box = part.getBoundingClientRect();
-            const top = box.top - row.getBoundingClientRect().top;
-            return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
-          }),
+          Object.entries({row, mark, title, amount, date, detail, ...(second && {second})}).map(
+            ([name, part]) => {
+              const box = part.getBoundingClientRect();
+              const top = box.top - row.getBoundingClientRect().top;
+              return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
+            },
+          ),
         );
       });
       expect(parts).toEqual(expected);

@@ -63,7 +63,8 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
         })}`,
       ),
     placeholderData: (previous, previousQuery) =>
-      previousQuery && hashKey([previousQuery.queryKey[2]]) === hashKey([filters])
+      pages.isPlaceholderData ||
+      (previousQuery && hashKey([previousQuery.queryKey[2]]) === hashKey([filters]))
         ? previous
         : undefined,
     enabled: span !== null && !pages.isPlaceholderData,

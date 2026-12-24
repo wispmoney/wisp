@@ -17,6 +17,8 @@ const fourPayments = ({leftOut = []}: {leftOut?: string[]} = {}): TestBankDataRe
           bookingDate: '2026-09-20',
           ...payee('Example Cafe'),
           category: 'EATING_OUT',
+          instructedAmount: '5.00',
+          instructedCurrency: 'USD',
           leftOutOfTotals: leftOut.includes('Example Cafe'),
         },
         {
@@ -62,7 +64,9 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await setInTotals(page, 'Left out');
   await expect(details.inTotals).toContainText('Left out');
   await expect(cafe.leftOut).toHaveText('Left out');
-  await expect(cafe.amount).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(cafe.amounts).toHaveText(['-€4.50', '-$5.00']);
+  for (const amount of await cafe.amounts.all())
+    await expect(amount).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
 });
