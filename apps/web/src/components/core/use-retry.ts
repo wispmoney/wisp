@@ -1,6 +1,7 @@
 import {type RefObject, useEffect, useRef, useState} from 'react';
 
-const FOCUSABLE = 'a[href], button:not(:disabled, [tabindex="-1"]), [tabindex="0"]';
+const FOCUSABLE =
+  'a[href], :is(button, input, select, textarea):not(:disabled, [tabindex="-1"]), [tabindex="0"]';
 
 const follows = (from: Element, element: Element) =>
   !from.contains(element) &&
@@ -35,13 +36,11 @@ export function useRetry(failed: RefObject<HTMLElement | null>, retry: () => unk
 
   const followFocus = (shown: HTMLElement) => {
     const successor = placeOf(shown);
-    const holders = new Set<EventTarget | null>();
-    for (let holder = shown.parentElement; holder; holder = holder.parentElement)
-      holders.add(holder);
     movedOn.current.abort();
     const moved = (movedOn.current = new AbortController());
     const onMove = ({target}: Event) => {
-      if (!shown.contains(target as Node) && !holders.has(target)) moved.abort();
+      const control = (target as Element).closest(FOCUSABLE);
+      if (control && !shown.contains(control) && !control.contains(shown)) moved.abort();
     };
     document.addEventListener('focusin', onMove, {signal: moved.signal});
     document.addEventListener('pointerdown', onMove, {signal: moved.signal});

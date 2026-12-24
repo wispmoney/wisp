@@ -15,7 +15,7 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-1.5 text-center text-button text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
@@ -126,11 +126,15 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
-  growsFromMiddle?: boolean;
   children: ReactNode;
 } & (
-    | ({variant?: 'primary' | 'negative'} & FilledWidth)
-    | {variant: Exclude<ButtonVariant, 'primary' | 'negative'>; width?: undefined}
+    | ({variant?: 'primary' | 'negative'; growsFromMiddle?: undefined} & FilledWidth)
+    | {variant: 'text'; width?: undefined; growsFromMiddle?: boolean}
+    | {
+        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
+        width?: undefined;
+        growsFromMiddle?: undefined;
+      }
   );
 
 const ignore = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault();
@@ -162,8 +166,7 @@ export function Button({
         {children}
       </span>
       {busy && (
-        <span className='absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center [gap:inherit] whitespace-nowrap'>
-          {spinner}
+        <span className='absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center whitespace-nowrap'>
           {waitingLabel}
         </span>
       )}
@@ -205,7 +208,6 @@ export function Button({
         PRESSABLE,
         VARIANTS[variant],
         WIDTHS[width],
-        growsFromMiddle && busy && '[--hit-side:--spacing(2.5)]',
         className,
       )}
       {...props}

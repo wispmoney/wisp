@@ -512,6 +512,36 @@ test.describe('failures', () => {
       expect(layoutShifts(loading, await places())).toEqual([]);
     });
 
+  for (const {where, device, tags, next} of [
+    {
+      where: 'beside the list, to the first tag',
+      device: DESKTOP,
+      tags: [{name: 'Example trip', color: 'blue' as const}],
+      next: (layer: Locator) => layer.getByRole('option', {name: 'Example trip'}),
+    },
+    {
+      where: 'on a phone without tags, to the search field',
+      device: PHONE,
+      tags: [],
+      next: (layer: Locator) => layer.getByRole('combobox', {name: 'Find or add a tag'}),
+    },
+  ])
+    test(`tags that load on Try again hand focus on, ${where}`, async ({page, bankData}) => {
+      await bakery(page, bankData, {tags});
+      await page.setViewportSize(device.viewport);
+      let failing = true;
+      await errorReply(page, '**/tags', {status: 422, method: 'GET', when: () => failing});
+      await page.goto('/transactions');
+      const details = transactionDetails(page);
+      await row(page, '-€12.40').open.click();
+      await details.tags.click();
+      const again = details.root.getByRole('button', {name: 'Try again'});
+      await expect(again).toBeVisible({timeout: 9000});
+      failing = false;
+      await again.press('Enter');
+      await expect(next(details.root)).toBeFocused();
+    });
+
   test('a new tag that can’t be made says so once on its button', async ({page, bankData}) => {
     await bakery(page, bankData, {});
     await page.goto('/transactions');

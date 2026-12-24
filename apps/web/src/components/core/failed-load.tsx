@@ -20,9 +20,12 @@ type FailedLoadProps = {
   className?: string;
 } & (
   | {size: 'line'}
-  | ({titleAs?: 'h1' | 'h2' | 'h3'; showsCode?: boolean} & (
-      {size?: 'section'; children?: undefined} | {size: 'page'; children?: ReactNode}
-    ))
+  | {
+      size?: 'section' | 'page';
+      titleAs?: 'h1' | 'h2' | 'h3';
+      showsCode?: boolean;
+      children?: ReactNode;
+    }
 );
 
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
@@ -92,7 +95,10 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
         <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
       </div>
       {note && <p className='text-detail text-ink-quiet tabular-nums'>{note}</p>}
-      {tryAgain}
+      <div className='flex flex-wrap items-center gap-x-6'>
+        {tryAgain}
+        {children}
+      </div>
     </div>
   );
 }
