@@ -58,6 +58,21 @@ export function DateField(props: Omit<TextFieldProps, 'type'>) {
   return <TextField type='date' {...props} />;
 }
 
+export function RowField(props: InputProps) {
+  return (
+    <span
+      data-field
+      className={cn(
+        FIELD_BOX,
+        'min-h-touch w-auto min-w-0 flex-[1_1_7rem] wide:pointer-fine:min-h-9',
+      )}
+      onMouseDown={focusInput}
+    >
+      <input className={cn(FIELD_INPUT, 'h-touch text-right wide:pointer-fine:h-9')} {...props} />
+    </span>
+  );
+}
+
 type SearchFieldProps = InputProps & {
   label: string;
   input?: ReactElement<ComponentProps<'input'>>;

@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 import {WordBone} from './line-bone';
 
 const ROW =
-  'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 text-left font-text wide:pointer-fine:min-h-property-wide';
+  'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 py-property-room text-left font-text wide:pointer-fine:min-h-property-wide';
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
@@ -19,12 +19,34 @@ type PropertyRowProps = Data & {
   mark?: ReactNode;
   oneLine?: boolean;
 } & (
-    | {loading: true; value?: undefined; onClick?: undefined; action?: undefined}
-    | {loading?: false; value: ReactNode; onClick: () => void; busy?: boolean; action?: undefined}
-    | {loading?: false; value: ReactNode; onClick?: undefined; action?: ReactNode; top?: boolean}
+    | {
+        loading: true;
+        value?: undefined;
+        onClick?: undefined;
+        busy?: undefined;
+        action?: undefined;
+        top?: undefined;
+      }
+    | {
+        loading?: false;
+        value: ReactNode;
+        onClick: () => void;
+        busy?: boolean;
+        action?: undefined;
+        top?: undefined;
+      }
+    | {
+        loading?: false;
+        value: ReactNode;
+        onClick?: undefined;
+        busy?: undefined;
+        action?: ReactNode;
+        top?: boolean;
+      }
   );
 
 const TOP = 'items-baseline py-2.5';
+const TALL = '-my-property-room';
 
 function SaveNote({state}: {state: SaveState}) {
   return (
@@ -47,10 +69,11 @@ export function PropertyRow({
   oneLine = false,
   loading = false,
   onClick,
+  busy = false,
   action,
-  ...state
+  top = false,
+  ...data
 }: PropertyRowProps) {
-  const {busy = false, top = false, ...data} = {busy: undefined, top: undefined, ...state};
   const shown = loading ? (
     <WordBone className='w-20' />
   ) : (
@@ -82,7 +105,7 @@ export function PropertyRow({
       <dt className={LABEL}>{label}</dt>
       <dd className={cn(VALUE, 'text-ink')}>
         {shown}
-        {action && <span className='flex shrink-0 pl-1.5'>{action}</span>}
+        {action && <span className={cn('flex shrink-0 pl-1.5', TALL)}>{action}</span>}
       </dd>
     </dl>
   );
@@ -127,7 +150,8 @@ export function PropertyControl({
       <span
         className={cn(
           'flex min-w-0 flex-[1_1_10rem] flex-wrap items-center justify-end gap-1.5 text-property-value text-ink',
-          stacksOnPhone && 'max-wide:flex-auto max-wide:justify-start',
+          TALL,
+          stacksOnPhone && 'max-wide:my-0 max-wide:flex-auto max-wide:justify-start',
         )}
       >
         {control}

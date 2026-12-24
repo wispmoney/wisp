@@ -1,6 +1,6 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
-import {atLargeText, boxOf} from '../utils/layout';
+import {atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -10,13 +10,26 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const placeOf = (part: Locator) =>
+const placesIn = (part: Locator) =>
   part.evaluate((element) =>
-    [element, ...element.querySelectorAll('p, h2, h3, button, input')].map((one) => {
+    [element, ...element.querySelectorAll('[role=alert], p, h2, h3, button, input')].map((one) => {
       const {top, left, width, height} = one.getBoundingClientRect();
-      return [top + scrollY, left, width, height].map((value) => Math.round(value * 10) / 10);
+      return {top: top + scrollY, left, width, height};
     }),
   );
+
+const wordsAt = (part: Locator, words: string) =>
+  part.evaluate((element, words) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      if (!texts.currentNode.textContent!.startsWith(words)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      const {left, right, top, bottom} = range.getBoundingClientRect();
+      return {left, right, top, bottom};
+    }
+    throw new Error(`No text starts with ${words}`);
+  }, words);
 
 for (const [size, title] of [
   ['line', "Couldn't load your tags"],
@@ -45,17 +58,19 @@ for (const [size, title] of [
       }).observe(element, {childList: true, subtree: true, characterData: true});
     });
     const said = () => page.evaluate(() => (window as unknown as {said: string[]}).said.length);
-    const before = await placeOf(part);
+    const before = await placesIn(part);
 
     await retry.focus();
     await retry.press('Enter');
     await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await expect(retry).toHaveAccessibleName('Trying again…');
     await expect(retry).toBeFocused();
-    expect(await placeOf(part)).toEqual(before);
+    expect(layoutShifts(before, await placesIn(part))).toEqual([]);
     expect(await said()).toBe(0);
     await retry.press('Enter');
 
     await expect(retry).not.toHaveAttribute('aria-disabled');
+    await expect(retry).toHaveAccessibleName('Try again');
     await expect(retry).toBeFocused();
     await expect(alert).toContainText(title);
     await expect.poll(said).toBeGreaterThan(0);
@@ -80,14 +95,21 @@ test('a failed load whose try works leaves focus where the person moved it', asy
   await expect(elsewhere).toBeFocused();
 });
 
-test("a failed load says you're offline when the device is", async ({page, context}) => {
+test("a failed load says you're offline when the device is, in every size and without a code or a time", async ({
+  page,
+}) => {
   await openCatalogue(page);
-  const part = sample(page, 'retry-section');
-  await context.setOffline(true);
-  await part.getByRole('button').click();
-  await expect(part.getByRole('alert')).toHaveText(
-    /^You're offline\s*This loads once the device is back online\.$/,
+  const offline = page.frameLocator('iframe[title="Failed loads without a connection"]');
+  const failed = (size: string) => offline.locator(`[data-sample="failed-offline-${size}"]`);
+  await expect(failed('line')).toHaveText(
+    /^Couldn't load your tags\. You're offline\.\s*Try againTrying again…$/,
   );
+  for (const size of ['section', 'page'])
+    await expect(failed(size)).toHaveText(
+      /^You're offline\s*This loads once the device is back online\.\s*Try again(Trying again…)?$/,
+    );
+  const icon = await boxOf(failed('page').locator('svg').first());
+  expect([icon.width, icon.height]).toEqual([24, 24]);
 });
 
 test('a row of facts takes no focus; a row to press, a fold and a switch take it once each', async ({
@@ -109,6 +131,11 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
     await page.keyboard.press('Tab');
     await expect(stop).toBeFocused();
   }
+  await page.keyboard.press('Shift+Tab');
+  await expect(sample(page, 'property-field').locator('[data-field]')).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
 
   const fold = sample(page, 'fold').getByRole('button');
   await fold.focus();
@@ -131,14 +158,14 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
 test('saving a value in place says so without moving its row', async ({page}) => {
   await openCatalogue(page);
   const row = sample(page, 'property-field');
-  const before = await placeOf(row);
+  const before = await placesIn(row);
   const status = row.getByRole('status');
   await expect(status).toBeEmpty();
   await sample(page, 'property-save').click();
   await expect(status).toHaveText('Saving…');
-  expect(await placeOf(row)).toEqual(before);
+  expect(layoutShifts(before, await placesIn(row))).toEqual([]);
   await expect(status).toHaveText('Saved');
-  expect(await placeOf(row)).toEqual(before);
+  expect(layoutShifts(before, await placesIn(row))).toEqual([]);
 });
 
 test('a switch row switches wherever it is pressed except on its action, and says its new state', async ({
@@ -162,17 +189,22 @@ test('a switch row switches wherever it is pressed except on its action, and say
   await expect(row).toBeChecked();
 });
 
+test('a switch whose second line still loads says what it waits for', async ({page}) => {
+  await openCatalogue(page);
+  await expect(sample(page, 'switch-waiting')).toHaveAccessibleDescription('Looking for them');
+});
+
 test('a task that is starting keeps focus and its size, and takes no second press', async ({
   page,
 }) => {
   await openCatalogue(page);
   const reconnect = sample(page, 'task-reconnect');
-  const before = await placeOf(reconnect);
+  const before = await placesIn(reconnect);
   await reconnect.press('Enter');
   await expect(reconnect).toHaveAccessibleName('Starting…');
   await expect(reconnect).toHaveAttribute('aria-disabled', 'true');
   await expect(reconnect).toBeFocused();
-  expect(await placeOf(reconnect)).toEqual(before);
+  expect(layoutShifts(before, await placesIn(reconnect))).toEqual([]);
 });
 
 test('a row that opens a page is a link that can open in a new tab', async ({page}) => {
@@ -186,9 +218,7 @@ test('a row that opens a page is a link that can open in a new tab', async ({pag
   await expect(row).toBeVisible();
 });
 
-test('on a phone a stacked control starts at the left edge of its label; two actions of a page state share one middle', async ({
-  page,
-}) => {
+test('on a phone a stacked control starts at the left edge of its label', async ({page}) => {
   await page.setViewportSize({width: 390, height: 900});
   await openCatalogue(page);
   const stacked = sample(page, 'property-stacked');
@@ -197,10 +227,86 @@ test('on a phone a stacked control starts at the left edge of its label; two act
   expect(label.x).toBeCloseTo((await boxOf(stacked)).x, 0);
   expect(control.x).toBeCloseTo(label.x, 0);
   expect(control.y).toBeGreaterThanOrEqual(label.y + label.height);
+});
 
+test('two actions of a page state share one middle', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openCatalogue(page);
   const actions = sample(page, 'empty-filled').getByRole('button');
   const [filled, text] = [await boxOf(actions.first()), await boxOf(actions.last())];
   expect(filled.y + filled.height / 2).toBeCloseTo(text.y + text.height / 2, 0);
+});
+
+const SIZES = [320, 390, 1000, 1440].flatMap((width) => [
+  {width, text: atUsualText, at: `${width}px`},
+  {width, text: atLargeText, at: `${width}px, 150% text`},
+]);
+
+test('Try again on a page stands in its middle, 24 px from an action beside it', async ({page}) => {
+  await openCatalogue(page);
+  for (const {width, text, at} of SIZES) {
+    await page.setViewportSize({width, height: 900});
+    await text(page, async () => {
+      const alone = sample(page, 'retry-page');
+      const title = await wordsAt(alone, "Couldn't");
+      const icon = await boxOf(alone.locator('button svg'));
+      const words = await wordsAt(alone, 'Try again');
+      expect((icon.x + words.right) / 2, at).toBeCloseTo((title.left + title.right) / 2, 0);
+    });
+  }
+  await page.setViewportSize({width: 390, height: 900});
+  const pair = sample(page, 'failed-page');
+  const [first, second] = [await wordsAt(pair, 'Try again'), await wordsAt(pair, 'Clear filters')];
+  expect(second.left - first.right).toBeCloseTo(24, 0);
+});
+
+test('Try again below a one-line failure starts where its sentence starts, a full line lower', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await openCatalogue(page);
+  await atLargeText(page, async () => {
+    const line = sample(page, 'failed-line');
+    const [sentence, action] = [await wordsAt(line, "Couldn't"), await wordsAt(line, 'Try again')];
+    expect(action.left).toBeCloseTo(sentence.left, 0);
+    expect(action.top).toBeGreaterThanOrEqual(sentence.bottom);
+  });
+});
+
+test('titles of link rows start at one place with and without an amount', async ({page}) => {
+  await openCatalogue(page);
+  for (const {width, text, at} of SIZES) {
+    await page.setViewportSize({width, height: 900});
+    await text(page, async () => {
+      const plain = await wordsAt(sample(page, 'row-link'), 'Example Shop');
+      const priced = await wordsAt(sample(page, 'row-link-amount'), 'Example Market');
+      expect(priced.left, at).toBeCloseTo(plain.left, 1);
+    });
+  }
+});
+
+test('property rows whose text wraps keep 14 px between them', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openCatalogue(page);
+  const rows = page.locator('[data-sample="property-unbroken"], [data-sample="property-wrapped"]');
+  await expect(rows).toHaveCount(2);
+  const [upper, lower] = await rows.evaluateAll((both) =>
+    both.map((row) => {
+      const words = document.createRange();
+      words.selectNodeContents(row);
+      const lines = [...words.getClientRects()].filter(({width}) => width > 0);
+      const inner = [...row.querySelectorAll('dt, dd, span')].map((part) =>
+        part.getBoundingClientRect(),
+      );
+      return {
+        lines: lines.length,
+        top: Math.min(...inner.map(({top}) => top)),
+        bottom: Math.max(...inner.map(({bottom}) => bottom)),
+      };
+    }),
+  );
+  expect(upper.lines).toBeGreaterThan(2);
+  expect(lower.top - upper.bottom).toBeGreaterThanOrEqual(13.9);
 });
 
 const SHARED = ['property-rows', 'link-rows', 'task-rows', 'switch-rows', 'failed-loads', 'empty'];
@@ -220,6 +326,7 @@ test('every row, failed load and page state keeps its text inside its own width 
             const words = document.createTreeWalker(specimen, NodeFilter.SHOW_TEXT);
             const outside: string[] = [];
             while (words.nextNode()) {
+              if (!words.currentNode.textContent!.trim()) continue;
               const parent = words.currentNode.parentElement!;
               if (parent.closest('.sr-only, .truncate') || !parent.checkVisibility()) continue;
               const range = document.createRange();

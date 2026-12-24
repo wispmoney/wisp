@@ -616,6 +616,7 @@
   --spacing-identity-mark-wide: 42px;
   --spacing-property: 46px;
   --spacing-property-wide: 39px;
+  --spacing-property-room: 7px;
   --spacing-impact-track: 5px;
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
@@ -1064,7 +1065,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
-  &:is([aria-current='true'], [data-picked]) {
+  &:is([aria-current='true'], [data-selected], [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted] {
@@ -1078,14 +1079,18 @@
     &:hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-picked]):hover:is(:enabled, a):not([aria-disabled='true']) {
+    &:is([aria-current='true'], [data-selected], [data-picked]):hover:is(:enabled, a):not(
+        [aria-disabled='true']
+      ) {
       --row-fill: var(--color-row-selected-hover);
     }
   }
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-picked]):active:is(:enabled, a):not([aria-disabled='true']) {
+  &:is([aria-current='true'], [data-selected], [data-picked]):active:is(:enabled, a):not(
+      [aria-disabled='true']
+    ) {
     --row-fill: var(--color-row-selected-press);
   }
 }

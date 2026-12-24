@@ -37,6 +37,7 @@ import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {useNotice} from '@/components/core/use-notice';
+import {HttpError} from '@/utils/api';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -441,7 +442,7 @@ function ListDemos() {
               size='line'
               title="Couldn't load your tags"
               failure={{
-                error: null,
+                error: new HttpError(500, 'Internal Server Error'),
                 retry: () => new Promise((resolve) => setTimeout(resolve, 1000)),
               }}
             />

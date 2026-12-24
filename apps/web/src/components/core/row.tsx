@@ -7,20 +7,22 @@ import {cn} from '@/utils/cn';
 import {WordBone} from './line-bone';
 import {COLUMNS, LEAD_COLUMNS} from './row-columns';
 
-type Words = {title: ReactNode; value?: ReactNode; incoming?: boolean};
-
-type ListLook = Words & {
-  lead?: ReactNode;
-  cells?: [ReactNode, ReactNode];
-} & ({leading: ReactNode; detail?: ReactNode} | {leading?: undefined; detail?: undefined});
-
-type FreeLook = Words & {
+type Drawing = {
+  title: ReactNode;
+  value?: ReactNode;
+  incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
+  lead?: ReactNode;
+  cells?: [ReactNode, ReactNode];
   icon?: ReactNode;
   iconTone?: keyof typeof ICON_TONES;
   attention?: boolean;
 };
+
+type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
+  ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
+type FreeLook = Omit<Drawing, 'lead' | 'cells'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
@@ -56,7 +58,7 @@ export function PendingTitle({children}: {children: ReactNode}) {
   return (
     <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
       <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate'>{children}</span>{' '}
-      <span className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[aria-current=true]:active:is(:enabled,a)]/row:text-ink-soft'>
+      <span className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft'>
         Pending
         <Clock aria-hidden className='size-3 icon-stroke' />
       </span>
@@ -93,31 +95,14 @@ const CELL =
 
 const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
-  wrapped: 'tabular-nums min-h-row gap-x-row-gap py-1.5 text-row',
-  ruled: 'gap-x-3 border-t border-rule py-3.5 text-nav-title',
+  wrapped: 'tabular-nums min-h-row py-1.5 text-row',
+  ruled: 'border-t border-rule py-3.5 text-nav-title',
 };
+const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3'};
 
-type Drawing = Words & {
-  look: 'list' | 'wrapped' | 'ruled';
-  leading?: ReactNode;
-  detail?: ReactNode;
-  lead?: ReactNode;
-  cells?: [ReactNode, ReactNode];
-  icon?: ReactNode;
-  iconTone?: keyof typeof ICON_TONES;
-  attention?: boolean;
-};
 type Drawn = {className: string; children: ReactNode};
 
-function drawList({
-  leading,
-  title,
-  detail,
-  value,
-  incoming = false,
-  lead,
-  cells,
-}: Omit<Drawing, 'look'>): Drawn {
+function drawList({leading, title, detail, value, incoming = false, lead, cells}: Drawing): Drawn {
   const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
   return {
     className: cn(
@@ -146,7 +131,7 @@ function drawList({
             {detail && (
               <span
                 className={cn(
-                  'mt-0.75 block truncate text-detail text-ink-quiet group-[[aria-current=true]:active:is(:enabled,a)]/row:text-ink-soft',
+                  'mt-0.75 block truncate text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft',
                   NARROW.detail,
                   lead !== undefined && NARROW.afterLead,
                   cells && 'wide:hidden',
@@ -192,7 +177,8 @@ function drawFree({
   icon,
   iconTone = 'quiet',
   attention = false,
-}: FreeLook & {look: 'wrapped' | 'ruled'}): Drawn {
+}: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
+  const gap = FREE_GAPS[look];
   const text = (
     <>
       {leading}
@@ -205,7 +191,7 @@ function drawFree({
         {detail && (
           <span
             className={cn(
-              'block text-detail text-pretty wrap-anywhere text-ink-quiet [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3.5 [&_svg]:icon-stroke [&_svg]:align-[-0.15em]',
+              'block text-detail text-pretty wrap-anywhere text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3.5 [&_svg]:icon-stroke [&_svg]:align-[-0.15em]',
               look === 'ruled' ? 'mt-0.5' : 'mt-0.75',
             )}
           >
@@ -219,14 +205,15 @@ function drawFree({
     <span className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>{value}</span>
   );
   return {
-    className: cn(FREE, FREE_LOOKS[look]),
+    className: cn(FREE, FREE_LOOKS[look], gap),
     children: (
       <>
         {amount ? (
-          <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-row-gap'>
+          <span className={cn('flex min-w-0 flex-1 flex-wrap items-center', gap)}>
             <span
               className={cn(
-                'flex min-w-0 items-center gap-3',
+                'flex min-w-0 items-center',
+                gap,
                 leading
                   ? 'flex-[1_1_calc(var(--spacing-title-room)+var(--spacing-mark))]'
                   : 'flex-[1_1_var(--spacing-title-room)]',
@@ -269,12 +256,9 @@ function draw<Rest>({
   attention,
   className,
   ...rest
-}: Drawing & {className?: string} & Rest) {
-  const words = {title, value, incoming};
-  const drawn =
-    look === 'list'
-      ? drawList({...words, leading, detail, lead, cells})
-      : drawFree({look, ...words, leading, detail, icon, iconTone, attention});
+}: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
+  const parts = {title, value, incoming, leading, detail, lead, cells, icon, iconTone, attention};
+  const drawn = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return {
     className: cn(
       drawn.className,
@@ -289,7 +273,13 @@ function draw<Rest>({
 export function Row({look = 'list', selected = false, type = 'button', ...props}: RowProps) {
   const {className, children, rest} = draw({look, ...props});
   return (
-    <button type={type} aria-current={selected || undefined} className={className} {...rest}>
+    <button
+      type={type}
+      aria-current={selected || undefined}
+      data-selected={selected || undefined}
+      className={className}
+      {...rest}
+    >
       {children}
     </button>
   );
@@ -298,7 +288,12 @@ export function Row({look = 'list', selected = false, type = 'button', ...props}
 export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkProps) {
   const {className, children, rest} = draw({look, ...props});
   return (
-    <Link aria-current={selected || undefined} className={className} {...rest}>
+    <Link
+      aria-current={selected || undefined}
+      data-selected={selected || undefined}
+      className={className}
+      {...rest}
+    >
       {children}
     </Link>
   );
@@ -306,7 +301,7 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
 
 export function RuledRowBones() {
   return (
-    <div className={cn(FREE, FREE_LOOKS.ruled)}>
+    <div className={cn(FREE, FREE_LOOKS.ruled, FREE_GAPS.ruled)}>
       <span>
         <WordBone className='w-32' />
         <WordBone className='mt-0.5 w-40 text-detail' />

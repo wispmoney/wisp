@@ -1,5 +1,6 @@
 import {
   Bell,
+  Check,
   CloudOff,
   FileQuestion,
   Inbox,
@@ -11,13 +12,13 @@ import {
   Shapes,
   ShoppingBasket,
   TriangleAlert,
-  WifiOff,
 } from 'lucide-react';
 import {type ReactNode, useId, useState} from 'react';
 
 import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
+import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {Fold, FoldBones} from '@/components/core/fold';
 import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
@@ -37,9 +38,8 @@ const waits = () => new Promise((resolve) => setTimeout(resolve, 1000));
 const BASKET = <Mark icon={<ShoppingBasket />} />;
 const OUT_OF_REACH = new NetworkError();
 const REFUSED = new HttpError(500, 'Internal Server Error');
-
-const NAME_INPUT =
-  'min-w-0 flex-1 bg-transparent text-right text-property-value text-ink outline-none focus-visible:underline';
+const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
+const OFFLINE = {error: null, retry: waits};
 
 function NameRow() {
   const [name, setName] = useState('Example Person');
@@ -53,12 +53,7 @@ function NameRow() {
       saveState={state}
       control={
         <>
-          <input
-            id={id}
-            value={name}
-            className={NAME_INPUT}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <RowField id={id} value={name} onChange={(event) => setName(event.target.value)} />
           <Button
             variant='text'
             data-sample='property-save'
@@ -136,7 +131,12 @@ function PropertyRows() {
       </Specimen>
       <Specimen state='Long text'>
         <PropertyGroup title={LONG_NAME}>
-          <PropertyRow label='Account' value={LONG_NAME} onClick={nothing} />
+          <PropertyRow
+            data-sample='property-wrapped'
+            label='Account'
+            value={LONG_NAME}
+            onClick={nothing}
+          />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
@@ -179,6 +179,11 @@ function PropertyRows() {
         </div>
         <div data-sample='fold'>
           <Fold title='Bank details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
+        <div data-sample='fold-open'>
+          <Fold startsOpen title='Payment details'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
@@ -254,7 +259,38 @@ function LinkRows() {
           attention
           iconTone='attention'
         />
+        <RowLink
+          data-sample='row-link-positive'
+          to='/'
+          leading={BASKET}
+          title='Example Bank is connected'
+          icon={<Check />}
+          iconTone='positive'
+        />
         <RowLink to='/' title='Salary' value='+€2,826.01' incoming />
+        <RowLink
+          data-sample='row-link-list'
+          look='list'
+          to='/'
+          leading={BASKET}
+          title='Example Market'
+          detail='Daily spending'
+          value='−€11.71'
+        />
+      </Specimen>
+      <Specimen state='Open now, with hover, focus and pressed'>
+        {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (
+          <RowLink
+            key={force}
+            data-sample={`row-link-selected-${force}`}
+            data-force={force === 'press' ? 'hover press' : force}
+            selected
+            to='/'
+            leading={BASKET}
+            title='Example Shop'
+            detail='Monthly · next on 18 Jul'
+          />
+        ))}
       </Specimen>
       <Specimen state='Hover, focus, pressed'>
         {(['hover', 'focus', 'press'] as const).map((force) => (
@@ -317,6 +353,34 @@ function LinkRows() {
             Add data
           </ButtonLink>
         </div>
+        <div className='flex justify-center pt-6'>
+          <ButtonLink data-sample='link-button-content' width='content' to='/'>
+            Back to Home
+          </ButtonLink>
+        </div>
+      </Specimen>
+      <Specimen state='Links: hover, focus, pressed'>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <div key={force} className='pb-6'>
+            <p className='pb-6 font-text text-copy text-ink'>
+              Import a statement, or{' '}
+              <InlineLink
+                data-sample={`link-inline-${force}`}
+                data-force={force === 'press' ? 'hover press' : force}
+                to='/'
+              >
+                connect a bank
+              </InlineLink>
+            </p>
+            <ButtonLink
+              data-sample={`link-button-${force}`}
+              data-force={force === 'press' ? 'hover press' : force}
+              to='/'
+            >
+              Add data
+            </ButtonLink>
+          </div>
+        ))}
       </Specimen>
     </Specimens>
   );
@@ -367,6 +431,15 @@ function TaskRows() {
             detail='You choose which ones.'
             action={<Button variant='text'>Set</Button>}
             onClose={nothing}
+          />
+        </div>
+        <div data-sample='task-filled'>
+          <TaskRow
+            urgent
+            icon={<Link2Off />}
+            title='Example Bank is disconnected'
+            detail='Last updated on 12 Jun.'
+            action={<Button width='content'>Reconnect</Button>}
           />
         </div>
       </Specimen>
@@ -423,6 +496,14 @@ function SwitchRows() {
           disabled
           onCheckedChange={nothing}
         />
+        <Switch
+          data-sample='switch-waiting'
+          label='Include similar transactions'
+          waitsFor='Looking for them'
+          checked
+          disabled
+          onCheckedChange={nothing}
+        />
         <Switch label={LONG_NAME} detail={UNBROKEN} checked onCheckedChange={nothing} />
       </Specimen>
     </Specimens>
@@ -458,7 +539,7 @@ function FailedLoads() {
           <FailedLoad
             size='line'
             title="Couldn't load your tags"
-            failure={{error: null, retry: waits}}
+            failure={{error: REFUSED, retry: waits}}
           />
         </div>
       </Specimen>
@@ -468,9 +549,7 @@ function FailedLoads() {
             title="Couldn't load bank accounts"
             showsCode
             failure={{error: REFUSED, retry: waits}}
-          >
-            <Button variant='text'>Close</Button>
-          </FailedLoad>
+          />
         </div>
       </Specimen>
       <Specimen state='A whole page'>
@@ -483,6 +562,13 @@ function FailedLoads() {
             <Button variant='text'>Clear filters</Button>
           </FailedLoad>
         </div>
+      </Specimen>
+      <Specimen state='Offline'>
+        <iframe
+          title='Failed loads without a connection'
+          src={`/catalogue.html?${new URLSearchParams({theme: shownTheme(), offline: ''})}`}
+          className='h-112 w-full'
+        />
       </Specimen>
       <Specimen state='Long text'>
         <FailedLoad title={UNBROKEN} failure={{error: REFUSED, retry: waits}} />
@@ -528,7 +614,7 @@ function PageStates() {
             detail='Import a statement file to see them here.'
             action={
               <>
-                <Button>Import statement</Button>
+                <Button width='content'>Import statement</Button>
                 <Button variant='text'>Connect a bank</Button>
               </>
             }
@@ -543,7 +629,7 @@ function PageStates() {
             titleAs='h3'
             detail='Check the address, or go to Home.'
             note='404 · /example'
-            action={<Button>Go to Home</Button>}
+            action={<Button width='content'>Go to Home</Button>}
           />
         </div>
       </Specimen>
@@ -558,18 +644,26 @@ function PageStates() {
           />
         </div>
       </Specimen>
-      <Specimen state='Offline'>
-        <StateBlock
-          size='section'
-          icon={<WifiOff />}
-          title="You're offline"
-          detail='This loads once the device is back online.'
-        />
-      </Specimen>
       <Specimen state='Long text'>
         <StateBlock icon={<CloudOff />} title={UNBROKEN} detail={LONG_NAME} note={UNBROKEN} />
       </Specimen>
     </Specimens>
+  );
+}
+
+export function OfflineFailedLoads() {
+  return (
+    <main className='px-1.5'>
+      <div data-sample='failed-offline-line'>
+        <FailedLoad size='line' title="Couldn't load your tags" failure={OFFLINE} />
+      </div>
+      <div data-sample='failed-offline-section'>
+        <FailedLoad showsCode title="Couldn't load bank accounts" failure={OFFLINE} />
+      </div>
+      <div data-sample='failed-offline-page'>
+        <FailedLoad size='page' title="Couldn't load transactions" failure={OFFLINE} />
+      </div>
+    </main>
   );
 }
 
