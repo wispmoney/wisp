@@ -342,6 +342,26 @@ export const TEXT_STYLES: Expectation[] = [
     },
   },
   {
+    sample: 'text-code',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 23.2,
+      fontWeight: '550',
+      lineHeight: 27.84,
+      letterSpacing: 5.568,
+    },
+  },
+  {
+    sample: 'text-backup-code',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 17.6,
+      fontWeight: '550',
+      lineHeight: 26.4,
+      letterSpacing: 1.408,
+    },
+  },
+  {
     sample: 'text-cell',
     both: {
       fontFamily: GEIST,
@@ -1114,6 +1134,121 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'field-error',
       part: '[role=status] > div',
+      ...paint('color', COLOURS.negative),
+    },
+  ],
+  'Fields in forms': [
+    {
+      sample: 'field-hint',
+      part: 'div > div + span + span',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'field-hint-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.8},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'password',
+      part: 'input',
+      both: {height: 46, fontSize: 16},
+      wide: {height: 40, fontSize: 14.72},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'password',
+      part: 'button',
+      both: {width: 44, height: 44},
+      wide: {width: 40, height: 40},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'password-focus',
+      part: '[data-field]',
+      both: {borderRadius: '16px', outlineStyle: 'solid', outlineWidth: 2},
+      wide: {borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
+    },
+    {
+      sample: 'password-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.64},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'code',
+      part: 'input',
+      both: {height: 46, fontSize: 23.2, textAlign: 'center'},
+      wide: {height: 40},
+      ...paint('color', INK),
+    },
+    {sample: 'copy', part: 'input', both: {height: 46, fontSize: 16}, wide: {height: 40}},
+    {
+      sample: 'amount',
+      part: 'input + span',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Select field': [
+    {
+      sample: 'select-field',
+      part: 'button',
+      both: {height: 46, fontFamily: GEIST, fontSize: 16, borderRadius: '16px'},
+      wide: {height: 40, fontSize: 14.72, borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
+    {sample: 'select-field-saving', part: 'button > span', ...paint('color', INK_QUIET)},
+    {
+      sample: 'select-field-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.64},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'select-text',
+      part: 'button',
+      both: {height: 44, fontFamily: GEIST},
+      ...paint('color', ACTION),
+    },
+  ],
+  'Choice rows': [
+    {
+      sample: 'choice-rows',
+      part: '[role=radio]',
+      both: {fontFamily: GEIST, columnGap: 12},
+      ...paint('color', INK),
+    },
+    {sample: 'choice-rows', part: '[aria-checked=true] svg', ...paint('color', ACTION)},
+    {
+      sample: 'choice-rows',
+      part: '[role=radio] span > span + span',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Message in a form': [
+    {
+      sample: 'form-message',
+      both: {height: 32, fontFamily: GEIST, fontSize: 12.8},
+    },
+    {
+      sample: 'form-message-failure',
+      part: '[role=alert] > span > span + span > span',
+      ...paint('color', COLOURS.negative),
+    },
+    {sample: 'form-message-warning', part: 'svg', ...paint('color', ATTENTION)},
+    {sample: 'form-message-info', part: 'svg', ...paint('color', INK_QUIET)},
+  ],
+  'Failure in a sheet': [
+    {
+      sample: 'fails-line',
+      opener: 'fails-open',
+      part: '[role=alert]',
+      both: {fontSize: 14.4},
       ...paint('color', COLOURS.negative),
     },
   ],

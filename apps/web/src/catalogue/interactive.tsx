@@ -372,7 +372,10 @@ function DialogDemo() {
         title='Delete this account?'
         detail='Its 240 transactions are deleted too.'
         confirm='Delete account'
-        onConfirm={() => notice('Account deleted')}
+        onConfirm={() => {
+          pop();
+          notice('Account deleted');
+        }}
       />
     </>
   );

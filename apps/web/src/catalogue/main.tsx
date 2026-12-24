@@ -11,6 +11,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import {NoticeProvider} from '@/components/core/notice';
+import {Toaster} from '@/components/ui/sonner';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -34,6 +35,7 @@ ReactDOM.createRoot(document.getElementById('catalogue')!).render(
     <NoticeProvider>
       <QueryClientProvider client={new QueryClient()}>
         <RouterProvider router={router} />
+        <Toaster />
       </QueryClientProvider>
     </NoticeProvider>
   </React.StrictMode>,
