@@ -408,7 +408,7 @@ const LIFETIMES = [
   {value: 'never', label: 'Until you revoke it', startsGroup: true},
 ];
 const REMINDER_DAYS = [
-  {value: '0', label: 'On the day'},
+  {value: '0', label: 'The same day'},
   {value: '1', label: '1 day before'},
   {value: '3', label: '3 days before'},
 ];

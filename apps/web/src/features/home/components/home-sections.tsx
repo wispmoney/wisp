@@ -107,6 +107,7 @@ export function HomeSections({
 
   const latestCount = transactions?.length;
   const wide = useWide();
+  const balanceFailed = !wide && failure !== undefined && !connections;
   const accountNames = useAccountNames();
   const names = (id: string) => accountNames.get(id) ?? 'An account';
   useEffect(() => {
@@ -170,10 +171,10 @@ export function HomeSections({
   return (
     <PageColumns
       main={
-        <HomeStack startsWithText={band !== undefined}>
-          {!wide && failure && !connections && (
-            <FailedLoad title="Couldn't load your balance" failure={failure} />
-          )}
+        <HomeStack
+          startsWithText={band !== undefined || (balanceFailed && !settings?.setupRequired)}
+        >
+          {balanceFailed && <FailedLoad title="Couldn't load your balance" failure={failure} />}
           {band ?? (
             <SpendingPanel
               today={today}

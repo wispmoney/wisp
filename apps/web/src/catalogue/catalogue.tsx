@@ -133,7 +133,7 @@ const TEXT_STYLES = [
   ['title', 'font-display text-title', 'Transactions'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
-  ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
+  ['copy', 'font-text text-copy', 'Spending up to and including 18 June, compared with usual.'],
   ['row', 'font-text text-row', 'Example Shop'],
   ['detail', 'font-text text-detail', 'Groceries · 18 Jun'],
   ['message', 'font-text text-message', "Couldn't undo the change."],

@@ -5,7 +5,7 @@ export function home(page: Page) {
   const title = main.getByRole('heading', {level: 1, name: 'Home', exact: true});
   const section = (name: string) => main.getByRole('region', {name, exact: true});
   const spending = section('Spending');
-  const chart = spending.getByRole('slider', {name: 'Spending through day'});
+  const chart = spending.getByRole('slider', {name: 'Spending up to and including the day'});
   const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
   const showAll = page.getByRole('link', {name: 'Show all accounts'});
   const reset = spending.getByRole('button', {name: 'Reset'});
@@ -16,7 +16,7 @@ export function home(page: Page) {
     title,
     section,
     spending,
-    figure: spending.getByRole('link', {name: /^Spending through /}),
+    figure: spending.getByRole('link', {name: /^Spending up to and including /}),
     delta: line(/\busual\b|^No data for /),
     monthButton: spending.getByRole('button', {name: /^Month, /}),
     reset,
@@ -27,8 +27,8 @@ export function home(page: Page) {
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     onlyDay: spending.getByRole('link', {name: /^Only /}),
-    dailyFigures: spending.getByRole('button', {name: 'Daily figures'}),
-    dailyTable: page.getByRole('table', {name: /^Spending by day/}),
+    dayByDay: spending.getByRole('button', {name: 'Day by day'}),
+    dayTable: page.getByRole('table', {name: /^Spending by day/}),
     heldBack: line(/ha(s|ve) no data after .+Leave out /),
     outOfDate: line(/Its transactions still count\.$/),
     scopeBand: spending.getByRole('paragraph').filter({has: showAll}),

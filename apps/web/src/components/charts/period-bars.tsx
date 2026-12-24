@@ -34,10 +34,14 @@ type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> & {
   usual?: {label: string; cents: number | null};
   currency: string;
   linkLabel: string;
-  figures: {title: string; periodLabel: string};
+  by: keyof typeof PERIODS;
 };
 
 const TONE = {out: 'var(--color-spending)', in: 'var(--color-positive)'} as const;
+const PERIODS = {
+  week: {title: 'Week by week', name: 'Week'},
+  month: {title: 'Month by month', name: 'Month'},
+} as const;
 const STATE_WORDS = {
   complete: '',
   'so-far': 'so far',
@@ -57,7 +61,7 @@ export function PeriodBars({
   usual,
   currency,
   linkLabel,
-  figures,
+  by,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
@@ -120,19 +124,19 @@ export function PeriodBars({
             setTableOpen(true);
           }}
         >
-          {figures.title}
+          {PERIODS[by].title}
         </Button>
       </div>
       {bars && (
         <Layer
           open={tableOpen}
-          title={figures.title}
+          title={PERIODS[by].title}
           opener={opener}
           onClose={() => setTableOpen(false)}
         >
           <BarsTable
             caption={reading.label}
-            periodLabel={figures.periodLabel}
+            periodLabel={PERIODS[by].name}
             bars={bars}
             series={series}
             usual={usual}

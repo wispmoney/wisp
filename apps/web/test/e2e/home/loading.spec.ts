@@ -5,7 +5,7 @@ import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/h
 import {WIDE_LOGO} from '../../data/home-history.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {expectLoaded, visibleText} from '../../utils/layout';
+import {expectLoaded, gapBetween, visibleText} from '../../utils/layout';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -393,6 +393,10 @@ for (const {device, viewport} of [
     const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
     await expect(failed).toBeVisible();
     await expect(sidebar(page).addData).toBeVisible();
+    if (device === 'phone') {
+      const header = page.getByTestId('app-phone-header');
+      expect(await gapBetween(header, failed.getByText("Couldn't load"))).toBeGreaterThan(31);
+    }
     const tryAgain = page.getByRole('button', {name: 'Try again'});
     const release = await holdRequests(page, '**/bank-connections');
     await tryAgain.focus();

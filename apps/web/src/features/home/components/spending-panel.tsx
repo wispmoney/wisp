@@ -20,7 +20,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {DailyFigures} from '@/features/banking/components/daily-figures';
+import {DayByDay} from '@/features/banking/components/day-by-day';
 import {ReportNotes} from '@/features/banking/components/report-notes';
 import {flowDrill} from '@/features/banking/utils/drill-links';
 import {longestRange, monthName, ownerMonthStarts} from '@/features/banking/utils/owner-months';
@@ -108,6 +108,7 @@ export function SpendingPanel({
       ) : (
         <Reading
           key={search.accounts?.join() ?? 'all'}
+          today={today}
           pace={pace}
           shown={shown}
           unscoped={unscoped}
@@ -190,6 +191,7 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
 }
 
 function Reading({
+  today,
   pace,
   shown,
   unscoped,
@@ -199,6 +201,7 @@ function Reading({
   search,
   names,
 }: {
+  today: string;
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
@@ -272,7 +275,7 @@ function Reading({
           pageStep={7}
           at={at}
           currency={currency}
-          label='Spending through day'
+          label='Spending up to and including the day'
           valueText={valueText(day, currency)}
           onPick={(index) => setPicked(index === restIndex ? null : index)}
           onOpen={() => day?.known && links && open('chart', day.date, links.through)}
@@ -309,14 +312,14 @@ function Reading({
                 setTableOpen(true);
               }}
             >
-              Daily figures
+              Day by day
             </Button>
           )}
         </div>
       </div>
-      <Stats pace={pace} room={room} fallbackCurrency={fallbackCurrency} />
+      <Stats today={today} pace={pace} room={room} fallbackCurrency={fallbackCurrency} />
       {pace && currency && (
-        <DailyFigures
+        <DayByDay
           open={tableOpen}
           opener={opener}
           onClose={() => setTableOpen(false)}
@@ -422,7 +425,7 @@ function SpendingFigure({
               to='/transactions'
               search={href}
               onClick={(event) => onOpen(href, event)}
-              aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
+              aria-label={`Spending up to and including ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
               data-testid='spending-figure'
               className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top focus-inside hit-side'
             >
@@ -609,6 +612,7 @@ function Comparison({
 
 type StatProps = {
   label: string;
+  widestLabel?: string;
   icon: ReactNode;
   value: string | null;
   longest: FigureText;
@@ -619,8 +623,8 @@ type StatProps = {
 const STAT =
   'flex min-h-stat flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
 
-function Stat({label, icon, value, longest, widest, search}: StatProps) {
-  const content = (value: string | null, longest: FigureText) => (
+function Stat({label, widestLabel = label, icon, value, longest, widest, search}: StatProps) {
+  const content = (label: string, value: string | null, longest: FigureText) => (
     <>
       <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
         {icon}
@@ -636,7 +640,7 @@ function Stat({label, icon, value, longest, widest, search}: StatProps) {
       <HoldRoom
         room={[widest, {text: '0'}].map((figure) => (
           <span key={figure.text} className={STAT}>
-            {content(figure.text, figure)}
+            {content(widestLabel, figure.text, figure)}
           </span>
         ))}
       >
@@ -646,15 +650,17 @@ function Stat({label, icon, value, longest, widest, search}: StatProps) {
             search={search}
             className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}
           >
-            {content(value, longest)}
+            {content(label, value, longest)}
           </Link>
         ) : (
-          <span className={STAT}>{content(value, longest)}</span>
+          <span className={STAT}>{content(label, value, longest)}</span>
         )}
       </HoldRoom>
     </div>
   );
 }
+
+const LEFT_SO_FAR = 'Left over so far';
 
 function flowsOf({income, spending}: ScopedSpendingPace) {
   if (income === null || spending === null) return [];
@@ -663,10 +669,12 @@ function flowsOf({income, spending}: ScopedSpendingPace) {
 }
 
 function Stats({
+  today,
   pace,
   room,
   fallbackCurrency,
 }: {
+  today: string;
   pace: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
   fallbackCurrency: string;
@@ -674,11 +682,12 @@ function Stats({
   const currency = pace?.baseCurrency;
   const through = pace?.scope.through;
   const known = pace && currency && through;
-  const [income = null, net = null] = known ? flowsOf(pace) : [];
+  const isRunning = !pace || today <= pace.end;
+  const [income = null, left = null] = known ? flowsOf(pace) : [];
   const rule = pace && {bankAccountIds: pace.scope.bankAccountIds};
   const flow = income !== null && pace && through && flowDrill('INCOME', pace.start, through, true);
   const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
-  const longest = longestOf([income, net].map((cents) => ({text: money(cents) ?? ''})));
+  const longest = longestOf([income, left].map((cents) => ({text: money(cents) ?? ''})));
   const nines = ninesOver([...comparedCents(room), ...room.flatMap(flowsOf)]);
   const widest = longestOf([longest, {text: centsMoney(-nines, currency ?? fallbackCurrency)}]);
   return (
@@ -697,9 +706,10 @@ function Stats({
         search={flow ? {...flow, ...rule} : undefined}
       />
       <Stat
-        label='Net flow'
+        label={isRunning ? LEFT_SO_FAR : 'Left over'}
+        widestLabel={LEFT_SO_FAR}
         icon={<ArrowUpRight aria-hidden className='size-4 icon-stroke' />}
-        value={money(net)}
+        value={money(left)}
         longest={longest}
         widest={widest}
         search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING'], ...rule} : undefined}
