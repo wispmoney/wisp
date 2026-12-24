@@ -4,6 +4,8 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {PRESSABLE, TEXT_LOOK, TEXT_VARIANT} from './text-look';
+
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
@@ -19,9 +21,6 @@ const FILLED = cn(
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
-const TEXT_LOOK =
-  'focus-inside -mx-bleed min-h-link gap-link-gap rounded-focus px-bleed text-left text-link text-action underline-offset-3 [&_svg]:size-4';
-
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
@@ -34,7 +33,7 @@ const VARIANTS = {
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
     'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
-  text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
+  text: TEXT_VARIANT,
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
@@ -55,8 +54,6 @@ const WAITS_AT = {
 } as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
-
-const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
 export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
   return (
@@ -134,6 +131,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
+  failed?: boolean;
   children: ReactNode;
 } & (
     | ({
@@ -164,6 +162,7 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
+  failed,
   waitsAt,
   bleeds = 'both',
   width = 'full',
@@ -174,6 +173,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
+  const retries = !busy && failed === true;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
   const inPlace = (
     <>
@@ -201,14 +201,25 @@ export function Button({
       {busy && icon ? spinner : icon}
       <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
-          aria-hidden={(busy && waitingLabel !== undefined) || undefined}
-          className={cn(STACKED, busy && (waitingLabel !== undefined || !icon) && 'opacity-0')}
+          aria-hidden={(busy && waitingLabel !== undefined) || retries || undefined}
+          className={cn(
+            STACKED,
+            (retries || (busy && (waitingLabel !== undefined || !icon))) && 'opacity-0',
+          )}
         >
           {children}
         </span>
         {waitingLabel !== undefined && (
           <span aria-hidden={!busy || undefined} className={cn(STACKED, !busy && 'opacity-0')}>
             {waitingLabel}
+          </span>
+        )}
+        {failed !== undefined && (
+          <span
+            aria-hidden={!retries || undefined}
+            className={cn(STACKED, !retries && 'opacity-0')}
+          >
+            Try again
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (

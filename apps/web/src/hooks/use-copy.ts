@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 
 export function useCopy(value: string) {
   const [copied, setCopied] = useState(false);
@@ -7,10 +8,10 @@ export function useCopy(value: string) {
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   const copy = async () => {
+    flushSync(() => setFailed(false));
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
-      setFailed(false);
       clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {

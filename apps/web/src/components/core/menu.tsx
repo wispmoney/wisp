@@ -1,13 +1,16 @@
 import {Menu as BaseMenu} from '@base-ui/react/menu';
 import {Check} from 'lucide-react';
 import {
+  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
   cloneElement,
   createContext,
   use,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 
@@ -177,6 +180,41 @@ export function MenuGroup({label, children}: {label: string; children: ReactNode
       <BaseMenu.GroupLabel render={heading} />
       {children}
     </BaseMenu.Group>
+  );
+}
+
+export const MenuDivider = () => <div role='separator' className='my-1.5 border-t border-rule' />;
+
+const CHOSEN = '[aria-checked="true"], [aria-pressed="true"]';
+const KEY_STEPS: Partial<Record<string, (at: number, count: number) => number>> = {
+  ArrowDown: (at, count) => (at + 1) % count,
+  ArrowUp: (at, count) => (at - 1 + count) % count,
+  Home: () => 0,
+  End: (_, count) => count - 1,
+};
+
+export function MenuStartsAtChosen({children}: {children: ReactNode}) {
+  const inSheet = use(SheetMenu) !== null;
+  const options = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const layer = options.current!.closest('[data-layer]')!;
+    const toChosen = () => options.current?.querySelector<HTMLElement>(CHOSEN)?.focus();
+    if (layer.matches(':focus-within')) return toChosen();
+    const afterFirstFocus = () => queueMicrotask(toChosen);
+    layer.addEventListener('focusin', afterFirstFocus, {once: true});
+    return () => layer.removeEventListener('focusin', afterFirstFocus);
+  }, []);
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = KEY_STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const all = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-option]')];
+    all[step(all.indexOf(event.target as HTMLElement), all.length)].focus();
+  };
+  return (
+    <div ref={options} onKeyDown={inSheet ? move : undefined}>
+      {children}
+    </div>
   );
 }
 

@@ -1,7 +1,8 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {wasToasted} from '@/utils/api';
+import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
+import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 export function useFailureReport(
   message: string,
@@ -11,7 +12,7 @@ export function useFailureReport(
   }: {toastId?: string; toast?: {title: string; description: string}} = {},
 ) {
   const openingRef = useRef<object | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [text, setText] = useState<string>();
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -19,18 +20,20 @@ export function useFailureReport(
     [],
   );
 
+  const giveWay = useCallback(() => setText(undefined), []);
+
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
-    if (open) setFailed(false);
+    if (open) setText(undefined);
   }, []);
 
   const attempt = useCallback(() => {
     const opening = openingRef.current;
-    setFailed(false);
+    setText(undefined);
     return (error: unknown) => {
       if (wasToasted(error)) return;
-      if (opening && openingRef.current === opening) setFailed(true);
-      else
+      if (opening && openingRef.current === opening) setText(saveFailureText(error, message));
+      else if (!reportedAsOfflineOrRateLimit(error))
         notice.failure(toastText?.title ?? message, {
           id: toastId,
           description: toastText?.description,
@@ -38,5 +41,7 @@ export function useFailureReport(
     };
   }, [message, toastId, toastText]);
 
-  return {failed, trackOpen, attempt};
+  const inPlace = useMemo(() => ({text, room: saveFailureTexts(message)}), [message, text]);
+
+  return {failed: text !== undefined, inPlace, giveWay, trackOpen, attempt};
 }

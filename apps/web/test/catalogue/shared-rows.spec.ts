@@ -156,7 +156,7 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
     sample(page, 'property-editable'),
     sample(page, 'property-one-line'),
     page.getByRole('button', {name: 'Change password'}),
-    page.getByRole('textbox', {name: 'Name', exact: true}),
+    sample(page, 'property-field').getByRole('textbox', {name: 'Name', exact: true}),
     sample(page, 'property-save'),
   ];
   for (const stop of stops) {

@@ -4,8 +4,7 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {fieldVariants} from '@/components/ui/field';
 import {Label} from '@/components/ui/label';
-
-import {useCopy} from './use-copy';
+import {useCopy} from '@/hooks/use-copy';
 
 type CopyFieldProps = {
   id: string;

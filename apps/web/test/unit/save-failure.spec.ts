@@ -1,0 +1,24 @@
+import {expect, it} from 'vitest';
+
+import {HttpError, NetworkError} from '@/utils/api';
+import {saveFailureText} from '@/utils/save-failure';
+
+const OWN = "Couldn't save the name. Try again.";
+
+it.each([
+  ['a refusal without a cause of its own', new HttpError(500, 'Internal Server Error'), OWN],
+  ['too many requests', new HttpError(429, '', 45), 'Too many requests. Wait 45 seconds.'],
+  [
+    'too many requests for an unknown time',
+    new HttpError(429, ''),
+    'Too many requests. Try again later.',
+  ],
+  ['a change that was never sent', new NetworkError(), "Can't reach Wisp. Try again later."],
+  [
+    'a change that got no answer',
+    new NetworkError(false, true),
+    "Couldn't confirm it. Check if it worked.",
+  ],
+])('%s has one short text', (_, error, text) => {
+  expect(saveFailureText(error, OWN)).toBe(text);
+});
