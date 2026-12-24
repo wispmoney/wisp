@@ -151,15 +151,14 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
   }
 }
 
-test('every part draws its text in its own font, whatever the page around it uses', async ({
-  page,
-}) => {
-  for (const width of Object.values(WIDTHS)) {
+for (const width of Object.values(WIDTHS))
+  test(`every part at ${width}px draws its text in its own font, whatever the page around it uses`, async ({
+    page,
+  }) => {
     await page.setViewportSize({width, height: 900});
     await openCatalogue(page);
     await expectOwnFonts(page.locator('body'));
-  }
-});
+  });
 
 for (const theme of THEMES) {
   for (const [width, pixels] of Object.entries(WIDTHS) as [Width, number][]) {
@@ -213,18 +212,15 @@ for (const theme of THEMES) {
     });
   }
 
-  test(`catalogue, ${theme} theme: nothing scrolls sideways from 320px to 1440px`, async ({
-    page,
-  }) => {
-    for (const width of [320, 390, 999, 1000, 1440]) {
+  for (const width of [320, 390, 999, 1000, 1440])
+    test(`catalogue, ${theme} theme: nothing scrolls sideways at ${width}px`, async ({page}) => {
       await page.setViewportSize({width, height: 900});
       await page.goto(`/catalogue.html?theme=${theme}`);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
         `scroll width at ${width}px`,
       ).toBe(width);
-    }
-  });
+    });
 }
 
 for (const [sample, widths] of Object.entries(NARROW_ROW))
@@ -342,8 +338,10 @@ for (const text of [atUsualText, atLargeText])
     });
   });
 
-test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
-  for (const width of [320, 390]) {
+for (const width of [320, 390])
+  test(`at ${width}px an icon whose label is hidden sits in the middle of its button`, async ({
+    page,
+  }) => {
     await page.setViewportSize({width, height: 900});
     await openCatalogue(page);
     const offCentre = await page.locator('button, a').evaluateAll((controls) => {
@@ -371,8 +369,7 @@ test('an icon whose label is hidden sits in the middle of its button', async ({p
     });
     expect(offCentre.checked).toBeGreaterThan(5);
     expect(offCentre.off).toEqual([]);
-  }
-});
+  });
 
 test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
   await page.goto('/catalogue.html');

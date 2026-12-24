@@ -133,7 +133,11 @@ const TEXT_STYLES = [
   ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
   ['access-title', 'font-display text-access-title', 'Log in to Wisp'],
-  ['access-intro', 'font-text text-access-intro', 'A 6-digit code was sent to your email address.'],
+  [
+    'access-intro',
+    'font-text text-access-intro',
+    'Enter the 6-digit code from the email to user@example.com.',
+  ],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],

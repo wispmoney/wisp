@@ -41,7 +41,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows, property rows that can be changed and fields grow.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A link inside a sentence is the exception: its press area grows only as far as a neighbouring link's words allow. Only option rows, property rows that can be changed and fields grow.
 
 ## Finding your way
 

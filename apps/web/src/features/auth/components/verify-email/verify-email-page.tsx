@@ -80,15 +80,12 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
       title='Check your email'
       intro={
         <>
-          <p>
-            A 6-digit code was sent to{' '}
-            {email ? (
-              <Address data-testid='verify-email-address'>{email}</Address>
-            ) : (
-              'your email address'
-            )}
-            .
-          </p>
+          {email && (
+            <p>
+              Enter the 6-digit code from the email to{' '}
+              <Address data-testid='verify-email-address'>{email}</Address>.
+            </p>
+          )}
           <p>You can also open the link in the email, in any browser.</p>
         </>
       }

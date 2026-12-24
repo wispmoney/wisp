@@ -23,13 +23,13 @@ import {
   reportSessionExpired,
 } from '@/utils/api';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepReturnPage, keepTabAccount} from '@/utils/return-page';
+import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 
 import {router} from './router';
 
-const noteTabAccount = (account: Account | null | undefined) =>
-  keepTabAccount(account?.isEmailVerified ? account.id : null);
+const noteTabAccount = (account: Account) =>
+  keepTabAccount(account.isEmailVerified ? account.id : null);
 
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -44,7 +44,7 @@ function changeAccount(account: Account | null) {
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   if (account) noteTabAccount(account);
-  keepReturnPage(router.state.location);
+  keepFirstReturnPage(router.state.location);
 }
 
 export function signIn(account: Account) {

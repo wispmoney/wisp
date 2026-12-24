@@ -1,6 +1,6 @@
 import {redirect} from '@tanstack/react-router';
 
-import {keepReturnPage} from './return-page';
+import {keepFirstReturnPage} from './return-page';
 import {sourceTagOf} from './source-tag';
 
 type Context = {
@@ -13,7 +13,7 @@ export function handleAuthenticatedRedirect(
   location?: {search: unknown; href: string; maskedLocation?: {href: string}},
 ) {
   if (!context.isAuthenticated) {
-    if (location) keepReturnPage(location);
+    if (location) keepFirstReturnPage(location);
     throw redirect({to: '/login', search: sourceTagOf(location?.search)});
   }
   if (!context.isEmailVerified) {

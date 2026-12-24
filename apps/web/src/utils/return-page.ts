@@ -25,7 +25,7 @@ export function isWispAddress(address: string) {
 export const keepTabAccount = (accountId: string | null) =>
   writeStorage('session', TAB_ACCOUNT_KEY, accountId);
 
-export function keepReturnPage(page: {href: string; maskedLocation?: {href: string}}) {
+export function keepFirstReturnPage(page: {href: string; maskedLocation?: {href: string}}) {
   const accountId = readStorage('session', TAB_ACCOUNT_KEY);
   if (!accountId) return;
   const returnPage: ReturnPage = {accountId, href: page.href, shownAs: page.maskedLocation?.href};

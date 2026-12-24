@@ -42,6 +42,9 @@ test.describe('Email Verification', () => {
         'a.very.long.address.that.goes.on.and.on.for.a.while@mail.subdomain.example.com';
       await page.goto(verifyEmailUrl({email}));
       await expectTheme(page, theme);
+      await expect(
+        page.getByText(`Enter the 6-digit code from the email to ${email}.`),
+      ).toBeVisible();
       const fits = async () => {
         await expectNoHorizontalOverflow(page);
         const cut = await page

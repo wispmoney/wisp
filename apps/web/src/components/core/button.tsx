@@ -4,7 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PRESSABLE, TEXT_LOOK, TEXT_VARIANT} from './text-look';
+import {PRESSABLE, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -36,11 +36,13 @@ const VARIANTS = {
   text: TEXT_VARIANT,
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
-    'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet aria-disabled:not-aria-busy:text-ink-quiet [&_svg]:size-4',
+    TEXT_STATES,
+    'focus-ring [&_svg]:size-4',
   ),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
-    'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet aria-disabled:not-aria-busy:text-ink-quiet',
+    'wide:min-h-layer-button wide:text-control',
+    TEXT_STATES,
   ),
 } as const;
 
