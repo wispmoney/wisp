@@ -36,6 +36,7 @@ const COUNTED_DETAIL = {
   Spending: 'Added to your spending',
   Refund: 'Taken off your spending',
 } as const;
+const UNCONVERTED_DETAIL = 'Not counted yet, no exchange rate';
 
 export function totalsChoices(
   transaction: BankTransaction,
@@ -44,7 +45,13 @@ export function totalsChoices(
   const reason = evidence && evidence !== 'MANUAL' && formatOwnTransferEvidence(evidence);
   const counted = countedLabel(transaction);
   return [
-    {choice: 'counted', label: counted, detail: [COUNTED_DETAIL[counted]]},
+    {
+      choice: 'counted',
+      label: counted,
+      detail: [
+        transaction.amountInBaseCurrency === null ? UNCONVERTED_DETAIL : COUNTED_DETAIL[counted],
+      ],
+    },
     {
       choice: 'own-transfer',
       label: 'Own transfer',
