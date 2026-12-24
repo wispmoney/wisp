@@ -59,7 +59,7 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await cafe.open.click();
   const details = transactionDetails(page);
   await expect(details.inTotals).toContainText('Spending');
-  await setInTotals(page, 'Leave out of totals');
+  await setInTotals(page, 'Left out');
   await expect(details.inTotals).toContainText('Left out');
   await expect(cafe.leftOut).toHaveText('Left out');
   await expect(cafe.amount).toHaveCSS('text-decoration-line', 'line-through');
@@ -67,7 +67,7 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
 });
 
-test('a refused In totals change says so once on its button, which stays in place, and Try again saves it without waiting for the list', async ({
+test('a refused In totals change says so once on its choice, which stays in place, and pressing it again saves it without waiting for the list', async ({
   page,
   bankData,
 }) => {
@@ -83,15 +83,15 @@ test('a refused In totals change says so once on its button, which stays in plac
   });
   await details.inTotals.click();
   await animationsSettled(details.root);
-  const place = await boxOf(details.button('Leave out of totals'));
-  await details.button('Leave out of totals').click();
+  const place = await boxOf(details.totalsChoice('Left out'));
+  await details.totalsChoice('Left out').click();
   await expect(details.root.getByRole('alert')).toHaveText(
-    "Couldn't save whether it counts in totals.",
+    "Couldn't save how this transaction counts.",
   );
   expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
-  const retry = details.button("Couldn't save · Try again");
+  const retry = details.button(/^Left out.*Couldn't save · Try again$/);
   expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
 
   const release = await holdRequests(page, /\/bank-transactions\?/);

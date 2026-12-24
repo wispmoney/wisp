@@ -520,19 +520,9 @@ for (const {step, open, save, message, leave} of [
   {
     step: 'In totals',
     open: ({inTotals}: Details) => inTotals.click(),
-    save: 'Leave out of totals',
-    message: "Couldn't save whether it counts in totals. Try again.",
+    save: /^Left out/,
+    message: "Couldn't save how this transaction counts. Try again.",
     leave: 'Close',
-  },
-  {
-    step: 'own-transfer',
-    open: async ({bankDetails, button}: Details) => {
-      await bankDetails.click();
-      await button('Mark as own transfer').click();
-    },
-    save: 'Mark as own transfer',
-    message: "Couldn't save the own-transfer setting. Try again.",
-    leave: 'Back',
   },
 ])
   test(`a refused ${step} change is reported once when ${leave} was pressed while it saved`, async ({
@@ -559,26 +549,8 @@ for (const {step, open, save, message, leave} of [
     await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
   });
 
-for (const {setting, confirm, shown} of [
-  {
-    setting: 'In totals',
-    confirm: async ({inTotals, button}: Details) => {
-      await inTotals.click();
-      await button('Leave out of totals').click();
-    },
-    shown: 'In totalsLeft out',
-  },
-  {
-    setting: 'Own transfer',
-    confirm: async ({bankDetails, button}: Details) => {
-      await bankDetails.click();
-      await button('Mark as own transfer').click();
-      await button('Mark as own transfer').click();
-    },
-    shown: 'In totalsOwn transfer',
-  },
-])
-  test(`a note refused after Back is kept for Try again, and ${setting} confirmed meanwhile closes on its saved value`, async ({
+for (const setting of ['Left out', 'Own transfer'])
+  test(`a note refused after Back is kept for Try again, and ${setting} chosen meanwhile closes on its saved value`, async ({
     page,
     bankData,
   }) => {
@@ -596,14 +568,15 @@ for (const {setting, confirm, shown} of [
       await details.button('Save note').click();
       await expect.poll(() => release.held.length).toBe(1);
       await details.back.click();
-      await confirm(details);
+      await details.inTotals.click();
+      await details.totalsChoice(setting).click();
       await expect(details.button(/Saving…/)).toBeVisible();
     } finally {
       release();
     }
     await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
     await expect(details.step).toHaveText('Transaction');
-    await expect(details.inTotals).toHaveText(shown);
+    await expect(details.inTotals).toHaveText(`In totals${setting}`);
     await details.note.click();
     await expect(details.noteText).toHaveValue('Two coffees');
     await details.button("Couldn't save · Try again").click();

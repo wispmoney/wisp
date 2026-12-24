@@ -19,7 +19,6 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
-import {openBankDetails} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -206,26 +205,20 @@ test.describe('with a touch screen and a keyboard', () => {
     {width: 390, theme: 'dark'},
     {width: 1180, theme: 'light'},
   ] as const)
-    for (const [opener, save] of [
-      ['In totals', 'Leave out of totals'],
-      ['Mark as own transfer', 'Mark as own transfer'],
-    ])
-      test(`at ${width}px in ${theme}, ${save} in the details shows its outline outside its fill`, async ({
-        page,
-        bankData,
-      }) => {
-        await storeTheme(page, theme);
-        await page.setViewportSize({width, height: 820});
-        await page.clock.setFixedTime(OCTOBER_NOW);
-        for (const bank of lateSavingsHome()) await bankData(bank);
-        const details = await detailsOf(page);
-        await openBankDetails(page);
-        await details.root.getByRole('button', {name: opener}).click();
-        const button = details.button(save);
-        await expect(button).toHaveAttribute('data-variant', 'primary');
-        await animationsSettled(page.locator('body'));
-        const {seen, faults} = await outlineFaults(page, 10);
-        expect(faults).toEqual([]);
-        expect(seen).toBeGreaterThanOrEqual(3);
-      });
+    test(`at ${width}px in ${theme}, each choice of In totals shows its whole outline`, async ({
+      page,
+      bankData,
+    }) => {
+      await storeTheme(page, theme);
+      await page.setViewportSize({width, height: 820});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      const details = await detailsOf(page);
+      await details.inTotals.click();
+      await expect(details.totalsChoices).toHaveCount(3);
+      await animationsSettled(page.locator('body'));
+      const {seen, faults} = await outlineFaults(page, 10);
+      expect(faults).toEqual([]);
+      expect(seen).toBeGreaterThanOrEqual(5);
+    });
 });

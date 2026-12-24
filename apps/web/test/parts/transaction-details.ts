@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 
-const STEP =
-  /^(Transaction|Category|Review changes|Note|Tags|In totals|Own transfer|Merchant history)$/;
+const STEP = /^(Transaction|Category|Review changes|Note|Tags|In totals|Merchant history)$/;
 
 export function transactionDetails(page: Page) {
   const root = page.getByRole('complementary', {name: 'Transaction details'}).or(
@@ -30,6 +29,11 @@ export function transactionDetails(page: Page) {
     tags: button(/^Tags/),
     note: button(/^Note/),
     inTotals: button(/^In totals/),
+    totalsChoices: root.getByRole('group', {name: 'How should this count?'}).getByRole('button'),
+    totalsChoice: (label: string) =>
+      root
+        .getByRole('group', {name: 'How should this count?'})
+        .getByRole('button', {name: new RegExp(`^${label}`)}),
     otherSide: button(/^Other side/),
     series: root.getByRole('link', {name: /^Recurring payment/}),
     merchantHistory: button(/^Merchant history/),
