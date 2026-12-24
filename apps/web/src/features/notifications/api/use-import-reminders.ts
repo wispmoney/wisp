@@ -56,6 +56,8 @@ export function useUpdateImportReminders() {
 export function useTurnOffReminderByLink() {
   return useMutation({
     mutationFn: (token: string) =>
-      api.post('/import-reminders/unsubscribe', {token} satisfies ImportReminderUnsubscribe),
+      api.post('/import-reminders/unsubscribe', {token} satisfies ImportReminderUnsubscribe, {
+        failsInPlace: true,
+      }),
   });
 }

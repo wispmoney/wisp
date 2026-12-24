@@ -448,18 +448,20 @@ export async function recordAuthPageEntrances(page: Page) {
   await page.addInitScript(() => {
     const entrances: AuthPageEntrance[] = [];
     Object.assign(window, {authPageEntrances: entrances});
+    const isShown = (node: Element | null): boolean =>
+      !node || (getComputedStyle(node).opacity === '1' && isShown(node.parentElement));
     const record = (element: string, node: Element) =>
-      entrances.push({element, shownAtOnce: getComputedStyle(node).opacity === '1'});
+      entrances.push({element, shownAtOnce: isShown(node)});
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
           if (!(node instanceof Element)) continue;
           const heading = node.id === 'auth-title' ? node : node.querySelector('#auth-title');
           if (heading) record(heading.textContent ?? '', heading);
-          const card = node.matches('section[aria-labelledby="auth-title"]')
+          const form = node.matches('section[aria-labelledby="auth-title"]')
             ? node
             : node.querySelector('section[aria-labelledby="auth-title"]');
-          if (card) record('form card', card);
+          if (form) record('form', form);
         }
     }).observe(document, {childList: true, subtree: true});
   });

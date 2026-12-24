@@ -33,7 +33,6 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
   disabled?: boolean;
   look?: 'field' | 'text';
   ref?: Ref<HTMLButtonElement>;
-  'data-sample'?: string;
 } & (
     | {options: readonly ShortOption[]; search?: undefined}
     | {options: SearchItem[]; search: LongList}
@@ -168,7 +167,7 @@ export function SelectField(props: SelectFieldProps) {
     </label>
   );
   return (
-    <div data-select data-sample={props['data-sample']} className='font-text'>
+    <div data-select className='font-text'>
       {look === 'field' ? (
         <FieldFrame {...{label, hint, failure, name, lineId}}>{picker}</FieldFrame>
       ) : (

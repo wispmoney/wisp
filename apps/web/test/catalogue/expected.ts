@@ -164,6 +164,28 @@ export const TEXT_STYLES: Expectation[] = [
     wide: {fontSize: 32, lineHeight: 39.36, letterSpacing: -1.344},
   },
   {
+    sample: 'text-access-title',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 38.415,
+      fontWeight: '500',
+      lineHeight: 38.8,
+      letterSpacing: -1.998,
+    },
+    wide: {fontSize: 60.16, lineHeight: 58.957, letterSpacing: -3.128},
+  },
+  {
+    sample: 'text-access-intro',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 15.44,
+      fontWeight: '400',
+      lineHeight: 23.16,
+      letterSpacing: -0.278,
+    },
+    wide: {fontSize: 16.8, lineHeight: 25.2, letterSpacing: -0.302},
+  },
+  {
     sample: 'text-heading',
     both: {
       fontFamily: NEWSREADER,
@@ -385,7 +407,7 @@ const FOCUS_INSIDE = {
   wide: {outlineOffset: -2},
 };
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
-const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
+const PRESS = {both: {scale: '1', opacity: '0.9'}, wide: {opacity: '0.8'}};
 
 const FIGURE_SIZES = [
   ['total', {rest: 56.16, wide: 61.6, fitted: 14.27}],
@@ -525,6 +547,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'text-waiting', ...paint('color', INK_QUIET)},
     {
       sample: 'text-focus',
       part: '::after',
@@ -569,6 +592,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'inline-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'inline-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'inline-waiting', ...paint('color', INK_QUIET)},
     {
       sample: 'inline-focus',
       ...FOCUS,
@@ -581,6 +605,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Header button': [
     {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},
     {sample: 'header-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'header-waiting', ...paint('color', INK_QUIET)},
     {
       sample: 'header-focus',
       part: '::after',
@@ -676,6 +701,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 48, borderRadius: '40px'},
       wide: {height: 0},
     },
+    {sample: 'wordmark-link', part: 'a', both: {height: 35}},
+    {sample: 'wordmark-link-focus', part: '::after', ...FOCUS_INSIDE},
+    {sample: 'wordmark-link-press', ...PRESS},
     {
       sample: 'nav-current',
       both: {height: 48, fontSize: 11.52, fontWeight: '640', borderRadius: '40px'},
@@ -1550,6 +1578,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Message in a form': [
     {
       sample: 'form-message',
+      part: ':scope > div',
       both: {height: 46.53, fontFamily: GEIST, fontSize: 12.8},
       wide: {height: 32},
     },
@@ -2321,7 +2350,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
     },
     {sample: 'negative-hover', both: {filter: 'brightness(0.93)'}},
-    {sample: 'negative-press', ...PRESS, wide: {...PRESS.wide, opacity: '0.85'}},
+    {sample: 'negative-press', ...PRESS, wide: {opacity: '0.85'}},
     {sample: 'negative-disabled', both: {opacity: '0.5'}},
     {
       sample: 'negative-focus',

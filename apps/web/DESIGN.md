@@ -26,7 +26,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Type
 
-- **Newsreader**, a serif, is for the few large totals. It gives money weight without colour or boxes.
+- **Newsreader**, a serif, is for titles and the few large totals. It gives weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows sit slightly heavier than body text, so they read as things to press.
 - Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
@@ -41,7 +41,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows, property rows that can be changed and fields grow.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A link inside a sentence is the exception: its press area grows only as far as a neighbouring link's words allow. Only option rows, property rows that can be changed and fields grow.
 
 ## Finding your way
 
@@ -108,7 +108,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 
 ## Motion, vibration and sound
 
-Motion explains where something came from or that a press was felt. It is short, uses the named timings and stops for reduced motion. Figures change; they don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
+Motion explains where something came from or that a press was felt. It is short and uses the named timings. With reduced motion nothing moves, and a press only dims. Figures change; they don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
 
 ## Words
 

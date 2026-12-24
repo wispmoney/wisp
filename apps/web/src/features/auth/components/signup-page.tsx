@@ -1,52 +1,94 @@
-import {Link} from '@tanstack/react-router';
+import {zodResolver} from '@hookform/resolvers/zod';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {useState} from 'react';
+import {useForm} from 'react-hook-form';
 
-import {Button} from '@/components/ui/button';
+import {Button, InlineLink} from '@/components/core/button';
+import {PasswordField} from '@/components/core/field';
+import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {PASSWORD_PROBLEMS} from '@/types/validation';
+import {errorCode} from '@/utils/api';
+import {REFUSED, refuseField} from '@/utils/reauth';
 import type {SourceTagSearch} from '@/utils/source-tag';
 
-import {AuthLayout} from './auth-layout';
-import {FadeSwitch} from './fade-switch';
-import {SignUpForm} from './signup-form';
+import {useSignUp} from '../api/use-signup';
+import {type SignUpDto, signUpDtoSchema} from '../types/signup.dto';
+import {accessFailureRoom, signUpFailure} from '../utils/access-failure';
+import {emptyAsMissing} from '../utils/typed-value';
+import {AccessLinks, AccessPage} from './access-page';
+import {EmailField} from './email-field';
+
+const SIGN_UP_FAILED = "Couldn't create your account. Try again.";
+const PAUSED: FormMessageContent = {kind: 'warning', text: AUTH_ERROR_MESSAGES.sign_up_paused};
+const SIGN_UP_ROOM = [...accessFailureRoom(SIGN_UP_FAILED), PAUSED];
 
 export function SignUpPage({search}: {search: SourceTagSearch}) {
   const {ref} = search;
+  const {signUp, isPending} = useSignUp();
+  const [message, setMessage] = useState<FormMessageContent | null>(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: {errors},
+  } = useForm<SignUpDto>({resolver: zodResolver(signUpDtoSchema)});
+  const onTyped = () => setMessage(null);
+
+  const onSubmit = (account: SignUpDto) => {
+    setMessage(null);
+    signUp(account, {
+      onError: (error) => {
+        const refusal = errorCode(error, ['disposable_email', 'sign_up_paused']);
+        if (refusal === 'disposable_email')
+          refuseField({setError}, 'email', AUTH_ERROR_MESSAGES.disposable_email);
+        else if (refusal === 'sign_up_paused') setMessage(PAUSED);
+        else setMessage(signUpFailure(error, SIGN_UP_FAILED));
+      },
+    });
+  };
+
   return (
-    <AuthLayout title='Create your Wisp account'>
-      <FadeSwitch
-        viewKey='initial-signup-options'
-        wrapperClassName='relative flex flex-col space-y-3'
-        layout
-        className='flex w-full flex-col'
-      >
-        <SignUpForm />
-        <p className='px-2 pt-2 text-center text-body-small leading-5 text-muted-foreground'>
-          By signing up, you agree to the{' '}
-          <Button variant='link' asChild className='h-fit px-0 py-0'>
-            <a href='/terms' className='text-foreground'>
-              Terms
-            </a>
-          </Button>{' '}
-          and have read the{' '}
-          <Button variant='link' asChild className='h-fit px-0 py-0'>
-            <a href='/privacy' className='text-foreground'>
-              Privacy notice
-            </a>
-          </Button>
-          .
+    <AccessPage title='Create your Wisp account'>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div className='flex flex-col gap-5'>
+          <EmailField
+            {...register('email', {setValueAs: emptyAsMissing, onChange: onTyped})}
+            problem={errors.email?.message}
+            otherProblems={[AUTH_ERROR_MESSAGES.disposable_email]}
+            refused={errors.email?.type === REFUSED}
+            busy={isPending}
+            data-testid='signup-email-input'
+          />
+          <PasswordField
+            {...register('password', {setValueAs: emptyAsMissing, onChange: onTyped})}
+            label='Password'
+            autoComplete='new-password'
+            failure={{text: errors.password?.message, room: PASSWORD_PROBLEMS}}
+            busy={isPending}
+          />
+        </div>
+        <FormMessage message={message} room={SIGN_UP_ROOM} />
+        <Button
+          type='submit'
+          busy={isPending}
+          busyLabel='Creating account…'
+          data-testid='signup-submit'
+        >
+          Create account
+        </Button>
+      </form>
+      <AccessLinks>
+        <p>
+          By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink> and have read
+          the <InlineLink to='/privacy'>Privacy notice</InlineLink>.
         </p>
-        <p className='pt-1 text-center text-body-small text-muted-foreground'>
+        <p>
           Already have an account?{' '}
-          <Button variant='link' asChild className='h-fit px-1 py-0'>
-            <Link
-              to='/login'
-              search={ref === undefined ? {} : {ref}}
-              className='text-foreground'
-              data-testid='login-link'
-            >
-              Log in
-            </Link>
-          </Button>
+          <InlineLink to='/login' search={ref === undefined ? {} : {ref}} data-testid='login-link'>
+            Log in
+          </InlineLink>
         </p>
-      </FadeSwitch>
-    </AuthLayout>
+      </AccessLinks>
+    </AccessPage>
   );
 }

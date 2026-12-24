@@ -3,14 +3,12 @@ import {z} from 'zod';
 
 import {LogInPage} from '@/features/auth/components/login-page';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
+import {isWispAddress} from '@/utils/return-page';
 import {sourceTagSearch} from '@/utils/source-tag';
 
-const SAME_ORIGIN_PATH = /^\/(?![/\\])/;
-
 const searchParamsSchema = z.object({
-  showVerifyMessage: z.boolean().optional(),
   email: z.string().email().optional().catch(undefined),
-  redirect: z.string().regex(SAME_ORIGIN_PATH).optional().catch(undefined),
+  redirect: z.string().refine(isWispAddress).optional().catch(undefined),
   ...sourceTagSearch,
 });
 
