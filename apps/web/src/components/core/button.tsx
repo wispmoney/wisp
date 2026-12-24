@@ -127,6 +127,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
+  failed?: boolean;
   children: ReactNode;
 } & (
     | ({
@@ -157,6 +158,7 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
+  failed,
   waitsInMiddle = false,
   bleeds = 'both',
   width = 'full',
@@ -167,6 +169,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
+  const retries = !busy && failed === true;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
   const middle = (
     <>
@@ -189,14 +192,25 @@ export function Button({
       {busy && icon ? spinner : icon}
       <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
-          aria-hidden={(busy && waitingLabel !== undefined) || undefined}
-          className={cn(STACKED, busy && (waitingLabel !== undefined || !icon) && 'opacity-0')}
+          aria-hidden={(busy && waitingLabel !== undefined) || retries || undefined}
+          className={cn(
+            STACKED,
+            (retries || (busy && (waitingLabel !== undefined || !icon))) && 'opacity-0',
+          )}
         >
           {children}
         </span>
         {waitingLabel !== undefined && (
           <span aria-hidden={!busy || undefined} className={cn(STACKED, !busy && 'opacity-0')}>
             {waitingLabel}
+          </span>
+        )}
+        {failed !== undefined && (
+          <span
+            aria-hidden={!retries || undefined}
+            className={cn(STACKED, !retries && 'opacity-0')}
+          >
+            Try again
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (

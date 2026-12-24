@@ -3,6 +3,7 @@ import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {type FailureInPlace, GivesWay} from './gives-way';
 import {LineBone} from './line-bone';
 
 type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
@@ -11,6 +12,7 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   waitsFor?: string;
   mark?: ReactNode;
   action?: ReactNode;
+  failure?: FailureInPlace;
 } & (
     | {loading: true; checked?: undefined; onCheckedChange?: undefined; disabled?: undefined}
     | {
@@ -43,6 +45,7 @@ export function Switch({
   waitsFor,
   mark,
   action,
+  failure,
   loading = false,
   checked,
   onCheckedChange,
@@ -52,6 +55,7 @@ export function Switch({
   const id = useId();
   const labelId = useId();
   const detailId = useId();
+  const failureId = useId();
   const changed = useChanged(detail, loading);
   const line = waitsFor ? (
     <>
@@ -61,12 +65,20 @@ export function Switch({
   ) : (
     detail
   );
+  const name = <span id={labelId}>{label}</span>;
+  const described = [line && detailId, failure?.text && failureId].filter(Boolean).join(' ');
   const words = (
     <>
       {mark}
       <span className='min-w-0 flex-1'>
-        <span id={labelId} className='block text-row text-pretty wrap-anywhere'>
-          {label}
+        <span className='block text-row text-pretty wrap-anywhere'>
+          {failure ? (
+            <GivesWay failure={failure} id={failureId} announced={false}>
+              {name}
+            </GivesWay>
+          ) : (
+            name
+          )}
         </span>
         {line && (
           <span
@@ -97,7 +109,7 @@ export function Switch({
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
-        aria-describedby={line ? detailId : undefined}
+        aria-describedby={described || undefined}
         {...data}
         className={cn(
           'group/switch row-surface cursor-pointer outline-none disabled:cursor-default disabled:opacity-50',
@@ -136,6 +148,11 @@ export function Switch({
       <span role='status' className='sr-only'>
         {changed}
       </span>
+      {failure && (
+        <span role='alert' className='sr-only'>
+          {failure.text}
+        </span>
+      )}
     </>
   );
 }
