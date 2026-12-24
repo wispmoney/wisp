@@ -1,9 +1,4 @@
 {
-  "src/app.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/components/charts/balance-chart.tsx": {
     "design/values": {
       "count": 3
@@ -117,11 +112,6 @@
   "src/components/shared/note-line.tsx": {
     "design/values": {
       "count": 3
-    }
-  },
-  "src/components/shared/offline-status.tsx": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/components/shared/page-section.tsx": {
@@ -666,11 +656,6 @@
   "src/features/settings/components/list-bones.tsx": {
     "design/values": {
       "count": 7
-    }
-  },
-  "src/features/settings/components/merchant-logo-style-switcher.tsx": {
-    "design/values": {
-      "count": 1
     }
   },
   "src/features/settings/components/name-change-form.tsx": {

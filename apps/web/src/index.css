@@ -686,7 +686,7 @@
   --spacing-pair: 7cqi;
   --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
   --spacing-page: 680px;
-  --spacing-page-top: 16px;
+  --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -757,6 +757,10 @@
   --spacing-portfolio-mark: 36px;
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
+  --spacing-symbol: 64px;
+  --spacing-symbol-splash: 80px;
+  --spacing-symbol-link: 32px;
+  --spacing-message: 24rem;
   --spacing-access-top: 54px;
   --spacing-access-column: 394px;
   --spacing-access-side: 36px;
@@ -1834,7 +1838,6 @@
   :root {
     --swatch-light: var(--grey-1);
     --swatch-dark: var(--grey-dark-3);
-    --swatch-midnight: var(--midnight-9);
   }
 
   .swatch-system {
@@ -2021,11 +2024,8 @@
     @apply border-border;
   }
   html {
-    @apply bg-background;
-  }
-  html:has([data-app-shell], [data-access-page]),
-  [data-app-shell] {
     --color-background: var(--color-paper);
+    @apply bg-background;
   }
   /* Safari: on macOS, ::-webkit-scrollbar makes the overlay scrollbar permanent. */
   @media (width >= --theme(--breakpoint-md)) {

@@ -2,7 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {ChevronDown} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
-import Logo from '@/assets/logo';
+import {BrandSymbol} from '@/components/core/brand-symbol';
 import {TEXT_LINK} from '@/components/shared/text-link';
 import {cn} from '@/utils/cn';
 
@@ -46,7 +46,7 @@ export function DocumentLayout({
       <header className='border-b'>
         <div className='mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6'>
           <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
-            <Logo className='size-8 text-foreground' />
+            <BrandSymbol size='link' />
           </Link>
           <nav aria-label='Wisp pages' className='flex gap-1'>
             {DOCUMENTS.map(({to, label}) => (

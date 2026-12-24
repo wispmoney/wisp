@@ -9,6 +9,8 @@ const NOT_OFFLINE = [
   '.well-known/security.txt',
   'bimi-logo.svg',
   'email-header.png',
+  'mark-dark.svg',
+  'mark-light.svg',
   'social-preview.png',
 ];
 

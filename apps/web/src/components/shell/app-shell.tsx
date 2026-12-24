@@ -1,13 +1,14 @@
 import {type ReactNode, useState} from 'react';
 
 import {Wordmark} from '@/components/core/wordmark';
+import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
-import {OfflineStatus} from '@/components/shared/offline-status';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsWide} from '@/hooks/use-is-wide';
 
 import {AppNav} from './app-nav';
+import {AppStateLine} from './app-state-line';
 import {keepFocusClearOfNav} from './keep-focus-clear';
 import {PAGE_LINK} from './nav-look';
 import {useNavInPage} from './use-nav-in-page';
@@ -25,16 +26,14 @@ export function AppShell({children}: {children: ReactNode}) {
         <Held framed={isNavInPage} slot={pageTop}>
           <AppNav />
         </Held>
-        <div className='ml-auto flex items-center gap-mast-gap max-wide:hidden'>
-          <OfflineStatus />
+        <AppStateLine className='flex min-w-0 flex-1 basis-0 justify-end max-wide:hidden' />
+        <div className='flex shrink-0 max-wide:hidden'>
           <ProfileButton />
         </div>
       </header>
       <main className='relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
+        <AppStateLine className='min-h-page-top shrink-0 px-edge wide:hidden' />
         <AppPhoneHeader />
-        <div className='flex shrink-0 px-edge py-1 not-has-[[role=status]]:hidden wide:hidden'>
-          <OfflineStatus />
-        </div>
         <ScrollArea
           type='auto'
           className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:block! max-wide:[&>[data-radix-scroll-area-viewport]>div]:pb-dock-band'
@@ -46,7 +45,7 @@ export function AppShell({children}: {children: ReactNode}) {
           scrollbarProps={{className: 'z-30'}}
         >
           <div ref={setPageTop} className='contents' />
-          {children}
+          <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>
         <div aria-hidden className='dock-fade z-15' />
       </main>

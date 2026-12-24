@@ -22,7 +22,7 @@ function pwaManifestPlugin(basePath: string): Plugin {
         start_url: basePath,
         scope: basePath,
         display: 'standalone',
-        background_color: '#F1F1F3',
+        background_color: '#FFFDFC',
         // apps/web/docs/pwa.md, "Where the manifest comes from": no theme_color, so Android's navigation bar follows the phone's light or dark setting.
         icons: PWA_ICONS.map(({file, sizes, purpose}) => ({
           src: icon(file),

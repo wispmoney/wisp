@@ -13,21 +13,45 @@
   var styles = document.querySelectorAll('link[rel="stylesheet"], style');
   for (var i = 0; i < styles.length; i++) styles[i].parentNode.removeChild(styles[i]);
 
+  var dark = !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var paper = dark ? '#0d0c0d' : '#fffdfc';
+  document.documentElement.style.background = paper;
+
   var message = document.createElement('div');
   message.setAttribute(
     'style',
-    'max-width:32em;margin:3em auto;padding:0 1em;font:16px/1.5 sans-serif;color:#111;background:#fff'
+    'max-width:24rem;margin:0 auto;padding:18vh 1.25rem 2rem;text-align:center;font:16px/1.5 Arial,sans-serif;background:' +
+      paper +
+      ';color:' +
+      (dark ? '#b9adb4' : '#6c6167')
   );
+
+  var symbol = document.createElement('img');
+  symbol.src = document.currentScript.src.replace(
+    /[^/]*$/,
+    dark ? 'mark-dark.svg' : 'mark-light.svg'
+  );
+  symbol.alt = '';
+  symbol.setAttribute('style', 'width:64px;height:64px');
+  message.appendChild(symbol);
+
+  var ink = 'color:' + (dark ? '#faf7f6' : '#211b1f');
   var lines = [
-    ['h1', 'This browser is too old for Wisp'],
+    [
+      'h1',
+      'This browser is too old for Wisp',
+      'margin:12px 0;font:500 1.6rem/1.15 Georgia,serif;letter-spacing:-0.02em;' + ink,
+    ],
     [
       'p',
       'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+      'margin:0 0 12px',
     ],
-    ['p', 'Update this browser, or switch to one of these.'],
+    ['p', 'Update this browser, or switch to one of these.', 'margin:0;' + ink],
   ];
   for (var j = 0; j < lines.length; j++) {
     var line = document.createElement(lines[j][0]);
+    line.setAttribute('style', lines[j][2]);
     line.appendChild(document.createTextNode(lines[j][1]));
     message.appendChild(line);
   }

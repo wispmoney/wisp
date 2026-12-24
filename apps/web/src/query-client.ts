@@ -109,7 +109,12 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 };
 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
-  if (isAccountQuery(query)) noteTabAccount(data as Account);
+  if (!isAccountQuery(query)) return;
+  const account = data as Account;
+  noteTabAccount(account);
+  if (router.options.context.isAuthenticated !== false) return;
+  router.update({context: {isAuthenticated: true, isEmailVerified: account.isEmailVerified}});
+  void router.invalidate();
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the

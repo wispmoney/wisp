@@ -1,11 +1,10 @@
+import {onlineManager} from '@tanstack/react-query';
 import {RouterProvider} from '@tanstack/react-router';
-import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 
+import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Notices} from '@/components/core/notices';
-import {rateLimitDescription} from '@/components/shared/load-failure';
-import {StateMessage} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
+import {CantOpen} from '@/components/shared/layout/cant-open';
 import {useAppOpenBankRefresh} from '@/features/banking/api/use-app-open-bank-refresh';
 import {useWatchTotalsCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useConnection} from '@/hooks/use-connection';
@@ -14,11 +13,12 @@ import {
   useCurrentAccount,
   wasSavedSessionShown,
 } from '@/hooks/use-current-account';
-import {ThemeProvider} from '@/providers/theme.provider';
-import {markSignedIn} from '@/utils/api';
+import {checkWispAnswers, markSignedIn} from '@/utils/api';
 
-import Logo from './assets/logo';
 import {router} from './router';
+
+type Shown =
+  {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
 
 export function App() {
   const isOnline = useConnection();
@@ -34,41 +34,39 @@ export function App() {
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
-  const rateLimitMessage = navigator.onLine ? rateLimitDescription(error) : undefined;
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
   useEffect(() => {
     if (isAuthenticated) markSignedIn();
   }, [isAuthenticated]);
-  const inShell = isAuthenticated && !!isEmailVerified;
 
-  const screen = () => {
-    if (isUnavailable || (!isOnline && !isAuthenticated))
-      return (
-        <div className='flex min-h-screen flex-col items-center justify-center gap-6 p-4 sm:p-6'>
-          <Logo split className='h-12 w-12 text-primary' />
-          <StateMessage
-            className='w-full max-w-md'
-            tone='error'
-            titleAs='h1'
-            icon={navigator.onLine ? CloudOff : WifiOff}
-            title={rateLimitMessage ? "Couldn't open Wisp" : "Can't reach Wisp"}
-            description={
-              navigator.onLine
-                ? (rateLimitMessage ?? "It isn't answering right now. Try again in a moment.")
-                : "You're offline. Connect to the internet, then try again."
-            }
-          >
-            <Button variant='outline' onClick={() => void refetch()}>
-              <RotateCw aria-hidden='true' />
-              Try again
-            </Button>
-          </StateMessage>
-        </div>
-      );
-    if (isPending || (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown()))
-      return <LoadingScreen />;
+  const [last, setLast] = useState<Shown>({screen: 'splash'});
+  const next = (): Shown => {
+    if (!isAuthenticated && last.screen === 'outside') return last;
+    if (isUnavailable || (!isOnline && !isAuthenticated)) return {screen: 'cant-open', error};
+    if (isPending) return last.screen === 'cant-open' ? last : {screen: 'splash'};
+    if (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown()) return {screen: 'splash'};
+    return {screen: isAuthenticated ? 'inside' : 'outside'};
+  };
+  const shown = next();
+  if (
+    shown.screen !== last.screen ||
+    (shown.screen === 'cant-open' && last.screen === 'cant-open' && shown.error !== last.error)
+  )
+    setLast(shown);
+
+  const tryAgain = async () => {
+    if (!onlineManager.isOnline()) {
+      if (!(await checkWispAnswers())) return;
+      onlineManager.setOnline(true);
+    }
+    await refetch();
+  };
+
+  const page = () => {
+    if (shown.screen === 'cant-open') return <CantOpen error={shown.error} onTryAgain={tryAgain} />;
+    if (shown.screen === 'splash') return <LoadingScreen />;
     return (
       <React.Suspense fallback={<LoadingScreen />}>
         <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
@@ -77,19 +75,19 @@ export function App() {
   };
 
   return (
-    <ThemeProvider storageKey='vite-ui-theme'>
-      <Notices aboveDock={inShell} />
-      {screen()}
-    </ThemeProvider>
+    <>
+      <Notices aboveDock={isAuthenticated && !!isEmailVerified} />
+      {page()}
+    </>
   );
 }
 
 function LoadingScreen() {
   return (
-    <div className='flex h-screen w-screen items-center justify-center bg-background'>
+    <div className='flex h-dvh items-center justify-center bg-paper'>
       {/* Motion: starts a fade at opacity 0.001, which Chrome counts as the first paint. */}
       <div className='animate-loading-logo motion-reduce:[animation-duration:0s]'>
-        <Logo split className='h-20 w-20 text-primary' />
+        <BrandSymbol size='splash' />
       </div>
     </div>
   );
