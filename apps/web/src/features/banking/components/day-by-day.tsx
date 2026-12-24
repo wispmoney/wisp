@@ -14,12 +14,22 @@ type DayByDayProps = {
   opener: HTMLElement | null;
   onClose: () => void;
   pace: ScopedSpendingPace;
+  chosen: string[] | undefined;
   days: SpendingDay[];
   currency: string;
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
 };
 
-export function DayByDay({open, opener, onClose, pace, days, currency, onOpen}: DayByDayProps) {
+export function DayByDay({
+  open,
+  opener,
+  onClose,
+  pace,
+  chosen,
+  days,
+  currency,
+  onOpen,
+}: DayByDayProps) {
   const compared = days.some(({usual}) => usual !== null);
   const money = (cents: number) => centsMoney(cents, currency);
   const longest = longestOf(
@@ -44,7 +54,7 @@ export function DayByDay({open, opener, onClose, pace, days, currency, onOpen}: 
         columns={['Spent', 'Total so far', ...(compared ? ['Usual by then'] : [])]}
         longest={longest}
         rows={[...days].reverse().map(({date, through, only, usual}) => {
-          const links = spendingLinks(pace, date);
+          const links = spendingLinks(pace, date, chosen);
           const isUnknown = through === null || only === null;
           const usualCell = usual === null ? null : {text: money(usual)};
           return {

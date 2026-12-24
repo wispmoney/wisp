@@ -119,8 +119,7 @@ const brokenOnHome = async (page: Page) => ({
   outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
 });
 
-const markIn = (row: Locator) =>
-  row.getByTestId('merchant-logo-tile').or(row.getByTestId('ledger-row-mark'));
+const markIn = (row: Locator) => row.locator('span[aria-hidden]').first();
 
 const oneOffOf = (page: Page) =>
   home(page)

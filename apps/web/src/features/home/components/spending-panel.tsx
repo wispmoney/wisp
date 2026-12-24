@@ -34,6 +34,7 @@ import {
   type SpendingDay,
   type SpendingDays,
   type TransactionsSearch,
+  chosenAccounts,
   spendingDays,
   spendingLinks,
 } from '@/features/banking/utils/spending-days';
@@ -222,7 +223,7 @@ function Reading({
   const at = picked ?? restIndex;
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
-  const links = pace && day && spendingLinks(pace, day.date);
+  const links = pace && day && spendingLinks(pace, day.date, search.accounts);
   const room = [pace ?? shown, unscoped].filter((of) => of !== undefined);
 
   const open = (opener: Opener, date: string, to: TransactionsSearch, event?: MouseEvent) => {
@@ -314,13 +315,20 @@ function Reading({
           )}
         </div>
       </div>
-      <Stats today={today} pace={pace} room={room} fallbackCurrency={fallbackCurrency} />
+      <Stats
+        today={today}
+        pace={pace}
+        chosen={search.accounts}
+        room={room}
+        fallbackCurrency={fallbackCurrency}
+      />
       {pace && currency && (
         <DayByDay
           open={tableOpen}
           opener={opener}
           onClose={() => setTableOpen(false)}
           pace={pace}
+          chosen={search.accounts}
           days={days}
           currency={currency}
           onOpen={(date, to, event) => {
@@ -640,11 +648,13 @@ function flowsOf({income, spending}: ScopedSpendingPace) {
 function Stats({
   today,
   pace,
+  chosen,
   room,
   fallbackCurrency,
 }: {
   today: string;
   pace: ScopedSpendingPace | undefined;
+  chosen: string[] | undefined;
   room: ScopedSpendingPace[];
   fallbackCurrency: string;
 }) {
@@ -653,8 +663,9 @@ function Stats({
   const known = pace && currency && through;
   const isRunning = !pace || today <= pace.end;
   const [income = null, left = null] = known ? flowsOf(pace) : [];
-  const rule = pace && {bankAccountIds: pace.scope.bankAccountIds};
-  const flow = income !== null && pace && through && flowDrill('INCOME', pace.start, through, true);
+  const flow = income !== null &&
+    pace &&
+    through && {...flowDrill('INCOME', pace.start, through), ...chosenAccounts(pace, chosen)};
   const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
   const longest = longestOf([income, left].map((cents) => ({text: money(cents) ?? ''})));
   const nines = ninesOver([...comparedCents(room), ...room.flatMap(flowsOf)]);
@@ -672,7 +683,7 @@ function Stats({
         value={money(income)}
         longest={longest}
         widest={widest}
-        search={flow ? {...flow, ...rule} : undefined}
+        search={flow || undefined}
       />
       <Stat
         label={isRunning ? LEFT_SO_FAR : 'Left over'}
@@ -681,7 +692,7 @@ function Stats({
         value={money(left)}
         longest={longest}
         widest={widest}
-        search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING'], ...rule} : undefined}
+        search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING']} : undefined}
       />
     </FigureRoom>
   );

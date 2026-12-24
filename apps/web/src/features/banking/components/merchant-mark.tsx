@@ -18,21 +18,17 @@ const LOGO_SIZE = {
 export function CategoryMark({
   transaction,
   size,
-  testId,
   className,
 }: {
   transaction: Pick<Marked, 'category' | 'cashFlowTreatment'>;
   size: 'row' | 'cell' | 'preview';
-  testId?: string;
   className?: string;
 }) {
   const {icon: Icon, tone} =
     transaction.cashFlowTreatment === 'INTERNAL'
       ? {icon: ArrowLeftRight, tone: undefined}
       : categoryMark(toBankTransactionCategory(transaction.category));
-  return (
-    <Mark icon={<Icon />} tone={tone} size={size} data-testid={testId} className={className} />
-  );
+  return <Mark icon={<Icon />} tone={tone} size={size} className={className} />;
 }
 
 export function MerchantMark({
@@ -46,7 +42,7 @@ export function MerchantMark({
     return (
       <MerchantLogoTile transaction={transaction} className={cn(LOGO_SIZE[size], 'border-0')} />
     );
-  return <CategoryMark transaction={transaction} size={size} testId='ledger-row-mark' />;
+  return <CategoryMark transaction={transaction} size={size} />;
 }
 
 export function SeriesMark({

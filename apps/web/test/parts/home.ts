@@ -26,6 +26,7 @@ export function home(page: Page) {
     usualLine: chart.getByTestId('usual-line'),
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
+    flow: (name: 'Income' | 'Left over') => spending.getByRole('link', {name}),
     onlyDay: spending.getByRole('link', {name: /^Only /}),
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
