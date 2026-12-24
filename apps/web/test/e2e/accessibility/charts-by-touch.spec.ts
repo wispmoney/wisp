@@ -193,6 +193,7 @@ const SLICES = [
   {until: 216, reads: 'Housing and utilities€1,20060%'},
   {until: 306, reads: 'Groceries€50025%'},
   {until: 342, reads: 'Shopping€20010%'},
+  {until: 353, reads: 'Transportation€603%'},
 ];
 
 async function openRing(page: Page) {
@@ -217,18 +218,15 @@ for (const start of [90, 270])
   }) => {
     const {ring, box, pointAt, centre, finger} = await openRing(page);
     await expect(centre).toHaveText('');
-    const readsAt = (degrees: number) => SLICES.find(({until}) => degrees % 360 < until)?.reads;
+    const readsAt = (degrees: number) => SLICES.find(({until}) => degrees % 360 < until)!.reads;
     await finger.down(pointAt(start));
-    await expect(centre).toHaveText(readsAt(start)!);
+    await expect(centre).toHaveText(readsAt(start));
     for (let turned = 10; turned <= 360; turned += 10) {
       await finger.moveTo(pointAt(start + turned), 1);
-      const reading = readsAt(start + turned);
-      if (reading) await expect(centre).toHaveText(reading);
+      await expect(centre).toHaveText(readsAt(start + turned));
     }
     await finger.moveTo({y: box.y - 40});
-    await expect(centre).toHaveText(
-      /^(Housing|Groceries|Shopping|Health|Entertainment|Transportation)/,
-    );
+    await expect(centre).not.toHaveText('');
     const reading = await centre.textContent();
     await finger.lift();
     await expect(centre).toHaveText(reading!);

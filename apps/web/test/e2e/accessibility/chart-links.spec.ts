@@ -2,13 +2,14 @@ import type {Page} from '@playwright/test';
 
 import {mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {loseConnection} from '../../utils/api-mocks';
 import {boxOf, expectLoaded} from '../../utils/layout';
 import {byCategory} from '../../utils/trends';
 
 test.use({
   storageState: {cookies: [], origins: []},
   timezoneId: 'Europe/Amsterdam',
-  viewport: {width: 1024, height: 800},
+  viewport: {width: 1024, height: 1200},
 });
 
 const CHARTS = [
@@ -34,7 +35,7 @@ for (const {name, address, frame, across, opens} of CHARTS)
     page,
     context,
   }) => {
-    await context.route(`${API_URL}/**`, (route) => route.abort());
+    await loseConnection(context, `${API_URL}/**`);
     await mockSyntheticHome(page);
     await page.addInitScript(() =>
       addEventListener('dragstart', ({defaultPrevented}) => {
@@ -43,7 +44,6 @@ for (const {name, address, frame, across, opens} of CHARTS)
     );
     await page.goto(address);
     await expectLoaded(page);
-    await frame(page).scrollIntoViewIfNeeded();
     const box = await boxOf(frame(page));
     const at = {x: box.x + box.width * across, y: box.y + box.height / 2};
 
