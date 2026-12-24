@@ -28,7 +28,10 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor(public wispAnswers = false) {
+  constructor(
+    public wispAnswers = false,
+    public sent = false,
+  ) {
     super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
@@ -213,6 +216,7 @@ type RequestOptions = RequestInit & {
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
   quietIfUnanswered?: boolean;
+  failsInPlace?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -239,7 +243,7 @@ async function request<T = unknown>(
   const epoch = sessionEpoch;
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
-    if (init?.quiet) throw new NetworkError();
+    if (init?.quiet || init?.failsInPlace) throw new NetworkError();
     toast.error("Can't save changes while Wisp is unreachable.");
     throw toasted(new NetworkError());
   }
@@ -254,8 +258,8 @@ async function request<T = unknown>(
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
-    const unanswered = new NetworkError(wispAnswers);
-    if (!isWrite || init?.quiet || init?.quietIfUnanswered) throw unanswered;
+    const unanswered = new NetworkError(wispAnswers, true);
+    if (!isWrite || init?.quiet || init?.quietIfUnanswered || init?.failsInPlace) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );
@@ -304,7 +308,7 @@ async function request<T = unknown>(
         }
       }
       const limited = new HttpError(response.status, response.statusText, retryAfterSeconds, code);
-      if (!isWrite || init?.quiet) throw limited;
+      if (!isWrite || init?.quiet || init?.failsInPlace) throw limited;
       throw reportRateLimit(limited);
     }
     if (response.status >= 500) {
