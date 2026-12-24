@@ -32,6 +32,12 @@ export function SearchList(props: SearchListProps) {
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
+  const list = useRef<HTMLDivElement>(null);
+  const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
+    if (reason !== 'keyboard') return;
+    const option = list.current!.querySelectorAll('[role="option"]')[index];
+    (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
+  };
   const change = (next: SearchItem | SearchItem[] | null) => {
     selectionHaptic(pointerType.current);
     if (props.multiple)
@@ -54,8 +60,10 @@ export function SearchList(props: SearchListProps) {
       }
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       highlightItemOnHover={false}
+      onItemHighlighted={showHighlighted}
     >
       <div
+        ref={list}
         data-search-list
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;

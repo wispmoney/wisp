@@ -49,6 +49,8 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
     ...currentAccountQuery,
     enabled: !skipFetch,
+    refetchOnMount: ({state}) => !loadedThisPage(state.dataUpdatedAt),
+    retryOnMount: false,
     refetchOnWindowFocus: false,
   });
 

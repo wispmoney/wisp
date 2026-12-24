@@ -5,6 +5,7 @@
 @source './**/*.{ts,tsx}';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short (@media (height < 300px));
 
 @utility container {
   margin-inline: auto;
@@ -226,8 +227,9 @@
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
-  --font-text: 'Geist Variable', Arial, sans-serif;
-  --font-display: 'Newsreader Variable', Georgia, serif;
+  --font-text: 'Geist Variable', 'Inter Greek', Arial, sans-serif;
+  --font-display: 'Newsreader Variable', 'Inter Greek', Georgia, serif;
+  --font-figure: 'Newsreader Figures', 'Newsreader Variable', Georgia, serif;
 
   --color-ink: #211b1f;
   --color-ink-soft: #423a40;
@@ -359,8 +361,9 @@
   --text-tab-fit: min(
     var(--text-tab),
     (
-        100vw - 2 * (var(--spacing-dock-side) + var(--spacing-dock-inset) + var(--spacing-hairline)) -
-          3 * var(--spacing-tab-spread)
+        100vw - 2 *
+          (var(--spacing-dock-side) + var(--spacing-dock-inset) + var(--spacing-hairline)) - 3 *
+          var(--spacing-tab-spread)
       ) /
       17.5
   );
@@ -632,7 +635,6 @@
   --spacing-bar-above: 13px;
   --spacing-bar-clear: 29px;
   --spacing-bar-covered: var(--spacing-dock-band);
-  --spacing-bar-room: 0px;
   --spacing-picked-inset: 4px;
   --spacing-unpicked-inset: 7px;
   --spacing-preview-row: 56px;
@@ -899,30 +901,21 @@
     background-color: var(--color-paper);
     backdrop-filter: none;
   }
-  @media (width < 1000px) and (pointer: coarse) {
-    body:has(
-        :is(
-          input:not(
-            [type='checkbox'],
-            [type='radio'],
-            [type='range'],
-            [type='button'],
-            [type='submit'],
-            [type='reset'],
-            [type='file'],
-            [type='color']
-          ),
-          textarea,
-          [contenteditable='true']
-        ):focus
-      )
-      & {
-      visibility: hidden;
-    }
-  }
   @media (width < 1000px) {
-    body:has([data-selection-bar]) & {
-      visibility: hidden;
+    @variant not-short {
+      @media (pointer: coarse) {
+        &[data-typing] {
+          visibility: hidden;
+        }
+      }
+      [data-selecting] & {
+        visibility: hidden;
+      }
+    }
+    @variant short {
+      position: relative;
+      bottom: auto;
+      margin-top: var(--spacing-dock-gap);
     }
   }
 }
@@ -958,6 +951,24 @@
   @media (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
     background-color: var(--color-paper);
     backdrop-filter: none;
+  }
+  @variant short {
+    position: relative;
+    bottom: auto;
+    @media (width < 1211px) {
+      flex-direction: column;
+      width: min(100%, var(--spacing-bar-max));
+    }
+  }
+}
+
+@utility bar-room {
+  --bar-room: calc(
+    var(--spacing-bar-height) + var(--spacing-bar-lift) + env(safe-area-inset-bottom) +
+      var(--spacing-bar-clear) - var(--spacing-bar-covered)
+  );
+  @variant short {
+    --bar-room: 0px;
   }
 }
 
@@ -1056,20 +1067,17 @@
   }
 }
 
-body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [data-layer='dialog'])
-  [data-notices] {
+[data-layer-open] [data-notices] {
   visibility: hidden;
 }
 
-body:has([data-selection-bar]) {
-  --spacing-notice-lift: calc(
-    var(--spacing-bar-height) + var(--spacing-bar-lift) + var(--spacing-bar-above)
-  );
-  --spacing-toast-bottom: calc(var(--spacing-notice-lift) + env(safe-area-inset-bottom));
-  --spacing-bar-room: calc(
-    var(--spacing-bar-height) + var(--spacing-bar-lift) + env(safe-area-inset-bottom) +
-      var(--spacing-bar-clear) - var(--spacing-bar-covered)
-  );
+[data-selecting] :is([data-notices], [data-sonner-toaster]) {
+  @variant not-short {
+    --spacing-notice-lift: calc(
+      var(--spacing-bar-height) + var(--spacing-bar-lift) + var(--spacing-bar-above)
+    );
+    --spacing-toast-bottom: calc(var(--spacing-notice-lift) + env(safe-area-inset-bottom));
+  }
 }
 
 /* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
@@ -1995,6 +2003,16 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (height <= 800px) {
     :root {
       --spacing-mast: 61px;
+    }
+  }
+  :root {
+    @variant short {
+      --spacing-group-room: 0px;
+      @media (width < 1000px) {
+        --spacing-dock-band: env(safe-area-inset-bottom);
+        --spacing-notice-lift: var(--spacing-dock-gap);
+        --spacing-toast-bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
+      }
     }
   }
   .dark {

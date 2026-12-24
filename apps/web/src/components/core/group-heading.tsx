@@ -9,7 +9,7 @@ export function GroupHeading({title, value}: GroupHeadingProps) {
   return (
     <header
       data-group-heading
-      className='sticky top-(--group-top,0) z-10 flex min-h-group-head flex-wrap content-center items-center justify-between gap-x-3 border-t border-rule bg-paper font-text'
+      className='sticky top-(--group-top,0) z-10 flex min-h-group-head flex-wrap content-center items-center justify-between gap-x-3 border-t border-rule bg-paper font-text short:static'
     >
       <h2 className='min-w-0 pt-display-top font-display text-group-title text-[length:var(--text-group-title-fit)] wrap-anywhere text-ink'>
         {title}

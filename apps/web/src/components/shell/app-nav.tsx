@@ -19,6 +19,7 @@ import {cn} from '@/utils/cn';
 
 import {NavItemContent} from './nav-item';
 import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
+import {stepAsideWhileTyping} from './step-aside';
 import {useNavBadges} from './use-nav-badges';
 
 type NavItem = {
@@ -52,7 +53,7 @@ export function AppNav() {
   const isCurrent = useIsCurrent();
   const badgeOf = useNavBadges();
   return (
-    <nav aria-label='Primary' data-testid='app-nav' className={NAV}>
+    <nav ref={stepAsideWhileTyping} aria-label='Primary' data-testid='app-nav' className={NAV}>
       {NAV_ITEMS.map((item) => {
         const current = isCurrent(item);
         return (

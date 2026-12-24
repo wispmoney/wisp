@@ -50,6 +50,7 @@ export type Expectation = {
 const GEIST = 'Geist Variable';
 const SHEET = '[data-layer]';
 const NEWSREADER = 'Newsreader Variable';
+const NEWSREADER_FIGURES = 'Newsreader Figures';
 
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
@@ -120,7 +121,7 @@ export const TEXT_STYLES: Expectation[] = [
   {
     sample: 'text-total',
     both: {
-      fontFamily: NEWSREADER,
+      fontFamily: NEWSREADER_FIGURES,
       fontSize: 56.16,
       fontWeight: '485',
       lineHeight: 58.41,
@@ -245,6 +246,16 @@ export const TEXT_STYLES: Expectation[] = [
       letterSpacing: -0.4,
     },
     wide: {fontSize: 14.5, lineHeight: 21.75, letterSpacing: -0.261},
+  },
+  {
+    sample: 'text-identity',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 24.96,
+      fontWeight: '485',
+      lineHeight: 28.2,
+      letterSpacing: -0.998,
+    },
   },
   {
     sample: 'text-group-title',
@@ -762,7 +773,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'total',
       part: ':scope > span',
-      both: {height: 65.13, fontFamily: NEWSREADER, fontSize: 56.16, paddingTop: 6.74},
+      both: {height: 65.13, fontFamily: NEWSREADER_FIGURES, fontSize: 56.16, paddingTop: 6.74},
       wide: {height: 71.44, fontSize: 61.6, paddingTop: 7.39},
       ...paint('color', INK),
     },

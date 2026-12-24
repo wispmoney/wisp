@@ -15,6 +15,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
+import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {ScrollArea} from './scroll-area';
 import {useWide} from './use-wide';
@@ -52,10 +53,10 @@ const HEADER: Record<Presentation, string> = {
   panel: 'min-h-panel-header gap-3 mb-2.5',
 };
 
-const BLEED: Record<Presentation, {area: string; content: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3'},
+const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'short:-mx-edge short:px-edge'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'short:-mx-4.5 short:px-4.5'},
+  panel: {area: '-mx-3', content: 'px-3', whole: 'short:-mx-3 short:px-3'},
 };
 
 function Body({
@@ -78,8 +79,8 @@ function Body({
   return (
     <ScrollArea
       label={title}
-      className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
-      viewportClassName='scroll-py-focus-room'
+      className={cn('min-h-0 flex-1 rounded-focus short:flex-none', BLEED[presentation].area)}
+      viewportClassName='scroll-py-focus-room short:overscroll-auto'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>
@@ -231,11 +232,16 @@ export function Layer({
     />
   );
   const content = (
-    <>
+    <div
+      className={cn(
+        'contents short:flex short:min-h-0 short:scroll-py-focus-room short:flex-col short:overflow-y-auto short:overscroll-contain',
+        BLEED[presentation].whole,
+      )}
+    >
       {header}
       <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
       {footer && <Footer>{footer}</Footer>}
-    </>
+    </div>
   );
 
   return (
@@ -252,6 +258,7 @@ export function Layer({
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
+                  ref={marksLayerOpen}
                   data-layer='sheet'
                   className={cn(
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
@@ -285,6 +292,7 @@ export function Layer({
                 initialFocus={titleRef}
                 finalFocus={returnFocus}
                 aria-label={title}
+                ref={marksLayerOpen}
                 data-layer='popover'
                 className={POPOVER_FRAME}
               >
@@ -440,7 +448,9 @@ function useStepFocus(
       steps.current.push({title: shown.current, opener});
     }
     shown.current = title;
-    (target ?? titleRef.current)?.focus({preventScroll: true});
+    const place = target ?? titleRef.current;
+    place?.focus({preventScroll: true});
+    place?.scrollIntoView({block: 'nearest'});
   }, [open, title, titleRef, body]);
 }
 

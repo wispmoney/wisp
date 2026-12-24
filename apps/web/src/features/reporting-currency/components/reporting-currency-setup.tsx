@@ -132,7 +132,7 @@ function Setup({settings, variant}: {settings: ReportingCurrency; variant: Varia
                   Your accounts&apos; currencies come first.
                 </ResponsiveDialogDescription>
               </ResponsiveDialogHeader>
-              <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-4 md:px-0 md:pb-0'>
+              <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-4 md:px-0 md:pb-0 short:overflow-y-auto'>
                 <CurrencyList
                   settings={settings}
                   value={selected}

@@ -11,6 +11,7 @@ import ReactDOM from 'react-dom/client';
 
 import {NoticeProvider} from '@/components/core/notice';
 
+import '../assets/fonts/fonts.css';
 import '../index.css';
 import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';

@@ -23,7 +23,9 @@ RUN npm run build \
     && SENTRY_CLI_NO_TELEMETRY=1 npx sentry sourcemap inject dist \
     && mkdir /sourcemaps \
     && cp -R dist/. /sourcemaps/ \
-    && find dist -name '*.map' -delete
+    && find dist -name '*.map' -delete \
+    && find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.webmanifest' -o -name '*.txt' \) \
+        -exec gzip -9 -k {} +
 
 FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY --from=builder /usr/src/app/dist /usr/share/nginx/html
