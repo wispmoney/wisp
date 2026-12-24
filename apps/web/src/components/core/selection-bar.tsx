@@ -177,7 +177,7 @@ export function SelectionBar({
           </WidestLabel>
         </button>
       </div>
-      <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5'>
+      <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5 wide:max-roomy:short:border-t wide:max-roomy:short:border-l-0 wide:max-roomy:short:pt-1 wide:max-roomy:short:pl-0'>
         <div
           className={cn(
             'col-start-1 row-start-1 flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1',

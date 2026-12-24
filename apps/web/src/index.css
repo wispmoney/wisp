@@ -946,6 +946,10 @@
   @variant short {
     position: relative;
     bottom: auto;
+    @media (width < 1211px) {
+      flex-direction: column;
+      width: min(100%, var(--spacing-bar-max));
+    }
   }
 }
 

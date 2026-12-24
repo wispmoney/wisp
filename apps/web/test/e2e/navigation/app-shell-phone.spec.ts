@@ -5,7 +5,9 @@ import {
   addDataSheet,
   bulkEditing,
   expect,
+  filterPanel,
   home,
+  rowParts,
   sidebar,
   test,
   transactionList,
@@ -449,7 +451,7 @@ test.describe('zoomed in', () => {
     {zoom: 4, width: 320, height: 256, side: 11, scrollsAway: EVERY_BAR},
     {zoom: 4, width: 320, height: 180, side: 11, scrollsAway: EVERY_BAR},
   ]) {
-    test(`at ${zoom * 100}% zoom of a ${width * zoom} by ${height * zoom} window nothing scrolls sideways, the dock fits, and no control the keyboard reaches is covered, also while rows are picked${scrollsAway.length > 0 ? ', since everything scrolls with the page' : ''}`, async ({
+    test(`at ${zoom * 100}% zoom of a ${width * zoom} by ${height * zoom} window nothing scrolls sideways, the dock fits, and no control the keyboard reaches is covered, also while rows are picked and in a sheet${scrollsAway.length > 0 ? ', since everything scrolls with the page' : ''}`, async ({
       page,
       bankData,
     }) => {
@@ -487,6 +489,33 @@ test.describe('zoomed in', () => {
           (await boxOf(part)).y + 20,
         );
         expect((await boxOf(part)).y, `the ${name} scrolls with the page`).toBeCloseTo(-20, 0);
+      }
+
+      await rowParts(transactionList(page).rows.nth(5)).open.click();
+      await expect(bulk.count).toHaveText('1 selected');
+      await bulk.category.click();
+      await expect(bulk.option('Cash withdrawal')).toBeVisible();
+      await bulk.sheet.getByRole('combobox', {name: 'Find category'}).focus();
+      for (let option = 0; option < 8; option++) {
+        await page.keyboard.press('ArrowDown');
+        await expect(bulk.sheet.locator('[data-highlighted]')).toBeInViewport({ratio: 1});
+      }
+      await bulk.closeSheet();
+      await rowParts(transactionList(page).rows.nth(5)).open.focus();
+      await page.keyboard.press('Escape');
+      await expect(bulk.start).toBeFocused();
+      await expect(bulk.start).toBeInViewport({ratio: 1});
+
+      const filters = filterPanel(page);
+      await filters.open('Category');
+      expect(await coveredStops(page)).toEqual([]);
+      await filters.close();
+
+      const transactions = sidebar(page).navigation.getByRole('link', {name: 'Transactions'});
+      await transactions.focus();
+      for (const crossed of [280, 600, 280]) {
+        await page.setViewportSize({width, height: crossed});
+        await expect(transactions).toBeFocused();
       }
     });
   }

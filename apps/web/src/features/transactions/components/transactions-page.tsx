@@ -146,13 +146,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const picking = selection.isActive || isLocked;
   if (bulkSheet?.open && !picking) setBulkSheet({...bulkSheet, open: false});
   const wasPicking = useRef(false);
+  const showsReturn = useRef(false);
   useEffect(() => {
     if (wasPicking.current && !picking) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
       const canReturn = origin?.isConnected && !origin.matches(':disabled');
-      (canReturn ? origin : fallback)?.focus({preventScroll: true});
+      (canReturn ? origin : fallback)?.focus({preventScroll: !showsReturn.current});
     }
+    showsReturn.current = false;
     wasPicking.current = picking;
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
@@ -178,6 +180,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (!picking || isLocked || bulkSheet?.open || transactionId) return;
     if (event.target instanceof Element && event.target.closest('[data-layer]')) return;
+    showsReturn.current = true;
     endPicking();
   });
   useEffect(() => {

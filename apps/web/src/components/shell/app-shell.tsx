@@ -1,9 +1,9 @@
 import {Link} from '@tanstack/react-router';
-import type {ReactNode} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
-import {AppPhoneHeader} from '@/components/shared/layout/phone-frame';
+import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {PAGE_END_INSET} from '@/utils/page-scroller';
@@ -28,12 +28,14 @@ function Wordmark() {
 }
 
 export function AppShell({children}: {children: ReactNode}) {
-  const navInPage = useNavInPage();
+  const [pageTop, setPageTop] = useState<HTMLElement | null>(null);
   return (
     <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
       <header className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'>
         <Wordmark />
-        {!navInPage && <AppNav />}
+        <Held framed={useNavInPage()} slot={pageTop}>
+          <AppNav />
+        </Held>
         <div className='ml-auto flex items-center gap-mast-gap max-wide:hidden'>
           <OfflineStatus />
           <ProfileButton />
@@ -58,7 +60,7 @@ export function AppShell({children}: {children: ReactNode}) {
             },
           }}
         >
-          {navInPage && <AppNav />}
+          <div ref={setPageTop} className='contents' />
           {children}
         </ScrollArea>
       </main>

@@ -34,7 +34,7 @@ export function HomePage() {
   const now = useNow();
   const {bankConnections} = useGetAllBankConnections();
   return (
-    <PageFrame className='my-6 has-data-framed-title:mt-0'>
+    <PageFrame className='my-6 has-data-framed-title:mt-0 short:has-data-framed-title:mt-3.5'>
       <h1 className='sr-only'>Home</h1>
       <PageHeader wrap className='[--page-inset:var(--spacing-edge)] max-md:pt-0 wide:hidden'>
         <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />

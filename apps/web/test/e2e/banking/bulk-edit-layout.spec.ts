@@ -99,6 +99,11 @@ for (const {width, hasTouch} of [
         await bulk.start.click();
         for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
         await expect(bulk.count).toHaveText(`${ROWS} selected`);
+        await page.setViewportSize({width, height: 280});
+        const [low, list] = await Promise.all([boxOf(bulk.bar), boxOf(rows.first())]);
+        expect(low.x, 'in a low window the bar stays in the list').toBeGreaterThanOrEqual(list.x);
+        expect(low.x + low.width).toBeLessThanOrEqual(list.x + list.width);
+        await page.setViewportSize({width, height: 900});
         const bar = await expectBarFits(page, width);
         expect(bar.height).toBe(width < 1000 ? 107 : 60);
         expect(await smallTargets(bulk.bar)).toEqual([]);

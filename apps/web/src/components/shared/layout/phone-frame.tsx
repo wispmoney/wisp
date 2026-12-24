@@ -14,7 +14,7 @@ export function PhoneFrameProvider({children}: {children: ReactNode}) {
   );
 }
 
-function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
+export function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
   const place = useRef<HTMLDivElement>(null);
   const [host] = useState(() => {
     const element = document.createElement('div');
