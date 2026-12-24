@@ -19,9 +19,9 @@ import {cn} from '@/utils/cn';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
+import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
-import {KEEPS_SIDE, usePopupPlace} from './use-popup-side';
+import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
 type InSheet = {close: () => void};
@@ -58,7 +58,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
-  const {side, room} = usePopupPlace(open && wide, triggerNode, 'bottom');
+  const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
 
   if (!wide)
     return (
@@ -86,7 +86,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
           side={side}
           collisionAvoidance={KEEPS_SIDE}
           align='end'
-          sideOffset={POPUP_GAP}
+          sideOffset={gap}
           collisionPadding={SCREEN_EDGE_GAP}
           className='z-40'
         >
@@ -96,7 +96,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
             data-layer='menu'
             className={POPOVER_FRAME}
           >
-            <PopupContent room={room} className='whole:-mx-4.5 whole:px-4.5'>
+            <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
               <LayerHeader
                 presentation='popover'
                 title={title}

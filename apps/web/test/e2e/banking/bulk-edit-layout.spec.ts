@@ -184,3 +184,53 @@ for (const [name, at] of [
       expect(await outOfReach(controls)).toEqual([]);
     });
   });
+
+test('on a tablet, Category opened above the bar stands on the touch keyboard while it covers the bar, with the field and the first match in view, and returns to the bar after it', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await openWorstDays(page, bankData, 1180, 'light');
+  await page.setViewportSize({width: 1180, height: 760});
+  const bulk = bulkEditing(page);
+  await bulk.start.click();
+  await rowParts(transactionList(page).rows.first()).open.click();
+  await bulk.category.click();
+  await animationsSettled(bulk.sheet);
+  const bottomOf = async () => {
+    const {y, height} = await boxOf(bulk.sheet);
+    return Math.round(y + height);
+  };
+  const atBar = await bottomOf();
+  const field = bulk.sheet.getByRole('combobox');
+  await field.click();
+  const see = (offsetTop: number, height: number) =>
+    page.evaluate(
+      (view) => {
+        for (const [name, value] of Object.entries(view))
+          Object.defineProperty(VisualViewport.prototype, name, {
+            configurable: true,
+            get: () => value,
+          });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      },
+      {offsetTop, height},
+    );
+  await field.pressSequentially('Hous');
+  const match = bulk.option(HOUSING);
+  for (const top of [0, 130]) {
+    await see(top, 345);
+    await expect.poll(bottomOf, `with the view at ${top}`).toBe(top + 345 - 14);
+    for (const part of [field, match]) {
+      const {y, height} = await boxOf(part);
+      expect(y).toBeGreaterThanOrEqual(top);
+      expect(y + height).toBeLessThanOrEqual(top + 345);
+    }
+    expect(await outOfReach(match)).toEqual([]);
+    await field.focus();
+  }
+  await see(0, 760);
+  await expect.poll(bottomOf).toBe(atBar);
+  await match.click();
+  await expect(bulk.save).toBeVisible();
+});
