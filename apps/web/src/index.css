@@ -1968,8 +1968,8 @@
   ::-webkit-search-cancel-button {
     cursor: pointer;
   }
-  /* Chrome: a date field has the arrow of its own. */
-  input[type='date']:enabled,
+  /* Safari: a text field has no cursor of its own; in Chrome a date field has the arrow. */
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea):enabled,
   [data-field]:not(:has(:disabled)) {
     cursor: text;
   }
