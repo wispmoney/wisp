@@ -36,7 +36,9 @@ export function signedAmount(amount: number, currency: string) {
   return !zero && amount > 0 ? `+${text}` : text;
 }
 
-export type SecondAmount = {label: string; text: string};
+export type SecondAmount = {text: string; label: string} | {text: string; label?: undefined};
+export type MainCurrency =
+  'loading' | {currency: string | null; recalculating: boolean} | undefined;
 
 export function secondAmount(
   {
@@ -49,19 +51,29 @@ export function secondAmount(
     BankTransaction,
     'amount' | 'currency' | 'amountInBaseCurrency' | 'instructedAmount' | 'instructedCurrency'
   >,
-  mainCurrency: string | null,
+  main: MainCurrency,
 ): SecondAmount | undefined {
-  if (!mainCurrency) return undefined;
-  if (currency !== mainCurrency)
-    return amountInBaseCurrency === null
-      ? undefined
-      : {
-          label: 'In your main currency',
-          text: signedAmount(Number(amountInBaseCurrency), mainCurrency),
-        };
-  if (!instructedAmount || !instructedCurrency || instructedCurrency === currency) return undefined;
-  const original = Math.sign(Number(amount)) * Math.abs(Number(instructedAmount));
-  return {label: 'Original amount', text: signedAmount(original, instructedCurrency)};
+  const original =
+    instructedAmount && instructedCurrency && instructedCurrency !== currency
+      ? signedAmount(
+          Math.sign(Number(amount)) * Math.abs(Number(instructedAmount)),
+          instructedCurrency,
+        )
+      : null;
+  if (main === 'loading') {
+    if (amountInBaseCurrency === null) return undefined;
+    if (Number(amountInBaseCurrency) !== Number(amount))
+      return {text: signedAmount(Number(amountInBaseCurrency), currency)};
+    return original ? {text: original} : undefined;
+  }
+  if (!main?.currency) return undefined;
+  if (currency === main.currency)
+    return original ? {label: 'Original amount', text: original} : undefined;
+  if (main.recalculating || amountInBaseCurrency === null) return undefined;
+  return {
+    label: 'In your main currency',
+    text: signedAmount(Number(amountInBaseCurrency), main.currency),
+  };
 }
 
 export function categoryOf(transaction: BankTransaction) {

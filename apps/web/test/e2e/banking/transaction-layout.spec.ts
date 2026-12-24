@@ -148,6 +148,7 @@ const payment = (
 const ABROAD = 'Example Abroad Shop';
 const POUNDS = 'Example Pound Shop';
 const LARGE = 'Example Large Purchase';
+const YEAR_AGO = 'Example Year Ago Shop';
 const REFUND = 'Example Abroad Refund';
 const UNCONVERTED = 'Example Franc Shop';
 const PLAIN = 'Example Plain Shop';
@@ -155,6 +156,7 @@ const SECOND_AMOUNTS = {
   [ABROAD]: ['-€23.10', '-$25.00'],
   [POUNDS]: ['-£20.00', '-€23.40'],
   [LARGE]: ['-£1,234,567.89', '-€1,444,444.43'],
+  [YEAR_AGO]: ['-£1,234,567.89', '-€1,444,444.43'],
   [REFUND]: ['+€9.00', '+$10.00'],
   [UNCONVERTED]: ['-CHF 5.00'],
   [PLAIN]: ['-€10.00'],
@@ -190,6 +192,11 @@ test('a payment in another currency shows a second amount under its own, on a ro
         transactions: [
           payment(POUNDS, {amount: '-20.00', ...inEuros('23.40')}),
           payment(LARGE, {amount: '-1234567.89', ...inEuros('1444444.43')}),
+          payment(YEAR_AGO, {
+            amount: '-1234567.89',
+            bookingDate: '2025-06-18',
+            ...inEuros('1444444.43'),
+          }),
         ],
       },
       {
@@ -208,29 +215,35 @@ test('a payment in another currency shows a second amount under its own, on a ro
     [320, atUsualText, '/transactions'],
     [320, atUsualText, BY_AMOUNT],
     [320, atLargeText, '/transactions'],
+    [390, atLargeText, BY_AMOUNT],
+    [360, atLargeText, BY_AMOUNT],
     [320, atLargeText, BY_AMOUNT],
+    [250, atUsualText, BY_AMOUNT],
   ] as const) {
     await page.setViewportSize({width, height: 900});
     await page.goto(path);
-    await expect(transactionList(page).rows).toHaveCount(6);
+    await expect(transactionList(page).rows).toHaveCount(7);
     for (const [name, amounts] of Object.entries(SECOND_AMOUNTS))
       await expect(transactionRow(page, name).amounts).toHaveText(amounts);
     await at(page, async () => {
       const heights = await Promise.all(
-        [ABROAD, POUNDS, REFUND, UNCONVERTED, PLAIN].map(
-          async (name) => (await boxOf(transactionRow(page, name).open)).height,
-        ),
+        (path === BY_AMOUNT
+          ? Object.keys(SECOND_AMOUNTS)
+          : [ABROAD, POUNDS, REFUND, UNCONVERTED, PLAIN]
+        ).map(async (name) => (await boxOf(transactionRow(page, name).open)).height),
       );
       const where = `${path} at ${width}px${at === atLargeText ? ', 150% text' : ''}`;
       expect(new Set(heights).size, `${where}: ${heights.join(', ')}`).toBe(1);
       expect(await brokenAmounts(page.getByRole('main')), where).toEqual([]);
-      const {open, line, amounts} = transactionRow(page, LARGE);
+      const {open, line, amounts} = transactionRow(page, YEAR_AGO);
       const [row, detail, ...figures] = await Promise.all([
         boxOf(open),
         boxOf(line),
         ...(await amounts.all()).map(boxOf),
       ]);
-      expect(detail.width, `${where}: the category stays readable`).toBeGreaterThanOrEqual(30);
+      expect(detail.width, `${where}: the category stays readable`).toBeGreaterThanOrEqual(
+        at === atLargeText && path === BY_AMOUNT ? 80 : 30,
+      );
       for (const figure of figures) {
         expect(figure.x, where).toBeGreaterThanOrEqual(row.x);
         expect(figure.y + figure.height, where).toBeLessThanOrEqual(row.y + row.height);

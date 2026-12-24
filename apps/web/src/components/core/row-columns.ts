@@ -3,6 +3,8 @@ import {cn} from '@/utils/cn';
 const PLAIN = 'grid-cols-[minmax(0,1fr)_max-content]';
 const LEAD_PLAIN = 'grid-cols-[max-content_minmax(0,1fr)_max-content]';
 
+export const NARROW_ROWS_WITH_SECOND_VALUES = '[--dated-row:var(--spacing-tall-row)]';
+
 export const COLUMNS = {
   plain: PLAIN,
   cells: cn(

@@ -196,11 +196,11 @@ export function TransactionRow({
         secondValue={
           second && (
             <>
-              <span className='sr-only'>{second.label} </span>
+              {second.label && <span className='sr-only'>{second.label} </span>}
               <Figure
                 size='detail'
                 longest={{text: second.text}}
-                className={cn(leftOut && 'line-through')}
+                className={cn(leftOut && 'line-through', !second.label && 'invisible')}
               >
                 {second.text}
               </Figure>

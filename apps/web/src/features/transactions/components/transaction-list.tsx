@@ -3,12 +3,16 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
+import {NARROW_ROWS_WITH_SECOND_VALUES} from '@/components/core/row-columns';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {
+  reportingCurrencyKnown,
+  useReportingCurrency,
+} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
-import {dayName, dayTitle, secondAmount, signedAmount} from '../utils/lines';
+import {type SecondAmount, dayName, dayTitle, secondAmount, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type TransactionListProps = {
@@ -20,6 +24,8 @@ type TransactionListProps = {
   picking?: RowPicking;
   onOpen: (id: string, trigger: HTMLButtonElement) => void;
 };
+
+type Item = {transaction: BankTransaction; second?: SecondAmount};
 
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
 
@@ -33,8 +39,12 @@ export function TransactionList({
   onOpen,
 }: TransactionListProps) {
   const {rowAccount} = useActiveBankAccounts();
-  const {data: settings} = useReportingCurrency();
-  const mainCurrency = settings && !settings.recalculating ? settings.currency : null;
+  const settings = useReportingCurrency();
+  const main = reportingCurrencyKnown(settings) ? settings.data : 'loading';
+  const items = transactions.map((transaction) => ({
+    transaction,
+    second: secondAmount(transaction, main),
+  }));
   const now = parseISO(today);
   const clearOfBar = cn(
     'bar-room',
@@ -44,17 +54,17 @@ export function TransactionList({
     ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
   );
   const longest = longestOf(
-    transactions.flatMap((transaction) => [
+    items.flatMap(({transaction, second}) => [
       {text: signedAmount(Number(transaction.amount), transaction.currency)},
-      {text: secondAmount(transaction, mainCurrency)?.text ?? ''},
+      {text: second?.text ?? ''},
     ]),
   );
-  const row = (transaction: BankTransaction) => (
+  const row = ({transaction, second}: Item) => (
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
       account={rowAccount(transaction)}
-      second={secondAmount(transaction, mainCurrency)}
+      second={second}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
       picking={picking}
@@ -72,19 +82,20 @@ export function TransactionList({
           withYear
             ? '[--lead-width:var(--spacing-date-year)]'
             : '[--lead-width:var(--spacing-date)]',
+          items.some(({second}) => second) && NARROW_ROWS_WITH_SECOND_VALUES,
           clearOfBar,
         )}
       >
         <ul aria-label='Transactions' className={LIST}>
-          {transactions.map(row)}
+          {items.map(row)}
         </ul>
       </FigureRoom>
     );
 
-  const days = new Map<string, BankTransaction[]>();
-  for (const transaction of transactions) {
-    const day = transaction.date ?? '';
-    days.set(day, [...(days.get(day) ?? []), transaction]);
+  const days = new Map<string, Item[]>();
+  for (const item of items) {
+    const day = item.transaction.date ?? '';
+    days.set(day, [...(days.get(day) ?? []), item]);
   }
 
   return (
