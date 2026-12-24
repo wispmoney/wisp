@@ -3,7 +3,7 @@ import {useId, useRef} from 'react';
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
 
-import {dateShift} from './chart-dates';
+import {dateShift, datesToTry} from './chart-dates';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {useChartDates} from './use-chart-dates';
@@ -202,8 +202,10 @@ export function LineChart({
 function PointLabels({points}: {points: LinePoint[]}) {
   const wide = useWide();
   const row = useRef<HTMLDivElement>(null);
-  const shown = useChartDates(row, points.map(({label}) => label).join(), wide ? 5 : 3);
-  const x = indexScale(points.length);
+  const count = points.length;
+  const most = wide ? 5 : 3;
+  const shown = useChartDates(row, points.map(({label}) => label).join(), count, most);
+  const x = indexScale(count);
   return (
     <div
       ref={row}
@@ -211,16 +213,16 @@ function PointLabels({points}: {points: LinePoint[]}) {
       data-chart-labels=''
       className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
     >
-      {points.map(({key, label}, index) => (
+      {datesToTry(count, most).map((index) => (
         <span
-          key={key}
+          key={points[index].key}
           className={cn('absolute whitespace-nowrap', !shown.includes(index) && 'invisible')}
           style={{
             left: shareFromLeft(x(index)),
-            translate: `${-100 * dateShift(index, points.length)}%`,
+            translate: `${-100 * dateShift(index, count)}%`,
           }}
         >
-          {label}
+          {points[index].label}
         </span>
       ))}
     </div>

@@ -221,13 +221,25 @@ const ACCOUNTS: ReportAccount[] = [
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
 const nothing = () => undefined;
 const TODAY = '2026-10-12';
-const NOTES: ScopeNotes = {
-  chosen: ['daily', 'savings'],
+const NO_NOTES: ScopeNotes = {
+  chosen: undefined,
   through: '2026-10-02',
-  behind: ['savings'],
-  others: ['daily'],
-  outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
+  behind: [],
+  others: [],
+  outOfDate: [],
 };
+const NOTES: {state: string; notes: ScopeNotes}[] = [
+  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings']}},
+  {
+    state: 'One account behind, one out of date',
+    notes: {
+      ...NO_NOTES,
+      behind: ['savings'],
+      others: ['daily'],
+      outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
+    },
+  },
+];
 
 function PeriodSpecimen() {
   const [value, setValue] = useState<ReportPeriodQuery>({interval: 'month', period: '2026-10-01'});
@@ -341,16 +353,18 @@ export function ReportParts() {
               failure={{error: new HttpError(500, 'Internal Server Error'), retry: nothing}}
             />
           </Specimen>
-          <Specimen state='Accounts chosen, one behind and one out of date'>
-            <ReportNotes
-              names={nameOf}
-              shown={NOTES}
-              reachable={[]}
-              showAll={link}
-              onShowAll={nothing}
-              onLeaveOut={nothing}
-            />
-          </Specimen>
+          {NOTES.map(({state, notes}) => (
+            <Specimen key={state} state={state}>
+              <ReportNotes
+                names={nameOf}
+                shown={notes}
+                reachable={[]}
+                showAll={link}
+                onShowAll={nothing}
+                onLeaveOut={nothing}
+              />
+            </Specimen>
+          ))}
           <Specimen state='Days without data, and a new account'>
             <CoverageNotes
               names={nameOf}

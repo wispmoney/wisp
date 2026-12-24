@@ -85,7 +85,9 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A solid line is what happened, a dashed line is usual, hatching is missing data. These never swap meaning.
 - Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger, except on a ring: a finger held on it reads all the way round while the page stays still. Arrow keys, Home and End read it too.
 - Every chart has a table with the same figures and links.
-- Bars start at zero. Lines and round markers keep their thickness and shape at any size.
+- Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
+- A balance's axis holds zero only when the balance comes near it.
+- Lines and round markers keep their thickness and shape at any size.
 - If a chart needs a sentence to explain it, the chart is wrong.
 
 ## States

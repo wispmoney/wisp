@@ -177,7 +177,7 @@ function BarReading({
 }) {
   const known = bar && isKnown(bar) ? bar : undefined;
   return (
-    <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 text-control'>
+    <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
         {bar && <span>{nameOf(bar)}</span>}{' '}
         {known ? (

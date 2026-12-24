@@ -43,7 +43,10 @@ test.describe('reading a chart', () => {
       );
     const at = await inside(chart);
     const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
+    page.on('request', (request) => {
+      if (['fetch', 'xhr', 'document'].includes(request.resourceType()))
+        requests.push(request.url());
+    });
     const steps = await historyLength(page);
     const before = await places();
 

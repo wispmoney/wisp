@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {chartDates, dateShift} from '../../src/components/charts/chart-dates';
+import {chartDates, dateShift, datesToTry} from '../../src/components/charts/chart-dates';
 
 const GAP = 8;
 
@@ -20,6 +20,7 @@ test('a month of any length shows the first and last day and as many between as 
         const where = `${days} days, ${plot}px, ${width}px labels`;
         expect(shown[shown.length - 1], where).toBe(days - 1);
         expect(shown.length, where).toBeLessThanOrEqual(6);
+        expect(datesToTry(days, 5), where).toEqual(expect.arrayContaining(shown));
         const dates = drawn(plot, labels, shown);
         dates.slice(1).forEach(({left}, index) => {
           expect(left - dates[index].right, where).toBeGreaterThanOrEqual(GAP);
