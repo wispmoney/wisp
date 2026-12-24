@@ -1,7 +1,7 @@
 import {BANK_LIST, type Bank} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {catalogMatch} from '../../src/features/file-import/utils/picked-bank';
+import {catalogMatch} from '../../src/features/banking/utils/listed-banks';
 
 const bank = (fields: Pick<Bank, 'name' | 'country'> & Partial<Pick<Bank, 'logoCountry'>>) =>
   fields;

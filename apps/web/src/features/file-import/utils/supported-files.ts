@@ -1,6 +1,6 @@
 import {BANK_LIST} from '@wisp/contracts';
 
-import {bankShortName} from './picked-bank';
+import {bankShortName} from '@/features/banking/utils/listed-banks';
 
 export const STANDARD_FORMATS = ['CAMT.053', 'MT940', 'OFX and QFX'] as const;
 

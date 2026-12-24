@@ -1,8 +1,9 @@
 import {Landmark} from 'lucide-react';
 
-import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
-import {type BankArtwork, BankLogo} from '@/features/banking/components/bank-logo';
 import {cn} from '@/utils/cn';
+
+import {ACCOUNT_TILE} from './account-tiles';
+import {type BankArtwork, BankLogo} from './bank-logo';
 
 export function BankMark({
   name,

@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 import type {
   BankConnectionAuthorizationResponse,
+  BankLogo,
   BankTransactionCategory,
   TestBankDataRequest,
   TestBankTransactionInput,
@@ -13,10 +14,10 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {bankProvider, fulfillJson} from '../../utils/api-mocks';
-import {expectLoaded} from '../../utils/layout';
+import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 
 const sectionNames = (page: Page) =>
   page
@@ -103,6 +104,53 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     [latest.getByRole('link', {name: 'All', exact: true}), '/transactions'],
   ] as const)
     await expect(link).toHaveAttribute('href', href);
+});
+
+test.describe('with the bank logos mocked', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
+
+  test('Total balance shows each account with its bank’s logo, or its initials without one, and a logo that arrives moves nothing', async ({
+    page,
+    bankData,
+  }) => {
+    const logo = 'https://enablebanking.com/brands/NL/Example-Bank/';
+    await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: logo});
+    const release = await holdRequests(page, logo, {
+      then: (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>',
+        }),
+    });
+    await bankData(homeBankData());
+    await bankData({
+      statementFiles: true,
+      accounts: [{name: 'Example Card', bankName: 'Sample Savings', balance: '10.00'}],
+    });
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+
+    const rows = home(page).balance.getByRole('listitem');
+    const [synced, imported] = [0, 1].map((index) => rows.nth(index));
+    const mark = synced.getByTestId('account-bank-logo');
+    const image = mark.locator('img');
+    const places = () => Promise.all([synced, imported, mark, synced.getByRole('link')].map(boxOf));
+    let before;
+    try {
+      await expect(rows).toHaveCount(2);
+      await expect(imported.getByTestId('account-bank-logo')).toHaveText('SS');
+      await expect.poll(() => release.held.length).toBe(1);
+      before = await places();
+    } finally {
+      release();
+    }
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(image).toHaveAttribute('src', logo);
+    expect(layoutShifts(before, await places())).toEqual([]);
+  });
 });
 
 test('a line about a recurring payment opens it, and hiding the payment there takes the line off Home', async ({

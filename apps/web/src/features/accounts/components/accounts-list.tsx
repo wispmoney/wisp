@@ -10,7 +10,9 @@ import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {useAccountName} from '@/features/banking/api/use-account-names';
+import {type BankArtworkLookup, useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
+import {BankMark} from '@/features/banking/components/bank-mark';
 import {
   isConnectedBank,
   isFileConnection,
@@ -20,7 +22,6 @@ import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
-import {type BankArtworkLookup, useBankArtwork} from '../api/use-bank-artwork';
 import {useConnectBank} from '../api/use-connect-bank';
 import {
   type AccountFreshness,
@@ -39,7 +40,6 @@ import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
-import {BankMark} from './bank-mark';
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';

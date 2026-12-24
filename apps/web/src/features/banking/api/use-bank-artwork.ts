@@ -1,11 +1,11 @@
 import {useQuery} from '@tanstack/react-query';
 import {type BankConnection, type BankConnectionAspsp, bankNameKey} from '@wisp/contracts';
 
-import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
-import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
-import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {catalogMatch, listedBankNamed} from '@/features/file-import/utils/picked-bank';
+import {isFileConnection} from '../utils/bank-sync-status';
+import {catalogMatch, listedBankNamed} from '../utils/listed-banks';
+import {type BankLogos, bankLogoKey, useBankLogos} from './use-bank-logos';
+import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
+import {useGetSupportedBanks} from './use-get-supported-banks';
 
 export type BankArtworkLookup = (
   name: string | null,

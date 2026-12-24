@@ -6,15 +6,10 @@ import {TextAction} from '@/components/shared/text-action';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
 import {BankWordmark} from '@/features/banking/components/bank-wordmark';
 import {CountryButton, List, ROW, SearchField} from '@/features/banking/components/picker-parts';
+import {catalogMatch} from '@/features/banking/utils/listed-banks';
 import {countryName} from '@/utils/countries';
 
-import {
-  UNTESTED_NOTE,
-  bankWhere,
-  catalogMatch,
-  pickedBank,
-  pickerBanks,
-} from '../utils/picked-bank';
+import {UNTESTED_NOTE, bankWhere, pickedBank, pickerBanks} from '../utils/picked-bank';
 
 function PickerLogo({bank}: {bank: Bank | null}) {
   const {supportedBanks} = useGetSupportedBanks(true);
