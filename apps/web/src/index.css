@@ -6,6 +6,13 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant short (@media (height < 300px));
+@custom-variant typing {
+  @media (pointer: coarse) {
+    [data-typing] & {
+      @slot;
+    }
+  }
+}
 @custom-variant dock-small {
   @media (width < 1000px) and (height >= 300px) and (prefers-reduced-motion: no-preference) {
     [data-small]:not(:has(:focus-visible)) & {
@@ -646,12 +653,10 @@
   --spacing-dock-band: calc(
     2 * var(--spacing-dock-gap) + var(--spacing-dock-height) + env(safe-area-inset-bottom)
   );
+  --spacing-dock-drop: calc(var(--spacing-dock-height) * (1 - var(--dock-small)) / 2);
   --spacing-dock-icon-drop: calc(
-    (
-        --spacing(0.5) + var(--text-tab-fit) * var(--text-tab--line-height) +
-          var(--spacing-dock-height) * (1 - var(--dock-small))
-      ) /
-      2
+    var(--spacing-dock-drop) +
+      (--spacing(0.5) + var(--text-tab-fit) * var(--text-tab--line-height)) / 2
   );
   --spacing-bar-max: 448px;
   --spacing-bar-glyph: 19px;
@@ -921,10 +926,8 @@
     border-radius: var(--radius-dock);
     isolation: isolate;
     @variant not-short {
-      @media (pointer: coarse) {
-        [data-typing] & {
-          visibility: hidden;
-        }
+      @variant typing {
+        visibility: hidden;
       }
       [data-selecting] & {
         visibility: hidden;
@@ -980,10 +983,8 @@
   @variant short {
     display: none;
   }
-  @media (pointer: coarse) {
-    [data-typing] & {
-      visibility: hidden;
-    }
+  @variant typing {
+    visibility: hidden;
   }
 }
 

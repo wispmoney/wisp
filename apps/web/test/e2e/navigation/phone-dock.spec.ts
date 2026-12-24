@@ -1,6 +1,9 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
+import type {OperatorStats} from '@wisp/contracts';
 
+import {createOperatorStats} from '../../data/operator.data';
 import {expect, home, rowParts, sidebar, test, transactionList} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {tabTo} from '../../utils/keyboard';
 import {
@@ -10,6 +13,7 @@ import {
   layoutShifts,
   pageScroller,
 } from '../../utils/layout';
+import {signInAsOperator} from '../../utils/operator';
 
 const FULL = 58;
 const SMALL = 52.2;
@@ -62,6 +66,28 @@ async function expectHighlightBehind(page: Page, name: string) {
     .poll(async () => layoutShifts(await boxOf(sidebar(page).item(name)), await highlightBox(page)))
     .toEqual([]);
 }
+
+const scrollTop = (page: Page) => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+
+async function focusAt(page: Page, control: Locator, edge: 'top' | 'bottom', distance: number) {
+  const box = await boxOf(control);
+  const view = await boxOf(pageScroller(page));
+  const wanted = edge === 'top' ? view.y + distance : view.y + view.height - distance;
+  await scrollInSteps(page, [Math.round(box.y + box.height - wanted)]);
+  await control.evaluate((element) => element.focus({preventScroll: true}));
+  return scrollTop(page);
+}
+
+const ringBox = (link: Locator) =>
+  link.evaluate((element) => {
+    const {top, height} = element.getBoundingClientRect();
+    const {translate, scale} = getComputedStyle(element, '::before');
+    const numbers = (value: string) => value.split(' ').map(parseFloat);
+    const [, drop = 0] = numbers(translate);
+    const [, shrunk = 1] = numbers(scale);
+    const middle = top + height / 2 + drop;
+    return {top: middle - (height * shrunk) / 2, bottom: middle + (height * shrunk) / 2};
+  });
 
 test.use({
   timezoneId: 'Europe/Amsterdam',
@@ -179,6 +205,65 @@ test.describe('over a list', () => {
     expect(overDock.filter((room) => room < 0)).toEqual([]);
   });
 
+  test('Tab scrolls the page only for a control that a dock over the page would cover', async ({
+    page,
+  }) => {
+    const {navigation} = dockParts(page);
+    const control = rowParts(transactionList(page).rows.nth(12)).open;
+    await page.evaluate(() =>
+      document.addEventListener('keydown', (event) => event.preventDefault()),
+    );
+    const tabWithBottomAt = async (edge: 'top' | 'bottom', distance: number) => {
+      const top = await focusAt(page, control, edge, distance);
+      await page.keyboard.press('Tab');
+      await scrollInSteps(page, [0]);
+      return (await scrollTop(page)) - top;
+    };
+    const expectDockToMatter = async () => {
+      expect(await tabWithBottomAt('top', 20)).toBe(0);
+      expect(await tabWithBottomAt('bottom', 20)).toBeGreaterThan(0);
+      const [dock, clear] = [await boxOf(navigation), await boxOf(control)];
+      expect(clear.y + clear.height).toBeLessThan(dock.y);
+    };
+    const expectNoScroll = async () => {
+      expect(await tabWithBottomAt('top', 20)).toBe(0);
+      expect(await tabWithBottomAt('bottom', -20)).toBe(0);
+    };
+
+    await expectDockToMatter();
+    await page.setViewportSize({width: 999, height: 844});
+    await expectDockToMatter();
+    await page.setViewportSize({width: 1000, height: 844});
+    await expectNoScroll();
+    await page.setViewportSize({width: 390, height: 280});
+    await expectNoScroll();
+    await page.setViewportSize({width: 390, height: 844});
+    await expectDockToMatter();
+  });
+
+  test('in forced colours the ring around the open page keeps equal room in both sizes of the dock', async ({
+    page,
+  }) => {
+    const {navigation, surface} = dockParts(page);
+    await page.emulateMedia({forcedColors: 'active'});
+    const rooms = async () => {
+      const bar = await boxOf(surface);
+      const ring = await ringBox(sidebar(page).item('Transactions'));
+      return {above: ring.top - bar.y, below: bar.y + bar.height - ring.bottom};
+    };
+    for (const {distance, size, room} of [
+      {distance: 0, size: FULL, room: 5},
+      {distance: 300, size: SMALL, room: 4.5},
+    ]) {
+      await scrollInSteps(page, steps(distance));
+      await expectSize(page, size);
+      await animationsSettled(navigation);
+      const {above, below} = await rooms();
+      expect(above).toBeCloseTo(room, 1);
+      expect(below).toBeCloseTo(room, 1);
+    }
+  });
+
   test('keyboard focus in the dock brings its names back', async ({page}) => {
     await scrollInSteps(page, steps(300));
     await expectSize(page, SMALL);
@@ -213,18 +298,32 @@ for (const {width, height} of [
     page,
     bankData,
   }) => {
-    test.setTimeout(30_000);
+    test.setTimeout(45_000);
     await page.setViewportSize({width, height});
     await addHistory(page, bankData);
-    for (const path of ['/', '/transactions', '/trends', '/upcoming', '/accounts', '/help']) {
+    await signInAsOperator(page);
+    await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+    const title = page.getByRole('heading', {level: 1});
+    for (const {path, ready} of [
+      {path: '/', ready: title},
+      {path: '/transactions', ready: title},
+      {path: '/trends', ready: title},
+      {path: '/trends/categories/GROCERIES', ready: title},
+      {path: '/upcoming', ready: title},
+      {path: '/accounts', ready: title},
+      {path: '/stats', ready: page.getByRole('table', {name: 'Counts by source'})},
+      {path: '/help', ready: title},
+      {path: '/privacy', ready: title},
+      {path: '/terms', ready: title},
+    ]) {
       await page.goto(path);
-      await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+      await expect(ready).toBeVisible();
       await expectLoaded(page);
       await expect(async () => {
         const overDock = await pageScroller(page).evaluate((scroller) => {
           scroller.scrollTo(0, scroller.scrollHeight);
           const dock = document.querySelector('nav[aria-label="Primary"]')!;
-          const ends = [...scroller.querySelectorAll('a, button, p, h2, li')]
+          const ends = [...scroller.querySelectorAll('a, button, p, h2, li, td')]
             .filter((element) => element.checkVisibility())
             .map((element) => element.getBoundingClientRect().bottom);
           const isAtEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
