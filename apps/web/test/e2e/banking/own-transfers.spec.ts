@@ -17,10 +17,12 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts, watchPlaces} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
+const OTHER_SIDE_MARKED =
+  "The other side is still an own transfer. If it isn't one, change it there too.";
 const HOLDER = 'Jane Example';
 const TRAVEL_IBAN = 'GB82WEST12345698765432';
 
@@ -207,9 +209,7 @@ test.describe('own transfers', () => {
     const {details} = await openTransfer(page, ids.ibanPairOutgoing);
     await setInTotals(page, 'Spending');
     await expect(details.category).toBeVisible();
-    await expect(details.message).toHaveText(
-      'The other side is still an own transfer. Unmark it too if neither is.',
-    );
+    await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairIncoming}`);
     await expect(details.field('Other side')).toContainText('Account not connected');
@@ -262,10 +262,13 @@ test.describe('own transfers', () => {
     await setInTotals(page, 'Left out');
     await expect(coincidenceRow).toContainText('Left out');
     await setInTotals(page, 'Own transfer');
+    await expect(details.category).toHaveCount(0);
+    await expect(details.inTotals).toBeFocused();
     await expect(coincidenceRow).toHaveText('Own transfer');
     await setInTotals(page, 'Left out');
     await setInTotals(page, 'Spending');
     await expect(details.category).toBeVisible();
+    await expect(details.inTotals).toBeFocused();
     expect(saves).toEqual([
       'left-out-of-totals {"leftOutOfTotals":true}',
       'own-transfer {"override":"MARKED"}',
@@ -276,35 +279,44 @@ test.describe('own transfers', () => {
     ]);
   });
 
-  test('when only the second of two saves is refused, the list ticks what is stored, and Try again saves the rest', async ({
-    page,
-  }) => {
-    const {details} = await openTransfer(page, ids.ibanPairOutgoing);
-    await setInTotals(page, 'Left out');
-    await errorReply(page, '**/left-out-of-totals', {
-      body: {statusCode: 500, message: 'Internal server error'},
-      times: 1,
-    });
-    await details.inTotals.click();
-    await expect(details.totalsChoice('Own transfer')).toContainText('Matched by IBAN');
-    await animationsSettled(details.root);
-    const places = () =>
-      Promise.all(['Spending', 'Own transfer', 'Left out'].map(details.totalsChoice).map(boxOf));
-    const before = await places();
-    await details.totalsChoice('Spending').click();
-    await expect(details.totalsChoice('Spending')).toContainText("Couldn't save · Try again");
-    await expect(details.totalsChoice('Left out')).toHaveAttribute('aria-pressed', 'true');
-    await expect(details.totalsChoice('Own transfer')).not.toContainText('Matched by IBAN');
-    expect(layoutShifts(before[0], (await places())[0])).toEqual([]);
+  for (const width of [390, 1440])
+    test(`at ${width}px, when only the second of two saves is refused, the list ticks what is stored with nothing moving, and choosing again saves the rest`, async ({
+      page,
+    }) => {
+      const {details} = await openTransfer(page, ids.ibanPairOutgoing);
+      await page.setViewportSize({width, height: 900});
+      await setInTotals(page, 'Left out');
+      await errorReply(page, '**/left-out-of-totals', {
+        body: {statusCode: 500, message: 'Internal server error'},
+        times: 1,
+      });
+      const second = await holdRequests(page, '**/left-out-of-totals', {times: 1});
+      await details.inTotals.click();
+      const transfer = details.totalsChoice('Own transfer');
+      const spending = details.totalsChoice('Spending');
+      await expect(transfer).toContainText('Matched by IBAN');
+      await animationsSettled(details.root);
+      const places = await watchPlaces(details.root, details.totalsChoices);
+      try {
+        await spending.click();
+        await expect.poll(() => second.held.length).toBe(1);
+        await expect(spending).toContainText('Saving…');
+        await expect(transfer).toContainText('Matched by IBAN');
+        await expect(details.totalsChoice('Left out')).toHaveAttribute('aria-pressed', 'true');
+      } finally {
+        second();
+      }
+      await expect(spending).toContainText("Couldn't save · Try again");
+      await expect(details.totalsChoice('Left out')).toHaveAttribute('aria-pressed', 'true');
+      expect(await places()).toHaveLength(1);
 
-    await details.totalsChoice('Spending').click();
-    await expect(details.step).toHaveText('Transaction');
-    await expect(details.inTotals).toContainText('Spending');
-    await expect(details.category).toBeVisible();
-    await expect(details.message).toHaveText(
-      'The other side is still an own transfer. Unmark it too if neither is.',
-    );
-  });
+      await details.back.click();
+      await expect(details.inTotals).toContainText('Left out');
+      await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
+      await setInTotals(page, 'Spending');
+      await expect(details.category).toBeVisible();
+      await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
+    });
 
   test('money that came in counts as income, or as a refund when that is its category', async ({
     page,

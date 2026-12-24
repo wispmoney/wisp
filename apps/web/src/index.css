@@ -258,6 +258,7 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
+  --color-logo-plate: #ffffff;
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
@@ -578,6 +579,9 @@
     var(--spacing-choice),
     1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
   );
+  --spacing-title-room: 5rem;
+  --spacing-title-room-pending: 8rem;
+  --spacing-pending-name: 3.5rem;
   --spacing-choice-mark: 32px;
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
@@ -600,6 +604,7 @@
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
   --spacing-dated-mark: 32px;
+  --spacing-bank-mark: 31px;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
   --spacing-columns: clamp(24px, 3vw, 54px);

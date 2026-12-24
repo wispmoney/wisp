@@ -119,7 +119,7 @@ function DetailsSession({
   };
   const goTo = (next: Step) => {
     if (next === 'details') setDraft(onlySent);
-    else setHint(null);
+    else if (next !== 'totals') setHint(null);
     setVisit((current) => current + 1);
     setStep(next);
   };

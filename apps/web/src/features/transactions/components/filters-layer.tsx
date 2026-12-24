@@ -107,7 +107,7 @@ export function FiltersLayer({
     return (
       <ChoiceStep
         key={id}
-        data-facet={id}
+        data-opens={id}
         onClick={() => setFacet(id)}
         icon={<Icon aria-hidden />}
         label={FACETS[id].title}

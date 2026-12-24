@@ -56,6 +56,7 @@ function Field({
   oneLine = false,
   onClick,
   busy = false,
+  opens,
   testId,
 }: {
   label: string;
@@ -64,6 +65,7 @@ function Field({
   oneLine?: boolean;
   onClick?: () => void;
   busy?: boolean;
+  opens?: Step;
   testId?: string;
 }) {
   const content = (
@@ -83,6 +85,7 @@ function Field({
     <button
       type='button'
       data-testid={testId}
+      data-opens={opens}
       aria-disabled={busy || undefined}
       className={cn(FIELD, busy && 'cursor-default')}
       onClick={busy ? undefined : onClick}
@@ -228,6 +231,7 @@ export function DetailsStep({
             <Field
               label={flash ?? 'Category'}
               testId='transaction-category'
+              opens='category'
               mark={<CategoryMark transaction={transaction} size='cell' />}
               value={categoryValue(transaction)}
               busy={correction.undo.kind === 'undoing'}
@@ -237,12 +241,14 @@ export function DetailsStep({
           <Field
             label='Tags'
             testId='transaction-tags'
+            opens='tags'
             value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
             onClick={() => onStep('tags')}
           />
           <Field
             label='Note'
             testId='transaction-note'
+            opens='note'
             value={transaction.note || 'Add note'}
             oneLine
             onClick={() => onStep('note')}
@@ -250,6 +256,7 @@ export function DetailsStep({
           <Field
             label='In totals'
             testId='transaction-in-totals'
+            opens='totals'
             value={inTotalsLabel(transaction)}
             onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
           />
@@ -353,7 +360,7 @@ function MerchantHistoryRow({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   return (
-    <button type='button' onClick={onOpen} className={NAV_ROW}>
+    <button type='button' data-opens='history' onClick={onOpen} className={NAV_ROW}>
       <span className='min-w-0 flex-1'>
         <span className='block text-nav-title text-ink'>Merchant history</span>
         <span className='mt-0.5 block text-detail text-ink-quiet'>

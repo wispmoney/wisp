@@ -11,16 +11,21 @@ export const useUpdateLeftOutOfTotals = () => {
   const {mutateAsync, isPending, variables} = useMutation<
     BankTransaction,
     HttpError,
-    BankTransactionLeftOutOfTotalsUpdate & {id: BankTransaction['id']}
+    BankTransactionLeftOutOfTotalsUpdate & {
+      id: BankTransaction['id'];
+      quietIfUnanswered?: boolean;
+    }
   >({
-    mutationFn: ({id, leftOutOfTotals}) =>
+    mutationFn: ({id, leftOutOfTotals, quietIfUnanswered}) =>
       writeTransactions(queryClient, {
         kind: 'totals',
         ids: [id],
         send: () =>
-          api.patch<BankTransaction>(`/bank-transactions/${id}/left-out-of-totals`, {
-            leftOutOfTotals,
-          } satisfies BankTransactionLeftOutOfTotalsUpdate),
+          api.patch<BankTransaction>(
+            `/bank-transactions/${id}/left-out-of-totals`,
+            {leftOutOfTotals} satisfies BankTransactionLeftOutOfTotalsUpdate,
+            {quietIfUnanswered},
+          ),
         stored: (updated) => updated,
         refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
       }),

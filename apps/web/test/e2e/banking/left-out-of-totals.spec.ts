@@ -2,7 +2,7 @@ import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test, transactionDetails, transactionList, transactionRow} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, visibleText} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts, visibleText, watchPlaces} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
@@ -84,6 +84,7 @@ test('a refused In totals change says so once on its choice, which stays in plac
   await details.inTotals.click();
   await animationsSettled(details.root);
   const place = await boxOf(details.totalsChoice('Left out'));
+  const places = await watchPlaces(details.root, details.totalsChoices);
   await details.totalsChoice('Left out').click();
   await expect(details.root.getByRole('alert')).toHaveText(
     "Couldn't save how this transaction counts.",
@@ -93,6 +94,7 @@ test('a refused In totals change says so once on its choice, which stays in plac
 
   const retry = details.button(/^Left out.*Couldn't save · Try again$/);
   expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
+  expect(await places()).toHaveLength(1);
 
   const release = await holdRequests(page, /\/bank-transactions\?/);
   try {
@@ -105,4 +107,57 @@ test('a refused In totals change says so once on its choice, which stays in plac
   } finally {
     release();
   }
+});
+
+test('a change in In totals whose reply was lost shows as stored once Wisp has read the transaction again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(fourPayments());
+  await page.goto('/transactions');
+  await transactionRow(page, 'Example Cafe').open.click();
+  const details = transactionDetails(page);
+  await expect(details.inTotals).toContainText('Spending');
+  const lost = await holdRequests(page, '**/left-out-of-totals', {
+    serverFirst: true,
+    then: (route) => route.abort(),
+  });
+  lost();
+  await details.inTotals.click();
+  await details.totalsChoice('Left out').click();
+  await expect(details.step).toHaveText('Transaction');
+  await expect(details.inTotals).toContainText('Left out');
+  await expect(transactionRow(page, 'Example Cafe').leftOut).toHaveText('Left out');
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+});
+
+test('while offline, In totals says a connection is needed to save, and pressing a choice sends nothing', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  await bankData(fourPayments());
+  await page.goto('/transactions');
+  await transactionRow(page, 'Example Cafe').open.click();
+  const details = transactionDetails(page);
+  await expect(details.inTotals).toContainText('Spending');
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') writes.push(request.url());
+  });
+  await details.inTotals.click();
+  await context.setOffline(true);
+  await expect(details.root.getByRole('status')).toHaveText('Offline · Connect to save');
+  const leftOut = details.totalsChoice('Left out');
+  await expect(leftOut).toHaveAttribute('aria-disabled', 'true');
+  await leftOut.dispatchEvent('click');
+  await expect(details.step).toHaveText('In totals');
+  await expect(details.totalsChoice('Spending')).toHaveAttribute('aria-pressed', 'true');
+  expect(writes).toEqual([]);
+
+  await context.setOffline(false);
+  await expect(leftOut).not.toHaveAttribute('aria-disabled');
+  await leftOut.click();
+  await expect(details.inTotals).toContainText('Left out');
+  expect(writes).toHaveLength(1);
 });

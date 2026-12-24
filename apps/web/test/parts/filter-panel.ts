@@ -11,7 +11,7 @@ export function filterPanel(page: Page) {
   const more = root.getByRole('button', {name: 'More filters and sorting'});
   const heading = (title: string) =>
     root.getByRole('heading', {name: title, exact: true, level: 2});
-  const facets = root.locator('[data-facet]');
+  const facets = root.locator('[data-opens]');
   const facet = (title: string) => facets.filter({has: page.getByText(title, {exact: true})});
   return {
     trigger,

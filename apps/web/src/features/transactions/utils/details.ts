@@ -31,22 +31,28 @@ export function storedTotalsChoice({leftOutOfTotals, ownTransfer}: BankTransacti
   return ownTransfer ? 'own-transfer' : 'counted';
 }
 
-export const totalsChoices = (
+export function totalsChoices(
   transaction: BankTransaction,
-): {choice: TotalsChoice; label: string; meaning?: string; reason?: string | null}[] => [
-  {choice: 'counted', label: countedLabel(transaction)},
-  {
-    choice: 'own-transfer',
-    label: 'Own transfer',
-    meaning: 'Between your own accounts, so not in income or spending',
-    reason: transaction.ownTransfer && formatOwnTransferEvidence(transaction.ownTransfer.evidence),
-  },
-  {
-    choice: 'left-out',
-    label: 'Left out',
-    meaning: 'Stays in your list, but not in income or spending',
-  },
-];
+): {choice: TotalsChoice; label: string; detail: string[]}[] {
+  const reason =
+    transaction.ownTransfer && formatOwnTransferEvidence(transaction.ownTransfer.evidence);
+  return [
+    {choice: 'counted', label: countedLabel(transaction), detail: []},
+    {
+      choice: 'own-transfer',
+      label: 'Own transfer',
+      detail: [
+        'Between your own accounts, so not in income or spending',
+        ...(reason ? [reason] : []),
+      ],
+    },
+    {
+      choice: 'left-out',
+      label: 'Left out',
+      detail: ['Stays in your list, but not in income or spending'],
+    },
+  ];
+}
 
 export function totalsChange(transaction: BankTransaction, choice: TotalsChoice) {
   const isOwnTransfer = Boolean(transaction.ownTransfer);
@@ -56,6 +62,10 @@ export function totalsChange(transaction: BankTransaction, choice: TotalsChoice)
     ownTransfer: ownTransfer === isOwnTransfer ? undefined : ownTransfer,
     leftOut: leftOut === transaction.leftOutOfTotals ? undefined : leftOut,
   };
+}
+
+export function isStoredAs(transaction: BankTransaction, choice: TotalsChoice) {
+  return Object.values(totalsChange(transaction, choice)).every((change) => change === undefined);
 }
 
 export const DRAFT_FAILURE = {
