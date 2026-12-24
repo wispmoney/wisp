@@ -1016,17 +1016,17 @@
     outline-offset: var(--spacing-focus-inset);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:enabled {
+    &:hover:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-picked]):hover:enabled {
+    &:is([aria-current='true'], [data-picked]):hover:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-selected-hover);
     }
   }
-  &:active:enabled {
+  &:active:enabled:not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-picked]):active:enabled {
+  &:is([aria-current='true'], [data-picked]):active:enabled:not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected-press);
   }
 }
