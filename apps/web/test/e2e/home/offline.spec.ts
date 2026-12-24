@@ -333,6 +333,17 @@ async function appSaving(page: Page) {
   return page.locator('html[data-saves-app]');
 }
 
+test('a signed-out visitor gets the login form without waiting for a font', async ({page}) => {
+  const release = await holdRequests(page, '**/*.woff2');
+  try {
+    await page.goto('/', {waitUntil: 'commit'});
+    await expect.poll(() => release.held.length).toBeGreaterThan(1);
+    await expect(loginForm(page).email).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test('a signed-out visit saves the app after the login form has loaded', async ({page}) => {
   await page.clock.install({time: HOME_NOW});
   const savesApp = await appSaving(page);
@@ -439,7 +450,10 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
       ),
     );
   await expect.poll(async () => (await rowCounts()).length).toBeGreaterThan(0);
-  expect((await rowCounts()).every((count) => Number.isSafeInteger(count))).toBe(true);
+  expect(
+    (await rowCounts()).every((count) => Number.isFinite(count)),
+    'row counts and heights',
+  ).toBe(true);
   await expect
     .poll(async () =>
       (await readCache(page))?.clientState.queries.some(

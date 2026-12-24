@@ -22,7 +22,7 @@ import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
-import {startFont} from './utils/start-font';
+import {startFont, startFontWithin} from './utils/start-font';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -60,6 +60,7 @@ window.addEventListener('pageshow', (event) => {
 
 drawUnderAndroidGestureBar();
 
+const TEXT_FONT_LIMIT_MS = 300;
 const PAGES_WITHOUT_INTER = ['/transactions'];
 
 const rootElement = document.getElementById('root');
@@ -97,6 +98,7 @@ if (!('locks' in navigator)) {
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       preloadSettings(router.state.location),
+      startFontWithin('Geist Variable', TEXT_FONT_LIMIT_MS),
     ]).catch(() => undefined);
   };
   const loadInitialPageAndCheckSessionAgain = async () => {
@@ -113,7 +115,7 @@ if (!('locks' in navigator)) {
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPage, (error: unknown) =>
             isSignedOut(error)
-              ? startFont('Inter Variable')
+              ? void startFont('Inter Variable')
               : loadInitialPageAndCheckSessionAgain(),
           );
   void ready.then(() => {
