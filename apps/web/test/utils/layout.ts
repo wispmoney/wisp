@@ -26,7 +26,6 @@ export async function watchPlaces(frame: Locator, items: Locator) {
   return () => seen.evaluate((places) => [...places]);
 }
 
-/** The room in px between a round mark's letters and its edge, at the letters' corners; negative where they are cut. */
 export const roomAroundLetters = (mark: Locator) =>
   mark.evaluate((element) => {
     const range = document.createRange();
