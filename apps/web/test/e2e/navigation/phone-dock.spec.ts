@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {expect, home, sidebar, test, transactionList} from '../../fixtures';
+import {expect, home, rowParts, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
 import {tabTo} from '../../utils/keyboard';
 import {
@@ -140,21 +140,43 @@ test.describe('over a list', () => {
     await expectSize(page, FULL);
   });
 
-  test('a tab pressed while the dock shrinks opens its page with the full dock, which stays full where Back returns to', async ({
+  test('a tab pressed while the dock shrinks opens its page with the full dock, and so does going back to a scrolled page', async ({
     page,
   }) => {
-    const {item} = sidebar(page);
     await scrollInSteps(page, steps(300));
-    await item('Trends').tap();
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Trends');
+    await sidebar(page).item('Home').tap();
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
     await expectSize(page, FULL);
+    await scrollInSteps(page, steps(300));
+    await expectSize(page, SMALL);
     await page.goBack();
+    await expect(transactionList(page).rows.first()).toBeAttached();
     await expect
       .poll(() => pageScroller(page).evaluate((scroller) => scroller.scrollTop))
       .toBe(300);
+    await scrollInSteps(page, [0]);
     await expectSize(page, FULL);
     await scrollInSteps(page, steps(60));
     await expectSize(page, SMALL);
+  });
+
+  test('a control the keyboard reaches is scrolled clear of the dock', async ({page}) => {
+    test.setTimeout(20_000);
+    await rowParts(transactionList(page).rows.first()).open.focus();
+    const overDock = [];
+    for (let stop = 0; stop < 20; stop++) {
+      await page.keyboard.press('Tab');
+      await scrollInSteps(page, [0]);
+      overDock.push(
+        await page.evaluate(() => {
+          const dock = document.querySelector('nav[aria-label="Primary"]')!;
+          const focused = document.activeElement!.getBoundingClientRect();
+          return dock.getBoundingClientRect().top - focused.bottom;
+        }),
+      );
+    }
+    expect(overDock.filter((room) => room < 0)).toEqual([]);
   });
 
   test('keyboard focus in the dock brings its names back', async ({page}) => {
