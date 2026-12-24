@@ -26,17 +26,26 @@ export function Tabs({label, value, onValueChange, items, children}: TabsProps) 
             {name}
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className='absolute top-0.75 bottom-0.75 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle' />
+        <BaseTabs.Indicator className='absolute top-0.75 bottom-0.75 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>
   );
 }
 
-export function TabPanel({value, children}: {value: string; children: ReactNode}) {
+export function TabPanel({
+  value,
+  tabIndex,
+  children,
+}: {
+  value: string;
+  tabIndex?: -1;
+  children: ReactNode;
+}) {
   return (
     <BaseTabs.Panel
       value={value}
+      {...(tabIndex && {tabIndex})}
       className='-mx-hit-side rounded-focus px-hit-side focus-ring focus-inside'
     >
       {children}

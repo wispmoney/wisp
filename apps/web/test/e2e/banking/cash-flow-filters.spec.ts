@@ -324,7 +324,7 @@ test.describe('filters picked in the Filters pop-up', () => {
     await expect(chips).toHaveText(['At least €10', 'Spending']);
     await expectListed(page, atLeastTen);
 
-    await page.getByRole('button', {name: 'Edit amount, At least €10', exact: true}).click();
+    await page.getByRole('button', {name: 'At least €10, edit amount', exact: true}).click();
     await expect(filters.heading('Amount')).toBeVisible();
     await expect(filters.back).toHaveCount(0);
     await filters.root.getByRole('textbox', {name: 'At most'}).fill('20');
@@ -361,7 +361,7 @@ test.describe('filters picked in the Filters pop-up', () => {
     await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
     await expect(rows).toHaveCount(1);
     for (const chip of ['Manual, From your history', 'Manual']) {
-      await page.getByRole('button', {name: /^Edit category source, /}).click();
+      await page.getByRole('button', {name: /, edit category source$/}).click();
       await expect(filters.heading('Category source')).toBeVisible();
       await filters.choice('From your history').click();
       await filters.close();
@@ -371,7 +371,7 @@ test.describe('filters picked in the Filters pop-up', () => {
     await filterChip(page, 'Manual').click();
     await expect(page).not.toHaveURL(/categorySources/);
     await expect(chips).toHaveText(['€10 – €20', 'Spending']);
-    await expect(page.getByRole('button', {name: 'Edit type, Spending'})).toBeFocused();
+    await expect(page.getByRole('button', {name: 'Spending, edit type'})).toBeFocused();
     await expect(rows).toHaveCount(3);
   });
 
@@ -552,6 +552,9 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
   await expect(filters.show).toBeDisabled();
   await atMost.fill('3');
   await expect(atMost).toHaveAccessibleDescription('The lowest amount is above the highest.');
+  await expect(panel.getByRole('status').filter({hasText: /./})).toHaveText(
+    'The lowest amount is above the highest.',
+  );
   await expect(filters.show).toBeDisabled();
   await atMost.fill('300');
   await filters.close();
@@ -561,10 +564,13 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
 test('Amount finds one exact amount in its Exact tab', async ({page}) => {
   await page.goto(`/transactions?amount=${searchParam({min: 25, max: 300})}`);
   const filters = filterPanel(page);
-  await page.getByRole('button', {name: 'Edit amount, €25 – €300'}).click();
+  await page.getByRole('button', {name: '€25 – €300, edit amount'}).click();
   await expect(filters.heading('Amount')).toBeVisible();
   await filters.root.getByRole('tab', {name: 'Exact'}).click();
-  await filters.root.getByRole('textbox', {name: 'Amount'}).fill('4.50');
+  await filters.root
+    .getByRole('tabpanel', {name: 'Exact'})
+    .getByRole('textbox', {name: 'Amount'})
+    .fill('4.50');
   await filters.close();
   await expect(transactionList(page).chips).toHaveText(['€4.50']);
   expect(JSON.parse(new URL(page.url()).searchParams.get('amount')!)).toEqual({

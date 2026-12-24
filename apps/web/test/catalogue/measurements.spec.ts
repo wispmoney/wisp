@@ -612,12 +612,16 @@ for (const [input, device] of Object.entries(INPUTS)) {
   }
 }
 
-test('with forced colours, an unticked box and a switch keep a visible edge', async ({page}) => {
+test('with forced colours, an unticked box, a switch, a field and the chosen tab keep a visible edge', async ({
+  page,
+}) => {
   await page.emulateMedia({forcedColors: 'active'});
   await page.goto('/catalogue.html');
   for (const control of [
     page.locator('[data-sample="choice-many-off"] [data-tick]'),
     page.locator('[data-sample="switch"] [data-switch-track]'),
+    page.locator('[data-sample="field"] .field-ring'),
+    page.locator('[data-sample="tabs"] [role=tablist] > span').last(),
   ]) {
     await expect(control).toBeVisible();
     const edge = await control.evaluate((element) => {

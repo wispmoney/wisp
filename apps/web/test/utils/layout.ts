@@ -325,8 +325,8 @@ export const scrollPlace = (locator: Locator) =>
 
 export const isInScroller = async (locator: Locator) => (await scrollPlace(locator)).inView;
 
-export async function atLargeText(page: Page, check: () => Promise<void>) {
-  await page.addStyleTag({content: 'html { font-size: 150%; }'});
+async function atTextSize(page: Page, percent: number, check: () => Promise<void>) {
+  await page.addStyleTag({content: `html { font-size: ${percent}%; }`});
   // Browsers: a ResizeObserver reports in the next frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -334,6 +334,11 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await check();
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
+
+export const atLargeText = (page: Page, check: () => Promise<void>) => atTextSize(page, 150, check);
+
+export const atDoubleText = (page: Page, check: () => Promise<void>) =>
+  atTextSize(page, 200, check);
 
 export const atUsualText = (_page: Page, check: () => Promise<void>) => check();
 

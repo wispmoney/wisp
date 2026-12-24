@@ -93,7 +93,6 @@ export function ViewTotals({
   inactive?: boolean;
 }) {
   const exportView = useExportView();
-  const dimmed = inactive && 'opacity-50';
   const currency = totals?.baseCurrency ?? null;
   const money = (value: string) => (currency ? formatMoney(value, currency) : '');
   const figures = totals && {
@@ -125,7 +124,7 @@ export function ViewTotals({
           />
         }
       />
-      <ul className={cn('@container flex flex-col', dimmed)}>
+      <ul className='@container flex flex-col'>
         {FLOWS.map(({cashFlow, label}) => (
           <li key={cashFlow}>
             <Row
@@ -141,7 +140,7 @@ export function ViewTotals({
         </li>
       </ul>
       {totals && (
-        <p className={cn('pt-2 font-text text-meta text-ink-quiet', dimmed)}>
+        <p className='pt-2 font-text text-meta text-ink-quiet'>
           {countLabel(totals.count)}
           {!settling &&
             filters.baseAmount !== 'MISSING' &&
@@ -155,7 +154,7 @@ export function ViewTotals({
       )}
       <Button
         variant='text'
-        className={cn('mt-2 self-start', dimmed)}
+        className={cn('mt-2 self-start', inactive && 'opacity-50')}
         aria-haspopup='dialog'
         icon={<ArrowDownUp />}
         trailingIcon={<ChevronDown aria-hidden />}

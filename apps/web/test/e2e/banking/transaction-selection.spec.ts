@@ -23,6 +23,7 @@ import {
   animationsSettled,
   boxOf,
   contentBox,
+  effectiveOpacity,
   isRound,
   layoutShifts,
   pageScroller,
@@ -77,6 +78,8 @@ test.describe('on a computer', () => {
     await page.mouse.move(0, 0);
     expect(await shown(2)).toBe('1');
     await expect(row(2).tile).toBeHidden();
+    const readable = [list.totalsFigures.first(), list.totalsFigures.last(), list.totalsCount];
+    expect(await Promise.all(readable.map(effectiveOpacity))).toEqual([1, 1, 1]);
   });
 
   test('a row’s circle sits exactly over its tile, in the list by day and in search results with their dates', async ({
@@ -169,6 +172,8 @@ test.describe('on a computer', () => {
     await expect(row(0).open).toBeFocused();
     await page.keyboard.press('Space');
     await expect(bulk.count).toHaveText('1 selected');
+    await page.keyboard.press('Tab');
+    await expect(row(1).open).toBeFocused();
     await bulk.cancel.focus();
     await page.keyboard.press('Enter');
     await expect(bulk.bar).toHaveCount(0);
@@ -337,6 +342,8 @@ test.describe('on a phone', () => {
     await row(1).open.tap();
     await expect(row(1).select).not.toBeChecked();
     await expect(bulk.count).toHaveText('1 selected');
+    await row(3).select.tap();
+    await expect(bulk.count).toHaveText('2 selected');
     await bulk.cancel.tap();
     await expect(dock).toBeVisible();
     await row(2).open.tap();

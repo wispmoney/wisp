@@ -360,7 +360,11 @@
   --text-tab: 0.72rem;
   --text-tab-fit: min(
     var(--text-tab),
-    (100vw - 2 * (var(--spacing-dock-side) + var(--spacing-dock-inset) + var(--spacing-hairline))) /
+    (
+        100vw - 2 *
+          (var(--spacing-dock-side) + var(--spacing-dock-inset) + var(--spacing-hairline)) - 3 *
+          var(--spacing-tab-spread)
+      ) /
       17.5
   );
   --text-tab--line-height: 1.15;
@@ -606,7 +610,12 @@
   --spacing-notice-glyph: 17px;
   --spacing-notice-lift: 87px;
   --spacing-avatar: 44px;
-  --spacing-tab: 48px;
+  --spacing-tab-spread: clamp(0px, 1rem - 24px, 8px);
+  --spacing-tab: max(
+    48px,
+    var(--spacing-tab-glyph) + --spacing(0.5) + var(--text-tab-fit) * var(--text-tab--line-height) +
+      var(--spacing-tab-spread)
+  );
   --spacing-tab-glyph: 24px;
   --spacing-tab-extra: clamp(0px, 42px - 9vw, 6px);
   --spacing-dock-inset: 4px;

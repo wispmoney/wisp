@@ -17,7 +17,7 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {currencyLabel} from '@/utils/currency-names';
 import {getCurrencyFormatter} from '@/utils/format-currency';
@@ -64,11 +64,7 @@ export function LayoutPreview({
   const listed = typeof banks === 'string' || failed ? [] : (banks as readonly string[]);
   const currencyField = useId();
   const bankHint = useId();
-  const {bankConnections = []} = useGetAllBankConnections();
-  const connectedCurrencies = bankConnections
-    .flatMap(({bankAccounts}) => bankAccounts)
-    .filter(({isActive}) => isActive)
-    .map((account) => account.currency);
+  const connectedCurrencies = useActiveBankAccounts().accounts.map(({currency}) => currency);
   let bankShown: string | undefined;
   if (banks === 'pending') bankShown = 'Loading your banks…';
   else if (!bankChoice) bankShown = 'Choose a bank';

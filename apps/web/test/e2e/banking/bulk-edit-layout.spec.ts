@@ -13,6 +13,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {loseReplies} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atDoubleText,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -87,7 +88,7 @@ for (const {width, hasTouch} of [
     test.use({hasTouch});
 
     for (const theme of ['light', 'dark'] as const)
-      test(`the bar, its sheets and the toast fit worst-case rows in ${theme}, also at 150% text`, async ({
+      test(`the bar, its sheets and the toast fit worst-case rows in ${theme}, also at 150% text, and a sheet’s title at 200%`, async ({
         page,
         bankData,
       }) => {
@@ -96,6 +97,10 @@ for (const {width, hasTouch} of [
         const {rows} = transactionList(page);
         await expect(rows).toHaveCount(ROWS);
         const bulk = bulkEditing(page);
+        const cutTitle = () =>
+          bulk.sheet
+            .getByRole('heading', {name: 'Review changes'})
+            .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
         await bulk.start.click();
         for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
         await expect(bulk.count).toHaveText(`${ROWS} selected`);
@@ -136,11 +141,10 @@ for (const {width, hasTouch} of [
           expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
           await rowParts(rows.first()).open.click();
           await bulk.chooseCategory(HOUSING);
-          const title = bulk.sheet.getByRole('heading', {name: 'Review changes'});
-          expect(
-            await title.evaluate((heading) => heading.scrollWidth - heading.clientWidth),
-            'the whole title shows',
-          ).toBeLessThanOrEqual(0);
+          expect(await cutTitle(), 'the whole title shows').toBeLessThanOrEqual(0);
+        });
+        await atDoubleText(page, async () => {
+          expect(await cutTitle(), 'the whole title shows at 200% text').toBeLessThanOrEqual(0);
         });
       });
   });

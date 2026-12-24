@@ -1,6 +1,7 @@
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {useState} from 'react';
 
+import {FIELD_LOOK} from '@/components/core/field';
 import {useIsWritingTransaction} from '@/features/banking/api/transaction-writes';
 import {useUpdateLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/features/banking/api/use-update-bank-transaction-own-transfer';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {isReportedElsewhere} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {DRAFT_FAILURE} from '../../utils/details';
 import {toastFailure} from '../../utils/toast-outcome';
@@ -44,7 +46,10 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
         value={draft.note ?? saved}
         placeholder='What was this for?'
         onChange={(event) => edit(event.target.value)}
-        className='min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink focus-ring outline-none focus-inside placeholder:text-ink-quiet'
+        className={cn(
+          FIELD_LOOK,
+          'min-h-28 w-full resize-none py-2.5 text-field text-ink focus-ring outline-none focus-inside placeholder:text-ink-quiet',
+        )}
       />
     </label>
   );

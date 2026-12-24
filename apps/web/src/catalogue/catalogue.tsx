@@ -488,7 +488,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Focus on a part that scrolls'>
             <FocusedWithin data-sample='scroll-focus' parts='[data-id$="viewport"]'>
-              <ScrollArea className='h-20 rounded-focus'>
+              <ScrollArea label='Long name' className='h-20 rounded-focus'>
                 <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
               </ScrollArea>
             </FocusedWithin>

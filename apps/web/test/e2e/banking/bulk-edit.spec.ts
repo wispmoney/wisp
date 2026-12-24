@@ -232,6 +232,9 @@ for (const {device, use} of [
       await expect(bulk.sheet.getByRole('listitem')).toHaveCount(3);
       await expect(bulk.sheet).toContainText('and 1 more');
       await bulk.sheet.getByRole('tab', {name: 'Count again'}).click();
+      await expect(
+        bulk.sheet.getByRole('tabpanel', {name: 'Count again'}).getByRole('listitem'),
+      ).toHaveCount(3);
       await expect(bulk.save).toHaveAccessibleName('Count 4 transactions again');
       await bulk.sheet.getByRole('tab', {name: 'Leave out'}).click();
       await bulk.save.click();

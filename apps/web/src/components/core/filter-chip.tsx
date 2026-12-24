@@ -35,7 +35,8 @@ export function FilterChip({
         <button
           type='button'
           aria-haspopup='dialog'
-          aria-label={`Edit ${name}, ${spoken}`}
+          aria-label={`${label}, edit ${name}`}
+          aria-description={spoken === label ? undefined : spoken}
           onClick={onEdit}
           className={cn(
             PART,

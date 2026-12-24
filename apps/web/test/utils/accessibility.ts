@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {expect, test} from '../fixtures';
 import {animationsSettled} from './layout';
@@ -18,6 +18,18 @@ async function scan(page: Page) {
   } finally {
     await setToastsPaused(page, false);
   }
+}
+
+export async function recordAnnouncements(status: Locator) {
+  const said = await status.evaluateHandle((element) => {
+    const lines: string[] = [];
+    new MutationObserver(() => {
+      const line = element.textContent.trim();
+      if (line) lines.push(line);
+    }).observe(element, {subtree: true, childList: true, characterData: true});
+    return lines;
+  });
+  return () => said.jsonValue();
 }
 
 export async function expectAccessible(page: Page) {

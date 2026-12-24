@@ -223,6 +223,7 @@ export function TransactionRow({
             aria-checked={isPicked}
             aria-label={`Select ${title}`}
             aria-disabled={picking.isLocked || undefined}
+            tabIndex={picking.active ? -1 : undefined}
             onClick={(event) => {
               if (longPress.endsLongPress()) return;
               const row = event.currentTarget.closest('li')!.querySelector('button')!;
