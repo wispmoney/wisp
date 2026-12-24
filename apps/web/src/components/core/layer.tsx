@@ -27,6 +27,7 @@ type Opener = HTMLElement | null;
 
 export type LayerProps = {
   open: boolean;
+  alreadyOpen?: boolean;
   title: string;
   onClose: () => void;
   onBack?: () => void;
@@ -170,6 +171,7 @@ function Footer({children}: {children: ReactNode}) {
 
 export function Layer({
   open,
+  alreadyOpen = false,
   title,
   onClose,
   onBack,
@@ -187,10 +189,12 @@ export function Layer({
     const body = document.createElement('div');
     return body;
   });
-  const [mounted, setMounted] = useState(open);
   const [attached, setAttached] = useState(false);
   const attach = useCallback(() => setAttached(true), []);
-  if (open && !mounted) setMounted(true);
+  const detach = useCallback(() => setAttached(false), []);
+  const [canOpen, setCanOpen] = useState(alreadyOpen);
+  const allowOpening = useCallback(() => setCanOpen(true), []);
+  const popupOpen = open && canOpen;
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
@@ -214,12 +218,8 @@ export function Layer({
       onBack();
     } else onClose();
   });
-  const unmount = () => {
-    setMounted(false);
-    setAttached(false);
-  };
   const settled = (isOpen: boolean) => {
-    if (!isOpen) unmount();
+    if (!isOpen) detach();
   };
 
   const header = (
@@ -247,12 +247,13 @@ export function Layer({
 
   return (
     <>
+      <ClosedFirst onRendered={allowOpening} />
       {attached && createPortal(children, bodyNode)}
-      {mounted && presentation === 'sheet' && (
-        <Drawer.Root open={open} onOpenChange={change} onOpenChangeComplete={settled}>
+      {presentation === 'sheet' && (
+        <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal>
-              <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0' />
+              <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
                   initialFocus={titleRef}
@@ -266,7 +267,7 @@ export function Layer({
                     'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
                     'sheet-height',
                     'transition-transform duration-enter ease-settle',
-                    'data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:transition-none',
+                    'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
                   )}
                 >
@@ -277,8 +278,8 @@ export function Layer({
           </Drawer.VirtualKeyboardProvider>
         </Drawer.Root>
       )}
-      {mounted && presentation === 'popover' && (
-        <Popover.Root open={open} onOpenChange={change} onOpenChangeComplete={settled} modal>
+      {presentation === 'popover' && (
+        <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
           <Popover.Portal>
             <Popover.Positioner
               anchor={above ? anchor : openerOf(opener)}
@@ -303,15 +304,16 @@ export function Layer({
           </Popover.Portal>
         </Popover.Root>
       )}
-      {mounted && presentation === 'panel' && panel && (
+      {(open || attached) && presentation === 'panel' && panel && (
         <Panel
           open={open}
+          movesIn={!alreadyOpen && !attached}
           title={title}
           titleRef={titleRef}
           host={panel}
           returnTo={opener}
           onEscape={() => (onBack ?? onClose)()}
-          onClosed={unmount}
+          onClosed={detach}
         >
           {content}
         </Panel>
@@ -320,8 +322,15 @@ export function Layer({
   );
 }
 
+// Base UI: a popup whose root first renders open gets no starting style, so it appears without moving.
+function ClosedFirst({onRendered}: {onRendered: () => void}) {
+  useLayoutEffect(onRendered, [onRendered]);
+  return null;
+}
+
 function Panel({
   open,
+  movesIn,
   title,
   titleRef,
   host,
@@ -331,6 +340,7 @@ function Panel({
   children,
 }: {
   open: boolean;
+  movesIn: boolean;
   title: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
   host: HTMLElement;
@@ -339,6 +349,7 @@ function Panel({
   onClosed: () => void;
   children: ReactNode;
 }) {
+  const [entering] = useState(movesIn);
   useEffect(() => {
     titleRef.current?.focus({preventScroll: true});
   }, [titleRef]);
@@ -393,7 +404,11 @@ function Panel({
       ref={aside}
       aria-label={title}
       data-layer='panel'
-      className='flex max-h-full min-h-0 flex-col font-text text-ink'
+      className={cn(
+        'flex max-h-full min-h-0 flex-col font-text text-ink',
+        entering &&
+          'transition-[opacity,translate] duration-change ease-settle motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0',
+      )}
     >
       {children}
     </aside>,

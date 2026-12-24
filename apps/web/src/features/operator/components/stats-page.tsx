@@ -157,7 +157,7 @@ function WeeklyCard({rows}: {rows: Row[]}) {
           <Empty>No sign-ups yet.</Empty>
         ) : (
           <ChartContainer
-            className='aspect-auto h-60 w-full'
+            className='aspect-auto h-60 w-full cursor-crosshair'
             config={{
               signUps: {color: 'var(--color-chart-secondary)'},
               activatedToDate: {color: 'var(--color-chart-primary)'},
@@ -166,7 +166,12 @@ function WeeklyCard({rows}: {rows: Row[]}) {
             aria-label={`Sign-ups per week and accounts activated so far for ${row.source}. The table below lists the totals.`}
             data-testid='weekly-chart'
           >
-            <ComposedChart data={data} margin={{left: 0, right: 12, top: 16, bottom: 0}}>
+            <ComposedChart
+              data={data}
+              margin={{left: 0, right: 12, top: 16, bottom: 0}}
+              // Recharts: sets its own cursor on the chart surface.
+              style={{cursor: 'inherit'}}
+            >
               <XAxis
                 dataKey='week'
                 tickLine={false}

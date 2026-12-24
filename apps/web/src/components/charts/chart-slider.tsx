@@ -1,6 +1,6 @@
 import {type KeyboardEvent, type MouseEvent, type ReactNode, useCallback} from 'react';
 
-import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_AREA, useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 export function ChartSlider({
@@ -38,6 +38,7 @@ export function ChartSlider({
   const {ref, handlers} = useChartTouch({
     show: (area, x) => onActive(at(area, x)),
     hide: release,
+    readsOnTouchDown: true,
   });
   usePinRelease(active !== null, ref, release);
   const current = active ?? rest;
@@ -68,7 +69,8 @@ export function ChartSlider({
       aria-valuenow={current + 1}
       aria-valuetext={valueText}
       className={cn(
-        'relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-sm select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        CHART_TOUCH_AREA,
+        'relative cursor-crosshair rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
         className,
       )}
       onPointerMove={(event) =>

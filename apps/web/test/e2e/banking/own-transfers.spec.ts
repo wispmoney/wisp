@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransactionOwnTransferUpdate,
   OwnTransferOverride,
@@ -23,6 +23,9 @@ import {setInTotals} from '../../utils/transaction-details';
 
 const OTHER_SIDE_MARKED =
   "The other side is still an own transfer. If it isn't one, change it there too.";
+const LEFT_OUT = 'Left outStays in your list, not counted';
+const BETWEEN = 'Own transferBetween your accounts, not counted';
+const NOT_SAVED = "Couldn't save how this transaction counts.";
 const HOLDER = 'Jane Example';
 const TRAVEL_IBAN = 'GB82WEST12345698765432';
 
@@ -78,6 +81,31 @@ async function createOwnTransfers(
   return {ibanPairOutgoing, ibanPairIncoming, oneSided, coincidenceOutgoing};
 }
 
+async function expectLinesUnbroken(page: Page, choices: Locator) {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({width, height: 844});
+    await expect
+      .poll(
+        () =>
+          choices.evaluateAll((all) =>
+            all.flatMap((choice) => {
+              const texts = document.createTreeWalker(choice, NodeFilter.SHOW_TEXT);
+              const broken: (string | null)[] = [];
+              while (texts.nextNode()) {
+                const range = document.createRange();
+                range.selectNodeContents(texts.currentNode);
+                const tops = [...range.getClientRects()].map(({top}) => Math.round(top));
+                if (new Set(tops).size > 1) broken.push(texts.currentNode.textContent);
+              }
+              return broken;
+            }),
+          ),
+        `lines that break at ${width}px`,
+      )
+      .toEqual([]);
+  }
+}
+
 async function expectOwnTransferBecause(page: Page, reason: string) {
   const {inTotals, totalsChoice} = transactionDetails(page);
   await inTotals.click();
@@ -92,7 +120,7 @@ test.describe('own transfers', () => {
     ids = await createOwnTransfers(bankData);
   });
 
-  test('labels recognized transfers, links the other side and filters them', async ({page}) => {
+  test('labels recognized transfers and links the other side', async ({page}) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
 
@@ -116,7 +144,13 @@ test.describe('own transfers', () => {
     await expect(page).toHaveURL(new RegExp(`transactionId=${ids.ibanPairIncoming}`));
     await expect(details.amount).toContainText('200');
     await expectOwnTransferBecause(page, 'Matched by IBAN');
+  });
 
+  test('a transfer whose other account is not connected says so, and the Type filter lists every own transfer', async ({
+    page,
+  }) => {
+    const details = transactionDetails(page);
+    await page.setViewportSize({width: 1440, height: 900});
     await page.goto(`/transactions?transactionId=${ids.oneSided}`);
     await expect(details.field('Other side')).toContainText('Account not connected');
     await expect(details.otherSide).toHaveCount(0);
@@ -157,7 +191,10 @@ test.describe('own transfers', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(details.category).toHaveCount(0);
     await expect(coincidenceRow).toHaveText('Own transfer');
-    await expectOwnTransferBecause(page, 'Marked by you');
+    await details.inTotals.click();
+    await expect(details.totalsChoice('Own transfer')).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.totalsChoice('Own transfer')).toHaveText(BETWEEN);
+    await expectLinesUnbroken(page, details.totalsChoices);
   });
 
   test('a refused own transfer says so once on its choice, and pressing it again saves it without waiting for the list', async ({
@@ -175,9 +212,7 @@ test.describe('own transfers', () => {
     const place = () => boxOf(details.totalsChoice('Own transfer'));
     const before = await place();
     await details.totalsChoice('Own transfer').click();
-    await expect(details.root.getByRole('alert')).toHaveText(
-      "Couldn't save how this transaction counts.",
-    );
+    await expect(details.root.getByRole('alert')).toHaveText(NOT_SAVED);
     expect(layoutShifts(before, await place())).toEqual([]);
     await expect(details.totalsChoice('Spending')).toHaveAttribute('aria-pressed', 'true');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -272,9 +307,9 @@ test.describe('own transfers', () => {
     const {details, coincidenceRow} = await openTransfer(page, ids.coincidenceOutgoing);
     await details.inTotals.click();
     await expect(details.totalsChoices).toHaveText([
-      'Spending',
-      'Own transferBetween your own accounts, so not in income or spending',
-      'Left outStays in your list, but not in income or spending',
+      'SpendingAdded to your spending',
+      BETWEEN,
+      LEFT_OUT,
     ]);
     await details.back.click();
     await setInTotals(page, 'Left out');
@@ -336,27 +371,114 @@ test.describe('own transfers', () => {
       await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
     });
 
-  test('money that came in counts as income, or as a refund when that is its category', async ({
-    page,
-    bankData,
-  }) => {
-    const {bankAccounts} = await bankData({
-      accounts: [
-        {
-          transactions: (['INCOME', 'REFUND'] as const).map((category) => ({
-            amount: '12.00',
-            bookingDate: '2026-08-12',
-            description: `Example ${category}`,
-            category,
-            leftOutOfTotals: true,
-          })),
-        },
-      ],
+  for (const {label, amount, category, line} of [
+    {label: 'Income', amount: '12.00', category: 'INCOME', line: 'Added to your income'},
+    {label: 'Refund', amount: '12.00', category: 'REFUND', line: 'Taken off your spending'},
+  ] as const) {
+    const openLeftOut = async (
+      page: Page,
+      bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+    ) => {
+      const {bankAccounts} = await bankData({
+        accounts: [
+          {
+            transactions: [
+              {
+                amount,
+                bookingDate: '2026-08-12',
+                description: `Example ${category}`,
+                category,
+                leftOutOfTotals: true,
+              },
+            ],
+          },
+        ],
+      });
+      const {details} = await openTransfer(page, bankAccounts[0].transactionIds[0]);
+      await page.setViewportSize({width: 390, height: 844});
+      await details.inTotals.click();
+      await expect(details.totalsChoices).toHaveText([`${label}${line}`, BETWEEN, LEFT_OUT]);
+      await animationsSettled(details.root);
+      const names = [label, 'Own transfer', 'Left out'].map((name) =>
+        details.totalsChoice(name).getByText(name, {exact: true}),
+      );
+      const places = async () =>
+        Promise.all([details.root, ...(await details.totalsChoices.all()), ...names].map(boxOf));
+      return {details, choice: details.totalsChoice(label), places};
+    };
+
+    test(`money that came in counts as ${label.toLowerCase()} when that is what it is, with nothing moving while it saves`, async ({
+      page,
+      bankData,
+    }) => {
+      const {details, choice, places} = await openLeftOut(page, bankData);
+      const before = await places();
+      const save = await holdRequests(page, '**/left-out-of-totals');
+      try {
+        await choice.click();
+        await expect(choice).toContainText('Saving…');
+        expect(layoutShifts(before, await places())).toEqual([]);
+      } finally {
+        save();
+      }
+      await expect(details.inTotals).toHaveText(`In totals${label}`);
+      await details.inTotals.click();
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
+      await expectLinesUnbroken(page, details.totalsChoices);
     });
-    for (const [index, label] of (['Income', 'Refund'] as const).entries()) {
-      await openTransfer(page, bankAccounts[0].transactionIds[index]);
-      await setInTotals(page, label);
-      await expect(transactionDetails(page).inTotals).toHaveText(`In totals${label}`);
-    }
-  });
+
+    test(`${label} that can't be saved says so with nothing moving, and pressing it again saves it`, async ({
+      page,
+      bankData,
+    }) => {
+      const {details, choice, places} = await openLeftOut(page, bankData);
+      const before = await places();
+      await errorReply(page, '**/left-out-of-totals', {
+        body: {statusCode: 500, message: 'Internal server error'},
+        times: 1,
+      });
+      await choice.click();
+      await expect(choice).toContainText("Couldn't save · Try again");
+      expect(layoutShifts(before, await places())).toEqual([]);
+      await expect(details.root.getByRole('alert')).toHaveText(NOT_SAVED);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await choice.click();
+      await expect(details.inTotals).toHaveText(`In totals${label}`);
+    });
+  }
+
+  for (const {label, amount, category} of [
+    {label: 'Spending', amount: '-12.00', category: 'SHOPPING'},
+    {label: 'Income', amount: '12.00', category: 'INCOME'},
+    {label: 'Refund', amount: '12.00', category: 'REFUND'},
+  ] as const)
+    test(`${label} that is not converted yet says it is not counted yet`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData({
+        accounts: [
+          {
+            transactions: [
+              {
+                amount,
+                category,
+                currency: 'CHF',
+                bookingDate: '2026-08-12',
+                description: 'Example Shop',
+              },
+            ],
+          },
+        ],
+      });
+      const {details} = await openTransfer(page, bankAccounts[0].transactionIds[0]);
+      await details.inTotals.click();
+      await expect(details.totalsChoices).toHaveText([
+        `${label}Not counted yet`,
+        BETWEEN,
+        LEFT_OUT,
+      ]);
+      await expect(details.totalsChoice(label)).toHaveAttribute('aria-pressed', 'true');
+      await expectLinesUnbroken(page, details.totalsChoices);
+    });
 });

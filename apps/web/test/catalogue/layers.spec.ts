@@ -2,6 +2,7 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
 import {tabTo} from '../utils/keyboard';
+import {recordLayer, settledLayerFrames} from '../utils/layer-frames';
 import {
   animationsSettled,
   atLargeText,
@@ -48,6 +49,25 @@ async function expectPressableAcross44px(page: Page) {
     );
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }
+
+async function pressAndWatch(page: Page, sample: string) {
+  const opener = page.locator(`[data-sample="${sample}"]`);
+  await expect(layer(page)).toHaveCount(0);
+  await opener.evaluate((element) => element.scrollIntoView({block: 'center'}));
+  await recordLayer(page);
+  await opener.evaluate((element) =>
+    (element.matches('button') ? element : element.querySelector('button')!).click(),
+  );
+  return settledLayerFrames(page);
+}
+
+const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number) => {
+  if (top >= height) return 'from below';
+  return opacity < 0.1 ? 'unseen' : 'in place';
+};
+
+const LAYER_OPENERS = ['filters-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'];
+const LAYERS_COME: Record<string, string> = {phone: 'from below', wide: 'unseen'};
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
@@ -100,6 +120,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.keyboard.press('Enter');
       await expect(title(page)).toHaveText('Category');
       await expect(title(page)).toBeFocused();
+      await expect(layer(page).getByLabel('Category', {exact: true})).toHaveAttribute(
+        'tabindex',
+        '0',
+      );
       for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
       await expect(layer(page).getByRole('combobox', {name: 'Find category'})).toBeFocused();
       await page.keyboard.type('groc');
@@ -169,6 +193,43 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.goBack();
       await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
       await expect(layer(page)).toHaveCount(0);
+    });
+
+    test('every layer moves in from its first frame, each time it opens, with focus inside', async ({
+      page,
+    }) => {
+      test.slow();
+      await openCatalogue(page);
+      const entries = [
+        ...LAYER_OPENERS.map((opener) => [opener, LAYERS_COME[name]]),
+        ['dialog-open', 'unseen'],
+      ];
+      for (const [opener, entry] of entries)
+        for (const time of ['first', 'second']) {
+          const frames = await pressAndWatch(page, opener);
+          const last = frames[frames.length - 1];
+          const what = `${opener}, ${time} time`;
+          expect(entryOf(frames[0], viewport.height), what).toBe(entry);
+          expect(last.opacity, what).toBe(1);
+          expect(last.top, what).toBeLessThan(viewport.height);
+          expect(
+            await layer(page).evaluate((element) => element.contains(document.activeElement)),
+            `${what}, holds the focus`,
+          ).toBe(true);
+          await page.keyboard.press('Escape');
+        }
+    });
+
+    test('a layer that the page opens with is in place from its first frame, with focus inside', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const frames = await pressAndWatch(page, 'already-open');
+      const inWindow = frames.filter(({top}) => top >= 0);
+      expect(new Set(inWindow.map(({top}) => top)).size, 'places').toBe(1);
+      expect(entryOf(inWindow[0], viewport.height)).toBe('in place');
+      expect(new Set(inWindow.map(({opacity}) => opacity))).toEqual(new Set([1]));
+      await expect(title(page)).toBeFocused();
     });
 
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
@@ -592,6 +653,15 @@ test.describe('on a touch phone', () => {
     await expect(layer(page)).toHaveAttribute('data-layer', 'sheet');
     await layer(page).getByLabel('Note').fill('Birthday present');
 
+    await animationsSettled(layer(page));
+    const moved = await page.evaluateHandle(() => {
+      const starts: string[] = [];
+      document.addEventListener('transitionrun', ({target}) => {
+        const kind = (target as Element).getAttribute('data-layer');
+        if (kind) starts.push(kind);
+      });
+      return starts;
+    });
     await page.setViewportSize(WIDE);
     await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
     await expect(layer(page).getByLabel('Note')).toHaveValue('Birthday present');
@@ -600,20 +670,30 @@ test.describe('on a touch phone', () => {
     await page.setViewportSize(PHONE);
     await expect(layer(page)).toHaveAttribute('data-layer', 'sheet');
     await expect(layer(page).getByLabel('Note')).toHaveValue('Birthday present for Example Person');
+    await animationsSettled(layer(page));
+    expect(await moved.jsonValue(), 'the open layer does not move in again').toEqual([]);
   });
 });
 
 test.describe('with reduced motion', () => {
   test.use({viewport: PHONE, reducedMotion: 'reduce'});
 
-  test('a sheet appears and leaves without moving', async ({page}) => {
-    await openCatalogue(page);
-    await page.locator('[data-sample="filters-open"]').click();
-    await expect(layer(page)).toBeVisible();
-    expect(
-      await layer(page).evaluate((element) => getComputedStyle(element).transitionDuration),
-    ).toBe('0s');
-    await page.keyboard.press('Escape');
-    await expect(layer(page)).toHaveCount(0);
-  });
+  for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE}))
+    test(`at ${name} width every layer is there at once and leaves without moving`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openCatalogue(page);
+      for (const opener of ['filters-open', 'panel-row-shop', 'menu-open', 'dialog-open']) {
+        const frames = await pressAndWatch(page, opener);
+        const inWindow = frames.filter(({top}) => top >= 0);
+        expect(new Set(inWindow.map(({top}) => top)).size, `${opener} stays in place`).toBe(1);
+        expect(new Set(inWindow.map(({opacity}) => opacity)), opener).toEqual(new Set([1]));
+        expect(
+          await layer(page).evaluate((element) => getComputedStyle(element).transitionDuration),
+        ).toMatch(/^0s(, 0s)*$/);
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+      }
+    });
 });
