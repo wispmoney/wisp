@@ -10,6 +10,7 @@ export function Tooltip({label, children}: {label: string; children: ReactElemen
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner
           sideOffset={TOOLTIP_GAP}
+          collisionAvoidance={{fallbackAxisSide: 'none'}}
           collisionPadding={SCREEN_EDGE_GAP}
           className='z-50'
         >

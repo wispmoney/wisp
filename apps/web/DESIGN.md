@@ -61,13 +61,14 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 - A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
 - A short message is one bar in the ink colour, dark on the light theme and light on the dark one, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
+- A popover keeps the side it opened on, below or above its button.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one uncovered outline, apart from hover.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. A chosen value stays on its label's line and ends in "…". Keyboard focus is one uncovered outline, apart from hover.
 - Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 

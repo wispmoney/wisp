@@ -100,7 +100,6 @@ function PropertyRows() {
             data-sample='property-one-line'
             label='Note'
             value={LONG_NAME}
-            oneLine
             onClick={nothing}
           />
           <PropertyRow

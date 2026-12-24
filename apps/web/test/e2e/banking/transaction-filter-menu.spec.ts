@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   MerchantGroupsResponse,
   RecurringSeriesLists,
+  TagWithCount,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -10,7 +11,15 @@ import type {
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, test, transactionList} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow, outside} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  outside,
+} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {datesButton, filterChip} from '../../utils/transaction-filters';
 
@@ -37,10 +46,10 @@ const rowFill = (option: Locator) =>
   option.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
-async function openHistory(page: Page, size = {width: 1440, height: 900}) {
+async function openHistory(page: Page, size = {width: 1440, height: 900}, search = '') {
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize(size);
-  await page.goto('/transactions');
+  await page.goto(`/transactions${search}`);
 }
 
 async function openLayer(page: Page) {
@@ -173,6 +182,96 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   await accounts.nth(2).hover();
   await expect.poll(() => rowFill(accounts.nth(2))).not.toBe(CLEAR);
   expect(await rowFill(accounts.first())).toBe(CLEAR);
+});
+
+test('in every window each filter opens and closes with the pop-up on one side of its button, its near edge in place and its title in view', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await fourAccounts(bankData);
+  for (const [width, height] of [
+    [1040, 620],
+    [1040, 760],
+    [1211, 700],
+    [1440, 900],
+  ]) {
+    await openHistory(page, {width, height});
+    const button = await edgesOf(filterPanel(page).trigger);
+    const layer = await openLayer(page);
+    await layer.more.click();
+    await animationsSettled(layer.root);
+    const near = (await edgesOf(layer.root)).top;
+    expect(near).toBeGreaterThan(button.bottom);
+    for (const title of await layer.facets.locator('span > span:first-child').allTextContents()) {
+      const where = `${title} at ${width} by ${height}`;
+      await layer.facet(title).click();
+      await expect(layer.heading(title)).toBeInViewport({ratio: 1});
+      await animationsSettled(layer.root);
+      const step = await edgesOf(layer.root);
+      expect(step.top, where).toBeCloseTo(near, 0);
+      expect(step.bottom, where).toBeLessThanOrEqual(height);
+      await layer.back.click();
+      await animationsSettled(layer.root);
+      expect((await edgesOf(layer.root)).top, `back from ${where}`).toBeCloseTo(near, 0);
+    }
+  }
+});
+
+test('every filter keeps its row one line high with a very long value', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  const long = 'EXAMPLESHOPWITHAVERYLONGNAMEANDNOSPACES';
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        name: `Example ${long}`,
+        transactions: [
+          {...paying(long, '-500.00'), tags: [{name: long, color: 'blue'}]},
+          ...history(),
+        ],
+      },
+      {name: 'Example Savings'},
+    ],
+  });
+  await page.goto('/transactions');
+  const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
+  const chosen = new URLSearchParams({
+    merchantGroup: await merchantId(page, long),
+    date: JSON.stringify({from: '2025-01-01', to: '2026-11-10'}),
+    amount: JSON.stringify({min: '1234567.89', max: '9234567.89'}),
+    categories: JSON.stringify(['HOME_IMPROVEMENT', 'TAXES_AND_GOVERNMENT']),
+    bankAccountIds: JSON.stringify([bankAccounts[0].id]),
+    cashFlows: JSON.stringify(['OWN_TRANSFER', 'SPENDING']),
+    tagIds: JSON.stringify([tags[0].id]),
+    sort: JSON.stringify({by: 'amount', order: 'ASC'}),
+  });
+  for (const width of [320, 390, 1000, 1440])
+    for (const at of [atUsualText, atLargeText]) {
+      const rows = async (search: string) => {
+        await openHistory(page, {width, height: 900}, search);
+        return openLayer(page);
+      };
+      let empty: number[] = [];
+      const heights = (facets: Locator) =>
+        facets.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height));
+      const {facets, more} = await rows('');
+      await more.click();
+      await expect(facets).toHaveCount(9);
+      await at(page, async () => {
+        empty = await heights(facets);
+      });
+      const {facet} = await rows(`?${chosen}`);
+      await expect(facets).toHaveCount(9);
+      await expect(facet('Merchant')).toHaveText(`Merchant${long}`);
+      await expect(facet('Tags')).toHaveText(`Tags${long}`);
+      await at(page, async () => {
+        expect(layoutShifts(empty, await heights(facets)), `${width}px`).toEqual([]);
+        for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
+      });
+    }
 });
 
 test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({

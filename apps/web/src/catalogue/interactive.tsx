@@ -583,13 +583,32 @@ function ChoiceStates() {
           empty='Any'
         />
       </Specimen>
+      <Specimen state='Leads to more choices, nothing chosen'>
+        <ChoiceStep
+          data-sample='choice-step-empty'
+          className='max-w-64'
+          icon={<ShoppingBasket />}
+          label='Category'
+          empty='Any'
+        />
+      </Specimen>
       <Specimen state='Leads to more choices, long value'>
         <ChoiceStep
-          data-sample='choice-step-wrapped'
+          data-sample='choice-step-long'
           className='max-w-64'
           icon={<ShoppingBasket />}
           label='Category'
           value='Groceries, Eating out, Home improvement, Transportation, Shopping'
+          empty='Any'
+        />
+      </Specimen>
+      <Specimen state='Leads to more choices, long value without spaces'>
+        <ChoiceStep
+          data-sample='choice-step-unbroken'
+          className='max-w-64'
+          icon={<ShoppingBasket />}
+          label='Category'
+          value={UNBROKEN}
           empty='Any'
         />
       </Specimen>

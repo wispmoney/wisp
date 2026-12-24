@@ -1091,7 +1091,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
-  &:is([aria-current='true'], [data-selected], [data-picked]) {
+  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted] {
@@ -1105,7 +1105,7 @@
     &:hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-selected], [data-picked]):hover:is(:enabled, a):not(
+    &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]):hover:is(:enabled, a):not(
         [aria-disabled='true']
       ) {
       --row-fill: var(--color-row-selected-hover);
@@ -1114,12 +1114,12 @@
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-selected])::before {
+  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])))::before {
     @media (forced-colors: active) {
       border: var(--spacing-hairline) solid var(--color-forced-edge);
     }
   }
-  &:is([aria-current='true'], [data-selected], [data-picked]):active:is(:enabled, a):not(
+  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]):active:is(:enabled, a):not(
       [aria-disabled='true']
     ) {
     --row-fill: var(--color-row-selected-press);

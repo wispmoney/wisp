@@ -17,6 +17,7 @@ import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
+import {KEEPS_SIDE, usePopupSide} from './use-popup-side';
 import {useWide} from './use-wide';
 
 type InSheet = {close: () => void};
@@ -52,6 +53,8 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
   };
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const titleId = useId();
+  const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
+  const side = usePopupSide(open && wide, triggerNode, 'bottom');
 
   if (!wide)
     return (
@@ -73,10 +76,11 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
 
   return (
     <BaseMenu.Root open={open} onOpenChange={ignoresNotices((next) => setOpen(next))}>
-      <BaseMenu.Trigger render={trigger} />
+      <BaseMenu.Trigger ref={setTriggerNode} render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner
-          side='bottom'
+          side={side}
+          collisionAvoidance={KEEPS_SIDE}
           align='end'
           sideOffset={POPUP_GAP}
           collisionPadding={SCREEN_EDGE_GAP}

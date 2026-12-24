@@ -19,6 +19,7 @@ import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {ScrollArea} from './scroll-area';
+import {KEEPS_SIDE, usePopupSide} from './use-popup-side';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel';
@@ -218,6 +219,7 @@ export function Layer({
       onBack();
     } else onClose();
   });
+  const side = usePopupSide(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
   const settled = (isOpen: boolean) => {
     if (!isOpen) detach();
   };
@@ -283,7 +285,8 @@ export function Layer({
           <Popover.Portal>
             <Popover.Positioner
               anchor={above ? anchor : openerOf(opener)}
-              side={above ? 'top' : 'bottom'}
+              side={side}
+              collisionAvoidance={KEEPS_SIDE}
               align={above ? 'center' : 'end'}
               sideOffset={POPUP_GAP}
               collisionPadding={SCREEN_EDGE_GAP}
