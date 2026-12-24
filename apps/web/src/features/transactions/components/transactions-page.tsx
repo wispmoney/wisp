@@ -54,9 +54,9 @@ import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspecto
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
+import {useSettingsView} from '@/hooks/use-settings-view';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {savedDataStatus} from '@/utils/query-status';
@@ -767,7 +767,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
     setInput(search || '');
   }
   const settled = useDebouncedValue(input);
-  const settingsOpen = useIsSettingsOpen();
+  const settingsOpen = useSettingsView() !== undefined;
   useEffect(() => {
     const next = settled.trim() || undefined;
     if (settingsOpen || settled !== input || next === search) return;

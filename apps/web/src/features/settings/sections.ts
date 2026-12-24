@@ -11,6 +11,8 @@ import {
   UserRound,
 } from 'lucide-react';
 
+import type {SettingsSectionKey} from '@/hooks/use-settings-view';
+
 export type SettingsSection = {
   key: SettingsSectionKey;
   to:
@@ -25,18 +27,6 @@ export type SettingsSection = {
   label: string;
   icon: LucideIcon;
 };
-
-export const SETTINGS_SECTION_KEYS = [
-  'profile',
-  'security',
-  'data',
-  'appearance',
-  'notifications',
-  'categories',
-  'tags',
-  'integrations',
-] as const;
-export type SettingsSectionKey = (typeof SETTINGS_SECTION_KEYS)[number];
 
 const profile: SettingsSection = {
   key: 'profile',

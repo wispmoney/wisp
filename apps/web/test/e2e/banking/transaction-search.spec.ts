@@ -68,6 +68,30 @@ test('emptying the search box, or Escape in it, takes the search out of the addr
   expect(searchParam(page).get('uncategorized')).toBe('true');
 });
 
+test('an address with an unknown settings section opens no Settings, and search still filters', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          shopRow(0, '2026-10-12', {description: 'Example Shop'}),
+          shopRow(1, '2026-09-03', {description: 'Example Bakery'}),
+        ],
+      },
+    ],
+  });
+  const {search, rows} = transactionList(page);
+  await page.goto('/transactions?settings=unknown');
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Settings'})).not.toHaveAttribute('aria-current');
+  await search.fill('bakery');
+  await expect(rows).toHaveCount(1);
+  await expect.poll(() => searchParam(page).get('search')).toBe('bakery');
+});
+
 test('a search within dates that matches nothing widens to all dates', async ({page, bankData}) => {
   await bankData({
     accounts: [

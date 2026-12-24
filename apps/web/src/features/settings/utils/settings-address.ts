@@ -10,8 +10,7 @@ import {
 import {useEffect} from 'react';
 
 import {isMobileScreen} from '@/hooks/use-is-mobile';
-
-import {SETTINGS_SECTION_KEYS, type SettingsSectionKey} from '../sections';
+import {type SettingsView, isSettingsView, validateSettingsSearch} from '@/hooks/use-settings-view';
 
 let appShown = false;
 
@@ -22,19 +21,10 @@ export const useNoteAppShown = () =>
 
 export const opensWithPage = () => !appShown;
 
-export type SettingsView = SettingsSectionKey | 'index';
-
 declare module '@tanstack/react-router' {
   interface HistoryState {
     settingsOver?: boolean;
   }
-}
-
-const isView = (value: unknown): value is SettingsView =>
-  value === 'index' || SETTINGS_SECTION_KEYS.includes(value as SettingsSectionKey);
-
-export function validateSettingsSearch(search: Record<string, unknown>): {settings?: SettingsView} {
-  return isView(search.settings) ? {settings: search.settings} : {};
 }
 
 // TanStack Router: lazyRouteComponent reloads the page when a deploy has removed its chunk.
@@ -64,7 +54,7 @@ function viewAt(pathname: string): SettingsView | undefined {
   if (path === '/settings') return 'index';
   if (path === '/settings/account') return 'profile';
   const key = path.slice('/settings/'.length);
-  return isView(key) && key !== 'index' ? key : undefined;
+  return isSettingsView(key) && key !== 'index' ? key : undefined;
 }
 
 const OVER_HOME = new Set([
@@ -99,10 +89,6 @@ export function openSettingsOverPage(location: ParsedLocation) {
     replace: true,
     resetScroll: false,
   });
-}
-
-export function useSettingsView() {
-  return useLocation({select: (location) => validateSettingsSearch(location.search).settings});
 }
 
 export function useShowSettings() {

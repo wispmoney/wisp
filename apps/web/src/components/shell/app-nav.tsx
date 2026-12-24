@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
-import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
 import {useIsWide} from '@/hooks/use-is-wide';
+import {useSettingsView} from '@/hooks/use-settings-view';
 import {cn} from '@/utils/cn';
 
 import {marksTyping} from './marks-typing';
@@ -37,7 +37,7 @@ const NAV_ITEMS: NavItem[] = [
 
 function useIsCurrent() {
   const pathname = useLocation({select: (location) => location.pathname});
-  const settingsOpen = useIsSettingsOpen();
+  const settingsOpen = useSettingsView() !== undefined;
   const wide = useIsWide();
   const within = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   return (item: NavItem) =>

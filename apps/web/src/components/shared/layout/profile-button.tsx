@@ -2,7 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {UserRound} from 'lucide-react';
 
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {useIsSettingsOpen} from '@/hooks/use-is-settings-open';
+import {useSettingsView} from '@/hooks/use-settings-view';
 import {cn} from '@/utils/cn';
 
 import {PROFILE, PROFILE_MARK} from './profile-look';
@@ -13,7 +13,7 @@ function initialOf(name: string | undefined) {
 }
 
 export function ProfileButton({className}: {className?: string}) {
-  const settingsOpen = useIsSettingsOpen();
+  const settingsOpen = useSettingsView() !== undefined;
   const initial = initialOf(useCurrentAccount({skipFetch: true}).currentAccount?.name);
   return (
     <Link
