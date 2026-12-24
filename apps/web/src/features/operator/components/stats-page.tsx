@@ -157,7 +157,7 @@ function WeeklyCard({rows}: {rows: Row[]}) {
           <Empty>No sign-ups yet.</Empty>
         ) : (
           <ChartContainer
-            className='aspect-auto h-60 w-full'
+            className='aspect-auto h-60 w-full cursor-crosshair'
             config={{
               signUps: {color: 'var(--color-chart-secondary)'},
               activatedToDate: {color: 'var(--color-chart-primary)'},

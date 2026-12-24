@@ -59,11 +59,10 @@ for (const width of [1440, 1280, 390, 320]) {
 
         await page.getByRole('combobox', {name: 'Source'}).click();
         await page.getByRole('option', {name: 'newsletter'}).click();
-        await expect(
-          page.getByRole('img', {
-            name: /^Sign-ups per week and accounts activated so far for newsletter/,
-          }),
-        ).toBeVisible();
+        const newsletter = page.getByRole('img', {
+          name: /^Sign-ups per week and accounts activated so far for newsletter/,
+        });
+        await expect(newsletter.locator('svg.recharts-surface')).toHaveCSS('cursor', 'crosshair');
         await page.mouse.move(0, 0);
         await expect(page.locator('.recharts-tooltip-wrapper .numeric:visible')).toHaveCount(0);
 

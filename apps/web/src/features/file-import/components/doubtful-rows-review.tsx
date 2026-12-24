@@ -357,7 +357,7 @@ function Choice({
     <label
       className={cn(
         ROW,
-        'relative min-h-14 cursor-pointer py-2 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default',
+        'relative min-h-14 py-2 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
         checked && 'wash-selection hover:wash-selection-hover',
         divided && 'border-t',
       )}

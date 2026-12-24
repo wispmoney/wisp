@@ -11,7 +11,7 @@ type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   onRemove: () => void;
 };
 
-const PART = 'focus-inside hit-area press min-h-chip cursor-pointer rounded-chip outline-none';
+const PART = 'focus-inside hit-area press min-h-chip rounded-chip outline-none';
 
 export function FilterChip({
   label,

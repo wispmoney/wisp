@@ -262,7 +262,7 @@ function draw<Rest>({
   return {
     className: cn(
       drawn.className,
-      'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
+      'group/row row-surface text-left disabled:opacity-50',
       className,
     ),
     children: drawn.children,

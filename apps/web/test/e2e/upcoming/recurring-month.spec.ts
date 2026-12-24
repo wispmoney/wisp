@@ -210,6 +210,10 @@ for (const viewport of [
       'Housing and utilities €77.00 a month, Services €40.00 a month, Insurance €30.00 a month, Health and fitness €29.99 a month',
     );
     await chart.getByTestId('recurring-bar-segment').nth(2).hover();
+    await expect(chart.getByTestId('recurring-bar-segment').nth(2)).toHaveCSS(
+      'cursor',
+      'crosshair',
+    );
     await expect(readout(chart)).toHaveText('Insurance · €30.00 a month');
     await expect(readout(chart).locator('svg')).toHaveCount(1);
     expect(await listTop('Coming up')).toBe(monthTop);

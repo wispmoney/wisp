@@ -152,13 +152,7 @@ function TickRow({
 }) {
   return (
     <li>
-      <label
-        className={cn(
-          ROW_TRACKS,
-          'cursor-pointer grid-cols-[auto_2.25rem_minmax(0,1fr)]',
-          ROW_INTERACTION,
-        )}
-      >
+      <label className={cn(ROW_TRACKS, 'grid-cols-[auto_2.25rem_minmax(0,1fr)]', ROW_INTERACTION)}>
         <Checkbox
           checked={ticked}
           onCheckedChange={(on) => onToggle([row.id], on === true)}
@@ -197,9 +191,7 @@ function SwapGroup({
 
   return (
     <li>
-      <label
-        className={cn(ROW_TRACKS, 'cursor-pointer grid-cols-[auto_minmax(0,1fr)]', ROW_INTERACTION)}
-      >
+      <label className={cn(ROW_TRACKS, 'grid-cols-[auto_minmax(0,1fr)]', ROW_INTERACTION)}>
         <Checkbox
           checked={state}
           onCheckedChange={(on) => onToggle(ids, on === true)}
