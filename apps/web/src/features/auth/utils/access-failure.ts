@@ -15,7 +15,7 @@ export function accessFailure(
   return asFailure(repeatable && unanswered ? message : saveFailureText(error, message));
 }
 
-export const SIGN_UP_CLOSED: FormMessageContent = {
+const SIGN_UP_CLOSED: FormMessageContent = {
   kind: 'warning',
   text: "Sign-up isn't open yet.",
 };

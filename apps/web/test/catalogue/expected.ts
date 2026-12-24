@@ -692,7 +692,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 48, borderRadius: '40px'},
       wide: {height: 0},
     },
-    {sample: 'wordmark', part: 'a', both: {height: 35}},
+    {sample: 'wordmark-link', part: 'a', both: {height: 35}},
     {
       sample: 'nav-current',
       both: {height: 48, fontSize: 11.52, fontWeight: '640', borderRadius: '40px'},

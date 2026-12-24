@@ -426,7 +426,7 @@ export function Catalogue() {
       <Chapter id='wordmark' title='Wordmark'>
         <Specimens>
           <Specimen state='Link to Home'>
-            <span className='flex' data-sample='wordmark'>
+            <span className='flex' data-sample='wordmark-link'>
               <Wordmark />
             </span>
           </Specimen>
