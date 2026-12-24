@@ -43,14 +43,8 @@ export function drawTransaction({
       ? `tagged ${transaction.tags.map(({name}) => name).join(', ')}`
       : null,
   ].filter(Boolean);
-  const detail = [
-    dateInDetail,
-    shownCategoryOf(transaction),
-    account,
-    ...transaction.tags.map(({name}) => name),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const detail = [dateInDetail, shownCategoryOf(transaction), account].filter(Boolean).join(' · ');
+  const tags = transaction.tags.map(({name}) => ` · ${name}`).join('');
 
   return {
     title: (
@@ -70,6 +64,7 @@ export function drawTransaction({
           />
         )}
         {detail}
+        {tags && <span aria-hidden>{tags}</span>}
       </span>
     ),
     value: (
