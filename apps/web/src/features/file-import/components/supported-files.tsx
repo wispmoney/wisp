@@ -1,7 +1,7 @@
 import type {BankImportLayout} from '@wisp/contracts';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -88,7 +88,7 @@ function LayoutRow({layout}: {layout: BankImportLayout}) {
     } catch (error) {
       setPending(false);
       if (wasToasted(error)) return;
-      toast.error(`Couldn't remove ${layout.bankName}`, {
+      notice.failure(`Couldn't remove ${layout.bankName}`, {
         description: 'Try again in a moment.',
         id: `bank-import-layout-remove-failed-${layout.id}`,
       });

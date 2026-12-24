@@ -6,8 +6,8 @@ import type {
 } from '@wisp/contracts';
 import {ChevronLeft, ChevronRight, CircleCheck, X} from 'lucide-react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -311,7 +311,7 @@ function CheckCard({
         onError: (error) => {
           setPicked(given ?? null);
           if (!wasToasted(error)) {
-            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
+            notice.failure("Couldn't preview the category changes. Nothing was saved. Try again.", {
               description: rateLimitDescription(error),
             });
           }

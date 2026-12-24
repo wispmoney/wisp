@@ -1,7 +1,7 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api, wasToasted} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
@@ -53,7 +53,7 @@ export const useUpdateTimeZone = () => {
 export const useUpdateAiCategorization = () => {
   const {mutate, isPending} = useAccountMutation({
     onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't save the setting. Try again.");
+      if (!wasToasted(error)) notice.failure("Couldn't save the setting. Try again.");
     },
   });
 

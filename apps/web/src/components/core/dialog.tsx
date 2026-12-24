@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
+import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {ScrollArea} from './scroll-area';
 
@@ -29,7 +30,7 @@ export function Dialog({
   onConfirm,
 }: DialogProps) {
   return (
-    <AlertDialog.Root open={open} onOpenChange={(next: boolean) => onOpenChange(next)}>
+    <AlertDialog.Root open={open} onOpenChange={ignoresNotices((next) => onOpenChange(next))}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
         <AlertDialog.Popup

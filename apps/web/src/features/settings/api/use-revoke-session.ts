@@ -1,7 +1,7 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {AUTH_ERROR_COPY, type Session} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api, errorCode} from '@/utils/api';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
@@ -17,7 +17,7 @@ export const useRevokeSession = () => {
     },
 
     onSuccess: (_data, data) => {
-      toast.success('Device logged out.');
+      notice('Device logged out.');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.id !== data.id);
@@ -27,7 +27,7 @@ export const useRevokeSession = () => {
       const refusal = alreadyGone(error);
       if (refusal) {
         const {title, description} = AUTH_ERROR_COPY[refusal];
-        toast.error(title, {description});
+        notice.failure(title, {description});
         await queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
       }
     },

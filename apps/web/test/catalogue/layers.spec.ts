@@ -10,6 +10,7 @@ import {
   expectOwnFonts,
   swipeDrawerDown,
 } from '../utils/layout';
+import {toasts} from '../utils/toasts';
 
 const PHONE = {width: 390, height: 844};
 const WIDE = {width: 1280, height: 900};
@@ -278,7 +279,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await openCatalogue(page);
       const opener = page.locator('[data-sample="dialog-open"]');
       const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
-      const deleted = page.locator('[data-notice]').filter({hasText: 'Account deleted'});
+      const deleted = toasts(page).filter({hasText: 'Account deleted'});
       await opener.click();
       await expect(dialog).toBeVisible();
       for (let i = 0; i < 4; i++) {
@@ -300,7 +301,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await opener.click();
       await page.goBack();
       await expect(dialog).toHaveCount(0);
-      await expect(deleted).toHaveCount(0);
+      await expect(deleted).toBeHidden();
 
       await opener.click();
       await dialog.getByRole('button', {name: 'Delete account'}).click();
@@ -329,7 +330,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await page.setViewportSize({...viewport, width});
         await openCatalogue(page);
         await page.locator('[data-sample="notice-open"]').click();
-        const notice = page.locator('[data-notice]');
+        const notice = toasts(page);
         await expect(notice).toBeVisible();
         await page.locator('[data-sample="filters-open"]').click();
         await expect(layer(page)).toBeVisible();
@@ -364,7 +365,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await expect(layer(page)).toHaveCount(0);
       }
       await page.locator('[data-sample="notice-open"]').click();
-      await expectOwnFonts(page.locator('[data-notice]'));
+      await expectOwnFonts(toasts(page));
     });
 
     test('a layer that opens above its button is centred over it from 1000 px, and a sheet below', async ({
@@ -418,14 +419,14 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await openCatalogue(page);
       await page.clock.pauseAt(Date.now() + 1_000);
       const opener = page.locator('[data-sample="notice-open"]');
-      const notice = page.locator('[data-notice]:not([data-limited])');
+      const notice = toasts(page);
       await opener.click();
       await page.mouse.move(0, 0);
       await expect(notice).toHaveText(/12 transactions changed to Groceries/);
       await page.clock.runFor(5_900);
       await expect(notice).toBeVisible();
       await page.clock.runFor(200);
-      await expect(notice).toHaveCount(0);
+      await expect(notice).toBeHidden();
 
       await opener.click();
       await notice.hover();
@@ -433,7 +434,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(notice).toBeVisible();
       await page.mouse.move(0, 0);
       await page.clock.runFor(6_100);
-      await expect(notice).toHaveCount(0);
+      await expect(notice).toBeHidden();
 
       await opener.focus();
       await page.keyboard.press('Enter');
@@ -466,7 +467,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await expect(page.locator('[data-layer="tooltip"]')).toBeVisible();
         await expectAccessible(page);
         await page.locator('[data-sample="notice-open"]').click();
-        await expect(page.locator('[data-notice]')).toBeVisible();
+        await expect(toasts(page)).toBeVisible();
         await expectAccessible(page);
         await page.mouse.move(0, 0);
       }

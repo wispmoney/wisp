@@ -1,7 +1,7 @@
-import {toast} from 'sonner';
+import {notice} from '@/components/core/notice';
 
 export const toastFailure = (about: string, message: string) =>
-  toast.error(message, {description: about});
+  notice.failure(message, {description: about});
 
 export const toastOutcome = (about: string, message: string) =>
-  toast(message, {description: about});
+  notice(message, {description: about});

@@ -15,6 +15,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
+import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {ScrollArea} from './scroll-area';
@@ -42,7 +43,7 @@ export type LayerProps = {
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
 
-type ChangeDetails = {reason: string; cancel: () => void};
+type ChangeDetails = {reason: string; event: Event; cancel: () => void};
 
 const STEP_OPENER = 'button, a, input, [role="option"]';
 
@@ -210,13 +211,13 @@ export function Layer({
       return openerBox.current ?? new DOMRect();
     },
   };
-  const change = (next: boolean, details: ChangeDetails) => {
+  const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
     if (onBack && details.reason !== 'close-press') {
       details.cancel();
       onBack();
     } else onClose();
-  };
+  });
   const settled = (isOpen: boolean) => {
     if (!isOpen) detach();
   };

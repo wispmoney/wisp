@@ -1,6 +1,6 @@
 import {useMutation} from '@tanstack/react-query';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {signOut} from '@/query-client';
 import {beginLogout, completePendingLogout} from '@/utils/api';
 import {unsubscribeDevice} from '@/utils/push-device';
@@ -21,7 +21,7 @@ export const useLogOut = () => {
     },
     onSuccess: (confirmed) => {
       if (!confirmed)
-        toast.error("Couldn't confirm the logout", {
+        notice.failure("Couldn't confirm the logout", {
           description:
             'Your saved data is removed from this device. Logging out finishes once Wisp is reachable.',
           id: 'logout-unconfirmed',

@@ -12,11 +12,12 @@ import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 import {
   closeDetails,
   detail,
+  hideSwitch,
   monthLabels,
   openSeries,
   properties,
@@ -426,6 +427,35 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   await expect(listed).toHaveCount(45);
   expect(await listedIds(page, name)).toEqual(newest(45));
   await expect(loadMore).toBeHidden();
+});
+
+test('a later page that fails is told once, so a closed message stays closed and Undo of hiding shows', async ({
+  page,
+  bankData,
+}) => {
+  const name = 'Example Insurance';
+  const dates = monthsFrom(2025, 2, 3, 21).map((date): [string, string] => [date, '-9.00']);
+  await addSeries(bankData, payments(name, 'INSURANCE', dates));
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await failLaterPages(page, '**/bank-transactions?**', (params) => {
+    const index = params.get('pagination[pageIndex]');
+    return index === '0' ? null : index;
+  });
+  await page.goto('/upcoming');
+  await openSeries(page, name);
+  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+  await loadMore.click();
+  await expect(listedPayments(page, name)).toHaveCount(20);
+  await loadMore.click();
+  const failure = toasts(page).filter({hasText: "Couldn't load more."});
+  await expect(failure).toBeVisible();
+  await toasts(page).getByRole('button', {name: 'Close'}).click();
+  await expect(failure).toBeHidden();
+
+  await hideSwitch(page).click();
+  await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
+  await expect(hideSwitch(page)).toBeEnabled();
+  expect(await countAfterToasts(page, page.getByText("Couldn't load more."))).toBe(0);
 });
 
 test('opens a series as a removable filter on the transactions list', async ({page, bankData}) => {

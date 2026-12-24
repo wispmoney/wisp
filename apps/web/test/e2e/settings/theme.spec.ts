@@ -2,6 +2,8 @@ import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
+import {themeColour} from '../../utils/panel-chart';
+import {toasts} from '../../utils/toasts';
 
 const themeOption = (page: Page, name: string) => page.getByRole('radio', {name, exact: true});
 const storedTheme = (page: Page) => page.evaluate(() => localStorage.getItem('vite-ui-theme'));
@@ -47,7 +49,7 @@ test.describe('Theme Switcher', () => {
     expect(await storedTheme(page)).toBe('light');
   });
 
-  test('should switch to dark theme, toasts included, over a light system theme', async ({
+  test('should switch to dark theme, messages included, over a light system theme', async ({
     page,
   }) => {
     await page.emulateMedia({colorScheme: 'light'});
@@ -66,10 +68,7 @@ test.describe('Theme Switcher', () => {
     await page.goto('/settings/profile');
     await profileSettings(page).rename('Example Name');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
-      'data-sonner-theme',
-      'dark',
-    );
+    await expect(toasts(page)).toHaveCSS('background-color', await themeColour(page, 'ink'));
   });
 
   test('should switch to system theme', async ({page}) => {

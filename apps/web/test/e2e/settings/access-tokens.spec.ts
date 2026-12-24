@@ -86,7 +86,6 @@ async function minimumButtonHeight(root: Locator) {
 test('delivers the created secret only to the dialog, keeping query and mutation caches secret-free', async () => {
   const {client, renderHook} = createHookHarness({
     '@/utils/api': {api: {post: () => Promise.resolve({...tokenMetadata, token: secret})}},
-    sonner: {toast: {}},
   });
   let shown: string | undefined;
   client.setQueryData(['personal-access-tokens'], []);
@@ -641,6 +640,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
     await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
     expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
+    await toasts(page).getByRole('button', {name: 'Close'}).click();
     revokeFails = 'conflict';
     await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
     await page.keyboard.press('Enter');
