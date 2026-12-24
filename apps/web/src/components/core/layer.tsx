@@ -17,10 +17,10 @@ import {cn} from '@/utils/cn';
 import {IconButton} from './icon-button';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
+import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
-import {KEEPS_SIDE, usePopupPlace} from './use-popup-side';
+import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel';
@@ -221,7 +221,11 @@ export function Layer({
       onBack();
     } else onClose();
   });
-  const {side, room} = usePopupPlace(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
+  const {side, whole, gap, onParts} = usePopupPlace(
+    popupOpen,
+    openerOf(opener),
+    above ? 'top' : 'bottom',
+  );
   const settled = (isOpen: boolean) => {
     if (!isOpen) detach();
   };
@@ -238,7 +242,8 @@ export function Layer({
   );
   const content = (
     <PopupContent
-      room={presentation === 'popover' ? room : undefined}
+      whole={presentation === 'popover' && whole}
+      onParts={onParts}
       className={BLEED[presentation].whole}
     >
       {header}
@@ -288,7 +293,7 @@ export function Layer({
               side={side}
               collisionAvoidance={KEEPS_SIDE}
               align={above ? 'center' : 'end'}
-              sideOffset={POPUP_GAP}
+              sideOffset={gap}
               collisionPadding={SCREEN_EDGE_GAP}
               positionMethod='fixed'
               className='z-40'
