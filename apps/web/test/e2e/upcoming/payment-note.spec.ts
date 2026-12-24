@@ -4,8 +4,8 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {test as base, expect, paymentDetails} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {noteFromAnotherDevice, recordNoteSaves, savedNote} from '../../utils/notes';
-import {detail, openSeries} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
+import {detail, openSeries} from '../../utils/upcoming';
 
 const HOTEL = 'Example Hotel';
 
