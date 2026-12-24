@@ -21,7 +21,7 @@ import {refuseField} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
-import {useCopy} from '../access-tokens/use-copy';
+import {useCopy} from '@/hooks/use-copy';
 import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 import {SettingsFormActions} from '../settings-form';
