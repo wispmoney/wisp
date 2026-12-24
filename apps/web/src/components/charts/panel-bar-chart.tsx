@@ -154,7 +154,7 @@ export function PanelBarChart({
     <div className='relative'>
       {measurer}
       <ChartContainer
-        className={cn('aspect-auto w-full', PANEL_CHART_HEIGHTS[size])}
+        className={cn('aspect-auto w-full cursor-crosshair', PANEL_CHART_HEIGHTS[size])}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
         role='img'
         aria-label={label}

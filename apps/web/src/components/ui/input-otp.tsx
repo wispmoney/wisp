@@ -11,10 +11,7 @@ const InputOTP = React.forwardRef<
   <OTPInput
     ref={ref}
     containerClassName={cn('flex items-center gap-2 has-disabled:opacity-50', containerClassName)}
-    className={cn(
-      'disabled:cursor-not-allowed max-sm:text-base pointer-coarse:text-base',
-      className,
-    )}
+    className={cn('max-sm:text-base pointer-coarse:text-base', className)}
     {...props}
   />
 ));

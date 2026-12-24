@@ -155,7 +155,7 @@ function Bands({
           d={d}
           fill={nodeColor(node)}
           fillOpacity={bandOpacity(active, node.key)}
-          className='transition-[fill-opacity] duration-150 motion-reduce:transition-none'
+          className='cursor-crosshair transition-[fill-opacity] duration-150 motion-reduce:transition-none'
           onPointerEnter={() => onActive(node.key)}
         />
       ))}

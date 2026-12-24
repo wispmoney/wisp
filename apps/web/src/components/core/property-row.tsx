@@ -92,7 +92,7 @@ export function PropertyRow({
         aria-disabled={busy || undefined}
         data-property
         onClick={busy ? undefined : onClick}
-        className={cn('row-surface', ROW, busy ? 'cursor-default' : 'cursor-pointer')}
+        className={cn('row-surface', ROW)}
         {...data}
       >
         <span className={LABEL}>{label}</span>

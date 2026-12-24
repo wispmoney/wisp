@@ -69,6 +69,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. A chosen value stays on its label's line and ends in "…". Keyboard focus is one uncovered outline, apart from hover.
+- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 

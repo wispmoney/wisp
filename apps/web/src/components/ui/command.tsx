@@ -52,7 +52,7 @@ const CommandDialog = ({children, ...props}: DialogProps) => {
 const COMMAND_INPUT_ROW = 'flex shrink-0 items-center border-b px-3';
 const COMMAND_INPUT_ICON = 'mr-2 h-4 w-4 shrink-0 opacity-50';
 const COMMAND_INPUT_FIELD =
-  'flex h-11 w-full min-w-0 rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 max-sm:text-base pointer-coarse:text-base';
+  'flex h-11 w-full min-w-0 rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground disabled:opacity-50 max-sm:text-base pointer-coarse:text-base';
 
 const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
@@ -129,7 +129,7 @@ const CommandItem = React.forwardRef<
       ref={ref}
       data-checked={checked || undefined}
       className={cn(
-        'relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body select-none active:wash-selection data-checked:wash-selection data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-hover group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground group-data-arrowed/command:data-[selected=true]:outline-2 group-data-arrowed/command:data-[selected=true]:-outline-offset-2 group-data-arrowed/command:data-[selected=true]:outline-ring data-checked:group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected=true]:wash-hover pointer-fine:data-[selected=true]:text-accent-foreground data-checked:pointer-fine:data-[selected=true]:wash-selection-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>svg]:size-4',
+        'relative flex touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body select-none active:wash-selection data-checked:wash-selection data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-hover group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground group-data-arrowed/command:data-[selected=true]:outline-2 group-data-arrowed/command:data-[selected=true]:-outline-offset-2 group-data-arrowed/command:data-[selected=true]:outline-ring data-checked:group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected=true]:wash-hover pointer-fine:data-[selected=true]:text-accent-foreground data-checked:pointer-fine:data-[selected=true]:wash-selection-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>svg]:size-4',
         className,
       )}
       {...props}

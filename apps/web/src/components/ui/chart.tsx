@@ -46,6 +46,8 @@ function ChartContainer({
         data-chart={chartId}
         className={cn(
           CHART_TOUCH_AREA,
+          // Recharts: sets its own cursor on the chart surface.
+          '[&_.recharts-wrapper]:[cursor:inherit]!',
           "flex aspect-video justify-center text-body-small [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-surface]:outline-hidden [&_svg_*]:outline-none",
           className,
         )}

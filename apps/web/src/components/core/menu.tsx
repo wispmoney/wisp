@@ -26,9 +26,9 @@ type Radio = {value: string; onValueChange: (value: string) => void};
 const RadioContext = createContext<Radio | null>(null);
 
 const OPTION = cn(
-  'row-surface flex min-h-option w-full cursor-pointer items-center gap-4 text-left font-text text-option text-ink outline-none',
+  'row-surface flex min-h-option w-full items-center gap-4 text-left font-text text-option text-ink outline-none',
   '[--fill-inset:var(--inset-option)] [--fill-radius:var(--radius-option)]',
-  'disabled:cursor-default disabled:opacity-50 data-disabled:cursor-default data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:icon-stroke',
+  'disabled:opacity-50 data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:icon-stroke',
   '[&>svg:first-child]:size-option-glyph',
 );
 const CHECKED = 'text-action';
