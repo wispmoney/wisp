@@ -1,32 +1,43 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
 import type {ReactNode} from 'react';
 
+import {cn} from '@/utils/cn';
+
 type TabsProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
+  wraps?: boolean;
   items: ({value: string; label: string} & {[data: `data-${string}`]: string})[];
   children?: ReactNode;
 };
 
-export function Tabs({label, value, onValueChange, items, children}: TabsProps) {
+export function Tabs({label, value, onValueChange, wraps, items, children}: TabsProps) {
   return (
     <BaseTabs.Root value={value} onValueChange={(next: string) => onValueChange(next)}>
       <BaseTabs.List
         aria-label={label}
-        className='relative isolate grid auto-cols-fr grid-flow-col rounded-tabs bg-surface p-0.75 font-text'
+        className={cn(
+          'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
+          wraps
+            ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))]'
+            : 'auto-cols-fr grid-flow-col',
+        )}
       >
         {items.map(({value: tab, label: name, ...data}) => (
           <BaseTabs.Tab
             key={tab}
             value={tab}
             {...data}
-            className='hit-area min-h-control press cursor-pointer rounded-segment px-2 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
+            className={cn(
+              'hit-area min-h-control press cursor-pointer rounded-segment text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink',
+              wraps ? 'px-0.5' : 'px-2',
+            )}
           >
             {name}
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className='absolute top-0.75 bottom-0.75 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
+        <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>

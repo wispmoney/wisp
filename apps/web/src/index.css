@@ -250,6 +250,8 @@
 
 @theme static {
   --container-phone: 17.5rem;
+  --container-tab: 3.375rem;
+  --container-date: 8.5rem;
   --container-reading: 11rem;
   --container-day-line: 13.5rem;
   --container-notice: 26rem;
@@ -628,6 +630,10 @@
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
   --spacing-field-glyph: 18px;
+  --spacing-dated-field: calc(
+    1.5 * var(--text-field-label) + var(--spacing-field) + 2 * 1.35 * var(--text-detail) +
+      --spacing(3)
+  );
   --spacing-chip: 40px;
   --spacing-chip-glyph: 15px;
   --spacing-group-head: 46px;

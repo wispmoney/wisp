@@ -27,7 +27,11 @@ export function PlotFrame({ticks, y, roomFor = [], currency, children}: PlotFram
       data-testid='chart-room'
       className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'
     >
-      <div aria-hidden className='relative text-axis text-ink-quiet tabular-nums'>
+      <div
+        aria-hidden
+        data-chart-axis=''
+        className='relative text-axis text-ink-quiet tabular-nums'
+      >
         <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
           {room.join('\n')}
         </span>

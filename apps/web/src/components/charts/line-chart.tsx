@@ -60,7 +60,7 @@ export function LineChart({
     points
       .slice(run.from, run.to + 1)
       .map((point, offset) => ({index: run.from + offset, cents: value(point)}));
-  const step = count <= 1 ? PLOT_WIDTH : PLOT_WIDTH / (count - 1);
+  const step = count <= 1 ? 2 * PLOT_WIDTH : PLOT_WIDTH / (count - 1);
   const top = y(ticks[ticks.length - 1]);
   const bottom = y(ticks[0]);
   const unfinished = running && known.length > 0 ? known[known.length - 1].to : null;
@@ -92,7 +92,7 @@ export function LineChart({
         {unknown.map(({from, to}) => (
           <rect
             key={from}
-            data-testid='missing-days'
+            data-chart-missing=''
             x={Math.max(0, x(from) - step / 2)}
             width={Math.min(PLOT_WIDTH, x(to) + step / 2) - Math.max(0, x(from) - step / 2)}
             y={top}
@@ -130,7 +130,7 @@ export function LineChart({
                 strokeWidth={isAlone ? 6 : 2.45}
                 strokeLinecap='round'
                 vectorEffect='non-scaling-stroke'
-                data-testid='chart-line'
+                data-chart-line=''
               />
             </g>
           );
@@ -208,7 +208,7 @@ function PointLabels({points}: {points: LinePoint[]}) {
     <div
       ref={row}
       aria-hidden
-      data-testid='chart-dates'
+      data-chart-labels=''
       className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
     >
       {points.map(({key, label}, index) => (

@@ -8,6 +8,7 @@ const twMerge = extendTailwindMerge({
       spacing: [
         'mark',
         'dated-mark',
+        'table-lines',
         'identity-mark',
         'identity-mark-wide',
         'effect-mark',

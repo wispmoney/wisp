@@ -4,9 +4,9 @@ import type {ComponentProps, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 const ICON_BUTTON = cn(
-  'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default',
+  'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default aria-disabled:cursor-default',
   'transition-[background-color,color,scale,opacity] duration-press',
-  'focus-inside hit-area press disabled:opacity-50 [&_svg]:icon-stroke',
+  'focus-inside hit-area press disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:icon-stroke',
 );
 
 const VARIANTS = {
@@ -20,20 +20,25 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'>
   label: string;
   icon: ReactNode;
   variant?: keyof typeof VARIANTS;
+  locked?: boolean;
 };
 
 export function IconButton({
   label,
   icon,
   variant = 'bare',
+  locked = false,
   className,
   type = 'button',
+  onClick,
   ...props
 }: IconButtonProps) {
   return (
     <button
       type={type}
       aria-label={label}
+      aria-disabled={locked || undefined}
+      onClick={locked ? undefined : onClick}
       className={cn(ICON_BUTTON, VARIANTS[variant], className)}
       {...props}
     >
