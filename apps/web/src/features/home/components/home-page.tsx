@@ -4,7 +4,6 @@ import type {ReactNode} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
-import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
@@ -34,13 +33,17 @@ export function HomePage() {
   const now = useNow();
   const {bankConnections} = useGetAllBankConnections();
   return (
-    <PageFrame className='my-6 has-data-framed-title:mt-0 short:has-data-framed-title:mt-3.5'>
+    <PageFrame
+      className='mb-6'
+      phoneRow={
+        <>
+          <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
+          <AddDataButton className='ml-auto' />
+          <ProfileButton className='wide:hidden' />
+        </>
+      }
+    >
       <h1 className='sr-only'>Home</h1>
-      <PageHeader wrap className='[--page-inset:var(--spacing-edge)] max-md:pt-0 wide:hidden'>
-        <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
-        <AddDataButton className='ml-auto' />
-        <ProfileButton className='wide:hidden' />
-      </PageHeader>
       <HomeBody />
     </PageFrame>
   );

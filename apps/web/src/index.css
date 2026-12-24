@@ -574,6 +574,10 @@
   --spacing-option: 53px;
   --spacing-option-glyph: 24px;
   --spacing-choice: 51px;
+  --spacing-choice-lines: max(
+    var(--spacing-choice),
+    1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
+  );
   --spacing-choice-mark: 32px;
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
@@ -604,6 +608,7 @@
   --spacing-pair: 7cqi;
   --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
   --spacing-page: 680px;
+  --spacing-page-top: 16px;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -1908,6 +1913,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --text-button--letter-spacing: -0.018em;
 
       --spacing-edge: clamp(30px, 5vw, 86px);
+      --spacing-page-top: 36px;
       --spacing-control: 36px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);

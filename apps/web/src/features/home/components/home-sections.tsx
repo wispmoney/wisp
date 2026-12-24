@@ -172,9 +172,8 @@ export function HomeSections({
 
   return (
     <PageColumns
-      className='wide:pt-3'
       main={
-        <div className='flex flex-col gap-8 wide:pt-6'>
+        <div className='flex flex-col gap-8'>
           {!wide && failure && !connections && (
             <LoadFailed title="Couldn't load your balance" failure={failure} />
           )}
