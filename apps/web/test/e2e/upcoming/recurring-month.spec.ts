@@ -12,7 +12,7 @@ import {
   row,
   section,
   showView,
-} from '../../utils/recurring';
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 const ENERGY = 'Example Energy';

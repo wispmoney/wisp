@@ -307,11 +307,6 @@
       "count": 1
     }
   },
-  "src/features/banking/api/use-bulk-category-preview.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/banking/api/use-get-bank-balance-trend.ts": {
     "queries/shared-options": {
       "count": 1
@@ -824,6 +819,11 @@
   "src/features/support/components/page-section.tsx": {
     "design/values": {
       "count": 2
+    }
+  },
+  "src/features/transactions/api/use-bulk-category-preview.ts": {
+    "queries/shared-options": {
+      "count": 1
     }
   },
   "src/features/transactions/components/bank-transaction-category-impact.tsx": {

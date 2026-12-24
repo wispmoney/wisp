@@ -25,7 +25,7 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
-import {barChart, figureOf, readout} from '../../utils/recurring';
+import {barChart, figureOf, readout} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

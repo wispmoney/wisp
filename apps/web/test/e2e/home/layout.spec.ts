@@ -33,8 +33,8 @@ import {
   smallTargets,
   storeTheme,
 } from '../../utils/layout';
-import {openSeries} from '../../utils/recurring';
 import {merchantIdOf} from '../../utils/trends';
+import {openSeries} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
