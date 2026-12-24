@@ -1,5 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import {UserRound} from 'lucide-react';
+import type {ComponentProps} from 'react';
 
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useSettingsView} from '@/hooks/use-settings-view';
@@ -12,11 +13,12 @@ function initialOf(name: string | undefined) {
   return first ? first.toLocaleUpperCase() : undefined;
 }
 
-export function ProfileButton({className}: {className?: string}) {
+export function ProfileButton({className, ...props}: Omit<ComponentProps<'a'>, 'href'>) {
   const settingsOpen = useSettingsView() !== undefined;
   const initial = initialOf(useCurrentAccount({skipFetch: true}).currentAccount?.name);
   return (
     <Link
+      {...props}
       to='/settings'
       aria-label='Settings'
       aria-current={settingsOpen ? 'page' : undefined}

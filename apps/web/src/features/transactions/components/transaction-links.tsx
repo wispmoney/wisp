@@ -7,7 +7,7 @@ import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 
-import {useListedAmounts} from '../use-listed-amounts';
+import {useListedAmounts} from '../hooks/use-listed-amounts';
 import {shortDate} from '../utils/lines';
 import {drawTransaction} from './transaction-drawing';
 

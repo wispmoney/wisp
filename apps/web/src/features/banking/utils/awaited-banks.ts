@@ -31,9 +31,19 @@ export function awaitedBanks(
   return banks.every((bank) => bank !== undefined) ? [...new Set(banks)] : [];
 }
 
+const NO_DATA_YET = 'No data yet';
+const LEAST_OF_NAME = 4;
+
 export function noDataYet(banks: readonly string[]): FittingTexts {
-  const counted = `No data yet from ${banks.length} banks`;
-  if (banks.length > 2) return [counted];
-  const named = `No data yet from ${banks.join(' and ')}`;
-  return banks.length === 2 ? [named, counted] : [named];
+  const from = (banks: string) => `${NO_DATA_YET} from ${banks}`;
+  const short = {text: NO_DATA_YET};
+  const counted = {text: from(`${banks.length} banks`)};
+  if (banks.length > 2) return [counted, short];
+  if (banks.length === 2) return [{text: from(banks.join(' and '))}, counted, short];
+  const [bank] = banks;
+  const isLong = bank.length > LEAST_OF_NAME;
+  return [
+    {text: from(bank), ...(isLong && {cutAt: `${from(bank.slice(0, LEAST_OF_NAME))}…`})},
+    short,
+  ];
 }

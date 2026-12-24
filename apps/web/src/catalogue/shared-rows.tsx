@@ -384,18 +384,22 @@ function LinkRows() {
       </div>
       <Specimen state='A bill waiting for a bank'>
         <div data-sample='row-awaiting'>
-          {[['Example Bank'], ['Example Bank', 'Sample Bank'], ['A', 'B', 'C'], [LONG_NAME]].map(
-            (banks) => (
-              <RowLink
-                key={banks.join()}
-                to='/'
-                leading={BASKET}
-                title='Example Water'
-                detail={<FittingText texts={noDataYet(banks)} />}
-                value='€24.00'
-              />
-            ),
-          )}
+          {[
+            ['Example Bank'],
+            ['Example Bank', 'Sample Bank'],
+            ['A', 'B', 'C'],
+            [LONG_NAME],
+            [LONG_NAME, `${LONG_NAME} 2`],
+          ].map((banks) => (
+            <RowLink
+              key={banks.join()}
+              to='/'
+              leading={BASKET}
+              title='Example Water'
+              detail={<FittingText texts={noDataYet(banks)} />}
+              value='€24.00'
+            />
+          ))}
         </div>
       </Specimen>
       <Specimen state='Links in text and as a button'>
@@ -482,7 +486,7 @@ function TaskRows() {
             action={<TextLink to='/'>Categorize</TextLink>}
           />
         </div>
-        <div data-sample='task-wrapped' className='w-64'>
+        <div data-sample='task-wrapped' className='w-64 max-w-full'>
           <TaskRow
             icon={<Shapes />}
             title='1,284 uncategorized transactions'

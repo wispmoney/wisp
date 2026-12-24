@@ -1,16 +1,18 @@
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
 import {ArrowUpRight, Receipt, Repeat, TrendingDown, TrendingUp} from 'lucide-react';
-import {useLayoutEffect, useRef} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {CategoryMark, MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
+import type {priceChangeWords} from '@/features/banking/utils/recurring-format';
+import {cn} from '@/utils/cn';
 
 import {type HomeLink, useHomeLinks} from '../use-home-opener';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
-import {standsOutWords} from '../utils/stands-out';
+import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
 
 const END = {
@@ -40,7 +42,7 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
                 {...linkFrom(keyOf(item), linkOf(item))}
                 {...END[item.kind]}
                 leading={<ItemMark item={item} />}
-                title={<Title item={item}>{title}</Title>}
+                title={<Title kind={item.kind} words={title} />}
                 detail={
                   <>
                     <MoneyWords size='detail'>{detail}</MoneyWords>
@@ -72,15 +74,33 @@ function linkOf(item: StandsOutItem): HomeLink {
   };
 }
 
-function Title({item, children: title}: {item: StandsOutItem; children: string}) {
-  if (item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF') return title;
-  if (item.kind !== 'PRICE_RISE') return <MoneyWords size='amount'>{title}</MoneyWords>;
-  const {name} = item.series;
+function Title({kind, words}: {kind: StandsOutItem['kind']; words: StandsOutWords['title']}) {
+  if (typeof words !== 'string') return <PriceChange {...words} />;
+  if (kind === 'NEW_SERIES' || kind === 'ONE_OFF') return words;
+  return <MoneyWords size='amount'>{words}</MoneyWords>;
+}
+
+function PriceChange({name, change}: ReturnType<typeof priceChangeWords>) {
+  const changeLine = useRef<HTMLSpanElement>(null);
+  const [isChangeWrapped, setIsChangeWrapped] = useState(false);
+  useLayoutEffect(() => {
+    const element = changeLine.current!;
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      setIsChangeWrapped(element.getBoundingClientRect().height > lineHeight * 1.5);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
     <span className='flex flex-wrap gap-x-1'>
-      <span className='line-clamp-2 min-w-0'>{name}</span>{' '}
-      <span>
-        <MoneyWords size='amount'>{title.slice(name.length).trimStart()}</MoneyWords>
+      <span className={cn('min-w-0', isChangeWrapped ? 'line-clamp-1' : 'line-clamp-2')}>
+        {name}
+      </span>{' '}
+      <span ref={changeLine}>
+        <MoneyWords size='amount'>{change}</MoneyWords>
       </span>
     </span>
   );

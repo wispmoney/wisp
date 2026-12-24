@@ -446,6 +446,41 @@ test.describe('failures', () => {
     expect(layoutShifts(before, await boxOf(bulk.sheet))).toEqual([]);
   });
 
+  for (const {what, url, choose, said} of [
+    {
+      what: 'tags',
+      url: '**/tags',
+      choose: async (bulk: Bulk) => bulk.tag.click(),
+      said: "Couldn't load your tags. You're offline.",
+    },
+    {
+      what: 'similar transactions',
+      url: '**/bulk-category/preview',
+      choose: async (bulk: Bulk) => bulk.chooseCategory('Groceries'),
+      said: "Couldn't find similar transactions. You're offline.",
+    },
+  ])
+    test(`when the connection drops while ${what} load, their place says so`, async ({
+      page,
+      context,
+      bankData,
+    }) => {
+      await bakery(page, bankData, {});
+      const release = await holdRequests(page, url, {then: (route) => route.abort()});
+      await page.goto('/transactions');
+      const bulk = bulkEditing(page);
+      await bulk.start.click();
+      await row(page, '-€12.40').open.click();
+      try {
+        await choose(bulk);
+        await expect.poll(() => release.held.length).toBeGreaterThan(0);
+        await context.setOffline(true);
+      } finally {
+        release();
+      }
+      await expect(messages(page)).toHaveText(said);
+    });
+
   for (const {where, viewport} of [
     {where: 'on a phone', ...PHONE},
     {where: 'on a computer', ...DESKTOP},

@@ -1,11 +1,13 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 
-export type FittingTexts = readonly [string, ...string[]];
+type FittingCandidate = {text: string; cutAt?: string};
+export type FittingTexts = readonly [FittingCandidate, ...FittingCandidate[]];
 
 export function FittingText({texts}: {texts: FittingTexts}) {
   const line = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState(0);
-  const key = texts.join('\n');
+  const needed = texts.map(({text, cutAt = text}) => cutAt);
+  const key = needed.join('\n');
   useLayoutEffect(() => {
     const element = line.current!;
     const candidates = [...element.querySelectorAll('[data-text]')];
@@ -19,14 +21,15 @@ export function FittingText({texts}: {texts: FittingTexts}) {
     for (const watched of [element, ...candidates]) observer.observe(watched);
     return () => observer.disconnect();
   }, [key]);
-  const shown = texts[Math.min(at, texts.length - 1)];
+  const full = texts[0].text;
+  const shown = texts[Math.min(at, texts.length - 1)].text;
   return (
     <span ref={line} className='relative block overflow-hidden'>
-      {shown !== texts[0] && <span className='sr-only'>{texts[0]}</span>}
-      <span aria-hidden={shown !== texts[0] || undefined} className='block truncate'>
+      {shown !== full && <span className='sr-only'>{full}</span>}
+      <span aria-hidden={shown !== full || undefined} className='block truncate'>
         {shown}
       </span>
-      {texts.map((text) => (
+      {needed.map((text) => (
         <span
           key={text}
           aria-hidden

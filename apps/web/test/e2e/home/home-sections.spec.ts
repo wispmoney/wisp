@@ -3,6 +3,7 @@ import type {
   BankConnectionAuthorizationResponse,
   BankLogo,
   BankTransactionCategory,
+  ScopedRecurringSeriesLists,
   TestBankDataRequest,
   TestBankTransactionInput,
 } from '@wisp/contracts';
@@ -14,6 +15,7 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
+import {homeRecurring} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -378,16 +380,18 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(monthButton).toHaveText('1 – 28 Oct');
 });
 
-for (const {device, viewport, balanceLinks} of [
+for (const {device, viewport, balanceLinks, profile} of [
   {
     device: 'phone',
     viewport: {width: 390, height: 700},
     balanceLinks: (balance: Locator) => balance,
+    profile: (page: Page) => page.getByRole('main').getByRole('link', {name: 'Settings'}),
   },
   {
     device: 'desktop',
     viewport: {width: 1440, height: 700},
     balanceLinks: (balance: Locator) => balance.getByRole('link'),
+    profile: (page: Page) => page.getByRole('banner').getByRole('link', {name: 'Settings'}),
   },
 ])
   test(`on a ${device}, Back from every kind of link on Home returns to it, at the same place`, async ({
@@ -403,7 +407,7 @@ for (const {device, viewport, balanceLinks} of [
     expect(
       await page
         .getByRole('main')
-        .locator('a:not([data-report-opener]):not([href="/settings"])')
+        .locator('a:not([data-report-opener])')
         .evaluateAll((links) => links.map((link) => link.textContent)),
     ).toEqual([]);
     for (const [link, url] of [
@@ -411,6 +415,7 @@ for (const {device, viewport, balanceLinks} of [
       [spending.getByRole('link', {name: /^Left over/}), /\/transactions\?/],
       [balanceLinks(balance).first(), /\/accounts$/],
       [balanceLinks(balance).last(), /\/accounts/],
+      [profile(page), /settings/],
       [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
       [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
@@ -471,6 +476,37 @@ test('Arrange Home moves a section and hides one, and Home keeps that order', as
   await page.reload();
   await expect(home(page).section('Latest transactions')).toBeVisible();
   await expect.poll(() => sectionNames(page)).toEqual(arranged);
+});
+
+test('with Coming up hidden, Latest transactions loads in the room of the rows it showed last', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(standingOutHome());
+  const {arrange} = await openArrangeHome(page);
+  await arrange.getByRole('switch', {name: 'Coming up'}).click();
+  const recurring = homeRecurring();
+  await mockApi<ScopedRecurringSeriesLists>(page, '**/recurring-series?**', {
+    ...recurring,
+    income: {...recurring.income, series: []},
+    expenses: {...recurring.expenses, series: []},
+  });
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  await page.reload();
+  const latest = home(page).section('Latest transactions');
+  await expect(latest.getByRole('listitem')).toHaveCount(10);
+  const {height} = await boxOf(latest);
+
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  const release = await holdRequests(page, '**/bank-transactions?**');
+  try {
+    await page.reload();
+    await expect(latest).toContainText('Loading latest transactions');
+    await expect(latest.locator('[data-bone-row]')).toHaveCount(10);
+    expect((await boxOf(latest)).height).toBeCloseTo(height, 0);
+  } finally {
+    release();
+  }
 });
 
 test('a section hidden in Arrange Home comes back in its place', async ({page, bankData}) => {

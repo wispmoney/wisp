@@ -51,7 +51,7 @@ import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {useHomeLinks, useLeaveHome} from '../use-home-opener';
+import {type OpenerLink, useHomeLinks, useLeaveHome} from '../use-home-opener';
 import type {HomeSearch} from '../utils/home-search';
 
 type Names = (id: string) => string;
@@ -369,7 +369,7 @@ function SpendingFigure({
   currency: string | null;
   longest: FigureText;
   picked: boolean;
-  link: ReturnType<ReturnType<typeof useHomeLinks>> | undefined;
+  link: OpenerLink | undefined;
   onReset: () => void;
 }) {
   const amount = day?.through ?? null;
@@ -582,7 +582,7 @@ type StatProps = {
   value: string | null;
   longest: FigureText;
   widest: FigureText;
-  link: ReturnType<ReturnType<typeof useHomeLinks>> | undefined;
+  link: OpenerLink | undefined;
 };
 
 const STAT =

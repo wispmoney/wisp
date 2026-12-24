@@ -27,7 +27,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 
 import {useLatestTransactions} from '../api/use-home-reads';
-import {orOffline} from '../utils/or-offline';
+import {useHomeLinks} from '../use-home-opener';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {LoadingSection} from './home-section';
@@ -39,6 +39,7 @@ const route = getRouteApi('/');
 
 export function HomePage() {
   const now = useNow();
+  const profile = useHomeLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   return (
     <PageFrame
@@ -47,7 +48,12 @@ export function HomePage() {
         <>
           <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
           <AddDataButton className='ml-auto' />
-          <ProfileButton className='wide:hidden' />
+          <ProfileButton
+            data-home-part='title'
+            data-report-opener={profile['data-report-opener']}
+            onClick={profile.onClick}
+            className='wide:hidden'
+          />
         </>
       }
     >
@@ -64,7 +70,7 @@ function HomeBody() {
     useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
-  const failure = useHeldFailure(orOffline({isError, error, fetchStatus, refetch}), !connections);
+  const failure = useHeldFailure({isError, error, fetchStatus, refetch}, !connections);
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
   const known = reportingCurrencyKnown(reporting);

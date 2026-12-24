@@ -105,14 +105,14 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   expect.soft((await boxOf(spending)).height).toBeLessThan(30);
 }
 
-async function expectAwaitedRow(page: Page, detail: string) {
+async function expectAwaitedRow(page: Page) {
   const row = home(page)
     .section('Coming up')
     .getByRole('link', {name: /No data yet from/});
   await expect(row).toHaveAccessibleName(new RegExp(UNBROKEN_BANK));
   const line = await row
-    .getByText(detail)
-    .first()
+    .getByText(/^No data yet/)
+    .last()
     .evaluate((text) => {
       const {lineHeight} = getComputedStyle(text);
       return text.getBoundingClientRect().height / parseFloat(lineHeight);
@@ -123,6 +123,17 @@ async function expectAwaitedRow(page: Page, detail: string) {
 async function expectOneOffRow(page: Page, width: number) {
   if (width === 1440 || width === 390)
     expect.soft((await boxOf(oneOffOf(page))).height).toBe(width >= WIDE ? 51 : 64);
+}
+
+async function expectPriceRiseWhole(page: Page) {
+  const change = home(page)
+    .section('Stands out this month')
+    .getByText(/^went up/);
+  const lines = await change.evaluate((element) => {
+    const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+    return element.parentElement!.getBoundingClientRect().height / lineHeight;
+  });
+  expect.soft(lines, 'lines a price rise takes').toBeLessThanOrEqual(3.1);
 }
 
 async function expectStatsShareLine(page: Page) {
@@ -147,8 +158,9 @@ async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
     await capturePolish(page, `home-large-text-worst-case-${theme}-${width}.png`, width >= 640);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenOnHome(page), '150% text').toEqual({amounts: [], outside: []});
-    await expectAwaitedRow(page, `No data yet from ${UNBROKEN_BANK}`);
+    await expectAwaitedRow(page);
     await expectStatsShareLine(page);
+    await expectPriceRiseWhole(page);
   });
 }
 
@@ -198,7 +210,7 @@ test.describe('with worst-case data', () => {
       await mockWorstHome(page);
       await page.goto('/');
       await expectHomeFits(page, 'worst-case', width, theme);
-      await expectAwaitedRow(page, `No data yet from ${UNBROKEN_BANK}`);
+      await expectAwaitedRow(page);
       await expectFitsAtLargeText(page, width, theme);
       await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
         'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',

@@ -5,7 +5,7 @@ import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
 import {cn} from '@/utils/cn';
 
-import {type ListedTransaction, useListedAmounts} from '../use-listed-amounts';
+import {type ListedTransaction, useListedAmounts} from '../hooks/use-listed-amounts';
 import {dayName, dayTitle, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 

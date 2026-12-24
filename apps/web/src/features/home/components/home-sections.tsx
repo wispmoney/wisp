@@ -25,7 +25,6 @@ import {useFirstVisit} from '../use-first-visit';
 import {useFocusOpener} from '../use-home-opener';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {orOffline} from '../utils/or-offline';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
@@ -73,11 +72,11 @@ export function HomeSections({
   });
 
   useFocusOpener(search);
-  const standsOutFailure = useHeldFailure(orOffline(standsOutRead), !standsOutRead.data);
-  const comingFailure = useHeldFailure(orOffline(recurring), !recurring.data);
-  const latestFailure = useHeldFailure(orOffline(latest), !latest.data);
+  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data);
+  const comingFailure = useHeldFailure(recurring, !recurring.data);
+  const latestFailure = useHeldFailure(latest, !latest.data);
   const spendingFailure = useHeldFailure(
-    orOffline(reading),
+    reading,
     !reading.pace,
     JSON.stringify([search.period, search.accounts]),
   );

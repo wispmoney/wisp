@@ -12,7 +12,6 @@ import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
 import {needsOf} from '../utils/needs';
-import {orOffline} from '../utils/or-offline';
 import {reminderToDos} from '../utils/reminder-to-dos';
 
 const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
@@ -27,7 +26,7 @@ export function useNeeds({
   now: number;
 }) {
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
-  const countsFailure = useHeldFailure(orOffline(countsRead), !reviewCounts);
+  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
   const imports = useBankImports();
   const names = useAccountNames();
   const reminders = useImportReminders({enabled: imports.state === 'on'});
@@ -79,12 +78,12 @@ function useRemindersFailure(
   const isChecked = imports.state === 'off' || (imports.state === 'on' && reminders.isSuccess);
   const failed = imports.state === 'unknown' ? imports : reminders;
   return useHeldFailure(
-    orOffline({
+    {
       isError: failed.isError,
       error: failed.error,
       fetchStatus: imports.fetchStatus === 'idle' ? reminders.fetchStatus : imports.fetchStatus,
       refetch: failed.refetch,
-    }),
+    },
     !isChecked,
   );
 }
