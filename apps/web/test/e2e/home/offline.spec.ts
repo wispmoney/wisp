@@ -172,19 +172,20 @@ test.describe('saved Home', () => {
     await expect(purchases(page)).toContainText('Example Sofa');
   });
 
-  for (const {width, at, text, page: name, path} of [
-    {width: 250, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
-    {width: 320, at: atLargeText, text: '150%', page: 'Home', path: '/'},
-    {width: 390, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
+  for (const {width, at, text, page: name, path, reasonBelow} of [
+    {width: 250, at: atUsualText, text: 'usual', page: 'Home', path: '/', reasonBelow: true},
+    {width: 320, at: atLargeText, text: '150%', page: 'Home', path: '/', reasonBelow: true},
+    {width: 390, at: atUsualText, text: 'usual', page: 'Home', path: '/', reasonBelow: false},
     {
       width: 320,
       at: atLargeText,
       text: '150%',
       page: 'a category',
       path: '/trends/categories/HOUSING_AND_UTILITIES',
+      reasonBelow: true,
     },
   ])
-    test(`offline at ${width}px with ${text} text, a line under the header of ${name} says the day and time its data was saved, whole, and the header stays as it was`, async ({
+    test(`offline at ${width}px with ${text} text, a line above the header of ${name} says the day and time its data was saved and what is off, whole, and ${reasonBelow ? 'only the reason takes a second line' : 'the header stays as it was'}`, async ({
       page,
       context,
       bankData,
@@ -208,9 +209,22 @@ test.describe('saved Home', () => {
         await expect(status).toHaveText(
           /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
         );
-        expect(layoutShifts(before, await inHeader())).toEqual([]);
+        const [time, reason] = await Promise.all(
+          [/^updated /, "Can't save changes"].map((part) => boxOf(status.getByText(part).last())),
+        );
+        expect(time.y).toBe(0);
+        expect(reason.y > time.y).toBe(reasonBelow);
+        const after = await inHeader();
+        const down = reasonBelow ? after[0].y - before[0].y : 0;
+        expect(down).toBeLessThanOrEqual(reason.height);
+        expect(
+          layoutShifts(
+            before,
+            after.map((box) => ({...box, y: box.y - down})),
+          ),
+        ).toEqual([]);
         const line = await boxOf(status);
-        expect(line.y).toBeGreaterThanOrEqual(before[0].y + before[0].height);
+        expect(line.y + line.height).toBeLessThanOrEqual(after[0].y);
         expect(line.x).toBeGreaterThanOrEqual(0);
         expect(line.x + line.width).toBeLessThanOrEqual(width);
         expect(await status.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);

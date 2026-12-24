@@ -38,6 +38,7 @@ export function PageHeader({
       <PhoneFrameTop>
         <div
           data-testid='page-title-row'
+          data-frame-row={phoneRow || undefined}
           data-pinned-header={pinned || undefined}
           data-stuck={stuck || undefined}
           className={cn(
