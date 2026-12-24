@@ -4,7 +4,15 @@ import type {BankImportDoubtfulRow, BankImportList, BankImportNeverSentRow} from
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
-import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
+import {
+  API_URL,
+  accountsPage,
+  addDataSheet,
+  expect,
+  sidebar,
+  statementImport,
+  test,
+} from '../../fixtures';
 import {
   errorReply,
   fulfillError,
@@ -32,7 +40,7 @@ import {
 } from '../../utils/file-import';
 import {boxOf, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile, watchImportPosts} from '../../utils/statement-files';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 const statementOf = (day: string) =>
   camt053({entries: [{amount: '-12.50', day, info: 'Example Shop'}]});
@@ -262,6 +270,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(await countAfterToasts(page, failed)).toBe(1);
     await files.reopen();
     await expect(files.alert.getByText("Couldn't import these files")).toBeVisible();
+    await expect(toasts(page)).toBeHidden();
     await expect(files.alert).toContainText('The server had an error.');
     await expect(files.alert).toContainText(/500 · \d{2}:\d{2}/);
     await expect(files.checkHeading).toBeVisible();
@@ -343,6 +352,39 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
     await page.clock.runFor(5_000);
     await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
+  });
+
+  test('Check brings back a file read with the sheet closed, also after Add data was opened for something else', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles(THREE.slice(0, 1));
+    try {
+      await page.keyboard.press('Escape');
+      await expect(files.sheet).toBeHidden();
+      await setToastsPaused(page, true);
+    } finally {
+      release();
+    }
+    const check = toasts(page).getByRole('button', {name: 'Check'});
+    await expect(check).toBeVisible();
+
+    await addDataSheet(page).openConnect();
+    await page.keyboard.press('Escape');
+    await expect(files.sheet).toBeHidden();
+    await expect(check).toBeVisible();
+    await files.open();
+    await page.keyboard.press('Escape');
+    await expect(files.sheet).toBeHidden();
+
+    await check.click();
+    await expect(files.checkHeading).toBeVisible();
+    await expect(files.importButton).toBeEnabled();
+    await expect(toasts(page)).toBeHidden();
   });
 
   test('a lost connection keeps Check before you import for another try', async ({

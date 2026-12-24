@@ -395,6 +395,11 @@ test('a message sits above the dock, at the edge when logged out, and above the 
     window.visualViewport!.dispatchEvent(new Event('resize'));
   });
   await expect.poll(room).toBe(844 - 500 + 12);
+  await page.evaluate(() => {
+    Object.defineProperty(VisualViewport.prototype, 'offsetTop', {get: () => 120});
+    window.visualViewport!.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(room).toBe(844 - 120 - 500 + 12);
   await page.goto('/catalogue.html?logged-out');
   await expect.poll(room).toBe(12);
 });

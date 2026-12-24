@@ -94,7 +94,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
         offerUndo(undoable, text);
       } else {
         const earlier = lastBulkEdit(queryClient);
-        if (earlier) offerUndo(earlier, text, {label: UNDO_LAST_BULK_EDIT});
+        if (earlier) offerUndo(earlier, text, UNDO_LAST_BULK_EDIT);
         else notice(text);
       }
       onSaved();

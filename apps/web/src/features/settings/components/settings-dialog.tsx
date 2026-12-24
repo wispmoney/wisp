@@ -2,7 +2,6 @@ import {useBlocker} from '@tanstack/react-router';
 import {ChevronLeft, X} from 'lucide-react';
 import {Suspense, useEffect, useLayoutEffect, useMemo, useState} from 'react';
 
-import {keepOpenForNotices} from '@/components/core/notice';
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
@@ -90,7 +89,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
       <DialogContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
-        onInteractOutside={keepOpenForNotices}
         ownScroll
         fullScreenOnPhone
         closeButton={false}

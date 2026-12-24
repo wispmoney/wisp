@@ -9,6 +9,7 @@ type NoticeOptions = {
   description?: string;
   action?: NoticeAction;
   stays?: boolean;
+  outlivesSession?: boolean;
 };
 
 export type NoticeData = {
@@ -21,7 +22,7 @@ export type NoticeData = {
 export const noticeManager = Toast.createToastManager<NoticeData>();
 
 let raised = 0;
-const live = new Map<string, {text: string; raised: number}>();
+const live = new Map<string, {text: string; raised: number; outlivesSession: boolean}>();
 
 const copyOf = (text: string) => [...live].find(([, notice]) => notice.text === text)?.[0];
 
@@ -29,7 +30,7 @@ type Raise = (title: string, options?: NoticeOptions) => string;
 
 const raise =
   (kind: NoticeKind): Raise =>
-  (title, {id, description, action, stays = false} = {}) => {
+  (title, {id, description, action, stays = false, outlivesSession = false} = {}) => {
     const text = [kind, title, description, action && [action.label, id]].join('\n');
     const copy = kind === 'waiting' ? undefined : copyOf(text);
     if (id && copy && copy !== id) noticeManager.close(copy);
@@ -43,7 +44,7 @@ const raise =
       onRemove: () => void live.delete(raisedId),
       data: {kind, action, stays, raised},
     });
-    live.set(raisedId, {text, raised});
+    live.set(raisedId, {text, raised, outlivesSession});
     return raisedId;
   };
 
@@ -54,16 +55,23 @@ export const notice = Object.assign(raise('plain'), {
   warning: raise('warning'),
   waiting: raise('waiting'),
   close: (id: string) => noticeManager.close(id),
+  endSession: () => {
+    for (const [id, {outlivesSession}] of live) if (!outlivesSession) noticeManager.close(id);
+  },
 });
 
 export const isInNotices = (place: EventTarget | null) =>
   place instanceof Element && place.closest('[data-notices]') !== null;
 
-export function keepOpenForNotices(event: {
-  target: EventTarget | null;
-  preventDefault: () => void;
-}) {
-  if (isInNotices(event.target)) event.preventDefault();
+const pressesOnNotices = new WeakSet<Event>();
+
+export const rememberPress = ({nativeEvent}: {nativeEvent: Event}) =>
+  void pressesOnNotices.add(nativeEvent);
+
+// Radix: on a touch screen, reports a press outside a dialog at the next click, when the pressed notice may be gone.
+export function keepOpenForNotices(event: KeyboardEvent | CustomEvent<{originalEvent: Event}>) {
+  const cause = event instanceof CustomEvent ? event.detail.originalEvent : event;
+  if (pressesOnNotices.has(cause) || isInNotices(event.target)) event.preventDefault();
 }
 
 export function ignoresNotices<Details extends {event: Event; cancel: () => void}>(

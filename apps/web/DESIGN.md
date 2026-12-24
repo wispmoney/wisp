@@ -116,4 +116,4 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`.
 - Browser tests check measurements, sideways overflow, contrast and accessibility.
 - A deliberate change updates value, component, catalogue and expected measurement together.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark, `?logged-out` for a message's place without the dock). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

@@ -578,6 +578,26 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   await expect(hide).toBeEnabled();
 });
 
+test('when the session ends, its messages go and only the expiry is told', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(gym());
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming');
+  await showView(page, 'All');
+  await openSeries(page, 'Example Gym');
+  await hideSwitch(page).click();
+  await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
+  await page.context().clearCookies();
+  await hideSwitch(page).click();
+  await expect(page).toHaveURL('/login');
+  await expect(toasts(page)).toContainText('Your session has expired');
+  await toasts(page).getByRole('button', {name: 'Close'}).click();
+  expect(await countAfterToasts(page, page.getByRole('button', {name: 'Undo'}))).toBe(0);
+  await expect(toasts(page)).toBeHidden();
+});
+
 test('hiding a series keeps its loaded payments without reading them again', async ({
   page,
   bankData,

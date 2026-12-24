@@ -2,11 +2,44 @@ import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 
 const nameForm = (page: Page) => profileSettings(page).nameForm;
 const title = (page: Page, name: string) =>
   settingsDialog(page).root.getByRole('heading', {name, exact: true});
+
+test.describe('Name change on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+  test('after a message is swiped away over Settings, Enter saves the name typed since', async ({
+    page,
+    browserName,
+    freshAccount: _account,
+  }) => {
+    test.skip(browserName !== 'chromium', "needs Chromium's touch input");
+    await rateLimited(page, '**/accounts/me', {method: 'PATCH', times: 1});
+    await page.goto('/settings/profile');
+    const {changeName, name, nameForm: form, nameInput, saveName} = profileSettings(page);
+    await changeName.tap();
+    await nameInput.fill('Example');
+    await saveName.tap();
+    await expect(toasts(page)).toContainText('Too many requests');
+    const root = page.locator('html');
+    await nameInput.tap();
+    await expect(root).toHaveAttribute('data-typing');
+    await toasts(page).getByRole('button', {name: 'Close'}).focus();
+    await expect(root).not.toHaveAttribute('data-typing');
+    await nameInput.tap();
+    await swipeToastAway(page);
+    await expect(form).toBeVisible();
+
+    await nameInput.press('End');
+    await page.keyboard.type(' Name');
+    await page.keyboard.press('Enter');
+    await expect(form).toBeHidden();
+    await expect(name).toContainText('Example Name');
+  });
+});
 
 test.describe('Account Settings: Name change', () => {
   test.beforeEach(async ({page, freshAccount}) => {

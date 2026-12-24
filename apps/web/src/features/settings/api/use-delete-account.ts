@@ -15,8 +15,8 @@ export const useDeleteAccount = () => {
       await api.delete('/accounts/me', dto, {expectUnauthorized: INVALID_PASSWORD_CODE});
     },
     onSuccess: () => {
-      notice('Account deleted.');
       signOut();
+      notice('Account deleted.');
     },
   });
 

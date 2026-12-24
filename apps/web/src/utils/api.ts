@@ -54,7 +54,7 @@ export const isReportedElsewhere = (error: unknown) =>
 
 export function reportSessionExpired() {
   const {title, description} = AUTH_ERROR_COPY.session_expired;
-  notice.failure(title, {description, id: 'session-expired'});
+  notice.failure(title, {description, id: 'session-expired', outlivesSession: true});
 }
 
 export function reportRateLimit<E extends HttpError>(error: E): E {
@@ -190,6 +190,7 @@ export function beginLogout() {
     unpersistedLogout = true;
     notice.warning('Keep Wisp open until logout is confirmed', {
       description: "This browser didn't let Wisp save the unfinished logout.",
+      outlivesSession: true,
     });
   }
 }

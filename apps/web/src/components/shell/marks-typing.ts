@@ -13,12 +13,12 @@ export function marksTyping() {
   // WebKit: a focused field taken off the page fires no blur.
   const fieldLeaves = new MutationObserver(follow);
   follow();
-  document.addEventListener('focusin', follow);
-  document.addEventListener('focusout', follow);
+  document.addEventListener('focusin', follow, true);
+  document.addEventListener('focusout', follow, true);
   return () => {
     mark(false);
     fieldLeaves.disconnect();
-    document.removeEventListener('focusin', follow);
-    document.removeEventListener('focusout', follow);
+    document.removeEventListener('focusin', follow, true);
+    document.removeEventListener('focusout', follow, true);
   };
 }

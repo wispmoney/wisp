@@ -113,6 +113,7 @@ export function createOfflinePersistence(
           id: SAVE_FAILED_TOAST,
           description: 'The browser refused to store it. What you open now may not work offline.',
           stays: true,
+          outlivesSession: true,
         });
       saveFailed = true;
       return undefined;

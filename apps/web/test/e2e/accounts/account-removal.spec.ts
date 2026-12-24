@@ -26,7 +26,7 @@ import {
   importStatements,
   statementFile,
 } from '../../utils/statement-files';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
 const SYNC_IN_PROGRESS_REMOVAL =
@@ -266,6 +266,29 @@ test.describe('removing a bank connection', () => {
 
   test.describe('on a touch phone', () => {
     test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+
+    test('after a message is swiped away over the drawer, a press by keyboard leaves the drawer open', async ({
+      page,
+      bankData,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', "needs Chromium's touch input");
+      const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
+      await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
+        method: 'PATCH',
+        times: 1,
+      });
+      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      const {panel, hideSwitch} = accountsPage(page);
+      await animationsSettled(panel);
+      await hideSwitch.tap();
+      await expect(toasts(page)).toContainText("Couldn't hide Example Checking. Try again.");
+      await swipeToastAway(page);
+
+      await hideSwitch.press('Enter');
+      await expect(hideSwitch).toBeChecked();
+      await expect(panel).toBeVisible();
+    });
 
     test('explains blocked removal in the drawer', async ({page, bankData}) => {
       const {bankAccounts} = await bankData({

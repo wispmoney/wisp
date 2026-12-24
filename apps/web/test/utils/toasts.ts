@@ -1,4 +1,6 @@
-import {Locator, Page} from '@playwright/test';
+import {Locator, Page, expect} from '@playwright/test';
+
+import {boxOf, dragFingerDown} from './layout';
 
 export const toasts = (page: Page) =>
   page.locator('[data-notice]:not([hidden], [data-ending-style])');
@@ -18,4 +20,10 @@ export function setToastsPaused(page: Page, paused: boolean) {
     else Reflect.deleteProperty(document, 'hidden');
     document.dispatchEvent(new Event('visibilitychange'));
   }, paused);
+}
+
+export async function swipeToastAway(page: Page) {
+  const box = await boxOf(toasts(page));
+  await dragFingerDown(page, {x: box.x + 60, y: box.y + box.height / 2}, 70);
+  await expect(page.locator('[data-notice]')).toBeHidden();
 }

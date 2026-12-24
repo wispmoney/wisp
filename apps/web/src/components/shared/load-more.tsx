@@ -13,11 +13,15 @@ type NextPage = {
   fetchNextPage: () => Promise<unknown>;
 };
 
+const told = new WeakSet<Error>();
+
 export function LoadMore({query}: {query: NextPage}) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, error, fetchNextPage} = query;
 
   useEffect(() => {
-    if (isFetchingNextPage || !isFetchNextPageError || (error && wasToasted(error))) return;
+    if (isFetchingNextPage || !isFetchNextPageError || !error) return;
+    if (told.has(error) || wasToasted(error)) return;
+    told.add(error);
     notice.failure("Couldn't load more.", {
       description: rateLimitDescription(error),
       id: 'load-more-failed',

@@ -14,6 +14,10 @@ import {api, isReportedElsewhere} from '@/utils/api';
 
 import {undoOutcome} from '../utils/bulk-edits';
 
+export const UNDO_LAST_BULK_EDIT = 'Undo last bulk edit';
+
+type Offer = 'Undo' | typeof UNDO_LAST_BULK_EDIT | 'Try again';
+
 const UNDO_BULK_EDIT = ['undo-bulk-edit'];
 
 const FAILURES = {
@@ -37,16 +41,10 @@ export function useUndoBulkEdit() {
         refresh,
       }),
   });
-  const offerUndo = (
-    edit: UndoableBulkEdit,
-    text: string,
-    {label = 'Undo', isRetry = false}: {label?: string; isRetry?: boolean} = {},
-  ) =>
+  const offerUndo = (edit: UndoableBulkEdit, text: string, offer: Offer = 'Undo') =>
     offerLastBulkUndo(queryClient, edit, () => {
-      const raise = isRetry ? notice.failure : notice;
-      const id = raise(text, {
-        action: {label: isRetry ? 'Try again' : label, run: () => undo(edit)},
-      });
+      const raise = offer === 'Try again' ? notice.failure : notice;
+      const id = raise(text, {action: {label: offer, run: () => undo(edit)}});
       return () => notice.close(id);
     });
   const undo = async (edit: UndoableBulkEdit): Promise<void> => {
@@ -61,13 +59,11 @@ export function useUndoBulkEdit() {
       if (failure === 'gone') {
         forgetLastBulkEdit(queryClient);
         notice.failure(FAILURES.gone);
-      } else offerUndo(edit, FAILURES[failure], {isRetry: true});
+      } else offerUndo(edit, FAILURES[failure], 'Try again');
     }
   };
   return {offerUndo, undo};
 }
-
-export const UNDO_LAST_BULK_EDIT = 'Undo last bulk edit';
 
 export function useMenuUndo() {
   const edit = useLastBulkEdit();

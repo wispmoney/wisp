@@ -7,8 +7,8 @@ import type {
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {expect, statementImport, test} from '../../fixtures';
-import {mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {API_URL, addDataSheet, expect, statementImport, test} from '../../fixtures';
+import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   TODAY,
@@ -31,6 +31,7 @@ import {
   statementFile,
   watchImportPosts,
 } from '../../utils/statement-files';
+import {setToastsPaused, toasts} from '../../utils/toasts';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -96,7 +97,7 @@ test.describe('which account a statement is', () => {
     expect(sent.uploads).toHaveLength(1);
   });
 
-  async function askWhichAccount(
+  async function openAccountsToAskAbout(
     page: Page,
     bankData: BankData,
     savingsName: TestBankAccountInput = {alias: 'Rainy day'},
@@ -128,9 +129,6 @@ test.describe('which account a statement is', () => {
     const sent = await watchImportPosts(page);
     await page.goto('/accounts');
     const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([CARD_EXPORT]);
-    await expect(files.sheet.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
     return {
       files,
       sent,
@@ -138,6 +136,45 @@ test.describe('which account a statement is', () => {
       question: files.sheet.getByRole('group', {name: 'Rabobank · EUR'}),
     };
   }
+
+  async function askWhichAccount(...setup: Parameters<typeof openAccountsToAskAbout>) {
+    const asked = await openAccountsToAskAbout(...setup);
+    const {files} = asked;
+    await files.open();
+    await files.fileInput.setInputFiles([CARD_EXPORT]);
+    await expect(files.sheet.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
+    return asked;
+  }
+
+  test('Choose brings the question back, also after Add data was opened for something else', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, question} = await openAccountsToAskAbout(page, bankData);
+    const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
+    await files.open();
+    await files.fileInput.setInputFiles([CARD_EXPORT]);
+    try {
+      await page.keyboard.press('Escape');
+      await expect(files.sheet).toBeHidden();
+      await setToastsPaused(page, true);
+    } finally {
+      release();
+    }
+    const choose = toasts(page).getByRole('button', {name: 'Choose'});
+    await expect(choose).toBeVisible();
+
+    await addDataSheet(page).openConnect();
+    await page.keyboard.press('Escape');
+    await expect(files.sheet).toBeHidden();
+    await files.open();
+    await page.keyboard.press('Escape');
+    await expect(files.sheet).toBeHidden();
+
+    await choose.click();
+    await expect(question).toBeVisible();
+    await expect(toasts(page)).toBeHidden();
+  });
 
   test('asks which account a statement is when few of its rows match, listing every account with its bank and kind', async ({
     page,

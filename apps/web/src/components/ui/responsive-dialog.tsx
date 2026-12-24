@@ -1,7 +1,6 @@
 import {X} from 'lucide-react';
 import * as React from 'react';
 
-import {keepOpenForNotices} from '@/components/core/notice';
 import {Button} from '@/components/ui/button';
 import {
   Dialog,
@@ -164,7 +163,6 @@ const ResponsiveDialogContent = ({
           (isDesktop ? 'w-full max-w-lg gap-0 p-0' : 'max-h-[90dvh] overflow-hidden'),
         className,
       )}
-      onInteractOutside={keepOpenForNotices}
       onEscapeKeyDown={escapeToTopmost}
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}

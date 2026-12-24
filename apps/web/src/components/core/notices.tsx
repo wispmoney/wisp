@@ -2,12 +2,12 @@ import {Toast} from '@base-ui/react/toast';
 import {CircleAlert, LoaderCircle, TriangleAlert, X} from 'lucide-react';
 import {type CSSProperties, useEffect, useState, useSyncExternalStore} from 'react';
 
-import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
+import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
 import {IconButton} from './icon-button';
-import {type NoticeData, isInNotices, isReplaced, noticeManager} from './notice';
+import {type NoticeData, isInNotices, isReplaced, noticeManager, rememberPress} from './notice';
 import {useLayerOpen} from './page-marks';
 
 const PLAIN_TIMEOUT = 4000;
@@ -31,20 +31,21 @@ const mustBeRead = (data: NoticeData) => isUrgent(data) || data.action !== undef
 const timeoutOf = (data: NoticeData) => (mustBeRead(data) ? MUST_BE_READ_TIMEOUT : PLAIN_TIMEOUT);
 
 export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
-  const aboveKeyboard = useHeightAboveKeyboard();
+  const spaceBelow = useSpaceBelowView();
   useEffect(keepFocusInNotices, []);
 
   return (
     <Toast.Provider toastManager={noticeManager} timeout={0} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport
+          onPointerDownCapture={rememberPress}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
           className='pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit max-w-notice rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
           style={
-            aboveKeyboard === null
+            spaceBelow === null
               ? undefined
               : ({
-                  '--spacing-notice-lift': `calc(${window.innerHeight - aboveKeyboard}px + var(--spacing-dock-gap))`,
+                  '--spacing-notice-lift': `calc(${spaceBelow}px + var(--spacing-dock-gap))`,
                 } as CSSProperties)
           }
         >
@@ -55,12 +56,14 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
   );
 }
 
-// Radix: an open dialog listens on the document and takes back focus that leaves it.
+// Radix: while an open dialog traps focus, its focus guards are on the page, and it takes back focus that leaves it.
+const FOCUS_TRAP = '[data-radix-focus-guard]';
+
 function keepFocusInNotices() {
   const page = document.documentElement;
   const stop = (event: FocusEvent) => {
-    if (isInNotices(event.type === 'focusin' ? event.target : event.relatedTarget))
-      event.stopPropagation();
+    const gains = event.type === 'focusin' ? event.target : event.relatedTarget;
+    if (isInNotices(gains) && document.querySelector(FOCUS_TRAP)) event.stopPropagation();
   };
   page.addEventListener('focusin', stop);
   page.addEventListener('focusout', stop);
