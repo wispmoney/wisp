@@ -258,7 +258,7 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
-  --color-logo-plate: #f4f0f2;
+  --color-bank-mark-plate: #f4f0f2;
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
@@ -604,7 +604,7 @@
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
   --spacing-dated-mark: 32px;
-  --spacing-bank-mark: 31px;
+  --spacing-bank-mark: 1.9375rem;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
   --spacing-columns: clamp(24px, 3vw, 54px);
@@ -2047,7 +2047,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-action-inverse: #98335a;
     --color-shade: #07070955;
     --color-thumb: #ffffff;
-    --color-logo-plate: #efeff1;
+    --color-bank-mark-plate: #efeff1;
     --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }

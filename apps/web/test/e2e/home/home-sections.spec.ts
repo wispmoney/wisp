@@ -17,7 +17,16 @@ import {
 import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
-import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  outside,
+  roomAroundLetters,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const sectionNames = (page: Page) =>
@@ -193,6 +202,34 @@ test.describe('with the bank logos mocked', () => {
       expect(await sectionNames(page)).toEqual(
         expect.arrayContaining(['Spending', 'Needs you', 'Latest transactions', 'Total balance']),
       );
+    });
+
+  for (const width of [1000, 1440])
+    test(`at ${width}px and 150% text, a bank's widest initials stay whole beside the account's name and amount`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      await bankData(homeBankData());
+      await bankData({
+        statementFiles: true,
+        accounts: [
+          {name: 'Example Joint Household Card', bankName: 'Wide Mwsample', balance: '1234567.89'},
+        ],
+      });
+      await page.clock.setFixedTime(HOME_NOW);
+      await page.goto('/');
+      const row = home(page).balance.getByRole('listitem').nth(1);
+      const mark = row.getByTestId('account-bank-logo');
+      await expect(mark).toHaveText('WM');
+      await atLargeText(page, async () => {
+        expect(await roomAroundLetters(mark)).toBeGreaterThan(1);
+        const name = row.getByText('Example Joint Household Card');
+        expect(await name.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
+        expect(await brokenAmounts(page)).toEqual([]);
+        expect(await outside(home(page).balance, 'a, li, span')).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
     });
 
   test('on a phone, where Home lists no accounts, no bank logos are asked for', async ({

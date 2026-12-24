@@ -26,6 +26,22 @@ export async function watchPlaces(frame: Locator, items: Locator) {
   return () => seen.evaluate((places) => [...places]);
 }
 
+/** The room in px between a round mark's letters and its edge, at the letters' corners; negative where they are cut. */
+export const roomAroundLetters = (mark: Locator) =>
+  mark.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const style = getComputedStyle(element);
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const letters = canvas.measureText(element.textContent ?? '');
+    const width = range.getBoundingClientRect().width;
+    return (
+      element.getBoundingClientRect().width / 2 -
+      Math.hypot(width / 2, letters.actualBoundingBoxAscent / 2)
+    );
+  });
+
 export async function gapBetween(above: Locator, below: Locator) {
   const [upper, lower] = await Promise.all([above, below].map(boxOf));
   return lower.y - upper.y - upper.height;

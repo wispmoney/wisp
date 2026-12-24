@@ -49,6 +49,7 @@ import {Total} from '@/components/core/total';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {BankMark} from '@/features/banking/components/bank-mark';
 import {SpendingChart} from '@/features/home/components/spending-chart';
 import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
@@ -124,6 +125,9 @@ function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
   );
 }
 
+const BANK_LOGO =
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
+
 const COLOURS = [
   'ink',
   'ink-soft',
@@ -144,6 +148,7 @@ const COLOURS = [
   'grid',
   'positive',
   'negative',
+  'bank-mark-plate',
 ];
 
 const NEXT_PAGES: NextPages = {
@@ -1251,8 +1256,18 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
-          <Specimen state='Mark of a bank without a name'>
-            <Mark data-sample='mark-bank' size='bank' icon={<ShoppingBasket />} />
+          <Specimen state='Mark of a bank: initials, a logo, no name'>
+            <div className='flex gap-3'>
+              <span data-sample='bank-mark-initials'>
+                <BankMark round name='Wide Mwsample' />
+              </span>
+              <span data-sample='bank-mark-logo'>
+                <BankMark round name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+              </span>
+              <span data-sample='bank-mark-unnamed'>
+                <BankMark round name={null} />
+              </span>
+            </div>
           </Specimen>
           <Specimen state='Picked'>
             <Row

@@ -3,6 +3,8 @@ import {ChartNoAxesColumn, Repeat, Shapes} from 'lucide-react';
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 
+import {HomeStack} from './home-stack';
+
 const FILLS_IN: readonly FillsIn[] = [
   {
     icon: Shapes,
@@ -23,9 +25,9 @@ const FILLS_IN: readonly FillsIn[] = [
 
 export function NoDataHome() {
   return (
-    <div className='flex flex-col gap-8'>
+    <HomeStack startsWithText>
       <AddFirstData />
       <FillsInList items={FILLS_IN} />
-    </div>
+    </HomeStack>
   );
 }

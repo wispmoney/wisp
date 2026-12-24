@@ -25,6 +25,7 @@ import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../uti
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {HomeSections} from './home-sections';
+import {HomeStack} from './home-stack';
 import {NoDataHome} from './no-data-home';
 
 const route = getRouteApi('/');
@@ -80,10 +81,10 @@ function HomeBody() {
   if (connections && onFirstFetch(connections))
     return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
   return (
-    <div className='flex flex-col gap-8'>
+    <HomeStack startsWithText={settings?.setupRequired}>
       <ReportingCurrencySetup variant='band' />
       {sections()}
-    </div>
+    </HomeStack>
   );
 }
 
@@ -91,14 +92,14 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   const {data, isError} = useLatestTransactions();
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
-    <div className='flex flex-col gap-8'>
+    <HomeStack startsWithText>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
       <SectionSkeleton
         title='Latest transactions'
         count={latestRows({standsOut: 0, due: 1})}
         still
       />
-    </div>
+    </HomeStack>
   ) : (
     children
   );

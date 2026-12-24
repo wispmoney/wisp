@@ -115,6 +115,12 @@ export const COLOURS: Record<string, Themed> = {
   grid: {light: '#e7dde1', dark: '#383136', lightWide: '#e7dde1', darkWide: '#393639'},
   positive: {light: '#026956', dark: '#77d9bd', lightWide: '#026956', darkWide: '#77d9bd'},
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
+  'bank-mark-plate': {
+    light: '#f4f0f2',
+    dark: '#efeff1',
+    lightWide: '#f4f0f2',
+    darkWide: '#efeff1',
+  },
 };
 
 export const TEXT_STYLES: Expectation[] = [
@@ -1489,7 +1495,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-pending', part: '[data-pending] > :last-child', ...paint('color', INK_QUIET)},
     {sample: 'row-pending-long', both: {height: 64}, wide: {height: 51}},
-    {sample: 'mark-bank', both: {width: 31, height: 31}},
+    ...['initials', 'logo', 'unnamed'].map((state) => ({
+      sample: `bank-mark-${state}`,
+      part: ':scope > span',
+      both: {width: 31, height: 31},
+    })),
+    {
+      sample: 'bank-mark-initials',
+      part: ':scope > span',
+      both: {fontSize: 12.8},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {
+      sample: 'bank-mark-logo',
+      part: ':scope > span',
+      ...paint('backgroundColor', COLOURS['bank-mark-plate']),
+    },
+    {
+      sample: 'bank-mark-logo',
+      part: 'img',
+      both: {width: 31, height: 31, paddingLeft: 5, paddingTop: 5},
+    },
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},

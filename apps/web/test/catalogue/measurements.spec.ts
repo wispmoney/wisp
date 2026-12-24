@@ -1,7 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {expectOwnFonts} from '../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectOwnFonts, roomAroundLetters} from '../utils/layout';
 import {
   COLOURS,
   COMPONENTS,
@@ -288,6 +288,22 @@ test('an amount that does not fit beside its label goes whole on the next line',
     expect(amount.height, sample).toBeLessThan(24);
     expect(amount.width, sample).toBeLessThanOrEqual(176);
   }
+});
+
+test("a bank's widest initials stay inside its round mark at usual and at 150% text", async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const mark = (state: string) => page.locator(`[data-sample="bank-mark-${state}"] > span`);
+  for (const [atSize, size] of [
+    [atUsualText, 31],
+    [atLargeText, 46.5],
+  ] as const)
+    await atSize(page, async () => {
+      expect(await roomAroundLetters(mark('initials'))).toBeGreaterThan(1);
+      for (const state of ['initials', 'logo', 'unnamed'])
+        expect((await boxOf(mark(state))).width).toBeCloseTo(size, 1);
+    });
 });
 
 test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
