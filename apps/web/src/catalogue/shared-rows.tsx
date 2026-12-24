@@ -20,6 +20,7 @@ import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldBones} from '@/components/core/fold';
 import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
 import {Mark} from '@/components/core/mark';
@@ -387,11 +388,10 @@ function LinkRows() {
             (banks) => (
               <RowLink
                 key={banks.join()}
-                look='list'
                 to='/'
                 leading={BASKET}
                 title='Example Water'
-                detail={noDataYet(banks)}
+                detail={<FittingText texts={noDataYet(banks)} />}
                 value='€24.00'
               />
             ),
@@ -480,6 +480,13 @@ function TaskRows() {
             icon={<Shapes />}
             title='12 transactions have no category'
             action={<TextLink to='/'>Categorize</TextLink>}
+          />
+        </div>
+        <div data-sample='task-wrapped' className='w-64'>
+          <TaskRow
+            icon={<Shapes />}
+            title='1,284 uncategorized transactions'
+            action={<Button variant='soft'>Categorize</Button>}
           />
         </div>
         <div data-sample='task-close'>

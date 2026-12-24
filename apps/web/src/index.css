@@ -720,6 +720,7 @@
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;
   --spacing-stat: 48px;
+  --spacing-stat-slack: calc((var(--spacing-stat) - var(--spacing-stat-line)) / 2);
   --spacing-chart-gap: 8px;
   --spacing-chart-after: 45px;
   --spacing-chart-dot: 13px;

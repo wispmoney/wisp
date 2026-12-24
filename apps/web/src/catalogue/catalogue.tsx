@@ -483,7 +483,9 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Long heading'>
-            <SectionHeading title={LONG_NAME} />
+            <div data-sample='section-heading-long'>
+              <SectionHeading title={LONG_NAME} />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>

@@ -1,5 +1,7 @@
 import type {DataCoverageAccount, ReportScope} from '@wisp/contracts';
 
+import type {FittingTexts} from '@/components/core/fitting-text';
+
 import type {MonthItem} from './recurring-month';
 
 type Awaited = Pick<MonthItem, 'kind' | 'date'> & {
@@ -29,5 +31,9 @@ export function awaitedBanks(
   return banks.every((bank) => bank !== undefined) ? [...new Set(banks)] : [];
 }
 
-export const noDataYet = (banks: readonly string[]) =>
-  `No data yet from ${banks.length > 2 ? `${banks.length} banks` : banks.join(' and ')}`;
+export function noDataYet(banks: readonly string[]): FittingTexts {
+  const counted = `No data yet from ${banks.length} banks`;
+  if (banks.length > 2) return [counted];
+  const named = `No data yet from ${banks.join(' and ')}`;
+  return banks.length === 2 ? [named, counted] : [named];
+}

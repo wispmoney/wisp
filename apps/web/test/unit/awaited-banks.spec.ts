@@ -51,7 +51,10 @@ test('a bill due today or later, a late one and one whose account is not known y
 });
 
 test('names one or two banks and counts three or more', () => {
-  expect(noDataYet(['Bank B'])).toBe('No data yet from Bank B');
-  expect(noDataYet(['Bank B', 'Bank C'])).toBe('No data yet from Bank B and Bank C');
-  expect(noDataYet(['Bank B', 'Bank C', 'Bank D'])).toBe('No data yet from 3 banks');
+  expect(noDataYet(['Bank B'])).toEqual(['No data yet from Bank B']);
+  expect(noDataYet(['Bank B', 'Bank C'])).toEqual([
+    'No data yet from Bank B and Bank C',
+    'No data yet from 2 banks',
+  ]);
+  expect(noDataYet(['Bank B', 'Bank C', 'Bank D'])).toEqual(['No data yet from 3 banks']);
 });
