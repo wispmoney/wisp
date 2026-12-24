@@ -216,37 +216,37 @@ for (const [width, height] of [
     }
   });
 
-test('every filter keeps its row one line high with a very long value', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
-  const long = 'EXAMPLESHOPWITHAVERYLONGNAMEANDNOSPACES';
-  const {bankAccounts} = await bankData({
-    accounts: [
-      {
-        name: `Example ${long}`,
-        transactions: [
-          {...paying(long, '-500.00'), tags: [{name: long, color: 'blue'}]},
-          ...history(),
-        ],
-      },
-      {name: 'Example Savings'},
-    ],
-  });
-  await page.goto('/transactions');
-  const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
-  const chosen = new URLSearchParams({
-    merchantGroup: await merchantId(page, long),
-    date: JSON.stringify({from: '2025-01-01', to: '2026-11-10'}),
-    amount: JSON.stringify({min: '1234567.89', max: '9234567.89'}),
-    categories: JSON.stringify(['HOME_IMPROVEMENT', 'TAXES_AND_GOVERNMENT']),
-    bankAccountIds: JSON.stringify([bankAccounts[0].id]),
-    cashFlows: JSON.stringify(['OWN_TRANSFER', 'SPENDING']),
-    tagIds: JSON.stringify([tags[0].id]),
-    sort: JSON.stringify({by: 'amount', order: 'ASC'}),
-  });
-  for (const width of [320, 390, 1000, 1440])
+for (const width of [320, 390, 1000, 1440])
+  test(`at ${width}px every filter keeps its row one line high with a very long value`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const long = 'EXAMPLESHOPWITHAVERYLONGNAMEANDNOSPACES';
+    const {bankAccounts} = await bankData({
+      accounts: [
+        {
+          name: `Example ${long}`,
+          transactions: [
+            {...paying(long, '-500.00'), tags: [{name: long, color: 'blue'}]},
+            ...history(),
+          ],
+        },
+        {name: 'Example Savings'},
+      ],
+    });
+    await page.goto('/transactions');
+    const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
+    const chosen = new URLSearchParams({
+      merchantGroup: await merchantId(page, long),
+      date: JSON.stringify({from: '2025-01-01', to: '2026-11-10'}),
+      amount: JSON.stringify({min: '1234567.89', max: '9234567.89'}),
+      categories: JSON.stringify(['HOME_IMPROVEMENT', 'TAXES_AND_GOVERNMENT']),
+      bankAccountIds: JSON.stringify([bankAccounts[0].id]),
+      cashFlows: JSON.stringify(['OWN_TRANSFER', 'SPENDING']),
+      tagIds: JSON.stringify([tags[0].id]),
+      sort: JSON.stringify({by: 'amount', order: 'ASC'}),
+    });
     for (const at of [atUsualText, atLargeText]) {
       const rows = async (search: string) => {
         await openHistory(page, {width, height: 900}, search);
@@ -266,11 +266,11 @@ test('every filter keeps its row one line high with a very long value', async ({
       await expect(facet('Merchant')).toHaveText(`Merchant${long}`);
       await expect(facet('Tags')).toHaveText(`Tags${long}`);
       await at(page, async () => {
-        expect(layoutShifts(empty, await heights(facets)), `${width}px`).toEqual([]);
+        expect(layoutShifts(empty, await heights(facets))).toEqual([]);
         for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
       });
     }
-});
+  });
 
 test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
   page,
