@@ -43,13 +43,13 @@ Code imports only from its own folder and from lower layers.
 
 Each outcome is reported once: an `Alert`, a notice, or neither.
 
-- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A notice when that surface has closed or never existed (inline edits, background saves, a dialog that closed while saving). A row that failed may carry its own short line instead of a notice when the line says which row failed.
+- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A notice when that surface has closed or never existed (inline edits, background saves, a dialog that closed while saving). A failed row may carry its own line instead, if it says which row failed.
 - Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without the wrapper's notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A notice only for a passing condition with no place on screen (offline storage unavailable, keep Wisp open until logout is confirmed).
 - Info: neither by default. A notice only explains a redirect (email already verified, log in to finish).
-- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
-- Notices (`src/components/core/notice.ts`): `stays` is only for a condition that lasts; `notice.close(id)` ends it.
-- One notice shows at a time, newest first; a failure behind another waits its turn, and one that stays comes last. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`, `keepOpenForNotices` in older dialogs).
+- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, effects elsewhere, saves that can finish after a dialog closes.
+- Notices (`src/components/core/notice.ts`): `stays` is for a lasting condition; `notice.close(id)` ends it.
+- One notice shows at a time, newest first. A covered failure, warning or action waits for its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`, older ones `keepOpenForNotices`).
 - A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.

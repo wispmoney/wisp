@@ -83,6 +83,8 @@ export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
 export const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
+const LEADS_TO_SHEET = ['bank-import-failed', 'bank-import-question', 'bank-import-found'];
+
 function toFailure(
   error: unknown,
   files: readonly File[],
@@ -142,6 +144,7 @@ export function useFileImport({
       if (next && !openRef.current) {
         firstRunRef.current = startsFirstRun?.() ?? false;
         setFirstRunState(firstRunRef.current);
+        for (const id of LEADS_TO_SHEET) notice.close(id);
       }
       openRef.current = next;
       setOpenState(next);

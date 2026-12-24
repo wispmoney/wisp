@@ -3,6 +3,7 @@ import * as React from 'react';
 import {Drawer as DrawerPrimitive} from 'vaul';
 
 import {Button} from '@/components/ui/button';
+import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
 
@@ -41,28 +42,6 @@ const DrawerOverlay = React.forwardRef<
   />
 ));
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
-
-// Visual Viewport API: browser bars and rounding also shorten the visual viewport, by less than any keyboard does.
-const KEYBOARD_MIN_HEIGHT = 100;
-
-function subscribeToVisualViewport(onChange: () => void) {
-  window.visualViewport?.addEventListener('resize', onChange);
-  return () => window.visualViewport?.removeEventListener('resize', onChange);
-}
-
-function useHeightAboveKeyboard() {
-  return React.useSyncExternalStore(
-    subscribeToVisualViewport,
-    () => {
-      const viewport = window.visualViewport;
-      // Visual Viewport API: a pinch-zoomed page also has a short visual viewport; its height times its scale is the
-      // room in layout pixels.
-      const height = viewport ? viewport.height * viewport.scale : window.innerHeight;
-      return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
-    },
-    () => null,
-  );
-}
 
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,

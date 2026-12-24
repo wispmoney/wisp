@@ -38,6 +38,7 @@ export type Expectation = {
   sample: string;
   opener?: string;
   opensOnHover?: boolean;
+  presses?: string;
   part?: string;
   both?: Measured;
   wide?: Measured;
@@ -1207,6 +1208,32 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'notice-failure-open',
       both: {height: 50},
       wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-short-open',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-slow-open',
+      presses: 'Undo',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-slow-open',
+      presses: 'Undo',
+      part: '[aria-busy=true] svg',
+      both: {width: 16, height: 16},
+      ...paint('color', {
+        light: ACTION.dark,
+        dark: ACTION.light,
+        lightWide: ACTION.dark,
+        darkWide: ACTION.light,
+      }),
     },
   ],
 

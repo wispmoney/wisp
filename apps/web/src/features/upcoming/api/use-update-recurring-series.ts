@@ -26,6 +26,11 @@ const inverse = (change: Change): Change =>
     ? {...change, hidden: !change.hidden}
     : {...change, linked: !change.linked};
 
+const undoId = (change: Change) =>
+  change.kind === 'hidden'
+    ? `recurring-hidden-${change.key}`
+    : `recurring-linked-${change.previousName}`;
+
 function message(change: Change) {
   if (change.kind === 'hidden')
     return change.hidden ? 'Hidden from recurring payments.' : 'Counted as recurring again.';
@@ -68,9 +73,11 @@ export const useUpdateRecurringSeries = () => {
       if (!wasToasted(error)) notice.failure(failure(change));
       return;
     }
+    const id = undoId(change);
+    notice.close(id);
     notice(
       message(change),
-      undoable ? {action: {label: 'Undo', run: () => void save(inverse(change), false)}} : {},
+      undoable ? {id, action: {label: 'Undo', run: () => save(inverse(change), false)}} : {},
     );
   };
 

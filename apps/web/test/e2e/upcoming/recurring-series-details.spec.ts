@@ -103,6 +103,13 @@ const bills = () =>
     ]),
   ]);
 
+async function coveredByMessage(page: Page) {
+  const panel = page.locator('[data-side-sheet]');
+  if ((await panel.count()) === 0) return 0;
+  const message = await boxOf(toasts(page));
+  return Math.max(0, message.x + message.width - (await boxOf(panel)).x);
+}
+
 for (const viewport of [
   {width: 1280, height: 800},
   {width: 390, height: 844},
@@ -359,7 +366,26 @@ for (const viewport of [
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
-      await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
+      const undo = toasts(page).getByRole('button', {name: 'Undo'});
+      await expect(undo).toBeVisible();
+      expect(await coveredByMessage(page)).toBe(0);
+      await page.keyboard.press('F6');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(undo).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(toasts(page)).toHaveText('Counted as recurring again.');
+      await expect(hideSwitch(page)).not.toBeChecked();
+      await expect(hideSwitch(page)).toBeFocused();
+      await hideSwitch(page).click();
+      await expect(undo).toBeVisible();
+      await hideSwitch(page).click();
+      await expect(toasts(page)).toContainText('Counted as recurring again.');
+      expect(await countAfterToasts(page, page.getByText('Hidden from recurring payments.'))).toBe(
+        0,
+      );
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked();
       await closeDetails(page);
       await expect(figureOf(page)).toHaveText(
         'Monthly bills cost about€118.18Bills by category€1,418.16 a year',

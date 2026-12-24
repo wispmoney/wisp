@@ -18,7 +18,8 @@ import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';
 
 forceStates();
-const theme = new URLSearchParams(location.search).get('theme');
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme');
 document.documentElement.classList.toggle('dark', theme === 'dark');
 
 const router = createRouter({
@@ -28,7 +29,7 @@ const router = createRouter({
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <Notices aboveDock />
+    <Notices aboveDock={!params.has('logged-out')} />
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>

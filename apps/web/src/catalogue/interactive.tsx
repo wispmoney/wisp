@@ -877,6 +877,11 @@ const NOTICES = [
         action: {label: 'Undo', run: () => notice('Change undone')},
       }),
   },
+  {
+    sample: 'notice-short-open',
+    state: 'Short, with an action',
+    raise: () => notice('Imported 1 file', {action: {label: 'View', run: () => undefined}}),
+  },
   {sample: 'notice-plain-open', state: 'Text only', raise: () => notice('Export ready')},
   {
     sample: 'notice-detail-open',

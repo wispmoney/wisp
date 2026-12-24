@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useRef} from 'react';
 
+import {isInNotices} from '@/components/core/notice';
+
 const closeByContent = new WeakMap<Element, () => void>();
 
 // Radix: hands its Escape listener to a dialog opened over another one a render later.
@@ -14,6 +16,7 @@ export function useEscapeToTopmost(close: () => void) {
     if (node) closeByContent.set(node, () => closeRef.current());
   }, []);
   const onEscapeKeyDown = useCallback((event: KeyboardEvent) => {
+    if (isInNotices(event.target)) return event.preventDefault();
     const open = document.querySelectorAll('[role="dialog"][data-state="open"]');
     const topmost = open[open.length - 1];
     if (!topmost || topmost === contentRef.current) return;

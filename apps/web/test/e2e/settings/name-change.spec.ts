@@ -50,14 +50,37 @@ test.describe('Account Settings: Name change', () => {
     await expect(profileSettings(page).name).toContainText(newName);
   });
 
-  test('reports a rate-limited save once and keeps the form open', async ({page}) => {
+  test('reports a rate-limited save once and keeps the form open, also while the message is closed by keyboard', async ({
+    page,
+  }) => {
     await rateLimited(page, '**/accounts/me', {method: 'PATCH'});
     await profileSettings(page).rename('Example Name');
 
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.getByText('Saving name…')).toHaveCount(0);
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
+
+    const {saveName} = profileSettings(page);
+    const close = toasts(page).getByRole('button', {name: 'Close'});
+    await saveName.focus();
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toasts(page)).toBeHidden();
     await expect(nameForm(page)).toBeVisible();
+    await expect(saveName).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(close).toBeVisible();
+    await saveName.focus();
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(toasts(page)).toBeHidden();
+    await expect(saveName).toBeFocused();
   });
 
   test('reports a failed save once: inside the open form, keeping the edit, or as a toast once it has closed', async ({

@@ -308,6 +308,43 @@ test.describe('statement file uploads on Accounts', () => {
     ).toBeVisible();
   });
 
+  test('a rename that fails once the sheet has closed is told after the summary', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(holder);
+    await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
+      method: 'PATCH',
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    const {release} = await holdUploads(page);
+    await page.clock.install();
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles(THREE.slice(0, 1));
+    await files.sheet
+      .getByRole('textbox', {name: 'Name of account 1'})
+      .fill('Example everyday account');
+    try {
+      await files.confirm();
+      await expect(files.importing).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(files.sheet).toBeHidden();
+      await page.mouse.move(0, 0);
+    } finally {
+      release();
+    }
+
+    await expect(toasts(page)).toContainText('Imported 1 file');
+    await page.clock.runFor(5_000);
+    await toasts(page).getByRole('button', {name: 'Close'}).click();
+    await page.mouse.move(0, 0);
+    await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
+    await page.clock.runFor(5_000);
+    await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
+  });
+
   test('a lost connection keeps Check before you import for another try', async ({
     page,
     freshAccount: _account,

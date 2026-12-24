@@ -17,13 +17,13 @@ export function LoadMore({query}: {query: NextPage}) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, error, fetchNextPage} = query;
 
   useEffect(() => {
-    if (!isFetchNextPageError || (error && wasToasted(error))) return;
+    if (isFetchingNextPage || !isFetchNextPageError || (error && wasToasted(error))) return;
     notice.failure("Couldn't load more.", {
       description: rateLimitDescription(error),
       id: 'load-more-failed',
-      action: {label: 'Try again', run: () => void fetchNextPage()},
+      action: {label: 'Try again', run: fetchNextPage},
     });
-  }, [error, fetchNextPage, isFetchNextPageError]);
+  }, [error, fetchNextPage, isFetchNextPageError, isFetchingNextPage]);
 
   if (!hasNextPage) return null;
   return (

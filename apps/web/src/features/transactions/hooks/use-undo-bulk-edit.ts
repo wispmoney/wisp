@@ -40,12 +40,15 @@ export function useUndoBulkEdit() {
   const offerUndo = (
     edit: UndoableBulkEdit,
     text: string,
-    label = 'Undo',
-    say: typeof notice.failure = notice,
-  ) => {
-    const id = say(text, {action: {label, run: () => undo(edit)}});
-    offerLastBulkUndo(queryClient, edit, () => notice.close(id));
-  };
+    {label = 'Undo', isRetry = false}: {label?: string; isRetry?: boolean} = {},
+  ) =>
+    offerLastBulkUndo(queryClient, edit, () => {
+      const raise = isRetry ? notice.failure : notice;
+      const id = raise(text, {
+        action: {label: isRetry ? 'Try again' : label, run: () => undo(edit)},
+      });
+      return () => notice.close(id);
+    });
   const undo = async (edit: UndoableBulkEdit): Promise<void> => {
     try {
       const result = await mutateAsync(edit);
@@ -58,7 +61,7 @@ export function useUndoBulkEdit() {
       if (failure === 'gone') {
         forgetLastBulkEdit(queryClient);
         notice.failure(FAILURES.gone);
-      } else offerUndo(edit, FAILURES[failure], 'Try again', notice.failure);
+      } else offerUndo(edit, FAILURES[failure], {isRetry: true});
     }
   };
   return {offerUndo, undo};
