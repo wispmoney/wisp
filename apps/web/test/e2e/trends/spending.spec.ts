@@ -142,6 +142,7 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
   await expect(rows(page).last()).toHaveText('Refund−€40');
   await expect(donut(page).getByRole('link')).toHaveCount(7);
   const rest = donut(page).getByRole('img');
+  await expect(rest.locator('circle').last()).toHaveCSS('cursor', 'auto');
   await expect(rest).toHaveAccessibleName('2 other categories, €33, 1%');
 
   const groceries = donut(page).getByRole('link', {name: 'Groceries, €800, 31%'});

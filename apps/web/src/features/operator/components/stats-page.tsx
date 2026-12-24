@@ -166,12 +166,7 @@ function WeeklyCard({rows}: {rows: Row[]}) {
             aria-label={`Sign-ups per week and accounts activated so far for ${row.source}. The table below lists the totals.`}
             data-testid='weekly-chart'
           >
-            <ComposedChart
-              data={data}
-              margin={{left: 0, right: 12, top: 16, bottom: 0}}
-              // Recharts: sets its own cursor on the chart surface.
-              style={{cursor: 'inherit'}}
-            >
+            <ComposedChart data={data} margin={{left: 0, right: 12, top: 16, bottom: 0}}>
               <XAxis
                 dataKey='week'
                 tickLine={false}

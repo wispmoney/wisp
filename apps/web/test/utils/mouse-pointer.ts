@@ -24,11 +24,9 @@ const pointers = (page: Page) =>
     const TEXT = 'input:not([type=checkbox], [type=radio], [type=file]), textarea, [data-field]';
     const isOff = (control: Element) =>
       control.matches(':disabled, [aria-disabled=true], [aria-busy=true]');
-    const switched = (element: Element) => {
+    const labelThatActs = (element: Element) => {
       const label = element.closest('label');
-      return label?.control?.matches(ACTS) && !label.control.matches('[role=combobox]')
-        ? label
-        : null;
+      return label?.control?.matches(ACTS) ? label : null;
     };
     const faults = new Set<string>();
     const seen = {working: new Set<Element>(), off: new Set<Element>()};
@@ -38,7 +36,7 @@ const pointers = (page: Page) =>
         continue;
       const {cursor} = getComputedStyle(element);
       const near = element.closest(`${ACTS}, ${TEXT}, [role=slider]`);
-      const label = switched(element);
+      const label = labelThatActs(element);
       const owner = near && (!label || label.contains(near)) ? near : label;
       const control = owner === label ? label?.control : owner;
       const name = () =>
@@ -50,7 +48,9 @@ const pointers = (page: Page) =>
       const field = !control.matches(ACTS) && control.matches(TEXT);
       const off = isOff(control) || (field && !!control.querySelector(':disabled'));
       const slider = control.matches('[role=slider]');
-      const [wanted] = [slider && 'crosshair', field && 'text', 'pointer'].filter(Boolean);
+      let wanted = 'pointer';
+      if (slider) wanted = 'crosshair';
+      else if (field) wanted = 'text';
       if (!field && !slider) seen[off ? 'off' : 'working'].add(owner);
       const isRight = off ? ['auto', 'default'].includes(cursor) : cursor === wanted;
       if (!isRight) faults.add(`${name()}${off ? ', off' : ''}: ${cursor}`);

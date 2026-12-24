@@ -59,7 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
 - A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six for a failure, a warning or an action; a waiting or lasting one stays until it is over. It fades in with a small rise (not with reduced motion) and out faster. A swipe left, right or down removes it. Failures, warnings and waiting messages have an icon.
+- A short message is one bar in the ink colour, dark on the light theme and light on the dark one, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
@@ -68,7 +68,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one uncovered outline, apart from hover.
-- The mouse pointer is a hand on everything a click acts on, a crosshair on charts read by moving, an arrow on anything off or busy.
+- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 

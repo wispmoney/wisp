@@ -1960,6 +1960,10 @@
       cursor: default;
     }
   }
+  label:has(+ button[role='combobox']:not(:disabled, [aria-disabled='true'])),
+  dt:has(+ dd button[role='combobox']:not(:disabled, [aria-disabled='true'])) label {
+    cursor: pointer;
+  }
   ::-webkit-calendar-picker-indicator,
   ::-webkit-search-cancel-button {
     cursor: pointer;

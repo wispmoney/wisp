@@ -119,6 +119,7 @@ test('the money flow shows the last complete month while one is running, and poi
   await flow.getByText('Left over').hover();
   await expect.poll(() => strength('left-over')).toBeGreaterThan(atRest);
   expect(await strength('GROCERIES')).toBeLessThan(atRest);
+  await expect(band('GROCERIES')).toHaveCSS('cursor', 'crosshair');
 });
 
 test('the money flow’s nodes open that month’s category and the transactions from that merchant', async ({

@@ -162,8 +162,6 @@ export function PanelBarChart({
         <BarChart
           data={data}
           margin={{left: 0, right: 4, top: 12, bottom: 0}}
-          // Recharts: sets its own cursor on the chart surface.
-          style={{cursor: 'inherit'}}
           barGap={1}
           barCategoryGap='22%'
         >
