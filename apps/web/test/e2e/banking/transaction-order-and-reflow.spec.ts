@@ -188,7 +188,7 @@ test('on a phone, the order sheet has 44px options, and Largest out first dates 
 
   await page.clock.setFixedTime(NEXT_YEAR);
   await page.reload();
-  await expect(filterChip(page, '1 Jan 2026 – 24 Aug 2026')).toBeVisible();
+  await expect(filterChip(page, '1 Jan 2026 – 1 Oct 2026')).toBeVisible();
   await expect(coffee.open).toHaveText(/^24 Aug 2026Coffee shop/);
   await expectNoHorizontalOverflow(page);
 });

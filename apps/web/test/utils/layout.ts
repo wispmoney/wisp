@@ -108,11 +108,13 @@ export const outOfReach = (controls: Locator) =>
     }),
   );
 
-/** WebKit: rejects `finished` when an animation is cancelled. */
+/** WebKit: rejects `finished` when an animation is cancelled. Base UI: marks an entry that has not started yet. */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
       scope.evaluate((element) => {
+        const about = '[data-starting-style]';
+        if (element.closest(about) || element.querySelector(about)) return 'about to start';
         const running = element.getAnimations({subtree: true});
         for (let node = element.parentElement; node; node = node.parentElement)
           running.push(...node.getAnimations());

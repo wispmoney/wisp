@@ -383,7 +383,7 @@ test.describe('west of UTC', () => {
     } finally {
       release();
     }
-    await expect.poll(() => visibleText(totals)).toMatch(/ 6 transactions /);
+    await expect.poll(() => visibleText(totals)).toMatch(/ 6 transactions$/);
     await expect(filterChip(page, 'This month')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -394,7 +394,7 @@ test.describe('west of UTC', () => {
     const requests = recordLedger(page);
     await openWithDate(page, {to: '2026-11-09'});
     const {totals, rows} = transactionList(page);
-    await expect.poll(() => visibleText(totals)).toMatch(/ 118 transactions /);
+    await expect.poll(() => visibleText(totals)).toMatch(/ 118 transactions$/);
     await expect(filterChip(page, 'Until 9 Nov 2026')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
     expect(requests.totals.last()?.has('filter[date][from]')).toBe(false);
@@ -422,7 +422,7 @@ test.describe('west of UTC', () => {
       requests.list.clear();
       requests.totals.clear();
       await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
-      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions /);
+      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions$/);
       await expect(filterChip(page, '9 Nov 2026')).toBeVisible();
       await expect.poll(() => requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-09');
       expect(requests.list.last()?.get('filter[date][from]')).toBe('2026-11-09');

@@ -44,6 +44,7 @@ type FiltersLayerProps = {
   open: boolean;
   direct?: Facet;
   opener: HTMLElement | null;
+  returnTo: () => HTMLElement | null;
   filters: Filters;
   today: string;
   onApply: (filters: Filters) => void;
@@ -54,6 +55,7 @@ export function FiltersLayer({
   open,
   direct,
   opener,
+  returnTo,
   filters,
   today,
   onApply,
@@ -150,6 +152,7 @@ export function FiltersLayer({
       open={open}
       title={facet ? FACETS[facet].title : 'Filters'}
       opener={opener}
+      returnTo={returnTo}
       onClose={onClose}
       onBack={facet && !direct ? () => setFacet(undefined) : undefined}
       footer={

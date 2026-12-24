@@ -211,17 +211,23 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     opener: null,
   });
   const openSorting = (opener: HTMLElement | null) => setSorting({open: true, opener});
-  const applySort = (order: Sort) => {
-    setSorting((current) => ({...current, open: false}));
-    void navigate({
-      search: (prev) => ({...prev, sort: isDefaultSort(order) ? undefined : order}),
-    });
-  };
 
   const removeChip = (key: Chip['key']) => clearKeys([key]);
   const chipKeys = BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search');
   const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
   const focusFilters = () => filtersButton.current?.focus({preventScroll: true});
+  const chipOrFilters = (opener: HTMLElement | null) =>
+    opener?.isConnected ? opener : filtersButton.current;
+  const focusIfChipLeft = (opener: HTMLElement | null) =>
+    requestAnimationFrame(() => {
+      if (!opener?.isConnected) focusFilters();
+    });
+  const applySort = (order: Sort) => {
+    setSorting((current) => ({...current, open: false}));
+    void navigate({
+      search: (prev) => ({...prev, sort: isDefaultSort(order) ? undefined : order}),
+    }).then(() => focusIfChipLeft(sorting.opener));
+  };
   const clearAndFocusFilters = (keys: readonly string[]) =>
     void clearKeys(keys).then(() => requestAnimationFrame(focusFilters));
   const clearChips = () => clearAndFocusFilters([...chipKeys, 'sort']);
@@ -237,7 +243,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         ...next,
         search: prev.search,
       }),
-    });
+    }).then(() => focusIfChipLeft(layer.opener));
   };
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
@@ -608,6 +614,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         open={layer.open}
         direct={layer.direct}
         opener={layer.opener}
+        returnTo={() => chipOrFilters(layer.opener)}
         filters={filters}
         today={today}
         onApply={applyLayer}
@@ -617,7 +624,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         open={sorting.open}
         title={SORT_BY}
         opener={sorting.opener}
-        returnTo={() => (sorting.opener?.isConnected ? sorting.opener : filtersButton.current)}
+        returnTo={() => chipOrFilters(sorting.opener)}
         onClose={() => setSorting((current) => ({...current, open: false}))}
       >
         <SortPane sort={sort} onChange={applySort} />

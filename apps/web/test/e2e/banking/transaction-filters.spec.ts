@@ -535,6 +535,7 @@ test.describe('on a phone', () => {
       'AmountAny',
       'TypeAll',
       'TagsAny',
+      'Category sourceAny',
     ]);
     for (const facet of await sheet.facets.all())
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
