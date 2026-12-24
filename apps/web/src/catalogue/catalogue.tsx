@@ -1141,7 +1141,7 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Pinned group heading over a hovered row'>
-            <div data-sample='pinned-heading' className='px-3'>
+            <div data-sample='pinned-heading' data-passes-under className='px-3'>
               <GroupHeading title='Yesterday' value='−€42.10' />
               <Row
                 data-highlighted

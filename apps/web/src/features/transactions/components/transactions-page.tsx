@@ -390,7 +390,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const header = (
-    <header className='flex flex-wrap items-center justify-between gap-x-2'>
+    <header className='flex flex-wrap items-center justify-between gap-x-0.5'>
       <h1
         ref={heading}
         tabIndex={-1}

@@ -10,6 +10,7 @@ import {
   layoutShifts,
 } from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
+import {coloursIn} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -566,17 +567,26 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme a pinned heading covers the whole tint and outline of a row under it, and its line keeps the width of the text column`, async ({
     page,
   }) => {
+    await openCatalogue(page, theme);
+    const pinned = sample(page, 'pinned-heading');
+    const heading = pinned.locator('[data-group-heading]');
+    const row = pinned.getByRole('button');
+    await row.evaluate((element) => element.removeAttribute('data-highlighted'));
     for (const width of [320, 390, 1000, 1440]) {
       await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, theme);
-      const pinned = sample(page, 'pinned-heading');
-      const heading = pinned.locator('[data-group-heading]');
-      const row = pinned.getByRole('button');
-      await row.evaluate((element) => element.removeAttribute('data-highlighted'));
+      await row.evaluate((element) => element.style.removeProperty('translate'));
       await heading.hover();
       await animationsSettled(row);
+      const line = await heading.evaluate((element) => getComputedStyle(element).borderTopColor);
+      const {x, y, width: across} = await boxOf(heading);
+      const top = await coloursIn(page, {x, y, width: across, height: 1});
+      expect(new Set(top.map((colour) => `rgb(${colour.join(', ')})`))).toEqual(new Set([line]));
       const alone = await bandAcross(heading);
-      for (const under of ['its lower edge', 'its line']) {
+      for (const [under, lift] of [
+        ['its lower edge', '0 0'],
+        ['its line', '0 -2rem'],
+      ]) {
+        await row.evaluate((element, by) => (element.style.translate = by), lift);
         for (const state of ['data-highlighted', 'data-picked', 'data-selected']) {
           await row.evaluate((element, name) => element.setAttribute(name, ''), state);
           await animationsSettled(row);
@@ -588,10 +598,7 @@ for (const theme of ['light', 'dark'] as const)
         await animationsSettled(row);
         const seen = await bandAcross(heading);
         expect(seen.equals(alone), `focused under ${under} at ${width}px`).toBe(true);
-        await row.evaluate((element) => {
-          element.blur();
-          element.style.translate = '0 -2rem';
-        });
+        await row.evaluate((element) => element.blur());
       }
     }
   });

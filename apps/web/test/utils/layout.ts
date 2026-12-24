@@ -98,6 +98,27 @@ export async function bandAcross(bar: Locator, past = 12) {
   return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
 }
 
+export async function pastTheCover(bar: Locator, rows: Locator) {
+  const cover = await bar.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const past = parseFloat(getComputedStyle(element, '::before').width);
+    return {left: box.left - past, right: box.right + past};
+  });
+  await expect(rows).not.toHaveCount(0);
+  return rows.evaluateAll(
+    (all, {left, right}) =>
+      all.flatMap((row) => {
+        const box = row.getBoundingClientRect();
+        const fill = getComputedStyle(row, '::before');
+        const past = (side: string) =>
+          fill.position === 'absolute' ? Math.min(0, parseFloat(side) || 0) : 0;
+        const beside = [left - box.left - past(fill.left), box.right - past(fill.right) - right];
+        return Math.max(...beside) > 0.5 ? [{row: row.textContent, beside}] : [];
+      }),
+    cover,
+  );
+}
+
 /** WebKit: scrolls to what took focus in the next frame. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {

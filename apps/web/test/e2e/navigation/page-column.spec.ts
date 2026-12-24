@@ -4,7 +4,14 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
-import {boxOf, expectLoaded, layoutShifts, pageColumn, pageScroller} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageColumn,
+  pageScroller,
+  pastTheCover,
+} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -274,6 +281,11 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
     }, row.height);
     expect(pinned.section, path).toBeLessThan(row.height);
     expect(pinned.label, path).toBeCloseTo(row.height, 1);
+    const section = page.locator('[data-pinned-list] > section').nth(1);
+    expect(
+      await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
+      path,
+    ).toEqual([]);
   }
 
   const bankSection = page.locator('[data-pinned-list] > section').nth(1);

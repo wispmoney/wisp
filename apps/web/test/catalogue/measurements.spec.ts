@@ -444,6 +444,7 @@ async function hitAreas(page: Page) {
         .filter(
           (control) =>
             control.getClientRects().length > 0 &&
+            !control.closest('[data-passes-under]') &&
             getComputedStyle(control).pointerEvents !== 'none',
         )
         .map((control, index, shown): Hit => {

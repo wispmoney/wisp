@@ -605,6 +605,11 @@ test('a filter whose list fails after another list loaded keeps its failure and 
   const main = page.getByRole('main');
   const alert = main.getByRole('alert').filter({hasText: "Couldn't load transactions"});
   await expect(alert).toBeVisible();
+  const sort = sortMenu(page);
+  await sort.more.click();
+  await expect(sort.item).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(sort.item).toBeHidden();
 
   failing = false;
   const release = await holdRequests(page, LIST);

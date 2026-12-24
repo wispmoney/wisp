@@ -11,7 +11,12 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {uncategorizedChip} from '../../utils/transaction-filters';
 
@@ -128,6 +133,15 @@ test('the header holds the title and More on one line, with the search and Filte
     true,
   );
   expect(count.y).toBeGreaterThanOrEqual(search.y + search.height);
+
+  await page.setViewportSize({width: 320, height: 844});
+  await atLargeText(page, async () => {
+    const [narrowTitle, narrowMore] = await Promise.all([list.title, list.more].map(boxOf));
+    expect(narrowMore.x, 'at 320px and 150% text').toBeGreaterThanOrEqual(
+      narrowTitle.x + narrowTitle.width,
+    );
+    expect(narrowMore.y).toBeLessThan(narrowTitle.y + narrowTitle.height / 2);
+  });
 });
 
 test('a typed search stays in force and in its box once the box loses focus, and emptying the box clears it', async ({

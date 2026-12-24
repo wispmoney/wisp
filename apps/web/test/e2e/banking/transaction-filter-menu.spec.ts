@@ -163,7 +163,15 @@ test('Category opens in one scroll area under a search that stays put', async ({
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
   await expect.poll(() => rowFill(passing)).not.toBe(CLEAR);
   await animationsSettled(passing);
-  expect((await bandAcross(field)).equals(alone)).toBe(true);
+  expect((await bandAcross(field)).equals(alone), 'hovered').toBe(true);
+  await page.mouse.move(0, 0);
+  await page.keyboard.press('Shift');
+  await passing.evaluate((option) => (option as HTMLElement).focus({preventScroll: true}));
+  await expect
+    .poll(() => passing.evaluate((option) => getComputedStyle(option, '::before').outlineStyle))
+    .toBe('solid');
+  await animationsSettled(passing);
+  expect((await bandAcross(field)).equals(alone), 'focused').toBe(true);
 });
 
 test('picked categories show on the Category row until Reset, and reach the list only once shown', async ({
