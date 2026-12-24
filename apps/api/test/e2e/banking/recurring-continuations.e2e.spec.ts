@@ -120,6 +120,7 @@ describe('Recurring series continuations', () => {
 				status: 'ACTIVE',
 				hidden: false,
 				continuation: {...renamed, linked: true},
+				bankAccountId: owner.bankAccounts[1].id,
 			}),
 		]);
 		expect(linked.monthlyTotal).toBe('25.00');
@@ -140,11 +141,17 @@ describe('Recurring series continuations', () => {
 		expect(unlinked.series).toHaveLength(2);
 		const [previous] = byName(unlinked.series, FIRST_NAME);
 		const [current] = byName(unlinked.series, SECOND_NAME);
-		expect(previous).toMatchObject({status: 'ENDED', transactionCount: 3, continuation: null});
+		expect(previous).toMatchObject({
+			status: 'ENDED',
+			transactionCount: 3,
+			continuation: null,
+			bankAccountId: owner.bankAccounts[0].id,
+		});
 		expect(current).toMatchObject({
 			status: 'ACTIVE',
 			transactionCount: 4,
 			continuation: {...renamed, linked: false},
+			bankAccountId: owner.bankAccounts[1].id,
 		});
 		expect(unlinked.monthlyTotal).toBe('25.00');
 		expect(await owner.drill(previous.key)).toEqual(sorted(older));

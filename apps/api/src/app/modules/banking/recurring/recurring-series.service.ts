@@ -67,7 +67,7 @@ import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 // apps/api/docs/recurring-detection.md, "When the stored result is reused": any change to detection output or `toPayload` raises this version.
-export const RECURRING_DETECTION_RULES_VERSION = '19';
+export const RECURRING_DETECTION_RULES_VERSION = '20';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
@@ -244,11 +244,18 @@ export class RecurringSeriesService {
 
 	private async readCounted(owner: ReportingOwner, counted: CountedThrough) {
 		const read = await this.readState(owner.id);
-		const [chosen, rows] = await Promise.all([
-			this.paidLatestFrom(owner.id, read.detected, counted.bankAccountIds),
-			this.countedRows(owner.id, read.detected, counted.through),
-		]);
-		return {...read, detected: countWithin(chosen, rows), through: counted.through};
+		const chosen = paidLatestFrom(read.detected, counted.bankAccountIds);
+		const detected = await this.countedThrough(owner.id, chosen, counted.through);
+		const latestAccounts = new Map(chosen.map(({key, bankAccountId}) => [key, bankAccountId]));
+		return {
+			...read,
+			detected: detected.map((entry) =>
+				isPaidFrom(entry, counted.bankAccountIds)
+					? entry
+					: {...entry, bankAccountId: latestAccounts.get(entry.key)!},
+			),
+			through: counted.through,
+		};
 	}
 
 	async countedDay(owner: CoverageOwner, asOf: string): Promise<string> {
@@ -338,15 +345,12 @@ export class RecurringSeriesService {
 	): Promise<RecurringBills> {
 		const {detected, hidesBySeries} = await this.readState(accountId);
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
-		const [counted, chosen] = await Promise.all([
-			this.countedThrough(accountId, bills, judgedAt),
-			this.paidLatestFrom(accountId, bills, bankAccountIds),
-		]);
+		const counted = await this.countedThrough(accountId, bills, judgedAt);
 		const dated = counted.map((entry) => atDate(entry, judgedAt));
 		const shown = dated
 			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
 			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
-		const chosenKeys = new Set(chosen.map(({key}) => key));
+		const chosenKeys = new Set(paidLatestFrom(bills, bankAccountIds).map(({key}) => key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
 			due: dated
@@ -358,21 +362,6 @@ export class RecurringSeriesService {
 			shown,
 			activeInAccounts: shown.filter(({key, status}) => status === 'ACTIVE' && chosenKeys.has(key)),
 		};
-	}
-
-	private async paidLatestFrom(
-		accountId: Account['id'],
-		series: readonly UndatedRecurringSeries[],
-		bankAccountIds: Report['bankAccountIds'],
-	): Promise<UndatedRecurringSeries[]> {
-		if (!bankAccountIds || series.length === 0) return [...series];
-		if (bankAccountIds.length === 0) return [];
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
-			.select('transaction.id', 'id')
-			.andWhere('transaction.id = ANY(:ids)', {ids: series.map(({transactionIds}) => transactionIds.at(-1)!)})
-			.getRawMany<{id: string}>();
-		const latest = new Set(rows.map(({id}) => id));
-		return series.filter(({transactionIds}) => latest.has(transactionIds.at(-1)!));
 	}
 
 	async latestPaymentLogos(
@@ -687,6 +676,20 @@ function withParsedCents<Row extends Pick<CandidateRow, 'amountCents' | 'baseAmo
 	};
 }
 
+function isPaidFrom(
+	{bankAccountId}: Pick<UndatedRecurringSeries, 'bankAccountId'>,
+	bankAccountIds: Report['bankAccountIds'],
+): boolean {
+	return !bankAccountIds || bankAccountIds.includes(bankAccountId);
+}
+
+function paidLatestFrom(
+	series: readonly UndatedRecurringSeries[],
+	bankAccountIds: Report['bankAccountIds'],
+): UndatedRecurringSeries[] {
+	return series.filter((entry) => isPaidFrom(entry, bankAccountIds));
+}
+
 function countWithin(
 	detected: readonly UndatedRecurringSeries[],
 	rows: ReadonlyMap<string, RecurringCandidate>,
@@ -882,6 +885,7 @@ function toResponse(
 		hidden,
 		continuation,
 		category: entry.category,
+		bankAccountId: entry.bankAccountId,
 		merchantLogoUrl,
 		thisMonth: thisMonth && toSeriesMonth(thisMonth),
 		nextMonth: nextMonth && toSeriesMonth(nextMonth),
@@ -897,6 +901,7 @@ function toBrief({
 	amountKind,
 	currency,
 	category,
+	bankAccountId,
 	merchantLogoUrl,
 	flags,
 }: RecurringSeriesBrief): RecurringSeriesBrief {
@@ -909,6 +914,7 @@ function toBrief({
 		amountKind,
 		currency,
 		category,
+		bankAccountId,
 		merchantLogoUrl,
 		flags,
 	};

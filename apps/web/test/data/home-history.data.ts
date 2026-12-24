@@ -598,6 +598,7 @@ const RECURRING_SERIES_BASE = {
   hidden: false,
   continuation: null,
   category: 'HOUSING_AND_UTILITIES',
+  bankAccountId: HOME_ACCOUNT_ID,
   merchantLogoUrl: null,
   thisMonth: null,
   nextMonth: null,

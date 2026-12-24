@@ -38,6 +38,7 @@ export type RecurringCandidate = {
 export type UndatedRecurringSeries = {
 	key: string;
 	merchantKey: string;
+	bankAccountId: string;
 	name: string;
 	direction: RecurringSeriesDirection;
 	cadence: RecurringCadence;
@@ -1122,6 +1123,7 @@ function buildSeries(
 	return {
 		key: seriesKey(first.merchantKey, first.currency, first.id),
 		merchantKey: first.merchantKey,
+		bankAccountId: latest.bankAccountId,
 		name: latest.name,
 		direction,
 		cadence: rule.cadence,
