@@ -21,7 +21,7 @@ export function BankMark({
     return name?.trim() ? (
       <BankLogo
         bank={{name, ...artwork}}
-        className='size-bank-mark rounded-full border-0 bg-surface text-detail text-ink-soft shadow-none has-[img]:bg-bank-mark-plate'
+        className='size-bank-mark rounded-full border-0 bg-surface font-text text-detail text-ink-soft shadow-none has-[img]:bg-bank-mark-plate'
         imageClassName='p-1.25'
         testId='account-bank-logo'
       />
