@@ -18,6 +18,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   layoutShifts,
+  outOfReach,
   outside,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -58,6 +59,18 @@ async function openLayer(page: Page) {
   await animationsSettled(layer.root);
   return layer;
 }
+
+const FILTERS = [
+  'Dates',
+  'Merchant',
+  'Category',
+  'Amount',
+  'Account',
+  'Type',
+  'Tags',
+  'Category source',
+  'Sort by',
+];
 
 const paying = (description: string, amount: string): TestBankTransactionInput =>
   shopRow(0, '2026-11-01', {description, amount});
@@ -203,8 +216,9 @@ for (const [width, height] of [
     await animationsSettled(layer.root);
     const near = (await edgesOf(layer.root)).top;
     expect(near).toBeGreaterThan(button.bottom);
-    for (const title of await layer.facets.locator('span > span:first-child').allTextContents()) {
-      await layer.facet(title).click();
+    await expect(layer.facets).toHaveCount(FILTERS.length);
+    for (const title of FILTERS) {
+      await layer.root.getByRole('button', {name: new RegExp(`^${title}\\b(?! source)`)}).click();
       await expect(layer.heading(title)).toBeInViewport({ratio: 1});
       await animationsSettled(layer.root);
       const step = await edgesOf(layer.root);
@@ -245,6 +259,7 @@ for (const width of [320, 390, 1000, 1440])
       bankAccountIds: JSON.stringify([bankAccounts[0].id]),
       cashFlows: JSON.stringify(['OWN_TRANSFER', 'SPENDING']),
       tagIds: JSON.stringify([tags[0].id]),
+      categorySources: JSON.stringify(['HISTORY', 'MANUAL']),
       sort: JSON.stringify({by: 'amount', order: 'ASC'}),
     });
     for (const at of [atUsualText, atLargeText]) {
@@ -265,11 +280,54 @@ for (const width of [320, 390, 1000, 1440])
       await expect(facets).toHaveCount(9);
       await expect(facet('Merchant')).toHaveText(`Merchant${long}`);
       await expect(facet('Tags')).toHaveText(`Tags${long}`);
+      await expect(facet('Category source')).not.toHaveText('Category sourceAny');
       await at(page, async () => {
         expect(layoutShifts(empty, await heights(facets))).toEqual([]);
         for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
       });
     }
+  });
+
+for (const [width, height, at] of [
+  [1211, 320, atUsualText],
+  [1280, 300, atUsualText],
+  [1280, 320, atUsualText],
+  [1280, 340, atUsualText],
+  [1280, 320, atLargeText],
+  [1280, 400, atLargeText],
+  [1280, 440, atLargeText],
+  [1040, 290, atUsualText],
+  [360, 225, atUsualText],
+] as const)
+  test(`in a window of ${width} by ${height}${at === atLargeText ? ' at 150% text' : ''} everything in Filters, Dates, Merchant and Category can be reached and pressed`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await fourAccounts(bankData);
+    await openHistory(page, {width, height});
+    await at(page, async () => {
+      const layer = await openLayer(page);
+      const controls = layer.root.locator('button:enabled, input:not([type="hidden"])');
+      await animationsSettled(layer.root);
+      expect(await outOfReach(controls), 'Filters').toEqual([]);
+      for (const [title, choice] of [
+        ['Dates', 'Last year'],
+        ['Merchant', 'Example Shop 1'],
+        ['Category', 'Groceries'],
+      ]) {
+        await layer.facet(title).click();
+        await expect(layer.heading(title)).toBeVisible();
+        await expect(layer.root.getByText(choice, {exact: true})).toBeAttached();
+        await animationsSettled(layer.root);
+        expect(await outOfReach(controls), title).toEqual([]);
+        await layer.back.click();
+      }
+      await layer.facet('Category').click();
+      await layer.option('Groceries').click();
+      await layer.close();
+      await expect(page).toHaveURL(/GROCERIES/);
+    });
   });
 
 test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({

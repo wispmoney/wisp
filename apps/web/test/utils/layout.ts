@@ -92,6 +92,16 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
+export const outOfReach = (controls: Locator) =>
+  controls.evaluateAll((all) =>
+    all.flatMap((control) => {
+      (control as HTMLElement).focus();
+      const {x, y, width, height} = control.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return hit && control.contains(hit) ? [] : [control.ariaLabel ?? control.textContent];
+    }),
+  );
+
 /** WebKit: rejects `finished` when an animation is cancelled. */
 export async function animationsSettled(scope: Locator) {
   await expect

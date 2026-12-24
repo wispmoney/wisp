@@ -6,6 +6,23 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant short (@media (height < 300px));
+@custom-variant whole {
+  @media (height < 300px) {
+    @slot;
+  }
+  &:is([data-whole], [data-whole] *) {
+    @slot;
+  }
+}
+@custom-variant open-row (&:is([aria-current='true'], [data-selected]:where(:not([role='option']))));
+@custom-variant tinted-row {
+  @variant open-row {
+    @slot;
+  }
+  &[data-picked] {
+    @slot;
+  }
+}
 @custom-variant typing {
   @media (pointer: coarse) {
     [data-typing] & {
@@ -616,6 +633,7 @@
   --spacing-option: 53px;
   --spacing-option-glyph: 24px;
   --spacing-choice: 51px;
+  --spacing-short-value: 2.4em;
   --spacing-choice-lines: max(
     var(--spacing-choice),
     1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
@@ -1091,7 +1109,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
-  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]) {
+  @variant tinted-row {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted]:where(:not([data-search-list]:not(:has(input:focus-visible)) *)) {
@@ -1105,24 +1123,26 @@
     &:hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]):hover:is(:enabled, a):not(
-        [aria-disabled='true']
-      ) {
-      --row-fill: var(--color-row-selected-hover);
+    @variant tinted-row {
+      &:hover:is(:enabled, a):not([aria-disabled='true']) {
+        --row-fill: var(--color-row-selected-hover);
+      }
     }
   }
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])))::before {
-    @media (forced-colors: active) {
-      border: var(--spacing-hairline) solid var(--color-forced-edge);
+  @variant open-row {
+    &::before {
+      @media (forced-colors: active) {
+        border: var(--spacing-hairline) solid var(--color-forced-edge);
+      }
     }
   }
-  &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]):active:is(:enabled, a):not(
-      [aria-disabled='true']
-    ) {
-    --row-fill: var(--color-row-selected-press);
+  @variant tinted-row {
+    &:active:is(:enabled, a):not([aria-disabled='true']) {
+      --row-fill: var(--color-row-selected-press);
+    }
   }
 }
 
