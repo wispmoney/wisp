@@ -596,6 +596,15 @@ function ChoiceStates() {
           empty='Any'
         />
       </Specimen>
+      <Specimen state='Leads to more choices, long label and nothing chosen'>
+        <ChoiceStep
+          data-sample='choice-step-short'
+          className='max-w-52'
+          icon={<ShoppingBasket />}
+          label='Category source'
+          empty='Any'
+        />
+      </Specimen>
       <Specimen state='Leads to more choices, long value'>
         <ChoiceStep
           data-sample='choice-step-long'

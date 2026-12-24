@@ -9,6 +9,7 @@ import {
   boxOf,
   dragFingerDown,
   expectOwnFonts,
+  outOfReach,
   swipeDrawerDown,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
@@ -528,16 +529,22 @@ for (const [sample, top, side] of [
     }
   });
 
-test('in a window under 300px high, everything in a popover can be reached', async ({page}) => {
-  await page.setViewportSize({width: 1040, height: 290});
-  await openCatalogue(page);
-  await page.locator('[data-sample="filters-open"]').click();
-  await animationsSettled(layer(page));
-  for (const control of await layer(page).locator('button, input').all()) {
-    await control.focus();
-    await expect(control).toBeInViewport({ratio: 0.9});
-  }
-});
+for (const height of [290, 310, 350, 380])
+  test(`in a window ${height}px high, everything in a popover can be reached and pressed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1040, height});
+    await openCatalogue(page);
+    for (const opener of ['filters-open', 'menu-open']) {
+      await page.locator(`[data-sample="${opener}"]`).click();
+      await animationsSettled(layer(page));
+      const controls = layer(page).locator('button:enabled, input:not([type="hidden"])');
+      await expect(controls).not.toHaveCount(0);
+      expect(await outOfReach(controls), opener).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
+  });
 
 test.describe('on a wide screen with a side panel', () => {
   test.use({viewport: WIDE});

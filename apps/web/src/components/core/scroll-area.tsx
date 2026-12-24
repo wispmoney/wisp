@@ -8,17 +8,25 @@ const COARSE_POINTER =
 
 type ScrollAreaProps = {
   label: string;
+  'data-popup-body'?: boolean;
   className?: string;
   viewportClassName?: string;
   children?: ReactNode;
 };
 
-export function ScrollArea({label, className, viewportClassName, children}: ScrollAreaProps) {
+export function ScrollArea({
+  label,
+  className,
+  viewportClassName,
+  children,
+  ...props
+}: ScrollAreaProps) {
   if (COARSE_POINTER)
     return (
       <div
         role='group'
         aria-label={label}
+        {...props}
         className={cn(
           'overflow-auto overscroll-contain focus-ring focus-inside',
           className,
@@ -29,7 +37,7 @@ export function ScrollArea({label, className, viewportClassName, children}: Scro
       </div>
     );
   return (
-    <BaseScrollArea.Root className={cn('scroll-ring relative flex flex-col', className)}>
+    <BaseScrollArea.Root {...props} className={cn('scroll-ring relative flex flex-col', className)}>
       <BaseScrollArea.Viewport
         role='group'
         aria-label={label}

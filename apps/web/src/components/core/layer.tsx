@@ -18,8 +18,9 @@ import {IconButton} from './icon-button';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
+import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
-import {KEEPS_SIDE, usePopupSide} from './use-popup-side';
+import {KEEPS_SIDE, usePopupPlace} from './use-popup-side';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel';
@@ -57,9 +58,9 @@ const HEADER: Record<Presentation, string> = {
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'short:-mx-edge short:px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'short:-mx-4.5 short:px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3', whole: 'short:-mx-3 short:px-3'},
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
+  panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
 };
 
 function Body({
@@ -81,9 +82,10 @@ function Body({
   }, [content, onAttached]);
   return (
     <ScrollArea
+      data-popup-body
       label={title}
-      className={cn('min-h-0 flex-1 rounded-focus short:flex-none', BLEED[presentation].area)}
-      viewportClassName='scroll-py-focus-room short:overscroll-auto'
+      className={cn('min-h-0 flex-1 rounded-focus whole:flex-none', BLEED[presentation].area)}
+      viewportClassName='scroll-py-focus-room whole:overscroll-auto'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>
@@ -219,7 +221,7 @@ export function Layer({
       onBack();
     } else onClose();
   });
-  const side = usePopupSide(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
+  const {side, room} = usePopupPlace(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
   const settled = (isOpen: boolean) => {
     if (!isOpen) detach();
   };
@@ -235,16 +237,14 @@ export function Layer({
     />
   );
   const content = (
-    <div
-      className={cn(
-        'contents short:flex short:min-h-0 short:scroll-py-focus-room short:flex-col short:overflow-y-auto short:overscroll-contain',
-        BLEED[presentation].whole,
-      )}
+    <PopupContent
+      room={presentation === 'popover' ? room : undefined}
+      className={BLEED[presentation].whole}
     >
       {header}
       <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
       {footer && <Footer>{footer}</Footer>}
-    </div>
+    </PopupContent>
   );
 
   return (
