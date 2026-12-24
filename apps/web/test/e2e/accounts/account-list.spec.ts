@@ -190,6 +190,19 @@ test('opens an account in the panel without moving its row, and closing the pane
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
 });
 
+test('an account opened from an address with an unknown settings section closes', async ({
+  page,
+  bankData,
+}) => {
+  const accountId = await dailySpending(page, bankData);
+  await page.goto(`/accounts?settings=unknown&accountId=${accountId}`);
+  const {panel, closePanel} = accountsPage(page);
+  await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
+  await closePanel.click();
+  await expect(panel).toBeHidden();
+  await expect(page).not.toHaveURL(/accountId=/);
+});
+
 test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
   page,
   bankData,

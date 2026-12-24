@@ -28,12 +28,12 @@ export function Specimens({children}: {children: ReactNode}) {
   return <div className='grid gap-6 wide:grid-cols-2'>{children}</div>;
 }
 
-export function FocusedWithin({
+export function ForcedWithin({
   parts,
-  force = 'focus',
+  force,
   children,
   ...props
-}: ComponentProps<'div'> & {parts: string; force?: string}) {
+}: ComponentProps<'div'> & {parts: string; force: string}) {
   return (
     <div
       ref={(sample) => {

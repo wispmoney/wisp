@@ -57,7 +57,7 @@ import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {Interactive} from './interactive';
-import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 import {SharedRows} from './shared-rows';
 
 const SPENT = [
@@ -496,11 +496,11 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Focus on a part that scrolls'>
-            <FocusedWithin data-sample='scroll-focus' parts='[data-id$="viewport"]'>
+            <ForcedWithin data-sample='scroll-focus' force='focus' parts='[data-id$="viewport"]'>
               <ScrollArea label='Long name' className='h-20 rounded-focus'>
                 <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
               </ScrollArea>
-            </FocusedWithin>
+            </ForcedWithin>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>
@@ -734,7 +734,7 @@ export function Catalogue() {
               data-sample='text-busy-middle'
               busy
               busyLabel='Trying again…'
-              growsFromMiddle
+              waitsInMiddle
               icon={<RotateCcw />}
               variant='text'
             >
@@ -1337,14 +1337,14 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
-              <FocusedWithin data-sample='chip-focus' parts='button'>
+              <ForcedWithin data-sample='chip-focus' force='focus' parts='button'>
                 <FilterChip
                   label='Over €100'
                   name='amount'
                   onEdit={() => undefined}
                   onRemove={() => undefined}
                 />
-              </FocusedWithin>
+              </ForcedWithin>
             </div>
           </Specimen>
           <Specimen state='Filter chip, long text'>

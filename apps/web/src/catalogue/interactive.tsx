@@ -40,7 +40,7 @@ import {useNotice} from '@/components/core/use-notice';
 import {HttpError} from '@/utils/api';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
-import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const TONES = [
   'var(--color-spending)',
@@ -605,7 +605,7 @@ function TabsDemo() {
         </div>
       </Specimen>
       <Specimen state='Focus on a panel'>
-        <FocusedWithin data-sample='panel-focus' parts='[role=tabpanel]'>
+        <ForcedWithin data-sample='panel-focus' force='focus' parts='[role=tabpanel]'>
           <Tabs
             label='Figure in a focused panel'
             value='spending'
@@ -616,7 +616,7 @@ function TabsDemo() {
               <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
             </TabPanel>
           </Tabs>
-        </FocusedWithin>
+        </ForcedWithin>
       </Specimen>
       <Specimen state='Four, long labels'>
         <Tabs

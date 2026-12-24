@@ -68,7 +68,7 @@ test('emptying the search box, or Escape in it, takes the search out of the addr
   expect(searchParam(page).get('uncategorized')).toBe('true');
 });
 
-test('an address with an unknown settings section opens no Settings, and search still filters', async ({
+test('an address with an unknown settings section opens no Settings and names its page, and search filters the list', async ({
   page,
   bankData,
 }) => {
@@ -85,6 +85,7 @@ test('an address with an unknown settings section opens no Settings, and search 
   const {search, rows} = transactionList(page);
   await page.goto('/transactions?settings=unknown');
   await expect(rows).toHaveCount(2);
+  await expect(page).toHaveTitle('Transactions · Wisp');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('link', {name: 'Settings'})).not.toHaveAttribute('aria-current');
   await search.fill('bakery');

@@ -62,7 +62,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       icon={<RotateCcw />}
       busy={retrying}
       busyLabel='Trying again…'
-      growsFromMiddle={size === 'page'}
+      waitsInMiddle
       onClick={retry}
     >
       Try again

@@ -31,7 +31,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {HttpError, NetworkError} from '@/utils/api';
 
-import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
 const waits = () => new Promise((resolve) => setTimeout(resolve, 1000));
@@ -58,6 +58,7 @@ function NameRow() {
           <RowField id={id} value={name} onChange={(event) => setName(event.target.value)} />
           <Button
             variant='text'
+            bleeds='end'
             data-sample='property-save'
             onClick={() => {
               setState('saving');
@@ -218,7 +219,7 @@ function PropertyRows() {
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />
         </Fold>
         {(['hover', 'focus', 'press'] as const).map((force) => (
-          <FocusedWithin
+          <ForcedWithin
             key={force}
             data-sample={`fold-${force}`}
             parts='button'
@@ -227,7 +228,7 @@ function PropertyRows() {
             <Fold title='Bank details'>
               <FactsList facts={[['Booking date', '18 Jun 2026']]} />
             </Fold>
-          </FocusedWithin>
+          </ForcedWithin>
         ))}
         <div data-sample='fold-loading'>
           <FoldBones />

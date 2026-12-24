@@ -1,6 +1,8 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
+import {nextFrames} from '../utils/bank-refresh';
 import {atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
+import {themeColour} from '../utils/panel-chart';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -94,20 +96,32 @@ for (const [size, title] of [
     await expect(part.getByRole('button', {name: 'See all'})).toBeFocused();
   });
 
-test('a failed load whose try works leaves focus where the person moved it', async ({page}) => {
-  await openCatalogue(page);
-  const part = sample(page, 'retry-section');
-  const retry = part.getByRole('button');
-  await retry.press('Enter');
-  await expect(retry).toHaveAttribute('aria-disabled', 'true');
-  await expect(retry).not.toHaveAttribute('aria-disabled');
-  await retry.press('Enter');
-  await expect(retry).toHaveAttribute('aria-disabled', 'true');
-  const elsewhere = sample(page, 'fold').getByRole('button');
-  await elsewhere.focus();
-  await expect(part.getByRole('button', {name: 'See all'})).toBeVisible();
-  await expect(elsewhere).toBeFocused();
-});
+for (const {what, move, rests} of [
+  {
+    what: 'focus on another control',
+    move: (page: Page) => sample(page, 'fold').getByRole('button').focus(),
+    rests: (page: Page) => sample(page, 'fold').getByRole('button'),
+  },
+  {
+    what: 'a press on plain text',
+    move: (page: Page) => page.getByText('Fails once more, then loads').click(),
+    rests: (page: Page) => page.locator('body'),
+  },
+])
+  test(`${what} during a try that works keeps focus where the person put it`, async ({page}) => {
+    await openCatalogue(page);
+    const part = sample(page, 'retry-section');
+    const retry = part.getByRole('button');
+    await retry.press('Enter');
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await expect(retry).not.toHaveAttribute('aria-disabled');
+    await retry.press('Enter');
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await move(page);
+    await expect(part.getByRole('button', {name: 'See all'})).toBeVisible();
+    await nextFrames(page);
+    await expect(rests(page)).toBeFocused();
+  });
 
 test("a failed load says you're offline when the device is, in every size and without a code or a time", async ({
   page,
@@ -124,12 +138,10 @@ test("a failed load says you're offline when the device is, in every size and wi
     );
   const icon = await boxOf(failed('page').locator('svg').first());
   expect([icon.width, icon.height]).toEqual([24, 24]);
-  const [drawn, paper] = await offline.locator('main').evaluate((main) => {
-    const probe = main.appendChild(document.createElement('i'));
-    probe.style.backgroundColor = 'var(--color-paper)';
-    return [main, probe].map((element) => getComputedStyle(element).backgroundColor);
-  });
-  expect(drawn).toBe(paper);
+  await expect(offline.locator('main')).toHaveCSS(
+    'background-color',
+    await themeColour(offline, 'paper'),
+  );
 });
 
 test('a row of facts takes no focus; a row to press, a fold and a switch take it once each', async ({
@@ -262,7 +274,9 @@ const SIZES = [320, 390, 1000, 1440].flatMap((width) => [
   {width, text: atLargeText, at: `${width}px, 150% text`},
 ]);
 
-test('Try again on a page stands in its middle, 24 px from an action beside it', async ({page}) => {
+test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
+  page,
+}) => {
   await openCatalogue(page);
   for (const {width, text, at} of SIZES) {
     await page.setViewportSize({width, height: 900});
@@ -279,13 +293,18 @@ test('Try again on a page stands in its middle, 24 px from an action beside it',
     });
   }
   await page.setViewportSize({width: 390, height: 900});
-  const pair = sample(page, 'failed-page');
-  const [first, second] = [await wordsAt(pair, 'Try again'), await wordsAt(pair, 'Clear filters')];
-  expect(second.left - first.right).toBeCloseTo(24, 0);
-  const [retry, clear] = await Promise.all(
-    (await pair.getByRole('button').all()).map((button) => pressArea(button)),
-  );
-  expect(clear.left).toBeGreaterThanOrEqual(retry.right - 0.1);
+  for (const [name, beside] of [
+    ['failed-page', 'Clear filters'],
+    ['failed-section', 'Close'],
+  ]) {
+    const pair = sample(page, name);
+    const [first, second] = [await wordsAt(pair, 'Try again'), await wordsAt(pair, beside)];
+    expect(second.left - first.right, name).toBeCloseTo(24, 0);
+    const [retry, other] = await Promise.all(
+      (await pair.getByRole('button').all()).map((button) => pressArea(button)),
+    );
+    expect(other.left, name).toBeGreaterThanOrEqual(retry.right - 0.1);
+  }
 });
 
 test('Try again below a one-line failure starts where its sentence starts, a full line lower', async ({
@@ -327,6 +346,8 @@ test('a control that wraps under its label starts below it, and keeps clear of t
       await boxOf(long.getByRole('button')),
     ];
     expect(action.y, at).toBeGreaterThanOrEqual(name.y + name.height);
+    const value = await boxOf(long.getByText('Set', {exact: true}));
+    expect(value.y - name.y - name.height, at).toBeLessThan(14);
   };
   for (const width of [260, 320, 390]) {
     await page.setViewportSize({width, height: 900});
@@ -336,13 +357,16 @@ test('a control that wraps under its label starts below it, and keeps clear of t
   expect(wrapped).toBeGreaterThanOrEqual(3);
 });
 
-test('a filled button whose label wraps keeps room above and below it', async ({page}) => {
+test('a filled button keeps its height at 150% text on one line, and room above and below a label that wraps', async ({
+  page,
+}) => {
   await page.setViewportSize({width: 320, height: 900});
   await openCatalogue(page);
   const button = sample(page, 'empty-filled').getByRole('button', {name: 'Import statement'});
   const oneLine = await boxOf(button);
   expect(oneLine.height).toBe(48);
   await atLargeText(page, async () => {
+    expect((await boxOf(sample(page, 'primary'))).height).toBe(48);
     const [box, label] = [await boxOf(button), await boxOf(button.locator('> span'))];
     expect(box.height).toBeGreaterThan(oneLine.height);
     expect(label.y - box.y).toBeGreaterThanOrEqual(5.9);

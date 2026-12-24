@@ -142,7 +142,6 @@ export function BulkSheet({
             action={phase === 'unreachable' ? 'check' : 'save'}
             busy={busy}
             busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
-            isRetry={isRetry}
             disabled={
               !next ||
               (selected === 0 && !isLocked) ||

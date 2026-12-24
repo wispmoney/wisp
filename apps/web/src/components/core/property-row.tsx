@@ -48,7 +48,6 @@ type PropertyRowProps = Data & {
 const TOP = 'items-baseline py-2.5';
 const TALL = '-my-property-room';
 const UNDER_LABEL = 'gap-y-[calc(var(--spacing-property-room)+--spacing(1.5))]';
-const APART = '*:data-[variant=text]:not-first:ml-0 *:data-[variant=text]:not-last:mr-0';
 
 function SaveNote({state}: {state: SaveState}) {
   return (
@@ -103,7 +102,7 @@ export function PropertyRow({
       </button>
     );
   return (
-    <dl className={cn(ROW, action && UNDER_LABEL, top && TOP)} {...data}>
+    <dl className={cn(ROW, action && 'gap-y-property-room', top && TOP)} {...data}>
       <dt className={LABEL}>{label}</dt>
       <dd className={cn(VALUE, 'text-ink')}>
         {shown}
@@ -158,7 +157,6 @@ export function PropertyControl({
         className={cn(
           'flex min-w-0 flex-[1_1_10rem] flex-wrap items-center justify-end gap-1.5 text-property-value text-ink',
           TALL,
-          APART,
           stacksOnPhone && 'max-wide:my-0 max-wide:flex-auto max-wide:justify-start',
         )}
       >

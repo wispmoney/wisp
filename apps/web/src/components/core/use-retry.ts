@@ -1,7 +1,7 @@
 import {type RefObject, useEffect, useRef, useState} from 'react';
 
 const FOCUSABLE =
-  'a[href], :is(button, input, select, textarea):not(:disabled, [tabindex="-1"]), [tabindex="0"]';
+  ':is(a[href], button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])';
 
 const follows = (from: Element, element: Element) =>
   !from.contains(element) &&
@@ -38,12 +38,15 @@ export function useRetry(failed: RefObject<HTMLElement | null>, retry: () => unk
     const successor = placeOf(shown);
     movedOn.current.abort();
     const moved = (movedOn.current = new AbortController());
-    const onMove = ({target}: Event) => {
+    const onPress = ({target}: Event) => {
+      if (!shown.contains(target as Node)) moved.abort();
+    };
+    const onFocus = ({target}: Event) => {
       const control = (target as Element).closest(FOCUSABLE);
       if (control && !shown.contains(control) && !control.contains(shown)) moved.abort();
     };
-    document.addEventListener('focusin', onMove, {signal: moved.signal});
-    document.addEventListener('pointerdown', onMove, {signal: moved.signal});
+    document.addEventListener('pointerdown', onPress, {signal: moved.signal});
+    document.addEventListener('focusin', onFocus, {signal: moved.signal});
     onGone.current = () =>
       requestAnimationFrame(() => {
         if (!moved.signal.aborted) successor()?.focus({preventScroll: true});

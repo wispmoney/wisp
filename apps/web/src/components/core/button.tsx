@@ -15,7 +15,7 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-1.5 text-center text-button text-on-action',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
@@ -46,6 +46,7 @@ const VARIANTS = {
 } as const;
 
 const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
+const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
@@ -128,12 +129,22 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   busyLabel?: string;
   children: ReactNode;
 } & (
-    | ({variant?: 'primary' | 'negative'; growsFromMiddle?: undefined} & FilledWidth)
-    | {variant: 'text'; width?: undefined; growsFromMiddle?: boolean}
+    | ({
+        variant?: 'primary' | 'negative';
+        waitsInMiddle?: undefined;
+        bleeds?: undefined;
+      } & FilledWidth)
+    | {
+        variant: 'text';
+        width?: undefined;
+        waitsInMiddle?: boolean;
+        bleeds?: keyof typeof BLEEDS;
+      }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
         width?: undefined;
-        growsFromMiddle?: undefined;
+        waitsInMiddle?: undefined;
+        bleeds?: undefined;
       }
   );
 
@@ -146,7 +157,8 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
-  growsFromMiddle = false,
+  waitsInMiddle = false,
+  bleeds = 'both',
   width = 'full',
   className,
   children,
@@ -156,7 +168,7 @@ export function Button({
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
-  const growing = (
+  const middle = (
     <>
       <span
         aria-hidden={busy || undefined}
@@ -208,11 +220,12 @@ export function Button({
         PRESSABLE,
         VARIANTS[variant],
         WIDTHS[width],
+        BLEEDS[bleeds],
         className,
       )}
       {...props}
     >
-      {growsFromMiddle ? growing : stacked}
+      {waitsInMiddle ? middle : stacked}
       {trailingIcon}
     </button>
   );

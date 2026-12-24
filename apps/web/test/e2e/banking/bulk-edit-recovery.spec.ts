@@ -21,7 +21,13 @@ import {
   loseReplies,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  animationsSettled,
+  atDoubleText,
+  atLargeText,
+  boxOf,
+  layoutShifts,
+} from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {
@@ -290,6 +296,31 @@ test.describe('failures', () => {
     await expect(notice(page).root).toContainText(CATEGORY.saved);
   });
 
+  for (const {at, text} of [
+    {at: '150%', text: atLargeText},
+    {at: '200%', text: atDoubleText},
+  ])
+    test(`at ${at} text on a 320 px phone, the button of a bulk edit keeps its place when the edit is refused and when the device is offline`, async ({
+      page,
+      bankData,
+    }) => {
+      const bulk = await chooseForTwo(page, bankData, CATEGORY);
+      await errorReply(page, CATEGORY.url, {...REFUSED, times: 1});
+      await page.setViewportSize({width: 320, height: 700});
+      await text(page, async () => {
+        await animationsSettled(bulk.sheet);
+        const before = await boxOf(bulk.save);
+        await page.context().setOffline(true);
+        await expect(bulk.save).toHaveAccessibleName('Offline · Connect to save');
+        expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
+        await page.context().setOffline(false);
+        await expect(bulk.save).toHaveAccessibleName('Update 2 transactions');
+        await bulk.save.click();
+        await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+        expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
+      });
+    });
+
   test('a bulk edit refused after its sheet was closed is reported once, and the rows stay selected', async ({
     page,
     bankData,
@@ -415,6 +446,29 @@ test.describe('failures', () => {
     expect(layoutShifts(before, await boxOf(bulk.sheet))).toEqual([]);
   });
 
+  for (const {where, viewport} of [
+    {where: 'on a phone', ...PHONE},
+    {where: 'on a computer', ...DESKTOP},
+  ])
+    test(`${where}, Try again that finds no similar transactions hands focus to the button that saves`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize(viewport);
+      await bakery(page, bankData, {});
+      await page.goto('/transactions');
+      const bulk = bulkEditing(page);
+      await bulk.start.click();
+      await row(page, '-€48.00').open.click();
+      await errorReply(page, '**/bulk-category/preview', {times: 1});
+      await bulk.chooseCategory('Shopping');
+      await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+      await retryInPlace(page, bulk.sheet, '**/bulk-category/preview');
+      await expect(bulk.similar).toHaveAccessibleDescription('None from these merchants');
+      await expect(bulk.save).toHaveAccessibleName('Update 1 transaction');
+      await expect(bulk.save).toBeFocused();
+    });
+
   test('similar transactions included before a second preview fails are neither shown nor changed', async ({
     page,
     bankData,
@@ -458,9 +512,17 @@ test.describe('failures', () => {
     await expect(notice(page).root).toContainText('4 transactions changed to Groceries');
   });
 
-  for (const {where, open} of [
+  const openTagsInDetails = async (page: Page) => {
+    const details = transactionDetails(page);
+    await row(page, '-€12.40').open.click();
+    await details.tags.click();
+    return details.root;
+  };
+
+  for (const {where, device, open} of [
     {
-      where: 'a bulk edit',
+      where: 'a bulk edit on a phone',
+      device: PHONE,
       open: async (page: Page) => {
         const bulk = bulkEditing(page);
         await bulk.start.click();
@@ -469,17 +531,10 @@ test.describe('failures', () => {
         return bulk.sheet;
       },
     },
-    {
-      where: 'the details',
-      open: async (page: Page) => {
-        const details = transactionDetails(page);
-        await row(page, '-€12.40').open.click();
-        await details.tags.click();
-        return details.root;
-      },
-    },
+    {where: 'the details on a phone', device: PHONE, open: openTagsInDetails},
+    {where: 'the details beside the list', device: DESKTOP, open: openTagsInDetails},
   ])
-    test(`in ${where}, tags that load slowly or can’t load keep their room, say so once, and Try again waits there`, async ({
+    test(`in ${where}, tags that load slowly or can’t load keep their room, say so once, and Try again waits there and hands focus to the first tag`, async ({
       page,
       bankData,
     }) => {
@@ -490,7 +545,7 @@ test.describe('failures', () => {
         method: 'GET',
         then: (route) => (failing ? fulfillError(route, 422) : route.fallback()),
       });
-      await page.setViewportSize(PHONE.viewport);
+      await page.setViewportSize(device.viewport);
       await page.goto('/transactions');
       const layer = await open(page);
       const search = layer.getByRole('combobox', {name: 'Find or add a tag'});
@@ -508,39 +563,26 @@ test.describe('failures', () => {
       expect(layoutShifts(loading, await places())).toEqual([]);
       failing = false;
       await retryInPlace(page, layer, '**/tags');
-      await expect(layer.getByRole('option', {name: 'Example trip'})).toBeVisible();
+      await expect(layer.getByRole('option', {name: 'Example trip'})).toBeFocused();
       expect(layoutShifts(loading, await places())).toEqual([]);
     });
 
-  for (const {where, device, tags, next} of [
-    {
-      where: 'beside the list, to the first tag',
-      device: DESKTOP,
-      tags: [{name: 'Example trip', color: 'blue' as const}],
-      next: (layer: Locator) => layer.getByRole('option', {name: 'Example trip'}),
-    },
-    {
-      where: 'on a phone without tags, to the search field',
-      device: PHONE,
-      tags: [],
-      next: (layer: Locator) => layer.getByRole('combobox', {name: 'Find or add a tag'}),
-    },
-  ])
-    test(`tags that load on Try again hand focus on, ${where}`, async ({page, bankData}) => {
-      await bakery(page, bankData, {tags});
-      await page.setViewportSize(device.viewport);
-      let failing = true;
-      await errorReply(page, '**/tags', {status: 422, method: 'GET', when: () => failing});
-      await page.goto('/transactions');
-      const details = transactionDetails(page);
-      await row(page, '-€12.40').open.click();
-      await details.tags.click();
-      const again = details.root.getByRole('button', {name: 'Try again'});
-      await expect(again).toBeVisible({timeout: 9000});
-      failing = false;
-      await again.press('Enter');
-      await expect(next(details.root)).toBeFocused();
-    });
+  test('on a phone without tags, tags that load on Try again hand focus to the search field', async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {tags: []});
+    await page.setViewportSize(PHONE.viewport);
+    let failing = true;
+    await errorReply(page, '**/tags', {status: 422, method: 'GET', when: () => failing});
+    await page.goto('/transactions');
+    const details = await openTagsInDetails(page);
+    const again = details.getByRole('button', {name: 'Try again'});
+    await expect(again).toBeVisible({timeout: 9000});
+    failing = false;
+    await again.press('Enter');
+    await expect(details.getByRole('combobox', {name: 'Find or add a tag'})).toBeFocused();
+  });
 
   test('a new tag that can’t be made says so once on its button', async ({page, bankData}) => {
     await bakery(page, bankData, {});

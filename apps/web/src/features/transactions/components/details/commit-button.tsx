@@ -9,7 +9,6 @@ import {offlineReason} from '../../utils/details';
 export function CommitButton({
   children,
   action = 'save',
-  isRetry,
   busy,
   busyLabel = 'Saving…',
   disabled = false,
@@ -20,7 +19,6 @@ export function CommitButton({
 }: {
   children: ReactNode;
   action?: 'save' | 'check';
-  isRetry: boolean;
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
@@ -38,8 +36,7 @@ export function CommitButton({
     <div className={cn('@container relative w-full', className)}>
       <Button
         className={cn(
-          'w-full',
-          (offline || isRetry) && 'px-2 text-button-long',
+          'px-2 text-button-long',
           offline && 'bg-surface text-ink-soft disabled:opacity-100',
         )}
         busy={busy}
