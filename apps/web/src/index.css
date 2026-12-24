@@ -892,20 +892,22 @@
     background-color: var(--color-paper);
     backdrop-filter: none;
   }
-  @media (width < 1000px) and (height >= 300px) and (pointer: coarse) {
-    &[data-typing] {
-      visibility: hidden;
+  @media (width < 1000px) {
+    @variant not-short {
+      @media (pointer: coarse) {
+        &[data-typing] {
+          visibility: hidden;
+        }
+      }
+      [data-selecting] & {
+        visibility: hidden;
+      }
     }
-  }
-  @media (width < 1000px) and (height >= 300px) {
-    [data-selecting] & {
-      visibility: hidden;
+    @variant short {
+      position: relative;
+      bottom: auto;
+      margin-top: var(--spacing-dock-gap);
     }
-  }
-  @media (width < 1000px) and (height < 300px) {
-    position: relative;
-    bottom: auto;
-    margin-top: var(--spacing-dock-gap);
   }
 }
 
@@ -941,7 +943,7 @@
     background-color: var(--color-paper);
     backdrop-filter: none;
   }
-  @media (height < 300px) {
+  @variant short {
     position: relative;
     bottom: auto;
   }
@@ -952,7 +954,7 @@
     var(--spacing-bar-height) + var(--spacing-bar-lift) + env(safe-area-inset-bottom) +
       var(--spacing-bar-clear) - var(--spacing-bar-covered)
   );
-  @media (height < 300px) {
+  @variant short {
     --bar-room: 0px;
   }
 }
@@ -1056,8 +1058,8 @@
   visibility: hidden;
 }
 
-@media (height >= 300px) {
-  [data-selecting] :is([data-notices], [data-sonner-toaster]) {
+[data-selecting] :is([data-notices], [data-sonner-toaster]) {
+  @variant not-short {
     --spacing-notice-lift: calc(
       var(--spacing-bar-height) + var(--spacing-bar-lift) + var(--spacing-bar-above)
     );
@@ -1990,16 +1992,14 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-mast: 61px;
     }
   }
-  @media (height < 300px) {
-    :root {
+  :root {
+    @variant short {
       --spacing-group-room: 0px;
-    }
-  }
-  @media (width < 1000px) and (height < 300px) {
-    :root {
-      --spacing-dock-band: env(safe-area-inset-bottom);
-      --spacing-notice-lift: var(--spacing-dock-gap);
-      --spacing-toast-bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
+      @media (width < 1000px) {
+        --spacing-dock-band: env(safe-area-inset-bottom);
+        --spacing-notice-lift: var(--spacing-dock-gap);
+        --spacing-toast-bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
+      }
     }
   }
   .dark {
