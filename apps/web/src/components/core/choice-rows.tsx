@@ -1,11 +1,10 @@
 import {Radio} from '@base-ui/react/radio';
 import {RadioGroup} from '@base-ui/react/radio-group';
-import {Check} from 'lucide-react';
-import {type ReactNode, useId} from 'react';
+import {type ReactNode, type Ref, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {CHOICE} from './choice';
+import {CHOICE, ChoiceLabel, ChosenCheck} from './choice';
 
 export type ChoiceRow<Value extends string> = {
   value: Value;
@@ -20,6 +19,7 @@ type ChoiceRowsProps<Value extends string> = {
   onValueChange: (value: Value) => void;
   busy?: boolean;
   disabled?: boolean;
+  ref?: Ref<HTMLElement>;
   'data-sample'?: string;
 } & ({label: string; labelledBy?: undefined} | {labelledBy: string; label?: undefined});
 
@@ -31,8 +31,13 @@ export function ChoiceRows<Value extends string>({
   disabled = false,
   label,
   labelledBy,
+  ref,
   ...data
 }: ChoiceRowsProps<Value>) {
+  const start = Math.max(
+    0,
+    rows.findIndex((row) => row.value === value),
+  );
   return (
     <RadioGroup
       value={value}
@@ -44,8 +49,14 @@ export function ChoiceRows<Value extends string>({
       className='flex flex-col'
       {...data}
     >
-      {rows.map((row) => (
-        <RowChoice key={row.value} {...row} checked={row.value === value} busy={busy} />
+      {rows.map((row, index) => (
+        <RowChoice
+          key={row.value}
+          ref={index === start ? ref : undefined}
+          {...row}
+          checked={row.value === value}
+          busy={busy}
+        />
       ))}
     </RadioGroup>
   );
@@ -58,11 +69,13 @@ function RowChoice<Value extends string>({
   mark,
   checked,
   busy,
-}: ChoiceRow<Value> & {checked: boolean; busy: boolean}) {
+  ref,
+}: ChoiceRow<Value> & {checked: boolean; busy: boolean; ref?: Ref<HTMLElement>}) {
   const titleId = useId();
   const detailId = useId();
   return (
     <Radio.Root
+      ref={ref}
       value={value}
       nativeButton
       render={<button type='button' />}
@@ -71,9 +84,8 @@ function RowChoice<Value extends string>({
       aria-disabled={busy || undefined}
       className={cn(CHOICE, detail && 'min-h-choice-lines', busy && 'cursor-default')}
     >
-      {mark}
-      <span className='min-w-0 flex-1 wrap-anywhere'>
-        <span id={titleId} className={cn('block', checked && 'text-action')}>
+      <ChoiceLabel mark={mark} checked={checked}>
+        <span id={titleId} className='block'>
           {title}
         </span>
         {detail && (
@@ -81,14 +93,8 @@ function RowChoice<Value extends string>({
             {detail}
           </span>
         )}
-      </span>
-      <Check
-        aria-hidden
-        className={cn(
-          'ml-auto size-check shrink-0 icon-stroke text-action',
-          !checked && 'invisible',
-        )}
-      />
+      </ChoiceLabel>
+      <ChosenCheck shown={checked} />
     </Radio.Root>
   );
 }

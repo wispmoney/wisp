@@ -12,4 +12,9 @@ export function saveFailureText(error: unknown, message: string) {
   return message;
 }
 
-export const saveFailureTexts = (message: string) => [message, UNREACHABLE, UNCONFIRMED];
+export const saveFailureTexts = (message: string): [string, ...string[]] => [
+  message,
+  UNREACHABLE,
+  UNCONFIRMED,
+  ...[null, 59, 59 * 60].map(tooManyRequestsLine),
+];

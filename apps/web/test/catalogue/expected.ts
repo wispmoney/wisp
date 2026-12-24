@@ -1143,7 +1143,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'field-error',
-      part: '[role=status] > div',
+      part: '[role=alert]',
       ...paint('color', COLOURS.negative),
     },
   ],
@@ -1201,6 +1201,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40, fontSize: 14.72},
     },
     {
+      sample: 'copy-copied',
+      part: 'button',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'copy-refused',
+      part: '[role=alert]',
+      both: {fontSize: 12.64},
+      ...paint('color', COLOURS.negative),
+    },
+    {
       sample: 'amount',
       part: 'input + span',
       both: {fontSize: 12.8},
@@ -1222,6 +1235,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=alert]',
       both: {fontSize: 12.64},
       ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'select-text-saving',
+      part: 'button > span',
+      ...paint('color', INK_QUIET),
     },
     {
       sample: 'select-text',
@@ -1261,6 +1279,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'form-message-info', part: 'svg', ...paint('color', INK_QUIET)},
   ],
   'Failure in a sheet': [
+    {
+      sample: 'switch-failed',
+      part: '[data-gives-way] ~ span:last-child',
+      ...paint('color', COLOURS.negative),
+    },
+    {sample: 'button-failed', both: {height: 48}, wide: {height: 40}},
     {
       sample: 'fails-line',
       opener: 'fails-open',

@@ -1151,6 +1151,10 @@
   );
 }
 
+@utility dialog-middle {
+  top: calc(50% - var(--drawer-keyboard-inset, 0px) / 2);
+}
+
 @utility min-h-picker-list {
   min-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -

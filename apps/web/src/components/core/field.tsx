@@ -1,4 +1,3 @@
-import {Field} from '@base-ui/react/field';
 import {Check, Copy, Eye, EyeOff, Search, X} from 'lucide-react';
 import {
   type ComponentProps,
@@ -19,10 +18,9 @@ import {cn} from '@/utils/cn';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
-import {GivesWay} from './gives-way';
+import {type FailureInPlace, GivesWay} from './gives-way';
 import {IconButton} from './icon-button';
 import {Tooltip} from './tooltip';
-import {WidestLabel} from './widest-label';
 
 export const FIELD_LOOK =
   'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
@@ -45,8 +43,7 @@ export type FieldWords = {
   label: string;
   labelAction?: ReactNode;
   hint?: ReactNode;
-  error?: string;
-  errorRoom?: readonly string[];
+  failure?: FailureInPlace;
 };
 
 type FieldFrameProps = FieldWords & {
@@ -56,51 +53,50 @@ type FieldFrameProps = FieldWords & {
   children: ReactNode;
 };
 
-const NO_ROOM: readonly string[] = [];
-
 export function FieldFrame({
   label,
   labelAction,
   hint,
-  error,
-  errorRoom = NO_ROOM,
+  failure,
   name,
   lineId,
   after,
   children,
 }: FieldFrameProps) {
-  const failure = {text: error, room: errorRoom};
-  const givesWay = hint === undefined;
-  const shownLabel = givesWay ? (
-    <GivesWay failure={failure} id={lineId} className='items-end'>
-      {name(label)}
-    </GivesWay>
-  ) : (
-    name(label)
-  );
+  const failed = failure?.text !== undefined;
+  const hasLine = hint !== undefined || (failure && labelAction !== undefined);
+  const shownLabel =
+    failure && !hasLine ? (
+      <GivesWay failure={failure} id={lineId} className='items-end'>
+        {name(label)}
+      </GivesWay>
+    ) : (
+      name(label)
+    );
   return (
     <div className='flex flex-col font-text'>
       <div
         className={cn(
           'flex text-field-label text-ink-quiet',
           labelAction &&
-            'items-end justify-between gap-x-3 *:last:min-h-link *:last:shrink-0 *:last:items-end *:last:pb-1.5 wide:pointer-coarse:pb-1.25',
+            'flex-wrap items-end gap-x-3 *:last:ml-auto *:last:min-h-link *:last:shrink-0 *:last:items-end *:last:pb-1.5 wide:pointer-coarse:pb-1.25',
         )}
       >
-        <span className='min-w-0 flex-1 pb-1.5'>{shownLabel}</span>
+        <span className='min-w-0 pb-1.5 not-last:max-w-full only:flex-1'>{shownLabel}</span>
         {labelAction}
       </div>
       {children}
-      {!givesWay && (
+      {hasLine && (
         <span className='pt-1.5 text-detail text-ink-quiet'>
-          <GivesWay failure={failure} id={error === undefined ? undefined : lineId}>
-            <span
-              id={error === undefined ? lineId : undefined}
-              aria-hidden={error !== undefined || undefined}
-            >
-              {hint}
-            </span>
-          </GivesWay>
+          {failure ? (
+            <GivesWay failure={failure} id={failed ? lineId : undefined}>
+              <span id={failed ? undefined : lineId} aria-hidden={failed || undefined}>
+                {hint}
+              </span>
+            </GivesWay>
+          ) : (
+            <span id={lineId}>{hint}</span>
+          )}
         </span>
       )}
       {after}
@@ -139,8 +135,7 @@ function InputField({
   label,
   labelAction,
   hint,
-  error,
-  errorRoom,
+  failure,
   busy = false,
   refused,
   look,
@@ -157,12 +152,12 @@ function InputField({
   const lineId = `${ownId}-line`;
   const labelId = `${ownId}-label`;
   const input = useRefusedInput(ref, {refused, busy});
-  const hasLine = hint !== undefined || error !== undefined;
+  const failed = failure?.text !== undefined;
   return (
     <FieldFrame
-      {...{label, labelAction, hint, error, errorRoom, lineId, after}}
+      {...{label, labelAction, hint, failure, lineId, after}}
       name={(text) => (
-        <label id={labelId} htmlFor={id}>
+        <label id={labelId} htmlFor={id} className='block'>
           {text}
         </label>
       )}
@@ -172,9 +167,9 @@ function InputField({
           id={id}
           ref={input}
           readOnly={busy || readOnly}
-          aria-invalid={error !== undefined || undefined}
+          aria-invalid={failed || undefined}
           aria-labelledby={endId && `${labelId} ${endId}`}
-          aria-describedby={hasLine ? lineId : undefined}
+          aria-describedby={failed || hint !== undefined ? lineId : undefined}
           className={cn(FIELD_INPUT, look)}
           {...props}
         />
@@ -186,30 +181,7 @@ function InputField({
 
 type TextFieldProps = FieldInput & FieldWords;
 
-export function TextField(props: TextFieldProps) {
-  if (props.hint !== undefined || props.errorRoom !== undefined || props.labelAction !== undefined)
-    return <InputField {...props} />;
-  return <GrowingField {...props} />;
-}
-
-function GrowingField({label, error, busy, refused, ref, readOnly, ...props}: TextFieldProps) {
-  const input = useRefusedInput(ref, {refused, busy});
-  return (
-    <Field.Root invalid={!!error} className='flex flex-col gap-1.5 font-text'>
-      <Field.Label className='text-field-label text-ink-quiet'>{label}</Field.Label>
-      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
-        <Field.Control ref={input} className={FIELD_INPUT} readOnly={busy || readOnly} {...props} />
-      </span>
-      <div role='status' className='empty:absolute'>
-        {error && (
-          <Field.Error match className='text-detail text-negative'>
-            {error}
-          </Field.Error>
-        )}
-      </div>
-    </Field.Root>
-  );
-}
+export const TextField = (props: TextFieldProps) => <InputField {...props} />;
 
 export function DateField(props: Omit<TextFieldProps, 'type'>) {
   return <TextField type='date' {...props} />;
@@ -314,12 +286,28 @@ export function CodeField({
 }
 
 const COPY_REFUSED = "Couldn't copy. Select it and copy it by hand.";
-const COPY_REFUSED_ROOM = [COPY_REFUSED];
 
 type CopyFieldProps = Pick<FieldWords, 'label' | 'hint'> & {value: string; copyLabel?: string};
 
-export function CopyField({value, copyLabel = 'Copy', ...words}: CopyFieldProps) {
-  const {copy, copied, failed} = useCopy(value);
+export function CopyField(props: CopyFieldProps) {
+  const {copy, copied, failed} = useCopy(props.value);
+  return <CopyFieldLook {...props} copied={copied} refused={failed} onCopy={() => void copy()} />;
+}
+
+type CopyFieldLookProps = CopyFieldProps & {copied: boolean; refused: boolean; onCopy: () => void};
+
+export function CopyFieldLook({
+  value,
+  copyLabel = 'Copy',
+  copied,
+  refused,
+  onCopy,
+  ...words
+}: CopyFieldLookProps) {
+  const labels = [
+    {text: copyLabel, icon: <Copy />, shown: !copied},
+    {text: 'Copied', icon: <Check />, shown: copied},
+  ];
   return (
     <>
       <InputField
@@ -329,19 +317,22 @@ export function CopyField({value, copyLabel = 'Copy', ...words}: CopyFieldProps)
         autoComplete='off'
         look='font-mono text-ellipsis'
         onFocus={(event) => event.currentTarget.select()}
-        error={failed ? COPY_REFUSED : undefined}
-        errorRoom={COPY_REFUSED_ROOM}
+        failure={{text: refused ? COPY_REFUSED : undefined, room: [COPY_REFUSED]}}
         end={
           <span className='-mr-1.5 flex shrink-0'>
-            <Button
-              variant='text'
-              bleeds='start'
-              icon={copied ? <Check /> : <Copy />}
-              onClick={() => void copy()}
-            >
-              <WidestLabel labels={[copyLabel, 'Copied']}>
-                {copied ? 'Copied' : copyLabel}
-              </WidestLabel>
+            <Button variant='text' bleeds='start' onClick={onCopy}>
+              <span className='grid justify-items-end *:col-start-1 *:row-start-1'>
+                {labels.map(({text, icon, shown}) => (
+                  <span
+                    key={text}
+                    aria-hidden={!shown || undefined}
+                    className={cn('flex items-center gap-link-gap', !shown && 'invisible')}
+                  >
+                    {icon}
+                    {text}
+                  </span>
+                ))}
+              </span>
             </Button>
           </span>
         }

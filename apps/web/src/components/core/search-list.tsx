@@ -1,11 +1,10 @@
 import {Combobox} from '@base-ui/react/combobox';
-import {Check} from 'lucide-react';
 import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
-import {CHOICE, ChoiceLabel, Tick} from './choice';
+import {CHOICE, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {SearchField} from './field';
 
 export type SearchItem = {
@@ -60,7 +59,8 @@ export function SearchList(props: SearchListProps) {
     (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
-    selectionHaptic(pointerType.current);
+    const isNew = props.multiple || (next as SearchItem | null)?.value !== props.value;
+    if (isNew) selectionHaptic(pointerType.current);
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
@@ -89,13 +89,7 @@ export function SearchList(props: SearchListProps) {
         <ChoiceLabel mark={item.mark} checked={checked}>
           {item.label}
         </ChoiceLabel>
-        {multiple ? (
-          <Tick checked={checked} />
-        ) : (
-          checked && (
-            <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
-          )
-        )}
+        {multiple ? <Tick checked={checked} /> : checked && <ChosenCheck />}
       </Combobox.Item>
     );
   };

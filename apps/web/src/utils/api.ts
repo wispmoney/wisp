@@ -37,6 +37,9 @@ export class NetworkError extends HttpError {
   }
 }
 
+export const CHANGE_UNCONFIRMED =
+  "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.";
+
 export class SessionExpiredError extends HttpError {}
 
 export class SessionChangedError extends Error {}
@@ -262,10 +265,7 @@ async function request<T = unknown>(
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers, true);
     if (!isWrite || init?.quiet || init?.quietIfUnanswered || init?.failsInPlace) throw unanswered;
-    notice.failure(
-      "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
-      {id: 'change-unconfirmed'},
-    );
+    notice.failure(CHANGE_UNCONFIRMED, {id: 'change-unconfirmed'});
     throw toasted(unanswered);
   });
   init?.signal?.throwIfAborted();

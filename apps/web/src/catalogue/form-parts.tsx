@@ -1,14 +1,21 @@
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {Landmark, PiggyBank, Trash2} from 'lucide-react';
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {type ChoiceRow, ChoiceRows} from '@/components/core/choice-rows';
 import {Dialog} from '@/components/core/dialog';
 import {FactsList} from '@/components/core/facts-list';
-import {AmountField, CodeField, CopyField, PasswordField, TextField} from '@/components/core/field';
+import {
+  AmountField,
+  CodeField,
+  CopyField,
+  CopyFieldLook,
+  PasswordField,
+  TextField,
+} from '@/components/core/field';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
-import {GivesWay} from '@/components/core/gives-way';
+import {type FailureInPlace, GivesWay} from '@/components/core/gives-way';
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
@@ -25,8 +32,12 @@ const serverError = new HttpError(500, 'Internal Server Error');
 
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
 const WRONG_CODE = "That code didn't work. Enter a new one.";
-const PASSWORD_ROOM = [WRONG_PASSWORD];
-const CODE_ROOM = [WRONG_CODE];
+const WRONG_LIFETIME = 'Choose 30 days or 90 days.';
+const NO_ANSWER = 'Choose what happens to the history.';
+const refusal = (text: string, refused: boolean): FailureInPlace => ({
+  text: refused ? text : undefined,
+  room: [text],
+});
 const AUTHENTICATOR = 'Code from your authenticator app';
 
 const Forced = ({sample, children}: {sample: string; children: ReactNode}) => (
@@ -41,7 +52,7 @@ function RefusedForm() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<'password' | 'code' | null>(null);
+  const [refused, setRefused] = useState<(typeof REFUSALS)[number] | null>(null);
   const [tries, setTries] = useState(0);
   const send = async () => {
     setBusy(true);
@@ -49,7 +60,7 @@ function RefusedForm() {
     setBusy(false);
     setTries(tries + 1);
     setRefused(REFUSALS[tries] ?? null);
-    if (tries > 1) notice('Password changed');
+    if (tries >= REFUSALS.length) notice('Password changed');
   };
   return (
     <form
@@ -70,8 +81,7 @@ function RefusedForm() {
         }}
         busy={busy}
         refused={refused === 'password'}
-        error={refused === 'password' ? WRONG_PASSWORD : undefined}
-        errorRoom={PASSWORD_ROOM}
+        failure={refusal(WRONG_PASSWORD, refused === 'password')}
       />
       <CodeField
         label={AUTHENTICATOR}
@@ -83,12 +93,65 @@ function RefusedForm() {
         }}
         busy={busy}
         refused={refused === 'code'}
-        error={refused === 'code' ? WRONG_CODE : undefined}
-        errorRoom={CODE_ROOM}
+        failure={refusal(WRONG_CODE, refused === 'code')}
       />
       <Button type='submit' busy={busy} busyLabel='Checking…'>
         Continue
       </Button>
+    </form>
+  );
+}
+
+function RefusedChoices() {
+  const [refused, setRefused] = useState<'lifetime' | 'history' | null>(null);
+  const [lifetime, setLifetime] = useState('never');
+  const [history, setHistory] = useState<'keep' | 'delete' | null>(null);
+  const lifetimeRef = useRef<HTMLButtonElement>(null);
+  const historyRef = useRef<HTMLElement>(null);
+  const historyId = useId();
+  useEffect(() => {
+    if (refused === 'lifetime') lifetimeRef.current!.focus();
+    if (refused === 'history') historyRef.current!.focus();
+  }, [refused]);
+  return (
+    <form
+      data-sample='refused-choices'
+      className='flex flex-col gap-4'
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (lifetime === 'never') setRefused('lifetime');
+        else if (history === null) setRefused('history');
+      }}
+    >
+      <SelectField
+        ref={lifetimeRef}
+        label='Token works for'
+        value={lifetime}
+        onValueChange={(next) => {
+          setLifetime(next);
+          setRefused(null);
+        }}
+        options={LIFETIMES}
+        failure={refusal(WRONG_LIFETIME, refused === 'lifetime')}
+      />
+      <div>
+        <p className='font-text text-field-label text-ink-quiet'>
+          <GivesWay failure={refusal(NO_ANSWER, refused === 'history')}>
+            <span id={historyId}>What happens to the history</span>
+          </GivesWay>
+        </p>
+        <ChoiceRows
+          ref={historyRef}
+          labelledBy={historyId}
+          rows={REMOVAL}
+          value={history}
+          onValueChange={(next) => {
+            setHistory(next);
+            setRefused(null);
+          }}
+        />
+      </div>
+      <Button type='submit'>Create token</Button>
     </form>
   );
 }
@@ -110,7 +173,7 @@ function FieldParts() {
           <TextField
             label='Name'
             hint='Your bank does not see this name.'
-            error='Use 100 characters or fewer.'
+            failure={refusal('Use 100 characters or fewer.', true)}
             defaultValue='Everyday account'
           />
         </div>
@@ -134,7 +197,7 @@ function FieldParts() {
             labelAction={<Button variant='text'>Forgot your password?</Button>}
             autoComplete='current-password'
             defaultValue='example-password'
-            errorRoom={PASSWORD_ROOM}
+            failure={refusal(WRONG_PASSWORD, false)}
           />
         </div>
       </Specimen>
@@ -153,8 +216,7 @@ function FieldParts() {
             label='Password'
             autoComplete='current-password'
             defaultValue='example-password'
-            error={WRONG_PASSWORD}
-            errorRoom={PASSWORD_ROOM}
+            failure={refusal(WRONG_PASSWORD, true)}
           />
         </div>
       </Specimen>
@@ -194,6 +256,19 @@ function FieldParts() {
           />
         </Forced>
       </Specimen>
+      {(['copied', 'refused'] as const).map((state) => (
+        <Specimen key={state} state={{copied: 'Copied', refused: "Couldn't copy"}[state]}>
+          <div data-sample={`copy-${state}`}>
+            <CopyFieldLook
+              label='Access token'
+              value='wisp_example_token_0123456789abcdef0123456789'
+              copied={state === 'copied'}
+              refused={state === 'refused'}
+              onCopy={nothing}
+            />
+          </div>
+        </Specimen>
+      ))}
       <Specimen state='Amount, empty'>
         <div data-sample='amount'>
           <AmountField
@@ -215,7 +290,7 @@ function FieldParts() {
             hint='For example 1234.56.'
             currency='EUR'
             defaultValue='about 1200'
-            error='Enter an amount, for example 1234.56.'
+            failure={refusal('Enter an amount, for example 1234.56.', true)}
           />
         </div>
       </Specimen>
@@ -240,7 +315,7 @@ function CodeSpecimens() {
             offersBackupCode
             value={code}
             onValueChange={setCode}
-            errorRoom={CODE_ROOM}
+            failure={refusal(WRONG_CODE, false)}
           />
         </div>
       </Specimen>
@@ -256,8 +331,7 @@ function CodeSpecimens() {
             offersBackupCode
             value='123456'
             onValueChange={nothing}
-            error={WRONG_CODE}
-            errorRoom={CODE_ROOM}
+            failure={refusal(WRONG_CODE, true)}
           />
         </div>
       </Specimen>
@@ -314,7 +388,7 @@ const CURRENCY_SEARCH = {
   label: 'Search by code or name',
   noMatch: 'No matching currency. Clear the search to see them all.',
 };
-const SAVE_ROOM = ["Couldn't save. Try again."];
+const SAVE_FAILED = "Couldn't save. Try again.";
 
 function ShortSelect() {
   const [lifetime, setLifetime] = useState('90');
@@ -348,7 +422,7 @@ function SavingSelect() {
       }}
       options={CURRENCIES}
       search={CURRENCY_SEARCH}
-      errorRoom={SAVE_ROOM}
+      failure={refusal(SAVE_FAILED, false)}
     />
   );
 }
@@ -398,8 +472,7 @@ function SelectParts() {
           data-sample='select-field-error'
           label='Time zone'
           value='30'
-          error={SAVE_ROOM[0]}
-          errorRoom={SAVE_ROOM}
+          failure={refusal(SAVE_FAILED, true)}
           onValueChange={nothing}
           options={LIFETIMES}
         />
@@ -474,14 +547,25 @@ function SelectParts() {
       <Specimen state='As text in a row'>
         <TextSelect />
       </Specimen>
+      <Specimen state='As text, saving'>
+        <SelectField
+          data-sample='select-text-saving'
+          look='text'
+          label='Reminder'
+          value='3'
+          saving
+          failure={refusal(SAVE_FAILED, false)}
+          onValueChange={nothing}
+          options={REMINDER_DAYS}
+        />
+      </Specimen>
       <Specimen state='As text, a value that is not in the list'>
         <SelectField
           look='text'
           label='Reminder'
           shown='Different days'
           value={null}
-          error={SAVE_ROOM[0]}
-          errorRoom={SAVE_ROOM}
+          failure={refusal(SAVE_FAILED, true)}
           onValueChange={nothing}
           options={REMINDER_DAYS}
         />
@@ -500,7 +584,7 @@ function TextSelect() {
       value={day}
       onValueChange={setDay}
       options={REMINDER_DAYS}
-      errorRoom={SAVE_ROOM}
+      failure={refusal(SAVE_FAILED, false)}
     />
   );
 }
@@ -668,7 +752,6 @@ function MessageParts() {
   );
 }
 
-const HIDE_FAILED = "Couldn't save. Try again.";
 const RECONNECT_FAILED = "Couldn't start. Try again in a moment.";
 const NAME_FAILED = "Couldn't save the name. Try again.";
 const PLACE_FAILED = "Couldn't save the place. Try again.";
@@ -692,18 +775,19 @@ function useFailsOnce(message: string, error: unknown, open: boolean) {
 }
 
 const tooMany = new HttpError(429, 'Too Many Requests', 45);
+const tooManyForLong = new HttpError(429, 'Too Many Requests', 59 * 60);
 
-function FailingBody({open}: {open: boolean}) {
+function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
   const [hidden, setHidden] = useState(false);
   const [name, setName] = useState('Everyday account');
   const [place, setPlace] = useState('Example City');
-  const hide = useFailsOnce(HIDE_FAILED, serverError, open);
-  const save = useFailsOnce(NAME_FAILED, new NetworkError(), open);
-  const locate = useFailsOnce(PLACE_FAILED, serverError, open);
-  const reconnect = useFailsOnce(RECONNECT_FAILED, tooMany, open);
+  const hide = useFailsOnce(SAVE_FAILED, error ?? serverError, open);
+  const save = useFailsOnce(NAME_FAILED, error ?? new NetworkError(), open);
+  const locate = useFailsOnce(PLACE_FAILED, error ?? serverError, open);
+  const reconnect = useFailsOnce(RECONNECT_FAILED, error ?? tooMany, open);
   const [day, setDay] = useState('1');
   const [currency, setCurrency] = useState('EUR');
-  const remind = useFailsOnce(HIDE_FAILED, new NetworkError(false, true), open);
+  const remind = useFailsOnce(SAVE_FAILED, error ?? new NetworkError(false, true), open);
   return (
     <div className='flex flex-col gap-4'>
       <Switch
@@ -723,8 +807,7 @@ function FailingBody({open}: {open: boolean}) {
         label='Reminder'
         value={day}
         saving={remind.busy}
-        error={remind.inPlace.text}
-        errorRoom={remind.inPlace.room}
+        failure={remind.inPlace}
         onValueChange={(next) => void remind.run().then((saved) => saved && setDay(next))}
         options={REMINDER_DAYS}
       />
@@ -747,8 +830,7 @@ function FailingBody({open}: {open: boolean}) {
           save.giveWay();
         }}
         busy={save.busy}
-        error={save.inPlace.text}
-        errorRoom={save.inPlace.room}
+        failure={save.inPlace}
       />
       <div className='flex'>
         <Button
@@ -766,11 +848,13 @@ function FailingBody({open}: {open: boolean}) {
         data-sample='fails-place'
         label='Place'
         value={place}
-        onChange={(event) => setPlace(event.target.value)}
+        onChange={(event) => {
+          setPlace(event.target.value);
+          locate.giveWay();
+        }}
         onKeyDown={(event) => event.key === 'Enter' && void locate.run()}
         busy={locate.busy}
-        error={locate.inPlace.text}
-        errorRoom={locate.inPlace.room}
+        failure={locate.inPlace}
       />
       <p data-sample='fails-line' className='text-copy text-ink-soft'>
         <GivesWay failure={reconnect.inPlace}>
@@ -790,23 +874,23 @@ function FailingBody({open}: {open: boolean}) {
   );
 }
 
-function FailingSheet() {
+function FailingSheet({title, sample, error}: {title: string; sample: string; error?: HttpError}) {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
-        data-sample='fails-open'
+        data-sample={sample}
         variant='soft'
         onClick={(event) => {
           setOpener(event.currentTarget);
           setOpen(true);
         }}
       >
-        Account
+        {title}
       </Button>
-      <Layer open={open} title='Account' opener={opener} onClose={() => setOpen(false)}>
-        <FailingBody open={open} />
+      <Layer open={open} title={title} opener={opener} onClose={() => setOpen(false)}>
+        <FailingBody open={open} error={error} />
       </Layer>
     </>
   );
@@ -853,7 +937,6 @@ function ConfirmationDemo() {
   const [sent, setSent] = useState(0);
   const remove = useFailsOnce(REMOVE_FAILED, serverError, open);
   const hide = useFailsOnce(HIDE_INSTEAD_FAILED, serverError, open);
-  const hideFailed = hide.inPlace.text !== undefined;
   const changeOpen = (next: boolean) => {
     setOpen(next);
     if (next) setPassword('');
@@ -885,7 +968,7 @@ function ConfirmationDemo() {
         confirm='Remove account'
         busy={remove.busy}
         busyLabel='Removing…'
-        failure={hideFailed ? hide.inPlace : remove.inPlace}
+        failure={remove.inPlace}
         onConfirm={async () => {
           hide.giveWay();
           setSent(sent + 1);
@@ -897,7 +980,7 @@ function ConfirmationDemo() {
           label: 'Hide it instead',
           busyLabel: 'Hiding…',
           busy: hide.busy,
-          failed: hideFailed,
+          failure: hide.inPlace,
           onSelect: () => {
             remove.giveWay();
             void hide.run().then((hidden) => hidden && setOpen(false));
@@ -996,6 +1079,9 @@ export function FormParts() {
       <Chapter id='refused' title='A form whose password, then code, is refused'>
         <RefusedForm />
       </Chapter>
+      <Chapter id='refused-choices' title='A form whose choices are refused'>
+        <RefusedChoices />
+      </Chapter>
       <Chapter id='select-fields' title='Select fields'>
         <SelectParts />
       </Chapter>
@@ -1008,7 +1094,25 @@ export function FormParts() {
       <Chapter id='failures' title='Failures in a sheet and confirmations'>
         <Specimens>
           <Specimen state='A switch, fields and a button that fail once'>
-            <FailingSheet />
+            <FailingSheet sample='fails-open' title='Account' />
+          </Specimen>
+          <Specimen state='The same after too many requests'>
+            <FailingSheet sample='limited-open' title='Busy account' error={tooManyForLong} />
+          </Specimen>
+          <Specimen state='A switch that failed'>
+            <Switch
+              data-sample='switch-failed'
+              label='Hide from lists'
+              detail='And from every total'
+              failure={refusal(SAVE_FAILED, true)}
+              checked={false}
+              onCheckedChange={nothing}
+            />
+          </Specimen>
+          <Specimen state='A button that failed'>
+            <Button data-sample='button-failed' failed busyLabel='Starting…'>
+              Reconnect
+            </Button>
           </Specimen>
           <Specimen state='A confirmation that fails once'>
             <ConfirmationDemo />

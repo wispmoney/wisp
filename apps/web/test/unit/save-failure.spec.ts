@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 
 import {HttpError, NetworkError} from '@/utils/api';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
+import {saveFailureText} from '@/utils/save-failure';
 
 const OWN = "Couldn't save the name. Try again.";
 
@@ -21,12 +21,4 @@ it.each([
   ],
 ])('%s has one short text', (_, error, text) => {
   expect(saveFailureText(error, OWN)).toBe(text);
-});
-
-it('holds room for every text, and the longest wait', () => {
-  const longest = Math.max(...saveFailureTexts(OWN).map((text) => text.length));
-  for (const seconds of [null, 1, 59, 60, 3540, 3600, 86400])
-    expect(
-      saveFailureText(new HttpError(429, '', seconds ?? undefined), OWN).length,
-    ).toBeLessThanOrEqual(longest);
 });

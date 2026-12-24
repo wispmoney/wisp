@@ -1,6 +1,7 @@
 import {Dialog as BaseDialog} from '@base-ui/react/dialog';
-import {type FormEvent, type ReactNode, useEffect, useId, useRef} from 'react';
+import {type CSSProperties, type FormEvent, type ReactNode, useEffect, useId, useRef} from 'react';
 
+import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
@@ -14,7 +15,7 @@ type OtherAction = {
   label: string;
   busyLabel: string;
   busy: boolean;
-  failed: boolean;
+  failure?: FailureInPlace;
   disabled?: boolean;
   onSelect: () => void;
 };
@@ -40,6 +41,19 @@ type DialogProps = {
   negative?: boolean;
 };
 
+const hasFailed = (failure?: FailureInPlace) => failure && failure.text !== undefined;
+
+function eitherFailure(
+  first: FailureInPlace | undefined,
+  second: FailureInPlace | undefined,
+): FailureInPlace | undefined {
+  if (!first || !second) return first ?? second;
+  const [own, ...others] = first.room;
+  const room = new Set([...others, ...second.room]);
+  room.delete(own);
+  return {text: first.text ?? second.text, room: [own, ...room]};
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -61,33 +75,36 @@ export function Dialog({
   negative = false,
 }: DialogProps) {
   const descriptionId = useId();
+  const noteId = useId();
   const working = busy || other?.busy === true;
   const locked = staysWhileBusy && working;
   const change = (next: boolean) => {
     if (next || !locked) onOpenChange(next);
   };
+  const shownFailure = eitherFailure(failure, other?.failure);
   const line = (words: ReactNode) =>
-    failure ? <FailingLine failure={failure}>{words}</FailingLine> : words;
-  const hasFailed = failure?.text !== undefined;
+    shownFailure ? <FailingLine failure={shownFailure}>{words}</FailingLine> : words;
+  const keyboard = useSpaceBelowView();
   return (
     <BaseDialog.Root open={open} onOpenChange={ignoresNotices(change)}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
         <BaseDialog.Popup
           ref={marksLayerOpen}
+          style={{'--drawer-keyboard-inset': `${keyboard ?? 0}px`} as CSSProperties}
           role='alertdialog'
-          aria-describedby={descriptionId}
+          aria-describedby={note === undefined ? descriptionId : `${descriptionId} ${noteId}`}
           data-layer='dialog'
           finalFocus={returnTo && (() => returnTo() ?? true)}
           className={cn(
-            'fixed z-40 sheet-height grid grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
+            'fixed z-40 sheet-height grid grid-cols-1 grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
             'inset-x-0 bottom-0 rounded-t-sheet px-edge pt-6 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
-            'wide:inset-x-auto wide:top-1/2 wide:bottom-auto wide:left-1/2 wide:w-dialog wide:-translate-1/2 wide:rounded-popover wide:border wide:border-rule wide:p-6 wide:shadow-lift',
+            'wide:inset-x-auto wide:dialog-middle wide:bottom-auto wide:left-1/2 wide:w-dialog wide:-translate-1/2 wide:rounded-popover wide:border wide:border-rule wide:p-6 wide:shadow-lift',
             'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
           )}
         >
           <ScrollArea label={title} className='-mx-edge min-h-0 wide:-mx-6'>
-            <Question onConfirm={onConfirm} locked={working || blocked}>
+            <Question onConfirm={onConfirm} locked={working || blocked} keyboard={keyboard}>
               <BaseDialog.Title className='font-text text-sheet-title text-balance wrap-anywhere'>
                 {title}
               </BaseDialog.Title>
@@ -96,7 +113,9 @@ export function Dialog({
               </div>
               {children && <div className='pt-2'>{children}</div>}
               {note !== undefined && (
-                <div className='pt-2 text-copy text-pretty text-ink-soft'>{line(note)}</div>
+                <div id={noteId} className='pt-2 text-copy text-pretty text-ink-soft'>
+                  {line(note)}
+                </div>
               )}
               <div className='mt-4 flex items-center gap-5'>
                 <BaseDialog.Close
@@ -113,7 +132,7 @@ export function Dialog({
                   variant={negative ? 'negative' : 'primary'}
                   busy={busy}
                   busyLabel={busyLabel}
-                  failed={failure && hasFailed && !other?.failed}
+                  failed={hasFailed(failure)}
                   disabled={blocked}
                   aria-disabled={working || undefined}
                 >
@@ -126,7 +145,7 @@ export function Dialog({
                     variant='text'
                     busy={other.busy}
                     busyLabel={other.busyLabel}
-                    failed={hasFailed && other.failed}
+                    failed={hasFailed(other.failure)}
                     disabled={other.disabled}
                     aria-disabled={working || undefined}
                     onClick={() => !working && other.onSelect()}
@@ -146,19 +165,31 @@ export function Dialog({
 function Question({
   onConfirm,
   locked,
+  keyboard,
   children,
 }: {
   onConfirm: () => void;
   locked: boolean;
+  keyboard: number | null;
   children: ReactNode;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (keyboard === null) return;
+    form.current!.querySelector(':focus')?.scrollIntoView({block: 'nearest'});
+  }, [keyboard]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
     if (!locked) onConfirm();
   };
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-2 px-edge pb-1 wide:px-6'>
+    <form
+      ref={form}
+      noValidate
+      onSubmit={submit}
+      className='flex flex-col gap-2 px-edge pb-1 wide:px-6'
+    >
       {children}
     </form>
   );

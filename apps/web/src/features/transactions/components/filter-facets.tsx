@@ -5,12 +5,13 @@ import {
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
 import {Landmark, Tag} from 'lucide-react';
-import {useState} from 'react';
+import {useId, useState} from 'react';
 
 import {Choice} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
+import {GivesWay} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
@@ -38,7 +39,14 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
-import {type AmountText, type Filters, type Sort, datesError} from '../utils/drafts';
+import {
+  AMOUNT_ERRORS,
+  type AmountText,
+  DATES_ERROR,
+  type Filters,
+  type Sort,
+  datesError,
+} from '../utils/drafts';
 import {CategoryChoiceMark} from './details/category-step';
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
@@ -76,7 +84,7 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
       presets={presets}
       value={value}
       onChange={change}
-      error={datesError(filters) ?? undefined}
+      failure={{text: datesError(filters) ?? undefined, room: [DATES_ERROR]}}
     />
   );
 }
@@ -150,6 +158,9 @@ export function AmountPane({
   error?: string;
 }) {
   const currency = useReportingCurrency().data?.currency ?? 'your main currency';
+  const lineId = useId();
+  const invalid = (isWrong: boolean) =>
+    error !== undefined && isWrong ? {'aria-invalid': true, 'aria-describedby': lineId} : {};
   const mode = text.exact ? 'exact' : 'range';
   return (
     <Tabs
@@ -174,7 +185,7 @@ export function AmountPane({
             inputMode='decimal'
             placeholder='Any'
             value={text.min}
-            error={text.exact || toAmountBound(text.min) === null ? error : undefined}
+            {...invalid(text.exact || toAmountBound(text.min) === null)}
             onChange={(event) => onTextChange({...text, min: event.target.value})}
           />
           {!text.exact && (
@@ -183,13 +194,15 @@ export function AmountPane({
               inputMode='decimal'
               placeholder='Any'
               value={text.max}
-              error={toAmountBound(text.min) === null ? undefined : error}
+              {...invalid(toAmountBound(text.min) !== null)}
               onChange={(event) => onTextChange({...text, max: event.target.value})}
             />
           )}
         </div>
         <p className='pt-3 font-text text-detail text-ink-quiet'>
-          In {currency}, for money in or out. Both limits are included.
+          <GivesWay failure={{text: error, room: AMOUNT_ERRORS}} id={lineId}>
+            In {currency}, for money in or out. Both limits are included.
+          </GivesWay>
         </p>
       </TabPanel>
     </Tabs>

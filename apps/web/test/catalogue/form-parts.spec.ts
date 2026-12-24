@@ -3,7 +3,7 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 import {expectAccessible} from '../utils/accessibility';
 import {recordCopies} from '../utils/clipboard';
 import {tabTo} from '../utils/keyboard';
-import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../utils/layout';
+import {animationsSettled, atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
 import {countAfterToasts, toasts} from '../utils/toasts';
 
 const PHONE = {width: 320, height: 844};
@@ -105,7 +105,32 @@ test('a refused password, then a refused code, are said on their field, which ta
     'That password is wrong. Enter your current password.',
     "That code didn't work. Enter a new one.",
   ]);
+});
 
+test('a refused select, then a refused choice, take focus; the select says why', async ({page}) => {
+  await openCatalogue(page);
+  const form = sample(page, 'refused-choices');
+  const send = form.getByRole('button', {name: 'Create token'});
+  const lifetime = form.getByRole('button', {name: 'Token works for'});
+  const before = await places(form);
+  await send.click();
+  await expect(lifetime).toBeFocused();
+  await expect(lifetime).toHaveAttribute('aria-invalid', 'true');
+  await expect(lifetime).toHaveAccessibleDescription(/Choose 30 days or 90 days/);
+  await lifetime.click();
+  await layer(page).locator('[data-option]', {hasText: '90 days'}).click();
+  await expect(lifetime).toHaveAccessibleName('Token works for 90 days');
+  await expect(lifetime).not.toHaveAttribute('aria-invalid');
+  await send.click();
+  await expect(form.getByRole('radio').first()).toBeFocused();
+  expect(layoutShifts(before, await places(form))).toEqual([]);
+});
+
+test('a login code can be typed as a backup code instead', async ({page}) => {
+  await openCatalogue(page);
+  const form = sample(page, 'refused-form');
+  const code = form.getByLabel('Code from your authenticator app');
+  await code.fill('123456');
   await form.getByRole('button', {name: 'Use a backup code'}).click();
   const backup = form.getByLabel('Backup code');
   await expect(backup).toBeFocused();
@@ -139,10 +164,23 @@ test('a copied text says so for a moment; a browser that refuses gets a line to 
   await page.evaluate(() => {
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
   });
+  await recordAlerts(page);
+  const refused = "Couldn't copy. Select it and copy it by hand.";
   await part.getByRole('button', {name: 'Copy'}).click();
-  await expect(part.getByRole('alert')).toContainText('copy it by hand');
+  await expect(part.getByRole('alert')).toHaveText(refused);
+  await part.getByRole('button', {name: 'Copy'}).click();
+  await expect.poll(() => alerts(page)).toEqual([refused, refused]);
   expect(layoutShifts(before, await places(part))).toEqual([]);
 });
+
+async function openFailing(page: Page) {
+  await openCatalogue(page);
+  await sample(page, 'fails-open').click();
+  await animationsSettled(layer(page));
+  await recordAlerts(page);
+  const before = await places(layer(page));
+  return async () => expect(layoutShifts(before, await places(layer(page)))).toEqual([]);
+}
 
 const bottom = ({y, height}: {y: number; height: number}) => y + height;
 const middle = ({y, height}: {y: number; height: number}) => y + height / 2;
@@ -154,17 +192,10 @@ for (const [name, viewport, standsAt] of [
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
 
-    test('a switch, a row, a field and a button that fail in an open sheet say it in place, once, and work on the next try', async ({
+    test('a switch that fails in an open sheet goes back, says it in place, once, and works on the next try', async ({
       page,
     }) => {
-      test.slow();
-      await openCatalogue(page);
-      await sample(page, 'fails-open').click();
-      await expect(layer(page)).toBeVisible();
-      await animationsSettled(layer(page));
-      await recordAlerts(page);
-      let before = await places(layer(page));
-      const still = async () => expect(layoutShifts(before, await places(layer(page)))).toEqual([]);
+      const still = await openFailing(page);
 
       const hide = layer(page).getByRole('switch', {name: 'Hide from lists'});
       await hide.click();
@@ -176,7 +207,14 @@ for (const [name, viewport, standsAt] of [
       await hide.click();
       await expect(hide).toBeChecked();
       await expect(hide).not.toHaveAccessibleDescription(/Couldn't/);
+      expect(await alerts(page)).toEqual(["Couldn't save. Try again."]);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
 
+    test('a row that fails in an open sheet says it in place, once, and works on the next try', async ({
+      page,
+    }) => {
+      const still = await openFailing(page);
       const reminder = sample(page, 'fails-row').getByRole('button', {name: 'Reminder'});
       const pickDay = async () => {
         await reminder.click();
@@ -192,8 +230,13 @@ for (const [name, viewport, standsAt] of [
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 3 days before');
       await expect(reminder).not.toHaveAccessibleDescription(/Couldn't/);
-      before = await places(layer(page));
+      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check if it saved."]);
+    });
 
+    test('a field and a button that fail in an open sheet say it in place, once, and work on the next try', async ({
+      page,
+    }) => {
+      const still = await openFailing(page);
       const field = layer(page).getByLabel('Name');
       const save = sample(page, 'fails-name-save');
       await field.fill('Holiday account');
@@ -215,6 +258,9 @@ for (const [name, viewport, standsAt] of [
       await expect(place).toHaveAccessibleDescription("Couldn't save the place. Try again.");
       await expect(place).toBeFocused();
       await still();
+      await page.keyboard.press('End');
+      await page.keyboard.type('s');
+      await expect(place).not.toHaveAccessibleDescription(/Couldn't/);
 
       const reconnect = sample(page, 'fails-button');
       await reconnect.click();
@@ -229,15 +275,27 @@ for (const [name, viewport, standsAt] of [
       await still();
 
       expect(await alerts(page)).toEqual([
-        "Couldn't save. Try again.",
-        "Couldn't confirm it. Check if it saved.",
         "Can't reach Wisp. Try again later.",
         "Couldn't save the place. Try again.",
         'Too many requests. Wait 45 seconds.',
       ]);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
 
-      await reconnect.click();
+    test('a sheet closed before the answer says the failure once, as a message', async ({page}) => {
+      await openFailing(page);
+      const reminder = sample(page, 'fails-row').getByRole('button', {name: 'Reminder'});
+      await reminder.click();
+      await animationsSettled(layer(page).last());
+      await page.locator('[data-option]', {hasText: '3 days before'}).click();
+      await expect(reminder).toHaveAccessibleName('Reminder Saving…');
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(toasts(page)).toHaveText(
+        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+      );
+      await sample(page, 'fails-open').click();
+      await sample(page, 'fails-button').click();
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(toasts(page)).toHaveText('Too many requests. Wait 45 seconds.');
@@ -248,7 +306,6 @@ for (const [name, viewport, standsAt] of [
     test('a confirmation that fails says it above its button, keeps what was typed, and closes once it works', async ({
       page,
     }) => {
-      test.slow();
       await openCatalogue(page);
       const opener = sample(page, 'confirm-open');
       await opener.focus();
@@ -290,6 +347,17 @@ for (const [name, viewport, standsAt] of [
 
       await opener.click();
       await expect(password).toHaveValue('');
+    });
+
+    test('a third action that fails says it in the same place and moves nothing', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      await sample(page, 'confirm-open').click();
+      const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+      await animationsSettled(dialog);
+      const password = dialog.getByLabel('Password', {exact: true});
+      const before = await places(dialog);
       await dialog.getByRole('button', {name: 'Hide it instead'}).click();
       await expect(dialog.getByRole('button', {name: 'Hiding…'})).toBeVisible();
       await password.press('Enter');
@@ -297,7 +365,8 @@ for (const [name, viewport, standsAt] of [
       await expect(dialog.getByRole('alert').last()).toHaveText(
         "Couldn't hide Everyday account. Try again.",
       );
-      await expect(sample(page, 'confirm-sent')).toHaveText('Sent 2 times');
+      expect(layoutShifts(before, await places(dialog))).toEqual([]);
+      await expect(sample(page, 'confirm-sent')).toHaveText('Sent 0 times');
     });
 
     for (const [way, leave] of [
@@ -329,7 +398,7 @@ for (const [name, viewport, standsAt] of [
         await expect(toasts(page)).toHaveText("Couldn't remove Everyday account. Try again.");
         await opener.click();
         await expect(dialog.getByRole('button', {name: 'Remove account'})).toBeVisible();
-        await expect(dialog.getByRole('alert')).toHaveText(['', '']);
+        await expect(dialog.getByRole('alert')).toHaveText('');
       });
 
     test('a confirmation can call Cancel something else while it runs, keep itself open, or wait for something', async ({
@@ -358,19 +427,25 @@ for (const [name, viewport, standsAt] of [
       await sample(page, 'blocked-open').click();
       const blocked = page.getByRole('alertdialog', {name: 'Remove Example Bank?'});
       await expect(blocked.getByRole('button', {name: 'Remove bank'})).toBeDisabled();
+      await expect(blocked).toHaveAccessibleDescription(/Wait until it finishes/);
       await blocked.getByRole('button', {name: 'Cancel'}).click();
       await expect(blocked).toHaveCount(0);
     });
 
-    test('a select opens on the chosen option by keyboard, moves with the arrows and keeps focus', async ({
+    test('a select opens by its label, and by keyboard on the chosen option, moves with the arrows and keeps focus', async ({
       page,
     }) => {
       await openCatalogue(page);
-      const field = sample(page, 'select-field').getByRole('button', {name: 'Works for'});
+      const part = sample(page, 'select-field');
+      const field = part.getByRole('button', {name: 'Works for'});
+      const option = (label: string) => layer(page).locator('[data-option]', {hasText: label});
       await expect(field).toHaveAccessibleName('Works for 90 days');
+      await part.getByText('Works for', {exact: true}).click();
+      await expect(option('90 days')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
       await field.focus();
       await page.keyboard.press('Enter');
-      const option = (label: string) => layer(page).locator('[data-option]', {hasText: label});
       await expect(option('90 days')).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await expect(option('1 year')).toBeFocused();
@@ -472,9 +547,7 @@ test('a message above a button leaves everything in place', async ({page}) => {
 test.describe('by touch', () => {
   test.use({viewport: PHONE, hasTouch: true, isMobile: true});
 
-  test('choosing another option vibrates once; the current one just closes the sheet', async ({
-    page,
-  }) => {
+  const countVibrations = async (page: Page) => {
     await page.addInitScript(() => {
       const vibrations: unknown[] = [];
       Object.assign(window, {vibrations});
@@ -482,8 +555,14 @@ test.describe('by touch', () => {
         value: (pattern: unknown) => vibrations.push(pattern),
       });
     });
-    const vibrations = () =>
+    return () =>
       page.evaluate(() => (window as unknown as {vibrations: unknown[]}).vibrations.length);
+  };
+
+  test('choosing another option vibrates once; the current one just closes the sheet', async ({
+    page,
+  }) => {
+    const vibrations = await countVibrations(page);
     await openCatalogue(page);
     const field = sample(page, 'select-text').getByRole('button', {name: 'Reminder'});
     await field.tap();
@@ -495,36 +574,126 @@ test.describe('by touch', () => {
     await expect(field).toHaveAccessibleName('Reminder 3 days before');
     expect(await vibrations()).toBe(1);
   });
+
+  test('the current option of a long list just closes the sheet', async ({page}) => {
+    const vibrations = await countVibrations(page);
+    await openCatalogue(page);
+    await sample(page, 'select-field-long').getByRole('button').tap();
+    await layer(page).getByRole('option', {selected: true}).tap();
+    await expect(layer(page)).toHaveCount(0);
+    expect(await vibrations()).toBe(0);
+  });
 });
 
-for (const width of [320, 390, 1000])
-  test(`at ${width}px and 150% text a failing sheet, a confirmation and a long list fit`, async ({
+for (const width of [320, 330])
+  test(`too many requests in a sheet move nothing at ${width}px and 150% text, nor does saving`, async ({
     page,
   }) => {
-    test.slow();
-    await page.setViewportSize({width, height: 640});
+    await page.setViewportSize({width, height: 844});
     await openCatalogue(page);
     await atLargeText(page, async () => {
-      for (const [opener, last] of [
-        ['fails-open', 'Reconnect'],
-        ['confirm-open', 'Hide it instead'],
-      ]) {
+      await sample(page, 'limited-open').click();
+      await animationsSettled(layer(page));
+      const sheet = layer(page).first();
+      const before = await places(sheet);
+      const still = async () => expect(layoutShifts(before, await places(sheet))).toEqual([]);
+      const reminder = sample(page, 'fails-row').getByRole('button', {name: 'Reminder'});
+      await reminder.click();
+      await animationsSettled(layer(page).last());
+      await page.locator('[data-option]', {hasText: '3 days before'}).click();
+      await expect(reminder).toHaveAccessibleName('Reminder Saving…');
+      await still();
+      await layer(page).getByRole('switch', {name: 'Hide from lists'}).click();
+      await sample(page, 'fails-name-save').click();
+      await layer(page).getByLabel('Place').press('Enter');
+      await sample(page, 'fails-button').click();
+      await expect(layer(page).getByText('Too many requests. Wait 59 minutes.')).toHaveCount(6);
+      await still();
+    });
+  });
+
+test('a label beside an action stays on one line, close to its field', async ({page}) => {
+  await page.setViewportSize(PHONE);
+  await openCatalogue(page);
+  const part = sample(page, 'password-action');
+  const label = part.getByText('Password', {exact: true});
+  const gaps = async () => {
+    const [field, action, name] = await Promise.all([
+      boxOf(part.locator('[data-field]')),
+      boxOf(part.getByRole('button', {name: 'Forgot your password?'})),
+      boxOf(label),
+    ]);
+    expect(field.y - bottom(action)).toBeLessThanOrEqual(1);
+    expect(name.y - (await boxOf(part)).y).toBeLessThanOrEqual(action.height - name.height);
+    return name.height;
+  };
+  const line = await gaps();
+  await atLargeText(page, async () => expect(await gaps()).toBeLessThan(line * 2));
+});
+
+test('a confirmation stays above the on-screen keyboard, its field and buttons in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openCatalogue(page);
+  await sample(page, 'confirm-open').click();
+  const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+  await animationsSettled(dialog);
+  const password = dialog.getByLabel('Password', {exact: true});
+  await password.focus();
+  await page.evaluate(() => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {get: () => 420});
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(async () => bottom(await boxOf(dialog))).toBe(420);
+  expect((await boxOf(dialog)).y).toBeGreaterThanOrEqual(0);
+  await expect(password).toBeInViewport({ratio: 1});
+  expect(bottom(await boxOf(password))).toBeLessThanOrEqual(420);
+  await tabTo(dialog.locator('button[type=submit]'));
+  expect(bottom(await boxOf(dialog.locator('button[type=submit]')))).toBeLessThanOrEqual(420);
+});
+
+const outside = (part: Locator) =>
+  part.evaluate((element) => {
+    const {left, right} = element.getBoundingClientRect();
+    return [...element.querySelectorAll('button, input, label, p, h2, [data-field]')]
+      .filter((one) => {
+        const box = one.getBoundingClientRect();
+        return box.width > 0 && (box.left < left || box.right > right);
+      })
+      .map((one) => `${one.tagName} ${one.textContent}`);
+  });
+
+for (const [width, text, at] of [
+  [260, atUsualText, 'usual'],
+  [320, atLargeText, '150%'],
+  [390, atLargeText, '150%'],
+  [1000, atLargeText, '150%'],
+] as const)
+  for (const [opener, last] of [
+    ['fails-open', 'Reconnect'],
+    ['confirm-open', 'Hide it instead'],
+  ])
+    test(`at ${width}px and ${at} text everything in the layer of ${opener} fits`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 640});
+      await openCatalogue(page);
+      await text(page, async () => {
         await sample(page, opener).click();
         await animationsSettled(layer(page));
         const button = layer(page).getByRole('button', {name: last});
-        await tabTo(button);
+        await button.focus();
         await expect(button).toBeInViewport();
-        const sideways = await layer(page).evaluate((element) =>
-          [element, ...element.querySelectorAll('*')].some(
-            (part) =>
-              ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) &&
-              part.scrollWidth > part.clientWidth,
-          ),
-        );
-        expect(sideways).toBe(false);
-        await expectAccessible(page);
-        await page.keyboard.press('Escape');
-        await expect(layer(page)).toHaveCount(0);
-      }
+        expect(await outside(layer(page))).toEqual([]);
+      });
     });
+
+for (const opener of ['fails-open', 'confirm-open'])
+  test(`the layer of ${opener} meets WCAG 2.2 AA`, async ({page}) => {
+    await page.setViewportSize(PHONE);
+    await openCatalogue(page);
+    await sample(page, opener).click();
+    await animationsSettled(layer(page));
+    await expectAccessible(page);
   });

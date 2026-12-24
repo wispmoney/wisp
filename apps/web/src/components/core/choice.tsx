@@ -25,6 +25,13 @@ export function Tick({checked}: {checked: boolean}) {
   );
 }
 
+export const ChosenCheck = ({shown = true}: {shown?: boolean}) => (
+  <Check
+    aria-hidden
+    className={cn('ml-auto size-check shrink-0 icon-stroke text-action', !shown && 'invisible')}
+  />
+);
+
 export function ChoiceBones({label, count}: {label: string; count: number}) {
   return (
     <div role='status'>
@@ -142,13 +149,7 @@ export function Choice({
           children
         )}
       </ChoiceLabel>
-      {many ? (
-        <Tick checked={checked} />
-      ) : (
-        checked && (
-          <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
-        )
-      )}
+      {many ? <Tick checked={checked} /> : checked && <ChosenCheck />}
     </button>
   );
 }

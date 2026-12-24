@@ -8,9 +8,14 @@ import {isExactAmount, toAmountBound} from '@/features/banking/utils/amount-filt
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
 
+export const DATES_ERROR = 'The start date is after the end date.';
+const NOT_AN_AMOUNT = 'Enter an amount, such as 25 or 25.50.';
+const AMOUNTS_SWAPPED = 'The lowest amount is above the highest.';
+export const AMOUNT_ERRORS = [NOT_AN_AMOUNT, AMOUNTS_SWAPPED] as const;
+
 export function datesError(filters: Filters) {
   const {from, to} = filters.date ?? {};
-  if (from && to && from > to) return 'The start date is after the end date.';
+  if (from && to && from > to) return DATES_ERROR;
   return null;
 }
 
@@ -35,13 +40,11 @@ export function readAmountText(text: AmountText): AmountRead {
   const min = toAmountBound(text.min);
   const max = text.exact ? min : toAmountBound(text.max);
   if (min === null || max === null) {
-    const error = 'Enter an amount, such as 25 or 25.50.';
     const halfTyped = canBecomeAmount(text.min) && (text.exact || canBecomeAmount(text.max));
-    return {error, shown: halfTyped ? undefined : error};
+    return {error: NOT_AN_AMOUNT, shown: halfTyped ? undefined : NOT_AN_AMOUNT};
   }
   if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
-    const error = 'The lowest amount is above the highest.';
-    return {error, shown: error, waitsForTyping: true};
+    return {error: AMOUNTS_SWAPPED, shown: AMOUNTS_SWAPPED, waitsForTyping: true};
   }
   return {amount: min === undefined && max === undefined ? undefined : {min, max}};
 }

@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-export type FailureInPlace = {text: string | undefined; room: readonly string[]};
+export type FailureInPlace = {text: string | undefined; room: readonly [string, ...string[]]};
 
 const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
 

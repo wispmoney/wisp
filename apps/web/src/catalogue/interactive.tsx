@@ -801,6 +801,8 @@ function CheckboxStates() {
   );
 }
 
+const NOTE_FAILED = "Couldn't save the note. Try again.";
+
 function FieldStates() {
   return (
     <Specimens>
@@ -822,7 +824,7 @@ function FieldStates() {
           <TextField
             label='Note'
             defaultValue='Birthday present'
-            error="Couldn't save the note. Try again."
+            failure={{text: NOTE_FAILED, room: [NOTE_FAILED]}}
           />
         </div>
       </Specimen>
@@ -925,7 +927,7 @@ const NOTICES = [
     state: 'Failure, longest text',
     raise: () =>
       notice.failure(
-        "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
         {
           id: 'catalogue-long',
           description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',
