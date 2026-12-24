@@ -541,7 +541,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {
         height: 22,
         paddingLeft: 6,
-        marginRight: 6,
+        marginRight: -6,
         fontSize: 14.8,
         textDecorationLine: 'none',
       },
@@ -1478,8 +1478,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'failed-line',
       part: 'button',
-      both: {height: 22.2, marginLeft: -6},
-      wide: {height: 22},
+      both: {height: 22, marginLeft: -6},
       ...paint('color', ACTION),
     },
     {

@@ -36,7 +36,7 @@ const VARIANTS = {
   ),
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
   inline: cn(
-    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link text-action underline-offset-3',
+    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
   header: cn(

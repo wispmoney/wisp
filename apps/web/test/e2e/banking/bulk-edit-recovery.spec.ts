@@ -94,7 +94,7 @@ async function readListAgain(page: Page) {
 }
 
 async function retryInPlace(page: Page, layer: Locator, url: string) {
-  const again = layer.getByRole('button', {name: 'Try again'});
+  const again = layer.getByRole('button', {name: /^Try(ing)? again/});
   const before = await boxOf(again);
   const release = await holdRequests(page, url);
   try {
@@ -102,6 +102,7 @@ async function retryInPlace(page: Page, layer: Locator, url: string) {
     await page.keyboard.press('Enter');
     await expect.poll(() => release.held.length).toBe(1);
     await expect(again).toHaveAttribute('aria-busy', 'true');
+    await expect(again).toHaveAccessibleName('Trying again…');
     await expect(again).toBeFocused();
     expect(layoutShifts([before], [await boxOf(again)])).toEqual([]);
   } finally {

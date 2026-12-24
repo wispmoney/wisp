@@ -269,7 +269,11 @@ test('Try again below a one-line failure starts where its sentence starts, a ful
     const line = sample(page, 'failed-line');
     const [sentence, action] = [await wordsAt(line, "Couldn't"), await wordsAt(line, 'Try again')];
     expect(action.left).toBeCloseTo(sentence.left, 0);
-    expect(action.top).toBeGreaterThanOrEqual(sentence.bottom);
+    const lineHeight = await line
+      .getByRole('alert')
+      .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
+    const middle = ({top, bottom}: typeof action) => (top + bottom) / 2;
+    expect(middle(action) - middle(sentence)).toBeGreaterThanOrEqual(lineHeight);
   });
 });
 

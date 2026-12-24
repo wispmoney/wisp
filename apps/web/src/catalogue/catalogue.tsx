@@ -26,7 +26,7 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkEnd, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -749,49 +749,45 @@ export function Catalogue() {
           <Specimen state='Default'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline' variant='inline'>
-                Try again
-              </Button>
+              <InlineAction data-sample='inline'>Try again</InlineAction>
             </p>
           </Specimen>
           <Specimen state='Hover'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-hover' data-force='hover' variant='inline'>
+              <InlineAction data-sample='inline-hover' data-force='hover'>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Focus'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-focus' data-force='focus' variant='inline'>
+              <InlineAction data-sample='inline-focus' data-force='focus'>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Pressed'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-force='press' variant='inline'>
-                Try again
-              </Button>
+              <InlineAction data-force='press'>Try again</InlineAction>
             </p>
           </Specimen>
           <Specimen state='Disabled'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-disabled' disabled variant='inline'>
+              <InlineAction data-sample='inline-disabled' disabled>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Waiting'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-busy' busy variant='inline'>
+              <InlineAction data-sample='inline-busy' busy>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
         </Specimens>
