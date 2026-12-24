@@ -366,7 +366,14 @@ test('with a touch keyboard over the lower part of a tablet, the merchants searc
   }, VISIBLE);
   await search.pressSequentially('Shop 1');
   const merchant = layer.option('Example Shop 1');
-  await expect.poll(async () => (await edgesOf(merchant)).bottom).toBeLessThanOrEqual(VISIBLE);
+  const merchantBottom = async () => (await edgesOf(merchant)).bottom;
+  await expect.poll(merchantBottom).toBeLessThanOrEqual(VISIBLE);
+  await expect(layer.option('Example Shop 2')).toHaveCount(0);
+  await search.press('Space');
+  await expect(search).toHaveValue('Shop 1 ');
+  await expect
+    .poll(merchantBottom, 'after a letter that finds the same')
+    .toBeLessThanOrEqual(VISIBLE);
   await expect(search).toBeFocused();
   await expect(search).toBeInViewport({ratio: 1});
   await expect(merchant).toBeInViewport({ratio: 1});
