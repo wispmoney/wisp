@@ -1,7 +1,13 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {animationsSettled, boxOf, expectOwnFonts, expectPressableAcross44px} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectOwnFonts,
+  expectPressableAcross44px,
+} from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
 
 const PHONE = {width: 390, height: 844};
@@ -256,6 +262,19 @@ for (const [size, viewport] of Object.entries(SIZES))
       await expect(layer(page).getByRole('button', {name: /^Show/})).toBeDisabled();
     });
   });
+
+test('at 320px and 150% text, placeholders for accounts stay inside the sheet', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await openCatalogue(page);
+  await button(page, 'Accounts still loading').click();
+  await atLargeText(page, async () => {
+    const right = await layer(page)
+      .getByRole('status')
+      .locator('span')
+      .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
+    expect(right).toBeLessThanOrEqual(320);
+  });
+});
 
 const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   'the period chooser': async (page) => {
