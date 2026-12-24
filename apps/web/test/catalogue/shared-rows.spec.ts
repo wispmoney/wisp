@@ -565,7 +565,7 @@ for (const theme of ['light', 'dark'] as const) {
     const heading = sample(page, 'pinned-heading').locator('[data-group-heading]');
     for (const width of PINNED_WIDTHS) {
       await page.setViewportSize({width, height: 900});
-      await heading.scrollIntoViewIfNeeded();
+      await heading.hover();
       const line = await heading.evaluate((element) => getComputedStyle(element).borderTopColor);
       const {x, y, width: across} = await boxOf(heading);
       const top = await coloursIn(page, {x, y, width: across, height: 1});
@@ -597,7 +597,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Shift');
       for (const width of PINNED_WIDTHS) {
         await page.setViewportSize({width, height: 900});
-        await heading.scrollIntoViewIfNeeded();
+        await heading.hover();
         const alone = await bandAcross(heading);
         await show(true);
         for (const [under, lift] of [

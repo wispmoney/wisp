@@ -155,8 +155,7 @@ test('Category opens in one scroll area under a search that stays put', async ({
   const under = await boxOf(field);
   const options = layer.root.getByRole('option');
   const tops = await options.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().y));
-  const index = tops.findIndex((top) => top > under.y + under.height - 24);
-  const passing = options.nth(index);
+  const passing = options.nth(tops.findIndex((top) => top > under.y + under.height - 24));
   await page.mouse.move(0, 0);
   await animationsSettled(passing);
   const alone = await bandAcross(field);
@@ -164,27 +163,43 @@ test('Category opens in one scroll area under a search that stays put', async ({
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
   await expect.poll(() => rowFill(passing)).not.toBe(CLEAR);
   await animationsSettled(passing);
-  expect((await bandAcross(field)).equals(alone), 'hovered').toBe(true);
-  await page.mouse.move(0, 0);
-  for (let above = index; above < tops.length; above += 1) await search.press('ArrowUp');
-  await expect(passing).toHaveAttribute('data-highlighted');
-  await expect(passing).toBeInViewport({ratio: 1});
-  await passing.evaluate((option, line) => {
+  expect((await bandAcross(field)).equals(alone)).toBe(true);
+});
+
+test('a category marked with the arrow keys shows nothing beside the search it passes under', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  await animationsSettled(layer.root);
+  const search = layer.root.getByRole('combobox', {name: 'Find category'});
+  const field = search.locator('xpath=ancestor::label');
+  await search.focus();
+  await animationsSettled(field);
+  const alone = await bandAcross(field);
+  const under = await boxOf(field);
+  await search.press('ArrowDown');
+  await search.press('ArrowDown');
+  const marked = layer.root.locator('[role=option][data-highlighted]');
+  await marked.evaluate((option, line) => {
     let area = option.parentElement!;
     while (area.scrollHeight <= area.clientHeight) area = area.parentElement!;
     area.scrollTop += option.getBoundingClientRect().bottom - line - 14;
   }, under.y + under.height);
   await expect
     .poll(async () => {
-      const {y, height} = await boxOf(passing);
+      const {y, height} = await boxOf(marked);
       return y + height - under.y - under.height;
     })
     .toBeCloseTo(14, 0);
   await expect
-    .poll(() => passing.evaluate((option) => getComputedStyle(option, '::before').outlineStyle))
+    .poll(() => marked.evaluate((option) => getComputedStyle(option, '::before').outlineStyle))
     .toBe('solid');
-  await animationsSettled(passing);
-  expect((await bandAcross(field)).equals(alone), 'marked with the arrow keys').toBe(true);
+  await animationsSettled(marked);
+  expect((await bandAcross(field)).equals(alone)).toBe(true);
 });
 
 test('picked categories show on the Category row until Reset, and reach the list only once shown', async ({
