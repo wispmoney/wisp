@@ -1249,7 +1249,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Message in a form': [
     {
       sample: 'form-message',
-      both: {height: 32, fontFamily: GEIST, fontSize: 12.8},
+      both: {height: 46.53, fontFamily: GEIST, fontSize: 12.8},
+      wide: {height: 32},
     },
     {
       sample: 'form-message-failure',
