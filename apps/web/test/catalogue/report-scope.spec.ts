@@ -222,9 +222,7 @@ for (const [size, viewport] of Object.entries(SIZES))
   test.describe(`accounts to choose from on a ${size}`, () => {
     test.use({viewport, reducedMotion: 'reduce'});
 
-    test('accounts still loading, all hidden or not loaded say so, and loaded ones land on their placeholders', async ({
-      page,
-    }) => {
+    test('accounts land on the placeholders they had while loading', async ({page}) => {
       await openCatalogue(page);
       const placesOf = async (lines: Locator) => {
         await animationsSettled(layer(page));
@@ -246,8 +244,10 @@ for (const [size, viewport] of Object.entries(SIZES))
       await expect(loading).toHaveText('Loading accounts…');
       await expect(button(page, 'Clear')).toBeDisabled();
       expect(await placesOf(loading.locator('> :not(:first-child)'))).toEqual(loaded);
-      await button(page, 'Close').click();
+    });
 
+    test('accounts that are all hidden or not loaded say so', async ({page}) => {
+      await openCatalogue(page);
       await button(page, 'Every account hidden').click();
       await expect(layer(page)).toContainText('No accounts to choose from');
       await expect(layer(page).getByRole('link', {name: 'Open Accounts'})).toHaveAttribute(
@@ -268,11 +268,14 @@ test('at 320px and 150% text, placeholders for accounts stay inside the sheet', 
   await openCatalogue(page);
   await button(page, 'Accounts still loading').click();
   await atLargeText(page, async () => {
-    const right = await layer(page)
+    const [sheet, last] = await layer(page)
       .getByRole('status')
-      .locator('span')
-      .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
-    expect(right).toBeLessThanOrEqual(320);
+      .evaluate((status) =>
+        [[status], [...status.querySelectorAll('span')]].map((parts) =>
+          Math.max(...parts.map((part) => part.getBoundingClientRect().right)),
+        ),
+      );
+    expect(last).toBeLessThanOrEqual(sheet);
   });
 });
 

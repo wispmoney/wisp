@@ -45,7 +45,7 @@ export function ChoiceBones({
           {detailed ? (
             <>
               <LineBone className='size-bank-mark' />
-              <span className='grid min-w-0 flex-1 gap-2'>
+              <span className='grid min-w-0 flex-1 grid-cols-1 gap-2'>
                 <LineBone className='h-3 w-28' />
                 <LineBone className='h-2.5 w-40' />
               </span>
