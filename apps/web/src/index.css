@@ -258,7 +258,7 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
-  --color-logo-plate: #ffffff;
+  --color-logo-plate: #f4f0f2;
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
@@ -2047,6 +2047,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-action-inverse: #98335a;
     --color-shade: #07070955;
     --color-thumb: #ffffff;
+    --color-logo-plate: #efeff1;
     --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }
