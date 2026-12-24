@@ -151,6 +151,7 @@ test('while offline, In totals says a connection is needed to save, and pressing
   const leftOut = details.totalsChoice('Left out');
   await expect(leftOut).toHaveAttribute('aria-disabled', 'true');
   await leftOut.dispatchEvent('click');
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await expect(details.step).toHaveText('In totals');
   await expect(details.totalsChoice('Spending')).toHaveAttribute('aria-pressed', 'true');
   expect(writes).toEqual([]);
