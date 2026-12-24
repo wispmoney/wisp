@@ -81,7 +81,7 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
       intro={
         <>
           <p>
-            We sent a 6-digit code to{' '}
+            A 6-digit code was sent to{' '}
             {email ? (
               <Address data-testid='verify-email-address'>{email}</Address>
             ) : (

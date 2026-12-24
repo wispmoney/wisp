@@ -17,13 +17,46 @@ import {
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, watchPlaces} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+  watchPlaces,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
 
 test.describe('Email Verification', () => {
+  for (const {width, theme} of [
+    {width: 320, theme: 'dark'},
+    {width: 1000, theme: 'light'},
+  ] as const)
+    test(`a long address fits at ${width}px in ${theme}, also at 150% text`, async ({page}) => {
+      await page.setViewportSize({width, height: 700});
+      await storeTheme(page, theme);
+      const email =
+        'a.very.long.address.that.goes.on.and.on.for.a.while@mail.subdomain.example.com';
+      await page.goto(verifyEmailUrl({email}));
+      await expectTheme(page, theme);
+      const fits = async () => {
+        await expectNoHorizontalOverflow(page);
+        const cut = await page
+          .locator('main :is(h1, p, label, button)')
+          .evaluateAll((parts) =>
+            parts
+              .filter((part) => part.clientWidth > 0 && part.scrollWidth > part.clientWidth)
+              .map((part) => part.textContent),
+          );
+        expect(cut).toEqual([]);
+      };
+      await fits();
+      await atLargeText(page, fits);
+    });
+
   test('shows an error and keeps the form when confirming fails', async ({page}) => {
     let attempts = 0;
     page.on('request', (request) => {
@@ -51,8 +84,15 @@ test.describe('Email Verification', () => {
       await verifyEmailForm(page).enterCode(wrongCode);
       await expectSaidOnce(
         page,
-        failureAtButton(page, 'This code is wrong or has expired. Check it, or ask for a new one.'),
+        page
+          .getByRole('alert')
+          .filter({hasText: 'This code is wrong or has expired. Check it, or ask for a new one.'}),
       );
+      const {code: field} = verifyEmailForm(page);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await field.press('Backspace');
+      await expect(field).not.toHaveAttribute('aria-invalid');
     });
 
     test('sends a new code from the screen, without a session', async ({page}) => {
@@ -204,11 +244,12 @@ test.describe('Email Verification', () => {
           await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
           await expectSaidOnce(
             otherPage,
-            failureAtButton(
-              otherPage,
-              'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
-            ),
+            otherPage.getByRole('alert').filter({
+              hasText:
+                'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+            }),
           );
+          await expect(verifyEmailForm(otherPage).code).toBeFocused();
         } finally {
           await otherBrowser.close();
         }

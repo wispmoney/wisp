@@ -1,6 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {isWispAddress, keepReturnPage, returnPageOf} from '@/utils/return-page';
+import {
+  forgetReturnPage,
+  isWispAddress,
+  keepReturnPage,
+  keepTabAccount,
+  returnPageOf,
+} from '@/utils/return-page';
 
 const stored = new Map<string, string>();
 
@@ -33,13 +39,31 @@ describe('the page to return to after an expired login', () => {
   ])('%j is not inside Wisp', (address) => expect(isWispAddress(address)).toBe(false));
 
   it('is known to the account that was on it, and to no other', () => {
-    keepReturnPage({accountId: 'first', href: '/trends'});
+    keepTabAccount('first');
+    keepReturnPage({href: '/trends'});
     expect(returnPageOf('first')).toEqual({accountId: 'first', href: '/trends'});
     expect(returnPageOf('second')).toBeUndefined();
   });
 
+  it('stays the page the session ended on, whatever opens before the next login', () => {
+    keepTabAccount('first');
+    keepReturnPage({href: '/trends'});
+    keepReturnPage({href: '/upcoming'});
+    expect(returnPageOf('first')?.href).toBe('/trends');
+  });
+
+  it('is unknown in a tab without a login, and after logging out', () => {
+    keepReturnPage({href: '/trends'});
+    expect(returnPageOf('first')).toBeUndefined();
+    keepTabAccount('first');
+    forgetReturnPage();
+    keepReturnPage({href: '/trends'});
+    expect(stored.size).toBe(0);
+  });
+
   it('is unknown when what is stored is an address elsewhere or not readable', () => {
-    keepReturnPage({accountId: 'first', href: '//evil.example'});
+    keepTabAccount('first');
+    keepReturnPage({href: '//evil.example'});
     expect(returnPageOf('first')).toBeUndefined();
     for (const key of stored.keys()) stored.set(key, '{');
     expect(returnPageOf('first')).toBeUndefined();

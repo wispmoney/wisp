@@ -275,7 +275,7 @@ test('the link in a reminder email asks first, turns the reminder off on a press
     return answers ? route.fulfill({status: 204}) : fulfillError(route, 500);
   });
   const heading = page.getByRole('heading', {level: 1});
-  const turnOff = page.getByRole('button', {name: 'Turn off reminders', exact: true});
+  const turnOff = page.getByRole('button', {name: 'Turn off reminder', exact: true});
   const open = async (code: string) => {
     await page.goto('about:blank');
     await page.goto(`/reminder-off#${code}`);

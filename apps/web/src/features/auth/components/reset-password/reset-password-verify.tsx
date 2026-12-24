@@ -6,6 +6,7 @@ import {useForm} from 'react-hook-form';
 import {Button, ButtonLink, TextLink} from '@/components/core/button';
 import {PasswordField} from '@/components/core/field';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {PASSWORD_PROBLEMS} from '@/types/validation';
 import {errorCode} from '@/utils/api';
 import {REFUSED, refuseField} from '@/utils/reauth';
 
@@ -15,7 +16,6 @@ import {
   passwordResetVerifyDtoSchema,
 } from '../../types/password-reset-verify.dto';
 import {accessFailure, accessFailureRoom} from '../../utils/access-failure';
-import {PASSWORD_PROBLEMS} from '../../utils/password-problems';
 import {emptyAsMissing} from '../../utils/typed-value';
 import {AccessLinks, AccessPage, Address} from '../access-page';
 import {AccountForPasswordManager} from '../account-for-password-manager';

@@ -7,5 +7,5 @@ export const TEXT_LOOK =
 
 export const TEXT_VARIANT = cn(
   TEXT_LOOK,
-  'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet',
+  'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet aria-disabled:not-aria-busy:text-ink-quiet',
 );

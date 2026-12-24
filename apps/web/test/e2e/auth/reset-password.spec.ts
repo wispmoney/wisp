@@ -167,7 +167,7 @@ test.describe('Password Reset', () => {
       await resend.click();
       await expectSaidOnce(
         page,
-        page.getByRole('status').filter({hasText: 'We sent a new reset link.'}),
+        page.getByRole('status').filter({hasText: 'New reset link sent.'}),
       );
       await expect(resend).toBeHidden();
       await expect(useDifferentEmail).toBeFocused();

@@ -17,7 +17,7 @@ import {AccessLinks, AccessPage, Address} from '../access-page';
 import {EmailField} from '../email-field';
 
 const REQUEST_FAILED = "Couldn't send the link. Try again.";
-const RESENT: FormMessageContent = {kind: 'info', text: 'We sent a new reset link.'};
+const RESENT: FormMessageContent = {kind: 'info', text: 'New reset link sent.'};
 const REQUEST_ROOM = accessFailureRoom(REQUEST_FAILED);
 
 export function ResetPasswordRequest() {
@@ -68,8 +68,8 @@ export function ResetPasswordRequest() {
         intro={
           <>
             <p>
-              If <Address>{sentTo}</Address> matches an account, we&apos;ve sent a link to reset
-              your password.
+              If <Address>{sentTo}</Address> matches an account, a link to reset your password is on
+              its way.
             </p>
             <p>It can take a few minutes. Check your spam folder if it doesn&apos;t arrive.</p>
           </>
@@ -105,10 +105,7 @@ export function ResetPasswordRequest() {
     <AccessPage
       title='Reset your password'
       intro={
-        <p>
-          Enter your account&apos;s email address, and we&apos;ll send you a link to reset your
-          password.
-        </p>
+        <p>Enter your account&apos;s email address to get a link that resets your password.</p>
       }
     >
       <form

@@ -201,7 +201,7 @@ const PAGES: PageScan[] = [
     visit: (page) =>
       Promise.resolve({
         url: '/reminder-off#example-code',
-        ready: [page.getByRole('button', {name: 'Turn off reminders'})],
+        ready: [page.getByRole('button', {name: 'Turn off reminder'})],
       }),
   },
   {route: '/privacy', visit: signedOut('/privacy')},

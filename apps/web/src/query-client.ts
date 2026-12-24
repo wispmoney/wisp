@@ -23,10 +23,13 @@ import {
   reportSessionExpired,
 } from '@/utils/api';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepReturnPage} from '@/utils/return-page';
+import {forgetReturnPage, keepReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 
 import {router} from './router';
+
+const noteTabAccount = (account: Account | null | undefined) =>
+  keepTabAccount(account?.isEmailVerified ? account.id : null);
 
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -40,13 +43,13 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (!account?.isEmailVerified) return;
-  const {href, maskedLocation} = router.state.location;
-  keepReturnPage({accountId: account.id, href, shownAs: maskedLocation?.href});
+  if (account) noteTabAccount(account);
+  keepReturnPage(router.state.location);
 }
 
 export function signIn(account: Account) {
   forgetReturnPage();
+  noteTabAccount(account);
   changeAccount(account);
   announceAccountChange(account.id);
 }
@@ -105,6 +108,10 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
   handleAuthError(error);
 };
 
+const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
+  if (isAccountQuery(query)) noteTabAccount(data as Account);
+};
+
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
 // toast.
 class WispQueryClient extends QueryClient {
@@ -133,7 +140,7 @@ class WispQueryClient extends QueryClient {
 }
 
 export const queryClient = new WispQueryClient({
-  queryCache: new QueryCache({onError: handleQueryError}),
+  queryCache: new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess}),
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
     queries: {

@@ -1,11 +1,7 @@
 import type {ComponentProps} from 'react';
 
 import {TextField} from '@/components/core/field';
-
-const EMAIL_PROBLEMS = [
-  'Please enter a valid email address.',
-  'Email address must be less than 256 characters.',
-] as const;
+import {EMAIL_PROBLEMS} from '@/types/validation';
 
 type EmailFieldProps = Omit<
   ComponentProps<typeof TextField>,

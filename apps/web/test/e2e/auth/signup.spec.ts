@@ -17,6 +17,35 @@ import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 
+test.describe('Signup on a touch screen', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('every corner of a link opens that link, from 320 to 412px', async ({page}) => {
+    await page.goto('/signup');
+    await expect(signupForm(page).logIn).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 340, 360, 375, 390, 412]) {
+      await page.setViewportSize({width, height: 844});
+      const wrong = await page.locator('main p a').evaluateAll((links) =>
+        links.flatMap((link) => {
+          link.scrollIntoView({block: 'center'});
+          const words = document.createRange();
+          words.selectNodeContents(link);
+          return [...words.getClientRects()].flatMap(({left, right, top, bottom}) =>
+            [left + 1, right - 1].flatMap((x) =>
+              [top + 1, bottom - 1].flatMap((y) => {
+                const pressed = document.elementFromPoint(x, y)?.closest('a');
+                return pressed === link ? [] : `${link.textContent} → ${pressed?.textContent}`;
+              }),
+            ),
+          );
+        }),
+      );
+      expect(wrong, `${width}px`).toEqual([]);
+    }
+  });
+});
+
 test.describe('Signup', () => {
   test.beforeEach(async ({page}) => {
     await page.goto('/signup');

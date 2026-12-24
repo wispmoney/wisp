@@ -18,13 +18,19 @@ import {
   profileSettings,
   securitySettings,
   settingsDialog,
+  signupForm,
   test,
   transactionDetails,
   transactionList,
   verifyEmailForm,
 } from '../../fixtures';
 import {fulfillError, fulfillJson, holdRequests, stackSetting} from '../../utils/api-mocks';
-import {logOutOnServer, readSavedData} from '../../utils/saved-data';
+import {
+  SAVED_DATA_KEY,
+  type SavedData,
+  logOutOnServer,
+  readSavedData,
+} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
 const COFFEE: TestBankDataRequest = {
@@ -134,6 +140,16 @@ test.describe('logging in again after the session expired', () => {
     await expect(page).toHaveURL('/login');
   };
 
+  const ageSavedDataOnLoad = (page: Page) =>
+    page.addInitScript((key) => {
+      const DAY_AND_AN_HOUR = 25 * 60 * 60 * 1000;
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as SavedData | null;
+      if (!saved) return;
+      saved.timestamp -= DAY_AND_AN_HOUR;
+      for (const {state} of saved.clientState.queries) state.dataUpdatedAt -= DAY_AND_AN_HOUR;
+      localStorage.setItem(key, JSON.stringify(saved));
+    }, SAVED_DATA_KEY);
+
   test('the same person is back on the page they were on, with its search and open transaction', async ({
     page,
     freshAccount,
@@ -155,12 +171,22 @@ test.describe('logging in again after the session expired', () => {
     await expect(transactionList(page).search).toHaveValue('coffee shop');
     await expect(transactionList(page).rows).toHaveCount(1);
 
-    await openTransaction(page, bankAccounts[0].transactionIds[0]);
-    await expire(page);
-    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
-    await expect(transactionDetails(page).heading('Coffee shop')).toBeVisible();
-    await expect(transactionList(page).search).toHaveValue('coffee');
-    await expect(page).toHaveURL(address);
+    const returnsAfterReload = async (savedData: string) => {
+      await openTransaction(page, bankAccounts[0].transactionIds[0]);
+      await expire(page);
+      await loginForm(page).signUp.click();
+      await signupForm(page).logIn.click();
+      await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+      await expect(transactionDetails(page).heading('Coffee shop'), savedData).toBeVisible();
+      await expect(transactionList(page).search).toHaveValue('coffee');
+      await expect(page).toHaveURL(address);
+      await transactionDetails(page).close.click();
+      await expect(page).toHaveURL('/transactions?search=coffee');
+      await expect(transactionList(page).rows).toHaveCount(1);
+    };
+    await returnsAfterReload('with recent saved data');
+    await ageSavedDataOnLoad(page);
+    await returnsAfterReload('with saved data past its limit');
 
     await settingsDialog(page).logOut();
     await loginForm(page).submitWith(freshAccount.email, freshAccount.password);

@@ -133,7 +133,7 @@ const TEXT_STYLES = [
   ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
   ['access-title', 'font-display text-access-title', 'Log in to Wisp'],
-  ['access-intro', 'font-text text-access-intro', 'We sent a 6-digit code to your email address.'],
+  ['access-intro', 'font-text text-access-intro', 'A 6-digit code was sent to your email address.'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
@@ -394,6 +394,13 @@ export function Catalogue() {
               <Wordmark />
             </span>
           </Specimen>
+          {(['focus', 'press'] as const).map((force) => (
+            <Specimen key={force} state={{focus: 'Focus', press: 'Pressed'}[force]}>
+              <span className='flex'>
+                <Wordmark data-sample={`wordmark-link-${force}`} data-force={force} />
+              </span>
+            </Specimen>
+          ))}
         </Specimens>
       </Chapter>
 
@@ -700,6 +707,11 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <Button data-sample='text-waiting' aria-disabled variant='text'>
+              Select
+            </Button>
+          </Specimen>
           <Specimen state='Waiting'>
             <Button data-sample='text-busy' busy variant='text'>
               Loading more
@@ -787,6 +799,14 @@ export function Catalogue() {
               </InlineAction>
             </p>
           </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <p className='font-text text-message text-ink-soft'>
+              Not everything is up to date.
+              <InlineAction data-sample='inline-waiting' aria-disabled>
+                Try again
+              </InlineAction>
+            </p>
+          </Specimen>
           <Specimen state='Waiting'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
@@ -806,6 +826,11 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Disabled'>
             <Button data-sample='header-disabled' disabled variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <Button data-sample='header-waiting' aria-disabled variant='header'>
               Undo
             </Button>
           </Specimen>

@@ -70,7 +70,7 @@ export function ReminderOffPage() {
         failed={error !== null}
         onClick={() => mutate(token)}
       >
-        Turn off reminders
+        Turn off reminder
       </Button>
       {officialAddresses}
     </AccessPage>

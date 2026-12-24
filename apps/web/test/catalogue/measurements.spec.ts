@@ -697,3 +697,21 @@ test('with forced colours, an unticked box, a switch, a field, the chosen tab an
     expect(edge).toBe(true);
   }
 });
+
+for (const {width, withMotion, reduced} of [
+  {width: 390, withMotion: {scale: '0.97', opacity: '1'}, reduced: {scale: '1', opacity: '0.9'}},
+  {width: 1280, withMotion: {scale: '1', opacity: '0.8'}, reduced: {scale: '1', opacity: '0.8'}},
+])
+  test(`a press on a button and on the wordmark at ${width}px, with motion and with reduced motion`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    const pressed = {'no-preference': withMotion, reduce: reduced};
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({reducedMotion});
+      for (const sample of ['primary-press', 'wordmark-link-press'])
+        for (const [property, value] of Object.entries(pressed[reducedMotion]))
+          await expect(page.locator(located(sample)), reducedMotion).toHaveCSS(property, value);
+    }
+  });

@@ -10,6 +10,8 @@ declare module '@tanstack/react-router' {
   }
 }
 
+export const OPENED_BY_ADDRESS = 0;
+
 type Shown = {index: number; view: string};
 
 export const besideList = (transactionId: string) => ({
@@ -50,7 +52,8 @@ export function useBankTransactionInspector() {
     if (current.state.transactionOpenedAt === undefined)
       router.history.replace(current.href, {
         ...current.state,
-        transactionOpenedAt: view === shownRef.current.view ? shownRef.current.index : 0,
+        transactionOpenedAt:
+          view === shownRef.current.view ? shownRef.current.index : OPENED_BY_ADDRESS,
       });
   }, [isOpen, index, view, router]);
 
@@ -112,8 +115,8 @@ export function useBankTransactionInspector() {
     const trigger = detailsOpener();
     const {state} = router.history.location;
     keepRowInView(ROWS, trigger);
-    const openedAt = state.transactionOpenedAt ?? 0;
-    if (openedAt > 0) {
+    const openedAt = state.transactionOpenedAt ?? OPENED_BY_ADDRESS;
+    if (openedAt > OPENED_BY_ADDRESS) {
       const unsubscribe = router.subscribe('onResolved', () => {
         unsubscribe();
         pendingCloseRef.current = null;

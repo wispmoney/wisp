@@ -106,7 +106,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 
 ## Motion, vibration and sound
 
-Motion explains where something came from or that a press was felt. It is short, uses the named timings and stops for reduced motion. Figures change; they don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
+Motion explains where something came from or that a press was felt. It is short and uses the named timings. With reduced motion nothing moves, and a press only dims. Figures change; they don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
 
 ## Words
 

@@ -26,22 +26,22 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
   const [code, setCode] = useState(linkCode ?? '');
   const [password, setPassword] = useState(rememberedPassword ?? '');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
-  const wrongCode: FormMessageContent = {
-    kind: 'failure',
-    text: verificationCodeInvalidMessage({asksPassword}),
+  const [isRefused, setRefused] = useState(false);
+  const refusal = verificationCodeInvalidMessage({asksPassword});
+  const clearProblems = () => {
+    setRefused(false);
+    setFailure(null);
   };
 
   const confirm = ({quiet = false} = {}) => {
-    setFailure(null);
+    clearProblems();
     verifyEmail(
       {email, code, password, quiet},
       {
-        onError: (error) =>
-          setFailure(
-            errorCode(error, ['verification_code_invalid'])
-              ? wrongCode
-              : signUpFailure(error, CONFIRM_FAILED),
-          ),
+        onError: (error) => {
+          if (errorCode(error, ['verification_code_invalid'])) setRefused(true);
+          else setFailure(signUpFailure(error, CONFIRM_FAILED));
+        },
       },
     );
   };
@@ -66,8 +66,10 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
           value={code}
           onValueChange={(value) => {
             setCode(value);
-            setFailure(null);
+            clearProblems();
           }}
+          failure={{text: isRefused ? refusal : undefined, room: [refusal]}}
+          refused={isRefused}
           busy={isPending}
           data-testid='input-otp'
         />
@@ -81,14 +83,14 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
-                setFailure(null);
+                clearProblems();
               }}
               busy={isPending}
             />
           </div>
         )}
       </div>
-      <FormMessage message={failure} room={[...CONFIRM_ROOM, wrongCode]} />
+      <FormMessage message={failure} room={CONFIRM_ROOM} />
       <Button
         type='submit'
         busy={isPending}
