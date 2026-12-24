@@ -142,11 +142,11 @@ export function SelectField(props: SelectFieldProps) {
   );
   const name = (text: ReactNode) => <span id={labelId}>{text}</span>;
   return (
-    <div data-sample={props['data-sample']}>
+    <div data-sample={props['data-sample']} className='font-text'>
       {look === 'field' ? (
         <FieldFrame {...{label, hint, error, errorRoom, name, lineId}}>{picker}</FieldFrame>
       ) : (
-        <div className='flex min-h-property items-center justify-between gap-x-3 font-text'>
+        <div className='flex min-h-property items-center justify-between gap-x-3'>
           <span className='min-w-0 flex-1 text-property text-ink-quiet'>
             <GivesWay failure={{text: error, room: errorRoom ?? []}} id={lineId}>
               {name(label)}
