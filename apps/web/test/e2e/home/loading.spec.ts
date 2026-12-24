@@ -365,12 +365,13 @@ for (const {device, viewport} of [
     const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
     await expect(failed).toBeVisible();
     await expect(sidebar(page).addData).toBeVisible();
-    const tryAgain = failed.getByRole('button', {name: 'Try again'});
+    const tryAgain = page.getByRole('button', {name: 'Try again'});
     const release = await holdRequests(page, '**/bank-connections');
     await tryAgain.focus();
     await page.keyboard.press('Enter');
     try {
-      await expect(failed.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+      await expect(failed).toBeVisible();
     } finally {
       release();
     }

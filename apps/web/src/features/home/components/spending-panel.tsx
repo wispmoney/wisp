@@ -12,6 +12,7 @@ import {
 import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
@@ -19,6 +20,7 @@ import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import {flowDrill} from '@/features/banking/utils/drill-links';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {toCents} from '@/utils/money';
@@ -42,7 +44,6 @@ import {
   rangeLabel,
 } from '../utils/spending-words';
 import {DailyFigures} from './daily-figures';
-import {type Failure, LoadFailed} from './load-failed';
 import {SpendingChart} from './spending-chart';
 import {SpendingNotes} from './spending-notes';
 
@@ -98,7 +99,7 @@ export function SpendingPanel({
         onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
       />
       {!pace && failure ? (
-        <LoadFailed
+        <FailedLoad
           title="Couldn't load this month's spending"
           failure={failure}
           className='min-h-reading'
@@ -357,7 +358,7 @@ function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSear
     if (!opener || restored.current === key || entry !== shows) return;
     const target =
       section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`) ??
-      section.current?.querySelector<HTMLElement>("[data-home-focus='retry']");
+      section.current?.querySelector<HTMLElement>('[data-retry]');
     if (!target) return;
     restored.current = key;
     target.focus({preventScroll: true});

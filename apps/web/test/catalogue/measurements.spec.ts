@@ -546,7 +546,7 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    test('option rows and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
+    test('option rows, rows of facts and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
       page,
       browser,
     }) => {
@@ -559,9 +559,11 @@ for (const width of [320, 390, 1280]) {
       const drawn = (on: Page) =>
         on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
-            const grows = control.matches(
-              '[data-option], [data-field] > input, [data-variant="field"]',
-            );
+            const grows = control.matches('[data-property]')
+              ? 46
+              : control.matches('[data-option], [data-field] > input, [data-variant="field"]')
+                ? 44
+                : 0;
             const box = control.getBoundingClientRect();
             return {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
@@ -579,7 +581,7 @@ for (const width of [320, 390, 1280]) {
       const grown = (controls: typeof withMouse) =>
         controls.map((control) => ({
           ...control,
-          height: control.grows ? Math.max(44, control.height) : control.height,
+          height: Math.max(control.grows, control.height),
         }));
       expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
       expect(onTouch).toEqual(grown(withMouse));

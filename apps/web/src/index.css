@@ -260,6 +260,7 @@
   --color-bloom-glow: #eea15e;
   --color-positive: #026956;
   --color-negative: #98411d;
+  --color-attention: #915400;
   --color-action-inverse: #ffa7be;
   --color-shade: #07070955;
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
@@ -1073,17 +1074,17 @@
     outline-offset: var(--spacing-focus-inset);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:enabled:not([aria-disabled='true']) {
+    &:hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-picked]):hover:enabled:not([aria-disabled='true']) {
+    &:is([aria-current='true'], [data-picked]):hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-selected-hover);
     }
   }
-  &:active:enabled:not([aria-disabled='true']) {
+  &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-picked]):active:enabled:not([aria-disabled='true']) {
+  &:is([aria-current='true'], [data-picked]):active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected-press);
   }
 }
@@ -2104,6 +2105,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-bloom-glow: #fd876d;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
+    --color-attention: #f2c14e;
     --color-action-inverse: #98335a;
     --color-shade: #07070955;
     --color-thumb: #ffffff;

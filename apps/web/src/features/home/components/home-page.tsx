@@ -23,9 +23,9 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 
-import {useHeldFailure} from '../api/use-held-failure';
 import {useLatestTransactions} from '../api/use-home-reads';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
@@ -62,10 +62,7 @@ function HomeBody() {
     useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
-  const failure = useHeldFailure(
-    {isError, error, isFetching: fetchStatus === 'fetching', refetch},
-    !connections,
-  );
+  const failure = useHeldFailure({isError, error, fetchStatus, refetch}, !connections);
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
   const known = reportingCurrencyKnown(reporting);

@@ -61,6 +61,13 @@ const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWi
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 
+const ATTENTION = {
+  light: '#915400',
+  dark: '#f2c14e',
+  lightWide: '#915400',
+  darkWide: '#f2c14e',
+};
+
 type Themed = {light: string; dark: string; lightWide: string; darkWide: string};
 const paint = (property: keyof Painted, value: Themed) => ({
   light: {[property]: value.light},
@@ -115,6 +122,7 @@ export const COLOURS: Record<string, Themed> = {
   grid: {light: '#e7dde1', dark: '#383136', lightWide: '#e7dde1', darkWide: '#393639'},
   positive: {light: '#026956', dark: '#77d9bd', lightWide: '#026956', darkWide: '#77d9bd'},
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
+  attention: ATTENTION,
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
@@ -907,6 +915,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 21.61, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
+    {sample: 'section-state', part: ':scope > div', both: {paddingTop: 24, paddingBottom: 16}},
+    {
+      sample: 'section-state',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontWeight: '535'},
+      ...paint('color', INK),
+    },
   ],
 
   'Sheet and popover': [
@@ -1246,14 +1262,162 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
-  'Failed read': [
+  'Facts and settings': [
     {
-      sample: 'failed-read',
-      part: 'p',
+      sample: 'property-group',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontSize: 13.01, fontWeight: '480', lineHeight: 18.21},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'property-fact',
+      both: {height: 46, columnGap: 8, fontFamily: GEIST},
+      wide: {height: 39},
+    },
+    {
+      sample: 'property-fact',
+      part: 'dt',
+      both: {fontSize: 14.72, fontWeight: '440', lineHeight: 19.87},
+      wide: {fontSize: 14.24, lineHeight: 19.22},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'property-fact',
+      part: 'dd',
+      both: {fontSize: 14.72, fontWeight: '535', textDecorationLine: 'none'},
+      wide: {fontSize: 14.24},
+      ...paint('color', INK),
+    },
+    {sample: 'property-editable', both: {height: 46}, wide: {height: 39}},
+    {
+      sample: 'property-editable',
+      part: 'span:last-child',
+      both: {fontWeight: '535', textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'property-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'property-focus', part: '::before', ...FOCUS_INSIDE},
+    {
+      sample: 'facts',
+      part: 'dl',
+      both: {rowGap: 12, paddingBottom: 12, fontFamily: GEIST},
+    },
+    {
+      sample: 'facts',
+      part: 'dt',
+      both: {fontSize: 12.8, fontWeight: '420'},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'facts',
+      part: 'dd',
+      both: {fontSize: 14.72, fontWeight: '400'},
+      wide: {fontSize: 14.24},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'fold',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
+    {
+      sample: 'identity',
+      part: 'h3',
+      both: {fontFamily: NEWSREADER, fontSize: 24.96, fontWeight: '485', lineHeight: 28.2},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'identity',
+      part: 'div > span > span > span',
+      both: {width: 53, height: 53},
+      wide: {width: 42, height: 42},
+    },
+    {
+      sample: 'identity',
+      part: 'h3 + p',
+      both: {fontSize: 13.44, fontWeight: '450'},
+      wide: {fontSize: 12.64},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Rows that open a page': [
+    {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
+    {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
+    {
+      sample: 'row-link',
+      part: '[aria-hidden]:last-child svg',
+      both: {width: 17, height: 17},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'row-link-attention',
+      part: '[aria-hidden]:last-child svg',
+      ...paint('color', ATTENTION),
+    },
+    {sample: 'row-link-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'row-link-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-link-focus', part: '::before', ...FOCUS_INSIDE},
+    {
+      sample: 'row-ruled',
+      both: {
+        paddingTop: 14,
+        paddingBottom: 14,
+        borderTopWidth: 1,
+        fontSize: 15.04,
+        fontWeight: '535',
+      },
+    },
+    {
+      sample: 'link-inline',
+      both: {textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-button',
+      both: {height: 48, borderRadius: '999px'},
+      wide: {height: 40, borderRadius: '8px'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+  ],
+  Tasks: [
+    {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'task-urgent', part: '[aria-hidden]', ...paint('color', ATTENTION)},
+    {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
+  ],
+  'Rows with a switch': [
+    {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
+    {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
+    {sample: 'switch-saving', both: {opacity: '0.5'}},
+  ],
+  'Failed loads': [
+    {
+      sample: 'failed-line',
+      part: 'div',
       both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '420', paddingTop: 14},
       ...paint('color', INK_SOFT),
     },
-    {sample: 'failed-read', part: 'button', both: {height: 22}, ...paint('color', ACTION)},
+    {sample: 'failed-line', part: 'button', both: {height: 22}, ...paint('color', ACTION)},
+    {
+      sample: 'failed-section',
+      part: '[role=alert] > :first-child',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'failed-section',
+      part: '[role=alert] > :last-child',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
+    {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
   ],
   'Preview row': [
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
@@ -1594,6 +1758,8 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['icon-link-hover', 'icon-link-focus'],
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
+  ['property-hover', 'property-focus'],
+  ['row-link-hover', 'row-link-focus'],
 ];
 
 export type Placed = [left: number, top: number, width: number, height: number];

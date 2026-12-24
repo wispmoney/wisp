@@ -47,7 +47,7 @@ export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) 
     isError: query.isError,
     isPending: query.isPending,
     isPaused: query.isPaused,
-    isFetching: query.isFetching,
+    fetchStatus: query.fetchStatus,
     error: query.error,
     refetch: query.refetch,
   };

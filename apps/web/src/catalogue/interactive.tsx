@@ -24,7 +24,7 @@ import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
-import {FailedRead} from '@/components/core/failed-read';
+import {FailedLoad} from '@/components/core/failed-load';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
@@ -437,9 +437,13 @@ function ListDemos() {
           label='Find or add a tag'
           empty={NO_MATCHES}
           instead={
-            <FailedRead
-              text="Couldn't load your tags."
-              onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+            <FailedLoad
+              size='line'
+              title="Couldn't load your tags"
+              failure={{
+                error: null,
+                retry: () => new Promise((resolve) => setTimeout(resolve, 1000)),
+              }}
             />
           }
           items={[]}

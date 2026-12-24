@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/components/shell/app-nav';
@@ -14,10 +15,9 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountBalance, groupAccounts} from '@/features/banking/utils/account-groups';
 import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
+import type {Failure} from '@/hooks/use-held-failure';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
-
-import {type Failure, LoadFailed} from './load-failed';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -85,7 +85,7 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
     <section aria-label='Total balance' data-testid='balance' className='font-text'>
       {!balance && failure ? (
         <div className='flex items-start gap-3'>
-          <LoadFailed title="Couldn't load your balance" failure={failure} className='flex-1' />
+          <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
           <AddDataButton />
         </div>
       ) : (

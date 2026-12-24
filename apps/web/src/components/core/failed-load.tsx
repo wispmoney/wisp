@@ -1,0 +1,103 @@
+import {RotateCcw} from 'lucide-react';
+import {type ReactNode, useRef} from 'react';
+
+import {
+  FailedAt,
+  describeFailure,
+  failureKey,
+  loadFailureText,
+} from '@/components/shared/load-failure';
+import type {Failure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
+
+import {Button} from './button';
+import {StateBlock} from './state-block';
+import {useRetry} from './use-retry';
+
+type FailedLoadProps = {
+  title: string;
+  failure: Failure;
+  className?: string;
+} & (
+  | {size: 'line'}
+  | {
+      size?: 'section' | 'page';
+      titleAs?: 'h1' | 'h2' | 'h3';
+      showsCode?: boolean;
+      children?: ReactNode;
+    }
+);
+
+export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const {retrying, tries, retry} = useRetry(root, failure.retry);
+  if (look.size === 'line')
+    return (
+      <div
+        ref={root}
+        className={cn('py-3.5 font-text text-message text-pretty text-ink-soft', className)}
+      >
+        <span key={tries} role='alert'>
+          {loadFailureText(title, failure.error)}
+        </span>
+        <Button variant='inline' data-retry busy={retrying} onClick={retry}>
+          Try again
+        </Button>
+      </div>
+    );
+
+  const {size = 'section', titleAs, showsCode = false, children} = look;
+  const {offline, description, code, icon: Icon} = describeFailure(failure.error);
+  const words = offline ? "You're offline" : title;
+  const note = showsCode && (
+    <>
+      {code && `${code} · `}
+      <FailedAt key={failureKey(failure.error)} />
+    </>
+  );
+  const tryAgain = (
+    <Button
+      variant='text'
+      data-retry
+      icon={<RotateCcw />}
+      busy={retrying}
+      busyLabel='Trying again…'
+      onClick={retry}
+    >
+      Try again
+    </Button>
+  );
+  if (size === 'page')
+    return (
+      <div ref={root} className={className}>
+        <StateBlock
+          announced
+          icon={<Icon />}
+          title={words}
+          titleAs={titleAs}
+          detail={description}
+          note={note}
+          action={
+            <>
+              {tryAgain}
+              {children}
+            </>
+          }
+        />
+      </div>
+    );
+  const Title = titleAs ?? 'p';
+  return (
+    <div ref={root} className={cn('flex flex-col items-start gap-1 font-text', className)}>
+      <div role='alert' className='flex flex-col gap-1'>
+        <Title className='text-copy text-pretty wrap-anywhere text-ink'>{words}</Title>
+        <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
+      </div>
+      {note && <p className='text-detail text-ink-quiet tabular-nums'>{note}</p>}
+      <div className='flex flex-wrap items-center gap-x-6'>
+        {tryAgain}
+        {children}
+      </div>
+    </div>
+  );
+}

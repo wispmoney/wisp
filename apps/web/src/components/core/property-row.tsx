@@ -1,0 +1,164 @@
+import {type ReactNode, useId} from 'react';
+
+import {cn} from '@/utils/cn';
+
+import {WordBone} from './line-bone';
+
+const ROW =
+  'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 text-left font-text wide:pointer-fine:min-h-property-wide';
+const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
+const VALUE =
+  'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
+
+type SaveState = 'idle' | 'saving' | 'saved';
+
+type Data = {[data: `data-${string}`]: string | undefined};
+
+type PropertyRowProps = Data & {
+  label: ReactNode;
+  mark?: ReactNode;
+  oneLine?: boolean;
+} & (
+    | {loading: true; value?: undefined; onClick?: undefined; action?: undefined}
+    | {loading?: false; value: ReactNode; onClick: () => void; busy?: boolean; action?: undefined}
+    | {loading?: false; value: ReactNode; onClick?: undefined; action?: ReactNode; top?: boolean}
+  );
+
+const TOP = 'items-baseline py-2.5';
+
+function SaveNote({state}: {state: SaveState}) {
+  return (
+    <span className='grid text-detail text-ink-quiet *:col-start-1 *:row-start-1'>
+      <span aria-hidden className='invisible'>
+        Saving…
+      </span>
+      <span role='status'>
+        {state === 'saving' && 'Saving…'}
+        {state === 'saved' && 'Saved'}
+      </span>
+    </span>
+  );
+}
+
+export function PropertyRow({
+  label,
+  value,
+  mark,
+  oneLine = false,
+  loading = false,
+  onClick,
+  action,
+  ...state
+}: PropertyRowProps) {
+  const {busy = false, top = false, ...data} = {busy: undefined, top: undefined, ...state};
+  const shown = loading ? (
+    <WordBone className='w-20' />
+  ) : (
+    <>
+      {mark}
+      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
+    </>
+  );
+  if (onClick)
+    return (
+      <button
+        type='button'
+        aria-disabled={busy || undefined}
+        data-property
+        onClick={busy ? undefined : onClick}
+        className={cn('row-surface', ROW, busy ? 'cursor-default' : 'cursor-pointer')}
+        {...data}
+      >
+        <span className={LABEL}>{label}</span>
+        <span
+          className={cn(VALUE, 'text-action underline decoration-action/25 underline-offset-4')}
+        >
+          {shown}
+        </span>
+      </button>
+    );
+  return (
+    <dl className={cn(ROW, top && TOP)} {...data}>
+      <dt className={LABEL}>{label}</dt>
+      <dd className={cn(VALUE, 'text-ink')}>
+        {shown}
+        {action && <span className='flex shrink-0 pl-1.5'>{action}</span>}
+      </dd>
+    </dl>
+  );
+}
+
+export function PropertyControl({
+  label,
+  control,
+  controlId,
+  saveState,
+  top = false,
+  stacksOnPhone = false,
+  ...data
+}: Data & {
+  label: ReactNode;
+  control: ReactNode;
+  controlId?: string;
+  saveState?: SaveState;
+  top?: boolean;
+  stacksOnPhone?: boolean;
+}) {
+  const labelId = useId();
+  const Label = controlId ? 'label' : 'span';
+  return (
+    <div
+      role={controlId ? undefined : 'group'}
+      aria-labelledby={controlId ? undefined : labelId}
+      className={cn(
+        ROW,
+        top && TOP,
+        stacksOnPhone &&
+          'max-wide:flex-col max-wide:items-stretch max-wide:gap-1.5 max-wide:py-2.5',
+      )}
+      {...data}
+    >
+      <span className='flex max-w-full shrink-0 flex-wrap items-baseline gap-x-2'>
+        <Label id={labelId} htmlFor={controlId} className={LABEL}>
+          {label}
+        </Label>
+        {saveState && <SaveNote state={saveState} />}
+      </span>
+      <span
+        className={cn(
+          'flex min-w-0 flex-[1_1_10rem] flex-wrap items-center justify-end gap-1.5 text-property-value text-ink',
+          stacksOnPhone && 'max-wide:flex-auto max-wide:justify-start',
+        )}
+      >
+        {control}
+      </span>
+    </div>
+  );
+}
+
+type PropertyGroupProps = Data & {
+  title?: ReactNode;
+  detail?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+};
+
+export function PropertyGroup({title, detail, action, children, ...data}: PropertyGroupProps) {
+  const headingId = useId();
+  const rows = <div className='flex flex-col border-t border-rule py-2.5'>{children}</div>;
+  if (!title) return <div {...data}>{rows}</div>;
+  return (
+    <section aria-labelledby={headingId} className='font-text' {...data}>
+      <div className='flex min-h-link flex-wrap items-center justify-between gap-x-3'>
+        <h3 id={headingId} className='min-w-0 font-text text-group wrap-anywhere text-ink-quiet'>
+          {title}
+        </h3>
+        {action && <span className='ml-auto flex shrink-0'>{action}</span>}
+      </div>
+      {detail && (
+        <p className='pb-2.5 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
+      )}
+      {rows}
+    </section>
+  );
+}

@@ -1,10 +1,15 @@
-import {Link} from '@tanstack/react-router';
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
-import {ChevronRight, FileQuestion} from 'lucide-react';
-import {type ReactNode, useEffect, useId, useState} from 'react';
+import {FileQuestion} from 'lucide-react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {FactsList} from '@/components/core/facts-list';
 import {Figure} from '@/components/core/figure';
+import {Fold, FoldBones} from '@/components/core/fold';
+import {IDENTITY_MARK, Identity, IdentityBones, MarkRoom} from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {Row, RowLink, RuledRowBones} from '@/components/core/row';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -35,72 +40,6 @@ import {
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
 import type {Step} from './transaction-details';
-
-const NAV_ROW =
-  'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
-const FIELD =
-  'row-surface flex min-h-property w-full flex-wrap content-center items-center gap-x-2 text-left font-text wide:pointer-fine:min-h-property-wide';
-const FOLD =
-  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
-const IDENTITY = 'flex flex-col items-center text-center';
-const MARK_SPACE = 'flex w-full justify-center pt-2 pb-3';
-const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
-const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
-const FIELD_VALUE =
-  'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
-
-function Field({
-  label,
-  value,
-  mark,
-  oneLine = false,
-  onClick,
-  busy = false,
-  opens,
-  testId,
-}: {
-  label: string;
-  value: string;
-  mark?: ReactNode;
-  oneLine?: boolean;
-  onClick?: () => void;
-  busy?: boolean;
-  opens?: Step;
-  testId?: string;
-}) {
-  const content = (
-    <>
-      {mark}
-      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
-    </>
-  );
-  if (!onClick)
-    return (
-      <div data-testid={testId} className={cn(FIELD, 'cursor-default')}>
-        <span className={FIELD_LABEL}>{label}</span>
-        <span className={FIELD_VALUE}>{content}</span>
-      </div>
-    );
-  return (
-    <button
-      type='button'
-      data-testid={testId}
-      data-opens={opens}
-      aria-disabled={busy || undefined}
-      className={cn(FIELD, busy && 'cursor-default')}
-      onClick={busy ? undefined : onClick}
-    >
-      <span className={FIELD_LABEL}>{label}</span>
-      <span
-        className={cn(FIELD_VALUE, 'text-action underline decoration-action/25 underline-offset-4')}
-      >
-        {content}
-      </span>
-    </button>
-  );
-}
-
-const IDENTITY_MARK = 'size-identity-mark wide:size-identity-mark-wide';
 
 export function IdentityMark({transaction}: {transaction: BankTransaction}) {
   if (transaction.merchantLogoUrl)
@@ -142,9 +81,9 @@ function PinnedMessage({
   return (
     <div className='pointer-events-none absolute -inset-x-1.5 inset-y-0 z-10'>
       <div className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-message text-ink-soft'>
-        <span className={cn(MARK_SPACE, 'invisible col-start-1 row-start-1')}>
+        <MarkRoom className='invisible col-start-1 row-start-1'>
           <span className={IDENTITY_MARK} />
-        </span>
+        </MarkRoom>
         <div className='col-start-1 row-start-1 text-balance'>
           <p aria-hidden className='inline'>
             <span className={cn(message.failed && 'text-negative')}>{message.text}</span>
@@ -174,8 +113,6 @@ export function DetailsStep({
   onStep: (step: Step) => void;
   onOpenTransaction: (id: string) => void;
 }) {
-  const [bankDetails, setBankDetails] = useState(false);
-  const bankDetailsId = useId();
   const movement = isMovement(transaction);
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -198,19 +135,17 @@ export function DetailsStep({
         />
       )}
       <div className={cn('flex flex-col', message && '**:scroll-mt-20')}>
-        <div className={IDENTITY}>
-          <div className={MARK_SPACE}>
+        <Identity
+          mark={
             <span className={cn('flex', message && 'invisible')}>
               <IdentityMark transaction={transaction} />
             </span>
-          </div>
-          <h3 className='line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
-            {title}
-          </h3>
-          <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
-            {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
-          </p>
-          <p className='@container my-5 flex w-full max-w-figure justify-center'>
+          }
+          title={title}
+          caption={[formatBankTransactionDate(transaction.date), account]
+            .filter(Boolean)
+            .join(' · ')}
+          amount={
             <Figure
               size='figure'
               longest={{text: amount}}
@@ -219,48 +154,48 @@ export function DetailsStep({
             >
               {amount}
             </Figure>
-          </p>
-        </div>
-        <div className={PROPERTIES}>
+          }
+        />
+        <PropertyGroup>
           {movement ? (
             <>
-              <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
+              <PropertyRow label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
               <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
             </>
           ) : (
-            <Field
+            <PropertyRow
               label={flash ?? 'Category'}
-              testId='transaction-category'
-              opens='category'
+              data-testid='transaction-category'
+              data-opens='category'
               mark={<CategoryMark transaction={transaction} size='cell' />}
               value={categoryValue(transaction)}
               busy={correction.undo.kind === 'undoing'}
               onClick={() => onStep('category')}
             />
           )}
-          <Field
+          <PropertyRow
             label='Tags'
-            testId='transaction-tags'
-            opens='tags'
+            data-testid='transaction-tags'
+            data-opens='tags'
             value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
             onClick={() => onStep('tags')}
           />
-          <Field
+          <PropertyRow
             label='Note'
-            testId='transaction-note'
-            opens='note'
+            data-testid='transaction-note'
+            data-opens='note'
             value={transaction.note || 'Add note'}
             oneLine
             onClick={() => onStep('note')}
           />
-          <Field
+          <PropertyRow
             label='In totals'
-            testId='transaction-in-totals'
-            opens='totals'
+            data-testid='transaction-in-totals'
+            data-opens='totals'
             value={inTotalsLabel(transaction)}
             onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
           />
-        </div>
+        </PropertyGroup>
         {!movement && <RecurringRow transaction={transaction} />}
         {!movement && transaction.merchantGroupId && (
           <MerchantHistoryRow
@@ -268,23 +203,9 @@ export function DetailsStep({
             onOpen={() => onStep('history')}
           />
         )}
-        <button
-          type='button'
-          aria-expanded={bankDetails}
-          aria-controls={bankDetailsId}
-          onClick={() => setBankDetails(!bankDetails)}
-          className={FOLD}
-        >
-          Bank details
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'size-4 icon-stroke text-ink-quiet transition-transform duration-change ease-settle motion-reduce:transition-none',
-              bankDetails && 'rotate-90',
-            )}
-          />
-        </button>
-        {bankDetails && <BankDetails id={bankDetailsId} transaction={transaction} />}
+        <Fold title='Bank details'>
+          <BankDetails transaction={transaction} />
+        </Fold>
       </div>
     </>
   );
@@ -304,7 +225,7 @@ function OtherSide({
       : transaction.ownTransfer?.counterpart;
   if (!counterpart)
     return (
-      <Field
+      <PropertyRow
         label='Other side'
         value={
           transaction.financialEventType === 'CURRENCY_EXCHANGE'
@@ -314,9 +235,9 @@ function OtherSide({
       />
     );
   return (
-    <Field
+    <PropertyRow
       label='Other side'
-      testId='movement-counterpart'
+      data-testid='movement-counterpart'
       value={[
         accountNameOf(counterpart),
         signedAmount(Number(counterpart.amount), counterpart.currency),
@@ -331,23 +252,19 @@ function RecurringRow({transaction}: {transaction: BankTransaction}) {
   const {data: series} = useGetBankTransactionRecurring(transaction.id, asOf);
   if (!series) return null;
   return (
-    <Link
+    <RowLink
+      look='ruled'
       to='/upcoming'
       search={{series: series.key}}
       data-testid='recurring-series'
-      className={NAV_ROW}
-    >
-      <span className='min-w-0 flex-1'>
-        <span className='block text-nav-title text-ink'>Recurring payment</span>
-        <span className='mt-0.5 block text-detail text-ink-quiet'>
-          {RECURRING_CADENCE_LABELS[series.cadence]} ·{' '}
-          {series.status === 'ENDED'
-            ? 'Ended'
-            : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`}
-        </span>
-      </span>
-      <ChevronRight aria-hidden className='size-4.25 shrink-0 icon-stroke text-ink-quiet' />
-    </Link>
+      title='Recurring payment'
+      detail={[
+        RECURRING_CADENCE_LABELS[series.cadence],
+        series.status === 'ENDED'
+          ? 'Ended'
+          : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
+      ].join(' · ')}
+    />
   );
 }
 
@@ -360,21 +277,21 @@ function MerchantHistoryRow({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   return (
-    <button type='button' data-opens='history' onClick={onOpen} className={NAV_ROW}>
-      <span className='min-w-0 flex-1'>
-        <span className='block text-nav-title text-ink'>Merchant history</span>
-        <span className='mt-0.5 block text-detail text-ink-quiet'>
-          {merchant
-            ? `${merchant.count} ${merchant.count === 1 ? 'transaction' : 'transactions'} · All accounts`
-            : 'All accounts'}
-        </span>
-      </span>
-      <ChevronRight aria-hidden className='size-4.25 shrink-0 icon-stroke text-ink-quiet' />
-    </button>
+    <Row
+      look='ruled'
+      data-opens='history'
+      title='Merchant history'
+      detail={
+        merchant
+          ? `${merchant.count} ${merchant.count === 1 ? 'transaction' : 'transactions'} · All accounts`
+          : 'All accounts'
+      }
+      onClick={onOpen}
+    />
   );
 }
 
-function BankDetails({id, transaction}: {id: string; transaction: BankTransaction}) {
+function BankDetails({transaction}: {transaction: BankTransaction}) {
   const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
@@ -407,18 +324,10 @@ function BankDetails({id, transaction}: {id: string; transaction: BankTransactio
     ],
   ];
   return (
-    <dl id={id} data-testid='bank-details' className='grid grid-cols-1 gap-y-3 pb-3'>
-      {facts
-        .filter((fact): fact is [string, string] => Boolean(fact[1]))
-        .map(([label, value]) => (
-          <div key={label} className='min-w-0'>
-            <dt className='text-detail text-ink-quiet'>{label}</dt>
-            <dd className='mt-0.5 text-property-value font-normal wrap-anywhere text-ink'>
-              {value}
-            </dd>
-          </div>
-        ))}
-    </dl>
+    <FactsList
+      data-testid='bank-details'
+      facts={facts.filter((fact): fact is [string, string] => Boolean(fact[1]))}
+    />
   );
 }
 
@@ -453,42 +362,17 @@ export function DetailsUnavailable({
   return <DetailsBones />;
 }
 
-function Bone({className}: {className: string}) {
-  return (
-    <span className={cn('block', className)}>
-      <span className='inline-block h-[0.7em] w-full rounded-full bg-surface' />
-    </span>
-  );
-}
-
 function DetailsBones() {
   return (
-    <div role='status' aria-label='Loading transaction' className='motion-safe:animate-breathe'>
-      <div className={IDENTITY}>
-        <span className={MARK_SPACE}>
-          <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface')} />
-        </span>
-        <Bone className='w-40 text-identity' />
-        <Bone className='mt-0.5 w-32 text-identity-meta' />
-        <Bone className={'my-5 w-36 text-figure wide:text-figure-wide'} />
-      </div>
-      <div className={PROPERTIES}>
-        {['w-16', 'w-8', 'w-9', 'w-14'].map((label) => (
-          <div key={label} className={FIELD}>
-            <Bone className={cn('text-property', label)} />
-            <Bone className='ml-auto w-20 text-property-value' />
-          </div>
+    <div role='status' aria-label='Loading transaction'>
+      <IdentityBones />
+      <PropertyGroup>
+        {['w-16', 'w-8', 'w-9', 'w-14'].map((width) => (
+          <PropertyRow key={width} loading label={<WordBone className={width} />} />
         ))}
-      </div>
-      <div className={NAV_ROW}>
-        <span>
-          <Bone className='w-32 text-nav-title' />
-          <Bone className='mt-0.5 w-40 text-detail' />
-        </span>
-      </div>
-      <div className={FOLD}>
-        <Bone className='w-20 text-fold' />
-      </div>
+      </PropertyGroup>
+      <RuledRowBones />
+      <FoldBones />
     </div>
   );
 }

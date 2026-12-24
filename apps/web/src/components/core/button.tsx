@@ -16,7 +16,7 @@ const LABEL_ALIGN = {
 
 const FILLED = cn(
   'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
-  'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
 const TEXT_LOOK =
@@ -55,6 +55,48 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
         PRESSABLE,
         TEXT_LOOK,
         'hover:underline',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ButtonLink({
+  icon,
+  trailingIcon,
+  className,
+  children,
+  ...props
+}: Omit<LinkComponentProps<'a'>, 'children'> & {
+  icon?: ReactNode;
+  trailingIcon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      data-variant='primary'
+      className={cn(
+        'inline-flex items-center font-text transition-[scale,opacity,filter] duration-press',
+        PRESSABLE,
+        VARIANTS.primary,
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      <span className='min-w-0 wrap-anywhere'>{children}</span>
+      {trailingIcon}
+    </Link>
+  );
+}
+
+export function InlineLink({className, ...props}: LinkComponentProps<'a'>) {
+  return (
+    <Link
+      data-variant='inline'
+      className={cn(
+        'hit-area rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
         className,
       )}
       {...props}

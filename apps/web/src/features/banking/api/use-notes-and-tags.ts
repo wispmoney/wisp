@@ -32,8 +32,8 @@ export const useGetTags = () => {
     queryKey: tagQueryKeys.all,
     queryFn: () => api.get<TagWithCount[]>('/tags'),
   });
-  const {data: tags, isPending, isError, error, refetch} = query;
-  return {tags, isPending, isError, error, refetch};
+  const {data: tags, isPending, isError, error, fetchStatus, refetch} = query;
+  return {tags, isPending, isError, error, fetchStatus, refetch};
 };
 
 function refreshFiltered(

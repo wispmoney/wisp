@@ -28,8 +28,6 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
-import {EmptyState} from '@/components/core/empty-state';
-import {FailedRead} from '@/components/core/failed-read';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
@@ -58,6 +56,7 @@ import {longestOf} from '@/utils/figure-text';
 
 import {Interactive} from './interactive';
 import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {SharedRows} from './shared-rows';
 
 const SPENT = [
   950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
@@ -149,6 +148,7 @@ const COLOURS = [
   'grid',
   'positive',
   'negative',
+  'attention',
   'bank-mark-plate',
 ];
 
@@ -1472,25 +1472,6 @@ export function Catalogue() {
         </div>
       </Chapter>
 
-      <Chapter id='failed-read' title='A part that failed to load'>
-        <Specimens>
-          <Specimen state='Default'>
-            <div data-sample='failed-read'>
-              <FailedRead
-                text="Couldn't load your tags."
-                onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
-              />
-            </div>
-          </Specimen>
-          <Specimen state='With a reason'>
-            <FailedRead
-              text="Couldn't find similar transactions. You're offline."
-              onRetry={() => Promise.resolve()}
-            />
-          </Specimen>
-        </Specimens>
-      </Chapter>
-
       <Chapter id='loading' title='Loading'>
         <div data-sample='bones' className='wide:w-1/2'>
           <RowBones count={3} />
@@ -1513,30 +1494,7 @@ export function Catalogue() {
         </Specimens>
       </Chapter>
 
-      <Chapter id='empty' title='Empty and no matches'>
-        <Specimens>
-          <Specimen state='No matches'>
-            <div data-sample='empty'>
-              <EmptyState
-                icon={<Search />}
-                title='No matches'
-                detail='Try a merchant, note or exact amount.'
-                action={<Button variant='text'>Clear search and filters</Button>}
-              />
-            </div>
-          </Specimen>
-          <Specimen state='Nothing yet'>
-            <EmptyState
-              icon={<Inbox />}
-              title='No transactions yet'
-              detail='Import a statement file to see them here.'
-            />
-          </Specimen>
-          <Specimen state='Long text'>
-            <EmptyState icon={<Search />} title={UNBROKEN} detail={LONG_NAME} />
-          </Specimen>
-        </Specimens>
-      </Chapter>
+      <SharedRows />
 
       <Interactive />
     </div>
