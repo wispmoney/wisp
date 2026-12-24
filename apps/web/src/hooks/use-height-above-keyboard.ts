@@ -21,6 +21,8 @@ function heightAboveKeyboard() {
   return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
 }
 
+export const hasKeyboard = () => heightAboveKeyboard() !== null;
+
 export const useHeightAboveKeyboard = () =>
   useSyncExternalStore(subscribeToVisualViewport, heightAboveKeyboard, () => null);
 

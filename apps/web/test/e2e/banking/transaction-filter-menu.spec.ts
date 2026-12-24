@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   MerchantGroupsResponse,
   RecurringSeriesLists,
+  TagWithCount,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -10,7 +11,16 @@ import type {
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, test, transactionList} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow, outside} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  outOfReach,
+  outside,
+} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {datesButton, filterChip} from '../../utils/transaction-filters';
 
@@ -37,10 +47,10 @@ const rowFill = (option: Locator) =>
   option.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
-async function openHistory(page: Page, size = {width: 1440, height: 900}) {
+async function openHistory(page: Page, size = {width: 1440, height: 900}, search = '') {
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize(size);
-  await page.goto('/transactions');
+  await page.goto(`/transactions${search}`);
 }
 
 async function openLayer(page: Page) {
@@ -49,6 +59,18 @@ async function openLayer(page: Page) {
   await animationsSettled(layer.root);
   return layer;
 }
+
+const FILTERS = [
+  'Dates',
+  'Merchant',
+  'Category',
+  'Amount',
+  'Account',
+  'Type',
+  'Tags',
+  'Category source',
+  'Sort by',
+];
 
 const paying = (description: string, amount: string): TestBankTransactionInput =>
   shopRow(0, '2026-11-01', {description, amount});
@@ -173,6 +195,169 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   await accounts.nth(2).hover();
   await expect.poll(() => rowFill(accounts.nth(2))).not.toBe(CLEAR);
   expect(await rowFill(accounts.first())).toBe(CLEAR);
+});
+
+for (const [width, height] of [
+  [1040, 620],
+  [1040, 760],
+  [1211, 700],
+  [1440, 900],
+])
+  test(`at ${width} by ${height} each filter opens and closes with the pop-up on one side of its button, its near edge in place and its title in view`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await fourAccounts(bankData);
+    await openHistory(page, {width, height});
+    const button = await edgesOf(filterPanel(page).trigger);
+    const layer = await openLayer(page);
+    await layer.more.click();
+    await animationsSettled(layer.root);
+    const near = (await edgesOf(layer.root)).top;
+    expect(near).toBeGreaterThan(button.bottom);
+    await expect(layer.facets).toHaveCount(FILTERS.length);
+    for (const title of FILTERS) {
+      await layer.root.getByRole('button', {name: new RegExp(`^${title}\\b(?! source)`)}).click();
+      await expect(layer.heading(title)).toBeInViewport({ratio: 1});
+      await animationsSettled(layer.root);
+      const step = await edgesOf(layer.root);
+      expect(step.top, title).toBeCloseTo(near, 0);
+      expect(step.bottom, title).toBeLessThanOrEqual(height);
+      await layer.back.click();
+      await animationsSettled(layer.root);
+      expect((await edgesOf(layer.root)).top, `back from ${title}`).toBeCloseTo(near, 0);
+    }
+  });
+
+for (const width of [320, 390, 1000, 1440])
+  test(`at ${width}px every filter keeps its row one line high with a very long value`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const long = 'EXAMPLESHOPWITHAVERYLONGNAMEANDNOSPACES';
+    const {bankAccounts} = await bankData({
+      accounts: [
+        {
+          name: `Example ${long}`,
+          transactions: [
+            {...paying(long, '-500.00'), tags: [{name: long, color: 'blue'}]},
+            ...history(),
+          ],
+        },
+        {name: 'Example Savings'},
+      ],
+    });
+    await page.goto('/transactions');
+    const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
+    const chosen = new URLSearchParams({
+      merchantGroup: await merchantId(page, long),
+      date: JSON.stringify({from: '2025-01-01', to: '2026-11-10'}),
+      amount: JSON.stringify({min: '1234567.89', max: '9234567.89'}),
+      categories: JSON.stringify(['HOME_IMPROVEMENT', 'TAXES_AND_GOVERNMENT']),
+      bankAccountIds: JSON.stringify([bankAccounts[0].id]),
+      cashFlows: JSON.stringify(['OWN_TRANSFER', 'SPENDING']),
+      tagIds: JSON.stringify([tags[0].id]),
+      categorySources: JSON.stringify(['HISTORY', 'MANUAL']),
+      sort: JSON.stringify({by: 'amount', order: 'ASC'}),
+    });
+    for (const at of [atUsualText, atLargeText]) {
+      const rows = async (search: string) => {
+        await openHistory(page, {width, height: 900}, search);
+        return openLayer(page);
+      };
+      let empty: number[] = [];
+      const heights = (facets: Locator) =>
+        facets.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height));
+      const {facets, more} = await rows('');
+      await more.click();
+      await expect(facets).toHaveCount(9);
+      await at(page, async () => {
+        empty = await heights(facets);
+      });
+      const {facet} = await rows(`?${chosen}`);
+      await expect(facets).toHaveCount(9);
+      await expect(facet('Merchant')).toHaveText(`Merchant${long}`);
+      await expect(facet('Tags')).toHaveText(`Tags${long}`);
+      await expect(facet('Category source')).not.toHaveText('Category sourceAny');
+      await at(page, async () => {
+        expect(layoutShifts(empty, await heights(facets))).toEqual([]);
+        for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
+      });
+    }
+  });
+
+for (const [width, height, at] of [
+  [1211, 320, atUsualText],
+  [1280, 300, atUsualText],
+  [1280, 320, atUsualText],
+  [1280, 340, atUsualText],
+  [1280, 320, atLargeText],
+  [1280, 400, atLargeText],
+  [1280, 440, atLargeText],
+  [1040, 290, atUsualText],
+  [360, 225, atUsualText],
+] as const)
+  test(`in a window of ${width} by ${height}${at === atLargeText ? ' at 150% text' : ''} everything in Filters, Dates, Merchant and Category can be reached and pressed`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await fourAccounts(bankData);
+    await openHistory(page, {width, height});
+    await at(page, async () => {
+      const layer = await openLayer(page);
+      const controls = layer.root.locator('button:enabled, input:not([type="hidden"])');
+      await animationsSettled(layer.root);
+      expect(await outOfReach(controls), 'Filters').toEqual([]);
+      for (const [title, choice] of [
+        ['Dates', 'Last year'],
+        ['Merchant', 'Example Shop 1'],
+        ['Category', 'Groceries'],
+      ]) {
+        await layer.facet(title).click();
+        await expect(layer.heading(title)).toBeVisible();
+        await expect(layer.root.getByText(choice, {exact: true})).toBeAttached();
+        await animationsSettled(layer.root);
+        expect(await outOfReach(controls), title).toEqual([]);
+        await layer.back.click();
+      }
+      await layer.facet('Category').click();
+      await layer.option('Groceries').click();
+      await layer.close();
+      await expect(page).toHaveURL(/GROCERIES/);
+    });
+  });
+
+test('with a touch keyboard over the lower part of a tablet, the merchants searched for can be seen and picked, and the pop-up stays where it opened', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page, {width: 1180, height: 760});
+  const layer = await openLayer(page);
+  await layer.open('Merchant');
+  await expect(layer.option('Example Shop 1')).toBeVisible();
+  await animationsSettled(layer.root);
+  const {top} = await edgesOf(layer.root);
+  const search = layer.root.getByRole('combobox');
+  await search.click();
+  const VISIBLE = 345;
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {get: () => height});
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, VISIBLE);
+  await search.pressSequentially('Shop 1');
+  const merchant = layer.option('Example Shop 1');
+  await expect.poll(async () => (await edgesOf(merchant)).bottom).toBeLessThanOrEqual(VISIBLE);
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport({ratio: 1});
+  await expect(merchant).toBeInViewport({ratio: 1});
+  expect((await edgesOf(layer.root)).top).toBeCloseTo(top, 0);
+  const at = await boxOf(merchant);
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(layer.facet('Merchant')).toHaveText('MerchantExample Shop 1');
 });
 
 test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({

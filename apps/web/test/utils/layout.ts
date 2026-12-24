@@ -92,11 +92,29 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** WebKit: rejects `finished` when an animation is cancelled. */
+/** WebKit: scrolls to what took focus in the next frame. */
+export const outOfReach = (controls: Locator) =>
+  controls.evaluateAll(async (all) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const missed: (string | null)[] = [];
+    for (const control of all) {
+      (control as HTMLElement).focus();
+      await frame();
+      await frame();
+      const {x, y, width, height} = control.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      if (!hit || !control.contains(hit)) missed.push(control.ariaLabel ?? control.textContent);
+    }
+    return missed;
+  });
+
+/** WebKit: rejects `finished` when an animation is cancelled. Base UI: marks an entry that has not started yet. */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
       scope.evaluate((element) => {
+        const about = '[data-starting-style]';
+        if (element.closest(about) || element.querySelector(about)) return 'about to start';
         const running = element.getAnimations({subtree: true});
         for (let node = element.parentElement; node; node = node.parentElement)
           running.push(...node.getAnimations());
