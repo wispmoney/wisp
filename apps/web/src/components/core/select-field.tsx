@@ -76,7 +76,7 @@ export function SelectField(props: SelectFieldProps) {
       aria-disabled={saving || undefined}
       aria-labelledby={`${labelId} ${valueId}`}
       aria-describedby={hint !== undefined || error !== undefined ? lineId : undefined}
-      data-variant='field'
+      data-variant={look === 'field' ? 'field' : undefined}
       className={cn(
         'hit-area press cursor-pointer items-center text-left font-text text-ink focus-inside disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default',
         'transition-[color,scale,opacity] duration-press [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',

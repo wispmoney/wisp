@@ -1161,7 +1161,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'password',
       part: 'button',
       both: {width: 44, height: 44},
-      wide: {width: 40, height: 40},
+      wide: {width: 36, height: 36},
       ...paint('color', INK_QUIET),
     },
     {
@@ -1212,6 +1212,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'select-text',
       part: 'button',
       both: {height: 44, fontFamily: GEIST},
+      wide: {height: 34},
       ...paint('color', ACTION),
     },
   ],
