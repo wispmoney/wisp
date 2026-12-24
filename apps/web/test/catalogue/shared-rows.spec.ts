@@ -290,6 +290,12 @@ test('Try again on a page stands in its middle, and in every block 24 px from an
       const [ring, busy] = [await pressArea(waiting), await wordsAt(waiting, 'Trying')];
       expect(busy.left - ring.left, at).toBeGreaterThan(3);
       expect(ring.right - busy.right, at).toBeGreaterThan(3);
+      const start = sample(page, 'text-busy-start');
+      const [box, said] = [await pressArea(start), await wordsAt(start, 'Trying')];
+      const {x} = await boxOf(start.locator('svg'));
+      const latest = box.right - (said.right - said.left);
+      expect(said.left, at).toBeCloseTo(Math.min(x, latest), 0);
+      expect(text === atLargeText || latest >= x, at).toBe(true);
     });
   }
   await page.setViewportSize({width: 390, height: 900});

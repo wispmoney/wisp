@@ -46,6 +46,10 @@ const VARIANTS = {
 } as const;
 
 const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
+const WAITS_AT = {
+  middle: 'left-1/2 -translate-x-1/2',
+  start: 'right-0 left-bleed justify-end',
+} as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -131,19 +135,19 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
 } & (
     | ({
         variant?: 'primary' | 'negative';
-        waitsInMiddle?: undefined;
+        waitsAt?: undefined;
         bleeds?: undefined;
       } & FilledWidth)
     | {
         variant: 'text';
         width?: undefined;
-        waitsInMiddle?: boolean;
+        waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
       }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
         width?: undefined;
-        waitsInMiddle?: undefined;
+        waitsAt?: undefined;
         bleeds?: undefined;
       }
   );
@@ -157,7 +161,7 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
-  waitsInMiddle = false,
+  waitsAt,
   bleeds = 'both',
   width = 'full',
   className,
@@ -168,7 +172,7 @@ export function Button({
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
-  const middle = (
+  const inPlace = (
     <>
       <span
         aria-hidden={busy || undefined}
@@ -178,8 +182,13 @@ export function Button({
         {children}
       </span>
       {busy && (
-        <span className='absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center whitespace-nowrap'>
-          {waitingLabel}
+        <span
+          className={cn(
+            'absolute inset-y-0 flex items-center whitespace-nowrap',
+            waitsAt && WAITS_AT[waitsAt],
+          )}
+        >
+          <span className='mr-auto'>{waitingLabel}</span>
         </span>
       )}
     </>
@@ -225,7 +234,7 @@ export function Button({
       )}
       {...props}
     >
-      {waitsInMiddle ? middle : stacked}
+      {waitsAt ? inPlace : stacked}
       {trailingIcon}
     </button>
   );
