@@ -19,7 +19,7 @@ export function inTotalsLabel(transaction: BankTransaction) {
   return countedLabel(transaction);
 }
 
-function countedLabel({amount, category}: BankTransaction) {
+function countedLabel({amount, category}: BankTransaction): 'Spending' | 'Refund' | 'Income' {
   if (Number(amount) < 0) return 'Spending';
   return category === 'REFUND' ? 'Refund' : 'Income';
 }
@@ -31,25 +31,29 @@ export function storedTotalsChoice({leftOutOfTotals, ownTransfer}: BankTransacti
   return ownTransfer ? 'own-transfer' : 'counted';
 }
 
+const COUNTED_DETAIL = {
+  Income: 'Added to your income',
+  Spending: 'Added to your spending',
+  Refund: 'Taken off your spending',
+} as const;
+
 export function totalsChoices(
   transaction: BankTransaction,
-): {choice: TotalsChoice; label: string; detail: string[]}[] {
+): {choice: TotalsChoice; label: string; detail: [string, ...string[]]}[] {
   const evidence = transaction.ownTransfer?.evidence;
   const reason = evidence && evidence !== 'MANUAL' && formatOwnTransferEvidence(evidence);
+  const counted = countedLabel(transaction);
   return [
-    {choice: 'counted', label: countedLabel(transaction), detail: []},
+    {choice: 'counted', label: counted, detail: [COUNTED_DETAIL[counted]]},
     {
       choice: 'own-transfer',
       label: 'Own transfer',
-      detail: [
-        'Between your own accounts, so not in income or spending',
-        ...(reason ? [reason] : []),
-      ],
+      detail: ['Between your accounts, not counted', ...(reason ? [reason] : [])],
     },
     {
       choice: 'left-out',
       label: 'Left out',
-      detail: ['Stays in your list, but not in income or spending'],
+      detail: ['Stays in your list, not counted'],
     },
   ];
 }

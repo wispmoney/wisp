@@ -451,7 +451,7 @@ function ListDemos() {
   );
 }
 
-const CHOICE_DETAIL = ['Stays in your list, but not in income or spending'];
+const CHOICE_DETAIL = ['Stays in your list, not counted'] as const;
 
 function ChoiceStates() {
   return (
@@ -511,16 +511,11 @@ function ChoiceStates() {
           Left out
         </Choice>
       </Specimen>
-      <Specimen state='With room for a line under the name'>
-        <Choice data-sample='choice-detail-empty' checked={false} detail={[]}>
-          Spending
-        </Choice>
-      </Specimen>
       <Specimen state='With two lines under the name, chosen'>
         <Choice
           data-sample='choice-detail-two'
           checked
-          detail={[...CHOICE_DETAIL, 'Matched by IBAN']}
+          detail={['Between your accounts, not counted', 'Matched by IBAN']}
         >
           Own transfer
         </Choice>
