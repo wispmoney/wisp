@@ -15,9 +15,11 @@ import {
   animationsSettled,
   atDoubleText,
   atLargeText,
+  atUsualText,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
+  outOfReach,
   outside,
   smallTargets,
 } from '../../utils/layout';
@@ -148,3 +150,87 @@ for (const {width, hasTouch} of [
         });
       });
   });
+
+for (const [name, at] of [
+  ['the usual text', atUsualText],
+  ['150% text', atLargeText],
+] as const)
+  test(`in a window 300px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await openWorstDays(page, bankData, 1280, 'light');
+    const {rows} = transactionList(page);
+    await expect(rows).toHaveCount(ROWS);
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
+    await page.setViewportSize({width: 1280, height: 300});
+    await at(page, async () => {
+      await bulk.category.click();
+      await animationsSettled(bulk.sheet);
+      const near = await boxOf(bulk.sheet);
+      await bulk.option(HOUSING).click();
+      await expect(bulk.similar).toBeVisible();
+      await animationsSettled(bulk.sheet);
+      const review = await boxOf(bulk.sheet);
+      expect(review.y + review.height).toBeCloseTo(near.y + near.height, 0);
+      const whole = await bulk.sheet
+        .locator('[data-whole]')
+        .evaluate((content) => [content.clientHeight, content.scrollHeight]);
+      expect(whole[1]).toBeGreaterThan(whole[0]);
+      const controls = bulk.sheet.locator('button:enabled, [role="switch"]');
+      expect(await outOfReach(controls)).toEqual([]);
+    });
+  });
+
+test('on a tablet, Category opened above the bar stands on the touch keyboard while it covers the bar, with the field and the first match in view, and returns to the bar after it', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await openWorstDays(page, bankData, 1180, 'light');
+  await page.setViewportSize({width: 1180, height: 760});
+  const bulk = bulkEditing(page);
+  await bulk.start.click();
+  await rowParts(transactionList(page).rows.first()).open.click();
+  await bulk.category.click();
+  await animationsSettled(bulk.sheet);
+  const bottomOf = async () => {
+    const {y, height} = await boxOf(bulk.sheet);
+    return Math.round(y + height);
+  };
+  const atBar = await bottomOf();
+  const field = bulk.sheet.getByRole('combobox');
+  await field.click();
+  const see = (offsetTop: number, height: number) =>
+    page.evaluate(
+      (view) => {
+        for (const [name, value] of Object.entries(view))
+          Object.defineProperty(VisualViewport.prototype, name, {
+            configurable: true,
+            get: () => value,
+          });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      },
+      {offsetTop, height},
+    );
+  await field.pressSequentially('Hous');
+  const match = bulk.option(HOUSING);
+  for (const top of [0, 130]) {
+    await see(top, 345);
+    await expect.poll(bottomOf, `with the view at ${top}`).toBe(top + 345 - 14);
+    for (const part of [field, match]) {
+      const {y, height} = await boxOf(part);
+      expect(y).toBeGreaterThanOrEqual(top);
+      expect(y + height).toBeLessThanOrEqual(top + 345);
+    }
+    expect(await outOfReach(match)).toEqual([]);
+    await field.focus();
+  }
+  await see(0, 760);
+  await expect.poll(bottomOf).toBe(atBar);
+  await match.click();
+  await expect(bulk.save).toBeVisible();
+});

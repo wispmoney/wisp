@@ -84,7 +84,7 @@ export function SearchList(props: SearchListProps) {
         value={item}
         render={<button type='button' />}
         nativeButton
-        className={cn(CHOICE, 'scroll-mt-search-room')}
+        className={cn(CHOICE, 'scroll-mt-search-room whole:scroll-mt-0')}
       >
         <ChoiceLabel mark={item.mark} checked={checked}>
           {item.label}
