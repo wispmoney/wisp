@@ -5,6 +5,7 @@ import {extendTailwindMerge} from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
+      radius: ['check'],
       spacing: [
         'mark',
         'identity-mark',
@@ -23,6 +24,7 @@ const twMerge = extendTailwindMerge({
         'touch',
         'property-room',
         'button-room',
+        'code-gap',
         'ring-room',
         'ring-gap',
       ],
@@ -47,6 +49,8 @@ const twMerge = extendTailwindMerge({
           'notice',
           'field',
           'field-label',
+          'code',
+          'backup-code',
           'segment',
           'nav',
           'avatar',

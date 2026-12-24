@@ -98,15 +98,21 @@ export async function bandAcross(bar: Locator, past = 12) {
   return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
 }
 
+/** WebKit: scrolls to what took focus in the next frame. */
 export const outOfReach = (controls: Locator) =>
-  controls.evaluateAll((all) =>
-    all.flatMap((control) => {
+  controls.evaluateAll(async (all) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const missed: (string | null)[] = [];
+    for (const control of all) {
       (control as HTMLElement).focus();
+      await frame();
+      await frame();
       const {x, y, width, height} = control.getBoundingClientRect();
       const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-      return hit && control.contains(hit) ? [] : [control.ariaLabel ?? control.textContent];
-    }),
-  );
+      if (!hit || !control.contains(hit)) missed.push(control.ariaLabel ?? control.textContent);
+    }
+    return missed;
+  });
 
 /** WebKit: rejects `finished` when an animation is cancelled. Base UI: marks an entry that has not started yet. */
 export async function animationsSettled(scope: Locator) {
@@ -627,4 +633,27 @@ export async function expectOwnFonts(scope: Locator) {
       .map((element) => `${element.tagName} ${element.textContent?.trim().slice(0, 40)}`),
   );
   expect(borrowed, 'text in a font its part does not set').toEqual([]);
+}
+
+export async function expectPressableAcross44px(scope: Locator) {
+  const missed = await scope.locator('button, input, a').evaluateAll((controls) =>
+    controls.flatMap((control) => {
+      const box = control.getBoundingClientRect();
+      const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
+      if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
+      const footer = control.closest('[data-layer]')?.querySelector('footer');
+      const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
+      if (isCut && !footer!.contains(control)) return [];
+      const edges = [
+        [middle.x - 21, middle.y],
+        [middle.x + 21, middle.y],
+        [middle.x, middle.y - 21],
+        [middle.x, middle.y + 21],
+      ];
+      return edges.some(([x, y]) => !control.contains(document.elementFromPoint(x, y)))
+        ? [control.getAttribute('aria-label') ?? control.textContent?.trim()]
+        : [];
+    }),
+  );
+  expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }

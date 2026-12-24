@@ -1,14 +1,27 @@
-import {Field} from '@base-ui/react/field';
-import {Search} from 'lucide-react';
+import {Check, Copy, Eye, EyeOff, Search, X} from 'lucide-react';
 import {
   type ComponentProps,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
   cloneElement,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
 } from 'react';
+import {flushSync} from 'react-dom';
 
+import {useCopy} from '@/hooks/use-copy';
 import {cn} from '@/utils/cn';
+import {authenticatorCode, backupCode} from '@/utils/login-code';
+
+import {Button} from './button';
+import {type FailureInPlace, GivesWay} from './gives-way';
+import {IconButton} from './icon-button';
+import {Tooltip} from './tooltip';
+import {WidestLabel} from './widest-label';
 
 export const FIELD_LOOK =
   'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
@@ -27,35 +40,325 @@ const focusInput = (event: MouseEvent<HTMLElement>) => {
 
 type InputProps = Omit<ComponentProps<'input'>, 'className' | 'size'>;
 
-type TextFieldProps = InputProps & {
+export type FieldWords = {
   label: string;
+  labelAction?: ReactNode;
   hint?: ReactNode;
-  error?: ReactNode;
+  failure?: FailureInPlace;
 };
 
-export function TextField({label, hint, error, ...props}: TextFieldProps) {
+type FieldFrameProps = FieldWords & {
+  name: (label: ReactNode) => ReactNode;
+  lineId: string;
+  after?: ReactNode;
+  children: ReactNode;
+};
+
+export function FieldFrame({
+  label,
+  labelAction,
+  hint,
+  failure,
+  name,
+  lineId,
+  after,
+  children,
+}: FieldFrameProps) {
+  const failed = failure?.text !== undefined;
+  const hasLine = hint !== undefined || (failure && labelAction !== undefined);
+  const shownLabel =
+    failure && !hasLine ? (
+      <GivesWay failure={failure} id={lineId} className='items-end'>
+        {name(label)}
+      </GivesWay>
+    ) : (
+      name(label)
+    );
   return (
-    <Field.Root invalid={!!error} className='flex flex-col gap-1.5 font-text'>
-      <Field.Label className='text-field-label text-ink-quiet'>{label}</Field.Label>
-      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
-        <Field.Control className={FIELD_INPUT} {...props} />
-      </span>
-      {hint && !error && (
-        <Field.Description className='text-detail text-ink-quiet'>{hint}</Field.Description>
-      )}
-      <div role='status' className='empty:absolute'>
-        {error && (
-          <Field.Error match className='text-detail text-negative'>
-            {error}
-          </Field.Error>
+    <div className='flex flex-col font-text'>
+      <div
+        className={cn(
+          'flex text-field-label text-ink-quiet',
+          labelAction &&
+            'flex-wrap items-end gap-x-3 *:last:ml-auto *:last:min-h-link *:last:shrink-0 *:last:items-end *:last:pb-1.5 wide:pointer-coarse:pb-1.25',
         )}
+      >
+        <span className='min-w-0 pb-1.5 not-last:max-w-full only:flex-1'>{shownLabel}</span>
+        {labelAction}
       </div>
-    </Field.Root>
+      {children}
+      {hasLine && (
+        <span className='pt-1.5 text-detail text-ink-quiet'>
+          {failure ? (
+            <GivesWay failure={failure} id={failed ? lineId : undefined}>
+              <span id={failed ? undefined : lineId} aria-hidden={failed || undefined}>
+                {hint}
+              </span>
+            </GivesWay>
+          ) : (
+            <span id={lineId}>{hint}</span>
+          )}
+        </span>
+      )}
+      {after}
+    </div>
   );
 }
 
+type FieldInput = InputProps & {
+  busy?: boolean;
+  refused?: boolean;
+};
+
+function useRefusedInput(
+  ref: InputProps['ref'],
+  {refused = false, busy = false}: Pick<FieldInput, 'refused' | 'busy'>,
+) {
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => input.current!, []);
+  useEffect(() => {
+    if (!refused || busy) return;
+    input.current!.focus();
+    input.current!.select();
+  }, [refused, busy]);
+  return input;
+}
+
+type InputFieldProps = FieldInput &
+  FieldWords & {
+    look?: string;
+    end?: ReactNode;
+    endId?: string;
+    after?: ReactNode;
+  };
+
+function InputField({
+  label,
+  labelAction,
+  hint,
+  failure,
+  busy = false,
+  refused,
+  look,
+  end,
+  endId,
+  after,
+  id: givenId,
+  ref,
+  readOnly,
+  ...props
+}: InputFieldProps) {
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  const lineId = `${ownId}-line`;
+  const labelId = `${ownId}-label`;
+  const input = useRefusedInput(ref, {refused, busy});
+  const failed = failure?.text !== undefined;
+  return (
+    <FieldFrame
+      {...{label, labelAction, hint, failure, lineId, after}}
+      name={(text) => (
+        <label id={labelId} htmlFor={id} className='block'>
+          {text}
+        </label>
+      )}
+    >
+      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
+        <input
+          id={id}
+          ref={input}
+          readOnly={busy || readOnly}
+          aria-invalid={failed || undefined}
+          aria-labelledby={endId && `${labelId} ${endId}`}
+          aria-describedby={failed || hint !== undefined ? lineId : undefined}
+          className={cn(FIELD_INPUT, look)}
+          {...props}
+        />
+        {end}
+      </span>
+    </FieldFrame>
+  );
+}
+
+type TextFieldProps = FieldInput & FieldWords;
+
+export const TextField = (props: TextFieldProps) => <InputField {...props} />;
+
+const LAST_FOUR_DIGIT_DAY = '9999-12-31';
+
 export function DateField(props: Omit<TextFieldProps, 'type'>) {
-  return <TextField type='date' {...props} />;
+  return <TextField type='date' max={LAST_FOUR_DIGIT_DAY} {...props} />;
+}
+
+type PasswordFieldProps = Omit<
+  TextFieldProps,
+  'type' | 'autoComplete' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck'
+> & {autoComplete: 'current-password' | 'new-password'};
+
+export function PasswordField({busy = false, disabled, ...props}: PasswordFieldProps) {
+  const [visible, setVisible] = useState(false);
+  const action = visible ? 'Hide password' : 'Show password';
+  return (
+    <InputField
+      type={visible ? 'text' : 'password'}
+      autoCapitalize='none'
+      autoCorrect='off'
+      spellCheck={false}
+      busy={busy}
+      disabled={disabled}
+      end={
+        <span className='-mr-2 flex shrink-0'>
+          <Tooltip label={action}>
+            <IconButton
+              variant='field'
+              label={action}
+              icon={visible ? <EyeOff /> : <Eye />}
+              disabled={disabled}
+              aria-disabled={busy || undefined}
+              onClick={() => !busy && setVisible(!visible)}
+            />
+          </Tooltip>
+        </span>
+      }
+      {...props}
+    />
+  );
+}
+
+type CodeFieldProps = Omit<TextFieldProps, 'type' | 'value' | 'onChange'> & {
+  value: string;
+  onValueChange: (value: string) => void;
+  offersBackupCode?: boolean;
+};
+
+export function CodeField({
+  label,
+  value,
+  onValueChange,
+  offersBackupCode = false,
+  busy = false,
+  disabled,
+  ref,
+  ...props
+}: CodeFieldProps) {
+  const [backup, setBackup] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => input.current!, []);
+  const switchKind = () => {
+    if (busy) return;
+    flushSync(() => {
+      onValueChange('');
+      setBackup(!backup);
+    });
+    input.current!.focus();
+  };
+  const accept = backup ? backupCode : authenticatorCode;
+  return (
+    <InputField
+      ref={input}
+      type='text'
+      label={backup ? 'Backup code' : label}
+      look={cn('text-center', backup ? 'text-backup-code' : 'pl-code-gap text-code tabular-nums')}
+      inputMode={backup ? 'text' : 'numeric'}
+      autoComplete={backup ? 'off' : 'one-time-code'}
+      autoCapitalize='none'
+      autoCorrect='off'
+      spellCheck={false}
+      placeholder={backup ? 'xxxxx-xxxxx' : '000000'}
+      value={value}
+      onChange={(event) => onValueChange(accept(event.target.value))}
+      busy={busy}
+      disabled={disabled}
+      after={
+        offersBackupCode && (
+          <span className='flex wide:pointer-coarse:pt-1.25'>
+            <Button
+              variant='text'
+              disabled={disabled}
+              aria-disabled={busy || undefined}
+              onClick={switchKind}
+            >
+              {backup ? 'Use your authenticator app' : 'Use a backup code'}
+            </Button>
+          </span>
+        )
+      }
+      {...props}
+    />
+  );
+}
+
+const COPY_REFUSED = "Couldn't copy. Select it and copy it by hand.";
+
+type CopyFieldProps = Pick<FieldWords, 'label' | 'hint'> & {value: string; copyLabel?: string};
+
+export function CopyField(props: CopyFieldProps) {
+  const {copy, copied, failed} = useCopy(props.value);
+  return <CopyFieldLook {...props} copied={copied} refused={failed} onCopy={() => void copy()} />;
+}
+
+type CopyFieldLookProps = CopyFieldProps & {copied: boolean; refused: boolean; onCopy: () => void};
+
+export function CopyFieldLook({
+  value,
+  copyLabel = 'Copy',
+  copied,
+  refused,
+  onCopy,
+  ...words
+}: CopyFieldLookProps) {
+  return (
+    <>
+      <InputField
+        readOnly
+        value={value}
+        spellCheck={false}
+        autoComplete='off'
+        look='font-mono text-ellipsis'
+        onFocus={(event) => event.currentTarget.select()}
+        failure={{text: refused ? COPY_REFUSED : undefined, room: [COPY_REFUSED]}}
+        end={
+          <span className='-mr-1.5 flex shrink-0'>
+            <Button variant='text' bleeds='start' onClick={onCopy}>
+              <WidestLabel
+                labels={[copyLabel, 'Copied']}
+                icon={copied ? <Check /> : <Copy />}
+                className='justify-items-end'
+              >
+                {copied ? 'Copied' : copyLabel}
+              </WidestLabel>
+            </Button>
+          </span>
+        }
+        {...words}
+      />
+      <span role='status' className='sr-only font-text'>
+        {copied && 'Copied'}
+      </span>
+    </>
+  );
+}
+
+type AmountFieldProps = Omit<TextFieldProps, 'type' | 'inputMode'> & {currency: string};
+
+export function AmountField({currency, ...props}: AmountFieldProps) {
+  const currencyId = useId();
+  return (
+    <InputField
+      type='text'
+      inputMode='decimal'
+      autoComplete='off'
+      placeholder='0.00'
+      look='tabular-nums'
+      endId={currencyId}
+      end={
+        <span id={currencyId} className='pointer-events-none shrink-0 text-detail'>
+          {currency}
+        </span>
+      }
+      {...props}
+    />
+  );
 }
 
 export function RowField(props: InputProps) {
@@ -76,9 +379,10 @@ export function RowField(props: InputProps) {
 type SearchFieldProps = InputProps & {
   label: string;
   input?: ReactElement<ComponentProps<'input'>>;
+  onClear?: () => void;
 };
 
-export function SearchField({label, input = <input />, ...props}: SearchFieldProps) {
+export function SearchField({label, input = <input />, onClear, ...props}: SearchFieldProps) {
   return (
     <label data-field className={FIELD_BOX}>
       <Search aria-hidden />
@@ -86,9 +390,14 @@ export function SearchField({label, input = <input />, ...props}: SearchFieldPro
         type: 'search',
         'aria-label': label,
         placeholder: label,
-        className: FIELD_INPUT,
+        className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
         ...props,
       })}
+      {onClear && (
+        <span className='-mr-2 flex shrink-0'>
+          <IconButton variant='field' label='Clear search' icon={<X />} onClick={onClear} />
+        </span>
+      )}
     </label>
   );
 }

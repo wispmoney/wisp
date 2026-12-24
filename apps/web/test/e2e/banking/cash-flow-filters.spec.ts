@@ -552,7 +552,7 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
   await expect(filters.show).toBeDisabled();
   await atMost.fill('3');
   await expect(atMost).toHaveAccessibleDescription('The lowest amount is above the highest.');
-  await expect(panel.getByRole('status').filter({hasText: /./})).toHaveText(
+  await expect(panel.getByRole('alert').filter({hasText: /./})).toHaveText(
     'The lowest amount is above the highest.',
   );
   await expect(filters.show).toBeDisabled();

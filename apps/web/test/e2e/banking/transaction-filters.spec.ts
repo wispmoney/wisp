@@ -24,6 +24,8 @@ import {
   atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
+  isInScroller,
+  layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
@@ -325,7 +327,7 @@ test.describe('the date range filter', () => {
     await expect(filterChip(page, '10 Mar 2025 – 31 Dec 2025')).toBeVisible();
   });
 
-  test('a first date after the last says so and holds Show until the range is whole again', async ({
+  test('a range that cannot be searched says why and holds Show until it is whole again', async ({
     page,
   }) => {
     await page.goto(`/transactions?date=${dateParam('2025-01-01', '2025-12-31')}`);
@@ -333,9 +335,19 @@ test.describe('the date range filter', () => {
     const error = 'The start date is after the end date.';
     await dates.from.fill('2026-08-20');
     await expect(dates.to).toHaveAccessibleDescription(error);
-    await expect(dates.root.getByRole('status').filter({hasText: error})).toHaveCount(1);
+    await expect(dates.root.getByRole('alert').filter({hasText: error})).toHaveCount(1);
+    await expect(dates.show).toBeDisabled();
+    await dates.to.fill('12026-08-24');
+    const wrongYear = 'Enter a year with 4 digits.';
+    await expect(dates.to).toHaveAccessibleDescription(wrongYear);
     await expect(dates.show).toBeDisabled();
     await dates.to.fill('2026-08-24');
+    await dates.from.fill('12026-08-20');
+    await expect(dates.from).toHaveAccessibleDescription(wrongYear);
+    await expect(dates.from).toHaveAttribute('aria-invalid', 'true');
+    await expect(dates.to).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(dates.show).toBeDisabled();
+    await dates.from.fill('2026-08-20');
     await expect(dates.root.getByText(error)).toHaveCount(0);
     await dates.close();
     await expect(filterChip(page, '20 Aug 2026 – 24 Aug 2026')).toBeVisible();
@@ -731,6 +743,23 @@ test('at 320px, a booking date range typed in Dates stays within the screen', as
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
+  const places = () =>
+    Promise.all([root, root.getByLabel('From'), root.getByLabel('To')].map((part) => boxOf(part)));
+  const before = await places();
+  const to = root.getByLabel('To');
+  await to.fill('2026-07-01');
+  await expect(to).toHaveAttribute('aria-invalid', 'true');
+  await expect(to).toHaveAccessibleDescription('The start date is after the end date.');
+  expect(layoutShifts(before, await places())).toEqual([]);
+  await to.fill('2026-08-31');
+  await expect(to).not.toHaveAttribute('aria-invalid');
+  await page.setViewportSize({width: 320, height: 568});
+  await atLargeText(page, async () => {
+    await root.getByLabel('From').fill('2026-09-01');
+    const error = root.getByText('The start date is after the end date.');
+    await expect.poll(() => isInScroller(error)).toBe(true);
+    await root.getByLabel('From').fill('2026-08-01');
+  });
   await back.click();
   await expect(facet('Dates')).toHaveText('Dates1 Aug 2026 – 31 Aug 2026');
 });

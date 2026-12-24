@@ -11,6 +11,7 @@ import {Choice} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
+import {FieldPair} from '@/components/core/field-pair';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
@@ -38,7 +39,14 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
-import {type AmountText, type Filters, type Sort, datesError} from '../utils/drafts';
+import {
+  AMOUNT_ERRORS,
+  type AmountText,
+  DATES_ERRORS,
+  type Filters,
+  type Sort,
+  datesError,
+} from '../utils/drafts';
 import {CategoryChoiceMark} from './details/category-step';
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
@@ -59,6 +67,7 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
     })),
   ];
   const range = filters.date;
+  const error = datesError(filters);
   const [value, setValue] = useState<DateRangeValue>(() => ({
     preset:
       range?.from || range?.to ? (findDateFilterPreset(range, today)?.label ?? null) : ALL_TIME,
@@ -76,7 +85,8 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
       presets={presets}
       value={value}
       onChange={change}
-      error={datesError(filters) ?? undefined}
+      failure={{text: error?.text, room: DATES_ERRORS}}
+      wrong={error?.field}
     />
   );
 }
@@ -150,6 +160,7 @@ export function AmountPane({
   error?: string;
 }) {
   const currency = useReportingCurrency().data?.currency ?? 'your main currency';
+  const minIsWrong = text.exact || toAmountBound(text.min) === null;
   const mode = text.exact ? 'exact' : 'range';
   return (
     <Tabs
@@ -168,29 +179,36 @@ export function AmountPane({
       ]}
     >
       <TabPanel value={mode} tabIndex={-1}>
-        <div className='grid grid-cols-2 gap-2.25 pt-3'>
-          <TextField
-            label={text.exact ? 'Amount' : 'At least'}
-            inputMode='decimal'
-            placeholder='Any'
-            value={text.min}
-            error={text.exact || toAmountBound(text.min) === null ? error : undefined}
-            onChange={(event) => onTextChange({...text, min: event.target.value})}
-          />
-          {!text.exact && (
-            <TextField
-              label='At most'
-              inputMode='decimal'
-              placeholder='Any'
-              value={text.max}
-              error={toAmountBound(text.min) === null ? undefined : error}
-              onChange={(event) => onTextChange({...text, max: event.target.value})}
-            />
-          )}
+        <div className='pt-3'>
+          <FieldPair
+            holds='amounts'
+            hint={`In ${currency}, for money in or out. Both limits are included.`}
+            failure={{text: error, room: AMOUNT_ERRORS}}
+          >
+            {(wrongField) => (
+              <>
+                <TextField
+                  label={text.exact ? 'Amount' : 'At least'}
+                  inputMode='decimal'
+                  placeholder='Any'
+                  value={text.min}
+                  {...(minIsWrong && wrongField)}
+                  onChange={(event) => onTextChange({...text, min: event.target.value})}
+                />
+                {!text.exact && (
+                  <TextField
+                    label='At most'
+                    inputMode='decimal'
+                    placeholder='Any'
+                    value={text.max}
+                    {...(!minIsWrong && wrongField)}
+                    onChange={(event) => onTextChange({...text, max: event.target.value})}
+                  />
+                )}
+              </>
+            )}
+          </FieldPair>
         </div>
-        <p className='pt-3 font-text text-detail text-ink-quiet'>
-          In {currency}, for money in or out. Both limits are included.
-        </p>
       </TabPanel>
     </Tabs>
   );

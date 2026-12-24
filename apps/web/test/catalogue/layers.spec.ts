@@ -9,6 +9,7 @@ import {
   boxOf,
   dragFingerDown,
   expectOwnFonts,
+  expectPressableAcross44px,
   outOfReach,
   swipeDrawerDown,
 } from '../utils/layout';
@@ -26,31 +27,6 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
 const layer = (page: Page) => page.locator('[data-layer]');
 const title = (page: Page) => layer(page).getByRole('heading', {level: 2});
 
-async function expectPressableAcross44px(page: Page) {
-  const missed = await layer(page)
-    .locator('button, input')
-    .evaluateAll((controls) =>
-      controls.flatMap((control) => {
-        const box = control.getBoundingClientRect();
-        const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
-        if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
-        const footer = control.closest('[data-layer]')?.querySelector('footer');
-        const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
-        if (isCut && !footer!.contains(control)) return [];
-        const edges = [
-          [middle.x - 21, middle.y],
-          [middle.x + 21, middle.y],
-          [middle.x, middle.y - 21],
-          [middle.x, middle.y + 21],
-        ];
-        return edges.some(([x, y]) => !control.contains(document.elementFromPoint(x, y)))
-          ? [control.getAttribute('aria-label') ?? control.textContent?.trim()]
-          : [];
-      }),
-    );
-  expect(missed, 'controls that miss a press within 44 px').toEqual([]);
-}
-
 async function pressAndWatch(page: Page, sample: string) {
   const opener = page.locator(`[data-sample="${sample}"]`);
   await expect(layer(page)).toHaveCount(0);
@@ -67,8 +43,13 @@ const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number)
   return opacity < 0.1 ? 'unseen' : 'in place';
 };
 
-const LAYER_OPENERS = ['filters-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'];
-const LAYERS_COME: Record<string, string> = {phone: 'from below', wide: 'unseen'};
+const DIALOG_OPENERS = ['dialog-open', 'confirm-open'];
+const LAYER_OPENERS = [
+  ...['filters-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
+  ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
+];
+const comes = (opener: string, width: string) =>
+  width === 'phone' && !DIALOG_OPENERS.includes(opener) ? 'from below' : 'unseen';
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
@@ -196,21 +177,16 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(layer(page)).toHaveCount(0);
     });
 
-    test('every layer moves in from its first frame, each time it opens, with focus inside', async ({
-      page,
-    }) => {
-      test.slow();
-      await openCatalogue(page);
-      const entries = [
-        ...LAYER_OPENERS.map((opener) => [opener, LAYERS_COME[name]]),
-        ['dialog-open', 'unseen'],
-      ];
-      for (const [opener, entry] of entries)
+    for (const opener of LAYER_OPENERS)
+      test(`the layer of ${opener} moves in from its first frame, each time it opens, with focus inside`, async ({
+        page,
+      }) => {
+        await openCatalogue(page);
         for (const time of ['first', 'second']) {
           const frames = await pressAndWatch(page, opener);
           const last = frames[frames.length - 1];
-          const what = `${opener}, ${time} time`;
-          expect(entryOf(frames[0], viewport.height), what).toBe(entry);
+          const what = `${time} time`;
+          expect(entryOf(frames[0], viewport.height), what).toBe(comes(opener, name));
           expect(last.opacity, what).toBe(1);
           expect(last.top, what).toBeLessThan(viewport.height);
           expect(
@@ -219,7 +195,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
           ).toBe(true);
           await page.keyboard.press('Escape');
         }
-    });
+      });
 
     test('a layer that the page opens with is in place from its first frame, with focus inside', async ({
       page,
@@ -636,7 +612,7 @@ test.describe('on a touch phone', () => {
 
     await layer(page).locator('[data-sample="filters-category"]').tap();
     await expect(title(page)).toHaveText('Category');
-    await expectPressableAcross44px(page);
+    await expectPressableAcross44px(layer(page));
 
     const pageScroll = await page.evaluate(() => scrollY);
     const list = layer(page).getByRole('listbox', {name: 'Find category'});
@@ -645,7 +621,7 @@ test.describe('on a touch phone', () => {
     await swipeUntilNearTop(page, last, {x: listBox.x + listBox.width / 2, y: 650});
     await expect(last).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => scrollY), 'the page behind stays put').toBe(pageScroll);
-    await expectPressableAcross44px(page);
+    await expectPressableAcross44px(layer(page));
 
     await animationsSettled(layer(page));
     const top = await boxOf(layer(page));
@@ -736,21 +712,20 @@ test.describe('with reduced motion', () => {
   test.use({viewport: PHONE, reducedMotion: 'reduce'});
 
   for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE}))
-    test(`at ${name} width every layer is there at once and leaves without moving`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(viewport);
-      await openCatalogue(page);
-      for (const opener of ['filters-open', 'panel-row-shop', 'menu-open', 'dialog-open']) {
+    for (const opener of LAYER_OPENERS)
+      test(`at ${name} width the layer of ${opener} is there at once and leaves without moving`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await openCatalogue(page);
         const frames = await pressAndWatch(page, opener);
         const inWindow = frames.filter(({top}) => top >= 0);
-        expect(new Set(inWindow.map(({top}) => top)).size, `${opener} stays in place`).toBe(1);
-        expect(new Set(inWindow.map(({opacity}) => opacity)), opener).toEqual(new Set([1]));
+        expect(new Set(inWindow.map(({top}) => top)).size, 'places').toBe(1);
+        expect(new Set(inWindow.map(({opacity}) => opacity))).toEqual(new Set([1]));
         expect(
           await layer(page).evaluate((element) => getComputedStyle(element).transitionDuration),
         ).toMatch(/^0s(, 0s)*$/);
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);
-      }
-    });
+      });
 });

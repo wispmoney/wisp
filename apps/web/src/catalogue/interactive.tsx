@@ -399,7 +399,10 @@ function DialogDemo() {
         title='Delete this account?'
         detail='Its 240 transactions are deleted too.'
         confirm='Delete account'
-        onConfirm={() => notice('Account deleted')}
+        onConfirm={() => {
+          pop();
+          notice('Account deleted');
+        }}
       />
     </>
   );
@@ -436,6 +439,22 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='In groups, with a button that clears the search'>
+        <div data-sample='search-groups'>
+          <SearchList
+            clearable
+            label='Find category'
+            empty={NO_MATCHES}
+            defaultQuery='e'
+            items={FEW_CATEGORIES.map((item, index) => ({
+              ...item,
+              group: index < 2 ? 'Often used' : 'Others',
+            }))}
+            value={one}
+            onValueChange={setOne}
+          />
+        </div>
+      </Specimen>
       <Specimen state='No matches'>
         <div data-sample='search-none'>
           <SearchList
@@ -458,6 +477,11 @@ function ListDemos() {
             value={null}
             onValueChange={() => undefined}
           />
+        </div>
+      </Specimen>
+      <Specimen state='Loading lines with a mark, a detail and a tick'>
+        <div data-sample='choice-bones'>
+          <ChoiceBones detailed label='Loading accounts…' count={2} />
         </div>
       </Specimen>
       <Specimen state='Failed to load'>
@@ -632,6 +656,7 @@ function ChoiceStates() {
 function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
+  const [span, setSpan] = useState('month');
   return (
     <Specimens>
       <Specimen state='Two, with panels'>
@@ -680,6 +705,23 @@ function TabsDemo() {
             {value: 'custom', label: 'Custom dates'},
           ]}
         />
+      </Specimen>
+      <Specimen state='Five that wrap where they do not fit'>
+        <div data-sample='tabs-wrap' className='max-w-60'>
+          <Tabs
+            wraps
+            label='Length'
+            value={span}
+            onValueChange={setSpan}
+            items={[
+              {value: 'week', label: 'Week'},
+              {value: 'month', label: 'Month'},
+              {value: 'quarter', label: 'Quarter'},
+              {value: 'year', label: 'Year'},
+              {value: 'custom', label: 'Custom'},
+            ]}
+          />
+        </div>
       </Specimen>
       <Specimen state='Hover, focus and pressed'>
         <Tabs
@@ -830,6 +872,8 @@ function CheckboxStates() {
   );
 }
 
+const NOTE_FAILED = "Couldn't save the note. Try again.";
+
 function FieldStates() {
   return (
     <Specimens>
@@ -851,7 +895,7 @@ function FieldStates() {
           <TextField
             label='Note'
             defaultValue='Birthday present'
-            error="Couldn't save the note. Try again."
+            failure={{text: NOTE_FAILED, room: [NOTE_FAILED]}}
           />
         </div>
       </Specimen>
@@ -895,6 +939,8 @@ function FieldStates() {
   );
 }
 
+const WRONG_DATES = 'The start date is after the end date.';
+
 function DateRangeStates() {
   const [chosen, setChosen] = useState<DateRangeValue>({
     preset: 'june',
@@ -904,6 +950,11 @@ function DateRangeStates() {
   const [custom, setCustom] = useState<DateRangeValue>({
     preset: null,
     from: '2026-06-03',
+    to: '2026-06-12',
+  });
+  const [wrong, setWrong] = useState<DateRangeValue>({
+    preset: null,
+    from: '2026-06-28',
     to: '2026-06-12',
   });
   return (
@@ -916,6 +967,19 @@ function DateRangeStates() {
       <Specimen state='Own dates'>
         <div data-sample='date-range-custom'>
           <DateRange presets={PERIODS} value={custom} onChange={setCustom} />
+        </div>
+      </Specimen>
+      <Specimen state='The first date after the last'>
+        <div data-sample='date-range-wrong'>
+          <DateRange
+            presets={PERIODS}
+            value={wrong}
+            onChange={setWrong}
+            failure={{
+              text: wrong.from && wrong.to && wrong.from > wrong.to ? WRONG_DATES : undefined,
+              room: [WRONG_DATES],
+            }}
+          />
         </div>
       </Specimen>
     </Specimens>
@@ -954,7 +1018,7 @@ const NOTICES = [
     state: 'Failure, longest text',
     raise: () =>
       notice.failure(
-        "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
         {
           id: 'catalogue-long',
           description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',

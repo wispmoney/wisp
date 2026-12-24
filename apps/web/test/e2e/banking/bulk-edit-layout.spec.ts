@@ -15,9 +15,11 @@ import {
   animationsSettled,
   atDoubleText,
   atLargeText,
+  atUsualText,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
+  outOfReach,
   outside,
   smallTargets,
 } from '../../utils/layout';
@@ -147,4 +149,38 @@ for (const {width, hasTouch} of [
           expect(await cutTitle(), 'the whole title shows at 200% text').toBeLessThanOrEqual(0);
         });
       });
+  });
+
+for (const [name, at] of [
+  ['the usual text', atUsualText],
+  ['150% text', atLargeText],
+] as const)
+  test(`in a window 300px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await openWorstDays(page, bankData, 1280, 'light');
+    const {rows} = transactionList(page);
+    await expect(rows).toHaveCount(ROWS);
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
+    await page.setViewportSize({width: 1280, height: 300});
+    await at(page, async () => {
+      await bulk.category.click();
+      await animationsSettled(bulk.sheet);
+      const near = await boxOf(bulk.sheet);
+      await bulk.option(HOUSING).click();
+      await expect(bulk.similar).toBeVisible();
+      await animationsSettled(bulk.sheet);
+      const review = await boxOf(bulk.sheet);
+      expect(review.y + review.height).toBeCloseTo(near.y + near.height, 0);
+      const whole = await bulk.sheet
+        .locator('[data-whole]')
+        .evaluate((content) => [content.clientHeight, content.scrollHeight]);
+      expect(whole[1]).toBeGreaterThan(whole[0]);
+      const controls = bulk.sheet.locator('button:enabled, [role="switch"]');
+      expect(await outOfReach(controls)).toEqual([]);
+    });
   });

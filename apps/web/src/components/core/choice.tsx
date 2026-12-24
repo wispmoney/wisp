@@ -25,13 +25,42 @@ export function Tick({checked}: {checked: boolean}) {
   );
 }
 
-export function ChoiceBones({label, count}: {label: string; count: number}) {
+export const ChosenCheck = ({shown = true}: {shown?: boolean}) => (
+  <Check
+    aria-hidden
+    className={cn('ml-auto size-check shrink-0 icon-stroke text-action', !shown && 'invisible')}
+  />
+);
+
+export function ChoiceBones({
+  label,
+  count,
+  detailed = false,
+}: {
+  label: string;
+  count: number;
+  detailed?: boolean;
+}) {
   return (
     <div role='status'>
       <span className='sr-only font-text'>{label}</span>
       {Array.from({length: count}, (_, index) => (
-        <span key={index} className='flex min-h-choice items-center'>
-          <LineBone className='h-3 w-28' />
+        <span
+          key={index}
+          className={cn('flex min-h-choice items-center gap-3', detailed && 'min-h-choice-lines')}
+        >
+          {detailed ? (
+            <>
+              <LineBone className='size-bank-mark' />
+              <span className='grid min-w-0 flex-1 grid-cols-1 gap-2'>
+                <LineBone className='h-3 w-28' />
+                <LineBone className='h-2.5 w-40' />
+              </span>
+              <LineBone className='size-check rounded-check' />
+            </>
+          ) : (
+            <LineBone className='h-3 w-28' />
+          )}
         </span>
       ))}
     </div>
@@ -141,13 +170,7 @@ export function Choice({
           children
         )}
       </ChoiceLabel>
-      {many ? (
-        <Tick checked={checked} />
-      ) : (
-        checked && (
-          <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
-        )
-      )}
+      {many ? <Tick checked={checked} /> : checked && <ChosenCheck />}
     </button>
   );
 }

@@ -8,7 +8,6 @@ const follows = (from: Element, element: Element) =>
   Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 function placeOf(shown: HTMLElement) {
-  const section = shown.closest('section');
   const around = shown.closest('[data-layer]') ?? document;
   const focusable = () =>
     [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) =>
@@ -18,10 +17,6 @@ function placeOf(shown: HTMLElement) {
   const next = all.find((element) => follows(shown, element));
   const before = all.filter((element) => follows(element, shown)).pop();
   return () => {
-    if (section?.isConnected) {
-      const inSection = section.querySelector<HTMLElement>(FOCUSABLE);
-      if (inSection) return inSection;
-    }
     if (!before?.isConnected) return next;
     return focusable().find((element) => follows(before, element)) ?? before;
   };

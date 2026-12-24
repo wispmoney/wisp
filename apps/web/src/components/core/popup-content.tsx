@@ -1,4 +1,4 @@
-import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -34,7 +34,18 @@ export function PopupContent({room, className, children}: PopupContentProps) {
   const [whole, setWhole] = useState(false);
   useLayoutEffect(() => {
     setWhole(room !== undefined && room < neededBy(content.current!));
-  }, [room]);
+  }, [room, children]);
+  useEffect(() => {
+    const scroller = content.current!;
+    if (!whole) return;
+    const keepTypingInView = new ResizeObserver(() => {
+      const field = scroller.querySelector('input:focus');
+      const top = scroller.getBoundingClientRect().top;
+      if (field && field.getBoundingClientRect().top > top) field.scrollIntoView({block: 'start'});
+    });
+    for (const sized of [scroller, ...scroller.children]) keepTypingInView.observe(sized);
+    return () => keepTypingInView.disconnect();
+  }, [whole]);
   return (
     <div
       ref={content}
