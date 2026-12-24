@@ -517,6 +517,7 @@ const pendingMarks = (of: Locator) =>
       return {
         besideTheName: word.left >= name.right && word.top < name.bottom - 4,
         clearOfTheName: word.left >= name.right || word.top >= name.bottom - 1,
+        nameIsReadable: name.width >= 50,
         whole: word.right <= line.right + 0.5 && word.left >= line.left,
         clearOfTheAmount: !covers,
       };
@@ -547,7 +548,7 @@ test('a pending payment says so once, beside a name that is cut before the word,
         : [pending('-1234567', 'HUF'), pending('-12345.90', 'GBP')],
     })),
   });
-  const whole = {clearOfTheName: true, whole: true, clearOfTheAmount: true};
+  const whole = {clearOfTheName: true, nameIsReadable: true, whole: true, clearOfTheAmount: true};
   for (const width of [1440, 1000, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     for (const {path, everydayAmount} of [

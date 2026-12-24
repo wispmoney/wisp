@@ -166,11 +166,17 @@ test.describe('own transfers', () => {
       body: {statusCode: 500, message: 'Internal server error'},
       times: 1,
     });
+    await page.setViewportSize({width: 320, height: 844});
     await details.inTotals.click();
+    await expect(details.totalsChoices).toHaveCount(3);
+    await animationsSettled(details.root);
+    const place = () => boxOf(details.totalsChoice('Own transfer'));
+    const before = await place();
     await details.totalsChoice('Own transfer').click();
     await expect(details.root.getByRole('alert')).toHaveText(
       "Couldn't save how this transaction counts.",
     );
+    expect(layoutShifts(before, await place())).toEqual([]);
     await expect(details.totalsChoice('Spending')).toHaveAttribute('aria-pressed', 'true');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 

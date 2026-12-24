@@ -19,8 +19,7 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
     <div
       className={cn(
         'mx-auto w-full max-w-page px-edge pt-page-top',
-        phoneRow &&
-          'has-data-framed-title:pt-0 wide:has-data-framed-title:pt-page-top short:has-data-framed-title:pt-3.5',
+        phoneRow && 'has-data-framed-title:pt-0 short:has-data-framed-title:pt-3.5',
         className,
       )}
       {...props}
