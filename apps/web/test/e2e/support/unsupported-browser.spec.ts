@@ -18,6 +18,10 @@ test('a browser below the supported minimum shows which browsers Wisp works in i
       'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
     ),
   ).toBeVisible();
+  const symbol = page.locator('img').filter({visible: true});
+  await expect
+    .poll(() => symbol.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
 });

@@ -27,6 +27,8 @@ import {
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
+const STATE_LINE = 16;
+
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -296,7 +298,7 @@ test.describe('on a touch phone', () => {
     bankData,
   }) => {
     const {scroller, scrollTop} = await phoneTransactions(page, bankData);
-    expect(await phoneFrame(page)).toEqual({top: 0, below: 0});
+    expect(await phoneFrame(page)).toEqual({top: STATE_LINE, below: 0});
     const dock = await dockPlace(page);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
@@ -345,7 +347,7 @@ test.describe('on a touch phone', () => {
   }) => {
     const {scroller, rows} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, below: 0});
+    await expect.poll(() => phoneFrame(page)).toEqual({top: STATE_LINE, below: 0});
     await expect(async () => {
       await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
       await expect(rows.last()).toBeInViewport({ratio: 1, timeout: 500});
@@ -364,7 +366,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await boxOf(pageScroller(page))).y).toBe(0);
+    expect((await boxOf(pageScroller(page))).y).toBe(STATE_LINE);
     await context.setOffline(true);
     await expect(
       page.getByRole('status').filter({hasText: /^Offline/, visible: true}),

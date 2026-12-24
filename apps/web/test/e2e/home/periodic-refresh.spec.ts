@@ -1,9 +1,11 @@
 import type {Page, Request} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
-import {expect, home, test} from '../../fixtures';
+import {API_URL, expect, home, sidebar, test, transactionList} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
+import {boxOf, expectLoaded, visibleText} from '../../utils/layout';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
 
@@ -63,6 +65,50 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await expect.poll(() => reads).toEqual({pace: 2, recurring: 2, review: 2});
   await expect(home(page).balance).toContainText('€24,300.00');
 });
+
+const homeFigure = (page: Page) => home(page).figure;
+const firstRow = (page: Page) => transactionList(page).rows.filter({visible: true}).first();
+
+for (const {width, name, path, figures} of [
+  {width: 390, name: 'Home', path: '/', figures: homeFigure},
+  {width: 1000, name: 'Home', path: '/', figures: homeFigure},
+  {width: 390, name: 'Transactions', path: '/transactions', figures: firstRow},
+  {width: 1000, name: 'Transactions', path: '/transactions', figures: firstRow},
+])
+  test(`at ${width}px, ${name} keeps its figures after a failed refresh and says once from when they are, until the next good one, and no heading moves`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await page.clock.install({time: HOME_NOW});
+    let isFailing = false;
+    await rateLimited(page, `${API_URL}/bank-transactions**`, {when: () => isFailing});
+    await rateLimited(page, `${API_URL}/bank-transactions/**`, {when: () => isFailing});
+    await page.goto(path);
+    await expect(figures(page)).toBeVisible();
+    await expectLoaded(page);
+    const read = await visibleText(figures(page));
+    const headings = page.getByRole('heading').filter({visible: true});
+    const places = async () => Promise.all((await headings.all()).slice(0, 3).map(boxOf));
+    const before = await places();
+    const line = page
+      .getByRole('status')
+      .filter({hasText: /^Couldn't update · from 13:00$/, visible: true});
+
+    isFailing = true;
+    await runClock(page, 65_000);
+    await refocus(page);
+    await expect(line).toHaveCount(1);
+    await expect(line).toBeInViewport({ratio: 1});
+    expect(await places()).toEqual(before);
+    expect(await visibleText(figures(page))).toBe(read);
+
+    isFailing = false;
+    await runClock(page, 65_000);
+    await refocus(page);
+    await expect(line).toHaveCount(0);
+    expect(await places()).toEqual(before);
+    await expect(sidebar(page).navigation).toBeVisible();
+  });
 
 test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
   page,
