@@ -131,15 +131,15 @@ for (const width of [320, 390]) {
   });
 }
 
-for (const {width, left, column} of [
-  {width: 320, left: 16.4, column: 287.2},
-  {width: 390, left: 20, column: 350},
-  {width: 768, left: 70, column: 628},
-  {width: 834, left: 103, column: 628},
-  {width: 999, left: 185.5, column: 628},
-  {width: 1000, left: 27, column: 570},
-  {width: 1440, left: 72, column: 787.7},
-])
+for (const {width, left, column, firstOnHome, sides} of [
+  {width: 320, left: 16.4, column: 287.2, firstOnHome: 'balance', sides: 0},
+  {width: 390, left: 20, column: 350, firstOnHome: 'balance', sides: 0},
+  {width: 768, left: 70, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 834, left: 103, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 999, left: 185.5, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 1000, left: 27, column: 570, firstOnHome: 'spending', sides: 1},
+  {width: 1440, left: 72, column: 787.7, firstOnHome: 'spending', sides: 1},
+] as const)
   test(`at ${width}px, Home and Transactions start at the same height and left edge and share one column`, async ({
     page,
     bankData,
@@ -148,17 +148,21 @@ for (const {width, left, column} of [
     await addHistory(page, bankData);
     await page.goto('/');
     await expect(homeParts(page).figure).toBeVisible();
-    const {spending: section, balance} = homeParts(page);
-    const spending = await boxOf(section);
-    const firstRow = await boxOf(width < 1000 ? balance : section);
-    const side = page.getByRole('complementary');
-    const homeSide = width < 1000 ? null : await boxOf(side);
+    const spending = await boxOf(homeParts(page).spending);
+    const firstRow = await boxOf(homeParts(page)[firstOnHome]);
+    const sideTops = () =>
+      page
+        .getByRole('complementary')
+        .filter({visible: true})
+        .evaluateAll((all) => all.map((side) => side.getBoundingClientRect().y));
+    const homeSides = await sideTops();
+    expect(homeSides).toHaveLength(sides);
     await page.goto('/transactions');
     const heading = page.getByRole('heading', {name: 'Transactions', level: 1});
     await expect(heading).toBeVisible();
     const line = await boxOf(heading.locator('xpath=..'));
     expect(line.y).toBe(firstRow.y);
-    if (homeSide) expect((await boxOf(side)).y).toBe(homeSide.y);
+    expect(await sideTops()).toEqual(homeSides);
     for (const box of [spending, line]) {
       expect(box.x).toBeCloseTo(left, 0);
       expect(Math.abs(box.width - column)).toBeLessThanOrEqual(SCROLLBAR);
