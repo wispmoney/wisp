@@ -1175,6 +1175,7 @@
     position: absolute;
     inset-block: calc(var(--pinned-line, 0px) * -1) 0;
     width: var(--pinned-past, var(--spacing-past-pinned));
+    z-index: -1;
     background-color: inherit;
   }
   &::before {
