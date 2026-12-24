@@ -37,9 +37,6 @@ export class NetworkError extends HttpError {
   }
 }
 
-export const CHANGE_UNCONFIRMED =
-  "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.";
-
 export class SessionExpiredError extends HttpError {}
 
 export class SessionChangedError extends Error {}
@@ -67,6 +64,20 @@ export function reportRateLimit<E extends HttpError>(error: E): E {
   const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
   notice.failure(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
+}
+
+export function reportUnansweredChange(error: unknown) {
+  if (error instanceof NetworkError && error.sent)
+    notice.failure(
+      "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+      {id: 'change-unconfirmed'},
+    );
+  else if (error instanceof NetworkError)
+    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
+  else if (error instanceof HttpError && error.status === 429) reportRateLimit(error);
+  else return false;
+  toasted(error);
+  return true;
 }
 
 function toasted<E extends HttpError>(error: E): E {
@@ -248,9 +259,9 @@ async function request<T = unknown>(
   const epoch = sessionEpoch;
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
-    if (init?.quiet || init?.failsInPlace) throw new NetworkError();
-    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
-    throw toasted(new NetworkError());
+    const unsent = new NetworkError();
+    if (!init?.quiet && !init?.failsInPlace) reportUnansweredChange(unsent);
+    throw unsent;
   }
   const lossesWhenSent = connectionLosses;
   const response = await fetch(url, {
@@ -264,9 +275,9 @@ async function request<T = unknown>(
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers, true);
-    if (!isWrite || init?.quiet || init?.quietIfUnanswered || init?.failsInPlace) throw unanswered;
-    notice.failure(CHANGE_UNCONFIRMED, {id: 'change-unconfirmed'});
-    throw toasted(unanswered);
+    if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
+      reportUnansweredChange(unanswered);
+    throw unanswered;
   });
   init?.signal?.throwIfAborted();
   if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);

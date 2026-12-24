@@ -5,6 +5,8 @@ import {type ReactNode, type Ref, useId} from 'react';
 import {cn} from '@/utils/cn';
 
 import {CHOICE, ChoiceLabel, ChosenCheck} from './choice';
+import {FieldFrame} from './field';
+import type {FailureInPlace} from './gives-way';
 
 export type ChoiceRow<Value extends string> = {
   value: Value;
@@ -21,7 +23,10 @@ type ChoiceRowsProps<Value extends string> = {
   disabled?: boolean;
   ref?: Ref<HTMLElement>;
   'data-sample'?: string;
-} & ({label: string; labelledBy?: undefined} | {labelledBy: string; label?: undefined});
+} & (
+  | {label: string; failure?: FailureInPlace; labelledBy?: undefined}
+  | {labelledBy: string; label?: undefined; failure?: undefined}
+);
 
 export function ChoiceRows<Value extends string>({
   rows,
@@ -31,21 +36,28 @@ export function ChoiceRows<Value extends string>({
   disabled = false,
   label,
   labelledBy,
+  failure,
   ref,
   ...data
 }: ChoiceRowsProps<Value>) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  const lineId = `${id}-line`;
+  const failed = failure?.text !== undefined;
   const start = Math.max(
     0,
     rows.findIndex((row) => row.value === value),
   );
-  return (
+  const group = (
     <RadioGroup
       value={value}
       onValueChange={(next: Value | null) => next !== null && onValueChange(next)}
       readOnly={busy}
       disabled={disabled}
-      aria-label={label}
-      aria-labelledby={labelledBy}
+      aria-label={failure ? undefined : label}
+      aria-labelledby={failure ? labelId : labelledBy}
+      aria-invalid={failed || undefined}
+      aria-describedby={failed ? lineId : undefined}
       className='flex flex-col'
       {...data}
     >
@@ -59,6 +71,17 @@ export function ChoiceRows<Value extends string>({
         />
       ))}
     </RadioGroup>
+  );
+  if (!failure) return group;
+  return (
+    <FieldFrame
+      label={label}
+      failure={failure}
+      lineId={lineId}
+      name={(text) => <span id={labelId}>{text}</span>}
+    >
+      {group}
+    </FieldFrame>
   );
 }
 

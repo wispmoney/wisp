@@ -172,7 +172,7 @@ export function SelectField(props: SelectFieldProps) {
       {look === 'field' ? (
         <FieldFrame {...{label, hint, failure, name, lineId}}>{picker}</FieldFrame>
       ) : (
-        <div className='flex min-h-property items-center justify-between gap-x-3'>
+        <div className='flex min-h-property items-center justify-between gap-x-1.5'>
           <span className='min-w-0 flex-1 text-property text-ink-quiet'>
             {failure ? (
               <GivesWay failure={failure} id={lineId}>
@@ -182,7 +182,7 @@ export function SelectField(props: SelectFieldProps) {
               name(label)
             )}
           </span>
-          <span className='-mr-bleed flex max-w-3/5 min-w-0 shrink-0'>{picker}</span>
+          <span className='-mr-bleed flex max-w-2/3 min-w-0 shrink-0'>{picker}</span>
         </div>
       )}
       <span role='status' className='sr-only'>

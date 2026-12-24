@@ -1,6 +1,7 @@
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {Landmark, PiggyBank, Trash2} from 'lucide-react';
-import {type ReactNode, useEffect, useId, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 
 import {Button} from '@/components/core/button';
 import {type ChoiceRow, ChoiceRows} from '@/components/core/choice-rows';
@@ -108,19 +109,19 @@ function RefusedChoices() {
   const [history, setHistory] = useState<'keep' | 'delete' | null>(null);
   const lifetimeRef = useRef<HTMLButtonElement>(null);
   const historyRef = useRef<HTMLElement>(null);
-  const historyId = useId();
-  useEffect(() => {
-    if (refused === 'lifetime') lifetimeRef.current!.focus();
-    if (refused === 'history') historyRef.current!.focus();
-  }, [refused]);
   return (
     <form
       data-sample='refused-choices'
       className='flex flex-col gap-4'
       onSubmit={(event) => {
         event.preventDefault();
-        if (lifetime === 'never') setRefused('lifetime');
-        else if (history === null) setRefused('history');
+        if (lifetime === 'never') {
+          flushSync(() => setRefused('lifetime'));
+          lifetimeRef.current!.focus();
+        } else if (history === null) {
+          flushSync(() => setRefused('history'));
+          historyRef.current!.focus();
+        }
       }}
     >
       <SelectField
@@ -134,23 +135,17 @@ function RefusedChoices() {
         options={LIFETIMES}
         failure={refusal(WRONG_LIFETIME, refused === 'lifetime')}
       />
-      <div>
-        <p className='font-text text-field-label text-ink-quiet'>
-          <GivesWay failure={refusal(NO_ANSWER, refused === 'history')}>
-            <span id={historyId}>What happens to the history</span>
-          </GivesWay>
-        </p>
-        <ChoiceRows
-          ref={historyRef}
-          labelledBy={historyId}
-          rows={REMOVAL}
-          value={history}
-          onValueChange={(next) => {
-            setHistory(next);
-            setRefused(null);
-          }}
-        />
-      </div>
+      <ChoiceRows
+        ref={historyRef}
+        label='What happens to the history'
+        rows={REMOVAL}
+        value={history}
+        onValueChange={(next) => {
+          setHistory(next);
+          setRefused(null);
+        }}
+        failure={refusal(NO_ANSWER, refused === 'history')}
+      />
       <Button type='submit'>Create token</Button>
     </form>
   );
@@ -562,6 +557,7 @@ function SelectParts() {
       <Specimen state='As text, a value that is not in the list'>
         <SelectField
           look='text'
+          data-sample='select-text-shown'
           label='Reminder'
           shown='Different days'
           value={null}

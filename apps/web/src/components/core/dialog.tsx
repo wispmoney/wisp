@@ -5,7 +5,7 @@ import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
-import {type FailureInPlace, GivesWay} from './gives-way';
+import {FailingLine, type FailureInPlace} from './gives-way';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {ScrollArea} from './scroll-area';
@@ -192,20 +192,5 @@ function Question({
     >
       {children}
     </form>
-  );
-}
-
-function FailingLine({failure, children}: {failure: FailureInPlace; children: ReactNode}) {
-  const line = useRef<HTMLSpanElement>(null);
-  const {text} = failure;
-  useEffect(() => {
-    if (text !== undefined) line.current!.scrollIntoView({block: 'nearest'});
-  }, [text]);
-  return (
-    <span ref={line} className='block'>
-      <GivesWay failure={failure} className='items-start'>
-        {children}
-      </GivesWay>
-    </span>
   );
 }

@@ -21,6 +21,7 @@ import {Button} from './button';
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {IconButton} from './icon-button';
 import {Tooltip} from './tooltip';
+import {WidestLabel} from './widest-label';
 
 export const FIELD_LOOK =
   'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
@@ -304,10 +305,6 @@ export function CopyFieldLook({
   onCopy,
   ...words
 }: CopyFieldLookProps) {
-  const labels = [
-    {text: copyLabel, icon: <Copy />, shown: !copied},
-    {text: 'Copied', icon: <Check />, shown: copied},
-  ];
   return (
     <>
       <InputField
@@ -321,24 +318,19 @@ export function CopyFieldLook({
         end={
           <span className='-mr-1.5 flex shrink-0'>
             <Button variant='text' bleeds='start' onClick={onCopy}>
-              <span className='grid justify-items-end *:col-start-1 *:row-start-1'>
-                {labels.map(({text, icon, shown}) => (
-                  <span
-                    key={text}
-                    aria-hidden={!shown || undefined}
-                    className={cn('flex items-center gap-link-gap', !shown && 'invisible')}
-                  >
-                    {icon}
-                    {text}
-                  </span>
-                ))}
-              </span>
+              <WidestLabel
+                labels={[copyLabel, 'Copied']}
+                icon={copied ? <Check /> : <Copy />}
+                className='justify-items-end'
+              >
+                {copied ? 'Copied' : copyLabel}
+              </WidestLabel>
             </Button>
           </span>
         }
         {...words}
       />
-      <span role='status' className='sr-only'>
+      <span role='status' className='sr-only font-text'>
         {copied && 'Copied'}
       </span>
     </>

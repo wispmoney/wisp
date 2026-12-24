@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {CHANGE_UNCONFIRMED, NetworkError, wasToasted} from '@/utils/api';
+import {reportUnansweredChange, wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 export function useFailureReport(
@@ -32,12 +32,8 @@ export function useFailureReport(
     setText(undefined);
     return (error: unknown) => {
       if (wasToasted(error)) return;
-      const failure = saveFailureText(error, message);
-      if (opening && openingRef.current === opening) setText(failure);
-      else if (error instanceof NetworkError && error.sent)
-        notice.failure(CHANGE_UNCONFIRMED, {id: toastId});
-      else if (failure !== message) notice.failure(failure, {id: toastId});
-      else
+      if (opening && openingRef.current === opening) setText(saveFailureText(error, message));
+      else if (!reportUnansweredChange(error))
         notice.failure(toastText?.title ?? message, {
           id: toastId,
           description: toastText?.description,

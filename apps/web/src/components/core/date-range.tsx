@@ -1,8 +1,7 @@
-import {useId} from 'react';
-
 import {Choice} from './choice';
 import {DateField} from './field';
-import {type FailureInPlace, GivesWay} from './gives-way';
+import {FieldPair} from './field-pair';
+import type {FailureInPlace} from './gives-way';
 
 export type DatePreset = {value: string; label: string; from: string; to: string};
 export type DateRangeValue = {preset: string | null; from: string; to: string};
@@ -15,8 +14,6 @@ type DateRangeProps = {
 };
 
 export function DateRange({presets, value, onChange, failure}: DateRangeProps) {
-  const lineId = useId();
-  const failed = failure?.text !== undefined;
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-col'>
@@ -30,27 +27,23 @@ export function DateRange({presets, value, onChange, failure}: DateRangeProps) {
           </Choice>
         ))}
       </div>
-      <div className='grid grid-cols-2 gap-2.25'>
-        <DateField
-          label='From'
-          value={value.from}
-          onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
-        />
-        <DateField
-          label='To'
-          value={value.to}
-          aria-invalid={failed || undefined}
-          aria-describedby={failed ? lineId : undefined}
-          onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
-        />
-        {failure && (
-          <span className='col-span-2 font-text text-detail'>
-            <GivesWay failure={failure} id={lineId}>
-              {null}
-            </GivesWay>
-          </span>
+      <FieldPair holds='dates' failure={failure}>
+        {(wrongField) => (
+          <>
+            <DateField
+              label='From'
+              value={value.from}
+              onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
+            />
+            <DateField
+              label='To'
+              value={value.to}
+              {...wrongField}
+              onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
+            />
+          </>
         )}
-      </div>
+      </FieldPair>
     </div>
   );
 }

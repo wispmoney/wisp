@@ -17,7 +17,7 @@ it.each([
   [
     'a change that got no answer',
     new NetworkError(false, true),
-    "Couldn't confirm it. Check if it saved.",
+    "Couldn't confirm it. Check if it worked.",
   ],
 ])('%s has one short text', (_, error, text) => {
   expect(saveFailureText(error, OWN)).toBe(text);

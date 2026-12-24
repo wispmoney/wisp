@@ -629,6 +629,8 @@
     var(--spacing-choice),
     1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
   );
+  --spacing-date-room: 9.5rem;
+  --spacing-amount-room: 8.25rem;
   --spacing-title-room: 5rem;
   --spacing-title-room-pending: 8rem;
   --spacing-pending-name: 3.5rem;
@@ -832,6 +834,10 @@
     max(var(--figure-smallest), (100cqi - var(--figure-beside, 0px)) / var(--figure-ems))
   );
   white-space: nowrap;
+}
+
+@utility two-of-* {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(34%, --value(--spacing-*))), 1fr));
 }
 
 @utility figure-line {

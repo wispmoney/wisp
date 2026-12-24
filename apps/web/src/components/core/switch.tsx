@@ -145,11 +145,11 @@ export function Switch({
           <label htmlFor={id} aria-hidden className='min-w-0 flex-1 cursor-pointer self-stretch' />
         </div>
       )}
-      <span role='status' className='sr-only'>
+      <span role='status' className='sr-only font-text'>
         {changed}
       </span>
       {failure && (
-        <span role='alert' className='sr-only'>
+        <span role='alert' className='sr-only font-text'>
           {failure.text}
         </span>
       )}

@@ -1,5 +1,5 @@
 import {CircleAlert} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -25,7 +25,7 @@ export function GivesWay({
   return (
     <span
       className={cn(
-        'grid grid-cols-1 items-center *:col-start-1 *:row-start-1 *:min-w-0 [&_svg]:icon-stroke',
+        'grid grid-cols-1 items-center font-text *:col-start-1 *:row-start-1 *:min-w-0 [&_svg]:icon-stroke',
         className,
       )}
     >
@@ -53,6 +53,26 @@ export function GivesWay({
           </>
         )}
       </span>
+    </span>
+  );
+}
+
+type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id' | 'children'>;
+
+export function FailingLine({failure, id, children}: FailingLineProps) {
+  const line = useRef<HTMLSpanElement>(null);
+  const {text} = failure;
+  const lastText = useRef(text);
+  useEffect(() => {
+    if (text !== undefined && text !== lastText.current)
+      line.current!.scrollIntoView({block: 'nearest'});
+    lastText.current = text;
+  }, [text]);
+  return (
+    <span ref={line} className='block'>
+      <GivesWay failure={failure} id={id} className='items-start'>
+        {children}
+      </GivesWay>
     </span>
   );
 }

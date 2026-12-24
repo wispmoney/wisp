@@ -868,6 +868,8 @@ function FieldStates() {
   );
 }
 
+const WRONG_DATES = 'The start date is after the end date.';
+
 function DateRangeStates() {
   const [chosen, setChosen] = useState<DateRangeValue>({
     preset: 'june',
@@ -877,6 +879,11 @@ function DateRangeStates() {
   const [custom, setCustom] = useState<DateRangeValue>({
     preset: null,
     from: '2026-06-03',
+    to: '2026-06-12',
+  });
+  const [wrong, setWrong] = useState<DateRangeValue>({
+    preset: null,
+    from: '2026-06-28',
     to: '2026-06-12',
   });
   return (
@@ -889,6 +896,19 @@ function DateRangeStates() {
       <Specimen state='Own dates'>
         <div data-sample='date-range-custom'>
           <DateRange presets={PERIODS} value={custom} onChange={setCustom} />
+        </div>
+      </Specimen>
+      <Specimen state='The first date after the last'>
+        <div data-sample='date-range-wrong'>
+          <DateRange
+            presets={PERIODS}
+            value={wrong}
+            onChange={setWrong}
+            failure={{
+              text: wrong.from && wrong.to && wrong.from > wrong.to ? WRONG_DATES : undefined,
+              room: [WRONG_DATES],
+            }}
+          />
         </div>
       </Specimen>
     </Specimens>

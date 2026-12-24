@@ -24,6 +24,7 @@ import {
   atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
+  isInScroller,
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
@@ -734,6 +735,13 @@ test('at 320px, a booking date range typed in Dates stays within the screen', as
   expect(layoutShifts(before, await places())).toEqual([]);
   await to.fill('2026-08-31');
   await expect(to).not.toHaveAttribute('aria-invalid');
+  await page.setViewportSize({width: 320, height: 568});
+  await atLargeText(page, async () => {
+    await root.getByLabel('From').fill('2026-09-01');
+    const error = root.getByText('The start date is after the end date.');
+    await expect.poll(() => isInScroller(error)).toBe(true);
+    await root.getByLabel('From').fill('2026-08-01');
+  });
   await back.click();
   await expect(facet('Dates')).toHaveText('Dates1 Aug 2026 – 31 Aug 2026');
 });

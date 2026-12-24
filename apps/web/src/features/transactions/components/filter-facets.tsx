@@ -5,13 +5,13 @@ import {
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
 import {Landmark, Tag} from 'lucide-react';
-import {useId, useState} from 'react';
+import {useState} from 'react';
 
 import {Choice} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
-import {GivesWay} from '@/components/core/gives-way';
+import {FieldPair} from '@/components/core/field-pair';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
@@ -158,9 +158,7 @@ export function AmountPane({
   error?: string;
 }) {
   const currency = useReportingCurrency().data?.currency ?? 'your main currency';
-  const lineId = useId();
-  const invalid = (isWrong: boolean) =>
-    error !== undefined && isWrong ? {'aria-invalid': true, 'aria-describedby': lineId} : {};
+  const minIsWrong = text.exact || toAmountBound(text.min) === null;
   const mode = text.exact ? 'exact' : 'range';
   return (
     <Tabs
@@ -179,31 +177,36 @@ export function AmountPane({
       ]}
     >
       <TabPanel value={mode} tabIndex={-1}>
-        <div className='grid grid-cols-2 gap-2.25 pt-3'>
-          <TextField
-            label={text.exact ? 'Amount' : 'At least'}
-            inputMode='decimal'
-            placeholder='Any'
-            value={text.min}
-            {...invalid(text.exact || toAmountBound(text.min) === null)}
-            onChange={(event) => onTextChange({...text, min: event.target.value})}
-          />
-          {!text.exact && (
-            <TextField
-              label='At most'
-              inputMode='decimal'
-              placeholder='Any'
-              value={text.max}
-              {...invalid(toAmountBound(text.min) !== null)}
-              onChange={(event) => onTextChange({...text, max: event.target.value})}
-            />
-          )}
+        <div className='pt-3'>
+          <FieldPair
+            holds='amounts'
+            hint={`In ${currency}, for money in or out. Both limits are included.`}
+            failure={{text: error, room: AMOUNT_ERRORS}}
+          >
+            {(wrongField) => (
+              <>
+                <TextField
+                  label={text.exact ? 'Amount' : 'At least'}
+                  inputMode='decimal'
+                  placeholder='Any'
+                  value={text.min}
+                  {...(minIsWrong && wrongField)}
+                  onChange={(event) => onTextChange({...text, min: event.target.value})}
+                />
+                {!text.exact && (
+                  <TextField
+                    label='At most'
+                    inputMode='decimal'
+                    placeholder='Any'
+                    value={text.max}
+                    {...(!minIsWrong && wrongField)}
+                    onChange={(event) => onTextChange({...text, max: event.target.value})}
+                  />
+                )}
+              </>
+            )}
+          </FieldPair>
         </div>
-        <p className='pt-3 font-text text-detail text-ink-quiet'>
-          <GivesWay failure={{text: error, room: AMOUNT_ERRORS}} id={lineId}>
-            In {currency}, for money in or out. Both limits are included.
-          </GivesWay>
-        </p>
       </TabPanel>
     </Tabs>
   );

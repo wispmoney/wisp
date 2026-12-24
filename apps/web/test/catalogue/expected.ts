@@ -1950,8 +1950,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'date-range', part: ':scope > div', both: {rowGap: 12}},
     {
       sample: 'date-range',
-      part: ':scope > div > div:last-child',
-      both: {columnGap: 9},
+      part: ':scope > div > div:last-child > div',
+      both: {columnGap: 9, rowGap: 12},
+    },
+    {sample: 'date-range-wrong', part: ':scope > div > div:last-child', both: {rowGap: 12}},
+    {
+      sample: 'date-range-wrong',
+      part: '[role=alert]',
+      both: {fontSize: 12.8},
+      ...paint('color', COLOURS.negative),
     },
     {
       sample: 'date-range',

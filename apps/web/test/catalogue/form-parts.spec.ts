@@ -107,12 +107,16 @@ test('a refused password, then a refused code, are said on their field, which ta
   ]);
 });
 
-test('a refused select, then a refused choice, take focus; the select says why', async ({page}) => {
+test('a refused select, then a refused choice, take focus and say why, also on a second try', async ({
+  page,
+}) => {
   await openCatalogue(page);
   const form = sample(page, 'refused-choices');
   const send = form.getByRole('button', {name: 'Create token'});
   const lifetime = form.getByRole('button', {name: 'Token works for'});
   const before = await places(form);
+  await send.click();
+  await expect(lifetime).toBeFocused();
   await send.click();
   await expect(lifetime).toBeFocused();
   await expect(lifetime).toHaveAttribute('aria-invalid', 'true');
@@ -123,7 +127,12 @@ test('a refused select, then a refused choice, take focus; the select says why',
   await expect(lifetime).not.toHaveAttribute('aria-invalid');
   await send.click();
   await expect(form.getByRole('radio').first()).toBeFocused();
+  const history = form.getByRole('radiogroup', {name: 'What happens to the history'});
+  await expect(history).toHaveAttribute('aria-invalid', 'true');
+  await expect(history).toHaveAccessibleDescription('Choose what happens to the history.');
   expect(layoutShifts(before, await places(form))).toEqual([]);
+  await history.getByRole('radio').first().click();
+  await expect(history).not.toHaveAttribute('aria-invalid');
 });
 
 test('a login code can be typed as a backup code instead', async ({page}) => {
@@ -224,13 +233,15 @@ for (const [name, viewport, standsAt] of [
       };
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 1 day before');
-      await expect(reminder).toHaveAccessibleDescription("Couldn't confirm it. Check if it saved.");
+      await expect(reminder).toHaveAccessibleDescription(
+        "Couldn't confirm it. Check if it worked.",
+      );
       await expect(reminder).toBeFocused();
       await still();
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 3 days before');
       await expect(reminder).not.toHaveAccessibleDescription(/Couldn't/);
-      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check if it saved."]);
+      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check if it worked."]);
     });
 
     test('a field and a button that fail in an open sheet say it in place, once, and work on the next try', async ({
@@ -298,7 +309,7 @@ for (const [name, viewport, standsAt] of [
       await sample(page, 'fails-button').click();
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
-      await expect(toasts(page)).toHaveText('Too many requests. Wait 45 seconds.');
+      await expect(toasts(page)).toHaveText('Too many requestsTry again in about 45 seconds.');
       await sample(page, 'fails-open').click();
       await expect(layer(page).getByRole('button', {name: 'Try again'})).toHaveCount(0);
     });
@@ -611,6 +622,25 @@ for (const width of [320, 330])
       await still();
     });
   });
+
+test('a short value and two dates are shown whole at 320px, also at 150% text', async ({page}) => {
+  await page.setViewportSize(PHONE);
+  await openCatalogue(page);
+  const value = sample(page, 'select-text-shown').getByText('Different days', {exact: true});
+  const range = sample(page, 'date-range-wrong');
+  const check = async () => {
+    const [shown, needed] = await value.evaluate((one) => [one.clientWidth, one.scrollWidth]);
+    expect(shown).toBeGreaterThanOrEqual(needed);
+    const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];
+    expect(to.y).toBeGreaterThan(from.y + from.height);
+    expect(to.width).toBe(from.width);
+  };
+  await check();
+  await atLargeText(page, check);
+  await page.setViewportSize({width: 390, height: 844});
+  const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];
+  expect(to.y).toBe(from.y);
+});
 
 test('a label beside an action stays on one line, close to its field', async ({page}) => {
   await page.setViewportSize(PHONE);
