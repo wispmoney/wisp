@@ -343,7 +343,7 @@ test('with a touch keyboard over the lower part of a tablet, the merchants searc
   const {top} = await edgesOf(layer.root);
   const search = layer.root.getByRole('combobox');
   await search.click();
-  const VISIBLE = 340;
+  const VISIBLE = 345;
   await page.evaluate((height) => {
     Object.defineProperty(VisualViewport.prototype, 'height', {get: () => height});
     window.visualViewport!.dispatchEvent(new Event('resize'));

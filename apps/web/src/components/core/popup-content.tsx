@@ -38,10 +38,12 @@ export function PopupContent({room, className, children}: PopupContentProps) {
   useEffect(() => {
     const scroller = content.current!;
     if (!whole) return;
-    const keepTypingInView = new ResizeObserver(() =>
-      scroller.querySelector('input:focus')?.scrollIntoView({block: 'start'}),
-    );
-    keepTypingInView.observe(scroller);
+    const keepTypingInView = new ResizeObserver(() => {
+      const field = scroller.querySelector('input:focus');
+      const top = scroller.getBoundingClientRect().top;
+      if (field && field.getBoundingClientRect().top > top) field.scrollIntoView({block: 'start'});
+    });
+    for (const sized of [scroller, ...scroller.children]) keepTypingInView.observe(sized);
     return () => keepTypingInView.disconnect();
   }, [whole]);
   return (
