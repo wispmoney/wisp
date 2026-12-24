@@ -22,9 +22,13 @@ const SPENT = [
 ];
 const FIRST_DAY = new Date(2026, 9, 1);
 
-const daysOf = (values: readonly (number | null)[], usual?: (index: number) => number | null) =>
+const daysOf = (
+  values: readonly (number | null)[],
+  usual?: (index: number) => number | null,
+  firstDay = FIRST_DAY,
+) =>
   values.map((value, index): LinePoint => {
-    const date = addDays(FIRST_DAY, index);
+    const date = addDays(firstDay, index);
     return {
       key: format(date, 'yyyy-MM-dd'),
       label: format(date, 'd MMM'),
@@ -43,6 +47,9 @@ const wave = (count: number, middle: number, swing: number) =>
     Math.round(middle + swing * Math.sin(index / 3) + (swing / 4) * Math.cos(index * 1.7)),
   );
 
+const LAST_COVERED = 20;
+const CARRIED = wave(31, 420_000, 60_000)[LAST_COVERED];
+
 const LINES: {
   state: string;
   points: LinePoint[];
@@ -58,6 +65,7 @@ const LINES: {
   {state: 'No data yet', points: daysOf(inMonth([])), at: 18},
   {state: 'No days', points: []},
   {state: 'One day', points: daysOf([42050])},
+  {state: 'One day, no data', points: daysOf([null])},
   {
     state: 'A day alone between gaps',
     points: daysOf([91000, 90000, null, null, 86000, null, null, 88000, 88500]),
@@ -70,6 +78,14 @@ const LINES: {
   {
     state: 'The same every day, still running',
     points: daysOf(Array.from({length: 12}, () => 150_000)),
+    zero: 'when-near',
+    running: true,
+  },
+  {
+    state: 'Carried on after the last day with data',
+    points: daysOf(wave(31, 420_000, 60_000)).map((point, index) =>
+      index > LAST_COVERED ? {...point, value: CARRIED, carriedOn: true} : point,
+    ),
     zero: 'when-near',
     running: true,
   },
@@ -94,7 +110,8 @@ function LineSpecimen({
   const [read, setRead] = useState<number | null>(null);
   const at = read ?? rest;
   const point = points[at];
-  const said = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
+  const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
+  const said = point?.carriedOn ? `${amount}, no data after ${points[LAST_COVERED].label}` : amount;
   return (
     <LineChart
       points={points}
@@ -208,6 +225,39 @@ function BarsSpecimen({
   );
 }
 
+const YEARS = {
+  2025: wave(12, 210_000, 60_000),
+  2026: wave(12, 260_000, 40_000),
+} as const;
+
+function AnotherYear() {
+  const [year, setYear] = useState<keyof typeof YEARS>(2025);
+  const yearBars = YEARS[year].map((cents, index): PeriodBar => {
+    const month = new Date(year, index, 1);
+    return {
+      key: format(month, 'yyyy-MM'),
+      tick: format(month, 'MMMM'),
+      name: format(month, 'MMMM yyyy'),
+      state: 'complete',
+      values: [cents],
+      link,
+    };
+  });
+  return (
+    <>
+      <div data-bars='Another year'>
+        <BarsSpecimen bars={yearBars} />
+      </div>
+      <div data-line='Another year'>
+        <LineSpecimen points={daysOf(wave(31, 90_000, 9_000), undefined, new Date(year, 9, 1))} />
+      </div>
+      <Button variant='text' onClick={() => setYear(year === 2025 ? 2026 : 2025)}>
+        Show another year
+      </Button>
+    </>
+  );
+}
+
 const ACCOUNTS: ReportAccount[] = [
   {id: 'daily', name: 'Daily account', bankName: 'Example Bank', freshness: 'Synced 5 min ago'},
   {
@@ -249,6 +299,7 @@ function PeriodSpecimen() {
     <>
       <Button
         variant='soft'
+        data-sample='choose-period'
         onClick={(event) => {
           setOpener(event.currentTarget);
           setOpen(true);
@@ -283,6 +334,7 @@ function AccountSpecimen({
     <>
       <Button
         variant='soft'
+        data-sample={name}
         onClick={(event) => {
           setOpener(event.currentTarget);
           setOpen(true);
@@ -333,6 +385,9 @@ export function ReportParts() {
               </div>
             </Specimen>
           ))}
+          <Specimen state='The same names in another year'>
+            <AnotherYear />
+          </Specimen>
         </Specimens>
       </Chapter>
       <Chapter id='report-scope' title='Period, accounts and notes of a report'>
@@ -346,6 +401,9 @@ export function ReportParts() {
           <Specimen state='Account chooser, loading'>
             <AccountSpecimen name='Accounts still loading' accounts={undefined} />
           </Specimen>
+          <Specimen state='Account chooser, every account hidden'>
+            <AccountSpecimen name='Every account hidden' accounts={[]} />
+          </Specimen>
           <Specimen state='Account chooser, not loaded'>
             <AccountSpecimen
               name='Accounts not loaded'
@@ -355,14 +413,16 @@ export function ReportParts() {
           </Specimen>
           {NOTES.map(({state, notes}) => (
             <Specimen key={state} state={state}>
-              <ReportNotes
-                names={nameOf}
-                shown={notes}
-                reachable={[]}
-                showAll={link}
-                onShowAll={nothing}
-                onLeaveOut={nothing}
-              />
+              <div data-notes={state}>
+                <ReportNotes
+                  names={nameOf}
+                  shown={notes}
+                  reachable={[]}
+                  showAll={link}
+                  onShowAll={nothing}
+                  onLeaveOut={nothing}
+                />
+              </div>
             </Specimen>
           ))}
           <Specimen state='Days without data, and a new account'>

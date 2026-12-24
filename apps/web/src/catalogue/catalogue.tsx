@@ -829,6 +829,9 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />
           </Specimen>
+          <Specimen state='Locked, keeps the focus'>
+            <IconButton locked data-sample='icon-locked' label='Next' icon={<ChevronRight />} />
+          </Specimen>
           <Specimen state='Link, hover, focus and pressed'>
             <div className='flex gap-2'>
               {(['hover', 'focus', 'press'] as const).map((force) => (
