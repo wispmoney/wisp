@@ -72,7 +72,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='sticky top-0 z-10 bg-paper pb-1.5'>
+        <div className='pinned top-0 z-10 bg-paper pb-1.5'>
           <SearchField label={label} input={<Combobox.Input />} />
         </div>
         {instead || (

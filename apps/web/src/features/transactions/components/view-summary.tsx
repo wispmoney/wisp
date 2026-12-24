@@ -1,14 +1,12 @@
 import {Link} from '@tanstack/react-router';
 import type {BankTransactionTotals} from '@wisp/contracts';
-import {ArrowDownUp, ChevronDown, Download} from 'lucide-react';
+import {Download} from 'lucide-react';
 
-import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
 import {IconButton} from '@/components/core/icon-button';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
-import {cn} from '@/utils/cn';
 import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney, toCents} from '@/utils/money';
@@ -79,16 +77,12 @@ export function ViewTotals({
   totals,
   settling,
   filters,
-  sortLabel,
-  onSort,
   onFlow,
   inactive = false,
 }: {
   totals: Totals | undefined;
   settling: boolean;
   filters: BankTransactionFilterParams;
-  sortLabel: string;
-  onSort: (opener: HTMLElement) => void;
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
   inactive?: boolean;
 }) {
@@ -152,16 +146,6 @@ export function ViewTotals({
             )}
         </p>
       )}
-      <Button
-        variant='text'
-        className={cn('mt-2 self-start', inactive && 'opacity-50')}
-        aria-haspopup='dialog'
-        icon={<ArrowDownUp />}
-        trailingIcon={<ChevronDown aria-hidden />}
-        onClick={(event) => onSort(event.currentTarget)}
-      >
-        {sortLabel}
-      </Button>
     </section>
   );
 }

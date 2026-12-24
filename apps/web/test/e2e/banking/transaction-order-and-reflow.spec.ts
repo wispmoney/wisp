@@ -18,6 +18,7 @@ import {
   filterPanel,
   rowParts,
   sidebar,
+  sortMenu,
   test,
   transactionDetails,
   transactionList,
@@ -79,12 +80,7 @@ test('on a phone, the header and search controls are touch targets inside the sc
   const {list, coffee} = await phoneList(page, bankData);
   await expect(list.title).toBeVisible();
   await expect(list.totals).toHaveCount(0);
-  for (const control of [
-    list.more,
-    list.dates,
-    list.search.locator('xpath=ancestor::label'),
-    list.filters,
-  ]) {
+  for (const control of [list.more, list.search.locator('xpath=ancestor::label'), list.filters]) {
     const box = await boxOf(control);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(393);
@@ -163,20 +159,19 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
   }
 });
 
-test('on a phone, the order sheet has 44px options, and Largest out first dates each row, with the year once it has passed', async ({
+test('on a phone, the order sheet has 44px options, and Largest out first dates each row, without a year only while the chosen dates lie within this one', async ({
   page,
   bankData,
 }) => {
   const {coffee} = await phoneList(page, bankData);
-  const sheet = filterPanel(page);
-  await sheet.open('Sort by');
-  await animationsSettled(sheet.root);
-  for (const option of await sheet.root.locator('[aria-pressed]').all())
+  const sort = sortMenu(page);
+  await sort.open();
+  await animationsSettled(sort.root);
+  for (const option of await sort.orders.all())
     expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
-  await expect(sheet.root.getByRole('button', {pressed: true})).toHaveText('Newest first');
-  await sheet.choice('Largest out first').click();
-  await expect(sheet.facet('Sort by')).toHaveText('Sort byLargest out first');
-  await sheet.close();
+  await expect(sort.picked).toHaveText('Newest first');
+  await sort.order('Largest out first').click();
+  await expect(sort.root).toBeHidden();
   expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
     by: 'amount',
     order: 'ASC',
@@ -184,10 +179,16 @@ test('on a phone, the order sheet has 44px options, and Largest out first dates 
   await expect(filterChip(page, 'Largest out first')).toBeVisible();
   await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
   await expect(coffee.line).toHaveText('Categorizing…');
+  await expect(coffee.open).toHaveText(/^24 Aug 2026Coffee shop, 24 Aug 2026Categorizing…/);
+
+  await filterPanel(page).open('Dates');
+  await filterPanel(page).choice('This year').click();
+  await filterPanel(page).close();
   await expect(coffee.open).toHaveText(/^24 AugCoffee shop, 24 AugCategorizing…/);
 
   await page.clock.setFixedTime(NEXT_YEAR);
   await page.reload();
+  await expect(filterChip(page, '1 Jan 2026 – 24 Aug 2026')).toBeVisible();
   await expect(coffee.open).toHaveText(/^24 Aug 2026Coffee shop/);
   await expectNoHorizontalOverflow(page);
 });
@@ -196,27 +197,28 @@ async function chooseOrder(
   page: Page,
   current: string,
   next: string,
-  sort: {by: string; order: string},
+  by: {by: string; order: string},
 ) {
   const response = page.waitForResponse((reply) => {
     const url = new URL(reply.url());
     return (
       url.pathname.endsWith('/bank-transactions') &&
-      url.searchParams.get('sort[by]') === sort.by &&
-      url.searchParams.get('sort[order]') === sort.order
+      url.searchParams.get('sort[by]') === by.by &&
+      url.searchParams.get('sort[order]') === by.order
     );
   });
-  const {totals} = transactionList(page);
-  const {heading, root, choice} = filterPanel(page);
-  await totals.getByRole('button', {name: current, exact: true}).click();
-  await expect(heading('Sort by')).toBeVisible();
-  await expect(root.getByRole('button', {pressed: true})).toHaveText(current);
-  await choice(next).click();
-  await expect(root).toBeHidden();
+  const sort = sortMenu(page);
+  await sort.more.click();
+  await expect(sort.item).toHaveAccessibleName(`Sort by ${current}`);
+  await sort.item.click();
+  await expect(sort.heading).toBeFocused();
+  await expect(sort.picked).toHaveText(current);
+  await sort.order(next).click();
+  await expect(sort.root).toBeHidden();
+  await expect(sort.more).toBeFocused();
   const reply = await response;
   expect(reply.ok()).toBe(true);
   const [first] = ((await reply.json()) as BankTransactionsResponse).transactions;
-  await expect(totals.getByRole('button', {name: next, exact: true})).toBeVisible();
   await expect(transactionList(page).rows.first().getByRole('checkbox')).toHaveAccessibleName(
     `Select ${first.displayDescription}`,
   );
@@ -315,9 +317,9 @@ test('ordered by amount, rows in other currencies keep their own amount and curr
     ],
   });
   await page.goto('/transactions');
-  await filterPanel(page).open('Sort by');
-  await filterPanel(page).choice('Largest in first').click();
-  await filterPanel(page).close();
+  const sort = sortMenu(page);
+  await sort.open();
+  await sort.order('Largest in first').click();
 
   const rows = transactionList(page).rows;
   await expect(rows).toHaveCount(2);

@@ -114,10 +114,20 @@ type MenuItemProps = {
   onSelect: () => void;
   disabled?: boolean;
   reason?: string;
+  value?: string;
+  opensDialog?: boolean;
   children: ReactNode;
 };
 
-export function MenuItem({icon, onSelect, disabled = false, reason, children}: MenuItemProps) {
+export function MenuItem({
+  icon,
+  onSelect,
+  disabled = false,
+  reason,
+  value,
+  opensDialog = false,
+  children,
+}: MenuItemProps) {
   const sheet = use(SheetMenu);
   const content = (
     <>
@@ -130,6 +140,7 @@ export function MenuItem({icon, onSelect, disabled = false, reason, children}: M
       ) : (
         children
       )}
+      {value && <span className='ml-auto text-right text-detail text-ink-quiet'>{value}</span>}
     </>
   );
   if (sheet)
@@ -138,6 +149,7 @@ export function MenuItem({icon, onSelect, disabled = false, reason, children}: M
         type='button'
         disabled={disabled || reason !== undefined}
         data-option
+        aria-haspopup={opensDialog ? 'dialog' : undefined}
         className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
           sheet.close();
@@ -153,6 +165,7 @@ export function MenuItem({icon, onSelect, disabled = false, reason, children}: M
       nativeButton
       disabled={disabled || reason !== undefined}
       data-option
+      aria-haspopup={opensDialog ? 'dialog' : undefined}
       className={cn(OPTION, reason && EXPLAINED)}
       onClick={onSelect}
     >

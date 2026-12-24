@@ -4,6 +4,7 @@ import type {
 } from '../hooks/use-bank-transaction-filter-labels';
 
 const ORDER: BankTransactionFilterKey[] = [
+  'date',
   'merchantGroup',
   'categories',
   'amount',
@@ -19,6 +20,8 @@ const ORDER: BankTransactionFilterKey[] = [
   'incomeSource',
 ];
 
+export const SORT_BY = 'Sort by';
+
 export const NAMES: Partial<Record<Chip['key'], string>> = {
   uncategorized: 'uncategorized',
   waiting: 'waiting',
@@ -26,6 +29,7 @@ export const NAMES: Partial<Record<Chip['key'], string>> = {
   baseAmount: 'totals',
   recurringSeriesKey: 'recurring payment',
   incomeSource: 'income source',
+  sort: SORT_BY.toLowerCase(),
 };
 
 export type Chip = {key: BankTransactionFilterKey | 'sort'; label: string; full: string};

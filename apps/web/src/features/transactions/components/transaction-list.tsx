@@ -17,6 +17,7 @@ import {type RowPicking, TransactionRow} from './transaction-row';
 type TransactionListProps = {
   transactions: BankTransaction[];
   byDay: boolean;
+  withYear: boolean;
   today: string;
   openId?: string;
   dayTotals?: Map<string, BankTransactionDayTotal & {currency: string}>;
@@ -31,6 +32,7 @@ const LIST = 'flex flex-col [&_button]:scroll-below-group';
 export function TransactionList({
   transactions,
   byDay,
+  withYear,
   today,
   openId,
   dayTotals,
@@ -48,9 +50,6 @@ export function TransactionList({
   const clearOfBar = cn(
     'bar-room',
     picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
-  );
-  const withYear = transactions.some(
-    ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
   );
   const longest = longestOf(
     items.flatMap(({transaction, second}) => [

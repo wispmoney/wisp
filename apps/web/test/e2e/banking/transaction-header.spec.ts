@@ -386,11 +386,10 @@ for (const width of [390, 320]) {
 }
 
 async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = {}) {
-  const {root, trigger, facets, more} = filterPanel(page);
+  const {root, trigger, facets} = filterPanel(page);
   await trigger.click();
   await animationsSettled(root);
-  await expect(more).toHaveCount(0);
-  await expect(facets).toHaveCount(9);
+  await expect(facets).toHaveCount(8);
   const layer = await boxOf(root);
   expect(layer.y).toBeGreaterThanOrEqual(0);
   expect(layer.y + layer.height).toBeLessThanOrEqual(900 + 1);
@@ -472,9 +471,6 @@ for (const {width, theme} of [
     await expect(chips).toHaveCount(9);
     await expectFilterRowsFit(page, width, {minHeight: 44});
     const {open, root} = filterPanel(page);
-    await open('Sort by');
-    for (const order of await root.locator('[aria-pressed]').all())
-      expect((await boxOf(order)).height, `${width}px sort option`).toBeGreaterThanOrEqual(44);
     await open('Category');
     const fillOf = (locator: Locator) =>
       locator.evaluate((element) => getComputedStyle(element).backgroundColor);

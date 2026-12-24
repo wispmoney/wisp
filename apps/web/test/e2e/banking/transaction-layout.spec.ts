@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransactionsResponse,
   ReportingCurrencyUpdateRequest,
@@ -16,12 +16,17 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {
+  animationsSettled,
   atLargeText,
   atUsualText,
+  bandAcross,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
+  expectTheme,
   layoutShifts,
+  storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -269,6 +274,46 @@ test('a payment in another currency shows a second amount under its own, and onl
   );
 });
 
+for (const [width, at] of [
+  [1440, atUsualText],
+  [1440, atLargeText],
+  [390, atUsualText],
+  [390, atLargeText],
+] as const)
+  test(`sorted by amount at ${width}px${at === atLargeText ? ' and 150% text' : ''}, a page that brings a payment of another year leaves the rows already shown as they are`, async ({
+    page,
+    bankData,
+  }) => {
+    const thisYear = Array.from({length: 50}, (_, index) =>
+      shopRow(index, '2026-10-30', {amount: `-${200 - index}.00`}),
+    );
+    const older = payment(YEAR_AGO, {amount: '-1.00', bookingDate: '2025-06-18'});
+    await bankData({accounts: [{transactions: [...thisYear, older]}]});
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 900});
+    await page.goto(BY_AMOUNT);
+    await at(page, async () => {
+      const list = transactionList(page);
+      await expect(list.rows).toHaveCount(50);
+      const shown = () =>
+        list.rows.evaluateAll((rows) =>
+          rows.slice(0, 50).map((row) => ({
+            text: row.textContent,
+            parts: [...row.querySelectorAll('span')].map((part) => {
+              const {left, width} = part.getBoundingClientRect();
+              return {left, width};
+            }),
+          })),
+        );
+      const before = await shown();
+      await list.loadRows(51);
+      await expect(transactionRow(page, YEAR_AGO).open).toContainText('18 Jun 2025');
+      const after = await shown();
+      expect(after.map(({text}) => text)).toEqual(before.map(({text}) => text));
+      expect(layoutShifts(before, after)).toEqual([]);
+    });
+  });
+
 test('at 390px and 150% text a page that brings the first second amount leaves the rows already shown in place, sorted by amount', async ({
   page,
   bankData,
@@ -305,3 +350,58 @@ test('at 390px and 150% text a page that brings the first second amount leaves t
     expect(grown.height).toBeGreaterThan(last.height);
   });
 });
+
+for (const [width, theme] of [
+  [320, 'dark'],
+  [390, 'light'],
+  [1000, 'light'],
+  [1440, 'dark'],
+] as const)
+  test(`at ${width}px in ${theme}, a hovered, pressed, focused or open row shows nothing beside the day heading or the search line it passes under`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-09'));
+    await bankData({accounts: [{transactions}]});
+    await page.clock.setFixedTime(TODAY);
+    await storeTheme(page, theme);
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/transactions');
+    await expectTheme(page, theme);
+    const list = transactionList(page);
+    const heading = list.dayLabel('Monday 9 November');
+    const {open: row} = rowParts(list.rows.nth(12));
+    const awayFromRows = () => page.mouse.move(0, 0);
+    const passUnder = async (bar: Locator) => {
+      const [rowBox, barBox] = await Promise.all([row, bar].map(boxOf));
+      const past = rowBox.y + rowBox.height - barBox.y - barBox.height;
+      await wheelPage(page.getByRole('main'), past - 14);
+      await awayFromRows();
+      await animationsSettled(row);
+    };
+    const shows = async (bar: Locator) => {
+      await animationsSettled(row);
+      return (await bandAcross(bar)).toString('base64');
+    };
+
+    await expect(row).toBeVisible();
+    await passUnder(heading);
+    const headingAlone = await shows(heading);
+    const box = await boxOf(row);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 6);
+    expect(await shows(heading), 'hovered').toBe(headingAlone);
+    await page.mouse.down();
+    expect(await shows(heading), 'pressed').toBe(headingAlone);
+    await awayFromRows();
+    await page.mouse.up();
+    await passUnder(list.toolbar);
+    const lineAlone = await shows(list.toolbar);
+
+    await row.press('Shift');
+    await passUnder(heading);
+    await expect(row).toBeFocused();
+    expect(await shows(heading), 'focused').toBe(headingAlone);
+    await passUnder(list.toolbar);
+    expect(await shows(list.toolbar), 'focused').toBe(lineAlone);
+  });

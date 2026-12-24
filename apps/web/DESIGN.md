@@ -35,6 +35,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines do, and lines before boxes. A box means one thing you can act on. Boxes never sit inside boxes.
 - Corners are rounder on phones and tighter on desktop.
+- A pinned part covers everything that passes under it, also past its sides: `pinned` in `src/index.css`.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, and a page adds none of its own.
@@ -68,6 +69,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
+- A control has one place on a screen. What it has set may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…"; the details may wrap it. Keyboard focus is one uncovered outline, apart from hover.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
@@ -78,8 +80,8 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there the second amount has its own line under the first, and only that row can grow.
-- Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date.
-- Each active filter shows as its own chip that can be edited or removed.
+- Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
+- Dates are a filter like the others, and sorting is in the three-dots menu. Each active filter, and any order but newest first, shows as its own chip that can be edited or removed.
 - Picking has a visible button, and a long press on touch. While picking, a press picks instead of opening.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows the effect before it is saved. Similar transactions are a separate choice.

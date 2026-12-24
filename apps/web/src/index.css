@@ -692,6 +692,14 @@
   --spacing-preview-row: 56px;
   --spacing-preview-mark: 33px;
   --spacing-target-mark: 37px;
+  --spacing-past-row: calc(var(--spacing) * 1.5);
+  --spacing-past-option: 10px;
+  --spacing-past-choice: 9px;
+  --spacing-past-pinned: max(
+    var(--spacing-past-row),
+    var(--spacing-past-option),
+    var(--spacing-past-choice)
+  );
   --spacing-group-room: max(var(--spacing-group-head), 3.6rem);
   --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
@@ -754,8 +762,8 @@
   --shadow-pin: 0 2px 8px #50253718;
   --shadow-chart-dot: 0 0 0 4px color-mix(in srgb, var(--color-spending) 15%, transparent);
   --blur-shade: 4px;
-  --inset-option: 2px -10px;
-  --inset-choice: 3px -9px;
+  --inset-option: 2px calc(var(--spacing-past-option) * -1);
+  --inset-choice: 3px calc(var(--spacing-past-choice) * -1);
 
   --transition-duration-press: 120ms;
   --transition-duration-change: 210ms;
@@ -1067,7 +1075,7 @@
   &::before {
     content: '';
     position: absolute;
-    inset: var(--fill-inset, 0 calc(var(--spacing) * -1.5));
+    inset: var(--fill-inset, 0 calc(var(--spacing-past-row) * -1));
     z-index: -1;
     border-radius: var(--fill-radius, var(--radius-row));
     border-top-left-radius: var(--fill-radius-top, var(--fill-radius, var(--radius-row)));
@@ -1116,6 +1124,18 @@
       [aria-disabled='true']
     ) {
     --row-fill: var(--color-row-selected-press);
+  }
+}
+
+@utility pinned {
+  position: sticky;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--pinned-line, 0px) * -1) calc(var(--pinned-past, var(--spacing-past-pinned)) * -1)
+      0;
+    z-index: -1;
+    background-color: inherit;
   }
 }
 
@@ -2076,7 +2096,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --text-choice: 0.9rem;
       --text-field: 0.92rem;
 
-      --inset-option: 2px -8px;
+      --spacing-past-option: 8px;
 
       --radius-sheet: 16px;
       --radius-field: 12px;
@@ -2112,7 +2132,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
   @media (width >= 1000px) and (pointer: coarse) {
     :root {
       --spacing-option: var(--spacing-touch);
-      --inset-option: 3px -8px;
+      --inset-option: 3px calc(var(--spacing-past-option) * -1);
       --spacing-field: var(--spacing-touch);
     }
   }

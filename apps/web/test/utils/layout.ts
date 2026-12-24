@@ -92,6 +92,12 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
+export async function bandAcross(bar: Locator, past = 12) {
+  const {x, y, width, height} = await boxOf(bar);
+  const from = Math.max(0, x - past);
+  return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
+}
+
 /** WebKit: rejects `finished` when an animation is cancelled. */
 export async function animationsSettled(scope: Locator) {
   await expect

@@ -79,8 +79,8 @@ function PinnedMessage({
   onRetry: () => void;
 }) {
   return (
-    <div className='pointer-events-none absolute -inset-x-1.5 inset-y-0 z-10'>
-      <div className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-message text-ink-soft'>
+    <div className='pointer-events-none absolute inset-0 z-10'>
+      <div className='pointer-events-auto pinned top-0 grid items-center bg-paper text-center text-message text-ink-soft'>
         <MarkRoom className='invisible col-start-1 row-start-1'>
           <span className={IDENTITY_MARK} />
         </MarkRoom>

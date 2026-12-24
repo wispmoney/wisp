@@ -1,7 +1,14 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
-import {atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  bandAcross,
+  boxOf,
+  layoutShifts,
+} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
@@ -547,3 +554,29 @@ test('a chosen option has a check and coloured text on a clear row in every list
   await page.emulateMedia({forcedColors: 'active'});
   for (const option of chosen) await expect(option.locator('svg').last()).toBeVisible();
 });
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme a pinned heading covers the whole tint and outline of a row under it, and its line keeps the width of the text column`, async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 1000, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      await openCatalogue(page, theme);
+      const pinned = sample(page, 'pinned-heading');
+      const heading = pinned.locator('[data-group-heading]');
+      const row = pinned.getByRole('button');
+      await row.evaluate((element) => element.removeAttribute('data-highlighted'));
+      await heading.hover();
+      await animationsSettled(row);
+      const alone = await bandAcross(heading);
+      for (const state of ['data-highlighted', 'data-picked', 'data-selected']) {
+        await row.evaluate((element, name) => element.setAttribute(name, ''), state);
+        await animationsSettled(row);
+        expect((await bandAcross(heading)).equals(alone), `${state} at ${width}px`).toBe(true);
+        await row.evaluate((element, name) => element.removeAttribute(name), state);
+      }
+      await row.press('Shift');
+      await animationsSettled(row);
+      expect((await bandAcross(heading)).equals(alone), `focused at ${width}px`).toBe(true);
+    }
+  });

@@ -12,16 +12,23 @@ const facetOf = (key: Chip['key']): Facet | undefined =>
 export function FilterChips({
   chips,
   onEdit,
+  onSort,
   onRemove,
   onClear,
   fallbackFocus,
 }: {
   chips: Chip[];
   onEdit: (facet: Facet, opener: HTMLElement) => void;
+  onSort: (opener: HTMLElement) => void;
   onRemove: (key: Chip['key']) => Promise<void>;
   onClear: () => void;
   fallbackFocus: () => void;
 }) {
+  const editOf = (key: Chip['key']) => {
+    if (key === 'sort') return onSort;
+    const facet = facetOf(key);
+    return facet && ((opener: HTMLElement) => onEdit(facet, opener));
+  };
   const list = useRef<HTMLDivElement>(null);
   if (chips.length === 0) return null;
   const focusAfterRemoving = (index: number) => {
@@ -42,6 +49,7 @@ export function FilterChips({
     >
       {chips.map((chip, index) => {
         const facet = facetOf(chip.key);
+        const edit = editOf(chip.key);
         const name = facet ? FACETS[facet].title.toLowerCase() : (NAMES[chip.key] ?? 'filter');
         return (
           <FilterChip
@@ -50,7 +58,7 @@ export function FilterChips({
             label={chip.label}
             spoken={chip.full}
             name={name}
-            onEdit={facet ? (event) => onEdit(facet, event.currentTarget) : undefined}
+            onEdit={edit && ((event) => edit(event.currentTarget))}
             onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}
           />
         );
