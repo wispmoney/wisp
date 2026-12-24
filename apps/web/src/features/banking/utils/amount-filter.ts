@@ -1,4 +1,4 @@
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {formatMoney, formatWholeMoney} from '@/utils/money';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 

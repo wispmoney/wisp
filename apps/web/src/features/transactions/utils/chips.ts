@@ -1,7 +1,7 @@
 import type {
   BankTransactionFilterKey,
   FilterLabel,
-} from '@/hooks/use-bank-transaction-filter-labels';
+} from '../hooks/use-bank-transaction-filter-labels';
 
 const ORDER: BankTransactionFilterKey[] = [
   'merchantGroup',

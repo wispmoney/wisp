@@ -2,8 +2,8 @@ import type {BankImportSummary} from '@wisp/contracts';
 import {FileUp} from 'lucide-react';
 import type {MouseEvent} from 'react';
 
+import {Bone, TextBone} from '@/components/shared/loading';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {ListBones} from '@/features/settings/components/list-bones';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';

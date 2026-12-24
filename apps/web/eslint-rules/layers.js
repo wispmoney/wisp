@@ -17,17 +17,6 @@ const SCREENS = ['home', 'trends', 'upcoming', 'accounts', 'settings', 'auth', '
 const SHARED = {name: 'shared', layer: 'shared'};
 const LAYERS = ['shared', 'banking', 'part', 'screen', 'app', 'catalogue'];
 
-const FOLDERS_BEFORE_THE_MOVE = [
-  [/^features\/dashboard\/api\/use-get-/, 'banking'],
-  [/^features\/dashboard\//, 'shared'],
-  [/^features\/insights\//, 'trends'],
-  [/^features\/banking\/components\/recurring-/, 'upcoming'],
-  [/^features\/banking\/components\/connect-bank-steps$/, 'add-data'],
-  [
-    /^features\/banking\/components\/(?:categorize-one-by-one|bank-transaction-category-impact)$/,
-    'transactions',
-  ],
-];
 const APP = /^(?:components\/shell\/|routes\/|(?:app|main|router|routeTree\.gen)$)/;
 
 const LAYER_NAMES = {
@@ -50,8 +39,6 @@ function placeOf(file) {
   const relative = path.relative(SRC, file).split(path.sep).join('/');
   if (relative.startsWith('..') || path.isAbsolute(relative)) return undefined;
   const module = relative.replace(/\.tsx?$/, '');
-  const moving = FOLDERS_BEFORE_THE_MOVE.find(([pattern]) => pattern.test(module));
-  if (moving) return moving[1] === 'shared' ? SHARED : featurePlace(moving[1]);
   const feature = module.match(/^features\/([^/]+)/)?.[1];
   if (feature) return featurePlace(feature);
   if (APP.test(module)) return {name: 'app', layer: 'app'};

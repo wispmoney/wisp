@@ -4,8 +4,8 @@ import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-d
 import {expect, home, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
-import {shownPeriod, spentFigure} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
+import {shownPeriod, spentFigure} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

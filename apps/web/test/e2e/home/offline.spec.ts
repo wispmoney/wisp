@@ -22,8 +22,8 @@ import {
 } from '../../fixtures';
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
-import {spentFigure} from '../../utils/insights';
 import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {spentFigure} from '../../utils/trends';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 

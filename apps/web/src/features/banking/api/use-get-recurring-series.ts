@@ -1,10 +1,10 @@
 import {useQuery} from '@tanstack/react-query';
 import type {RecurringSeriesLists, RecurringSeriesQuery} from '@wisp/contracts';
 
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
 
 import {recurringQueryKeys} from './recurring-query-keys';
+import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
 export const useGetRecurringSeries = (asOf: string, {refresh = false} = {}) => {
   const {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch} =

@@ -5,7 +5,7 @@ export const sourceTagSearch = {
   ref: z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined),
 };
 
-type SourceTagSearch = {ref?: string | number | boolean};
+export type SourceTagSearch = {ref?: string | number | boolean};
 
 export const sourceTagOf = (search: unknown): SourceTagSearch => {
   const parsed = z.object(sourceTagSearch).safeParse(search);

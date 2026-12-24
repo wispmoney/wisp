@@ -95,6 +95,23 @@ test('a moved file keeps its entry under its new path, and no more than it had',
   assert.match(check().output, /src\/features\/new\/panel\.tsx: design\/values 3 -> 5/);
 });
 
+test('a file split off a listed one takes over its violations, and the two list no more than it had', () => {
+  const split = 'src/features/new/panel.tsx';
+  write(split, SOURCE);
+  write(OLD, "export {row0} from '../new/panel';\n");
+  list({[split]: {'design/values': {count: 3}, 'layers/imports': {count: 1}}});
+  commit('split');
+  assert.equal(check().ok, true);
+
+  list({[OLD]: {'design/values': {count: 1}}, [split]: {'design/values': {count: 2}}});
+  assert.equal(check().ok, true);
+
+  list({[OLD]: {'design/values': {count: 1}}, [split]: {'design/values': {count: 3}}});
+  const {ok, output} = check();
+  assert.equal(ok, false);
+  assert.match(output, /src\/features\/new\/panel\.tsx: design\/values 2 -> 3/);
+});
+
 test('fixed violations leave the list', () => {
   list({[OLD]: {'design/values': {count: 1}}});
   commit('fix some');

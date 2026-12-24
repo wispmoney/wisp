@@ -4,37 +4,37 @@ import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react'
 
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {type BankArtworkLookup, useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {
-  isConnectedBank,
-  isFileConnection,
-  isReauthorizationRequired,
-} from '@/features/banking/utils/bank-sync-status';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
-
-import {useConnectBank} from '../api/use-connect-bank';
-import {
   type AccountFreshness,
   accountFreshness,
   connectionProblem,
-} from '../utils/account-freshness';
+} from '@/features/banking/utils/account-freshness';
 import {
   type AccountEntry,
   type BankGroup,
   type Money,
   accountBalance,
   groupAccounts,
-} from '../utils/account-groups';
+} from '@/features/banking/utils/account-groups';
+import {
+  isConnectedBank,
+  isFileConnection,
+  isReauthorizationRequired,
+} from '@/features/banking/utils/bank-sync-status';
+import {cn} from '@/utils/cn';
+import {formatCurrency} from '@/utils/format-currency';
+
 import {accountDetail} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';

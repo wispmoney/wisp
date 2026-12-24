@@ -1,6 +1,6 @@
 import type {StandsOutItem} from '@wisp/contracts';
 
-import {shortDate} from '@/features/accounts/utils/account-freshness';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {
@@ -8,8 +8,8 @@ import {
   newSeriesTitle,
   priceChangeTitle,
 } from '@/features/banking/utils/recurring-format';
-import {wholeCents} from '@/features/dashboard/utils/format';
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
+import {wholeCents} from '@/utils/format';
+import {formatMoney, toCents} from '@/utils/money';
 
 export function standsOutWords(
   item: StandsOutItem,

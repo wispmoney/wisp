@@ -38,7 +38,6 @@ import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transact
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
-import {CategorizeOneByOne} from '@/features/banking/components/categorize-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
   type BankTransactionSearchParams,
@@ -52,10 +51,6 @@ import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transactio
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
-import {
-  dateLabel,
-  useBankTransactionFilterLabels,
-} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -65,6 +60,10 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {savedDataStatus} from '@/utils/query-status';
 
+import {
+  dateLabel,
+  useBankTransactionFilterLabels,
+} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
@@ -74,6 +73,7 @@ import type {Facet} from '../utils/facets';
 import {countLabel} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
+import {CategorizeOneByOne} from './categorize-one-by-one';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {FiltersLayer} from './filters-layer';

@@ -1,9 +1,9 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {DataCoverage, HomeReadQuery, StandsOut} from '@wisp/contracts';
+import {useQuery} from '@tanstack/react-query';
+import type {HomeReadQuery, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
 
 export const FRESHNESS = {
@@ -24,15 +24,6 @@ export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
   });
   return {data, isError, error, refetch};
 }
-
-export const dataCoverageQueryOptions = (asOf: string) =>
-  queryOptions({
-    queryKey: dashboardQueryKeys.coverage(asOf),
-    queryFn: () =>
-      api.get<DataCoverage>(
-        `/bank-connections/coverage?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
-      ),
-  });
 
 const LATEST_TRANSACTIONS = 20;
 

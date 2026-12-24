@@ -8,12 +8,12 @@ import {useId, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
-import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {HttpError, wasToasted} from '@/utils/api';
 
 import {

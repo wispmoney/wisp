@@ -44,26 +44,6 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       filename: inSrc('catalogue/parts.tsx'),
       code: `import {NavItem} from '@/components/shell/nav-item';\nimport {HomePage} from '@/features/home/components/home-page';`,
     },
-    {
-      name: 'the helpers in dashboard are shared, and its requests are bank data',
-      filename: inSrc('features/banking/utils/recurring-format.ts'),
-      code: `import {signed} from '@/features/dashboard/utils/format';\nimport {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';`,
-    },
-    {
-      name: 'a helper in dashboard is placed as shared code',
-      filename: inSrc('features/dashboard/utils/format.ts'),
-      code: `import {formatCurrency} from '@/utils/format-currency';`,
-    },
-    {
-      name: 'a file in insights is placed as trends',
-      filename: inSrc('features/insights/components/category-page.tsx'),
-      code: `import {TrendsPage} from '@/features/trends/components/trends-page';`,
-    },
-    {
-      name: 'a trends file reads insights, which holds trends today',
-      filename: inSrc('features/trends/components/trends-page.tsx'),
-      code: `import {CategoryPage} from '@/features/insights/components/category-page';`,
-    },
   ],
   invalid: [
     {
@@ -91,7 +71,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     {
       name: 'a part reads a screen',
       filename: inSrc('features/add-data/components/add-data-sheet.tsx'),
-      code: `import {useConnectBank} from '@/features/accounts/api/use-connect-bank';`,
+      code: `import {useJoinAccounts} from '@/features/accounts/api/use-join-accounts';`,
       errors: [
         {
           messageId: 'up',
@@ -118,7 +98,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     {
       name: 'a screen reads another screen',
       filename: inSrc('features/home/utils/needs.ts'),
-      code: `import {freshness} from '@/features/accounts/utils/account-freshness';`,
+      code: `import {ownerBanks} from '@/features/accounts/utils/account-labels';`,
       errors: [{messageId: 'screens', data: {from: 'home', to: 'accounts'}}],
     },
     {
@@ -129,9 +109,9 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       errors: [{messageId: 'parts', data: {from: 'merchants', to: 'transactions'}}],
     },
     {
-      name: 'the requests in dashboard read a screen',
-      filename: inSrc('features/dashboard/api/use-get-bank-balance-trend.ts'),
-      code: `import {balanceDay} from '@/features/home/utils/balance-day';`,
+      name: 'a bank request reads a screen',
+      filename: inSrc('features/banking/api/use-get-bank-balance-trend.ts'),
+      code: `import {homeSearchSchema} from '@/features/home/utils/home-search';`,
       errors: [
         {
           messageId: 'up',
@@ -144,27 +124,23 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       ],
     },
     {
-      name: 'the files in banking that belong to a part or a screen',
+      name: 'bank data reads a component of a screen and of two parts',
       filename: inSrc('features/banking/components/bank-transaction-details.tsx'),
       code: [
-        `import {RecurringPage} from './recurring-page';`,
-        `import {ConnectBankSteps} from './connect-bank-steps';`,
-        `import {CategorizeOneByOne} from './categorize-one-by-one';`,
-        `import {Impact} from './bank-transaction-category-impact';`,
+        `import {RecurringPage} from '@/features/upcoming/components/recurring-page';`,
+        `import {ConnectBankSteps} from '@/features/add-data/components/connect-bank-steps';`,
+        `import {CategorizeOneByOne} from '@/features/transactions/components/categorize-one-by-one';`,
       ].join('\n'),
-      errors: [
-        '`upcoming` (a screen)',
-        '`add-data` (a part)',
-        '`transactions` (a part)',
-        '`transactions` (a part)',
-      ].map((to) => ({
-        messageId: 'up',
-        data: {
-          from: '`banking`',
-          to,
-          home: '`banking` or shared code (src/components, src/hooks or src/utils)',
-        },
-      })),
+      errors: ['`upcoming` (a screen)', '`add-data` (a part)', '`transactions` (a part)'].map(
+        (to) => ({
+          messageId: 'up',
+          data: {
+            from: '`banking`',
+            to,
+            home: '`banking` or shared code (src/components, src/hooks or src/utils)',
+          },
+        }),
+      ),
     },
     {
       name: 'a feature folder without a layer',

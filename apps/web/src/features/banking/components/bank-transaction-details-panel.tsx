@@ -3,13 +3,14 @@ import {ArrowLeftRight, FileQuestion} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
+import {BankTransactionCategoryImpactStep} from '@/features/transactions/components/bank-transaction-category-impact';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {errorCode} from '@/utils/api';
@@ -20,7 +21,6 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
 import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
-import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
 import {BankTransactionDetails, BankTransactionDetailsSkeleton} from './bank-transaction-details';
 import {MerchantLogoTile} from './merchant-logo-tile';
 

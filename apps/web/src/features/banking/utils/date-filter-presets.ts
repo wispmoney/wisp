@@ -12,7 +12,7 @@ import {
   subYears,
 } from 'date-fns';
 
-import {localDate} from '@/features/dashboard/utils/month';
+import {localDate} from '@/utils/month';
 
 type DateFilterRange = {from: string; to: string};
 

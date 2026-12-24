@@ -3,8 +3,9 @@ import {useLocation} from '@tanstack/react-router';
 import type {BankTransactionReviewCounts} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
+
+import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
 const AWAY_REFRESH_INTERVAL_MS = 5 * 60_000;
 

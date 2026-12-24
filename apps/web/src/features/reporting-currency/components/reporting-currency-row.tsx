@@ -2,8 +2,8 @@ import {toast} from 'sonner';
 
 import {CurrencyList} from '@/components/shared/currency-list';
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {Bone} from '@/components/shared/loading';
 import {PropertyRow} from '@/components/shared/property-list';
-import {Bone} from '@/features/dashboard/components/loading';
 import {SettingsPickerRow} from '@/features/settings/components/settings-picker-row';
 import {wasToasted} from '@/utils/api';
 

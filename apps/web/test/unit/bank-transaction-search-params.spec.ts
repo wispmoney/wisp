@@ -4,8 +4,8 @@ import {afterEach, expect, test} from 'vitest';
 
 import {appendBankTransactionFilterParams} from '../../src/features/banking/api/bank-transaction-filter-params';
 import type {BankTransactionSearchParams} from '../../src/features/banking/types/bank-transaction';
+import {periodDrill} from '../../src/features/banking/utils/drill-links';
 import {readBankTransactionSearch} from '../../src/features/banking/utils/transaction-address';
-import {periodDrill} from '../../src/features/dashboard/utils/drill-links';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const TAG_ID = '00000000-0000-4000-8000-000000000002';

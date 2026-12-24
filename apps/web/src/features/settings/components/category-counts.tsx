@@ -1,17 +1,17 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
+import {TextBone} from '@/components/shared/loading';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {useGetBankTransactionBreakdown} from '@/features/banking/api/use-get-bank-transaction-breakdown';
 import {CategoryName} from '@/features/banking/components/category-name';
 import {
   CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
   groupCategories,
 } from '@/features/banking/utils/bank-transaction-category-meta';
-import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {TextBone} from '@/features/dashboard/components/loading';
-import {historyFrom} from '@/features/dashboard/utils/history';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
+import {historyFrom} from '@/utils/history';
 
 function useCategoryCounts() {
   const today = useLocalDate();

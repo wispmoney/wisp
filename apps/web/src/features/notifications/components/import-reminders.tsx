@@ -6,6 +6,7 @@ import {
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 import type {ReactNode} from 'react';
 
+import {Bone, TextBone} from '@/components/shared/loading';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
@@ -14,7 +15,6 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
 import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 import {useKnownSize} from '@/hooks/use-known-size';

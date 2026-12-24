@@ -1,10 +1,7 @@
-import {Link, createFileRoute} from '@tanstack/react-router';
+import {createFileRoute} from '@tanstack/react-router';
 import {z} from 'zod';
 
-import {Button} from '@/components/ui/button';
-import {AuthLayout} from '@/features/auth/components/auth-layout';
-import {FadeSwitch} from '@/features/auth/components/fade-switch';
-import {LogInForm} from '@/features/auth/components/login-form';
+import {LogInPage} from '@/features/auth/components/login-page';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 import {sourceTagSearch} from '@/utils/source-tag';
 
@@ -26,31 +23,5 @@ export const Route = createFileRoute('/login')({
 });
 
 function LogIn() {
-  const {redirect, email, ref} = Route.useSearch();
-
-  return (
-    <AuthLayout title='Log in to Wisp'>
-      <FadeSwitch
-        viewKey='initial-options'
-        wrapperClassName='relative flex flex-col space-y-3'
-        layout
-        className='flex w-full flex-col'
-      >
-        <LogInForm redirectTo={redirect} defaultEmail={email} />
-        <p className='pt-3 text-center text-body-small text-muted-foreground'>
-          Don&apos;t have an account?{' '}
-          <Button variant='link' asChild className='h-fit px-1 py-0'>
-            <Link
-              to='/signup'
-              search={ref === undefined ? {} : {ref}}
-              className='text-foreground'
-              data-testid='signup-link'
-            >
-              Sign up
-            </Link>
-          </Button>
-        </p>
-      </FadeSwitch>
-    </AuthLayout>
-  );
+  return <LogInPage search={Route.useSearch()} />;
 }

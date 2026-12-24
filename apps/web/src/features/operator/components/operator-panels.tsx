@@ -11,10 +11,10 @@ import type {ReactNode} from 'react';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import type {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {parseCalendarDate} from '@/utils/month';
 
 import {
   useOperatorAiSpend,
@@ -78,7 +78,7 @@ function Loaded<T>({
   return children(query.data);
 }
 
-function Empty({children}: {children: ReactNode}) {
+export function Empty({children}: {children: ReactNode}) {
   return <p className='text-body-small text-muted-foreground'>{children}</p>;
 }
 

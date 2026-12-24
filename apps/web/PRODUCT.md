@@ -67,7 +67,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual".
-- Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and only the chart's reading names what is left over so far. The usual left over is the average of the newest complete months before the last month shown, and unknown with too few of them (`usualLeftOver` in `apps/web/src/features/insights/utils/cash-flow-months.ts`).
+- Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and only the chart's reading names what is left over so far. The usual left over is the average of the newest complete months before the last month shown, and unknown with too few of them (`usualLeftOver` in `apps/web/src/features/trends/utils/cash-flow-months.ts`).
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the average of earlier full weeks.
 - A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.

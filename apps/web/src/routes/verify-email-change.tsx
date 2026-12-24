@@ -1,8 +1,7 @@
-import {createFileRoute, redirect, useNavigate} from '@tanstack/react-router';
-import {useEffect, useRef} from 'react';
+import {createFileRoute, redirect} from '@tanstack/react-router';
 import {toast} from 'sonner';
 
-import {useVerifyEmailChange} from '@/features/auth/api/use-verify-email-change';
+import {VerifyEmailChangePage} from '@/features/auth/components/verify-email/verify-email-change-page';
 import {tokenSearchParamsSchema} from '@/features/auth/types/token.dto';
 
 export const Route = createFileRoute('/verify-email-change')({
@@ -23,19 +22,5 @@ export const Route = createFileRoute('/verify-email-change')({
 });
 
 function VerifyEmailChangeIndex() {
-  const navigate = useNavigate();
-  const {token, email} = Route.useSearch();
-  const {verifyEmailChange} = useVerifyEmailChange();
-  const hasStarted = useRef(false);
-
-  useEffect(() => {
-    // React: StrictMode runs effects twice in development.
-    if (hasStarted.current || !token || !email) return;
-    hasStarted.current = true;
-
-    verifyEmailChange({token, email});
-    void navigate({to: '/settings/profile', replace: true});
-  }, [email, navigate, token, verifyEmailChange]);
-
-  return null;
+  return <VerifyEmailChangePage search={Route.useSearch()} />;
 }

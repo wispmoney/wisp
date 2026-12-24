@@ -1,7 +1,7 @@
 import {createFileRoute} from '@tanstack/react-router';
 
-import {CategoryPage} from '@/features/insights/components/category-page';
-import {insightsSubPageSearchSchema} from '@/features/insights/types/insights-search';
+import {CategoryPage} from '@/features/trends/components/category-page';
+import {insightsSubPageSearchSchema} from '@/features/trends/types/trends-search';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 

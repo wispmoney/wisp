@@ -15,22 +15,15 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogCornerClose,
 } from '@/components/ui/responsive-dialog';
-import {
-  CONNECT_START_FAILED,
-  CONNECT_START_FAILED_TOAST,
-} from '@/features/accounts/api/use-connect-bank';
-import {
-  ConnectBankSteps,
-  type ConnectStep,
-  type ConnectingBank,
-} from '@/features/banking/components/connect-bank-steps';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {BUSY, isUnsettled, useFileImport} from '@/features/file-import/components/use-file-import';
 import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
+import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import type {AddDataAsk, SheetState} from '../use-add-data';
+import {ConnectBankSteps, type ConnectStep, type ConnectingBank} from './connect-bank-steps';
 
 type View = 'menu' | 'import' | 'connect';
 

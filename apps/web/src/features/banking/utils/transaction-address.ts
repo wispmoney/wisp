@@ -6,7 +6,7 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-import {localDate} from '@/features/dashboard/utils/month';
+import {localDate} from '@/utils/month';
 
 import {
   type BankTransactionSearchParams,

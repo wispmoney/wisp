@@ -1,10 +1,10 @@
 import type {Ref} from 'react';
 
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {Bone, TextBone} from '@/components/shared/loading';
+import type {Money} from '@/features/banking/utils/account-groups';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
-import type {Money} from '../utils/account-groups';
 import {headlineFigure} from '../utils/account-labels';
 import {type BalanceRange, NOTE, longest} from '../utils/balance-range';
 import {useBalanceView} from './use-balance-view';

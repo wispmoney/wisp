@@ -1,9 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {
-  cashFlowHistory,
-  comparedLeftOver,
-} from '../../src/features/insights/utils/cash-flow-months';
+import {cashFlowHistory, comparedLeftOver} from '../../src/features/trends/utils/cash-flow-months';
 
 test('a compared period older than the cash flow history gives no comparison', () => {
   const month = (start: string, income: string) => ({

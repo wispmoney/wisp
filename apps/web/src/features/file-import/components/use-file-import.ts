@@ -11,12 +11,12 @@ import type {
 import {type SetStateAction, useCallback, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
-import {useUpdateBankAccount} from '@/features/accounts/api/use-bank-account-settings';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
 
+import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {useImportFiles} from '../api/use-import-files';
 import {useConfirmLayout, useProposeLayout, useRejectLayout} from '../api/use-layout-proposals';

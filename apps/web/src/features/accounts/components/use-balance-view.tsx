@@ -3,20 +3,20 @@ import {type BankBalanceTrend, MAX_RANGE_PERIODS} from '@wisp/contracts';
 import {addDays, addMonths, endOfMonth, format, parseISO} from 'date-fns';
 import {useState} from 'react';
 
+import {BalanceChart, BalanceChartSkeleton} from '@/components/charts/balance-chart';
 import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';
-import {BalanceChart, BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
-import {periodDrill} from '@/features/dashboard/utils/drill-links';
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
-import {type BalancePoint, dayBalancePoints} from '@/features/dashboard/utils/history';
+import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
+import {shortDate} from '@/features/banking/utils/account-freshness';
+import {periodDrill} from '@/features/banking/utils/drill-links';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
+import {signed, wholeCents} from '@/utils/format';
 import {formatCurrency} from '@/utils/format-currency';
+import {type BalancePoint, dayBalancePoints} from '@/utils/history';
 
 import {accountBalancePoints} from '../utils/account-balance-points';
-import {shortDate} from '../utils/account-freshness';
 import {BALANCE_RANGES, type BalanceRange} from '../utils/balance-range';
 
 export type ChartAccount = {id: string; currency: string};

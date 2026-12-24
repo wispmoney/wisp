@@ -7,16 +7,16 @@ import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/components/shell/app-nav';
 import {BankDot} from '@/components/shell/nav-item';
 import {useAccountsBadge} from '@/components/shell/use-nav-badges';
-import {shortDate} from '@/features/accounts/utils/account-freshness';
-import {accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {formatMoney} from '@/features/dashboard/utils/money';
+import {shortDate} from '@/features/banking/utils/account-freshness';
+import {accountBalance, groupAccounts} from '@/features/banking/utils/account-groups';
+import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
 import {type FigureText, smallCents} from '@/utils/figure-text';
+import {formatMoney} from '@/utils/money';
 
-import {balanceDays} from '../utils/balance-day';
 import {type Failure, LoadFailed} from './load-failed';
 
 type BalanceProps = {

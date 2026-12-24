@@ -14,11 +14,11 @@ Code imports only from its own folder and from lower layers.
 | 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other |
 | 5. App       | Navigation (`src/components/shell`) and routes                                                                                                     |
 
-- `eslint-rules/layers.js` places every folder, including files whose folder doesn't match their layer yet. New code goes in the folders of this table. The catalogue may import anything.
+- `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
 - Inside a feature: `components`, `api`, `utils` and `types`, each only when it has something to hold. No barrel files: import from the file that defines the thing.
 - A route file holds the address, its search schema and its guards, and renders one feature page.
-- `eslint-suppressions.json` lists the known violations. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves, rename its entry before running lint. Never add one.
+- `eslint-suppressions.json` lists the known violations. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves or part of it moves to a new file, move its entry too before running lint. Never add one.
 - Copy the structure of `src/features/home`, apart from what the list names in it.
 
 ## Writing code
@@ -155,4 +155,4 @@ For screens that still use them.
 - A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
-- Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.
+- Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

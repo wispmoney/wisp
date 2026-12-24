@@ -1,0 +1,61 @@
+import {useMutation, useQueryClient} from '@tanstack/react-query';
+import type {
+  BankAccount,
+  BankAccountRemoveRequest,
+  BankConnection,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
+
+import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
+import {bankQueryKeys} from '@/features/banking/api/query-keys';
+import {HttpError, api} from '@/utils/api';
+
+import {invalidateAfterImportChange} from './use-bank-imports';
+
+type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
+
+export function useUpdateBankAccount() {
+  const queryClient = useQueryClient();
+  const {mutateAsync, isPending, variables} = useMutation<
+    BankAccount,
+    HttpError,
+    AccountRef & UpdateBankAccountRequest
+  >({
+    mutationFn: ({connectionId, accountId, ...body}) =>
+      api.patch<BankAccount>(
+        `/bank-connections/${connectionId}/accounts/${accountId}`,
+        body satisfies UpdateBankAccountRequest,
+      ),
+    onSuccess: async (account) => {
+      queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>
+        connections?.map((connection) => ({
+          ...connection,
+          bankAccounts: connection.bankAccounts.map((existing) =>
+            existing.id === account.id ? account : existing,
+          ),
+        })),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
+        invalidateBankDerivedData(queryClient),
+      ]);
+    },
+  });
+  return {updateBankAccount: mutateAsync, isPending, variables};
+}
+
+export const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
+
+export function useRemoveBankAccount() {
+  const queryClient = useQueryClient();
+  const {mutateAsync, isPending} = useMutation<void, HttpError, AccountRef>({
+    mutationKey: REMOVE_BANK_ACCOUNT_KEY,
+    mutationFn: async ({connectionId, accountId}) => {
+      await api.delete<void>(`/bank-connections/${connectionId}/accounts/${accountId}`, {
+        confirmation: 'DELETE',
+      } satisfies BankAccountRemoveRequest);
+    },
+    onSuccess: () => invalidateAfterImportChange(queryClient),
+  });
+  return {removeBankAccount: mutateAsync, isPending};
+}

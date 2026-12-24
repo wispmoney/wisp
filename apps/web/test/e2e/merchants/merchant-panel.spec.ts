@@ -17,7 +17,6 @@ import {
   fulfillError,
   holdRequests,
 } from '../../utils/api-mocks';
-import {merchantIdOf} from '../../utils/insights';
 import {
   animationsSettled,
   boxOf,
@@ -28,6 +27,7 @@ import {barFills, chartBars, inspectBar, panelChart, themeColour} from '../../ut
 import {paymentPath} from '../../utils/payment-details';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
+import {merchantIdOf} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 

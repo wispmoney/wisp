@@ -8,10 +8,10 @@ import {IconButton} from '@/components/core/icon-button';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
 import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
+import {formatMoney, toCents} from '@/utils/money';
 
 import {useExportView} from '../hooks/use-export-view';
 import {countLabel, signedAmount} from '../utils/lines';

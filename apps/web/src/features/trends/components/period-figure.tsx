@@ -1,0 +1,56 @@
+import type {ReactNode} from 'react';
+
+import {TextBone} from '@/components/shared/loading';
+import {wholeCents} from '@/utils/format';
+
+export function PeriodFigure({
+  name,
+  label,
+  counted,
+  figure,
+  note,
+}: {
+  name: string;
+  label: string;
+  counted: string | undefined;
+  figure: string | undefined;
+  note: ReactNode;
+}) {
+  return (
+    <section aria-label={name} aria-busy={figure === undefined || undefined} className='min-w-0'>
+      <p className='text-body-small text-muted-foreground'>
+        {label}
+        {counted && ` so far, to ${counted}`}
+      </p>
+      <p className='mt-1 numeric text-3xl leading-9 font-semibold tracking-tight @max-[15rem]:text-2xl'>
+        {figure ?? <TextBone className='w-[3.5em]' />}
+      </p>
+      <p className='mt-1 min-h-[1lh] text-body-small text-muted-foreground'>
+        {figure === undefined ? <TextBone className='w-[15em]' /> : note}
+      </p>
+    </section>
+  );
+}
+
+export function FigureComparison({
+  change,
+  against,
+  currency,
+  moreIsGood = false,
+}: {
+  change: number | null;
+  against: ReactNode;
+  currency: string | null;
+  moreIsGood?: boolean;
+}) {
+  if (change === null) return <>Not enough history to compare with {against}</>;
+  if (change === 0) return <>About the same as {against}</>;
+  return (
+    <>
+      <span className={change > 0 === moreIsGood ? 'text-success' : 'text-warning'}>
+        {wholeCents(Math.abs(change), currency)} {change > 0 ? 'more' : 'less'}
+      </span>{' '}
+      than {against}
+    </>
+  );
+}

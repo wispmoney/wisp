@@ -2,8 +2,8 @@ import type {RecurringSeriesLists} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {type MonthItem, monthItems, nextMonthItems} from '@/features/banking/utils/recurring-month';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {toCents} from '@/features/dashboard/utils/money';
+import {toCents} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
 
 const DUE_DAYS = 14;
 export const DUE_ROWS = 6;

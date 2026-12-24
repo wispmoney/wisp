@@ -8,9 +8,9 @@ import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {cn} from '@/utils/cn';
+import {parseCalendarDate} from '@/utils/month';
 
 import {DUE_ROWS} from '../utils/due-soon';
 

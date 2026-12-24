@@ -1,7 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {awaitingFirstFetch, withData} from '../../src/features/home/utils/first-fetch';
+import {awaitingFirstFetch, withData} from '../../src/features/banking/utils/first-fetch';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {importedFiles} from '../data/bank-import.data';
 

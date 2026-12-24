@@ -9,19 +9,17 @@ import type {
 import {ChevronRight, History, type LucideIcon, Repeat, Store} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
-import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {Skeleton} from '@/components/ui/skeleton';
-import {ChartTable} from '@/features/dashboard/components/chart-table';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {ChartTable} from '@/components/charts/chart-table';
 import {
   PanelBarChart,
   type PanelChartNote,
   PanelChartTitle,
-} from '@/features/dashboard/components/panel-bar-chart';
-import {formatMonth} from '@/features/dashboard/utils/month';
-import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
-import {latestWindow} from '@/features/dashboard/utils/period-window';
+} from '@/components/charts/panel-bar-chart';
+import {PANEL_CHART_HEIGHTS} from '@/components/charts/panel-chart-heights';
+import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {Bone, TextBone} from '@/components/shared/loading';
+import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {Skeleton} from '@/components/ui/skeleton';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {
@@ -36,6 +34,8 @@ import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {formatMonth} from '@/utils/month';
+import {latestWindow} from '@/utils/period-window';
 
 import {merchantQueryKeys} from '../api/merchant-query-keys';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';

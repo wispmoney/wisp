@@ -1,7 +1,7 @@
 import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
-import {formatMonth} from '@/features/dashboard/utils/month';
+import {toCents} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 const DAY_MS = 86_400_000;
 

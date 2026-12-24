@@ -6,6 +6,7 @@ import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {
@@ -16,12 +17,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
 import {useHeldFailure} from '../api/use-held-failure';
-import {
-  FRESHNESS,
-  dataCoverageQueryOptions,
-  useLatestTransactions,
-  useStandsOut,
-} from '../api/use-home-reads';
+import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {dueRowCount, dueSoon} from '../utils/due-soon';

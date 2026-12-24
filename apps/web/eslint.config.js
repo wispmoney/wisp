@@ -313,7 +313,7 @@ export default [
     },
   },
   {
-    files: ['src/routes/{terms,privacy}.tsx'],
+    files: ['src/features/support/components/{terms,privacy}-page.tsx'],
     rules: {'copy/text': ['error', {namesWisp: true}]},
   },
   {
