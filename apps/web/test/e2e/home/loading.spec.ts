@@ -364,8 +364,8 @@ test('a retry that fills in the balance leaves the focus in a message the person
   const release = await holdRequests(page, '**/bank-connections');
   const close = toasts(page).getByRole('button', {name: 'Close'});
   try {
-    await failed.getByRole('button', {name: 'Try again'}).press('Enter');
-    await expect(failed.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+    await page.getByRole('button', {name: 'Try again'}).press('Enter');
+    await expect(page.getByRole('button', {name: 'Trying again…'})).toBeVisible();
     await page.keyboard.press('F6');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -393,12 +393,13 @@ for (const {device, viewport} of [
     const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
     await expect(failed).toBeVisible();
     await expect(sidebar(page).addData).toBeVisible();
-    const tryAgain = failed.getByRole('button', {name: 'Try again'});
+    const tryAgain = page.getByRole('button', {name: 'Try again'});
     const release = await holdRequests(page, '**/bank-connections');
     await tryAgain.focus();
     await page.keyboard.press('Enter');
     try {
-      await expect(failed.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+      await expect(failed).toBeVisible();
     } finally {
       release();
     }

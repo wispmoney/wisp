@@ -7,10 +7,10 @@ import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list'
 import {Bone, TextBone} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
-import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
+import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {type BankArtworkLookup, useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';

@@ -12,9 +12,8 @@ import {
   SettingsDialog,
   preloadSettings,
   useNoteAppShown,
-  useSettingsView,
-  validateSettingsSearch,
 } from '@/features/settings/utils/settings-address';
+import {useSettingsView, validateSettingsSearch} from '@/hooks/use-settings-view';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{

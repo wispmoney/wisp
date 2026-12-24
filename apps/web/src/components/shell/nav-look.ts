@@ -16,12 +16,3 @@ export const NAV_ITEM = cn(
   'max-wide:forced-colors:aria-[current=page]:before:absolute max-wide:forced-colors:aria-[current=page]:before:inset-0 max-wide:forced-colors:aria-[current=page]:before:rounded-tab max-wide:forced-colors:aria-[current=page]:before:border max-wide:forced-colors:aria-[current=page]:before:border-forced-edge max-wide:forced-colors:aria-[current=page]:before:transition-[translate,scale] max-wide:forced-colors:aria-[current=page]:before:duration-change max-wide:forced-colors:aria-[current=page]:before:ease-settle dock-small:forced-colors:aria-[current=page]:before:translate-y-dock-drop dock-small:forced-colors:aria-[current=page]:before:scale-y-(--dock-small)',
   'wide:aria-[current=page]:before:absolute wide:aria-[current=page]:before:inset-x-0 wide:aria-[current=page]:before:-bottom-px wide:aria-[current=page]:before:h-0.5 wide:aria-[current=page]:before:rounded-xs wide:aria-[current=page]:before:bg-action wide:forced-colors:aria-[current=page]:before:h-1 wide:forced-colors:aria-[current=page]:before:bg-forced-edge',
 );
-
-export const PROFILE = cn(
-  'grid size-avatar shrink-0 cursor-pointer place-items-center rounded-full bg-tint font-text text-avatar text-action',
-  'hit-area press transition-[scale,opacity] duration-press max-wide:border-3 max-wide:border-paper',
-  'aria-[current=page]:bg-action aria-[current=page]:text-on-action',
-);
-
-export const PROFILE_MARK =
-  'absolute inset-x-0 -bottom-[calc((var(--spacing-mast)-var(--spacing-avatar))/2+1px)] hidden h-0.5 rounded-xs bg-action wide:in-aria-[current=page]:block forced-colors:h-1 forced-colors:bg-forced-edge';

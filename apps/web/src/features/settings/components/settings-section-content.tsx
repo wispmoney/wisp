@@ -7,8 +7,8 @@ import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import type {SettingsSectionKey} from '@/hooks/use-settings-view';
 
-import type {SettingsSectionKey} from '../sections';
 import {IntegrationsSettings} from './access-tokens/integrations-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';

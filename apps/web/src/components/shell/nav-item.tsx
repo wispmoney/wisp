@@ -1,7 +1,7 @@
 import type {LucideIcon} from 'lucide-react';
-import type {ComponentProps} from 'react';
 
 import {Badge} from '@/components/core/badge';
+import {BankDot} from '@/features/banking/components/bank-dot';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
@@ -53,15 +53,5 @@ export function NavItemContent({
       )}
       {badge?.count === null && <BankDot />}
     </>
-  );
-}
-
-export function BankDot({className, ...props}: ComponentProps<'i'>) {
-  return (
-    <i
-      aria-hidden
-      className={cn('size-2 shrink-0 rounded-full bg-negative', className)}
-      {...props}
-    />
   );
 }

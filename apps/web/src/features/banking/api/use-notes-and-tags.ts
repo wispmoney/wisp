@@ -1,5 +1,6 @@
 import {
   type QueryClient,
+  queryOptions,
   useIsMutating,
   useMutation,
   useQuery,
@@ -27,13 +28,14 @@ import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
 
 const tagQueryKeys = {all: ['tags'] as const};
 
+const tagsQueryOptions = queryOptions({
+  queryKey: tagQueryKeys.all,
+  queryFn: () => api.get<TagWithCount[]>('/tags'),
+});
+
 export const useGetTags = () => {
-  const query = useQuery({
-    queryKey: tagQueryKeys.all,
-    queryFn: () => api.get<TagWithCount[]>('/tags'),
-  });
-  const {data: tags, isPending, isError, error, refetch} = query;
-  return {tags, isPending, isError, error, refetch};
+  const {data: tags, isPending, isError, error, fetchStatus, refetch} = useQuery(tagsQueryOptions);
+  return {tags, isPending, isError, error, fetchStatus, refetch};
 };
 
 function refreshFiltered(

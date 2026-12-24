@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
+import type {BankTransactionTotals, ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -17,7 +17,14 @@ import {
   holdRequests,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atDoubleText,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {datesButton, filterChip} from '../../utils/transaction-filters';
@@ -161,7 +168,7 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
   await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
-  await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
+  await expect(filters.getByText(/^429 · \d{2}:\d{2}$/)).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   const releaseRefetch = await holdRequests(page, `${API_URL}/bank-connections`);
@@ -169,17 +176,17 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
     await refocus(page);
     await expect.poll(() => releaseRefetch.held.length).toBe(1);
     await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
-    await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
+    await expect(filters.getByText(/^429 · \d{2}:\d{2}$/)).toBeVisible();
 
     available = true;
-    await alert.getByRole('button', {name: 'Try again'}).press('Enter');
-    const retrying = alert.getByRole('button', {name: 'Trying again…'});
+    await filters.getByRole('button', {name: 'Try again'}).press('Enter');
+    const retrying = filters.getByRole('button', {name: 'Trying again…'});
     await expect(retrying).toBeDisabled();
     await expect(retrying).toBeFocused();
   } finally {
     releaseRefetch();
   }
-  await expect(filters.getByRole('button', {name: /Daily spending/})).toBeVisible();
+  await expect(filters.getByRole('button', {name: /Daily spending/})).toBeFocused();
 });
 
 test('filters by bank account and by a booking day typed as its first and last date', async ({
@@ -632,6 +639,70 @@ test.describe('on a phone', () => {
     expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
     await expect(transactionRow(page, 'Salary').root).toBeVisible();
   });
+});
+
+test('the button that shows the transactions keeps its height inside the sheet as its count loads and changes, at every width and text size', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await bankData({accounts: [{transactions: [coffee()]}]});
+  await page.goto('/transactions');
+  await expect(transactionList(page).rows).toHaveCount(1);
+  let count = 0;
+  const answer = await holdRequests(page, '**/bank-transactions/totals?*', {
+    then: (route) =>
+      fulfillJson<BankTransactionTotals>(route, {
+        baseCurrency: 'EUR',
+        spending: '0.00',
+        income: '0.00',
+        net: '0.00',
+        count,
+        excluded: {missingBaseAmount: 0},
+      }),
+  });
+  const {open, root, show} = filterPanel(page);
+  await open('Type');
+  const types = root.locator('[aria-pressed]');
+  await types.nth(0).click();
+  await expect(show).toHaveText('Show transactions');
+  const heights = async () => {
+    const found: Record<string, number> = {};
+    for (const [text, at] of [
+      ['100%', atUsualText],
+      ['150%', atLargeText],
+      ['200%', atDoubleText],
+    ] as const)
+      await at(page, async () => {
+        for (const width of [320, 360, 390, 430, 1000, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          await animationsSettled(root);
+          const [button, sheet] = [await boxOf(show), await boxOf(root)];
+          expect(button.x + button.width, `${width}px, ${text}`).toBeLessThan(
+            sheet.x + sheet.width,
+          );
+          found[`${width}px, ${text}`] = button.height;
+        }
+      });
+    return found;
+  };
+  const loading = await heights();
+  answer();
+  await expect(show).toHaveText('Show 0 transactions');
+  expect(await heights()).toEqual(loading);
+  for (const [index, [next, label]] of (
+    [
+      [1, 'Show 1 transaction'],
+      [7, 'Show 7 transactions'],
+      [123, 'Show 123 transactions'],
+      [12_345, 'Show 12,345 transactions'],
+    ] as const
+  ).entries()) {
+    count = next;
+    await types.nth(index + 1).click();
+    await expect(show).toHaveText(label);
+    expect(await heights(), label).toEqual(loading);
+  }
 });
 
 test('at 320px, a booking date range typed in Dates stays within the screen', async ({

@@ -10,3 +10,11 @@ export function LineBone({className}: {className: string}) {
     />
   );
 }
+
+export function WordBone({className}: {className: string}) {
+  return (
+    <span className={cn('block max-w-full', className)}>
+      <span className='inline-block h-[0.7em] w-full rounded-full bg-surface motion-safe:animate-breathe' />
+    </span>
+  );
+}

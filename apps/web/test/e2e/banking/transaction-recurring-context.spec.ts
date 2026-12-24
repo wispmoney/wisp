@@ -1,7 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {test as base, expect, paymentDetails} from '../../fixtures';
+import {
+  test as base,
+  expect,
+  paymentDetails,
+  rowParts,
+  transactionDetails,
+  transactionList,
+} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -376,4 +383,18 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       '29 Jul 2026€1.00 more than before-€10.99',
     ]);
   });
+});
+
+test('Enter on the recurring payment in a transaction’s details opens it on Upcoming', async ({
+  page,
+}) => {
+  await page.clock.install({time: NOW});
+  await page.goto('/transactions');
+  await rowParts(transactionList(page).rows.first()).open.click();
+  const {series} = transactionDetails(page);
+  await expect(series).toHaveText('Recurring paymentMonthly · Next expected 29 Nov 2026');
+  const address = await seriesUrl(series);
+  await series.press('Enter');
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('region', {name: 'Recurring payment details'})).toBeVisible();
 });

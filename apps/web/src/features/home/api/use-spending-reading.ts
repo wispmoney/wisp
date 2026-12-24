@@ -1,4 +1,4 @@
-import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import {keepPreviousData, queryOptions, useQuery} from '@tanstack/react-query';
 import type {HomeReadQuery, ReportScopeQuery, ScopedSpendingPace} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
@@ -28,8 +28,8 @@ const readPace = (asOf: string, scope: HomeScope) =>
 const startsAfterCount = (pace: ScopedSpendingPace) =>
   pace.lastCoveredDay !== null && pace.lastCoveredDay < pace.start;
 
-export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) {
-  const query = useQuery({
+const spendingQueryOptions = (asOf: string, {accounts, period}: HomeScope) =>
+  queryOptions({
     queryKey: dashboardQueryKeys.homeSpending(asOf, accounts ?? null, period ?? null),
     queryFn: async () => {
       const pace = await readPace(asOf, {accounts, period});
@@ -38,8 +38,13 @@ export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) 
       const {heldBackBy, outOfDate} = pace.scope;
       return {...counted, scope: {...counted.scope, heldBackBy, outOfDate}};
     },
-    placeholderData: keepPreviousData,
     ...FRESHNESS,
+  });
+
+export function useSpendingReading(asOf: string, scope: HomeScope) {
+  const query = useQuery({
+    ...spendingQueryOptions(asOf, scope),
+    placeholderData: keepPreviousData,
   });
   return {
     pace: query.isPlaceholderData ? undefined : query.data,
@@ -47,7 +52,7 @@ export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) 
     isError: query.isError,
     isPending: query.isPending,
     isPaused: query.isPaused,
-    isFetching: query.isFetching,
+    fetchStatus: query.fetchStatus,
     error: query.error,
     refetch: query.refetch,
   };

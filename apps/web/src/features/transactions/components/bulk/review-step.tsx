@@ -2,13 +2,11 @@ import type {UseQueryResult} from '@tanstack/react-query';
 import type {BankTransactionBulkCategoryPreview, BankTransactionCategory} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {FailedRead} from '@/components/core/failed-read';
-import {LineBone} from '@/components/core/line-bone';
+import {FailedLoad} from '@/components/core/failed-load';
 import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
-import {loadFailureText} from '@/components/shared/load-failure';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
-import {useReadFailure} from '@/hooks/use-read-failure';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
 import {shortDate, signedAmount} from '../../utils/lines';
@@ -17,13 +15,6 @@ import {type BulkDraft, similarToChange} from './bulk-draft';
 import {Scope} from './scope';
 
 type Similar = BankTransactionBulkCategoryPreview['transactions'];
-
-const LOOKING = (
-  <>
-    <span className='sr-only'>Looking for them</span>
-    <LineBone className='h-[1lh] w-40' />
-  </>
-);
 
 function similarDetail(rows: Similar, total: number) {
   const merchants = new Set(rows.map(({displayDescription}) => displayDescription)).size;
@@ -40,7 +31,7 @@ export function BulkReviewStep({
   preview: UseQueryResult<BankTransactionBulkCategoryPreview, Error>;
   onIncludeSimilar: (included: boolean) => void;
 }) {
-  const failure = useReadFailure(preview);
+  const failure = useHeldFailure(preview, preview.data === undefined);
   const [last, setLast] = useState(preview.data);
   if (preview.data && preview.data !== last) setLast(preview.data);
   const listed = failure ? undefined : (preview.data ?? last);
@@ -55,22 +46,20 @@ export function BulkReviewStep({
       <div className='mt-2 grid border-t border-rule *:col-start-1 *:row-start-1'>
         <div
           className={cn(failure && 'invisible')}
-          inert={failure !== null || undefined}
+          inert={failure !== undefined || undefined}
           aria-busy={preview.isPending || undefined}
         >
           <Switch
             label='Include similar transactions'
-            detail={preview.isPending ? LOOKING : similarDetail(similar, total)}
+            detail={preview.isPending ? undefined : similarDetail(similar, total)}
+            waitsFor={preview.isPending ? 'Looking for them' : undefined}
             checked={draft.includesSimilar && (preview.isPending || similar.length > 0)}
             disabled={preview.isPending || similar.length === 0}
             onCheckedChange={onIncludeSimilar}
           />
         </div>
         {failure && (
-          <FailedRead
-            text={loadFailureText("Couldn't find similar transactions", failure)}
-            onRetry={() => preview.refetch()}
-          />
+          <FailedLoad size='line' title="Couldn't find similar transactions" failure={failure} />
         )}
       </div>
       {changing.length > 0 && (

@@ -7,14 +7,13 @@ import {
 import {Landmark, Tag} from 'lucide-react';
 import {useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {Choice} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
+import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
-import {FailedAt, describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
@@ -199,44 +198,18 @@ export function AmountPane({
 
 const SEARCHED_ACCOUNTS = 8;
 
-function PaneFailed({
-  title,
-  error,
-  onRetry,
-}: {
-  title: string;
-  error: unknown;
-  onRetry: () => Promise<unknown>;
-}) {
-  const failure = describeFailure(error);
-  const [retrying, setRetrying] = useState(false);
-  const retry = async () => {
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  };
-  return (
-    <div role='alert' className='flex flex-col items-start gap-1 py-3 font-text'>
-      <h3 className='text-choice text-ink'>{title}</h3>
-      <p className='text-detail text-ink-quiet'>{failure.description}</p>
-      <p className='text-detail text-ink-quiet tabular-nums'>
-        {failure.code && `${failure.code} · `}
-        <FailedAt />
-      </p>
-      <Button variant='text' busy={retrying} busyLabel='Trying again…' onClick={() => void retry()}>
-        Try again
-      </Button>
-    </div>
-  );
-}
-
 export function AccountPane({filters, onChange}: PaneProps) {
-  const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
-  if (isError)
-    return <PaneFailed title="Couldn't load bank accounts" error={error} onRetry={refetch} />;
+  const {accounts, isPending, failure} = useActiveBankAccounts();
+  if (failure)
+    return (
+      <FailedLoad
+        title="Couldn't load bank accounts"
+        titleAs='h3'
+        showsCode
+        failure={failure}
+        className='py-3'
+      />
+    );
   if (isPending)
     return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
   if (accounts.length > SEARCHED_ACCOUNTS)

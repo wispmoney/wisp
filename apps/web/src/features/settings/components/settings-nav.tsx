@@ -5,10 +5,10 @@ import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
 import {SidebarMenuButton} from '@/components/ui/sidebar';
 import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
+import type {SettingsView} from '@/hooks/use-settings-view';
 import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
-import type {SettingsView} from '../utils/settings-address';
 
 function SectionLink({
   section,

@@ -190,11 +190,11 @@ test('on a touch phone, Clear search and filters empties the search even when th
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const {search, noMatches, rows} = transactionList(page);
+  const {search, clearSearchAndFilters, rows} = transactionList(page);
   await search.tap();
   await page.keyboard.type('bakery');
   await expect(page).toHaveURL(/search=bakery/);
-  await tapLeavingFocus(noMatches.getByRole('button', {name: 'Clear search and filters'}));
+  await tapLeavingFocus(clearSearchAndFilters);
   await expect(search).toHaveValue('');
   await expect(page).not.toHaveURL(/search=/);
   await expect(rows).toHaveCount(50);

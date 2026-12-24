@@ -26,10 +26,8 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkEnd, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
-import {EmptyState} from '@/components/core/empty-state';
-import {FailedRead} from '@/components/core/failed-read';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
@@ -47,9 +45,11 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
-import {BankDot, NavItemContent} from '@/components/shell/nav-item';
-import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
+import {NavItemContent} from '@/components/shell/nav-item';
+import {NAV, NAV_ITEM} from '@/components/shell/nav-look';
 import {NavSurface} from '@/components/shell/nav-surface';
+import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {SpendingChart} from '@/features/home/components/spending-chart';
 import type {SpendingDay} from '@/features/home/utils/spending-days';
@@ -57,7 +57,8 @@ import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {Interactive} from './interactive';
-import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {SharedRows} from './shared-rows';
 
 const SPENT = [
   950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
@@ -149,6 +150,7 @@ const COLOURS = [
   'grid',
   'positive',
   'negative',
+  'attention',
   'bank-mark-plate',
 ];
 
@@ -496,11 +498,11 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Focus on a part that scrolls'>
-            <FocusedWithin data-sample='scroll-focus' parts='[data-id$="viewport"]'>
+            <ForcedWithin data-sample='scroll-focus' force='focus' parts='[data-id$="viewport"]'>
               <ScrollArea label='Long name' className='h-20 rounded-focus'>
                 <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
               </ScrollArea>
-            </FocusedWithin>
+            </ForcedWithin>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>
@@ -729,6 +731,30 @@ export function Catalogue() {
               Load more
             </Button>
           </Specimen>
+          <Specimen state='Waiting, from its middle'>
+            <Button
+              data-sample='text-busy-middle'
+              busy
+              busyLabel='Trying again…'
+              waitsAt='middle'
+              icon={<RotateCcw />}
+              variant='text'
+            >
+              Try again
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting, from its start'>
+            <Button
+              data-sample='text-busy-start'
+              busy
+              busyLabel='Trying again…'
+              waitsAt='start'
+              icon={<RotateCcw />}
+              variant='text'
+            >
+              Try again
+            </Button>
+          </Specimen>
           <Specimen state='Waiting, empty label'>
             <Button data-sample='text-busy-blank' busy busyLabel='' variant='text'>
               Load more
@@ -749,49 +775,45 @@ export function Catalogue() {
           <Specimen state='Default'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline' variant='inline'>
-                Try again
-              </Button>
+              <InlineAction data-sample='inline'>Try again</InlineAction>
             </p>
           </Specimen>
           <Specimen state='Hover'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-hover' data-force='hover' variant='inline'>
+              <InlineAction data-sample='inline-hover' data-force='hover'>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Focus'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-focus' data-force='focus' variant='inline'>
+              <InlineAction data-sample='inline-focus' data-force='focus'>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Pressed'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-force='press' variant='inline'>
-                Try again
-              </Button>
+              <InlineAction data-force='press'>Try again</InlineAction>
             </p>
           </Specimen>
           <Specimen state='Disabled'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-disabled' disabled variant='inline'>
+              <InlineAction data-sample='inline-disabled' disabled>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
           <Specimen state='Waiting'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
-              <Button data-sample='inline-busy' busy variant='inline'>
+              <InlineAction data-sample='inline-busy' busy>
                 Try again
-              </Button>
+              </InlineAction>
             </p>
           </Specimen>
         </Specimens>
@@ -1329,14 +1351,14 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
-              <FocusedWithin data-sample='chip-focus' parts='button'>
+              <ForcedWithin data-sample='chip-focus' force='focus' parts='button'>
                 <FilterChip
                   label='Over €100'
                   name='amount'
                   onEdit={() => undefined}
                   onRemove={() => undefined}
                 />
-              </FocusedWithin>
+              </ForcedWithin>
             </div>
           </Specimen>
           <Specimen state='Filter chip, long text'>
@@ -1478,25 +1500,6 @@ export function Catalogue() {
         </div>
       </Chapter>
 
-      <Chapter id='failed-read' title='A part that failed to load'>
-        <Specimens>
-          <Specimen state='Default'>
-            <div data-sample='failed-read'>
-              <FailedRead
-                text="Couldn't load your tags."
-                onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
-              />
-            </div>
-          </Specimen>
-          <Specimen state='With a reason'>
-            <FailedRead
-              text="Couldn't find similar transactions. You're offline."
-              onRetry={() => Promise.resolve()}
-            />
-          </Specimen>
-        </Specimens>
-      </Chapter>
-
       <Chapter id='loading' title='Loading'>
         <div data-sample='bones' className='wide:w-1/2'>
           <RowBones count={3} />
@@ -1519,30 +1522,7 @@ export function Catalogue() {
         </Specimens>
       </Chapter>
 
-      <Chapter id='empty' title='Empty and no matches'>
-        <Specimens>
-          <Specimen state='No matches'>
-            <div data-sample='empty'>
-              <EmptyState
-                icon={<Search />}
-                title='No matches'
-                detail='Try a merchant, note or exact amount.'
-                action={<Button variant='text'>Clear search and filters</Button>}
-              />
-            </div>
-          </Specimen>
-          <Specimen state='Nothing yet'>
-            <EmptyState
-              icon={<Inbox />}
-              title='No transactions yet'
-              detail='Import a statement file to see them here.'
-            />
-          </Specimen>
-          <Specimen state='Long text'>
-            <EmptyState icon={<Search />} title={UNBROKEN} detail={LONG_NAME} />
-          </Specimen>
-        </Specimens>
-      </Chapter>
+      <SharedRows />
 
       <Interactive />
     </div>

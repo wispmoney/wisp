@@ -64,7 +64,6 @@ export function SaveDraft({
   return (
     <CommitButton
       busy={useIsWritingTransaction(kind, transactionId)}
-      isRetry={failed}
       disabled={draft[kind] === null}
       failure={failed ? DRAFT_FAILURE[kind] : null}
       onClick={onSave}
