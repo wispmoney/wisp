@@ -10,6 +10,7 @@ import {LockKeyhole} from 'lucide-react';
 import {useId, useState} from 'react';
 import {Bar, BarChart, ComposedChart, LabelList, Line, XAxis, YAxis} from 'recharts';
 
+import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
@@ -21,12 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {useLogOut} from '@/hooks/use-logout';
+import {parseCalendarDate} from '@/utils/month';
 
 import {operatorRefusal, useOperatorStats} from '../api/use-operator-stats';
 import {OperatorControls} from './operator-controls';
-import {AiSpendPanel, BanksPanel, PanelCard, SpeedPanel, Table} from './operator-panels';
+import {AiSpendPanel, BanksPanel, Empty, PanelCard, SpeedPanel, Table} from './operator-panels';
 
 const ALL_SOURCES = 'All sources';
 const SOURCE_LABEL_LENGTH = 18;
@@ -38,6 +39,15 @@ const sourceLabel = (source: string) =>
   source.length > SOURCE_LABEL_LENGTH ? `${source.slice(0, SOURCE_LABEL_LENGTH - 1)}…` : source;
 
 export function StatsPage() {
+  return (
+    <AppBodyLayout>
+      <h1 className='mb-5 text-page-title max-md:mb-4'>Stats</h1>
+      <StatsBody />
+    </AppBodyLayout>
+  );
+}
+
+function StatsBody() {
   const {data, error, isPending, refetch} = useOperatorStats();
   if (isPending) return null;
   if (error) {
@@ -144,7 +154,7 @@ function WeeklyCard({rows}: {rows: Row[]}) {
       </CardHeader>
       <CardContent>
         {data.length === 0 ? (
-          <p className='text-body-small text-muted-foreground'>No sign-ups yet.</p>
+          <Empty>No sign-ups yet.</Empty>
         ) : (
           <ChartContainer
             className='aspect-auto h-60 w-full'

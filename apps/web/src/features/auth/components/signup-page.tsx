@@ -1,23 +1,14 @@
-import {Link, createFileRoute} from '@tanstack/react-router';
-import {z} from 'zod';
+import {Link} from '@tanstack/react-router';
 
 import {Button} from '@/components/ui/button';
-import {AuthLayout} from '@/features/auth/components/auth-layout';
-import {FadeSwitch} from '@/features/auth/components/fade-switch';
-import {SignUpForm} from '@/features/auth/components/signup-form';
-import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
-import {sourceTagSearch} from '@/utils/source-tag';
+import type {SourceTagSearch} from '@/utils/source-tag';
 
-export const Route = createFileRoute('/signup')({
-  component: SignUp,
-  validateSearch: z.object(sourceTagSearch),
-  beforeLoad: ({context}) => {
-    handleUnauthenticatedRedirect(context);
-  },
-});
+import {AuthLayout} from './auth-layout';
+import {FadeSwitch} from './fade-switch';
+import {SignUpForm} from './signup-form';
 
-function SignUp() {
-  const {ref} = Route.useSearch();
+export function SignUpPage({search}: {search: SourceTagSearch}) {
+  const {ref} = search;
   return (
     <AuthLayout title='Create your Wisp account'>
       <FadeSwitch

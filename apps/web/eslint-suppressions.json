@@ -4,6 +4,31 @@
       "count": 3
     }
   },
+  "src/components/charts/balance-chart.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/charts/chart-slider.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/charts/data-tip.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/components/charts/panel-bar-chart.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/charts/use-label-width.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
   "src/components/shared/band-message.tsx": {
     "design/values": {
       "count": 3
@@ -87,6 +112,11 @@
   "src/components/shared/loading-bar.tsx": {
     "design/values": {
       "count": 2
+    }
+  },
+  "src/components/shared/loading.tsx": {
+    "design/values": {
+      "count": 6
     }
   },
   "src/components/shared/note-line.tsx": {
@@ -207,22 +237,19 @@
       "count": 2
     }
   },
-  "src/features/add-data/components/add-data-provider.tsx": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
   "src/features/add-data/components/add-data-sheet.tsx": {
     "design/values": {
       "count": 6
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/add-data/components/add-first-data.tsx": {
     "design/values": {
       "count": 5
+    }
+  },
+  "src/features/add-data/components/connect-bank-steps.tsx": {
+    "design/values": {
+      "count": 10
     }
   },
   "src/features/auth/components/auth-layout.tsx": {
@@ -235,6 +262,16 @@
       "count": 2
     }
   },
+  "src/features/auth/components/login-page.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/auth/components/reminder-off-page.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
   "src/features/auth/components/reset-password/reset-password-request.tsx": {
     "design/values": {
       "count": 15
@@ -245,9 +282,19 @@
       "count": 13
     }
   },
+  "src/features/auth/components/signup-page.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
   "src/features/auth/components/verify-email/verify-email-form.tsx": {
     "design/values": {
       "count": 6
+    }
+  },
+  "src/features/auth/components/verify-email/verify-email-page.tsx": {
+    "design/values": {
+      "count": 8
     }
   },
   "src/features/banking/api/use-bank-logos.ts": {
@@ -261,6 +308,16 @@
     }
   },
   "src/features/banking/api/use-bulk-category-preview.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-bank-balance-trend.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-bank-transaction-cash-flow.ts": {
     "queries/shared-options": {
       "count": 1
     }
@@ -323,11 +380,6 @@
       "count": 2
     }
   },
-  "src/features/banking/components/bank-transaction-category-impact.tsx": {
-    "design/values": {
-      "count": 29
-    }
-  },
   "src/features/banking/components/bank-transaction-category-select.tsx": {
     "design/values": {
       "count": 7
@@ -367,22 +419,9 @@
       "count": 1
     }
   },
-  "src/features/banking/components/categorize-one-by-one.tsx": {
-    "design/values": {
-      "count": 17
-    },
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/banking/components/category-name.tsx": {
     "design/values": {
       "count": 1
-    }
-  },
-  "src/features/banking/components/connect-bank-steps.tsx": {
-    "design/values": {
-      "count": 10
     }
   },
   "src/features/banking/components/merchant-logo-tile.tsx": {
@@ -393,21 +432,6 @@
   "src/features/banking/components/picker-parts.tsx": {
     "design/values": {
       "count": 18
-    }
-  },
-  "src/features/banking/components/recurring-bar.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/banking/components/recurring-page.tsx": {
-    "design/values": {
-      "count": 34
-    }
-  },
-  "src/features/banking/components/recurring-series-detail.tsx": {
-    "design/values": {
-      "count": 17
     }
   },
   "src/features/banking/components/tag-picker.tsx": {
@@ -428,51 +452,6 @@
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
       "count": 71
-    }
-  },
-  "src/features/dashboard/api/use-get-bank-balance-trend.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/api/use-get-bank-transaction-cash-flow.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/components/balance-chart.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/dashboard/components/chart-slider.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/dashboard/components/data-tip.tsx": {
-    "design/values": {
-      "count": 8
-    }
-  },
-  "src/features/dashboard/components/loading.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/dashboard/components/panel-bar-chart.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/dashboard/components/use-label-width.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/dashboard/utils/drill-links.ts": {
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/file-import/api/use-bank-import-banks.ts": {
@@ -568,11 +547,6 @@
       "count": 3
     }
   },
-  "src/features/file-import/components/use-file-import.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
   "src/features/home/api/use-home-reads.ts": {
     "queries/shared-options": {
       "count": 1
@@ -585,15 +559,12 @@
   },
   "src/features/home/components/balance-summary.tsx": {
     "layers/imports": {
-      "count": 5
+      "count": 3
     }
   },
   "src/features/home/components/coming-up.tsx": {
     "design/values": {
       "count": 9
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/home/components/home-page.tsx": {
@@ -604,158 +575,11 @@
   "src/features/home/components/needs-you.tsx": {
     "design/values": {
       "count": 7
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/home/components/stands-out.tsx": {
     "design/values": {
       "count": 5
-    },
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/utils/balance-day.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/utils/needs.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/utils/stands-out.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/insights/components/balance-figure.tsx": {
-    "design/values": {
-      "count": 7
-    },
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/insights/components/category-bars.tsx": {
-    "design/values": {
-      "count": 18
-    }
-  },
-  "src/features/insights/components/category-page.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
-  "src/features/insights/components/category-spending.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/insights/components/grouped-spending.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/insights/components/insights-gate.tsx": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/insights/components/insights-page.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/insights/components/left-over-bars.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
-  "src/features/insights/components/left-over-months.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/insights/components/merchant-spending.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/insights/components/money-flow-diagram.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/insights/components/money-flow-lists.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/insights/components/money-flow-section.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/insights/components/money-flow.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/insights/components/period-controls.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/insights/components/period-figure.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/insights/components/period-picker.tsx": {
-    "design/values": {
-      "count": 8
-    }
-  },
-  "src/features/insights/components/recurring-changes.tsx": {
-    "design/values": {
-      "count": 3
-    },
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/insights/components/spending-change.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/insights/components/spending-donut.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/insights/components/spending-rows.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/insights/components/tag-ring.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/insights/components/tag-spending.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/insights/utils/spending-row-classes.ts": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/install/components/install-button.tsx": {
@@ -831,7 +655,7 @@
   },
   "src/features/operator/components/stats-page.tsx": {
     "design/values": {
-      "count": 10
+      "count": 9
     }
   },
   "src/features/reporting-currency/components/reporting-currency-row.tsx": {
@@ -987,6 +811,11 @@
       "count": 25
     }
   },
+  "src/features/support/components/help-page.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
   "src/features/support/components/official-addresses.tsx": {
     "design/values": {
       "count": 5
@@ -997,49 +826,157 @@
       "count": 2
     }
   },
+  "src/features/transactions/components/bank-transaction-category-impact.tsx": {
+    "design/values": {
+      "count": 29
+    }
+  },
+  "src/features/transactions/components/categorize-one-by-one.tsx": {
+    "design/values": {
+      "count": 17
+    },
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
   "src/features/transactions/components/transactions-page.tsx": {
     "layers/imports": {
       "count": 1
     }
   },
-  "src/hooks/use-bank-transaction-filter-labels.ts": {
-    "layers/imports": {
-      "count": 9
+  "src/features/trends/components/balance-figure.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/trends/components/category-bars.tsx": {
+    "design/values": {
+      "count": 18
+    }
+  },
+  "src/features/trends/components/category-page.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/trends/components/category-spending.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/trends/components/grouped-spending.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/trends/components/left-over-bars.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/trends/components/left-over-months.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/trends/components/merchant-spending.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/trends/components/money-flow-diagram.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/trends/components/money-flow-lists.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/trends/components/money-flow-section.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/trends/components/money-flow.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/trends/components/period-controls.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/trends/components/period-figure.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/trends/components/period-picker.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/features/trends/components/recurring-changes.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/trends/components/spending-change.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/trends/components/spending-donut.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/trends/components/spending-rows.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/trends/components/tag-ring.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/trends/components/tag-spending.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/trends/components/trends-page.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/trends/utils/spending-row-classes.ts": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/upcoming/components/recurring-bar.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/upcoming/components/recurring-page.tsx": {
+    "design/values": {
+      "count": 34
+    }
+  },
+  "src/features/upcoming/components/recurring-series-detail.tsx": {
+    "design/values": {
+      "count": 17
     }
   },
   "src/query-client.ts": {
     "layers/imports": {
       "count": 1
-    }
-  },
-  "src/routes/help.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/routes/login.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/routes/reminder-off.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/routes/signup.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/routes/stats/index.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/routes/verify-email.tsx": {
-    "design/values": {
-      "count": 8
     }
   },
   "src/utils/error-tracking.ts": {

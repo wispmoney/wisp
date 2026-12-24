@@ -1,32 +1,16 @@
-import {Link, createFileRoute} from '@tanstack/react-router';
-import {z} from 'zod';
+import {Link} from '@tanstack/react-router';
 
 import {Button} from '@/components/ui/button';
-import {AuthLayout} from '@/features/auth/components/auth-layout';
-import {FadeSwitch} from '@/features/auth/components/fade-switch';
-import {LogInForm} from '@/features/auth/components/login-form';
-import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
-import {sourceTagSearch} from '@/utils/source-tag';
+import type {SourceTagSearch} from '@/utils/source-tag';
 
-const SAME_ORIGIN_PATH = /^\/(?![/\\])/;
+import {AuthLayout} from './auth-layout';
+import {FadeSwitch} from './fade-switch';
+import {LogInForm} from './login-form';
 
-const searchParamsSchema = z.object({
-  showVerifyMessage: z.boolean().optional(),
-  email: z.string().email().optional().catch(undefined),
-  redirect: z.string().regex(SAME_ORIGIN_PATH).optional().catch(undefined),
-  ...sourceTagSearch,
-});
+type LogInPageProps = {search: {redirect?: string; email?: string} & SourceTagSearch};
 
-export const Route = createFileRoute('/login')({
-  component: LogIn,
-  validateSearch: searchParamsSchema,
-  beforeLoad: ({context}) => {
-    handleUnauthenticatedRedirect(context);
-  },
-});
-
-function LogIn() {
-  const {redirect, email, ref} = Route.useSearch();
+export function LogInPage({search}: LogInPageProps) {
+  const {redirect, email, ref} = search;
 
   return (
     <AuthLayout title='Log in to Wisp'>

@@ -1,71 +1,48 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {createFileRoute, useNavigate, useRouter} from '@tanstack/react-router';
+import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useEffect, useMemo, useState} from 'react';
-import {z} from 'zod';
 
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {
-  joinCandidatesQueryOptions,
-  useJoinCandidates,
-} from '@/features/accounts/api/use-join-candidates';
-import {JoinDialog} from '@/features/accounts/components/account-join-dialog';
-import {AccountPanel, type AccountPanelProps} from '@/features/accounts/components/account-panel';
-import {
-  AccountsEmpty,
-  AccountsHeader,
-  AccountsList,
-} from '@/features/accounts/components/accounts-list';
-import {attentionCount, coveredThroughOf} from '@/features/accounts/utils/account-freshness';
-import {groupAccounts, importedBesideSync} from '@/features/accounts/utils/account-groups';
-import {ownerBanks} from '@/features/accounts/utils/account-labels';
-import type {BalanceRange} from '@/features/accounts/utils/balance-range';
-import {useAddData} from '@/features/add-data/use-add-data';
+import {ConnectBankButton} from '@/features/add-data/components/connect-bank-steps';
+import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
+import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
-import {ConnectBankButton} from '@/features/banking/components/connect-bank-steps';
+import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
+import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {dataCoverageQueryOptions} from '@/features/home/api/use-home-reads';
 import {ReportingCurrencySetup} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
-import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
+
+import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
+import {ownerBanks} from '../utils/account-labels';
+import type {BalanceRange} from '../utils/balance-range';
+import {JoinDialog} from './account-join-dialog';
+import {AccountPanel, type AccountPanelProps} from './account-panel';
+import {AccountsEmpty, AccountsHeader, AccountsList} from './accounts-list';
 
 const accountRowOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
 
-const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelled', 'error']);
+type AccountsPageProps = {
+  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange};
+};
 
-const searchSchema = z.object({
-  result: bankConnectionResultSchema.optional(),
-  accountId: z.string().optional().catch(undefined),
-  range: z.enum(['3m', 'all']).optional().catch(undefined),
-});
-
-export const Route = createFileRoute('/accounts/')({
-  head: pageHead('Accounts'),
-  component: AccountsIndex,
-  validateSearch: searchSchema,
-  beforeLoad: ({context, location}) => {
-    handleAuthenticatedRedirect(context, location);
-  },
-});
-
-function AccountsIndex() {
-  const navigate = useNavigate({from: Route.fullPath});
+export function AccountsPage({search: {result, accountId, range = '1y'}}: AccountsPageProps) {
+  const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
-  const {result, accountId, range = '1y'} = Route.useSearch();
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
   const imports = useBankImports();

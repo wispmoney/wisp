@@ -1,42 +1,23 @@
 import {useIsMutating, useQuery} from '@tanstack/react-query';
-import {Link, createFileRoute, redirect, useNavigate} from '@tanstack/react-router';
+import {Link, useNavigate} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 import {useEffect, useRef} from 'react';
-import {toast} from 'sonner';
 
 import {Button} from '@/components/ui/button';
-import {VERIFY_EMAIL_MUTATION_KEY, useContinueVerified} from '@/features/auth/api/use-verify-email';
-import {AuthLayout} from '@/features/auth/components/auth-layout';
-import {FadeSwitch} from '@/features/auth/components/fade-switch';
-import {ResendCodeButton} from '@/features/auth/components/resend-code-button';
-import {VerifyEmailForm} from '@/features/auth/components/verify-email/verify-email-form';
-import {searchParamsSchema} from '@/features/auth/types/email-verify.dto';
-import {signUpPasswordFor} from '@/features/auth/utils/sign-up-password';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {signIn} from '@/query-client';
 import {type HttpError, api} from '@/utils/api';
 
+import {VERIFY_EMAIL_MUTATION_KEY, useContinueVerified} from '../../api/use-verify-email';
+import type {EmailVerifySearchParams} from '../../types/email-verify.dto';
+import {signUpPasswordFor} from '../../utils/sign-up-password';
+import {AuthLayout} from '../auth-layout';
+import {FadeSwitch} from '../fade-switch';
+import {ResendCodeButton} from '../resend-code-button';
+import {VerifyEmailForm} from './verify-email-form';
+
 const VERIFIED_CHECK_INTERVAL_MS = 5000;
-
-export const Route = createFileRoute('/verify-email')({
-  component: VerifyEmailIndex,
-  validateSearch: searchParamsSchema,
-  beforeLoad: ({context, search}) => {
-    if (context.isAuthenticated && context.isEmailVerified) {
-      toast.info('Your email has already been verified.', {id: 'email-already-verified'});
-      throw redirect({to: '/'});
-    }
-
-    if (!context.isAuthenticated && !search.email) {
-      toast.error('Invalid verification link', {
-        description: 'Log in to request a new link.',
-        id: 'invalid-verification-link',
-      });
-      throw redirect({to: '/login'});
-    }
-  },
-});
 
 function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
   const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
@@ -85,14 +66,13 @@ function useContinueWhenConfirmedInAnotherTab(isSignedOut: boolean) {
   }, [isSignedOut, isVerifyingHere, continueVerified]);
 }
 
-function VerifyEmailIndex() {
-  const searchParams = Route.useSearch();
+export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
   const {currentAccount, isAuthenticated} = useCurrentAccount({skipFetch: true});
   const {logOut, isPending: isLoggingOut} = useLogOut();
   const navigate = useNavigate();
 
-  const email = searchParams.email ?? currentAccount?.email;
-  const linkCode = searchParams.code ? String(searchParams.code) : undefined;
+  const email = search.email ?? currentAccount?.email;
+  const linkCode = search.code ? String(search.code) : undefined;
   useContinueWhenVerifiedElsewhere(isAuthenticated);
   useContinueWhenConfirmedInAnotherTab(!isAuthenticated);
 

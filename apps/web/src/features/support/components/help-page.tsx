@@ -1,16 +1,12 @@
-import {Link, type LinkProps, createFileRoute} from '@tanstack/react-router';
+import {Link, type LinkProps} from '@tanstack/react-router';
 
 import {TEXT_LINK} from '@/components/shared/text-link';
-import {DocumentLayout} from '@/features/support/components/document-layout';
-import {OfficialAddresses} from '@/features/support/components/official-addresses';
-import {PageSection} from '@/features/support/components/page-section';
-import {SupportBanner} from '@/features/support/components/support-banner';
-import {
-  OFFICIAL_ADDRESSES_ID,
-  SUPPORTED_BROWSERS,
-  SUPPORT_EMAIL,
-} from '@/features/support/constants';
-import {pageHead} from '@/utils/page-title';
+
+import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS, SUPPORT_EMAIL} from '../constants';
+import {DocumentLayout} from './document-layout';
+import {OfficialAddresses} from './official-addresses';
+import {PageSection} from './page-section';
+import {SupportBanner} from './support-banner';
 
 type Answer = {
   question: string;
@@ -135,12 +131,7 @@ const ANSWERS: Answer[] = [
   },
 ];
 
-export const Route = createFileRoute('/help')({
-  component: Help,
-  head: pageHead('Help'),
-});
-
-function Help() {
+export function HelpPage() {
   return (
     <DocumentLayout
       current='/help'

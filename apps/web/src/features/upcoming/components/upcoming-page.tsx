@@ -1,33 +1,18 @@
-import {createFileRoute, stripSearchParams, useNavigate} from '@tanstack/react-router';
+import {useNavigate} from '@tanstack/react-router';
 import {useCallback} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {TooltipProvider} from '@/components/ui/tooltip';
-import {RecurringHeader, RecurringPage} from '@/features/banking/components/recurring-page';
-import {
-  type RecurringSearch,
-  recurringSearchSchema,
-} from '@/features/banking/types/recurring-search';
 import {
   moneyFiguresReady,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
-import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
-import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/upcoming/')({
-  head: pageHead('Upcoming'),
-  component: Upcoming,
-  validateSearch: recurringSearchSchema,
-  search: {middlewares: [stripSearchParams(['view'] as never)]},
-  beforeLoad: ({context, location}) => {
-    handleAuthenticatedRedirect(context, location);
-  },
-});
+import type {RecurringSearch} from '../types/recurring-search';
+import {RecurringHeader, RecurringPage} from './recurring-page';
 
-function Upcoming() {
-  const search = Route.useSearch();
+export function UpcomingPage({search}: {search: RecurringSearch}) {
   const navigate = useNavigate({from: '/upcoming/'});
   const asOf = useLocalDate();
   const ready = moneyFiguresReady(useReportingCurrency());

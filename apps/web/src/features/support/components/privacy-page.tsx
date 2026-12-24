@@ -1,19 +1,10 @@
-import {Link, createFileRoute} from '@tanstack/react-router';
+import {Link} from '@tanstack/react-router';
 
 import {TEXT_LINK} from '@/components/shared/text-link';
-import {DocumentLayout} from '@/features/support/components/document-layout';
-import {PageSection} from '@/features/support/components/page-section';
-import {
-  CONTROLLER_KVK_NUMBER,
-  CONTROLLER_VAT_NUMBER,
-  SUPPORT_EMAIL,
-} from '@/features/support/constants';
-import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/privacy')({
-  component: Privacy,
-  head: pageHead('Privacy notice'),
-});
+import {CONTROLLER_KVK_NUMBER, CONTROLLER_VAT_NUMBER, SUPPORT_EMAIL} from '../constants';
+import {DocumentLayout} from './document-layout';
+import {PageSection} from './page-section';
 
 const support = (
   <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
@@ -21,7 +12,7 @@ const support = (
   </a>
 );
 
-function Privacy() {
+export function PrivacyPage() {
   return (
     <DocumentLayout
       current='/privacy'
