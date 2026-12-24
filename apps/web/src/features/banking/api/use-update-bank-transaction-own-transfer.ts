@@ -15,10 +15,11 @@ type UpdateBankTransactionOwnTransferInput = {
   id: BankTransaction['id'];
   override: OwnTransferOverride;
   counterpartId?: BankTransaction['id'] | null;
+  quietIfUnanswered?: boolean;
 };
 
 export const OTHER_SIDE_MARKED =
-  'The other side is still an own transfer. Unmark it too if neither is.';
+  "The other side is still an own transfer. If it isn't one, change it there too.";
 const UNMARKED_ONE_SIDE = 'Unmarked. It counts toward income or spending again.';
 
 export const useUpdateBankTransactionOwnTransfer = () => {
@@ -28,14 +29,16 @@ export const useUpdateBankTransactionOwnTransfer = () => {
     HttpError,
     UpdateBankTransactionOwnTransferInput
   >({
-    mutationFn: ({id, override, counterpartId}) =>
+    mutationFn: ({id, override, counterpartId, quietIfUnanswered}) =>
       writeTransactions(queryClient, {
         kind: 'transfer',
         ids: counterpartId ? [id, counterpartId] : [id],
         send: () =>
-          api.patch<BankTransaction>(`/bank-transactions/${id}/own-transfer`, {
-            override,
-          } satisfies BankTransactionOwnTransferUpdate),
+          api.patch<BankTransaction>(
+            `/bank-transactions/${id}/own-transfer`,
+            {override} satisfies BankTransactionOwnTransferUpdate,
+            {quietIfUnanswered},
+          ),
         stored: (updated) => updated,
         refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
       }),

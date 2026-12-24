@@ -31,7 +31,7 @@ import {
   reviewWithSecondTicked,
   stored,
 } from '../../utils/transaction-correction';
-import {chooseCategory, openBankDetails, setOwnTransfer} from '../../utils/transaction-details';
+import {chooseCategory, openBankDetails, setInTotals} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
@@ -162,7 +162,7 @@ for (const viewport of [
     await openBankDetails(page);
     await animationsSettled(details.root);
     await wheelDown(page, await boxOf(details.root));
-    await expect.poll(() => isInScroller(details.button('Mark as own transfer'))).toBe(true);
+    await expect.poll(() => isInScroller(details.root.getByRole('definition').last())).toBe(true);
     await expect.poll(() => isInScroller(details.title)).toBe(false);
     const place = await places(details);
     await errorReply(page, UNDO_URL, EXPIRED);
@@ -191,13 +191,13 @@ for (const viewport of [
     await tabTo(details.button('Try again'));
     expect((await scrollPlace(details.message)).scrolled).toBe(scrolled);
 
-    await details.button('Mark as own transfer').focus();
+    await details.bankDetails.focus();
     const underMessage: boolean[] = [];
-    for (const field of [details.bankDetails, details.inTotals, details.note, details.tags]) {
+    for (const field of [details.inTotals, details.note, details.tags]) {
       await tabTo(field, 'Shift+Tab');
       underMessage.push(await field.evaluate(isUnderMessage));
     }
-    expect(underMessage).toEqual([false, false, false, false]);
+    expect(underMessage).toEqual([false, false, false]);
   });
 
 for (const {name, url, press, message} of [
@@ -272,7 +272,7 @@ test('Undo refused after the transaction was marked as an own transfer says so i
   const {details} = await reviewWithSecondTicked(page, bankData);
   await details.button('Update 2 transactions').click();
   await expect(details.undo).toBeVisible();
-  await setOwnTransfer(page, 'Mark as');
+  await setInTotals(page, 'Own transfer');
   await expect(details.field('Type')).toContainText('Own transfer');
   await errorReply(page, UNDO_URL, REFUSED);
   await details.undo.click();

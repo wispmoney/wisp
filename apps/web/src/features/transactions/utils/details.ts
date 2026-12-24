@@ -6,6 +6,7 @@ import type {
   UndoState,
 } from '@/features/banking/api/use-category-correction';
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
+import {formatOwnTransferEvidence} from '@/features/banking/utils/formatters';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -15,8 +16,56 @@ export function inTotalsLabel(transaction: BankTransaction) {
   if (transaction.leftOutOfTotals) return 'Left out';
   if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
   if (transaction.ownTransfer) return 'Own transfer';
-  if (Number(transaction.amount) < 0) return 'Spending';
-  return transaction.category === 'REFUND' ? 'Refund' : 'Income';
+  return countedLabel(transaction);
+}
+
+function countedLabel({amount, category}: BankTransaction) {
+  if (Number(amount) < 0) return 'Spending';
+  return category === 'REFUND' ? 'Refund' : 'Income';
+}
+
+export type TotalsChoice = 'counted' | 'own-transfer' | 'left-out';
+
+export function storedTotalsChoice({leftOutOfTotals, ownTransfer}: BankTransaction): TotalsChoice {
+  if (leftOutOfTotals) return 'left-out';
+  return ownTransfer ? 'own-transfer' : 'counted';
+}
+
+export function totalsChoices(
+  transaction: BankTransaction,
+): {choice: TotalsChoice; label: string; detail: string[]}[] {
+  const reason =
+    transaction.ownTransfer && formatOwnTransferEvidence(transaction.ownTransfer.evidence);
+  return [
+    {choice: 'counted', label: countedLabel(transaction), detail: []},
+    {
+      choice: 'own-transfer',
+      label: 'Own transfer',
+      detail: [
+        'Between your own accounts, so not in income or spending',
+        ...(reason ? [reason] : []),
+      ],
+    },
+    {
+      choice: 'left-out',
+      label: 'Left out',
+      detail: ['Stays in your list, but not in income or spending'],
+    },
+  ];
+}
+
+export function totalsChange(transaction: BankTransaction, choice: TotalsChoice) {
+  const isOwnTransfer = Boolean(transaction.ownTransfer);
+  const ownTransfer = choice === 'left-out' ? isOwnTransfer : choice === 'own-transfer';
+  const leftOut = choice === 'left-out';
+  return {
+    ownTransfer: ownTransfer === isOwnTransfer ? undefined : ownTransfer,
+    leftOut: leftOut === transaction.leftOutOfTotals ? undefined : leftOut,
+  };
+}
+
+export function isStoredAs(transaction: BankTransaction, choice: TotalsChoice) {
+  return Object.values(totalsChange(transaction, choice)).every((change) => change === undefined);
 }
 
 export const DRAFT_FAILURE = {

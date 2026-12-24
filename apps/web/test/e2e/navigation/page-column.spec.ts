@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
@@ -73,7 +73,7 @@ for (const width of [1440, 1280]) {
     await page.goto('/');
     await expect(homeParts(page).figure).toBeVisible();
     expect(await scrolls(page)).toBe(true);
-    const {shellX, top} = await column(page);
+    const {shellX} = await column(page);
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -84,9 +84,9 @@ for (const width of [1440, 1280]) {
     ).toBeVisible();
     expect(await scrolls(page)).toBe(false);
     const accounts = await column(page);
-    expect(accounts).toMatchObject({shellX, top});
+    expect(accounts).toMatchObject({shellX});
     const connections = await title(page);
-    expect(connections).toMatchObject({x: accounts.contentX + 24, y: top});
+    expect(connections).toMatchObject({x: accounts.contentX + 24, y: accounts.top});
 
     await sidebar(page).addData.click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -97,20 +97,17 @@ for (const width of [1440, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`draws every page title at the height of Home's balance on a ${width}px phone`, async ({
+  test(`draws the titles of Accounts and Trends at one height on a ${width}px phone`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 844});
     await addHistory(page, bankData);
-    await page.goto('/');
-    await expect(homeParts(page).figure).toBeVisible();
-    const placeOf = async (locator: Locator) => {
-      const {y, height} = await boxOf(locator);
+    const place = async () => {
+      const {y, height} = await boxOf(page.locator('main h1'));
       return Math.round(y + height / 2);
     };
-    const place = () => placeOf(page.locator('main h1'));
-    const home = await placeOf(homeParts(page).phoneBalance);
+    const places: number[] = [];
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
@@ -119,8 +116,9 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      expect(layoutShifts(home, await place()), path).toEqual([]);
+      places.push(await place());
     }
+    expect(places[1]).toBe(places[0]);
     await bankData({bankName: 'Example Expired Bank', status: 'EXPIRED', accounts: [{}]});
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
@@ -129,19 +127,20 @@ for (const width of [320, 390]) {
       boxOf(page.getByRole('button', {name: '1 bank needs attention'})),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
-    expect(layoutShifts(home, await place())).toEqual([]);
+    expect(await place()).toBe(places[0]);
   });
 }
 
-for (const {width, left, column} of [
-  {width: 320, left: 16.4, column: 287.2},
-  {width: 390, left: 20, column: 350},
-  {width: 834, left: 103, column: 628},
-  {width: 999, left: 185.5, column: 628},
-  {width: 1000, left: 27, column: 570},
-  {width: 1440, left: 72, column: 787.7},
-])
-  test(`at ${width}px, Home and Transactions start at the same left edge and share one column`, async ({
+for (const {width, left, column, firstOnHome, sides} of [
+  {width: 320, left: 16.4, column: 287.2, firstOnHome: 'balance', sides: 0},
+  {width: 390, left: 20, column: 350, firstOnHome: 'balance', sides: 0},
+  {width: 768, left: 70, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 834, left: 103, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 999, left: 185.5, column: 628, firstOnHome: 'balance', sides: 0},
+  {width: 1000, left: 27, column: 570, firstOnHome: 'spending', sides: 1},
+  {width: 1440, left: 72, column: 787.7, firstOnHome: 'spending', sides: 1},
+] as const)
+  test(`at ${width}px, Home and Transactions start at the same height and left edge and share one column`, async ({
     page,
     bankData,
   }) => {
@@ -150,10 +149,20 @@ for (const {width, left, column} of [
     await page.goto('/');
     await expect(homeParts(page).figure).toBeVisible();
     const spending = await boxOf(homeParts(page).spending);
+    const firstRow = await boxOf(homeParts(page)[firstOnHome]);
+    const sideTops = () =>
+      page
+        .getByRole('complementary')
+        .filter({visible: true})
+        .evaluateAll((all) => all.map((side) => side.getBoundingClientRect().y));
+    const homeSides = await sideTops();
+    expect(homeSides).toHaveLength(sides);
     await page.goto('/transactions');
     const heading = page.getByRole('heading', {name: 'Transactions', level: 1});
     await expect(heading).toBeVisible();
     const line = await boxOf(heading.locator('xpath=..'));
+    expect(line.y).toBe(firstRow.y);
+    expect(await sideTops()).toEqual(homeSides);
     for (const box of [spending, line]) {
       expect(box.x).toBeCloseTo(left, 0);
       expect(Math.abs(box.width - column)).toBeLessThanOrEqual(SCROLLBAR);

@@ -40,14 +40,16 @@ import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
-import {Row, RowLine} from '@/components/core/row';
+import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
+import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {BankMark} from '@/features/banking/components/bank-mark';
 import {SpendingChart} from '@/features/home/components/spending-chart';
 import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
@@ -123,6 +125,9 @@ function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
   );
 }
 
+const BANK_LOGO =
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
+
 const COLOURS = [
   'ink',
   'ink-soft',
@@ -143,6 +148,7 @@ const COLOURS = [
   'grid',
   'positive',
   'negative',
+  'bank-mark-plate',
 ];
 
 const NEXT_PAGES: NextPages = {
@@ -653,23 +659,23 @@ export function Catalogue() {
         <Specimens>
           <Specimen state='Default'>
             <TextLink data-sample='link-text' to='/'>
-              What changed?
+              Merchant history
               <ArrowRight aria-hidden />
             </TextLink>
           </Specimen>
           <Specimen state='Hover'>
             <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='Focus'>
             <TextLink data-sample='link-text-focus' data-force='focus' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='Pressed'>
             <TextLink data-force='press' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
@@ -1210,6 +1216,57 @@ export function Catalogue() {
                   sideLabel='Side column'
                 />
               </PageFrame>
+            </div>
+          </Specimen>
+          <Specimen state="Page columns: the phone's row, up to 1000 px">
+            <div data-sample='page-phone-row'>
+              <PhoneFrameProvider>
+                <AppPhoneHeader />
+                <PageFrame
+                  phoneRow={
+                    <div data-phone-row className='flex-1'>
+                      <GroupHeading title='Balance and Add data' value='+€1,234.56' />
+                    </div>
+                  }
+                >
+                  <GroupHeading title='Main column' value='−€42.10' />
+                </PageFrame>
+              </PhoneFrameProvider>
+            </div>
+          </Specimen>
+          <Specimen state='Pending'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-pending'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={<PendingTitle>Example Shop</PendingTitle>}
+                detail='Groceries'
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Pending, long text'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-pending-long'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={<PendingTitle>{LONG_NAME}</PendingTitle>}
+                detail={UNBROKEN}
+                value='−€1,234,567.89'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Mark of a bank: initials, a logo, no name'>
+            <div className='flex gap-3'>
+              <span data-sample='bank-mark-initials'>
+                <BankMark round name='Wide Mwsample' />
+              </span>
+              <span data-sample='bank-mark-logo'>
+                <BankMark round name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+              </span>
+              <span data-sample='bank-mark-unnamed'>
+                <BankMark round name={null} />
+              </span>
             </div>
           </Specimen>
           <Specimen state='Picked'>

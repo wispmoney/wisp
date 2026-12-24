@@ -27,6 +27,10 @@ import {
 import {themeColour} from '../../utils/panel-chart';
 import {filterChip} from '../../utils/transaction-filters';
 
+async function storeCategoryLogos(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('merchant-logo-style', 'category'));
+}
+
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const RAMP =
@@ -202,7 +206,7 @@ async function expectMark(mark: Locator, colours: MarkColours) {
 }
 
 const GROCERIES_MARK = {
-  color: 'color-mix(in srgb, var(--color-category-groceries) 70%, var(--color-ink))',
+  color: 'var(--color-category-groceries)',
   backgroundColor: 'color-mix(in srgb, var(--color-category-groceries) 12%, var(--color-paper))',
 };
 const TRANSFER_MARK = {color: 'var(--color-ink-soft)', backgroundColor: 'var(--color-surface)'};
@@ -318,6 +322,8 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`merchant logo tiles at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 1000}});
+
+      test.beforeEach(({page}) => storeCategoryLogos(page));
 
       const openListFromCategory = async (page: Page) => {
         await storeTheme(page, theme);
@@ -634,6 +640,7 @@ test('a theme chosen in Settings recolours the logos of the open list without lo
   page,
 }) => {
   const LOGO = await logoUrl(page, 'Example Market');
+  await storeCategoryLogos(page);
   await storeTheme(page, 'light');
   const {logoRequests} = watchLogoImages(page);
   await page.goto(SEPTEMBER);
@@ -654,12 +661,27 @@ test('a theme chosen in Settings recolours the logos of the open list without lo
 test.describe('merchant logo style', () => {
   test.use({viewport: {width: 1440, height: 1000}});
 
-  test('Brand colours in Appearance shows original logos on a plate on every visit until changed back', async ({
+  test('logos show in brand colours on a plate, and Category colours in Appearance tints them on every visit until changed back', async ({
     page,
   }) => {
     const LOGO = await logoUrl(page, 'Example Market');
     await storeTheme(page, 'light');
     await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
+
+    const tileOf = (title: string) => transactionRow(page, title).tile;
+    const image = tileOf('Example Market').locator('img');
+    const expectBrandLogo = async () => {
+      await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
+      await expect(image).toHaveCSS('filter', 'none');
+      await expect(tileOf('Example Market')).toHaveCSS(
+        'background-color',
+        await themeColour(page, 'bank-logo-plate'),
+      );
+      await expectMark(tileOf('Example Bakery'), GROCERIES_MARK);
+    };
+    await page.goto(SEPTEMBER);
+    await expectBrandLogo();
 
     await page.goto('/settings/appearance');
     await expectTheme(page, 'light');
@@ -668,37 +690,27 @@ test.describe('merchant logo style', () => {
     ).toHaveText(['Category colours', 'Brand colours']);
     const category = page.getByRole('radio', {name: 'Category colours'});
     const brand = page.getByRole('radio', {name: 'Brand colours'});
-    await expect(category).toHaveAttribute('aria-checked', 'true');
+    await expect(brand).toHaveAttribute('aria-checked', 'true');
     const boxes = async () => ({
       category: await category.boundingBox(),
       brand: await brand.boundingBox(),
     });
     const before = await boxes();
-    await brand.click();
-    await expect(brand).toHaveAttribute('aria-checked', 'true');
-    expect(layoutShifts(before, await boxes())).toEqual([]);
-    await brand.click();
-    await expect(brand).toHaveAttribute('aria-checked', 'true');
-
-    await page.goto(SEPTEMBER);
-    const tileOf = (title: string) => transactionRow(page, title).tile;
-    const image = tileOf('Example Market').locator('img');
-    await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
-    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
-    await expect(image).toHaveCSS('filter', 'none');
-    await expect(tileOf('Example Market')).toHaveCSS(
-      'background-color',
-      await themeColour(page, 'bank-logo-plate'),
-    );
-    await expectMark(tileOf('Example Bakery'), GROCERIES_MARK);
-
-    await page.reload();
-    await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
-
-    await page.goto('/settings/appearance');
-    await expect(brand).toHaveAttribute('aria-checked', 'true');
     await category.click();
+    await expect(category).toHaveAttribute('aria-checked', 'true');
+    expect(layoutShifts(before, await boxes())).toEqual([]);
+    await category.click();
+    await expect(category).toHaveAttribute('aria-checked', 'true');
+
     await page.goto(SEPTEMBER);
     await expectLogo(tileOf('Example Market'), LOGO);
+    await page.reload();
+    await expectLogo(tileOf('Example Market'), LOGO);
+
+    await page.goto('/settings/appearance');
+    await expect(category).toHaveAttribute('aria-checked', 'true');
+    await brand.click();
+    await page.goto(SEPTEMBER);
+    await expectBrandLogo();
   });
 });

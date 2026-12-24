@@ -15,6 +15,7 @@ function partsOf(root: Locator, open: Locator) {
     amount: open.locator(':scope > span:last-child > span > span'),
     leftOut: line.filter({hasText: /(^|· )(Left out|Hidden account)( ·|$)/}),
     waiting: line.filter({hasText: /(^|· )Waiting( ·|$)/}),
+    pending: open.getByText('Pending', {exact: true}),
     tile: root.getByTestId('merchant-logo-tile').or(open.locator('span.contents > *')),
     categoryMark: open.locator('xpath=./span/span[@aria-hidden][following-sibling::span]'),
   };

@@ -11,6 +11,7 @@ import {
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
   type BankConnection,
+  type BankConnectionAspsp,
   type BankImportError,
   type BankSyncRun,
   type BankTransactionBreakdown,
@@ -341,6 +342,7 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
 export async function mockEmptyHome(page: Page) {
   await mockApi<ReportingCurrency>(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await mockApi<null>(page, '**/bank-transactions/*/recurring?**', null);
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
   const chart = (route: Route) => {
     const params = new URL(route.request().url()).searchParams;
     return {

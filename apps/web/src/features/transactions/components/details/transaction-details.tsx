@@ -22,13 +22,13 @@ import {
 import {toastFailure, toastOutcome} from '../../utils/toast-outcome';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
-import {NoteStep, SaveDraft, TagsStep, TotalsStep, TransferStep} from './edit-steps';
+import {NoteStep, SaveDraft, TagsStep} from './edit-steps';
 import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
+import {TotalsStep} from './totals-step';
 import {UndoButton} from './undo';
 
-export type Step =
-  'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'transfer' | 'history';
+export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'history';
 
 const TITLES: Record<Step, string> = {
   details: 'Transaction',
@@ -37,7 +37,6 @@ const TITLES: Record<Step, string> = {
   note: 'Note',
   tags: 'Tags',
   totals: 'In totals',
-  transfer: 'Own transfer',
   history: 'Merchant history',
 };
 
@@ -120,7 +119,7 @@ function DetailsSession({
   };
   const goTo = (next: Step) => {
     if (next === 'details') setDraft(onlySent);
-    else setHint(null);
+    else if (next !== 'totals') setHint(null);
     setVisit((current) => current + 1);
     setStep(next);
   };
@@ -276,14 +275,6 @@ function DetailsSession({
       case 'totals':
         return (
           <TotalsStep
-            transaction={transaction}
-            isShown={() => isShown(visit)}
-            onDone={() => finish(visit)}
-          />
-        );
-      case 'transfer':
-        return (
-          <TransferStep
             transaction={transaction}
             isShown={() => isShown(visit)}
             onDone={() => finish(visit)}

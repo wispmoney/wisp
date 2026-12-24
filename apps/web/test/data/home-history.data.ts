@@ -3,6 +3,7 @@ import type {
   Account,
   BankAccountJoinCandidate,
   BankConnection,
+  BankConnectionAspsp,
   BankTransaction,
   BankTransactionBreakdownPart,
   BankTransactionReviewCounts,
@@ -76,6 +77,15 @@ export const HOME_CONNECTION: BankConnection = {
   ],
 };
 
+export const WIDE_LOGO =
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
+
+const bankWithLogo = ({aspspName, aspspCountry}: BankConnection): BankConnectionAspsp => ({
+  name: aspspName,
+  country: aspspCountry,
+  logoUrl: WIDE_LOGO,
+});
+
 export async function mockSyntheticHome(
   page: Page,
   {
@@ -103,6 +113,11 @@ export async function mockSyntheticHome(
     reviewCounts,
   );
   await mockApi<TagWithCount[]>(page, '**/tags', []);
+  await mockApi<BankConnectionAspsp[]>(
+    page,
+    '**/bank-connections/aspsps',
+    (typeof connections === 'function' ? connections() : connections).map(bankWithLogo),
+  );
   await mockApi<BankAccountJoinCandidate[]>(page, '**/bank-connections/join-candidates', []);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }

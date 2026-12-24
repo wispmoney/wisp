@@ -413,6 +413,7 @@ function useStepFocus(
       if (control)
         pressed.current = {
           control,
+          name: openerName(control),
           index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
         };
     };
@@ -454,10 +455,15 @@ function useStepFocus(
   }, [open, title, titleRef, body]);
 }
 
-type StepOpener = {control: HTMLElement; index: number};
+type StepOpener = {control: HTMLElement; name: string | null; index: number};
+
+const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? textContent;
 
 const findOpener = (body: HTMLElement, opener: StepOpener | undefined) => {
   if (!opener) return null;
   if (opener.control.isConnected) return opener.control;
-  return body.querySelectorAll<HTMLElement>(STEP_OPENER)[opener.index] ?? null;
+  const controls = [...body.querySelectorAll<HTMLElement>(STEP_OPENER)];
+  const inPlace = controls[opener.index];
+  if (inPlace && openerName(inPlace) === opener.name) return inPlace;
+  return controls.find((control) => openerName(control) === opener.name) ?? inPlace ?? null;
 };

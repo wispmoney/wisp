@@ -24,18 +24,12 @@ export async function openBankDetails(page: Page) {
   return root.locator(`[id="${await bankDetails.getAttribute('aria-controls')}"]`);
 }
 
-export async function setOwnTransfer(page: Page, action: 'Mark as' | 'Unmark') {
-  const details = transactionDetails(page);
-  const name = `${action} own transfer`;
-  await (await openBankDetails(page)).getByRole('button', {name}).click();
-  await expect(details.step).toHaveText('Own transfer');
-  await details.button(name).click();
-  await expect(details.step).toHaveText('Transaction');
-}
+type TotalsLabel = 'Spending' | 'Income' | 'Refund' | 'Own transfer' | 'Left out';
 
-export async function setInTotals(page: Page, action: 'Leave out of totals' | 'Count in totals') {
+export async function setInTotals(page: Page, label: TotalsLabel) {
   const details = transactionDetails(page);
   await details.inTotals.click();
-  await details.button(action).click();
+  await details.totalsChoice(label).click();
   await expect(details.step).toHaveText('Transaction');
+  await expect(details.inTotals).toContainText(label);
 }

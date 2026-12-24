@@ -115,6 +115,12 @@ export const COLOURS: Record<string, Themed> = {
   grid: {light: '#e7dde1', dark: '#383136', lightWide: '#e7dde1', darkWide: '#393639'},
   positive: {light: '#026956', dark: '#77d9bd', lightWide: '#026956', darkWide: '#77d9bd'},
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
+  'bank-mark-plate': {
+    light: '#f4f0f2',
+    dark: '#efeff1',
+    lightWide: '#f4f0f2',
+    darkWide: '#efeff1',
+  },
 };
 
 export const TEXT_STYLES: Expectation[] = [
@@ -763,10 +769,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'mark-tone',
-      light: {backgroundColor: '#e1ebe8', color: '#0b5246'},
-      dark: {backgroundColor: '#1a2522', color: '#9ee2ce'},
-      lightWide: {backgroundColor: '#e1ecea', color: '#0c5246'},
-      darkWide: {backgroundColor: '#1e2927', color: '#9ee2ce'},
+      light: {backgroundColor: '#e1ebe8', color: '#026956'},
+      dark: {backgroundColor: '#1a2522', color: '#77d9bd'},
+      lightWide: {backgroundColor: '#e1ecea', color: '#026956'},
+      darkWide: {backgroundColor: '#1e2927', color: '#77d9bd'},
     },
   ],
   'Totals and headings': [
@@ -991,6 +997,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
     {sample: 'choice-long', both: {width: 256, height: 58.06}, wide: {height: 55.22}},
+    ...['choice-detail', 'choice-detail-empty', 'choice-saving', 'choice-failed'].map((sample) => ({
+      sample,
+      both: {height: 52.31, opacity: '1'},
+      wide: {height: 50.88},
+    })),
+    {
+      sample: 'choice-detail',
+      part: '.text-detail',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'choice-detail-two', both: {height: 69.57}, wide: {height: 68.14}},
+    {
+      sample: 'choice-failed',
+      part: '.text-negative',
+      ...paint('color', COLOURS.negative),
+    },
+    {sample: 'choice-offline', both: {height: 52.31, opacity: '0.5'}, wide: {height: 50.88}},
     {
       sample: 'choice-step',
       both: {height: 51, fontSize: 15.36},
@@ -1460,7 +1484,38 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 16}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {
+      sample: 'page-phone-row',
+      part: ':has(> [data-phone-row])',
+      both: {paddingTop: 16, paddingLeft: 20.01},
+      wide: {height: 0, paddingTop: 0, paddingLeft: 64},
+    },
+    {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-pending', part: '[data-pending] > :last-child', ...paint('color', INK_QUIET)},
+    {sample: 'row-pending-long', both: {height: 64}, wide: {height: 51}},
+    ...['initials', 'logo', 'unnamed'].map((state) => ({
+      sample: `bank-mark-${state}`,
+      part: ':scope > span',
+      both: {width: 31, height: 31},
+    })),
+    {
+      sample: 'bank-mark-initials',
+      part: ':scope > span',
+      both: {fontSize: 12.8},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {
+      sample: 'bank-mark-logo',
+      part: ':scope > span',
+      ...paint('backgroundColor', COLOURS['bank-mark-plate']),
+    },
+    {
+      sample: 'bank-mark-logo',
+      part: 'img',
+      both: {width: 31, height: 31, paddingLeft: 5, paddingTop: 5},
+    },
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},

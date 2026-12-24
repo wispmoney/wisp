@@ -4,7 +4,6 @@ import type {ReactNode} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
-import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
@@ -26,6 +25,7 @@ import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../uti
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {HomeSections} from './home-sections';
+import {HomeStack} from './home-stack';
 import {NoDataHome} from './no-data-home';
 
 const route = getRouteApi('/');
@@ -34,13 +34,17 @@ export function HomePage() {
   const now = useNow();
   const {bankConnections} = useGetAllBankConnections();
   return (
-    <PageFrame className='my-6 has-data-framed-title:mt-0 short:has-data-framed-title:mt-3.5'>
+    <PageFrame
+      className='mb-6'
+      phoneRow={
+        <>
+          <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
+          <AddDataButton className='ml-auto' />
+          <ProfileButton className='wide:hidden' />
+        </>
+      }
+    >
       <h1 className='sr-only'>Home</h1>
-      <PageHeader wrap className='[--page-inset:var(--spacing-edge)] max-md:pt-0 wide:hidden'>
-        <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
-        <AddDataButton className='ml-auto' />
-        <ProfileButton className='wide:hidden' />
-      </PageHeader>
       <HomeBody />
     </PageFrame>
   );
@@ -77,10 +81,10 @@ function HomeBody() {
   if (connections && onFirstFetch(connections))
     return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
   return (
-    <>
+    <HomeStack startsWithText={settings?.setupRequired}>
       <ReportingCurrencySetup variant='band' />
       {sections()}
-    </>
+    </HomeStack>
   );
 }
 
@@ -88,14 +92,14 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   const {data, isError} = useLatestTransactions();
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
-    <>
+    <HomeStack startsWithText>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
       <SectionSkeleton
         title='Latest transactions'
         count={latestRows({standsOut: 0, due: 1})}
         still
       />
-    </>
+    </HomeStack>
   ) : (
     children
   );

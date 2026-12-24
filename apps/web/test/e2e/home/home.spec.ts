@@ -118,13 +118,12 @@ const sizesPerRow = async (table: Locator) => {
 const SPENDING_PACE = '**/bank-transactions/spending-pace?**';
 
 async function underTheMonth(page: Page) {
-  const {spending, whatChanged} = home(page);
+  const {spending} = home(page);
   const next = spending.locator('xpath=following::h2[1]');
   const [title, ...after] = await Promise.all(
     [
       spending.getByRole('heading', {name: 'Spending'}),
       spending.getByTestId('chart-room'),
-      whatChanged,
       next,
     ].map(boxOf),
   );

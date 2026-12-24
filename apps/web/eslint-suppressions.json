@@ -192,11 +192,6 @@
       "count": 2
     }
   },
-  "src/features/accounts/components/bank-mark.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
   "src/features/accounts/components/remove-account-dialog.tsx": {
     "design/values": {
       "count": 6
@@ -311,6 +306,11 @@
     },
     "queries/shared-options": {
       "count": 1
+    }
+  },
+  "src/features/banking/components/bank-mark.tsx": {
+    "design/values": {
+      "count": 4
     }
   },
   "src/features/banking/components/bank-transaction-category-choices.tsx": {
@@ -808,7 +808,7 @@
       "count": 3
     },
     "layers/imports": {
-      "count": 4
+      "count": 2
     }
   },
   "src/features/notifications/components/notification-settings.tsx": {

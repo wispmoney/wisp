@@ -13,14 +13,19 @@ const PINNED_PAGE_HEADER =
 
 const WRAPPING_PAGE_HEADER = 'h-auto min-h-12 max-md:flex-wrap max-md:pt-px max-md:[&>h1]:my-2.5';
 
+const FRAME_PHONE_ROW =
+  'h-auto min-h-0 [--page-inset:var(--spacing-edge)] max-md:flex-wrap max-md:pt-page-top wide:hidden md:mt-0 md:border-b-0 md:pt-0';
+
 export function PageHeader({
   pinned = false,
   wrap = false,
+  phoneRow = false,
   className,
   ...props
 }: ComponentProps<'div'> & {
   pinned?: boolean;
   wrap?: boolean;
+  phoneRow?: boolean;
 }) {
   const [marker, stuck] = useScrolledAbove();
   return (
@@ -39,6 +44,7 @@ export function PageHeader({
             PAGE_HEADER,
             pinned && PINNED_PAGE_HEADER,
             wrap && WRAPPING_PAGE_HEADER,
+            phoneRow && FRAME_PHONE_ROW,
             className,
           )}
           {...props}

@@ -22,7 +22,7 @@ export const useBankLogos = (enabled: boolean) => {
   const lacksLogo = !!connections?.some(
     (connection) => !connection.logo && !isFileConnection(connection),
   );
-  const {supportedBanks} = useGetSupportedBanks(enabled && lacksLogo);
+  const {supportedBanks} = useGetSupportedBanks(enabled && lacksLogo, {asArtwork: true});
   const {data: savedLogos} = useQuery<BankLogos>({
     queryKey: bankQueryKeys.connectedBankLogos,
     queryFn: skipToken,

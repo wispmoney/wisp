@@ -1,5 +1,6 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/newsreader/opsz.css';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -28,7 +29,9 @@ const router = createRouter({
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
     <NoticeProvider>
-      <RouterProvider router={router} />
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
     </NoticeProvider>
   </React.StrictMode>,
 );

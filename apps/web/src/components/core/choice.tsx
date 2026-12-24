@@ -57,10 +57,33 @@ export function ChoiceLabel({
   );
 }
 
+type Outcome = 'saving' | 'failed';
+
+function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Outcome}) {
+  return (
+    <span className='grid text-detail text-ink-quiet *:col-start-1 *:row-start-1'>
+      <span className={cn(outcome && 'invisible')}>
+        {lines.map((line) => (
+          <span key={line} className='block'>
+            {line}
+          </span>
+        ))}
+      </span>
+      {outcome === 'saving' && <span>Saving…</span>}
+      {outcome === 'failed' && (
+        <span className='text-negative'>Couldn&apos;t save · Try again</span>
+      )}
+    </span>
+  );
+}
+
 type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> & {
   checked: boolean;
   mark?: ReactNode;
   many?: boolean;
+  detail?: readonly string[];
+  outcome?: Outcome;
+  locked?: 'saving' | 'offline';
   children: ReactNode;
 };
 
@@ -68,6 +91,9 @@ export function Choice({
   checked,
   mark,
   many = false,
+  detail,
+  outcome,
+  locked,
   className,
   children,
   onClick,
@@ -80,7 +106,14 @@ export function Choice({
     <button
       type='button'
       aria-pressed={checked}
-      className={cn(CHOICE, className)}
+      aria-disabled={locked ? true : undefined}
+      className={cn(
+        CHOICE,
+        detail && 'min-h-choice-lines',
+        locked && 'cursor-default',
+        locked === 'offline' && 'opacity-50',
+        className,
+      )}
       onPointerDown={(event) => {
         pointerType.current = event.pointerType;
         onPointerDown?.(event);
@@ -90,13 +123,21 @@ export function Choice({
         onKeyDown?.(event);
       }}
       onClick={(event) => {
+        if (locked) return;
         selectionHaptic(pointerType.current);
         onClick?.(event);
       }}
       {...props}
     >
       <ChoiceLabel mark={mark} checked={checked}>
-        {children}
+        {detail ? (
+          <>
+            <span className='block'>{children}</span>
+            <ChoiceDetail lines={detail} outcome={outcome} />
+          </>
+        ) : (
+          children
+        )}
       </ChoiceLabel>
       {many ? (
         <Tick checked={checked} />

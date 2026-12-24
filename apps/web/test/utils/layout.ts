@@ -8,6 +8,44 @@ export async function boxOf(locator: Locator) {
   return box!;
 }
 
+export async function watchPlaces(frame: Locator, items: Locator) {
+  const seen = await frame.evaluateHandle(
+    (root, all) => {
+      const places = new Set<string>();
+      const look = () => {
+        if (!all.every((one) => one.isConnected)) return;
+        const boxes = [root, ...(all as Element[])].map((one) => one.getBoundingClientRect());
+        places.add(boxes.map(({y, height}) => `${y.toFixed(1)}+${height.toFixed(1)}`).join(' '));
+        requestAnimationFrame(look);
+      };
+      look();
+      return places;
+    },
+    await items.elementHandles(),
+  );
+  return () => seen.evaluate((places) => [...places]);
+}
+
+export const roomAroundLetters = (mark: Locator) =>
+  mark.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const style = getComputedStyle(element);
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const letters = canvas.measureText(element.textContent ?? '');
+    const width = range.getBoundingClientRect().width;
+    return (
+      element.getBoundingClientRect().width / 2 -
+      Math.hypot(width / 2, letters.actualBoundingBoxAscent / 2)
+    );
+  });
+
+export async function gapBetween(above: Locator, below: Locator) {
+  const [upper, lower] = await Promise.all([above, below].map(boxOf));
+  return lower.y - upper.y - upper.height;
+}
+
 /**
  * WebKit: with a drawer's transform, puts the same box a few hundred-thousandths of a pixel apart, so exact equality
  * fails where nothing moved.

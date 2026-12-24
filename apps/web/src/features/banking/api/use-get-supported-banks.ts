@@ -1,21 +1,25 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
 import {BankConnectionAspsp} from '@wisp/contracts';
+import {useEffect} from 'react';
 
 import {useBankSync} from '@/hooks/use-current-account';
-import {api} from '@/utils/api';
+import {endExpiredSession} from '@/query-client';
+import {HttpError, api} from '@/utils/api';
 
 import {bankQueryKeys} from './query-keys';
 
 export const supportedBanksQueryOptions = queryOptions({
   queryKey: bankQueryKeys.supportedBanks,
-  queryFn: async () => {
-    return await api.get<BankConnectionAspsp[]>('/bank-connections/aspsps');
-  },
+  queryFn: () =>
+    api.get<BankConnectionAspsp[]>('/bank-connections/aspsps', {expectUnauthorized: true}),
   staleTime: 60 * 60_000,
   retry: false,
 });
 
-export const useGetSupportedBanks = (enabled: boolean) => {
+export const useGetSupportedBanks = (
+  enabled: boolean,
+  {asArtwork = false}: {asArtwork?: boolean} = {},
+) => {
   const bankSync = useBankSync();
   const {
     data: supportedBanks,
@@ -25,6 +29,10 @@ export const useGetSupportedBanks = (enabled: boolean) => {
     error,
     refetch,
   } = useQuery({...supportedBanksQueryOptions, enabled: enabled && bankSync});
+  const isSessionRefused = error instanceof HttpError && error.status === 401;
+  useEffect(() => {
+    if (isSessionRefused && !asArtwork) endExpiredSession();
+  }, [isSessionRefused, asArtwork]);
 
   return {supportedBanks, dataUpdatedAt, isPending, isError, error, refetch};
 };

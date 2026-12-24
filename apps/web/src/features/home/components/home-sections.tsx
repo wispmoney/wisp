@@ -32,6 +32,7 @@ import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
+import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {type Failure, LoadFailed} from './load-failed';
 import {NeedsYou} from './needs-you';
@@ -172,9 +173,8 @@ export function HomeSections({
 
   return (
     <PageColumns
-      className='wide:pt-3'
       main={
-        <div className='flex flex-col gap-8 wide:pt-6'>
+        <HomeStack startsWithText={band !== undefined}>
           {!wide && failure && !connections && (
             <LoadFailed title="Couldn't load your balance" failure={failure} />
           )}
@@ -198,10 +198,16 @@ export function HomeSections({
               <Fragment key={key}>{sections[key]}</Fragment>
             ))}
           <ArrangeHome layout={layout} onChange={setLayout} />
-        </div>
+        </HomeStack>
       }
       side={
-        <BalanceColumn connections={known ? connections : undefined} failure={failure} now={now} />
+        wide && (
+          <BalanceColumn
+            connections={known ? connections : undefined}
+            failure={failure}
+            now={now}
+          />
+        )
       }
     />
   );

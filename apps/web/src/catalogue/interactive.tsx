@@ -451,6 +451,8 @@ function ListDemos() {
   );
 }
 
+const CHOICE_DETAIL = ['Stays in your list, but not in income or spending'];
+
 function ChoiceStates() {
   return (
     <Specimens>
@@ -502,6 +504,51 @@ function ChoiceStates() {
       <Specimen state='Long text'>
         <Choice data-sample='choice-long' className='max-w-64' many checked>
           {UNBROKEN}
+        </Choice>
+      </Specimen>
+      <Specimen state='With a line under the name'>
+        <Choice data-sample='choice-detail' checked={false} detail={CHOICE_DETAIL}>
+          Left out
+        </Choice>
+      </Specimen>
+      <Specimen state='With room for a line under the name'>
+        <Choice data-sample='choice-detail-empty' checked={false} detail={[]}>
+          Spending
+        </Choice>
+      </Specimen>
+      <Specimen state='With two lines under the name, chosen'>
+        <Choice
+          data-sample='choice-detail-two'
+          checked
+          detail={[...CHOICE_DETAIL, 'Matched by IBAN']}
+        >
+          Own transfer
+        </Choice>
+      </Specimen>
+      <Specimen state='Saving'>
+        <Choice
+          data-sample='choice-saving'
+          checked={false}
+          detail={CHOICE_DETAIL}
+          outcome='saving'
+          locked='saving'
+        >
+          Left out
+        </Choice>
+      </Specimen>
+      <Specimen state="Couldn't save">
+        <Choice data-sample='choice-failed' checked={false} detail={CHOICE_DETAIL} outcome='failed'>
+          Left out
+        </Choice>
+      </Specimen>
+      <Specimen state='Offline'>
+        <Choice
+          data-sample='choice-offline'
+          checked={false}
+          detail={CHOICE_DETAIL}
+          locked='offline'
+        >
+          Left out
         </Choice>
       </Specimen>
       <Specimen state='Leads to more choices'>

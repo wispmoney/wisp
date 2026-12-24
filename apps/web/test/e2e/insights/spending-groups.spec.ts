@@ -154,13 +154,6 @@ for (const theme of ['light', 'dark'] as const)
     };
 
     await page.goto('/trends?period=2026-10&by=merchant');
-    const [neutral, ...others] = await strokes();
-    const rest = others.pop();
-    expect(new Set(others)).toEqual(new Set([neutral]));
-    expect(rest).not.toBe(neutral);
-
-    await page.evaluate(() => localStorage.setItem('merchant-logo-style', 'brand'));
-    await page.reload();
     const branded = await strokes();
     const oklch = branded.slice(0, 5).map((stroke) => {
       const [lightness, chroma, hue] = stroke
@@ -174,6 +167,13 @@ for (const theme of ['light', 'dark'] as const)
       expect(Math.abs(oklch[index].hue - hue), LOGO_COLORS[index]!).toBeLessThan(3);
     expect(oklch.slice(0, 4).map(({chroma}) => chroma)).toEqual(Array(4).fill(0.13));
     expect(oklch[4].chroma).toBeLessThan(0.05);
+
+    await page.evaluate(() => localStorage.setItem('merchant-logo-style', 'category'));
+    await page.reload();
+    const [neutral, ...others] = await strokes();
+    const rest = others.pop();
+    expect(new Set(others)).toEqual(new Set([neutral]));
+    expect(rest).not.toBe(neutral);
     expect(branded.slice(5)).toEqual([neutral, neutral, rest]);
 
     await slices.getByRole('link').nth(1).focus();

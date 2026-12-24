@@ -22,6 +22,7 @@ import {
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {type BankArtworkLookup, useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankLogo} from '@/features/banking/components/bank-logo';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
@@ -29,7 +30,6 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
-import {type BankArtworkLookup, useBankArtwork} from '../api/use-bank-artwork';
 
 const APPLIES_TO_IMPORTS = 'Files you import into this account later need to come from this bank.';
 

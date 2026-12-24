@@ -1,6 +1,7 @@
-import type {Page} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import type {
   BankConnectionAuthorizationResponse,
+  BankLogo,
   BankTransactionCategory,
   TestBankDataRequest,
   TestBankTransactionInput,
@@ -13,10 +14,20 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {bankProvider, fulfillJson} from '../../utils/api-mocks';
-import {expectLoaded} from '../../utils/layout';
+import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  outside,
+  roomAroundLetters,
+} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const sectionNames = (page: Page) =>
   page
@@ -82,7 +93,6 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     .getByRole('link', {name: /^Example Mobile went up/})
     .getAttribute('href');
   for (const [link, href] of [
-    [home(page).spending.getByRole('link', {name: 'What changed?'}), '/trends'],
     [home(page).balance.getByRole('link', {name: /^Total balance/}), '/accounts'],
     [
       standsOut.getByRole('link', {name: /^Shopping is/}),
@@ -104,6 +114,146 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     [latest.getByRole('link', {name: 'All', exact: true}), '/transactions'],
   ] as const)
     await expect(link).toHaveAttribute('href', href);
+});
+
+test.describe('with the bank logos mocked', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
+
+  test('Total balance shows each account with its bank’s logo, or its initials without one, and a logo that arrives moves nothing', async ({
+    page,
+    bankData,
+  }) => {
+    const logo = 'https://enablebanking.com/brands/NL/Example-Bank/';
+    await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: logo});
+    const release = await holdRequests(page, logo, {
+      then: (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>',
+        }),
+    });
+    await bankData(homeBankData());
+    await bankData({
+      statementFiles: true,
+      accounts: [{name: 'Example Card', bankName: 'Sample Savings', balance: '10.00'}],
+    });
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+
+    const rows = home(page).balance.getByRole('listitem');
+    const [synced, imported] = [0, 1].map((index) => rows.nth(index));
+    const mark = synced.getByTestId('account-bank-logo');
+    const image = mark.locator('img');
+    const places = () => Promise.all([synced, imported, mark, synced.getByRole('link')].map(boxOf));
+    let before;
+    try {
+      await expect(rows).toHaveCount(2);
+      await expect(imported.getByTestId('account-bank-logo')).toHaveText('SS');
+      await expect.poll(() => release.held.length).toBe(1);
+      before = await places();
+    } finally {
+      release();
+    }
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(image).toHaveAttribute('src', logo);
+    expect(layoutShifts(before, await places())).toEqual([]);
+    for (const row of [synced, imported]) {
+      const bank = row.getByTestId('account-bank-logo');
+      await expect(bank).toHaveCSS('border-top-width', '0px');
+      const [box, name] = await Promise.all([bank, row.getByText(/^Example/)].map(boxOf));
+      expect(layoutShifts([31, 31, 10], [box.width, box.height, name.x - box.x - 31])).toEqual([]);
+      const radius = await bank.evaluate((element) => getComputedStyle(element).borderRadius);
+      expect(parseFloat(radius)).toBeGreaterThan(15);
+    }
+  });
+
+  for (const [reply, fail] of [
+    ['a server error', (route: Route) => route.fulfill({status: 500})],
+    ['a refusal of the session', (route: Route) => route.fulfill({status: 401})],
+    ['no answer', (route: Route) => route.abort()],
+  ] as const)
+    test(`${reply} to the read of bank logos leaves Home whole, with the bank's initials`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(homeBankData());
+      await bankData({
+        statementFiles: true,
+        accounts: [{name: 'Example Card', bankName: 'ING', balance: '10.00'}],
+      });
+      await page.clock.setFixedTime(HOME_NOW);
+      const release = await holdRequests(page, '**/bank-connections/aspsps', {then: fail});
+      try {
+        await page.goto('/');
+        await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      } finally {
+        release();
+      }
+      await expect(
+        home(page).balance.getByRole('listitem').nth(1).getByTestId('account-bank-logo'),
+      ).toHaveText('I');
+      await expectLoaded(page.getByRole('main'));
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await expect(page).toHaveURL('/');
+      await expect(home(page).figure).toHaveText('€1,200.00');
+      expect(await sectionNames(page)).toEqual(
+        expect.arrayContaining(['Spending', 'Needs you', 'Latest transactions', 'Total balance']),
+      );
+    });
+
+  for (const width of [1000, 1440])
+    test(`at ${width}px and 150% text, a bank's widest initials stay whole beside the account's name and amount`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      await bankData(homeBankData());
+      await bankData({
+        statementFiles: true,
+        accounts: [
+          {name: 'Example Joint Household Card', bankName: 'Wide Mwsample', balance: '1234567.89'},
+        ],
+      });
+      await page.clock.setFixedTime(HOME_NOW);
+      await page.goto('/');
+      const row = home(page).balance.getByRole('listitem').nth(1);
+      const mark = row.getByTestId('account-bank-logo');
+      await expect(mark).toHaveText('WM');
+      await atLargeText(page, async () => {
+        expect(await roomAroundLetters(mark)).toBeGreaterThan(1);
+        const name = row.getByText('Example Joint Household Card');
+        expect(await name.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
+        expect(await brokenAmounts(page)).toEqual([]);
+        expect(await outside(home(page).balance, 'a, li, span')).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
+    });
+
+  test('on a phone, where Home lists no accounts, no bank logos are asked for', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeBankData());
+    await bankData({
+      statementFiles: true,
+      accounts: [{name: 'Example Card', bankName: 'ING', balance: '10.00'}],
+    });
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.setViewportSize({width: 390, height: 844});
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/bank-connections/aspsps')) asked.push(request.url());
+    });
+    await page.goto('/');
+    await expect(home(page).figure).toHaveText('€1,200.00');
+    await expectLoaded(page.getByRole('main'));
+    expect(asked).toEqual([]);
+    await page.setViewportSize({width: 1440, height: 1000});
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+  });
 });
 
 test('a line about a recurring payment opens it, and hiding the payment there takes the line off Home', async ({

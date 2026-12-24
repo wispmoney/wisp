@@ -258,6 +258,7 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
+  --color-bank-mark-plate: #f4f0f2;
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
@@ -574,6 +575,13 @@
   --spacing-option: 53px;
   --spacing-option-glyph: 24px;
   --spacing-choice: 51px;
+  --spacing-choice-lines: max(
+    var(--spacing-choice),
+    1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
+  );
+  --spacing-title-room: 5rem;
+  --spacing-title-room-pending: 8rem;
+  --spacing-pending-name: 3.5rem;
   --spacing-choice-mark: 32px;
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
@@ -596,6 +604,7 @@
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
   --spacing-dated-mark: 32px;
+  --spacing-bank-mark: 1.9375rem;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
   --spacing-columns: clamp(24px, 3vw, 54px);
@@ -604,6 +613,7 @@
   --spacing-pair: 7cqi;
   --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
   --spacing-page: 680px;
+  --spacing-page-top: 16px;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -795,7 +805,7 @@
 
 @utility mark-tone {
   background-color: color-mix(in srgb, var(--tone) 12%, var(--color-paper));
-  color: color-mix(in srgb, var(--tone) 70%, var(--color-ink));
+  color: var(--tone);
 }
 
 @utility hit-area {
@@ -1006,17 +1016,17 @@
     outline-offset: var(--spacing-focus-inset);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:enabled {
+    &:hover:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-picked]):hover:enabled {
+    &:is([aria-current='true'], [data-picked]):hover:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-selected-hover);
     }
   }
-  &:active:enabled {
+  &:active:enabled:not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-picked]):active:enabled {
+  &:is([aria-current='true'], [data-picked]):active:enabled:not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected-press);
   }
 }
@@ -1908,6 +1918,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --text-button--letter-spacing: -0.018em;
 
       --spacing-edge: clamp(30px, 5vw, 86px);
+      --spacing-page-top: 36px;
       --spacing-control: 36px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);
@@ -2036,6 +2047,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-action-inverse: #98335a;
     --color-shade: #07070955;
     --color-thumb: #ffffff;
+    --color-bank-mark-plate: #efeff1;
     --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }

@@ -20,6 +20,7 @@ import {
   isAuthError,
   isSignedOut,
   reportRateLimit,
+  reportSessionExpired,
 } from '@/utils/api';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
@@ -49,6 +50,12 @@ export function signOutHere() {
 export function signOut() {
   signOutHere();
   announceAccountChange(null);
+}
+
+export function endExpiredSession() {
+  if (isSignedOut()) return;
+  reportSessionExpired();
+  signOut();
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.

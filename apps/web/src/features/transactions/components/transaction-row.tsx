@@ -4,7 +4,7 @@ import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
-import {Row} from '@/components/core/row';
+import {PendingTitle, Row} from '@/components/core/row';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
@@ -107,12 +107,7 @@ export function TransactionRow({
   ].filter(Boolean);
 
   const shownCategory = leftOut ? leftOutLabel(hiddenAccount) : category.label;
-  const detail = [
-    pending ? 'Pending' : null,
-    shownCategory,
-    account,
-    ...transaction.tags.map(({name}) => name),
-  ]
+  const detail = [shownCategory, account, ...transaction.tags.map(({name}) => name)]
     .filter(Boolean)
     .join(' · ');
 
@@ -162,7 +157,7 @@ export function TransactionRow({
         }
         title={
           <>
-            {title}
+            {pending ? <PendingTitle>{title}</PendingTitle> : title}
             {date && <span className='sr-only'>, {date}</span>}
             {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
           </>
@@ -182,9 +177,7 @@ export function TransactionRow({
         cells={[
           <Fragment key='category'>
             <CategoryMark transaction={transaction} size='cell' />
-            <span data-testid='ledger-row-category'>
-              {pending ? `Pending · ${shownCategory}` : shownCategory}
-            </span>
+            <span data-testid='ledger-row-category'>{shownCategory}</span>
           </Fragment>,
           account ? (
             <span key='account' data-testid='ledger-row-account'>

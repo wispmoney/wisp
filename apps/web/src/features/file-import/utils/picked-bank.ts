@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank, bankNameKey} from '@wisp/contracts';
+import {BANK_LIST, type Bank} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -10,17 +10,6 @@ export const UNTESTED_NOTE =
 
 export function pickedBank(id: PickedBankId): Bank | null {
   return BANK_LIST.find((bank) => bank.id === id) ?? null;
-}
-
-export function bankShortName(bank: Pick<Bank, 'name'>) {
-  return bank.name.replace(/\s*\(.*\)$/, '');
-}
-
-export function listedBankNamed(name: string): Bank | undefined {
-  const key = bankNameKey(name);
-  return BANK_LIST.find(
-    (bank) => bankNameKey(bank.name) === key || bankNameKey(bankShortName(bank)) === key,
-  );
 }
 
 export function bankWhere(bank: Pick<Bank, 'country'>) {
@@ -128,16 +117,4 @@ export function pickerBanks(country: string, query: string): readonly Bank[] {
     ...BANK_LIST.filter((bank) => bank.country === country),
     ...BANK_LIST.filter((bank) => bank.country === null),
   ];
-}
-
-type CatalogBank = {name: string; country: string};
-
-export function catalogMatch<T extends CatalogBank>(
-  bank: Pick<Bank, 'name' | 'country' | 'logoCountry'>,
-  catalog: readonly T[],
-): T | undefined {
-  const country = bank.country ?? bank.logoCountry;
-  if (!country) return undefined;
-  const name = bankNameKey(bankShortName(bank));
-  return catalog.find((entry) => entry.country === country && bankNameKey(entry.name) === name);
 }

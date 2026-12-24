@@ -1,8 +1,10 @@
 import type {Page, Request} from '@playwright/test';
+import type {BankConnectionAspsp} from '@wisp/contracts';
 
-import {HOME_NOW, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
+import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
+import {WIDE_LOGO} from '../../data/home-history.data';
 import {expect, home, sidebar, test} from '../../fixtures';
-import {type MockMatch, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {expectLoaded, visibleText} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -74,6 +76,7 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/review-counts', 1400],
   ['**/bank-transactions?**', 1200],
   ['**/merchant-logos/**', 1700],
+  ['**/bank-connections/aspsps', 1800],
 ];
 
 async function staggerHome(page: Page) {
@@ -114,6 +117,23 @@ for (const width of [1440, 390]) {
   }) => {
     test.setTimeout(30_000);
     for (const part of waitingToCategorize()) await bankData(part);
+    await bankData({
+      statementFiles: true,
+      accounts: [
+        {
+          name: 'Example Card',
+          bankName: 'ING',
+          balance: '0.00',
+          transactions: ['2024-12-01', '2026-11-05'].map((date) => ({
+            ...paid(date, '-1.00', 'Example Shop', 'SHOPPING'),
+            leftOutOfTotals: true,
+          })),
+        },
+      ],
+    });
+    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+      {name: 'ING', country: 'NL', logoUrl: WIDE_LOGO},
+    ]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
@@ -151,6 +171,9 @@ for (const width of [1440, 390]) {
     await expect(home(page).figure).toHaveText('€2,940.50');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
+    await expect(page.getByTestId('account-bank-logo').locator('img[src^="data:"]')).toHaveCount(
+      width >= 1000 ? 1 : 0,
+    );
     expect(await headings()).toEqual(loading);
 
     const {shifts, total} = await settledShifts(page, staggered.state);

@@ -11,7 +11,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -65,6 +65,8 @@ async function dropOn(page: Page, area: Locator) {
 
 const IMPORTS = `${API_URL}/bank-imports`;
 
+const SECTION_SPACE = 32;
+const PHONE_HEADER_LINE = 1;
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
 const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
 
@@ -130,6 +132,13 @@ test.describe('First run', () => {
       /^This month compared with usualAfter two full months of data$/,
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
+    await expect
+      .poll(() => gapBetween(page.getByText(dropHint), home(page).section('What fills in here')))
+      .toBeGreaterThanOrEqual(32);
+    await page.setViewportSize({width: 390, height: 844});
+    await expect
+      .poll(() => gapBetween(home(page).phoneBalance, home(page).emptyStateTitle))
+      .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
     await expectAccessible(page);
   });
 
@@ -292,6 +301,23 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(home(page).section('Latest transactions')).toBeVisible();
     await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(0);
+    expect(
+      await gapBetween(
+        home(page).section('Your data is on its way'),
+        home(page).section('Latest transactions'),
+      ),
+    ).toBeCloseTo(32);
+
+    await page.setViewportSize({width: 390, height: 844});
+    await expect
+      .poll(() =>
+        gapBetween(
+          home(page).phoneBalance,
+          page.getByRole('heading', {name: 'Your data is on its way'}),
+        ),
+      )
+      .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
+    await page.setViewportSize({width: 1280, height: 720});
 
     await bankData(homeBankData());
     fetched = true;

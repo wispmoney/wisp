@@ -498,6 +498,82 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
   expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(detailsBox.x + detailsBox.width);
 });
 
+const pendingMarks = (of: Locator) =>
+  of.evaluateAll((rows) =>
+    rows.map((row) => {
+      const mark = [...row.querySelectorAll('button span')].find(
+        (span) => span.firstChild?.nodeType === Node.TEXT_NODE && span.textContent === 'Pending',
+      )!;
+      const text = document.createRange();
+      text.selectNodeContents(mark);
+      const [word, name, line, amount] = [
+        text,
+        mark.previousElementSibling!,
+        mark.parentElement!.parentElement!,
+        row.querySelector('.figure')!,
+      ].map((of) => of.getBoundingClientRect());
+      const covers =
+        word.right > amount.left && word.bottom > amount.top + 1 && word.top < amount.bottom - 1;
+      return {
+        besideTheName: word.left >= name.right && word.top < name.bottom - 4,
+        clearOfTheName: word.left >= name.right || word.top >= name.bottom - 1,
+        nameIsReadable: name.width >= 50,
+        whole: word.right <= line.right + 0.5 && word.left >= line.left,
+        clearOfTheAmount: !covers,
+      };
+    }),
+  );
+
+test('a pending payment says so once, beside a name that is cut before the word, or under it where a long amount or large text leaves no room', async ({
+  page,
+  bankData,
+}) => {
+  test.setTimeout(60_000);
+  const pending = (amount: string, currency: string): TestBankTransactionInput => ({
+    amount,
+    currency,
+    bookingDate: null,
+    transactionDate: '2026-08-22',
+    pending: true,
+    description: `Example ${currency} ${LONG_REFERENCE}`,
+    category: 'HOUSING_AND_UTILITIES',
+    categoryStatus: 'COMPLETED',
+    tags: [{name: 'ExampleUnbreakableTagWithoutSpaces', color: 'blue'}],
+  });
+  await bankData({
+    accounts: ['Example Household Account', 'Example Savings Account'].map((alias, index) => ({
+      alias,
+      transactions: index
+        ? [pending('-250.00', 'EUR')]
+        : [pending('-1234567', 'HUF'), pending('-12345.90', 'GBP')],
+    })),
+  });
+  const whole = {clearOfTheName: true, nameIsReadable: true, whole: true, clearOfTheAmount: true};
+  for (const width of [1440, 1000, 390, 320]) {
+    await page.setViewportSize({width, height: 900});
+    for (const {path, everydayAmount} of [
+      {path: '/transactions', everydayAmount: {besideTheName: true}},
+      {path: '/transactions?search=Example', everydayAmount: whole},
+    ]) {
+      await page.goto(path);
+      await expect(transactionList(page).rows).toHaveCount(3);
+      const row = rowParts(transactionList(page).rows.filter({hasText: '-€250.00'}));
+      await expect(row.pending).toHaveCount(1);
+      await expect(row.open).toHaveAccessibleName(/^Example EUR \S+ Pending\b(?!.*Pending)/);
+      await expect(row.line).toHaveText(/^Housing and utilities/);
+      expect(await pendingMarks(row.root), `${width}px`).toMatchObject([everydayAmount]);
+      for (const at of [atUsualText, atLargeText])
+        await at(page, async () => {
+          expect(
+            await pendingMarks(transactionList(page).rows),
+            `${path} at ${width}px`,
+          ).toMatchObject([whole, whole, whole]);
+          await expectNoHorizontalOverflow(page);
+        });
+    }
+  }
+});
+
 for (const width of [390, 320])
   test(`at 150% text on a ${width} px phone, a worst-case transaction keeps its amount, properties and bank details inside the sheet`, async ({
     page,

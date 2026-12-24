@@ -10,6 +10,8 @@ import {useAccountsBadge} from '@/components/shell/use-nav-badges';
 import {shortDate} from '@/features/accounts/utils/account-freshness';
 import {accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
+import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {BankMark} from '@/features/banking/components/bank-mark';
 import {formatMoney} from '@/features/dashboard/utils/money';
 import {useBankSync} from '@/hooks/use-current-account';
 import {type FigureText, smallCents} from '@/utils/figure-text';
@@ -35,7 +37,9 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
   const bankSync = useBankSync();
   if (!connections) return undefined;
   const {total, groups} = groupAccounts(connections, now, bankSync);
-  const accounts = groups.flatMap((group) => group.accounts);
+  const accounts = groups.flatMap(({name, connection, accounts}) =>
+    accounts.map(({account}) => ({account, bank: {name, connection}})),
+  );
   return {total, accounts, day: balanceDays(connections)?.oldest};
 }
 
@@ -93,6 +97,7 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
 
 function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
   const names = useAccountNames();
+  const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
   return (
     <>
       <div className='flex items-start gap-3'>
@@ -116,7 +121,7 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
         <p className='mt-1 text-detail text-ink-quiet'>Updated {shortDate(balance.day, now)}</p>
       )}
       <ul className='mt-4 border-t border-rule'>
-        {balance?.accounts.map(({account}) => {
+        {balance?.accounts.map(({account, bank}) => {
           const money = accountBalance(account);
           const amount = money ? formatMoney(money.amount, money.currency) : '—';
           return (
@@ -126,8 +131,9 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
                 search={{accountId: account.id}}
                 className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
               >
-                <span className='min-w-0 flex-[1_1_5rem] wrap-anywhere'>
-                  {names.get(account.id)}
+                <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
+                  <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
+                  <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
                 </span>
                 <Figure size='control' longest={{text: amount}} className='ml-auto'>
                   {amount}

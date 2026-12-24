@@ -15,7 +15,6 @@ import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
-  formatOwnTransferEvidence,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
@@ -57,6 +56,7 @@ function Field({
   oneLine = false,
   onClick,
   busy = false,
+  opens,
   testId,
 }: {
   label: string;
@@ -65,6 +65,7 @@ function Field({
   oneLine?: boolean;
   onClick?: () => void;
   busy?: boolean;
+  opens?: Step;
   testId?: string;
 }) {
   const content = (
@@ -84,6 +85,7 @@ function Field({
     <button
       type='button'
       data-testid={testId}
+      data-opens={opens}
       aria-disabled={busy || undefined}
       className={cn(FIELD, busy && 'cursor-default')}
       onClick={busy ? undefined : onClick}
@@ -229,6 +231,7 @@ export function DetailsStep({
             <Field
               label={flash ?? 'Category'}
               testId='transaction-category'
+              opens='category'
               mark={<CategoryMark transaction={transaction} size='cell' />}
               value={categoryValue(transaction)}
               busy={correction.undo.kind === 'undoing'}
@@ -238,12 +241,14 @@ export function DetailsStep({
           <Field
             label='Tags'
             testId='transaction-tags'
+            opens='tags'
             value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
             onClick={() => onStep('tags')}
           />
           <Field
             label='Note'
             testId='transaction-note'
+            opens='note'
             value={transaction.note || 'Add note'}
             oneLine
             onClick={() => onStep('note')}
@@ -251,6 +256,7 @@ export function DetailsStep({
           <Field
             label='In totals'
             testId='transaction-in-totals'
+            opens='totals'
             value={inTotalsLabel(transaction)}
             onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
           />
@@ -278,13 +284,7 @@ export function DetailsStep({
             )}
           />
         </button>
-        {bankDetails && (
-          <BankDetails
-            id={bankDetailsId}
-            transaction={transaction}
-            onTransfer={() => onStep('transfer')}
-          />
-        )}
+        {bankDetails && <BankDetails id={bankDetailsId} transaction={transaction} />}
       </div>
     </>
   );
@@ -360,7 +360,7 @@ function MerchantHistoryRow({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   return (
-    <button type='button' onClick={onOpen} className={NAV_ROW}>
+    <button type='button' data-opens='history' onClick={onOpen} className={NAV_ROW}>
       <span className='min-w-0 flex-1'>
         <span className='block text-nav-title text-ink'>Merchant history</span>
         <span className='mt-0.5 block text-detail text-ink-quiet'>
@@ -374,15 +374,7 @@ function MerchantHistoryRow({
   );
 }
 
-function BankDetails({
-  id,
-  transaction,
-  onTransfer,
-}: {
-  id: string;
-  transaction: BankTransaction;
-  onTransfer: () => void;
-}) {
+function BankDetails({id, transaction}: {id: string; transaction: BankTransaction}) {
   const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
@@ -415,30 +407,18 @@ function BankDetails({
     ],
   ];
   return (
-    <div id={id} data-testid='bank-details' className='flex flex-col gap-3 pb-3'>
-      <dl className='grid grid-cols-1 gap-y-3'>
-        {facts
-          .filter((fact): fact is [string, string] => Boolean(fact[1]))
-          .map(([label, value]) => (
-            <div key={label} className='min-w-0'>
-              <dt className='text-detail text-ink-quiet'>{label}</dt>
-              <dd className='mt-0.5 text-property-value font-normal wrap-anywhere text-ink'>
-                {value}
-              </dd>
-            </div>
-          ))}
-      </dl>
-      {transaction.ownTransfer && (
-        <p className='text-detail text-ink-soft'>
-          {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
-        </p>
-      )}
-      {transaction.financialEventType !== 'CURRENCY_EXCHANGE' && (
-        <Button variant='text' className='mx-0 self-start' onClick={onTransfer}>
-          {transaction.ownTransfer ? 'Unmark own transfer' : 'Mark as own transfer'}
-        </Button>
-      )}
-    </div>
+    <dl id={id} data-testid='bank-details' className='grid grid-cols-1 gap-y-3 pb-3'>
+      {facts
+        .filter((fact): fact is [string, string] => Boolean(fact[1]))
+        .map(([label, value]) => (
+          <div key={label} className='min-w-0'>
+            <dt className='text-detail text-ink-quiet'>{label}</dt>
+            <dd className='mt-0.5 text-property-value font-normal wrap-anywhere text-ink'>
+              {value}
+            </dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

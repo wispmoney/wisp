@@ -8,7 +8,7 @@ const STORAGE_KEY = 'merchant-logo-style';
 const listeners = new Set<() => void>();
 
 function readStyle(): MerchantLogoStyle {
-  return readStorage('local', STORAGE_KEY) === 'brand' ? 'brand' : 'category';
+  return readStorage('local', STORAGE_KEY) === 'category' ? 'category' : 'brand';
 }
 
 function subscribe(listener: () => void) {
