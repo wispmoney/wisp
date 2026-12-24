@@ -35,12 +35,12 @@ function baseCommit(given) {
   return git('merge-base', 'HEAD', INTEGRATION_BRANCH).trim();
 }
 
-function movedFiles(base) {
-  // Git: `-l0` lifts the limit above which it stops looking for renames.
-  const fields = git('diff', '-z', '-M', '-l0', `--relative=${WEB}`, '--diff-filter=R', '--name-status', base, '--', WEB).split('\0');
-  const moved = new Map();
-  for (let i = 0; i + 2 < fields.length; i += 3) moved.set(fields[i + 2], fields[i + 1]);
-  return moved;
+function sourceFiles(base) {
+  // Git: `-C40%` also finds a file split off a short file that stays, and `-l0` lifts the limit above which it stops looking.
+  const fields = git('diff', '-z', '-C40%', '-l0', `--relative=${WEB}`, '--diff-filter=CR', '--name-status', base, '--', WEB).split('\0');
+  const sources = new Map();
+  for (let i = 0; i + 2 < fields.length; i += 3) sources.set(fields[i + 2], fields[i + 1]);
+  return sources;
 }
 
 process.chdir(git('rev-parse', '--show-toplevel').trim());
@@ -55,13 +55,14 @@ const gone = Object.keys(current).filter((file) => !existsSync(path.join(WEB, fi
 const grown = [];
 const comparable = succeeds('cat-file', '-e', `${base}:${LIST}`);
 if (comparable) {
-  const before = JSON.parse(git('show', `${base}:${LIST}`));
-  const moved = movedFiles(base);
+  const left = JSON.parse(git('show', `${base}:${LIST}`));
+  const sources = sourceFiles(base);
   for (const [file, rules] of Object.entries(current)) {
-    const allowed = before[moved.get(file) ?? file] ?? {};
+    const allowed = left[sources.get(file) ?? file] ?? {};
     for (const [rule, {count}] of Object.entries(rules)) {
       const was = allowed[rule]?.count ?? 0;
       if (count > was) grown.push(`${file}: ${rule} ${was} -> ${count}`);
+      else if (was) allowed[rule].count -= count;
     }
   }
 }
