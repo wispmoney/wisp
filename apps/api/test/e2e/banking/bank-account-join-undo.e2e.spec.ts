@@ -34,6 +34,7 @@ import {listedImport, neverSentRowsOf} from '../../utils/bank-import-data';
 import {undoPath as correctionUndoPath, recordedCorrection} from '../../utils/correction-undo-utils';
 import {runJob} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
+import {recurringOf} from '../../utils/recurring-utils';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
@@ -314,6 +315,32 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			bankAccountIds: [importedId],
 		});
 		expect((await rowsOf(importedId)).map(({importId}) => importId)).toEqual([statementId]);
+	});
+
+	it('names the account that stays as the one a recurring payment is paid from after a join, and the imported account after its undo', async () => {
+		const {agent} = await createOwner();
+		const {
+			accountIds: [importedId],
+		} = await importStatement(agent, [
+			{
+				iban: EXAMPLE_IBAN,
+				entries: ['2026-02-10', '2026-03-10', '2026-04-10'].map((date, index) =>
+					debit('29.99', date, 'Example Gym', `R-${index}`),
+				),
+			},
+		]);
+		const bank = await storeBankData(agent, {accounts: [{iban: EXAMPLE_IBAN}]});
+		const synced = bank.bankAccounts[0];
+		const paidFrom = async () =>
+			(await recurringOf(agent).named('Example Gym', '2026-04-20')).map(({bankAccountId}) => bankAccountId);
+		expect(await paidFrom()).toEqual([importedId]);
+
+		await requestJoin(agent, {join: [{importedAccountId: importedId, syncedAccountId: synced.id}]}).expect(204);
+
+		expect(await paidFrom()).toEqual([synced.id]);
+		const {joinUndo} = await accountOf(agent, synced.id);
+		await agent.post(undoPath(joinUndo!.undoId)).expect(204);
+		expect(await paidFrom()).toEqual([importedId]);
 	});
 
 	const newPayment: EnableBankingTransaction = {
