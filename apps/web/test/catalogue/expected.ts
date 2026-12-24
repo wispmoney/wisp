@@ -1081,6 +1081,22 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ACTION),
     },
   ],
+  'Tall layer': [
+    {
+      sample: SHEET,
+      opener: 'tall-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
+      ...paint('backgroundColor', PAPER),
+    },
+    {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
+    {
+      sample: SHEET,
+      opener: 'tall-open',
+      part: '[data-progress] > div',
+      ...paint('backgroundColor', ACTION),
+    },
+  ],
   'Layer that is already open': [
     {
       sample: SHEET,
@@ -1174,6 +1190,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', TRANSPARENT),
     },
     {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
+    ...['choice-key', 'choice-press-saving', 'choice-press-failed'].map((sample) => ({
+      sample,
+      both: {height: 51},
+      wide: {height: 44},
+    })),
+    {sample: 'choice-key', part: ':scope > span:last-child', both: {width: 20, height: 20}},
+    {
+      sample: 'choice-key',
+      part: '[data-key-hint]',
+      wide: {height: 20, fontSize: 10.56},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'choice-press-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
+    {
+      sample: 'choice-press-failed',
+      part: '.text-negative',
+      ...paint('color', COLOURS.negative),
+    },
     {sample: 'choice-long', both: {width: 256, height: 58.06}, wide: {height: 55.22}},
     ...['choice-detail', 'choice-saving', 'choice-failed'].map((sample) => ({
       sample,
@@ -1221,6 +1255,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
+    {sample: 'search-folded', both: {height: 52}, wide: {height: 46}},
+    {sample: 'search-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
+    {sample: 'search-failed', part: '.text-negative', ...paint('color', COLOURS.negative)},
     {
       sample: 'search-loading',
       part: '[role=status] > span:last-child',

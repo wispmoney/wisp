@@ -27,6 +27,7 @@ import {Dialog} from '@/components/core/dialog';
 import {FailedLoad} from '@/components/core/failed-load';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
+import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {Menu, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
@@ -34,9 +35,11 @@ import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
+import {StepMovement} from '@/components/core/step-movement';
 import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
+import {Unfold} from '@/components/core/unfold';
 import {HttpError} from '@/utils/api';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
@@ -178,6 +181,117 @@ function FiltersDemo() {
         <FiltersBody key={resets} step={depth === 2 ? 2 : 1} onCategory={push} />
       </Layer>
     </>
+  );
+}
+
+const STEPS = ['Example Shop', 'City Transit', 'Example Café'];
+
+function StepDemo() {
+  const [step, setStep] = useState(0);
+  return (
+    <div data-sample='step-movement' className='overflow-x-clip'>
+      <StepMovement step={STEPS[step]}>
+        <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
+      </StepMovement>
+      <Button variant='text' onClick={() => setStep((step + 1) % STEPS.length)}>
+        Next step
+      </Button>
+    </div>
+  );
+}
+
+function TallDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState(0);
+  return (
+    <>
+      <Button
+        data-sample='tall-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Go through the shops
+      </Button>
+      <Layer
+        tall
+        open={open}
+        title='Shops'
+        opener={opener}
+        onClose={() => setOpen(false)}
+        progress={step / STEPS.length}
+        action={<span className='text-detail text-ink-quiet'>{STEPS.length - step} left</span>}
+        footer={
+          <Button
+            variant='text'
+            className='ml-auto'
+            icon={<KeyHint>→</KeyHint>}
+            onClick={() => setStep((step + 1) % STEPS.length)}
+          >
+            Next
+          </Button>
+        }
+      >
+        <StepMovement step={STEPS[step]}>
+          <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
+          <p className='text-copy text-ink-soft'>{step % 2 ? 'One line' : LONG_NAME.repeat(12)}</p>
+        </StepMovement>
+      </Layer>
+    </>
+  );
+}
+
+function UnfoldDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-sample='unfold'>
+      <Button
+        variant='text'
+        aria-expanded={open}
+        aria-controls='unfold-demo'
+        onClick={() => setOpen(!open)}
+      >
+        3 payments
+      </Button>
+      <Unfold open={open} id='unfold-demo'>
+        {STEPS.map((name) => (
+          <Choice key={name} many checked>
+            {name}
+          </Choice>
+        ))}
+      </Unfold>
+      <p className='font-text text-copy text-ink-soft'>What follows moves along</p>
+    </div>
+  );
+}
+
+const SAVE_FAILED = "Couldn't save. Try again.";
+
+function FoldedListDemo() {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState<string | null>(null);
+  return (
+    <div data-sample='search-folded'>
+      <SearchList
+        clearable
+        label='Find category'
+        empty={NO_MATCHES}
+        folded={{
+          label: 'All categories',
+          icon: <Tag />,
+          hint: <KeyHint>/</KeyHint>,
+          open,
+          onOpen: () => setOpen(true),
+        }}
+        items={FEW_CATEGORIES.map((item, index) => ({...item, onlyFound: index === 0}))}
+        value={value}
+        saves={{item: value, saving: false, failure: {text: undefined, room: [SAVE_FAILED]}}}
+        onValueChange={setValue}
+      />
+    </div>
   );
 }
 
@@ -463,6 +577,42 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='Folded into one line until it is opened'>
+        <FoldedListDemo />
+      </Specimen>
+      <Specimen state='Saving what was pressed'>
+        <div data-sample='search-saving'>
+          <SearchList
+            label='Find category'
+            empty={NO_MATCHES}
+            items={FEW_CATEGORIES.slice(0, 3)}
+            value={null}
+            saves={{
+              item: FEW_CATEGORIES[1].value,
+              saving: true,
+              failure: {text: undefined, room: [SAVE_FAILED]},
+              locked: () => 'saving',
+            }}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state="Couldn't save what was pressed">
+        <div data-sample='search-failed'>
+          <SearchList
+            label='Find category'
+            empty={NO_MATCHES}
+            items={FEW_CATEGORIES.slice(0, 3)}
+            value={null}
+            saves={{
+              item: FEW_CATEGORIES[1].value,
+              saving: false,
+              failure: {text: SAVE_FAILED, room: [SAVE_FAILED]},
+            }}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Loading'>
         <div data-sample='search-loading'>
           <SearchList
@@ -538,6 +688,24 @@ function ChoiceStates() {
           June
         </Choice>
       </Specimen>
+      {(
+        [
+          ['with its key', 'choice-key', {hint: <KeyHint>1</KeyHint>}],
+          ['saving', 'choice-press-saving', {saving: true}],
+          ['failed', 'choice-press-failed', {failure: {text: SAVE_FAILED, room: [SAVE_FAILED]}}],
+        ] as const
+      ).map(([state, sample, saves]) => (
+        <Specimen key={sample} state={`A press that saves, ${state}`}>
+          <Choice
+            data-sample={sample}
+            checked={false}
+            mark={<Mark size='choice' tone='var(--color-positive)' icon={<ShoppingBasket />} />}
+            saves={{saving: false, failure: {text: undefined, room: [SAVE_FAILED]}, ...saves}}
+          >
+            Groceries
+          </Choice>
+        </Specimen>
+      ))}
       <Specimen state='Several, ticked, with a mark'>
         <Choice
           data-sample='choice-many'
@@ -1071,6 +1239,15 @@ export function Interactive() {
         <Specimens>
           <Specimen state='Steps, fields and a long list'>
             <FiltersDemo />
+          </Specimen>
+          <Specimen state='The movement from one step to the next'>
+            <StepDemo />
+          </Specimen>
+          <Specimen state='Full height, one fixed height in a dialog on a wide screen'>
+            <TallDemo />
+          </Specimen>
+          <Specimen state='Lines that unfold in place'>
+            <UnfoldDemo />
           </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />

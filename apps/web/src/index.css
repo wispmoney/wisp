@@ -629,6 +629,18 @@
   --spacing-popover: 370px;
   --spacing-popover-max: 560px;
   --spacing-dialog: 400px;
+  --spacing-tall-dialog: 460px;
+  --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-figure-line: var(--text-figure);
+  --spacing-key: 20px;
+  --spacing-slim-bar: 44px;
+  --spacing-step-lines: calc(
+    3 * var(--text-identity-meta) * var(--text-identity-meta--line-height) + --spacing(1)
+  );
+  --spacing-step-header: calc(
+    --spacing(9) + var(--spacing-identity-mark) + 2 * var(--text-identity) *
+      var(--text-identity--line-height) + var(--text-figure) + var(--spacing-step-lines)
+  );
   --spacing-sheet: 500px;
   --spacing-handle-width: 38px;
   --spacing-scrollbar: 10px;

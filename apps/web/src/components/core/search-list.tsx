@@ -1,11 +1,20 @@
 import {Combobox} from '@base-ui/react/combobox';
-import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
-import {CHOICE, ChoiceLabel, ChosenCheck, Tick} from './choice';
+import {CHOICE, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {SearchField} from './field';
+import type {FailureInPlace} from './gives-way';
+import {Mark} from './mark';
 
 export type SearchItem = {
   value: string;
@@ -13,6 +22,16 @@ export type SearchItem = {
   keywords?: string;
   mark?: ReactNode;
   group?: string;
+  onlyFound?: boolean;
+};
+
+type Folded = {label: string; icon: ReactNode; hint?: ReactNode; open: boolean; onOpen: () => void};
+
+type Saves = {
+  item: string | null;
+  saving: boolean;
+  failure: FailureInPlace;
+  locked?: (item: string) => 'saving' | 'offline' | undefined;
 };
 type ItemGroup = {value: string; items: SearchItem[]};
 
@@ -34,25 +53,33 @@ type Shared = {
   instead?: ReactNode;
   onQueryChange?: (query: string) => void;
   clearable?: boolean;
+  folded?: Folded;
 };
 
 type SearchListProps = Shared &
   (
     | {multiple: true; value: string[]; onValueChange: (value: string[]) => void}
-    | {multiple?: false; value: string | null; onValueChange: (value: string) => void}
+    | {
+        multiple?: false;
+        value: string | null;
+        onValueChange: (value: string) => void;
+        saves?: Saves;
+      }
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, items, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
-  const {clearable = false} = props;
+  const {label, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
+  const {clearable = false, folded} = props;
+  const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
+  const items = query.trim() ? props.items : props.items.filter(({onlyFound}) => !onlyFound);
   const groups = groupsOf(items);
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
-  const list = useRef<HTMLDivElement>(null);
+  const list = useKeptPlace(query, saves !== undefined && folded?.open !== false);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
@@ -61,6 +88,7 @@ export function SearchList(props: SearchListProps) {
   const change = (next: SearchItem | SearchItem[] | null) => {
     const isNew = props.multiple || (next as SearchItem | null)?.value !== props.value;
     if (isNew) selectionHaptic(pointerType.current);
+    if (saves) return;
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
@@ -76,23 +104,61 @@ export function SearchList(props: SearchListProps) {
     event.stopPropagation();
     clear();
   };
+  const pick = (value: string, checked: boolean) => {
+    if (props.multiple || !saves || saves.locked?.(value)) return;
+    if (!checked) selectionHaptic(pointerType.current);
+    props.onValueChange(value);
+  };
   const option = (item: SearchItem) => {
     const checked = chosen.has(item.value);
+    const locked = saves?.locked?.(item.value);
+    const isSaved = saves?.item === item.value;
     return (
       <Combobox.Item
         key={item.value}
         value={item}
         render={<button type='button' />}
         nativeButton
-        className={cn(CHOICE, 'scroll-mt-search-room whole:scroll-mt-0')}
+        {...(saves && {
+          'aria-selected': checked,
+          'aria-disabled': locked ? true : undefined,
+          onClick: () => pick(item.value, checked),
+        })}
+        className={cn(
+          CHOICE,
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] whole:scroll-mt-0',
+          locked === 'offline' && 'opacity-50',
+        )}
       >
-        <ChoiceLabel mark={item.mark} checked={checked}>
+        <ChoiceLabel
+          mark={item.mark}
+          checked={checked}
+          failure={
+            saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
+          }
+        >
           {item.label}
         </ChoiceLabel>
-        {multiple ? <Tick checked={checked} /> : checked && <ChosenCheck />}
+        {saves && <ChoiceEnd checked={checked} saving={saves.saving && isSaved} />}
+        {multiple && <Tick checked={checked} />}
+        {!saves && !multiple && checked && <ChosenCheck />}
       </Combobox.Item>
     );
   };
+  if (folded && !folded.open)
+    return (
+      <button
+        type='button'
+        data-folded
+        aria-expanded={false}
+        onClick={folded.onOpen}
+        className={cn(CHOICE, 'min-h-search-room')}
+      >
+        <Mark size='choice' icon={folded.icon} />
+        <span className='min-w-0 flex-1 wrap-anywhere'>{folded.label}</span>
+        <span className='grid size-key shrink-0 place-items-center'>{folded.hint}</span>
+      </button>
+    );
   return (
     <Combobox.Root
       inline
@@ -105,18 +171,22 @@ export function SearchList(props: SearchListProps) {
       open
       items={groups ?? items}
       multiple={multiple}
-      value={multiple ? selected : (selected[0] ?? null)}
+      value={multiple ? selected : (!saves && selected[0]) || null}
       onValueChange={change}
       itemToStringLabel={({label, keywords}: SearchItem) =>
         keywords ? `${label} ${keywords}` : label
       }
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
+      autoHighlight={saves !== undefined}
       highlightItemOnHover={false}
       onItemHighlighted={showHighlighted}
     >
       <div
         ref={list}
         data-search-list
+        className={cn(
+          folded && 'transition-opacity duration-change motion-safe:starting:opacity-0',
+        )}
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
         }}
@@ -124,7 +194,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='sticky top-0 z-10 bg-paper pb-1.5'>
+        <div className='sticky top-(--above-search,0px) z-10 bg-paper pb-1.5'>
           <SearchField
             label={label}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}
@@ -154,4 +224,46 @@ export function SearchList(props: SearchListProps) {
       </div>
     </Combobox.Root>
   );
+}
+
+// Base UI: scrolls the list's scroll area to the top on every typed letter.
+function useKeptPlace(query: string, keeps: boolean) {
+  const list = useRef<HTMLDivElement>(null);
+  const place = useRef<{scroller: HTMLElement; top: number; height: number} | null>(null);
+  useEffect(() => {
+    const self = list.current;
+    const scroller = keeps && self ? scrollerOf(self) : null;
+    if (!self || !scroller) return;
+    const remember = () => {
+      place.current = {scroller, top: scroller.scrollTop, height: self.offsetHeight};
+    };
+    const observer = new ResizeObserver(remember);
+    observer.observe(self);
+    scroller.addEventListener('scroll', remember, {passive: true});
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', remember);
+    };
+  }, [keeps]);
+  useLayoutEffect(() => {
+    const self = list.current;
+    const kept = place.current;
+    if (!self || !kept) return;
+    self.style.minHeight = query ? `${kept.height}px` : '';
+    const field = self.firstElementChild!;
+    const stuckAt = parseFloat(getComputedStyle(field).top) || 0;
+    const listTop =
+      kept.scroller.scrollTop +
+      self.getBoundingClientRect().top -
+      kept.scroller.getBoundingClientRect().top;
+    kept.scroller.scrollTop = Math.min(kept.top, listTop - stuckAt);
+  }, [query]);
+  return list;
+}
+
+function scrollerOf(element: HTMLElement) {
+  let parent = element.parentElement;
+  while (parent && !['auto', 'scroll'].includes(getComputedStyle(parent).overflowY))
+    parent = parent.parentElement;
+  return parent;
 }

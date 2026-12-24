@@ -1,3 +1,4 @@
+import {Dialog} from '@base-ui/react/dialog';
 import {Drawer} from '@base-ui/react/drawer';
 import {Popover} from '@base-ui/react/popover';
 import {ArrowLeft, X} from 'lucide-react';
@@ -23,7 +24,7 @@ import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
-type Presentation = 'sheet' | 'popover' | 'panel';
+type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
 
 type Opener = HTMLElement | null;
 
@@ -37,6 +38,8 @@ export type LayerProps = {
   returnTo?: () => Opener;
   panel?: HTMLElement | null;
   above?: boolean;
+  tall?: boolean;
+  progress?: number;
   action?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -55,12 +58,14 @@ const HEADER: Record<Presentation, string> = {
   sheet: 'min-h-sheet-header justify-center mb-1.25',
   popover: 'min-h-popover-header justify-center mb-1.5',
   panel: 'min-h-panel-header gap-3 mb-2.5',
+  dialog: 'min-h-sheet-header justify-center mb-1.25',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
   sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
   popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
   panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
+  dialog: {area: '-mx-6', content: 'px-6', whole: 'whole:-mx-6 whole:px-6'},
 };
 
 function Body({
@@ -164,6 +169,21 @@ export function LayerHeader({
   );
 }
 
+function Progress({value, className}: {value: number; className: string}) {
+  return (
+    <div
+      aria-hidden
+      data-progress
+      className={cn('pointer-events-none h-0.5 shrink-0 overflow-hidden bg-rule', className)}
+    >
+      <div
+        className='h-full origin-left bg-action transition-transform duration-enter ease-settle motion-reduce:transition-none'
+        style={{transform: `scaleX(${value})`}}
+      />
+    </div>
+  );
+}
+
 function Footer({children}: {children: ReactNode}) {
   return (
     <footer className='flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3'>
@@ -182,6 +202,8 @@ export function Layer({
   returnTo,
   panel,
   above = false,
+  tall = false,
+  progress,
   action,
   footer,
   children,
@@ -201,7 +223,8 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide) presentation = panel === undefined ? 'popover' : 'panel';
+  if (wide && tall) presentation = 'dialog';
+  else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const target = returnTo?.() ?? openerOf(opener);
     return target?.isConnected ? target : true;
@@ -247,6 +270,7 @@ export function Layer({
       className={BLEED[presentation].whole}
     >
       {header}
+      {progress !== undefined && <Progress value={progress} className={BLEED[presentation].area} />}
       <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
       {footer && <Footer>{footer}</Footer>}
     </PopupContent>
@@ -273,6 +297,7 @@ export function Layer({
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
                     'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
                     'sheet-height',
+                    tall && 'h-dvh',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
@@ -284,6 +309,26 @@ export function Layer({
             </Drawer.Portal>
           </Drawer.VirtualKeyboardProvider>
         </Drawer.Root>
+      )}
+      {presentation === 'dialog' && (
+        <Dialog.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
+          <Dialog.Portal>
+            <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
+            <Dialog.Popup
+              initialFocus={titleRef}
+              finalFocus={returnFocus}
+              aria-label={title}
+              ref={marksLayerOpen}
+              data-layer='dialog'
+              className={cn(
+                'fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
+                'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
+              )}
+            >
+              {content}
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
       {presentation === 'popover' && (
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
