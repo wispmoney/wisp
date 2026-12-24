@@ -259,11 +259,15 @@ async function expectChipsFit(page: Page, width: number) {
       main.x + main.width + 1,
     );
   }
+  const categories = chips.filter({hasText: 'Housing and utilities'});
+  const spoken = /Housing and utilities, Taxes and /;
   await expect(
-    chips
-      .filter({hasText: 'Housing and utilities'})
-      .getByRole('button', {name: /^(Edit|Remove) category, Housing and utilities, Taxes and /}),
-  ).toHaveCount(2);
+    categories.getByRole('button', {
+      name: /^Housing and utilities \+\d+, edit category$/,
+      description: spoken,
+    }),
+  ).toBeVisible();
+  await expect(categories.getByRole('button', {name: spoken})).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
 }
 

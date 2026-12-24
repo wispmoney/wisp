@@ -30,6 +30,10 @@ export function CommitButton({
   onClick: () => void;
 }) {
   const offline = !useIsOnline() && !busy;
+  const announced = () => {
+    if (offline) return "You're offline. Connect to the internet to save this change.";
+    return busy ? (status ?? busyLabel) : null;
+  };
   return (
     <div className={cn('@container relative w-full', className)}>
       <Button
@@ -46,7 +50,7 @@ export function CommitButton({
         {offline ? offlineReason(action) : children}
       </Button>
       <p role='status' className='sr-only'>
-        {offline ? "You're offline. Connect to the internet to save this change." : status}
+        {announced()}
       </p>
       {failure && (
         <p role='alert' className='sr-only'>

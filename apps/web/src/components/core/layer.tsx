@@ -1,7 +1,15 @@
 import {Drawer} from '@base-ui/react/drawer';
 import {Popover} from '@base-ui/react/popover';
 import {ArrowLeft, X} from 'lucide-react';
-import {type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
@@ -50,14 +58,26 @@ const BLEED: Record<Presentation, {area: string; content: string}> = {
   panel: {area: '-mx-3', content: 'px-3'},
 };
 
-function Body({content, presentation}: {content: HTMLElement; presentation: Presentation}) {
+function Body({
+  title,
+  content,
+  onAttached,
+  presentation,
+}: {
+  title: string;
+  content: HTMLElement;
+  onAttached: () => void;
+  presentation: Presentation;
+}) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     host.current!.append(content);
+    onAttached();
     return () => content.remove();
-  }, [content]);
+  }, [content, onAttached]);
   return (
     <ScrollArea
+      label={title}
       className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
       viewportClassName='scroll-py-focus-room'
     >
@@ -116,10 +136,10 @@ export function LayerHeader({
         id={titleId}
         tabIndex={-1}
         className={cn(
-          'min-w-0 truncate font-text text-ink outline-none',
+          'min-w-0 font-text text-balance wrap-anywhere text-ink outline-none',
           presentation === 'panel'
             ? 'flex-1 text-panel-title'
-            : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-sheet-title',
+            : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-center text-sheet-title',
         )}
       >
         {title}
@@ -166,6 +186,8 @@ export function Layer({
     return body;
   });
   const [mounted, setMounted] = useState(open);
+  const [attached, setAttached] = useState(false);
+  const attach = useCallback(() => setAttached(true), []);
   if (open && !mounted) setMounted(true);
   useStepFocus(open, title, titleRef, bodyNode);
 
@@ -190,8 +212,12 @@ export function Layer({
       onBack();
     } else onClose();
   };
+  const unmount = () => {
+    setMounted(false);
+    setAttached(false);
+  };
   const settled = (isOpen: boolean) => {
-    if (!isOpen) setMounted(false);
+    if (!isOpen) unmount();
   };
 
   const header = (
@@ -207,14 +233,14 @@ export function Layer({
   const content = (
     <>
       {header}
-      <Body content={bodyNode} presentation={presentation} />
+      <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
       {footer && <Footer>{footer}</Footer>}
     </>
   );
 
   return (
     <>
-      {mounted && createPortal(children, bodyNode)}
+      {attached && createPortal(children, bodyNode)}
       {mounted && presentation === 'sheet' && (
         <Drawer.Root open={open} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
@@ -276,7 +302,7 @@ export function Layer({
           host={panel}
           returnTo={opener}
           onEscape={() => (onBack ?? onClose)()}
-          onClosed={() => setMounted(false)}
+          onClosed={unmount}
         >
           {content}
         </Panel>

@@ -115,6 +115,7 @@ test('Category opens in one scroll area under a search that stays put', async ({
   await layer.open('Category');
   await animationsSettled(layer.root);
   await expect.poll(() => scrollAreas(layer.root)).toBe(1);
+  await expect(layer.root.getByRole('group', {name: 'Category', exact: true})).toBeVisible();
   const search = layer.root.getByRole('combobox', {name: 'Find category'});
   const searchBefore = await boxOf(search);
   const last = layer.root.getByRole('option').last();
@@ -470,7 +471,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?${params}`);
 
-  const {chips, clearAll} = transactionList(page);
+  const {chips, clearAll, filters} = transactionList(page);
   await expect(chips).toHaveText([
     'One merchant',
     'Groceries +2',
@@ -482,7 +483,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
   ]);
   await expect(datesButton(page, '3 Oct 2026 – 20 Oct 2026')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Filters · 7', exact: true})).toBeVisible();
-  await expect(chips.getByRole('button', {name: /^Edit /})).toHaveText([
+  await expect(chips.getByRole('button', {name: /, edit /})).toHaveText([
     'One merchant',
     'Groceries +2',
   ]);
@@ -493,13 +494,14 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await expect.poll(() => list.last()?.has('filter[merchantGroup]')).toBe(false);
   expect(list.last()?.get('filter[incomeSource]')).toBe('Example Employer');
   await expect(chips).toHaveCount(6);
-  await expect(chips.getByRole('button', {name: /^Edit category, /})).toBeFocused();
+  await expect(chips.getByRole('button', {name: 'Groceries +2, edit category'})).toBeFocused();
 
   await page.setViewportSize({width: 390, height: 844});
   await expect(chips).toHaveCount(6);
   await expectNoHorizontalOverflow(page);
   await clearAll.click();
   await expect(chips).toHaveCount(0);
+  await expect(filters).toBeFocused();
   await expect(page).toHaveURL(/search=Example/);
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(page).not.toHaveURL(/[?&](categories|baseAmount|incomeSource|uncategorized)=/);

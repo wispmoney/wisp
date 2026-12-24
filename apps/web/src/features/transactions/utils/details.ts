@@ -47,6 +47,7 @@ const updated = (changed: number) =>
 
 export function correctionAnnouncement(undo: UndoState) {
   if (isSaved(undo)) return updated(undo.updated);
+  if (undo.kind === 'undoing') return 'Undoing…';
   if (undo.kind === 'done' && undo.skipped === 0) return 'Change undone';
   return null;
 }

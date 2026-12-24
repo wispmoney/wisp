@@ -214,6 +214,7 @@ function Reading({
   const picked = found >= 0 ? found : null;
   const setPicked = (index: number | null) =>
     setPickedDate(index === null ? null : days[index].date);
+  const chart = useRef<HTMLDivElement>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
@@ -246,7 +247,10 @@ function Reading({
         picked={picked !== null}
         href={day?.known && links ? links.through : undefined}
         onOpen={(to, event) => day && open('figure', day.date, to, event)}
-        onReset={() => setPicked(null)}
+        onReset={() => {
+          setPicked(null);
+          chart.current?.focus({preventScroll: true});
+        }}
       />
       <Delta
         pace={pace}
@@ -259,6 +263,7 @@ function Reading({
       />
       {pace && currency && days.length > 0 ? (
         <SpendingChart
+          ref={chart}
           days={days}
           roomFor={unscoped && spendingDays(unscoped).days}
           at={at}

@@ -71,6 +71,7 @@ import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, chipsOf} from '../utils/chips';
 import {offlineReason} from '../utils/details';
 import type {Facet} from '../utils/facets';
+import {countLabel} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {TransactionDetails} from './details/transaction-details';
@@ -87,6 +88,9 @@ declare module '@tanstack/react-router' {
 
 const PAGE_SIZE = 50;
 const NOUN = 'transactions';
+const NO_MATCHES = 'No matches';
+const ALL_CATEGORIZED = 'All categorized';
+const NOTHING_YET = 'No transactions yet';
 
 type Layer = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -210,9 +214,12 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     });
   const removeChip = (key: Chip['key']) => clearKeys([key]);
   const chipKeys = BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search' && key !== 'date');
-  const clearChips = () => void clearKeys([...chipKeys, 'sort']);
   const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
-  const clearEverything = () => void clearKeys([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
+  const focusFilters = () => filtersButton.current?.focus({preventScroll: true});
+  const clearAndFocusFilters = (keys: readonly string[]) =>
+    void clearKeys(keys).then(() => requestAnimationFrame(focusFilters));
+  const clearChips = () => clearAndFocusFilters([...chipKeys, 'sort']);
+  const clearEverything = () => clearAndFocusFilters([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
   const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
   const chips = chipsOf(
     labels.filter(({key}) => key !== 'date'),
@@ -248,6 +255,22 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const settled = !pages.isPlaceholderData && !isPending;
   const noMatches = settled && rows.length === 0;
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
+  const view = JSON.stringify(filters);
+  const [announced, setAnnounced] = useState<{view: string; text: string | null}>({view, text: ''});
+  const resultsText = () => {
+    if (isEmpty) return NOTHING_YET;
+    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
+    return countLabel(total);
+  };
+  const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
+  if (announced.view !== view) setAnnounced({view, text: null});
+  else if (announced.text === null && isFetched) setAnnounced({view, text: resultsText()});
+  const heading = useRef<HTMLHeadingElement>(null);
+  const isEmptied = announced.text === NOTHING_YET;
+  useEffect(() => {
+    if (isEmptied && !document.querySelector(':focus'))
+      heading.current?.focus({preventScroll: true});
+  }, [isEmptied]);
   const byDay = sort.by === 'date' && !DAY_GROUPS_OFF.some((key) => isFilterSet(filters[key]));
   const scope =
     filters.date?.from || filters.date?.to ? dateLabel(filters.date, today) : 'All time';
@@ -283,7 +306,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
       return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
-    return reviewCounts.waiting > 0 ? null : <span>All categorized</span>;
+    return reviewCounts.waiting > 0 ? null : <span>{ALL_CATEGORIZED}</span>;
   };
 
   const canWidenDates =
@@ -294,14 +317,14 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       return (
         <EmptyState
           icon={<CircleCheck />}
-          title='All categorized'
+          title={ALL_CATEGORIZED}
           detail='Every transaction has a category.'
         />
       );
     return (
       <EmptyState
         icon={<Search />}
-        title='No matches'
+        title={NO_MATCHES}
         detail={
           filters.search?.trim()
             ? 'Try a merchant, note or exact amount.'
@@ -313,7 +336,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               {clearLabel}
             </Button>
             {canWidenDates && (
-              <Button variant='text' onClick={() => void clearKeys(['date'])}>
+              <Button variant='text' onClick={() => clearAndFocusFilters(['date'])}>
                 {filters.search?.trim() ? 'Search all dates' : 'Show all dates'}
               </Button>
             )}
@@ -354,7 +377,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         onEdit={(facet, opener) => openLayer(opener, facet)}
         onRemove={removeChip}
         onClear={clearChips}
-        fallbackFocus={() => filtersButton.current?.focus()}
+        fallbackFocus={focusFilters}
       />
     </div>
   );
@@ -362,6 +385,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const header = (
     <header className='flex flex-wrap items-center justify-between gap-x-3 pt-6 wide:pt-8'>
       <h1
+        ref={heading}
         tabIndex={-1}
         data-details-fallback
         className='pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
@@ -487,7 +511,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             inert={picking || undefined}
             className={cn(
               '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
-              picking && 'opacity-80',
+              picking && '[&_button]:opacity-80',
             )}
           >
             {metaStart()}
@@ -572,6 +596,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   return (
     <>
       <LoadingBar isPending={pages.isPlaceholderData} />
+      <p role='status' className='sr-only'>
+        <span key={announced.view}>{announced.text}</span>
+      </p>
       <PageFrame>
         <PageColumns
           main={main()}
@@ -749,12 +776,7 @@ function NoTransactionsYet() {
     return undefined;
   };
   return (
-    <EmptyState
-      icon={<ReceiptText />}
-      title='No transactions yet'
-      detail={detail()}
-      action={action()}
-    />
+    <EmptyState icon={<ReceiptText />} title={NOTHING_YET} detail={detail()} action={action()} />
   );
 }
 
