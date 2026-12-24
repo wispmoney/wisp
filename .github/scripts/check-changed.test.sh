@@ -28,7 +28,7 @@ new_sandbox() {
         printf '#!/usr/bin/env bash\necho "%s $*"\n' "$name" >"$SB/bin/$name"
     done
     chmod +x "$SB/bin/"*
-    for name in check-docs check-repo copy-lint check-comments; do
+    for name in check-docs check-repo check-suppressions copy-lint check-comments; do
         touch "$SB/repo/.github/scripts/$name.mjs"
     done
     cp -- "$SCRIPTS_DIR/check-changed.sh" "$SB/repo/.github/scripts/"
