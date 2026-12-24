@@ -57,8 +57,8 @@ Each outcome is reported once: an `Alert`, a toast, or neither.
 ## Merchant logo tiles
 
 - Use `MerchantLogoTile` for leading transaction and recurring tiles, including category and activity fallbacks.
-- The tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
-- With Brand colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), the tile loads the original instead, unfiltered on the `bank-logo-plate`. Every tile and the merchant donut on Trends read it live.
+- The tile shows the merchant's original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile and the merchant donut on Trends read the choice live.
+- A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
 - Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
 ## Fonts
