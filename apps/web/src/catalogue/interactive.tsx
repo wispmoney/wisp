@@ -30,13 +30,13 @@ import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {Menu, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
+import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
-import {useNotice} from '@/components/core/use-notice';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -358,7 +358,6 @@ function SelectDemo() {
 
 function DialogDemo() {
   const {depth, push, pop} = useHistorySteps('dialog');
-  const notice = useNotice();
   return (
     <>
       <Button data-sample='dialog-open' variant='soft' icon={<Trash2 />} onClick={push}>
@@ -867,25 +866,79 @@ function DateRangeStates() {
   );
 }
 
+const CONFIRMING = 'catalogue-confirming';
+
+const NOTICES = [
+  {
+    sample: 'notice-open',
+    state: 'With Undo',
+    raise: () =>
+      notice('12 transactions changed to Groceries', {
+        action: {label: 'Undo', run: () => notice('Change undone')},
+      }),
+  },
+  {sample: 'notice-plain-open', state: 'Text only', raise: () => notice('Export ready')},
+  {
+    sample: 'notice-detail-open',
+    state: 'Second line',
+    raise: () => notice('Email changed', {description: "You'll now log in with user@example.com."}),
+  },
+  {
+    sample: 'notice-failure-open',
+    state: 'Failure',
+    raise: () => notice.failure("Couldn't save the note. Try again."),
+  },
+  {
+    sample: 'notice-long-open',
+    state: 'Failure, longest text',
+    raise: () =>
+      notice.failure(
+        "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+        {
+          id: 'catalogue-long',
+          description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',
+          action: {label: 'Undo last bulk edit', run: () => undefined},
+        },
+      ),
+  },
+  {
+    sample: 'notice-stays-open',
+    state: 'Warning that stays',
+    raise: () =>
+      notice.warning("Can't save data for offline use", {
+        id: 'catalogue-stays',
+        description: 'The browser refused to store it. What you open now may not work offline.',
+        stays: true,
+      }),
+  },
+  {
+    sample: 'notice-waiting-open',
+    state: 'Waiting',
+    raise: () => notice.waiting('Confirming your new email…', {id: CONFIRMING}),
+  },
+  {
+    sample: 'notice-result-open',
+    state: 'Result in its place',
+    raise: () => notice('Email changed', {id: CONFIRMING}),
+  },
+  {
+    sample: 'notice-slow-open',
+    state: 'Action under way',
+    raise: () =>
+      notice('4 transactions left out of totals', {
+        action: {label: 'Undo', run: () => new Promise((resolve) => setTimeout(resolve, 8000))},
+      }),
+  },
+];
+
 function NoticeDemo() {
-  const notice = useNotice();
   return (
     <div className='flex flex-wrap gap-6'>
-      <Button
-        data-sample='notice-open'
-        variant='soft'
-        onClick={() =>
-          notice('12 transactions changed to Groceries', {
-            label: 'Undo',
-            run: () => notice('Change undone'),
-          })
-        }
-      >
-        Show a notice with Undo
-      </Button>
-      <Button data-sample='notice-plain-open' variant='soft' onClick={() => notice('Export ready')}>
-        Show a notice
-      </Button>
+      {NOTICES.map(({sample, state, raise}) => (
+        <Button key={sample} data-sample={sample} variant='soft' onClick={raise}>
+          {state}
+        </Button>
+      ))}
     </div>
   );
 }

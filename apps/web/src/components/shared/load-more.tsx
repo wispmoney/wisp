@@ -1,6 +1,6 @@
 import {type ComponentProps, useEffect} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Button} from '@/components/ui/button';
 import {wasToasted} from '@/utils/api';
@@ -18,10 +18,10 @@ export function LoadMore({query}: {query: NextPage}) {
 
   useEffect(() => {
     if (!isFetchNextPageError || (error && wasToasted(error))) return;
-    toast.error("Couldn't load more.", {
+    notice.failure("Couldn't load more.", {
       description: rateLimitDescription(error),
       id: 'load-more-failed',
-      action: {label: 'Try again', onClick: () => void fetchNextPage()},
+      action: {label: 'Try again', run: () => void fetchNextPage()},
     });
   }, [error, fetchNextPage, isFetchNextPageError]);
 

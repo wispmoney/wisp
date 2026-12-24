@@ -86,7 +86,6 @@ async function minimumButtonHeight(root: Locator) {
 test('delivers the created secret only to the dialog, keeping query and mutation caches secret-free', async () => {
   const {client, renderHook} = createHookHarness({
     '@/utils/api': {api: {post: () => Promise.resolve({...tokenMetadata, token: secret})}},
-    sonner: {toast: {}},
   });
   let shown: string | undefined;
   client.setQueryData(['personal-access-tokens'], []);

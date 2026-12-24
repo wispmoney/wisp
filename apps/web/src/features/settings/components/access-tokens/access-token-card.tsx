@@ -2,8 +2,8 @@ import type {PersonalAccessToken} from '@wisp/contracts';
 import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
 import {KeyRound} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
@@ -50,7 +50,7 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
       await revoke.mutateAsync(token.id);
       changeOpen(false);
     } catch (error) {
-      if (!openRef.current && !wasToasted(error)) toast.error(REVOKE_FAILED);
+      if (!openRef.current && !wasToasted(error)) notice.failure(REVOKE_FAILED);
     }
   };
 

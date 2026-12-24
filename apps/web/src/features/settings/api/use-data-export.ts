@@ -5,8 +5,8 @@ import {
   INVALID_PASSWORD_CODE,
   type LatestDataExportResponse,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api, wasToasted} from '@/utils/api';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
@@ -34,6 +34,6 @@ export const useDownloadDataExport = () =>
     mutationFn: ({id, createdAt}) =>
       api.download(`/data-exports/${id}/file`, `wisp-data-${createdAt.slice(0, 10)}.zip`),
     onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't download the file. Try again.");
+      if (!wasToasted(error)) notice.failure("Couldn't download the file. Try again.");
     },
   });

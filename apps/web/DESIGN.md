@@ -59,6 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
 - A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
+- A short message is one dark bar above the dock, or at the bottom right from 1000 px. One shows at a time, for six seconds. A failure has an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 

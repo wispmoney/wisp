@@ -2,8 +2,8 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankImportSummary} from '@wisp/contracts';
 import {Check, Columns3, FileX, RotateCw} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StepFrame} from '@/components/shared/step-frame';
@@ -402,7 +402,7 @@ function PreviewStep({
         setBankError(error.message);
         return;
       }
-      toast.error("Couldn't save this layout", {
+      notice.failure("Couldn't save this layout", {
         description: 'Try again in a moment.',
         id: 'bank-import-layout-confirm-failed',
       });

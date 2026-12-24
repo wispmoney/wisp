@@ -1,7 +1,7 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RecurringContinuationUpdate, RecurringSeriesHiddenUpdate} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
 import {HttpError, api, wasToasted} from '@/utils/api';
@@ -65,12 +65,12 @@ export const useUpdateRecurringSeries = () => {
     try {
       await mutateAsync(change);
     } catch (error) {
-      if (!wasToasted(error)) toast.error(failure(change));
+      if (!wasToasted(error)) notice.failure(failure(change));
       return;
     }
-    toast.success(
+    notice(
       message(change),
-      undoable ? {action: {label: 'Undo', onClick: () => void save(inverse(change), false)}} : {},
+      undoable ? {action: {label: 'Undo', run: () => void save(inverse(change), false)}} : {},
     );
   };
 

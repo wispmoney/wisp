@@ -274,11 +274,7 @@ test.describe('statement file uploads on Accounts', () => {
 
     await files.alert.getByRole('button', {name: 'Try again'}).click();
     await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    await expect(
-      page.locator('[data-sonner-toast][data-removed="false"]', {
-        hasText: "Couldn't import these files",
-      }),
-    ).toHaveCount(0, {timeout: 500});
+    await expect(toasts(page).filter({hasText: "Couldn't import these files"})).toBeHidden();
     expect(uploads.map((upload) => sentForm(upload).files)).toEqual([
       ['a.xml', 'b.xml'],
       ['a.xml', 'b.xml'],

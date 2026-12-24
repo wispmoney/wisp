@@ -56,7 +56,7 @@ export function transactionsMenu(page: Page) {
 }
 
 export function notice(page: Page) {
-  const root = page.locator('[data-notice]:not([data-limited], [data-ending-style])');
+  const root = toasts(page);
   return {
     root,
     undo: root.getByRole('button', {name: 'Undo', exact: true}),
@@ -66,5 +66,4 @@ export function notice(page: Page) {
   };
 }
 
-export const messages = (page: Page): Locator =>
-  page.getByRole('alert').or(toasts(page)).or(notice(page).root);
+export const messages = (page: Page): Locator => page.getByRole('alert').or(toasts(page));

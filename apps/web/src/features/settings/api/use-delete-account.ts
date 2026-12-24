@@ -1,7 +1,7 @@
 import {useMutation} from '@tanstack/react-query';
 import {type AccountDeleteRequest, INVALID_PASSWORD_CODE} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {signOut} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
 
@@ -15,7 +15,7 @@ export const useDeleteAccount = () => {
       await api.delete('/accounts/me', dto, {expectUnauthorized: INVALID_PASSWORD_CODE});
     },
     onSuccess: () => {
-      toast.success('Account deleted.');
+      notice('Account deleted.');
       signOut();
     },
   });

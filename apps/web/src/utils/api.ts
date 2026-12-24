@@ -5,7 +5,8 @@ import {
   TWO_FACTOR_ERROR_CODES,
   tooManyRequestsCopy,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
+
+import {notice} from '@/components/core/notice';
 
 import {anySignal} from './any-signal';
 import {parseRetryAfter} from './retry-after';
@@ -53,12 +54,12 @@ export const isReportedElsewhere = (error: unknown) =>
 
 export function reportSessionExpired() {
   const {title, description} = AUTH_ERROR_COPY.session_expired;
-  toast.error(title, {description, id: 'session-expired'});
+  notice.failure(title, {description, id: 'session-expired'});
 }
 
 export function reportRateLimit<E extends HttpError>(error: E): E {
   const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
-  toast.error(title, {description, id: 'rate-limit-exceeded'});
+  notice.failure(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
 }
 
@@ -187,7 +188,7 @@ export function beginLogout() {
   sessionController.abort();
   if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
-    toast.warning('Keep Wisp open until logout is confirmed', {
+    notice.warning('Keep Wisp open until logout is confirmed', {
       description: "This browser didn't let Wisp save the unfinished logout.",
     });
   }
@@ -240,7 +241,7 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     if (init?.quiet) throw new NetworkError();
-    toast.error("Can't save changes while Wisp is unreachable.");
+    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
     throw toasted(new NetworkError());
   }
   const lossesWhenSent = connectionLosses;
@@ -256,8 +257,9 @@ async function request<T = unknown>(
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers);
     if (!isWrite || init?.quiet || init?.quietIfUnanswered) throw unanswered;
-    toast.error(
+    notice.failure(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+      {id: 'change-unconfirmed'},
     );
     throw toasted(unanswered);
   });
@@ -324,7 +326,7 @@ async function request<T = unknown>(
     const error = (body ?? {message: response.statusText}) as {message: string};
     if (response.status === 403 && code === EMAIL_NOT_VERIFIED_CODE) {
       const {title, description} = AUTH_ERROR_COPY.email_not_verified;
-      toast.error(title, {description, id: 'email-not-verified'});
+      notice.failure(title, {description, id: 'email-not-verified'});
       throw toasted(new EmailNotVerifiedError(response.status, error.message, undefined, code));
     }
     const httpError = new HttpError(response.status, error.message, undefined, code);

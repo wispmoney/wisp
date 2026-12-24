@@ -5,8 +5,8 @@ import {
   type PersonalAccessToken,
   type PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
@@ -44,7 +44,7 @@ export function useRevokePersonalAccessToken() {
       await api.delete(`${RESOURCE}/${id}`);
     },
     onSuccess: (_data, id) => {
-      toast.success('Access token revoked.');
+      notice('Access token revoked.');
       queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
         tokens?.filter((token) => token.id !== id),
       );

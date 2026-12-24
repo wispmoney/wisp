@@ -10,7 +10,7 @@ import {
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
-import {NoticeProvider} from '@/components/core/notice';
+import {Notices} from '@/components/core/notices';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -28,10 +28,9 @@ const router = createRouter({
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <NoticeProvider>
-      <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </NoticeProvider>
+    <Notices aboveDock />
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </React.StrictMode>,
 );

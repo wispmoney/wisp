@@ -1,8 +1,8 @@
 import {useIsMutating} from '@tanstack/react-query';
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
@@ -76,7 +76,7 @@ function RemoveStep({
       if (!wasToasted(error)) setFailure('remove');
       return;
     }
-    toast.success(
+    notice(
       counts.transactions > 0
         ? `${name} removed with its ${plural(counts.transactions, 'transaction')}`
         : `${name} removed`,

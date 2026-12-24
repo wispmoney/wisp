@@ -6,8 +6,8 @@ import {
   type PersistedClient,
 } from '@tanstack/react-query-persist-client';
 import type {Account} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
@@ -59,7 +59,7 @@ export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
 
 function clearOfflineCache() {
   if (hasLeftPage()) return;
-  if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
+  if (saveFailed) notice.close(SAVE_FAILED_TOAST);
   saveFailed = false;
   writeStorage('local', CACHE_KEY, null);
 }
@@ -109,10 +109,10 @@ export function createOfflinePersistence(
       .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt)[0];
     if (!oldest) {
       if (!saveFailed)
-        toast.warning("Can't save data for offline use", {
+        notice.warning("Can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
           description: 'The browser refused to store it. What you open now may not work offline.',
-          duration: Infinity,
+          stays: true,
         });
       saveFailed = true;
       return undefined;
@@ -170,7 +170,7 @@ export function createOfflinePersistence(
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
         if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
-        if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
+        if (saveFailed) notice.close(SAVE_FAILED_TOAST);
         saveFailed = false;
       },
     },

@@ -1,7 +1,7 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankTransactionUndoResult} from '@wisp/contracts';
 
-import {useNotice} from '@/components/core/use-notice';
+import {notice} from '@/components/core/notice';
 import {
   type UndoableBulkEdit,
   forgetLastBulkEdit,
@@ -24,7 +24,6 @@ const FAILURES = {
 
 export function useUndoBulkEdit() {
   const queryClient = useQueryClient();
-  const notice = useNotice();
   const {mutateAsync} = useMutation({
     mutationKey: UNDO_BULK_EDIT,
     mutationFn: ({undoId, refresh}: UndoableBulkEdit) =>
@@ -38,9 +37,14 @@ export function useUndoBulkEdit() {
         refresh,
       }),
   });
-  const offerUndo = (edit: UndoableBulkEdit, text: string, label = 'Undo') => {
-    const {close} = notice(text, {label, run: () => undo(edit)});
-    offerLastBulkUndo(queryClient, edit, close);
+  const offerUndo = (
+    edit: UndoableBulkEdit,
+    text: string,
+    label = 'Undo',
+    say: typeof notice.failure = notice,
+  ) => {
+    const id = say(text, {action: {label, run: () => undo(edit)}});
+    offerLastBulkUndo(queryClient, edit, () => notice.close(id));
   };
   const undo = async (edit: UndoableBulkEdit): Promise<void> => {
     try {
@@ -53,8 +57,8 @@ export function useUndoBulkEdit() {
       if (failure === 'unknown') void edit.refresh();
       if (failure === 'gone') {
         forgetLastBulkEdit(queryClient);
-        notice(FAILURES.gone);
-      } else offerUndo(edit, FAILURES[failure], 'Try again');
+        notice.failure(FAILURES.gone);
+      } else offerUndo(edit, FAILURES[failure], 'Try again', notice.failure);
     }
   };
   return {offerUndo, undo};

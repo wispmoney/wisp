@@ -95,7 +95,7 @@ const releaseInFinally = {
   },
 };
 
-const TOASTS = '[data-sonner-toast]';
+const TOASTS = '[data-notice]';
 const TOAST_HELPER = 'toasts';
 
 const countAfterToasts = {

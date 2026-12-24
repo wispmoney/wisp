@@ -9,8 +9,8 @@ import type {
   ConfirmBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {type SetStateAction, useCallback, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {useCurrentAccount} from '@/hooks/use-current-account';
@@ -178,7 +178,7 @@ export function useFileImport({
       const keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null;
       setStep({kind: 'choose', files: keep ? files : [], failure});
       if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
-        toast.error(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+        notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
           id: 'bank-import-failed',
         });
     },
@@ -196,9 +196,9 @@ export function useFileImport({
         const question: ImportStep = {...failure, files};
         setStep(question);
         if (!openRef.current)
-          toast.error(ACCOUNT_QUESTION_TITLE, {
+          notice.failure(ACCOUNT_QUESTION_TITLE, {
             id: 'bank-import-question',
-            action: {label: 'Choose', onClick: () => reopen(question)},
+            action: {label: 'Choose', run: () => reopen(question)},
           });
         return;
       }
@@ -238,9 +238,9 @@ export function useFileImport({
         } satisfies ImportStep;
         setStep(found);
         if (!openRef.current)
-          toast.info(FOUND_TITLE, {
+          notice(FOUND_TITLE, {
             id: 'bank-import-found',
-            action: {label: 'Check', onClick: () => showFound(found)},
+            action: {label: 'Check', run: () => showFound(found)},
           });
       } catch (error) {
         showFailed(error, files);
@@ -277,7 +277,7 @@ export function useFileImport({
           } catch (error) {
             if (error instanceof SessionChangedError || wasToasted(error)) return;
             const name = known.get(accountId) ?? accountName(account);
-            toast.error(`Couldn't rename ${name}`, {
+            notice.failure(`Couldn't rename ${name}`, {
               description: 'The import is done. Rename the account on Accounts.',
               id: `bank-import-rename-${accountId}`,
             });
@@ -294,7 +294,7 @@ export function useFileImport({
       setStep({kind: 'importing', files});
       try {
         const summary = await importFiles({files, accountChoices, bankId});
-        toast.dismiss('bank-import-failed');
+        notice.close('bank-import-failed');
         await nameAccounts(preview, names, summary);
         const firstRun = firstRunRef.current;
         if (firstRun)
@@ -302,9 +302,9 @@ export function useFileImport({
         setStep({kind: 'summary', summary});
         if (firstRun && openRef.current) setOpen(false);
         if (!openRef.current)
-          toast.success(summaryTitle(summary), {
+          notice(summaryTitle(summary), {
             id: `bank-import-${summary.id}`,
-            action: {label: 'View', onClick: () => reopen({kind: 'summary', summary})},
+            action: {label: 'View', run: () => reopen({kind: 'summary', summary})},
           });
       } catch (error) {
         const failure =
@@ -313,12 +313,11 @@ export function useFileImport({
           const kept = {...found, names, failure};
           setStep(kept);
           if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
-            toast.error(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+            notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
               id: 'bank-import-failed',
               action: {
                 label: 'Check',
-                onClick: () =>
-                  stepRef.current === kept ? showFound(kept) : reopen(stepRef.current),
+                run: () => (stepRef.current === kept ? showFound(kept) : reopen(stepRef.current)),
               },
             });
           return;

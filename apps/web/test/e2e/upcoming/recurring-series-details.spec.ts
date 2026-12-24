@@ -103,28 +103,6 @@ const bills = () =>
     ]),
   ]);
 
-async function expectToastStyle(page: Page, action: string, width: number) {
-  const toast = toasts(page).filter({hasText: action}).last();
-  const style = await toast.evaluate((element) => {
-    const button = element.querySelector<HTMLElement>('[data-button]')!;
-    return {
-      font: getComputedStyle(element).fontFamily.split(',')[0].replace(/"/g, ''),
-      size: getComputedStyle(element).fontSize,
-      radius: getComputedStyle(element).borderRadius,
-      buttonSize: getComputedStyle(button).fontSize,
-      // Sonner: moves a toast in under a transform, which a bounding box would include.
-      buttonHeight: button.offsetHeight,
-    };
-  });
-  expect(style).toEqual({
-    font: 'Inter Variable',
-    size: '14px',
-    radius: '6px',
-    buttonSize: '13px',
-    buttonHeight: width < 640 ? 44 : 32,
-  });
-}
-
 for (const viewport of [
   {width: 1280, height: 800},
   {width: 390, height: 844},
@@ -381,7 +359,7 @@ for (const viewport of [
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
-      await expectToastStyle(page, 'Undo', viewport.width);
+      await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
       await closeDetails(page);
       await expect(figureOf(page)).toHaveText(
         'Monthly bills cost about€118.18Bills by category€1,418.16 a year',

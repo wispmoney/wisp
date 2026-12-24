@@ -4,8 +4,8 @@ import type {
   ImportReminderUnsubscribe,
   ImportReminderUpdate,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {IMPORT_REMINDERS_KEY} from '@/features/banking/api/import-reminders';
 import {api, wasToasted} from '@/utils/api';
 
@@ -48,7 +48,7 @@ export function useUpdateImportReminders() {
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(IMPORT_REMINDERS_KEY, context.previous);
       void queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
-      if (!wasToasted(error)) toast.error("Couldn't save the import reminder. Try again.");
+      if (!wasToasted(error)) notice.failure("Couldn't save the import reminder. Try again.");
     },
   });
 }
