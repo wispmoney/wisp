@@ -184,18 +184,18 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   expect(await rowFill(accounts.first())).toBe(CLEAR);
 });
 
-test('in every window each filter opens and closes with the pop-up on one side of its button, its near edge in place and its title in view', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
-  await fourAccounts(bankData);
-  for (const [width, height] of [
-    [1040, 620],
-    [1040, 760],
-    [1211, 700],
-    [1440, 900],
-  ]) {
+for (const [width, height] of [
+  [1040, 620],
+  [1040, 760],
+  [1211, 700],
+  [1440, 900],
+])
+  test(`at ${width} by ${height} each filter opens and closes with the pop-up on one side of its button, its near edge in place and its title in view`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await fourAccounts(bankData);
     await openHistory(page, {width, height});
     const button = await edgesOf(filterPanel(page).trigger);
     const layer = await openLayer(page);
@@ -204,19 +204,17 @@ test('in every window each filter opens and closes with the pop-up on one side o
     const near = (await edgesOf(layer.root)).top;
     expect(near).toBeGreaterThan(button.bottom);
     for (const title of await layer.facets.locator('span > span:first-child').allTextContents()) {
-      const where = `${title} at ${width} by ${height}`;
       await layer.facet(title).click();
       await expect(layer.heading(title)).toBeInViewport({ratio: 1});
       await animationsSettled(layer.root);
       const step = await edgesOf(layer.root);
-      expect(step.top, where).toBeCloseTo(near, 0);
-      expect(step.bottom, where).toBeLessThanOrEqual(height);
+      expect(step.top, title).toBeCloseTo(near, 0);
+      expect(step.bottom, title).toBeLessThanOrEqual(height);
       await layer.back.click();
       await animationsSettled(layer.root);
-      expect((await edgesOf(layer.root)).top, `back from ${where}`).toBeCloseTo(near, 0);
+      expect((await edgesOf(layer.root)).top, `back from ${title}`).toBeCloseTo(near, 0);
     }
-  }
-});
+  });
 
 test('every filter keeps its row one line high with a very long value', async ({
   page,

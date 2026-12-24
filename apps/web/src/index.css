@@ -1094,7 +1094,7 @@
   &:is([aria-current='true'], [data-selected]:where(:not([role='option'])), [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
-  &[data-highlighted] {
+  &[data-highlighted]:where(:not([data-search-list]:not(:has(input:focus-visible)) *)) {
     --row-fill: var(--color-row-hover);
   }
   [data-search-list]:has(input:focus-visible) &[data-highlighted]::before {

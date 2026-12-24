@@ -77,12 +77,13 @@ export function PropertyRow({
   top = false,
   ...data
 }: PropertyRowProps) {
+  const oneLine = onClick && !inFull;
   const shown = loading ? (
     <WordBone className='w-20' />
   ) : (
     <>
       {mark}
-      <span className={onClick && !inFull ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
+      <span className={cn('min-w-0', oneLine && 'truncate')}>{value}</span>
     </>
   );
   if (onClick)
@@ -92,7 +93,7 @@ export function PropertyRow({
         aria-disabled={busy || undefined}
         data-property
         onClick={busy ? undefined : onClick}
-        className={cn('row-surface', ROW)}
+        className={cn('row-surface', ROW, oneLine && 'flex-nowrap')}
         {...data}
       >
         <span className={LABEL}>{label}</span>

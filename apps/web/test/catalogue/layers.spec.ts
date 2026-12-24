@@ -494,7 +494,7 @@ for (const [sample, top, side] of [
   ['filters-open', 470, 'above'],
   ['above-open', 470, 'above'],
   ['above-open', 60, 'below'],
-  ['menu-open', 100, 'below'],
+  ['menu-open', 300, 'below'],
   ['menu-open', 470, 'above'],
 ] as const)
   test(`${sample} at ${top}px opens ${side} its button and keeps its near edge while its content grows and shrinks`, async ({

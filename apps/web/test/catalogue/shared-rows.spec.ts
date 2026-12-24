@@ -537,6 +537,13 @@ test('a chosen option has a check and coloured text on a clear row in every list
     .poll(async () => (await fill(chosen[1])).backgroundColor)
     .not.toBe(clear.backgroundColor);
 
+  await page.mouse.move(0, 0);
+  await expect.poll(() => fill(chosen[1])).toEqual(clear);
+  await sample(page, 'search-one').getByRole('combobox').focus();
+  await expect
+    .poll(async () => (await fill(chosen[1])).backgroundColor)
+    .not.toBe(clear.backgroundColor);
+
   await page.emulateMedia({forcedColors: 'active'});
   for (const option of chosen) await expect(option.locator('svg').last()).toBeVisible();
 });
