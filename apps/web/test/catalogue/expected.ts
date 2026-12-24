@@ -1109,6 +1109,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51},
       wide: {height: 44},
     },
+    {
+      sample: 'search-groups',
+      part: '[role=group] > :first-child',
+      both: {height: 34.22, fontSize: 13.01},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'search-groups',
+      part: 'label button',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', INK_QUIET),
+    },
   ],
   Fields: [
     {
@@ -1209,6 +1222,71 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    ...['copy', 'amount', 'code'].map((kind) => ({
+      sample: `${kind}-focus`,
+      part: '[data-field]',
+      both: {borderRadius: '16px', outlineStyle: 'solid', outlineWidth: 2},
+      wide: {borderRadius: '12px'},
+      ...paint('outlineColor', ACTION),
+    })),
+    ...['password', 'amount', 'code'].map((kind) => ({
+      sample: `${kind}-disabled`,
+      part: '[data-field]',
+      both: {height: 46, opacity: '0.5'},
+      wide: {height: 40},
+    })),
+    ...['field', 'password', 'amount', 'code'].map((kind) => ({
+      sample: `${kind}-busy`,
+      part: 'input',
+      both: {height: 46, opacity: '1'},
+      wide: {height: 40},
+      ...paint('color', INK),
+    })),
+    {
+      sample: 'password-action',
+      part: 'div > div > button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'code',
+      part: 'button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'amount-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.8},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'code-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.64},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'amounts',
+      part: ':scope > div > div',
+      both: {columnGap: 9, rowGap: 12, height: 70.95},
+      wide: {height: 64.95},
+    },
+    {
+      sample: 'amounts',
+      part: ':scope > div > p',
+      both: {fontSize: 12.8, height: 17.27},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'amounts-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.8, height: 17.27},
+      ...paint('color', COLOURS.negative),
+    },
+    {sample: 'amounts-one', part: '[data-field]', both: {width: 170.5}, wide: {width: 277.5}},
   ],
   'Select field': [
     {
@@ -1238,6 +1316,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'select-field-focus',
+      part: 'button::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
+    },
+    {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
+    {sample: 'select-field-press', part: 'button', ...PRESS},
+    {sample: 'select-field-disabled', part: 'button', both: {opacity: '0.5'}},
+    {
+      sample: 'select-text-shown',
+      part: '[role=alert]',
+      both: {fontSize: 14.72},
+      wide: {fontSize: 14.24},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: SHEET,
+      opener: 'select-field',
+      part: '[role=separator]',
+      both: {borderTopWidth: 1},
+      ...paint('borderTopColor', COLOURS.rule),
+    },
   ],
   'Choice rows': [
     {
@@ -1253,6 +1355,42 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {
+      sample: 'choice-rows',
+      part: '[role=radio]',
+      both: {height: 52.31, fontSize: 15.36},
+      wide: {height: 50.88, fontSize: 14.4},
+    },
+    {sample: 'choice-rows-plain', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: 'choice-rows-mark',
+      part: '[role=radio] > :first-child',
+      both: {width: 32, height: 32},
+    },
+    {
+      sample: 'choice-rows-hover',
+      part: '[role=radio]::before',
+      ...paint('backgroundColor', ROW_HOVER),
+    },
+    {
+      sample: 'choice-rows-focus',
+      part: '[role=radio]::before',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
+    },
+    {
+      sample: 'choice-rows-press',
+      part: '[role=radio]::before',
+      ...paint('backgroundColor', ROW_SELECTED),
+    },
+    {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '1'}},
+    {sample: 'choice-rows-disabled', part: '[role=radio]', both: {opacity: '0.5'}},
+    {
+      sample: 'choice-rows-error',
+      part: '[role=alert]',
+      both: {fontSize: 12.64, height: 18.95},
+      ...paint('color', COLOURS.negative),
+    },
   ],
   'Message in a form': [
     {
@@ -1267,6 +1405,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'form-message-warning', part: 'svg', ...paint('color', ATTENTION)},
     {sample: 'form-message-info', part: 'svg', ...paint('color', INK_QUIET)},
+    {
+      sample: 'form-message-action',
+      part: '[role=alert] > span > span + span > span',
+      both: {fontSize: 12.8, fontWeight: '500'},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'form-message-action',
+      part: 'button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
   ],
   'Failure in a sheet': [
     {
@@ -1281,6 +1432,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=alert]',
       both: {fontSize: 14.4},
       ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'failed-confirm-open',
+      part: '[role=alert]',
+      both: {fontSize: 14.4},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'failed-confirm-open',
+      part: 'button[type=submit]',
+      both: {height: 48},
+      wide: {height: 40},
+      ...paint('backgroundColor', COLOURS.negative),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'failed-confirm-open',
+      part: 'form > span > button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
     },
   ],
   Switch: [

@@ -17,25 +17,23 @@ export type ChoiceRow<Value extends string> = {
 
 type ChoiceRowsProps<Value extends string> = {
   rows: readonly ChoiceRow<Value>[];
+  label: string;
   value: Value | null;
   onValueChange: (value: Value) => void;
   busy?: boolean;
   disabled?: boolean;
+  failure?: FailureInPlace;
   ref?: Ref<HTMLElement>;
   'data-sample'?: string;
-} & (
-  | {label: string; failure?: FailureInPlace; labelledBy?: undefined}
-  | {labelledBy: string; label?: undefined; failure?: undefined}
-);
+};
 
 export function ChoiceRows<Value extends string>({
   rows,
+  label,
   value,
   onValueChange,
   busy = false,
   disabled = false,
-  label,
-  labelledBy,
   failure,
   ref,
   ...data
@@ -55,7 +53,7 @@ export function ChoiceRows<Value extends string>({
       readOnly={busy}
       disabled={disabled}
       aria-label={failure ? undefined : label}
-      aria-labelledby={failure ? labelId : labelledBy}
+      aria-labelledby={failure ? labelId : undefined}
       aria-invalid={failed || undefined}
       aria-describedby={failed ? lineId : undefined}
       className='flex flex-col'
@@ -105,7 +103,7 @@ function RowChoice<Value extends string>({
       aria-labelledby={titleId}
       aria-describedby={detail ? detailId : undefined}
       aria-disabled={busy || undefined}
-      className={cn(CHOICE, detail && 'min-h-choice-lines', busy && 'cursor-default')}
+      className={cn(CHOICE, detail && 'min-h-choice-lines')}
     >
       <ChoiceLabel mark={mark} checked={checked}>
         <span id={titleId} className='block'>

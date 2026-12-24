@@ -15,6 +15,7 @@ import {
   PasswordField,
   TextField,
 } from '@/components/core/field';
+import {FieldPair} from '@/components/core/field-pair';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
 import {type FailureInPlace, GivesWay} from '@/components/core/gives-way';
 import {Layer} from '@/components/core/layer';
@@ -34,6 +35,8 @@ const serverError = new HttpError(500, 'Internal Server Error');
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
 const WRONG_CODE = "That code didn't work. Enter a new one.";
 const WRONG_LIFETIME = 'Choose 30 days or 90 days.';
+const AMOUNTS_HINT = 'In EUR, for money in or out. Both limits are included.';
+const WRONG_AMOUNTS = 'The lowest amount is above the highest.';
 const NO_ANSWER = 'Choose what happens to the history.';
 const refusal = (text: string, refused: boolean): FailureInPlace => ({
   text: refused ? text : undefined,
@@ -174,7 +177,14 @@ function FieldParts() {
         </div>
       </Specimen>
       <Specimen state='Text, saving'>
-        <TextField label='Name' hint='Up to 100 characters.' busy defaultValue='Everyday account' />
+        <div data-sample='field-busy'>
+          <TextField
+            label='Name'
+            hint='Up to 100 characters.'
+            busy
+            defaultValue='Everyday account'
+          />
+        </div>
       </Specimen>
       <Specimen state='Password, empty'>
         <div data-sample='password'>
@@ -290,10 +300,45 @@ function FieldParts() {
         </div>
       </Specimen>
       <Specimen state='Amount, disabled'>
-        <AmountField label='Balance' currency='EUR' disabled defaultValue='1234.56' />
+        <div data-sample='amount-disabled'>
+          <AmountField label='Balance' currency='EUR' disabled defaultValue='1234.56' />
+        </div>
       </Specimen>
       <Specimen state='Amount, saving, long label'>
-        <AmountField label={LONG_NAME} currency='EUR' busy defaultValue='1234567890.12' />
+        <div data-sample='amount-busy'>
+          <AmountField label={LONG_NAME} currency='EUR' busy defaultValue='1234567890.12' />
+        </div>
+      </Specimen>
+      <Specimen state='Two amounts, with a line under them'>
+        <div data-sample='amounts'>
+          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>
+            {() => (
+              <>
+                <TextField label='At least' placeholder='Any' />
+                <TextField label='At most' placeholder='Any' />
+              </>
+            )}
+          </FieldPair>
+        </div>
+      </Specimen>
+      <Specimen state='Two amounts, wrong'>
+        <div data-sample='amounts-error'>
+          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, true)}>
+            {(wrongField) => (
+              <>
+                <TextField label='At least' defaultValue='300' />
+                <TextField label='At most' defaultValue='25' {...wrongField} />
+              </>
+            )}
+          </FieldPair>
+        </div>
+      </Specimen>
+      <Specimen state='One amount in the same place'>
+        <div data-sample='amounts-one'>
+          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>
+            {() => <TextField label='Amount' defaultValue='25' />}
+          </FieldPair>
+        </div>
       </Specimen>
     </Specimens>
   );
@@ -331,22 +376,26 @@ function CodeSpecimens() {
         </div>
       </Specimen>
       <Specimen state='Login code, disabled'>
-        <CodeField
-          label={AUTHENTICATOR}
-          offersBackupCode
-          disabled
-          value='123456'
-          onValueChange={nothing}
-        />
+        <div data-sample='code-disabled'>
+          <CodeField
+            label={AUTHENTICATOR}
+            offersBackupCode
+            disabled
+            value='123456'
+            onValueChange={nothing}
+          />
+        </div>
       </Specimen>
       <Specimen state='Login code, sending'>
-        <CodeField
-          label={AUTHENTICATOR}
-          offersBackupCode
-          busy
-          value='123456'
-          onValueChange={nothing}
-        />
+        <div data-sample='code-busy'>
+          <CodeField
+            label={AUTHENTICATOR}
+            offersBackupCode
+            busy
+            value='123456'
+            onValueChange={nothing}
+          />
+        </div>
       </Specimen>
     </>
   );
@@ -474,6 +523,7 @@ function SelectParts() {
       </Specimen>
       <Specimen state='Disabled, long value'>
         <SelectField
+          data-sample='select-field-disabled'
           label='Tag'
           value='long'
           disabled
@@ -674,8 +724,20 @@ function ChoiceParts() {
           onValueChange={nothing}
         />
       </Specimen>
+      <Specimen state='Refused'>
+        <div data-sample='choice-rows-error'>
+          <ChoiceRows
+            label='What happens to the history'
+            rows={REMOVAL}
+            value={null}
+            onValueChange={nothing}
+            failure={refusal(NO_ANSWER, true)}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Disabled'>
         <ChoiceRows
+          data-sample='choice-rows-disabled'
           label='Accounts, disabled'
           rows={REMOVAL}
           value='keep'
@@ -1066,6 +1128,29 @@ function BlockedDemo() {
   );
 }
 
+function FailedConfirmation() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button data-sample='failed-confirm-open' variant='soft' onClick={() => setOpen(true)}>
+        Remove savings
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        negative
+        title='Remove Savings account?'
+        detail='Syncing stops.'
+        note='You can hide it instead.'
+        confirm='Remove account'
+        failure={refusal(SAVE_FAILED, true)}
+        onConfirm={nothing}
+        other={{label: 'Hide it instead', busyLabel: 'Hiding…', busy: false, onSelect: nothing}}
+      />
+    </>
+  );
+}
+
 export function FormParts() {
   return (
     <>
@@ -1112,6 +1197,9 @@ export function FormParts() {
           </Specimen>
           <Specimen state='A confirmation that fails once'>
             <ConfirmationDemo />
+          </Specimen>
+          <Specimen state='A confirmation that failed'>
+            <FailedConfirmation />
           </Specimen>
           <Specimen state='Cancel becomes Close while it runs'>
             <RevokeDemo />

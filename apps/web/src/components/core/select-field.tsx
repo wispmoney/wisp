@@ -100,7 +100,7 @@ export function SelectField(props: SelectFieldProps) {
       aria-invalid={failed || undefined}
       data-variant={look === 'field' ? 'field' : undefined}
       className={cn(
-        'cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
+        'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
         LOOKS[look],
       )}
@@ -168,12 +168,12 @@ export function SelectField(props: SelectFieldProps) {
     </label>
   );
   return (
-    <div data-sample={props['data-sample']} className='font-text'>
+    <div data-select data-sample={props['data-sample']} className='font-text'>
       {look === 'field' ? (
         <FieldFrame {...{label, hint, failure, name, lineId}}>{picker}</FieldFrame>
       ) : (
-        <div className='flex min-h-property items-center justify-between gap-x-1.5'>
-          <span className='min-w-0 flex-1 text-property text-ink-quiet'>
+        <div className='flex min-h-property items-center justify-between'>
+          <span className='-mr-1 min-w-0 flex-1 text-property text-ink-quiet'>
             {failure ? (
               <GivesWay failure={failure} id={lineId}>
                 {name(label)}

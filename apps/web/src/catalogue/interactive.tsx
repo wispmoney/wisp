@@ -435,6 +435,22 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='In groups, with a button that clears the search'>
+        <div data-sample='search-groups'>
+          <SearchList
+            clearable
+            label='Find category'
+            empty={NO_MATCHES}
+            defaultQuery='e'
+            items={FEW_CATEGORIES.map((item, index) => ({
+              ...item,
+              group: index < 2 ? 'Often used' : 'Others',
+            }))}
+            value={one}
+            onValueChange={setOne}
+          />
+        </div>
+      </Specimen>
       <Specimen state='No matches'>
         <div data-sample='search-none'>
           <SearchList

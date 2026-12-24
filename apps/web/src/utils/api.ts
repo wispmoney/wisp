@@ -66,7 +66,7 @@ export function reportRateLimit<E extends HttpError>(error: E): E {
   return toasted(error);
 }
 
-export function reportUnansweredChange(error: unknown) {
+export function reportedAsOfflineOrRateLimit(error: unknown) {
   if (error instanceof NetworkError && error.sent)
     notice.failure(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
@@ -260,7 +260,7 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     const unsent = new NetworkError();
-    if (!init?.quiet && !init?.failsInPlace) reportUnansweredChange(unsent);
+    if (!init?.quiet && !init?.failsInPlace) reportedAsOfflineOrRateLimit(unsent);
     throw unsent;
   }
   const lossesWhenSent = connectionLosses;
@@ -276,7 +276,7 @@ async function request<T = unknown>(
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers, true);
     if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
-      reportUnansweredChange(unanswered);
+      reportedAsOfflineOrRateLimit(unanswered);
     throw unanswered;
   });
   init?.signal?.throwIfAborted();

@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {reportUnansweredChange, wasToasted} from '@/utils/api';
+import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 export function useFailureReport(
@@ -33,7 +33,7 @@ export function useFailureReport(
     return (error: unknown) => {
       if (wasToasted(error)) return;
       if (opening && openingRef.current === opening) setText(saveFailureText(error, message));
-      else if (!reportUnansweredChange(error))
+      else if (!reportedAsOfflineOrRateLimit(error))
         notice.failure(toastText?.title ?? message, {
           id: toastId,
           description: toastText?.description,

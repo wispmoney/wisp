@@ -1977,7 +1977,10 @@
     button,
     summary,
     input:is([type='checkbox'], [type='radio']),
-    label:has(input:is([type='checkbox'], [type='radio']), button:is([role='checkbox'], [role='switch'])),
+    label:has(
+      input:is([type='checkbox'], [type='radio']),
+      button:is([role='checkbox'], [role='switch'])
+    ),
     [role='option'],
     [role^='menuitem']
   ) {
@@ -1988,7 +1991,8 @@
     }
   }
   label:has(+ button[role='combobox']:not(:disabled, [aria-disabled='true'])),
-  dt:has(+ dd button[role='combobox']:not(:disabled, [aria-disabled='true'])) label {
+  dt:has(+ dd button[role='combobox']:not(:disabled, [aria-disabled='true'])) label,
+  [data-select]:not(:has(button:is(:disabled, [aria-disabled='true']))) label {
     cursor: pointer;
   }
   ::-webkit-calendar-picker-indicator,

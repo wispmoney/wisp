@@ -623,12 +623,26 @@ for (const width of [320, 330])
     });
   });
 
-test('a short value and two dates are shown whole at 320px, also at 150% text', async ({page}) => {
+test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word, also at 150% text', async ({
+  page,
+}) => {
   await page.setViewportSize(PHONE);
   await openCatalogue(page);
   const value = sample(page, 'select-text-shown').getByText('Different days', {exact: true});
   const range = sample(page, 'date-range-wrong');
+  const shownFailure = sample(page, 'select-text-shown').getByRole('alert');
+  const iconBesideWord = () =>
+    shownFailure.evaluate((alert) => {
+      const icon = alert.querySelector('svg')!.getBoundingClientRect();
+      const word = document.createRange();
+      const words = alert.querySelector('svg')!.nextSibling!;
+      word.setStart(words, 0);
+      word.setEnd(words, words.textContent!.indexOf(' '));
+      const text = word.getBoundingClientRect();
+      return text.left >= icon.right && text.top < icon.bottom;
+    });
   const check = async () => {
+    expect(await iconBesideWord()).toBe(true);
     const [shown, needed] = await value.evaluate((one) => [one.clientWidth, one.scrollWidth]);
     expect(shown).toBeGreaterThanOrEqual(needed);
     const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];
@@ -719,7 +733,7 @@ for (const [width, text, at] of [
       });
     });
 
-for (const opener of ['fails-open', 'confirm-open'])
+for (const opener of ['fails-open', 'confirm-open', 'failed-confirm-open'])
   test(`the layer of ${opener} meets WCAG 2.2 AA`, async ({page}) => {
     await page.setViewportSize(PHONE);
     await openCatalogue(page);
