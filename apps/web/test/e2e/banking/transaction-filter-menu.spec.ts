@@ -330,6 +330,36 @@ for (const [width, height, at] of [
     });
   });
 
+test('with a touch keyboard over the lower part of a tablet, the merchants searched for can be seen and picked, and the pop-up stays where it opened', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page, {width: 1180, height: 760});
+  const layer = await openLayer(page);
+  await layer.open('Merchant');
+  await expect(layer.option('Example Shop 1')).toBeVisible();
+  await animationsSettled(layer.root);
+  const {top} = await edgesOf(layer.root);
+  const search = layer.root.getByRole('combobox');
+  await search.click();
+  const VISIBLE = 380;
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {get: () => height});
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, VISIBLE);
+  await search.pressSequentially('Shop 1');
+  const merchant = layer.option('Example Shop 1');
+  await expect.poll(async () => (await edgesOf(merchant)).bottom).toBeLessThanOrEqual(VISIBLE);
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport({ratio: 1});
+  await expect(merchant).toBeInViewport({ratio: 1});
+  expect((await edgesOf(layer.root)).top).toBeCloseTo(top, 0);
+  const at = await boxOf(merchant);
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(layer.facet('Merchant')).toHaveText('MerchantExample Shop 1');
+});
+
 test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
   page,
   bankData,

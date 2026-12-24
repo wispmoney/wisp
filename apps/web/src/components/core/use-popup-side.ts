@@ -10,12 +10,19 @@ export const KEEPS_SIDE = {side: 'none', align: 'shift', fallbackAxisSide: 'none
 
 type Place = {side: Side; room: number};
 
-function placeWithRoom(opener: Element, preferred: Side): Place {
+function roomAround(opener: Element) {
   const {top, bottom} = opener.getBoundingClientRect();
-  const root = document.documentElement;
+  const {offsetTop, height} = window.visualViewport!;
   const taken = POPUP_GAP + SCREEN_EDGE_GAP;
-  const room = {top: top - taken, bottom: root.clientHeight - bottom - taken};
-  const highest = parseFloat(getComputedStyle(root).getPropertyValue('--spacing-popover-max'));
+  return {top: top - offsetTop - taken, bottom: offsetTop + height - bottom - taken};
+}
+
+const highestPopup = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-popover-max'));
+
+function placeWithRoom(opener: Element, preferred: Side): Place {
+  const room = roomAround(opener);
+  const highest = highestPopup();
   const other = preferred === 'top' ? 'bottom' : 'top';
   const isTight = room[preferred] < highest;
   const side = isTight && room[other] > room[preferred] * CLEARLY_MORE ? other : preferred;
@@ -31,8 +38,20 @@ export function usePopupPlace(open: boolean, opener: Element | null, preferred: 
   useEffect(() => {
     if (!target) return;
     const place = () => setPlaced({target, ...placeWithRoom(target, preferred)});
+    const measure = () =>
+      setPlaced((current) => ({
+        ...current,
+        room: Math.min(roomAround(target)[current.side], highestPopup()),
+      }));
+    const viewport = window.visualViewport!;
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    viewport.addEventListener('resize', measure);
+    viewport.addEventListener('scroll', measure);
+    return () => {
+      window.removeEventListener('resize', place);
+      viewport.removeEventListener('resize', measure);
+      viewport.removeEventListener('scroll', measure);
+    };
   }, [target, preferred]);
   return placed;
 }
