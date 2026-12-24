@@ -363,6 +363,31 @@ const rowsOffTheirList = (page: Page) =>
     }),
   );
 
+const textOutside = (row: Locator) =>
+  row.evaluate((element) => {
+    const edge = element.getBoundingClientRect();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const outside: string[] = [];
+    const above: DOMRect[] = [];
+    while (walker.nextNode()) {
+      const text = document.createRange();
+      text.selectNodeContents(walker.currentNode);
+      for (const line of text.getClientRects()) {
+        const covered = above.some(
+          (one) =>
+            line.left < one.right - 1 &&
+            one.left < line.right - 1 &&
+            line.top < one.bottom - 1 &&
+            one.top < line.bottom - 1,
+        );
+        if (covered || line.left < edge.left - 1 || line.right > edge.right + 1)
+          outside.push(walker.currentNode.textContent!);
+      }
+      above.push(...text.getClientRects());
+    }
+    return outside;
+  });
+
 const outsideDetails = (page: Page) =>
   transactionDetails(page).root.evaluate((element) => {
     const edge = element.getBoundingClientRect().right;
@@ -607,7 +632,7 @@ for (const {width, at, text} of [
   {width: 275, at: atUsualText, text: 'usual'},
   {width: 320, at: atLargeText, text: '150%'},
 ])
-  test(`at ${text} text and ${width} px, the values that can be changed in the details stay on the line of their label, whatever the category, and a long one ends in an ellipsis`, async ({
+  test(`at ${text} text and ${width} px, every value in the details lies whole inside its row, whatever the category, and the note ends in an ellipsis`, async ({
     page,
     bankData,
   }) => {
@@ -641,20 +666,10 @@ for (const {width, at, text} of [
       await openBankDetails(page);
       await at(page, async () => {
         expect(await outsideDetails(page)).toEqual([]);
-        const properties = [details.category, details.tags, details.note, details.inTotals];
-        for (const property of properties) {
-          const [label, value] = await Promise.all([
-            boxOf(property.locator('> span').first()),
-            boxOf(property.locator('.truncate')),
-          ]);
-          expect(value.y + value.height / 2).toBeCloseTo(label.y + label.height / 2, 0);
-          expect(value.x).toBeGreaterThanOrEqual(label.x + label.width);
-        }
-        await expect(details.tags).toHaveText('TagsExampleLongTagName, Holiday in the summer');
-        for (const long of [details.tags, details.note])
-          expect(
-            await long.locator('.truncate').evaluate((el) => el.scrollWidth > el.clientWidth),
-          ).toBe(true);
+        for (const property of [details.category, details.tags, details.inTotals])
+          expect(await textOutside(property)).toEqual([]);
+        const note = details.note.locator('> span > span');
+        await expect(note).toHaveCSS('text-overflow', 'ellipsis');
         await expectNoHorizontalOverflow(page);
       });
     }

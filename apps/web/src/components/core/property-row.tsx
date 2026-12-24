@@ -17,12 +17,12 @@ type Data = {[data: `data-${string}`]: string | undefined};
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
+  oneLine?: boolean;
 } & (
     | {
         loading: true;
         value?: undefined;
         onClick?: undefined;
-        inFull?: undefined;
         busy?: undefined;
         action?: undefined;
         top?: undefined;
@@ -31,7 +31,6 @@ type PropertyRowProps = Data & {
         loading?: false;
         value: ReactNode;
         onClick: () => void;
-        inFull?: boolean;
         busy?: boolean;
         action?: undefined;
         top?: undefined;
@@ -40,7 +39,6 @@ type PropertyRowProps = Data & {
         loading?: false;
         value: ReactNode;
         onClick?: undefined;
-        inFull?: undefined;
         busy?: undefined;
         action?: ReactNode;
         top?: boolean;
@@ -69,7 +67,7 @@ export function PropertyRow({
   label,
   value,
   mark,
-  inFull = false,
+  oneLine = false,
   loading = false,
   onClick,
   busy = false,
@@ -77,13 +75,12 @@ export function PropertyRow({
   top = false,
   ...data
 }: PropertyRowProps) {
-  const oneLine = onClick && !inFull;
   const shown = loading ? (
     <WordBone className='w-20' />
   ) : (
     <>
       {mark}
-      <span className={cn('min-w-0', oneLine && 'truncate')}>{value}</span>
+      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
     </>
   );
   if (onClick)
@@ -93,7 +90,7 @@ export function PropertyRow({
         aria-disabled={busy || undefined}
         data-property
         onClick={busy ? undefined : onClick}
-        className={cn('row-surface', ROW, oneLine && 'flex-nowrap')}
+        className={cn('row-surface', ROW)}
         {...data}
       >
         <span className={LABEL}>{label}</span>

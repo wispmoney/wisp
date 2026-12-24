@@ -185,6 +185,7 @@ export function DetailsStep({
             data-testid='transaction-note'
             data-opens='note'
             value={transaction.note || 'Add note'}
+            oneLine
             onClick={() => onStep('note')}
           />
           <PropertyRow
@@ -241,7 +242,6 @@ function OtherSide({
         accountNameOf(counterpart),
         signedAmount(Number(counterpart.amount), counterpart.currency),
       ].join(' · ')}
-      inFull
       onClick={() => onOpen(counterpart.id)}
     />
   );

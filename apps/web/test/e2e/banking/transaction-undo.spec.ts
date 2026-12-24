@@ -280,7 +280,7 @@ test('Undo refused after the transaction was marked as an own transfer says so i
 });
 
 for (const category of ['Entertainment', 'Housing and utilities'])
-  test(`at 150% text on a 320 px phone, a refused change to ${category} and a refused Undo keep every control and the category in place`, async ({
+  test(`at 150% text on a 320 px phone, a refused change to ${category} and a refused Undo keep every control in place and the name whole`, async ({
     page,
     bankData,
   }) => {
@@ -309,6 +309,9 @@ for (const category of ['Entertainment', 'Housing and utilities'])
       );
       expect(await messageFit(details)).toEqual({sideways: 0, coversName: false});
       expect(layoutShifts(before, await places(details))).toEqual([]);
-      await expect(details.category).toContainText(category);
+      const name = details.category.getByText(category);
+      expect(
+        await name.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
     });
   });
