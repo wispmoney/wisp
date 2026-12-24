@@ -152,7 +152,7 @@ describe('Bank transactions', () => {
 			...SHOWN_COFFEE,
 			id: (await sentIds(0))[0],
 			category: null,
-			categoryStatus: 'PENDING',
+			categoryStatus: 'SKIPPED',
 			categorySource: null,
 			categoryConfidence: null,
 			bankAccountId: main.id,

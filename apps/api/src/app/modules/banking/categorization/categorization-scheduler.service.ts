@@ -3,7 +3,7 @@ import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
-import {In, Repository} from 'typeorm';
+import {In, Repository, UpdateQueryBuilder} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {safeErrorName} from '@core/errors/safe-error-name';
@@ -94,9 +94,14 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 	}
 
 	async enqueueForTransactions(transactionIds: readonly string[], requestId = ''): Promise<void> {
-		if (!this.isEnabled()) return;
-
 		const uniqueIds = [...new Set(transactionIds.filter((id) => id.length > 0))].sort();
+		if (!this.isEnabled()) {
+			for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE))
+				await this.skipWaitingRows()
+					.andWhere('"id" IN (:...transactionIds)', {transactionIds: chunk})
+					.execute();
+			return;
+		}
 		const inputHashes = new Map<string, string | null>();
 		const excludedIds = new Set<string>();
 		for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE)) {
@@ -132,15 +137,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	// apps/api/docs/categorization.md, "Pipeline order": rows already SKIPPED are read separately and not written again.
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
-		const claimable = claimableCondition();
-		const result = await this.repository
-			.createQueryBuilder()
-			.update(BankTransaction)
-			.set(skippedValues())
-			.where('"id" IN (:...transactionIds)', {transactionIds})
-			.andWhere(modelCategorizableSql())
-			.andWhere(claimable.sql, claimable.parameters)
-			.andWhere('"categoryStatus" IS DISTINCT FROM :skippedStatus', {skippedStatus: 'SKIPPED'})
+		const result = await this.skipWaitingRows()
+			.andWhere('"id" IN (:...transactionIds)', {transactionIds})
 			.andWhere(aiCategorizationOffSql())
 			.returning(['id'])
 			.execute();
@@ -152,6 +150,17 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			.andWhere(aiCategorizationOffSql())
 			.getRawMany<{id: string}>();
 		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
+	}
+
+	private skipWaitingRows(): UpdateQueryBuilder<BankTransaction> {
+		const claimable = claimableCondition();
+		return this.repository
+			.createQueryBuilder()
+			.update(BankTransaction)
+			.set(skippedValues())
+			.where(modelCategorizableSql())
+			.andWhere(claimable.sql, claimable.parameters)
+			.andWhere('"categoryStatus" IS DISTINCT FROM :skippedStatus', {skippedStatus: 'SKIPPED'});
 	}
 
 	// apps/api/docs/corrections-and-undo.md, "Retried follow-ups": each failed follow-up gets its own job with no fixed job id.
@@ -196,9 +205,11 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	// apps/api/docs/categorization.md, "Pipeline order": the hourly sweep takes SKIPPED rows of owners whose switch is on.
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
-		if (!this.isEnabled()) return;
-
 		try {
+			if (!this.isEnabled()) {
+				await this.skipWaitingRows().execute();
+				return;
+			}
 			const claimable = claimableCondition(
 				'transaction',
 				includeFailed ? CLAIMABLE_CATEGORIZATION_STATUSES : ['PENDING', 'SKIPPED'],

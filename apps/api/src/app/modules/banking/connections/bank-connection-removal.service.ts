@@ -4,6 +4,7 @@ import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 import {DataSource, EntityManager, In, Repository} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
@@ -65,8 +66,7 @@ export class BankConnectionRemovalService {
 		await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
 
 		const connectionLock = await this.connectionLockService.acquire(connectionId);
-		let deletionCommitted = false;
-		let authorizationConnectionIdsToClean = [connectionId];
+		let invalidatedConnectionIds: Array<BankConnection['id']> = [];
 
 		try {
 			connectionLock.assertHealthy();
@@ -79,7 +79,7 @@ export class BankConnectionRemovalService {
 			const unconfirmed = await this.consentRevocationService.revokeSessions([connectionToRevoke]);
 			connectionLock.assertHealthy();
 
-			await this.dataSource.transaction(async (manager) => {
+			invalidatedConnectionIds = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 				connectionLock.assertHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
 				const bankAccountRepository = manager.getRepository(BankAccount);
@@ -113,15 +113,12 @@ export class BankConnectionRemovalService {
 				if (!connection) throw connectionNotFound();
 				const isDestructive = await this.assertRemovable(connection, removal, bankAccountRepository);
 
-				if (isDestructive) {
-					const pendingConnectionIds = pendingConnections.map((pendingConnection) => pendingConnection.id);
-					authorizationConnectionIdsToClean = [connectionId, ...pendingConnectionIds];
-					if (pendingConnectionIds.length > 0) {
-						await connectionRepository.update(
-							{id: In(pendingConnectionIds), status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION},
-							{status: BANK_CONNECTION_STATUSES.CANCELLED, authorizationStateHash: null},
-						);
-					}
+				const cancelledConnectionIds = isDestructive ? pendingConnections.map(({id}) => id) : [];
+				if (cancelledConnectionIds.length > 0) {
+					await connectionRepository.update(
+						{id: In(cancelledConnectionIds), status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION},
+						{status: BANK_CONNECTION_STATUSES.CANCELLED, authorizationStateHash: null},
+					);
 				}
 
 				const anchored = await this.fileAccountBalanceService.findAnchoredByConnection(
@@ -145,12 +142,12 @@ export class BankConnectionRemovalService {
 					...new Set([...anchored, ...kept]),
 				]);
 				connectionLock.assertHealthy();
+				return [connectionId, ...cancelledConnectionIds];
 			});
-			deletionCommitted = true;
 		} finally {
-			if (deletionCommitted) {
+			if (invalidatedConnectionIds.length > 0) {
 				try {
-					await this.authorizationStateService.removeForConnections(authorizationConnectionIdsToClean);
+					await this.authorizationStateService.removeForConnections(invalidatedConnectionIds);
 				} catch (error) {
 					this.logger.warn(`Banking authorization cleanup failed: ${safeErrorCode(error)}`);
 				}

@@ -1,20 +1,23 @@
 import {Logger} from '@nestjs/common';
 
+import type {NodeEnv} from '@core/config/config.schema';
+
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {bootstrapJobScheduler} from './job-scheduler';
 
 const JOB = {schedulerId: 'example-scheduler', jobName: 'example-job', everyMs: 60_000};
 
-function setup(nodeEnv = 'production') {
+function setup(nodeEnv: NodeEnv = 'production') {
 	const queue = {
 		upsertJobScheduler: jest.fn().mockResolvedValue({}),
 		removeJobScheduler: jest.fn().mockResolvedValue(true),
 	};
-	const configurationService = {get: jest.fn((key: string) => (key === 'NODE_ENV' ? nodeEnv : undefined))};
+	const configurationService = configurationWith({NODE_ENV: nodeEnv});
 	const logger = {warn: jest.fn()};
 	const bootstrap = (enabled: boolean) =>
 		bootstrapJobScheduler(queue as never, JOB, {
 			enabled,
-			configurationService: configurationService as never,
+			configurationService,
 			logger: logger as unknown as Logger,
 		});
 	return {queue, logger, bootstrap};
@@ -47,7 +50,7 @@ describe('bootstrapJobScheduler', () => {
 				{schedulerId: 'daily-scheduler', jobName: 'daily-job', pattern: '0 3 * * *'},
 				{
 					enabled: true,
-					configurationService: {get: jest.fn().mockReturnValue('production')} as never,
+					configurationService: configurationWith({NODE_ENV: 'production'}),
 					logger: {warn: jest.fn()} as unknown as Logger,
 				},
 			),

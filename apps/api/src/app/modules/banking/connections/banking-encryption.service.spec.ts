@@ -1,11 +1,10 @@
-import {ConfigurationService} from '@core/config/config.service';
-
+import {configurationWith} from '../../../../../test/fixtures/configuration.fixture';
 import {BankingEncryptionService} from './banking-encryption.service';
 
 describe('BankingEncryptionService', () => {
 	const validKey = Buffer.alloc(32, 1).toString('base64');
 
-	const createConfig = (key: string) => ({get: jest.fn().mockReturnValue(key)}) as unknown as ConfigurationService;
+	const createConfig = (key: string) => configurationWith({BANKING_SESSION_ENCRYPTION_KEY_B64: key});
 	const encryptionError = (code: string) => expect.objectContaining({name: 'BankingEncryptionError', code});
 
 	it('encrypts and decrypts a provider session id', () => {

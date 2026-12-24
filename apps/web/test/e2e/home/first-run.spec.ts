@@ -104,7 +104,8 @@ async function expectFilledHome(page: Page) {
   await expect(page.getByText('Imported 1 file')).toBeVisible();
   const main = page.getByRole('main');
   const needs = main.getByRole('region', {name: 'Needs you', exact: true});
-  await expect(needs.getByRole('listitem').first()).toContainText(/^Set an import reminder/);
+  await expect(needs.getByRole('listitem').nth(0)).toContainText(/^3 uncategorized transactions/);
+  await expect(needs.getByRole('listitem').nth(1)).toContainText(/^Set an import reminder/);
   await expectImportedRows(page);
 }
 

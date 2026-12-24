@@ -12,7 +12,7 @@
 
 - A `NODE_ENV=test` API drops the schema on boot, so anything seeded before it finishes booting is wiped. Seed a long-lived test API after it reports healthy. The symptom is every seeded login failing with 401 while the seed itself logged success.
 - For a long-lived API used by browser tests against a disposable database, seed first and then run the API in development mode with `DB_SYNCHRONIZE=true`; never point that at real data.
-- `npm run db:seed` truncates and recreates `public` before seeding; `db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
+- `npm run db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
 - Synchronize creates tables and indexes, not triggers, SQL functions or seeded rows. A migration installing anything else must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes), and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
 
 ## Disposable stacks
@@ -23,7 +23,7 @@
 - `docker-compose.dev.yml` uses fixed container names. Web E2E (`apps/web/docker-compose.e2e.yml`) takes its project and host ports from `WISP_E2E_*` variables (`apps/web/docs/env-boundaries.md`).
 - For any other parallel stack (a host-run API for browser tests), use a unique project name and host ports through a temporary override file kept outside the repo (`ports: !override`). Override `REDIS_URL` as well as `REDIS_PORT`: the app and BullMQ read only `REDIS_URL` (`src/app/core/redis/redis.module.ts`, `src/app/core/queue/queue.module.ts`). The Mailpit helper derives its URL from `EMAIL_UI_PORT` (`test/utils/email-utils.ts`).
 - Host-run processes reach Compose services through `127.0.0.1` and the published ports; service names resolve only inside the Compose network. Set host-facing values after sourcing every env file, since a `.local` file can replace them.
-- Request limits count only inside `withRequestLimitsE2e` (`docs/request-limits.md`). Repeated auth setup leaves sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
+- Testing a request limit: `docs/request-limits.md`, "Tests". Repeated auth setup leaves sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
 - Before reporting a background API live, check the PID, the listener and `GET /health`, not a "started" log line.
 - Before tearing anything down, check `docker compose ls --all`; never run `down` on a project you did not start.
 
@@ -42,6 +42,7 @@
 - Under `NODE_ENV=test` no repeating job is scheduled, and a reporting currency change enqueues no conversion. For a repeating job's result, name it in the builder's `jobs` (run after `bankData`) or call `runJob` later. A spec about an enqueued job calls `enableQueuedJobsE2e()` at module scope, as `test/e2e/banking/reporting-currency-change.e2e.spec.ts` does; repeating schedules and boot-time jobs stay off.
 - `BankingFixtures` (`scripts/seed-data/banking-fixtures.ts`) is for the seed and rows the route can't write, such as fields a job or outside provider fills in; the spec says why in a test name or its setup.
 - `test/fixtures/bank-transaction.fixture.ts` makes in-memory unit-test entities.
+- `configurationWith({KEY: value})` (`test/fixtures/configuration.fixture.ts`) is the `ConfigurationService` for unit tests: `Config` checks its names and values, and a setting left out reads as `undefined`, without the schema default.
 - Share setup mechanics, not the inputs and assertions explaining a scenario: keep dates, amounts, category states and ownership explicit when the behavior depends on them.
 - Move a helper into `test/utils` or `test/fixtures` once several specs need it; build no generic mocks.
 - Split a spec only when the setup gets clearer: each file adds a start-up, so splitting doesn't speed tests.
@@ -58,7 +59,7 @@
 
 Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI that image is built from the same commit whenever the change touches `apps/api`, so a seed or route change here reaches web E2E in the same PR.
 
-- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`, `bankData` in `apps/web/test/fixtures.ts`), registered only under `NODE_ENV=test` (`registersTestData`). It writes via the account-history writer; its contract lists the rest.
+- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`, `bankData` in `apps/web/test/fixtures.ts`), registered only under `NODE_ENV=test` (`registersTestData`). It writes via the account-history writer; its contract lists the rest. With `AI_CATEGORIZATION_ENABLED=false`, as in web E2E, a real sync ends each row's wait (`docs/categorization.md`, "Pipeline order"), so the route puts back the state the test asked for, `PENDING` by default: web tests can show a row that is being categorized.
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
 

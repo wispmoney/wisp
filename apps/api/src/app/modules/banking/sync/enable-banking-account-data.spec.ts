@@ -340,7 +340,7 @@ describe('EnableBankingClient', () => {
 
 		const {transactions} = await client.getAccountTransactions('account-id', {strategy: 'default'});
 
-		// apps/api/docs/banking-invariants.md, "Provider field normalization": the other party may be the account holder.
+		// apps/api/docs/bank-transactions.md, "Provider field normalization": the other party may be the account holder.
 		expect(transactions.map(({description}) => description)).toEqual([undefined, 'Example incoming transfer']);
 		for (const transaction of transactions) {
 			expect(transaction.counterpartyName).toBeUndefined();

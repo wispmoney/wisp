@@ -488,10 +488,10 @@ export class EnableBankingClient {
 		const currency = this.asCurrency(amountRecord?.currency);
 		if (!amount || !currency) return [];
 
-		// apps/api/docs/banking-invariants.md, "Background and foreground sync": a transaction without a usable amount, currency or direction is skipped, never stored half-read.
+		// apps/api/docs/bank-sync-and-alerts.md, "Background and foreground sync": a transaction without a usable amount, currency or direction is skipped, never stored half-read.
 		const creditDebitIndicator = this.asOptionalString(record?.credit_debit_indicator)?.trim().toUpperCase();
 		if (!isCreditDebitIndicator(creditDebitIndicator)) return [];
-		// apps/api/docs/banking-invariants.md, "Provider field normalization": the counterparty is the creditor of a DBIT and the debtor of a CRDT, or no one.
+		// apps/api/docs/bank-transactions.md, "Provider field normalization": the counterparty is the creditor of a DBIT and the debtor of a CRDT, or no one.
 		const counterparty = this.asRecord(creditDebitIndicator === 'DBIT' ? record?.creditor : record?.debtor);
 		const counterpartyName = this.asString(counterparty?.name);
 		const counterpartyLocation = this.parseCounterpartyLocation(counterparty);

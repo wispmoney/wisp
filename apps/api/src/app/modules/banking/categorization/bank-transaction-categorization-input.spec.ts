@@ -1,3 +1,5 @@
+import {BANK_LIST} from '@wisp/contracts';
+
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {BankTransaction} from '../bank-transaction.entity';
 import {
@@ -5,6 +7,7 @@ import {
 	toBankTransactionCategorizationInput,
 	toCategorizationSearch,
 	toMerchantIdentificationName,
+	toOwnerBank,
 } from './bank-transaction-categorization-input';
 
 function createTransaction(overrides: Partial<BankTransaction> = {}): BankTransaction {
@@ -700,5 +703,22 @@ describe('bank transaction categorization input', () => {
 			createTransaction({counterpartyName, description, bankTransactionDescription: null}),
 		);
 		expect(toMerchantIdentificationName(input)).toBe(name);
+	});
+
+	it.each([
+		...BANK_LIST.map(({name}) => [name, name]),
+		['Example Bank NL91ABNA0417164300', 'Example Bank [REDACTED]'],
+		['Example Bank user@example.com', 'Example Bank [REDACTED]'],
+	])("sends an imported account's bank name %j as %j", (bankName, sent) => {
+		expect(
+			toOwnerBank({
+				bankName,
+				providerAccountId: 'file:001234:EUR',
+				currency: 'EUR',
+				iban: null,
+				bankIdentity: null,
+				bankConnection: {provider: 'file', aspspName: 'Imported files', aspspCountry: 'ZZ'},
+			}),
+		).toEqual({name: sent});
 	});
 });

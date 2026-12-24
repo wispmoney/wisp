@@ -5,7 +5,7 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 ## Bearer tokens and sessions
 
 - `isTokenRequest` (`src/app/core/personal-access-token/token-request.ts`, cases in its spec) is the one test for a token request: the session middleware skips those, and `AuthGuard` checks it first, before any session check: a token request to an `@McpTokenOnly()` route gets the MCP token rules, any other token request the reader rules, and a request to an `@McpTokenOnly()` route without a token is refused. A new token auth path goes there.
-- Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`); logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
+- Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`), because a token outliving a compromised password would keep the attacker's access; logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
 - Sign-in reads the session generation (`readGeneration`) before the credential check: read after it, it could already include the change that should end the session. An unknown address reads one too, so timing matches, and a check whose address moved to another account between its reads is refused, since the generation read was the other account's. `endAllSessions` spares only the caller's session and later logins.
 - The generation key sits outside the `SESSION_REDIS_KEY:` namespace that session scans match. It lives twice the session lifetime, since a session from before an ending is refused at its first request, and an ending moves the generation to at least the current time in milliseconds, so it lands above every stored value even after the key expired.
 - Emailed secrets (signup codes, reset and email-change tokens) are stored only as SHA-256 hashes under the per-account keys in `src/app/modules/account/auth-secret-keys.ts`: one live secret of each kind per account, consumed atomically. Password change, password reset and a confirmed email change end the reset link; account deletion removes the keys `src/app/modules/account/account-redis-keys.ts` lists. Changing the email requires the current password. Cancelling shares confirming's lock; confirming checks the address on that lock's connection. Extend those flow tests when changing either side.
@@ -20,6 +20,10 @@ What sign-up, its confirmation and the address checks rely on: `docs/sign-up.md`
 - A code works once: an app code moves `twoFactorLastStep` forward in one conditional `UPDATE`, a backup code leaves its list in one `array_remove`, so racing requests can't both pass. A test needing a second app code takes the next step (`test/utils/two-factor-utils.ts`), then backup codes.
 - `confirmIdentity` is the re-ask: the password, plus the code when two-factor authentication is on, in the same request. Every risky action calls it before its first write and gets a row in the re-ask table of `test/e2e/auth/two-factor.e2e.spec.ts`.
 - Security notices (`SecurityEmailService`) are always sent. Each is queued after its change is committed, and a queue failure is logged without failing the change.
+
+## Exporting all data
+
+An export (`src/app/modules/data-export/`) holds an owner's whole history, so asking for one is a risky action with the re-ask. It is built in the background, and an email says when it is ready. Only its signed-in owner can download it, for `DATA_EXPORT_VALID_HOURS`; then it is deleted. The CSV imports again (`docs/file-import-tables.md`). The JSON holds what `src/app/modules/data-export/data-export-contents.ts` lists, not everything stored: access tokens, sessions, pairs of accounts kept apart, open questions about imported rows and AI usage are not in it.
 
 ## Origin checks
 

@@ -26,6 +26,7 @@ Bank sync through Enable Banking stays current by itself. Statement files fill i
 - Bank sync is a paid feature, importing files is free (Free and paid, below).
 - Import is behind `FILE_IMPORT_ENABLED` on the API, its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Screens: `docs/file-import.md`; rules: `apps/api/docs/file-import.md`.
 - What a bank sent is never questioned. Questions to the person concern only rows from files.
+- An account's name is the owner's own name for it, else the bank's description of it, else the holder's name, else its type. Accounts of one owner that share a name are told apart by as little as needed, in a fixed order: the bank before the name, then the currency, the type and the last digits after it.
 
 ## Free and paid
 
@@ -66,6 +67,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual".
+- Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and only the chart's reading names what is left over so far. The usual left over needs enough complete months (`usualLeftOver` limits in `apps/web/src/features/insights/utils/cash-flow-months.ts`).
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the average of earlier full weeks.
 - A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.

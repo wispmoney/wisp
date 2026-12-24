@@ -5,7 +5,6 @@ import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-import {ConfigurationService} from '@core/config/config.service';
 
 import {
 	ACCOUNT_ID,
@@ -13,6 +12,7 @@ import {
 	apiError,
 	claudeProvider,
 } from '../../../../../../test/fixtures/claude-provider.fixture';
+import {configurationWith} from '../../../../../../test/fixtures/configuration.fixture';
 import {toBankTransactionCategorizationInput} from '../bank-transaction-categorization-input';
 import {toInputContract} from '../bank-transaction-categorization-input.schema';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '../bank-transaction-categorization.constants';
@@ -245,7 +245,11 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				}),
 			);
 		try {
-			await provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID});
+			await provider.categorize(
+				[{...input(), ownerBank: {country: 'BE'}}],
+				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+				{accountId: ACCOUNT_ID},
+			);
 			await provider.categorize(
 				[{...input('transaction-2'), amount: '-99.00', ownerBank: {name: 'Example Bank', country: 'BE'}}],
 				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
@@ -254,6 +258,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			const [[first], [second]] = create.mock.calls;
 			expect(JSON.stringify([second.tools, second.system])).toBe(JSON.stringify([first.tools, first.system]));
 			expect(second.messages).not.toEqual(first.messages);
+			expect(JSON.parse(first.messages[0].content).transactions[0].ownerBank).toEqual({country: 'BE'});
 			const lines = log.mock.calls.map(([message]) => String(message));
 			expect(lines).toEqual([
 				expect.stringMatching(
@@ -390,8 +395,8 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			.digest('hex')
 			.slice(0, 16);
 		expect({version: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION, promptHash}).toEqual({
-			version: 'bank-transaction-categorization-v25',
-			promptHash: 'c57bc4298c1c6216',
+			version: 'bank-transaction-categorization-v26',
+			promptHash: '945b22c3f1ea47f6',
 		});
 	});
 
@@ -527,7 +532,9 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({web: {results: []}}));
 		try {
 			const {provider, create, search} = claudeProvider();
-			const webSearch = new BraveWebSearchClient({get: () => 'synthetic-brave-key'} as never);
+			const webSearch = new BraveWebSearchClient(
+				configurationWith({BRAVE_SEARCH_API_KEY: 'synthetic-brave-key'}),
+			);
 			search.mockImplementation((query: string, from?: string) => webSearch.search(query, from));
 			create.mockResolvedValue(
 				response(
@@ -728,14 +735,11 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			jest.spyOn(console, method).mockImplementation(() => undefined),
 		);
 		try {
-			const config = {
-				get: (key: string) =>
-					({
-						ANTHROPIC_API_KEY: 'synthetic-api-key',
-						AI_CATEGORIZATION_MODEL: 'claude-sonnet-5-5',
-						AI_CATEGORIZATION_EFFORT: 'high',
-					})[key],
-			} as unknown as ConfigurationService;
+			const config = configurationWith({
+				ANTHROPIC_API_KEY: 'synthetic-api-key',
+				AI_CATEGORIZATION_MODEL: 'claude-sonnet-5-5',
+				AI_CATEGORIZATION_EFFORT: 'high',
+			});
 			const provider = new ClaudeBankTransactionCategorizationProvider(
 				config,
 				{} as BraveWebSearchClient,

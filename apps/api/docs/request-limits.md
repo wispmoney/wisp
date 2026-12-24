@@ -7,7 +7,7 @@ How the API limits how often a request may be sent. The windows are in `src/app/
 - A request limit is a named `@Throttle` window of Nest's throttler. The window is declared once in the throttler list, with a limit from config where an operator tunes it, and a route names it in `@Throttle` to use it. A named window counts only on the routes that name it; `default` counts on every route, and a route may lower it.
 - A window counts by the client address unless the route gives it a tracker. Code resends count by the normalized address in the body (`bodyEmail`), so every address gets its own count and all of them answer alike.
 - `src/app/core/rate-limit/sliding-window-limiter.ts` is only for a limit that must stay silent inside a flow, where a refusal would tell the caller something. It limits the email telling an address's owner that someone tried to sign up with it. Lint refuses it outside the files `eslint.config.js` lists for its request-limits rule.
-- A window refuses for its whole length: once over the limit, every request is refused until the window that refused it ends.
+- Going over a limit starts a block as long as the window, counted from the first refused request, not from the window's start. Someone refused in the last hour of the daily sign-up window waits another 24 hours. `retryAfterSeconds` is what is left of the block.
 
 ## The 429 body
 

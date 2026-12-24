@@ -158,7 +158,7 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 		).toMatchObject({
 			financialEventType: null,
 			financialEventSource: null,
-			categoryStatus: 'PENDING',
+			categoryStatus: 'SKIPPED',
 			categoryInputHash: expect.any(String),
 			currencyExchangeCounterpartId: null,
 		});
@@ -168,7 +168,7 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 				bankAccountId,
 				providerTransactionId: lookalikeCredit.providerTransactionId,
 			}),
-		).toMatchObject({financialEventType: null, categoryStatus: 'PENDING', currencyExchangeCounterpartId: null});
+		).toMatchObject({financialEventType: null, categoryStatus: 'SKIPPED', currencyExchangeCounterpartId: null});
 
 		const storedSource = exchangeRows.find(({currency}) => currency === 'EUR')!;
 		const storedTarget = exchangeRows.find(({currency}) => currency === 'GBP')!;

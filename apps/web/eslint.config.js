@@ -193,6 +193,7 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
       // TanStack Router: redirects and not-found responses are thrown objects (`throw redirect()`).
       '@typescript-eslint/only-throw-error': 'off',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'no-nested-ternary': 'error',
       // React Compiler: this rule reports only libraries the compiler would skip memoizing, such as react-hook-form's `watch`.
       'react-hooks/incompatible-library': 'off',

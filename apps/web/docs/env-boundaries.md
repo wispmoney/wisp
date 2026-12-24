@@ -18,6 +18,10 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) or catalogue server fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
+## Supported browsers
+
+The `browserslist` list in `package.json` names a fixed minimum version per browser, and `config/browser-targets.ts` turns it into Vite's build target. A browser below it gets a message instead of the app from `public/browser-check.js`. When the list changes, change the features that script tests, the versions its message names, and `SUPPORTED_BROWSERS` in `src/features/support/constants.ts`, which Help and Terms show.
+
 ## `NODE_ENV` changes the build
 
 The build reads the ambient `NODE_ENV`. With `NODE_ENV=test` (or anything other than unset/`production`) during `vite build`:
@@ -45,7 +49,7 @@ WISP_E2E_API_PORT=3001
 WISP_E2E_MAIL_PORT=8026
 ```
 
-- The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot and counts no request against a request limit, so every browser test can sign up from one address. Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` seeds inside the `api` container. A seed run before the API started is wiped, so logins report a wrong email or password.
+- The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot. Every browser test can sign up from one address (`apps/api/docs/request-limits.md`, "Tests"). Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` seeds inside the `api` container. A seed run before the API started is wiped, so logins report a wrong email or password.
 - The API accepts only the origin `WEB_BASE_URL` names in `docker-compose.e2e.yml`. Serve the app on exactly that origin for specs that reach the API: `127.0.0.1` or another port fails every sign-up.
 - Banking provider calls point at `https://api.example.invalid` and AI categorization is off. Specs that need provider responses mock them with `bankProvider` or `bankSync` (`test/utils/api-mocks.ts`).
 - New accounts get bank sync, so the banking specs can connect banks. File import is on with the mapper off: a file in no known layout is refused, not sent to a model. Merchant logos show only what test data stores.
@@ -53,7 +57,7 @@ WISP_E2E_MAIL_PORT=8026
 
 ## API image
 
-E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}`. A local run proves nothing about an unmerged API change unless `WISP_API_E2E_IMAGE` points at an image that contains it: build one from this checkout (`docker build -t wisp-api:local -f apps/api/Dockerfile .` at the repository root) or use a PR's `ghcr.io/wispmoney/api:pr-<n>`.
+E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}`. `docker:test:up` never downloads a newer one: run `scripts/e2e-compose.sh pull api` first, on a stack no other run is using, since the next `up` then replaces its API and empties its database. A local run proves nothing about an unmerged API change unless `WISP_API_E2E_IMAGE` points at an image that contains it: build one from this checkout (`docker build -t wisp-api:local -f apps/api/Dockerfile .` at the repository root) or use a PR's `ghcr.io/wispmoney/api:pr-<n>`.
 
 ## Seeded preview for manual review
 
@@ -64,4 +68,4 @@ E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:
 
 ## Production image
 
-`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, keeps the hidden source maps out of the served files (CI uploads them from the build stage), then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin. Error reports keep no account, request, user or page-address data, only route templates (`src/utils/error-event-scrub.ts`), since an address can hold an account id or a search.
+`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, keeps the hidden source maps out of the served files (CI uploads them from the build stage), then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin. Error reports keep no account, request, user or page-address data, only route templates (`src/utils/error-event-scrub.ts`), since an address can hold an account id or a search. They leave out the error's message too (`apps/api/docs/errors.md`, "Error reports").

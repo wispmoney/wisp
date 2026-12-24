@@ -1,4 +1,4 @@
-// apps/api/docs/banking-invariants.md, "Stands out": every spending limit is a share of the owner's own spending, never an amount of money.
+// apps/api/docs/totals-and-reports.md, "Stands out": every spending limit is a share of the owner's own spending, never an amount of money.
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,

@@ -31,10 +31,18 @@ export function waitForLocks(dataSource: DataSource, count: number): Promise<num
 	);
 }
 
+export type Lock = readonly [sql: string, key: string];
+
+export const rowLock = (table: string, id: string): Lock => [
+	`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`,
+	id,
+];
+
 export async function holdRow(dataSource: DataSource, table: string, id: string): Promise<() => Promise<void>> {
 	const runner = dataSource.createQueryRunner();
 	await runner.startTransaction();
-	await runner.query(`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`, [id]);
+	const [sql, key] = rowLock(table, id);
+	await runner.query(sql, [key]);
 	return async () => {
 		if (runner.isReleased) return;
 		await runner.commitTransaction();

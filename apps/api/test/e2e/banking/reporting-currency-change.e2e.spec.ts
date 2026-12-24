@@ -12,8 +12,9 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
 import {enableQueuedJobsE2e, getApp} from '../../setup/e2e.setup';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner, storeBankData} from '../../utils/owner';
-import {waitFor} from '../../utils/wait-utils';
+import {rowLock, waitFor} from '../../utils/wait-utils';
 
 enableQueuedJobsE2e();
 
@@ -130,6 +131,22 @@ describe('A change of reporting currency', () => {
 		expect(await readiness(agent)).toMatchObject({currency: 'USD', recalculating: false});
 		expect((await storedRows(ids))[0].converted).toEqual(ecb('-12.50'));
 	}, 60_000);
+
+	it('changes the currency after Postgres cancelled the change once for a deadlock', async () => {
+		const {id, agent, bankData} = await createOwner({
+			bankData: [{accounts: [{currency: 'EUR', transactions: [{amount: '-10.00', bookingDate: '2026-09-04'}]}]}],
+		});
+
+		const changed = await deadlockOnce(
+			{
+				held: rowLock('bank_transactions', bankData[0].bankAccounts[0].transactionIds[0]),
+				wanted: rowLock('accounts', id),
+			},
+			() => agent.put('/reporting-currency').send({currency: 'USD'}).expect(200),
+		);
+
+		expect(changed.body).toMatchObject({currency: 'USD'});
+	});
 
 	it('converts new rows in a pass that follows a failed one', async () => {
 		const {id: ownerId, agent} = await createOwner({bankData: [{accounts: [{currency: 'EUR'}]}]});

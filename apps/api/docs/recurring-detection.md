@@ -7,7 +7,7 @@ How `src/app/modules/banking/recurring/` decides which payments form a recurring
 3. `src/app/modules/banking/recurring/recurring-series-detection.ts` finds the series, their amounts and their dates. The limits named below are its constants; `CADENCE_RULES` has one row per rhythm.
 4. `src/app/modules/banking/recurring/recurring-continuation.ts` finds an older series that goes on under a new name.
 
-When the stored result is reused, and what a rule change must raise, is in `docs/banking-invariants.md`, "Concurrency patterns used here".
+When the stored result is reused, and what a rule change must raise, is in "When the stored result is reused" below.
 
 ## Which payments count
 
@@ -120,7 +120,7 @@ Banks write one merchant in several ways. Two names are linked when their paymen
 - the bank gives both the same name. On a card payment only the printed merchant counts, so shops that share a payment processor stay apart, and "Transfer to …" gives a name only on a transfer;
 - both have the same company in a structured SEPA record with an IBAN, ignoring case, accents, spaces and punctuation, and one of them ends in a legal form such as "Ltd".
 
-Someone identified as a person is linked only to names already known as a person's, by identification or by the bank's transfer text. The brand and company that group merchants in Insights are not read.
+Someone identified as a person is linked only to names already known as a person's, by identification or by the bank's transfer text. The brand and company that group merchants on Trends are not read.
 
 ## When a series goes on under a new name
 
@@ -137,4 +137,13 @@ Once names or accounts are linked, the price and due date come from the payments
 
 ## What is found but not listed
 
-Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
+Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
+
+## When the stored result is reused
+
+- Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; reads and the daily recompute fold notes without changing the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification adds a note in the same transaction when it changes a merchant's kind. `TRUNCATE` writes no note.
+- Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader reserves it while loading but computes and stores only after releasing its read connection.
+
+## When the owner decides on a series
+
+Two decisions on a series must not race: lock the owner's account row (`SELECT id FROM accounts WHERE id = $1 FOR UPDATE`) inside the write transaction, re-read the decision state and return 409 when it changed. Test with two simultaneous requests (`Promise.all`) asserting exactly one success and one stored row.

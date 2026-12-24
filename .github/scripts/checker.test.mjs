@@ -8,7 +8,7 @@ import {test} from 'node:test';
 const zod = {zod: '^4.6.7'};
 const synthetic = {
   'README.md': 'Synthetic app.\n',
-  'docs.json': JSON.stringify({docs: ['README.md'], defaultBudget: 10}),
+  'docs.json': JSON.stringify({docs: ['README.md'], defaultBudget: 10, glossaryEntryWords: 10}),
   '.github/scripts/comment-names.json': '["Safari"]\n',
   'src/outside.ts': '// Safari: resets the scroll.\nexport const a = 1;\n',
   'apps/api/package.json': JSON.stringify({dependencies: zod, jest: {}}),

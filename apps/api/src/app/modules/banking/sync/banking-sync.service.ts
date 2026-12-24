@@ -547,7 +547,7 @@ export class BankingSyncService {
 		const accounts: AccountFetchResult[] = [];
 		let authoritativeAccountIds: Set<string> | null = null;
 		const stopped = () => syncRunStopped(calls);
-		// apps/api/docs/banking-invariants.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
+		// apps/api/docs/bank-sync-and-alerts.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
 		const psuArgs = psu ? [psu] : [];
@@ -678,11 +678,11 @@ export class BankingSyncService {
 		finishedAt: Date,
 		syncStartedAt: Date,
 	): Promise<PersistSyncResult> {
-		let transactionsAdded = 0;
-		const persistedTransactionIds: string[] = [];
-		const formerCounterpartIds: string[] = [];
-		await this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
+		return this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
 			const {manager} = write;
+			let transactionsAdded = 0;
+			const persistedTransactionIds: string[] = [];
+			const formerCounterpartIds: string[] = [];
 			const connectionRepository = manager.getRepository(BankConnection);
 			const runRepository = manager.getRepository(BankSyncRun);
 			const bankAccountRepository = manager.getRepository(BankAccount);
@@ -757,16 +757,16 @@ export class BankingSyncService {
 
 			const connectionUpdateResult = await connectionRepository.update(ownershipCriteria, outcome.connection);
 			if (connectionUpdateResult.affected === 0) throw new BankingSyncOwnershipLostError();
-		});
 
-		return {
-			transactionsAdded,
-			change: {
-				kind: 'sync-write',
-				writtenIds: [...new Set(persistedTransactionIds)],
-				formerCounterpartIds: [...new Set(formerCounterpartIds)],
-			},
-		};
+			return {
+				transactionsAdded,
+				change: {
+					kind: 'sync-write',
+					writtenIds: [...new Set(persistedTransactionIds)],
+					formerCounterpartIds: [...new Set(formerCounterpartIds)],
+				},
+			};
+		});
 	}
 
 	private getBackgroundIntervalMs(): number {

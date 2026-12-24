@@ -302,7 +302,6 @@
 							"maxLength": 8192
 						}
 					},
-					"required": ["name", "country"],
 					"additionalProperties": false
 				},
 				"previousManualCategories": {

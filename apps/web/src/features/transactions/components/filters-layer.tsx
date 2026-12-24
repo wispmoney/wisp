@@ -164,7 +164,7 @@ export function FiltersLayer({
             }}
           />
         );
-      default:
+      case undefined:
         return (
           <div className='flex flex-col'>
             {MAIN.filter((id) => id !== 'bankAccountIds' || showsAccountFilter).map(facetRow)}

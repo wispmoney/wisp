@@ -7,8 +7,34 @@ Staging is a separate copy of Wisp on its own machine, apart from the production
 - Rootless Docker daemon: socket `$XDG_RUNTIME_DIR/wisp-staging/docker.sock`
 - Compose project `wisp-staging`: its own PostgreSQL, Redis, Mailpit, API, web, volumes and networks
 - Compose project `wisp-staging-tailscale`: the Tailscale sidecar giving staging its own tailnet device, `wisp-staging`, on the same daemon. Staging deploys recreate it only when its pinned image changes.
-- Config: `staging.compose.yml`, `tailscale.compose.yml`, `tailscale-serve.json` and `staging.env` (secrets, the tailnet origin and the deployed image digests; template in `staging.env.example`), installed to `~/.config/wisp-staging/` by `ops/install.sh staging`, plus `feed.env` and its keys, made by hand (Database feed)
+- Config, in `~/.config/wisp-staging/`: `ops/install.sh staging` puts the Compose files (`ops/staging/docker-compose.yml` as `staging.compose.yml`) and the refresh script there. Two env files are made by hand: `staging.env` with the secrets, the tailnet origin and the deployed image digests (Setting up), and `feed.env` with its keys (Database feed)
 - URLs: app `http://127.0.0.1:8119/` and `https://wisp-staging.<tailnet>.ts.net/`; Mailpit `http://127.0.0.1:8125/`, loopback only
+
+## Setting up
+
+Run these steps on a new machine as the staging user, from the repository root. Keep the order: the first deploy creates the network that the tailnet device joins, and later deploys need that device and the feed.
+
+1. Put the env file and the Docker service in place by hand, because `ops/install.sh staging` installs neither:
+
+   ```bash
+   install -D -m 600 ops/staging/staging.env.example ~/.config/wisp-staging/staging.env
+   install -D -m 644 ops/systemd/wisp-staging-docker.service ~/.config/systemd/user/wisp-staging-docker.service
+   systemctl --user daemon-reload
+   systemctl --user enable --now wisp-staging-docker.service
+   ```
+
+   - In `staging.env`, replace every placeholder and delete the `WISP_API_IMAGE` and `WISP_WEB_IMAGE` lines. Without them `wisp-deploy` starts the whole stack for the first time and writes them itself. Until it has, every other Compose command on the staging project fails.
+   - The service runs `~/bin/dockerd-rootless.sh`, so install Docker's rootless files in `~/bin` first. It is a user service: it starts when the staging user logs in, or at boot after `loginctl enable-linger`.
+
+2. Install the deploy tooling and run the first deploy. It must name both apps, and it leaves the database without production data:
+
+   ```bash
+   ops/install.sh staging
+   ~/.local/bin/wisp-deploy staging --api main --web main
+   ```
+
+3. Log in the tailnet device (Tailnet device).
+4. Set up the database feed (Database feed). The next deploy that changes an image fills the database from it, and fails without it.
 
 ## Deploying
 
@@ -23,7 +49,7 @@ Sign in with a synthetic account, never a restored login: `POST /api/auth/signup
 
 ## Safety
 
-Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.sh` fails unless the Compose file hard-codes those switches off and passes the API no provider key. Statement file import is on there, so it can be tried, with the mapper off.
+Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.sh` fails unless the Compose file hard-codes those switches off and passes the API no provider key. Statement file import is on there, so it can be tried, with the mapper off. Merchant logos show from the copied database only (`MERCHANT_LOGOS_CACHED_ONLY`): staging never looks for new ones. An account restored from production shows them; a synthetic account, or a merchant first seen on staging, shows category icons.
 
 ## Database refresh
 
@@ -45,4 +71,4 @@ The sidecar uses userspace networking and no capabilities. It serves HTTPS on 44
 
 `STAGING_WEB_BASE_URL` in `staging.env` holds the tailnet origin (`https://wisp-staging.<tailnet>.ts.net`, no trailing slash). The API accepts one origin, so with it set, CORS, CSRF-checked requests and emailed links use the tailnet origin; the loopback URL still serves the app and health checks. Unset, the origin is `http://127.0.0.1:8119`. A changed value reaches the API when it is recreated: any deploy that changes an image does that through the database refresh, and `compose up -d --force-recreate api web` on the staging project does it without a deploy (web too, since its Nginx resolves the API address at startup).
 
-The node is logged in once with a one-off auth key and keeps its identity in the `wisp-staging-tailscale_wisp_staging_tailscale_state` volume. Until it is, its health check fails and so does `wisp-deploy staging`, which brings up the sidecar before deploying. Log in before the first deploy after installing: create the network by recreating web, start the sidecar with the key passed once as `TS_AUTHKEY` (for example through a temporary override file), then recreate the sidecar without it. If a deploy ran first, delete `~/.local/state/wisp-staging/failed-pins-tailscale` after logging in.
+The node is logged in once with a one-off auth key and keeps its identity in the `wisp-staging-tailscale_wisp_staging_tailscale_state` volume. Log in right after the first deploy, which creates the `wisp-staging-tailscale` network and doesn't touch the sidecar: on the staging daemon, start the sidecar with the key passed once as `TS_AUTHKEY` (for example through a temporary override file), then recreate it without the key. Every later deploy starts a missing sidecar before the apps, and fails if it isn't logged in. If one ran too early, delete `~/.local/state/wisp-staging/failed-pins-tailscale` after logging in.

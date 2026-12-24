@@ -28,12 +28,15 @@ import {
 	sampleBalances,
 	sampleTransactions,
 } from '../../utils/bank-provider';
+import {bankRow} from '../../utils/bank-rows';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
+import {deadlockOnce} from '../../utils/deadlock';
 import {importFile} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {holdSyncLease, syncLeaseHeld} from '../../utils/sync-lease';
+import {rowLock} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 enableBankProviderHttpE2e();
@@ -86,6 +89,20 @@ describe('Removing a bank connection', () => {
 		expect(await connectionRows.findOneByOrFail({id: pendingConnection.id})).toEqual(pendingConnection);
 		expect(await redis.exists(`banking:authorization:${state}`)).toBe(1);
 		expect(await syncLeaseHeld(connection.id)).toBe(false);
+	});
+
+	it('removes the connection after Postgres cancelled the deletion once for a deadlock, closing its session once', async () => {
+		const {owner, agent, connection, transactionIds} = await connectBank(provider, {
+			accounts: [{transactions: [bankRow('2026-08-11', '-12.00')]}],
+		});
+
+		await deadlockOnce(
+			{held: rowLock('bank_transactions', transactionIds[0][0]), wanted: rowLock('accounts', owner.id)},
+			() => agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204),
+		);
+
+		expect(await connectionRows.findOneBy({id: connection.id})).toBeNull();
+		expect(provider.deleteSession).toHaveBeenCalledTimes(1);
 	});
 
 	it('cancels pending reauthorization before removing its existing connection', async () => {

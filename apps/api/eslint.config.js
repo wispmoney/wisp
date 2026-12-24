@@ -32,7 +32,6 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 	],
 	'the categorizer': [
 		`${BANKING}/categorization/bank-transaction-categorization-input.ts`,
-		`${BANKING}/categorization/categorization-pipeline.service.ts`,
 		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
 		`${BANKING}/transactions/account-history-writer.service.ts`,
 	],
@@ -183,6 +182,7 @@ module.exports = [
 			'@typescript-eslint/explicit-function-return-type': 'off',
 			'@typescript-eslint/explicit-module-boundary-types': 'off',
 			'@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_', ignoreRestSiblings: true}],
+			'@typescript-eslint/switch-exhaustiveness-check': 'error',
 			'no-console': 'off',
 			'no-nested-ternary': 'error',
 		},

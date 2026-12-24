@@ -100,7 +100,8 @@ services:
             BANKING_INTEGRATION_ENABLED: 'false'
             FILE_IMPORT_ENABLED: 'true'
             FILE_IMPORT_MAPPER_ENABLED: 'false'
-            MERCHANT_LOGOS_ENABLED: 'false'
+            MERCHANT_LOGOS_ENABLED: 'true'
+            MERCHANT_LOGOS_CACHED_ONLY: 'true'
             ENABLE_BANKING_API_URL: https://disabled.invalid
             ENABLE_BANKING_APPLICATION_ID: wisp-staging-disabled
             ENABLE_BANKING_REDIRECT_URL: ${STAGING_WEB_BASE_URL:-http://127.0.0.1:8119}/bank-connections/callback

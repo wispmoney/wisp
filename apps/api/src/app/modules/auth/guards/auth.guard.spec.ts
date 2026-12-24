@@ -2,9 +2,9 @@ import {Reflector} from '@nestjs/core';
 import {ExecutionContextHost} from '@nestjs/core/helpers/execution-context-host';
 import type {Request} from 'express';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 
+import {configurationWith} from '../../../../../test/fixtures/configuration.fixture';
 import {McpTokenOnly} from '../decorators/mcp-token-only.decorator';
 import {AuthGuard} from './auth.guard';
 
@@ -19,7 +19,7 @@ describe('AuthGuard', () => {
 		const guard = new AuthGuard(
 			new Reflector(),
 			{authenticate} as unknown as PersonalAccessTokenService,
-			{get: () => 'https://app.example.test'} as unknown as ConfigurationService,
+			configurationWith({WEB_BASE_URL: 'https://app.example.test'}),
 		);
 		const request = {
 			method: 'POST',

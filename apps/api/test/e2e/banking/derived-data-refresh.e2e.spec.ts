@@ -30,10 +30,12 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
+import {deadlockOnce} from '../../utils/deadlock';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {aroundQuery} from '../../utils/query-utils';
 import {failRedisWrites} from '../../utils/redis-hold';
+import {rowLock} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -421,6 +423,51 @@ describe('DerivedDataRefreshService', () => {
 			ownTransferLeg(transferDebit),
 		]);
 	});
+
+	it('settles the reporting currency after Postgres cancelled the change once for a deadlock', async () => {
+		const owner = await createOwner();
+		await fixtures.createBankAccounts(await fixtures.createConnection(owner), [{currency: 'EUR'}]);
+
+		await deadlockOnce(
+			{
+				held: rowLock('accounts', owner.id),
+				wanted: [`SELECT pg_advisory_xact_lock(hashtext('reporting-currency:' || $1))`, owner.id],
+			},
+			() => service.refresh(owner.id, {kind: 'authorization'}),
+		);
+
+		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrency: 'EUR'});
+	});
+
+	it.each(['currency-exchange', 'own-transfer'] as const)(
+		'labels exchanges and own transfers after Postgres cancelled the %s recompute once for a deadlock',
+		async (recompute) => {
+			const {owner, current, savings, usd} = await createUnrefreshedOwner();
+			const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
+			const [transferDebit, transferCredit] = await createSavingsTransfer(
+				current,
+				savings,
+				'55.00',
+				'2026-01-16',
+			);
+			const written = recompute === 'currency-exchange' ? exchangeDebit : transferDebit;
+
+			await deadlockOnce(
+				{
+					held: rowLock('bank_transactions', written.id),
+					wanted: [`SELECT pg_advisory_xact_lock(hashtext('${recompute}:' || $1))`, owner.id],
+				},
+				() => service.refresh(owner.id, {kind: 'failed-sync-write'}),
+			);
+
+			expect(await labels(exchangeDebit, exchangeCredit, transferDebit, transferCredit)).toEqual([
+				exchangeLeg,
+				exchangeLeg,
+				ownTransferLeg(transferCredit),
+				ownTransferLeg(transferDebit),
+			]);
+		},
+	);
 
 	it('after a sync write whose rows cannot be queued, queues every former exchange leg, written ones included, and the logos', async () => {
 		const {owner, current, usd} = await createUnrefreshedOwner();
