@@ -49,6 +49,7 @@ import {Total} from '@/components/core/total';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {NavSurface} from '@/components/shell/nav-surface';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {SpendingChart} from '@/features/home/components/spending-chart';
 import type {SpendingDay} from '@/features/home/utils/spending-days';
@@ -892,34 +893,57 @@ export function Catalogue() {
 
       <Chapter id='navigation' title='Navigation'>
         <Specimens>
-          <Specimen state='Dock below 1000 px, top bar from 1000 px'>
-            <div className='max-wide:-mx-edge'>
-              <nav
-                aria-label='Sample navigation'
-                data-sample='nav'
-                className={cn(NAV, 'static! wide:h-mast')}
+          {(['nav', 'nav-small'] as const).map((sample) => {
+            const isSmall = sample === 'nav-small';
+            return (
+              <Specimen
+                key={sample}
+                state={
+                  isSmall
+                    ? 'Dock while the page scrolls down, full size with reduced motion'
+                    : 'Dock below 1000 px, top bar from 1000 px'
+                }
               >
-                {SAMPLE_NAV.map(({label, icon, badge, force, sample}, index) => (
-                  <a
-                    key={label}
-                    href='#navigation'
+                <div className='max-wide:-mx-edge'>
+                  <nav
+                    aria-label={isSmall ? 'Sample small navigation' : 'Sample navigation'}
                     data-sample={sample}
-                    data-force={force}
-                    aria-current={index === 0 ? 'page' : undefined}
-                    className={cn(NAV_ITEM, label === 'Accounts' && 'max-wide:hidden')}
+                    data-small={isSmall ? '' : undefined}
+                    className={cn(NAV, 'relative! bottom-auto! wide:h-mast')}
                   >
-                    <NavItemContent icon={icon} label={label} badge={badge} current={index === 0} />
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </Specimen>
+                    <NavSurface current={0} />
+                    {SAMPLE_NAV.map(({label, icon, badge, force, sample: part}, index) => (
+                      <a
+                        key={label}
+                        href='#navigation'
+                        data-sample={isSmall ? undefined : part}
+                        data-force={isSmall ? undefined : force}
+                        aria-current={index === 0 ? 'page' : undefined}
+                        className={cn(NAV_ITEM, label === 'Accounts' && 'max-wide:hidden')}
+                      >
+                        <NavItemContent
+                          icon={icon}
+                          label={label}
+                          badge={badge}
+                          current={index === 0}
+                        />
+                      </a>
+                    ))}
+                  </nav>
+                </div>
+              </Specimen>
+            );
+          })}
           <Specimen state='Pressed item'>
-            <div className={cn(NAV, 'static! wide:h-mast')}>
+            <nav
+              aria-label='Sample pressed navigation'
+              className={cn(NAV, 'relative! bottom-auto! wide:h-mast')}
+            >
+              <NavSurface current={-1} />
               <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
                 <NavItemContent icon={House} label='Home' badge={null} current={false} />
               </a>
-            </div>
+            </nav>
           </Specimen>
           <Specimen state='Profile button, with an initial and without'>
             <div className='flex gap-4'>

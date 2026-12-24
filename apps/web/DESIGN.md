@@ -46,6 +46,9 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Finding your way
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
+- **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
+- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. The distances are set in `src/components/shell/use-shrink-while-scrolling.ts`, the sizes by `--spacing-dock-height` and `--dock-small` in `src/index.css`.
+- **The highlight slides** to the open page's tab, on from where it is if pressed again midway. With reduced motion, or from a page without a tab, it is there at once.
 - **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills the panel and leaves the list where it was.
 - Settings opens from the profile button.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
@@ -64,7 +67,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one uncovered outline, apart from hover.
-- Pressing, hovering, focusing or loading moves and resizes nothing.
+- Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 
 ## Transactions

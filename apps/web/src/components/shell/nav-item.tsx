@@ -20,7 +20,7 @@ export function NavItemContent({
 }) {
   return (
     <>
-      <span className='relative grid shrink-0 place-items-center wide:max-roomy:hidden'>
+      <span className='relative grid shrink-0 place-items-center transition-[translate] duration-change ease-settle max-wide:translate-y-0 wide:max-roomy:hidden dock-small:translate-y-dock-icon-drop'>
         <Icon
           aria-hidden
           className={cn(
@@ -39,7 +39,10 @@ export function NavItemContent({
           </Badge>
         )}
       </span>
-      <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
+      <span
+        className='max-w-full truncate max-wide:translate-y-0 max-wide:transition-[opacity,translate] max-wide:duration-press dock-small:translate-y-1 dock-small:opacity-0'
+        aria-hidden={badge ? true : undefined}
+      >
         {label}
       </span>
       {badge && <span className='sr-only'>{`${label}, ${badge.label}`}</span>}

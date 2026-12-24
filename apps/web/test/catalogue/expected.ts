@@ -620,8 +620,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Navigation: [
     {
       sample: 'nav',
-      both: {height: 58, borderRadius: '48px', borderTopWidth: 1, paddingTop: 4},
-      wide: {height: 74, borderRadius: '0px', borderTopWidth: 0, paddingTop: 0, columnGap: 26.88},
+      both: {height: 58, borderRadius: '48px', paddingTop: 5},
+      wide: {height: 74, borderRadius: '0px', paddingTop: 0, columnGap: 26.88},
+    },
+    {
+      sample: 'nav',
+      part: '[data-dock-surface]',
+      both: {height: 58, borderRadius: '48px', borderTopWidth: 1},
+      wide: {height: 0, borderRadius: '0px'},
+    },
+    {
+      sample: 'nav',
+      part: '[data-tab-highlight]',
+      both: {height: 48, borderRadius: '40px'},
+      wide: {height: 0},
     },
     {
       sample: 'nav-current',
