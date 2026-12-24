@@ -184,8 +184,10 @@ type TextFieldProps = FieldInput & FieldWords;
 
 export const TextField = (props: TextFieldProps) => <InputField {...props} />;
 
+const LAST_FOUR_DIGIT_DAY = '9999-12-31';
+
 export function DateField(props: Omit<TextFieldProps, 'type'>) {
-  return <TextField type='date' {...props} />;
+  return <TextField type='date' max={LAST_FOUR_DIGIT_DAY} {...props} />;
 }
 
 type PasswordFieldProps = Omit<

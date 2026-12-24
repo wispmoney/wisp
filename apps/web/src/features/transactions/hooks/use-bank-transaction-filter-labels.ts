@@ -19,6 +19,7 @@ import {
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {hasFourDigitYear} from '@/utils/day-labels';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
@@ -48,7 +49,8 @@ function several(
 export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: string) {
   const preset = findDateFilterPreset(range, today);
   if (preset) return preset.label;
-  const day = (date: string) => format(parseISO(date), 'd MMM yyyy');
+  const day = (date: string) =>
+    hasFourDigitYear(date) ? format(parseISO(date), 'd MMM yyyy') : date;
   if (!range.from) return range.to ? `Until ${day(range.to)}` : 'Any date';
   if (!range.to) return `From ${day(range.from)}`;
   return range.from === range.to ? day(range.from) : `${day(range.from)} – ${day(range.to)}`;

@@ -475,6 +475,11 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='Loading lines with a mark, a detail and a tick'>
+        <div data-sample='choice-bones'>
+          <ChoiceBones detailed label='Loading accounts…' count={2} />
+        </div>
+      </Specimen>
       <Specimen state='Failed to load'>
         <SearchList
           label='Find or add a tag'
@@ -647,6 +652,7 @@ function ChoiceStates() {
 function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
+  const [span, setSpan] = useState('month');
   return (
     <Specimens>
       <Specimen state='Two, with panels'>
@@ -695,6 +701,23 @@ function TabsDemo() {
             {value: 'custom', label: 'Custom dates'},
           ]}
         />
+      </Specimen>
+      <Specimen state='Five that wrap where they do not fit'>
+        <div data-sample='tabs-wrap' className='max-w-60'>
+          <Tabs
+            wraps
+            label='Length'
+            value={span}
+            onValueChange={setSpan}
+            items={[
+              {value: 'week', label: 'Week'},
+              {value: 'month', label: 'Month'},
+              {value: 'quarter', label: 'Quarter'},
+              {value: 'year', label: 'Year'},
+              {value: 'custom', label: 'Custom'},
+            ]}
+          />
+        </div>
       </Specimen>
       <Specimen state='Hover, focus and pressed'>
         <Tabs

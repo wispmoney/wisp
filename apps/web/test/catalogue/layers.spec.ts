@@ -9,6 +9,7 @@ import {
   boxOf,
   dragFingerDown,
   expectOwnFonts,
+  expectPressableAcross44px,
   outOfReach,
   swipeDrawerDown,
 } from '../utils/layout';
@@ -25,31 +26,6 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
 
 const layer = (page: Page) => page.locator('[data-layer]');
 const title = (page: Page) => layer(page).getByRole('heading', {level: 2});
-
-async function expectPressableAcross44px(page: Page) {
-  const missed = await layer(page)
-    .locator('button, input')
-    .evaluateAll((controls) =>
-      controls.flatMap((control) => {
-        const box = control.getBoundingClientRect();
-        const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
-        if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
-        const footer = control.closest('[data-layer]')?.querySelector('footer');
-        const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
-        if (isCut && !footer!.contains(control)) return [];
-        const edges = [
-          [middle.x - 21, middle.y],
-          [middle.x + 21, middle.y],
-          [middle.x, middle.y - 21],
-          [middle.x, middle.y + 21],
-        ];
-        return edges.some(([x, y]) => !control.contains(document.elementFromPoint(x, y)))
-          ? [control.getAttribute('aria-label') ?? control.textContent?.trim()]
-          : [];
-      }),
-    );
-  expect(missed, 'controls that miss a press within 44 px').toEqual([]);
-}
 
 async function pressAndWatch(page: Page, sample: string) {
   const opener = page.locator(`[data-sample="${sample}"]`);
@@ -636,7 +612,7 @@ test.describe('on a touch phone', () => {
 
     await layer(page).locator('[data-sample="filters-category"]').tap();
     await expect(title(page)).toHaveText('Category');
-    await expectPressableAcross44px(page);
+    await expectPressableAcross44px(layer(page));
 
     const pageScroll = await page.evaluate(() => scrollY);
     const list = layer(page).getByRole('listbox', {name: 'Find category'});
@@ -645,7 +621,7 @@ test.describe('on a touch phone', () => {
     await swipeUntilNearTop(page, last, {x: listBox.x + listBox.width / 2, y: 650});
     await expect(last).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => scrollY), 'the page behind stays put').toBe(pageScroll);
-    await expectPressableAcross44px(page);
+    await expectPressableAcross44px(layer(page));
 
     await animationsSettled(layer(page));
     const top = await boxOf(layer(page));

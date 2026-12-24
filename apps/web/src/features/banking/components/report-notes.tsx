@@ -1,23 +1,27 @@
+import type {LinkComponentProps} from '@tanstack/react-router';
+import type {ReportScope} from '@wisp/contracts';
 import {Clock3} from 'lucide-react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {cn} from '@/utils/cn';
+import {dayLabel} from '@/utils/day-labels';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {type ScopeNotes, canLeaveOut} from '../utils/scope-notes';
-import {dayLabel} from '../utils/spending-words';
+import {type ScopeNotes, canLeaveOut, missingDaysNote, newAccountNote} from '../utils/scope-notes';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
+const LINE = 'min-h-control content-center font-text text-control text-ink-quiet';
 
 type NotesProps = {
   notes: ScopeNotes;
   names: (id: string) => string;
   onLeaveOut: (rest: string[]) => void;
+  showAll: Pick<LinkComponentProps<'a'>, 'to' | 'search'>;
   onShowAll: () => void;
 };
 
-function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: boolean}) {
+function Notes({notes, names, onLeaveOut, showAll, onShowAll, live}: NotesProps & {live: boolean}) {
   const {chosen, through, behind, others, outOfDate} = notes;
   const behindNames = behind.map(names).join(' and ');
   return (
@@ -29,9 +33,8 @@ function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: 
         >
           <span className='min-w-0 wrap-anywhere'>{chosen.map(names).join(', ')}</span>{' '}
           <TextLink
-            to='/'
-            search={(previous) => ({period: previous.period})}
-            data-home-focus={live ? 'show-all' : undefined}
+            {...showAll}
+            data-report-opener={live ? 'show-all' : undefined}
             onClick={(event) => {
               if (opensNewTab(event)) return;
               event.preventDefault();
@@ -54,7 +57,7 @@ function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: 
           </span>{' '}
           <Button
             variant='text'
-            data-home-focus={live ? 'leave-out' : undefined}
+            data-report-opener={live ? 'leave-out' : undefined}
             onClick={() => onLeaveOut(others)}
           >
             Leave out {behindNames}
@@ -62,11 +65,7 @@ function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: 
         </p>
       )}
       {outOfDate.map(({bankAccountId, coveredThrough}) => (
-        <p
-          key={bankAccountId}
-          data-testid={live ? 'out-of-date' : undefined}
-          className='min-h-control content-center font-text text-control text-ink-quiet'
-        >
+        <p key={bankAccountId} data-testid={live ? 'out-of-date' : undefined} className={LINE}>
           {coveredThrough
             ? `${names(bankAccountId)} has no data after ${dayLabel(coveredThrough)}. Its transactions still count.`
             : `${names(bankAccountId)} has no data yet.`}
@@ -76,7 +75,7 @@ function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: 
   );
 }
 
-export function SpendingNotes({
+export function ReportNotes({
   shown,
   reachable,
   ...rest
@@ -89,5 +88,26 @@ export function SpendingNotes({
     >
       {shown && <Notes notes={shown} live {...rest} />}
     </HoldRoom>
+  );
+}
+
+export function CoverageNotes({
+  missingDays,
+  newAccounts,
+  names,
+}: Pick<ReportScope, 'missingDays' | 'newAccounts'> & Pick<NotesProps, 'names'>) {
+  return (
+    <>
+      {missingDays.map((run) => (
+        <p key={`${run.bankAccountId}-${run.from}`} className={LINE}>
+          {missingDaysNote(run, names)}
+        </p>
+      ))}
+      {newAccounts.map((account) => (
+        <p key={account.bankAccountId} className={LINE}>
+          {newAccountNote(account, names)}
+        </p>
+      ))}
+    </>
   );
 }

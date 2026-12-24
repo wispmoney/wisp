@@ -11,9 +11,10 @@ type DateRangeProps = {
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
   failure?: FailureInPlace;
+  wrong?: 'from' | 'to';
 };
 
-export function DateRange({presets, value, onChange, failure}: DateRangeProps) {
+export function DateRange({presets, value, onChange, failure, wrong = 'to'}: DateRangeProps) {
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-col'>
@@ -33,12 +34,13 @@ export function DateRange({presets, value, onChange, failure}: DateRangeProps) {
             <DateField
               label='From'
               value={value.from}
+              {...(wrong === 'from' && wrongField)}
               onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
             />
             <DateField
               label='To'
               value={value.to}
-              {...wrongField}
+              {...(wrong === 'to' && wrongField)}
               onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
             />
           </>

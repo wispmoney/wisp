@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
+import {LineChart} from '@/components/charts/line-chart';
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -18,34 +20,32 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
+import {DailyFigures} from '@/features/banking/components/daily-figures';
+import {ReportNotes} from '@/features/banking/components/report-notes';
 import {flowDrill} from '@/features/banking/utils/drill-links';
-import {useCurrentAccount} from '@/hooks/use-current-account';
-import type {Failure} from '@/hooks/use-held-failure';
-import {cn} from '@/utils/cn';
-import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
-import {toCents} from '@/utils/money';
-import {opensNewTab} from '@/utils/opens-new-tab';
-
-import type {HomeSearch} from '../utils/home-search';
-import {monthName, ownerMonthStarts} from '../utils/owner-months';
-import {type ScopeNotes, shownNotes} from '../utils/scope-notes';
+import {longestRange, monthName, ownerMonthStarts} from '@/features/banking/utils/owner-months';
+import {
+  type ScopeNotes,
+  missingDaysNote,
+  newAccountNote,
+  shownNotes,
+} from '@/features/banking/utils/scope-notes';
 import {
   type SpendingDay,
   type SpendingDays,
   type TransactionsSearch,
   spendingDays,
   spendingLinks,
-} from '../utils/spending-days';
-import {
-  centsMoney,
-  dayLabel,
-  longDayLabel,
-  longestRange,
-  rangeLabel,
-} from '../utils/spending-words';
-import {DailyFigures} from './daily-figures';
-import {SpendingChart} from './spending-chart';
-import {SpendingNotes} from './spending-notes';
+} from '@/features/banking/utils/spending-days';
+import {useCurrentAccount} from '@/hooks/use-current-account';
+import type {Failure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
+import {dayLabel, longDayLabel, rangeLabel} from '@/utils/day-labels';
+import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
+import {centsMoney, toCents} from '@/utils/money';
+import {opensNewTab} from '@/utils/opens-new-tab';
+
+import type {HomeSearch} from '../utils/home-search';
 
 type Names = (id: string) => string;
 
@@ -91,11 +91,12 @@ export function SpendingPanel({
   return (
     <section ref={section} aria-label='Spending' data-testid='spending' className='@container'>
       <TitleRow today={today} pace={pace} />
-      <SpendingNotes
+      <ReportNotes
         shown={shown && shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)}
         reachable={reachable}
         names={names}
         onLeaveOut={(rest) => scopeTo(rest, 'leave-out', 'show-all')}
+        showAll={{to: '/', search: {period: search.period}}}
         onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
       />
       {!pace && failure ? (
@@ -262,10 +263,13 @@ function Reading({
         names={names}
       />
       {pace && currency && days.length > 0 ? (
-        <SpendingChart
+        <LineChart
           ref={chart}
-          days={days}
-          roomFor={unscoped && spendingDays(unscoped).days}
+          data-report-opener='chart'
+          data-testid='spending-chart'
+          points={days.map(linePoint)}
+          roomFor={unscoped && spendingDays(unscoped).days.map(linePoint)}
+          pageStep={7}
           at={at}
           currency={currency}
           label='Spending through day'
@@ -274,7 +278,7 @@ function Reading({
           onOpen={() => day?.known && links && open('chart', day.date, links.through)}
         />
       ) : (
-        <div data-testid='chart-room' className='mb-chart-after h-chart' />
+        <ChartRoom />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
@@ -283,7 +287,7 @@ function Reading({
               to='/transactions'
               search={links.only}
               onClick={(event) => open('only', day.date, links.only, event)}
-              data-home-focus='only'
+              data-report-opener='only'
               data-testid='only-day-link'
             >
               <span>
@@ -299,7 +303,7 @@ function Reading({
           {day && currency && (
             <Button
               variant='text'
-              data-home-focus='daily'
+              data-report-opener='daily'
               onClick={(event) => {
                 setOpener(event.currentTarget);
                 setTableOpen(true);
@@ -330,6 +334,13 @@ function Reading({
   );
 }
 
+const linePoint = ({date, through, usual}: SpendingDay) => ({
+  key: date,
+  label: dayLabel(date),
+  value: through,
+  usual,
+});
+
 function valueText(day: SpendingDay | undefined, currency: string) {
   if (!day) return '';
   if (day.through === null) return `${longDayLabel(day.date)}, no data`;
@@ -357,7 +368,7 @@ function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSear
   useEffect(() => {
     if (!opener || restored.current === key || entry !== shows) return;
     const target =
-      section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`) ??
+      section.current?.querySelector<HTMLElement>(`[data-report-opener='${opener}']`) ??
       section.current?.querySelector<HTMLElement>('[data-retry]');
     if (!target) return;
     restored.current = key;
@@ -407,7 +418,7 @@ function SpendingFigure({
         <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)] @max-reading/reading:basis-full'>
           {href && day && currency ? (
             <Link
-              data-home-focus='figure'
+              data-report-opener='figure'
               to='/transactions'
               search={href}
               onClick={(event) => onOpen(href, event)}
@@ -545,18 +556,11 @@ function Comparison({
 }) {
   const joined = newAccounts.length > 0 && (
     <span className='basis-full'>
-      {newAccounts
-        .map(
-          ({bankAccountId, coveredFrom}) =>
-            `${names(bankAccountId)} counts from ${dayLabel(coveredFrom)}`,
-        )
-        .join('. ')}
+      {newAccounts.map((account) => newAccountNote(account, names)).join('. ')}
     </span>
   );
   if (comparison === 'missing-days') {
-    const missing = missingDays
-      .map((run) => `${names(run.bankAccountId)} has no data for ${rangeLabel(run.from, run.to)}`)
-      .join('. ');
+    const missing = missingDays.map((run) => missingDaysNote(run, names)).join('. ');
     return (
       <>
         <span>Not compared with usual. {missing}</span> {joined}

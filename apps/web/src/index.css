@@ -267,6 +267,7 @@
 
 @theme static {
   --container-phone: 17.5rem;
+  --container-tab: 3.375rem;
   --container-reading: 11rem;
   --container-day-line: 13.5rem;
   --container-notice: 26rem;
@@ -731,6 +732,7 @@
   --spacing-context: 48px;
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
+  --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
@@ -739,6 +741,7 @@
   --spacing-chart-gap: 8px;
   --spacing-chart-after: 45px;
   --spacing-chart-dot: 13px;
+  --spacing-chart-end: 9px;
   --spacing-pin: 30px;
   --spacing-pin-edge: 48px;
   --spacing-pin-lift: 12px;

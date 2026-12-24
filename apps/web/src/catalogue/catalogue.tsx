@@ -51,20 +51,14 @@ import {NAV, NAV_ITEM} from '@/components/shell/nav-look';
 import {NavSurface} from '@/components/shell/nav-surface';
 import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {SpendingChart} from '@/features/home/components/spending-chart';
-import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
-
-const SPENT = [
-  950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
-  1109.09,
-];
 
 function SampleBar({
   sample,
@@ -95,36 +89,6 @@ function SampleBar({
         {children ?? <BarAction icon={<Shapes />}>Category</BarAction>}
       </SelectionBar>
     </div>
-  );
-}
-
-function chartDays({missing = [] as number[], through = 14, usual = true} = {}): SpendingDay[] {
-  return Array.from({length: 19}, (_, index) => {
-    const day = index + 1;
-    const known = day <= through && !missing.includes(day);
-    const cents = Math.round((SPENT[index] ?? 0) * 100);
-    return {
-      day,
-      date: `2026-10-${String(day).padStart(2, '0')}`,
-      known,
-      through: known ? cents : null,
-      only: known ? cents - Math.round((SPENT[index - 1] ?? 0) * 100) : null,
-      usual: known && usual ? 95000 + day * 1000 : null,
-    };
-  });
-}
-
-function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
-  return (
-    <SpendingChart
-      days={days}
-      at={at}
-      currency='EUR'
-      label='Spending through day'
-      valueText=''
-      onPick={() => undefined}
-      onOpen={() => undefined}
-    />
   );
 }
 
@@ -867,6 +831,9 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />
           </Specimen>
+          <Specimen state='Locked, keeps the focus'>
+            <IconButton locked data-sample='icon-locked' label='Next' icon={<ChevronRight />} />
+          </Specimen>
           <Specimen state='Link, hover, focus and pressed'>
             <div className='flex gap-2'>
               {(['hover', 'focus', 'press'] as const).map((force) => (
@@ -1535,21 +1502,7 @@ export function Catalogue() {
         </div>
       </Chapter>
 
-      <Chapter id='spending-chart' title='Spending chart'>
-        <Specimens>
-          <Specimen state='Against usual, days after the data hatched'>
-            <div data-sample='spending-chart'>
-              <ChartSpecimen days={chartDays()} at={13} />
-            </div>
-          </Specimen>
-          <Specimen state='Missing days, not compared'>
-            <ChartSpecimen days={chartDays({missing: [5, 6], usual: false})} at={4} />
-          </Specimen>
-          <Specimen state='No data yet'>
-            <ChartSpecimen days={chartDays({through: 0, usual: false})} at={18} />
-          </Specimen>
-        </Specimens>
-      </Chapter>
+      <ReportParts />
 
       <SharedRows />
 
