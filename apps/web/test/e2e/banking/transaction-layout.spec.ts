@@ -21,6 +21,7 @@ import {
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
+  layoutShifts,
 } from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -162,7 +163,7 @@ const SECOND_AMOUNTS = {
   [PLAIN]: ['-€10.00'],
 };
 
-test('a payment in another currency shows a second amount under its own, on a row as high as the others', async ({
+test('a payment in another currency shows a second amount under its own, and only a narrow row sorted by amount grows for it', async ({
   page,
   bankData,
 }) => {
@@ -226,14 +227,18 @@ test('a payment in another currency shows a second amount under its own, on a ro
     for (const [name, amounts] of Object.entries(SECOND_AMOUNTS))
       await expect(transactionRow(page, name).amounts).toHaveText(amounts);
     await at(page, async () => {
-      const heights = await Promise.all(
-        (path === BY_AMOUNT
-          ? Object.keys(SECOND_AMOUNTS)
-          : [ABROAD, POUNDS, REFUND, UNCONVERTED, PLAIN]
-        ).map(async (name) => (await boxOf(transactionRow(page, name).open)).height),
-      );
+      const heightsOf = (names: string[]) =>
+        Promise.all(
+          names.map(async (name) => (await boxOf(transactionRow(page, name).open)).height),
+        );
+      const grows = path === BY_AMOUNT && (width === 250 || (width < 1000 && at === atLargeText));
+      const others = path === BY_AMOUNT ? [LARGE, YEAR_AGO] : [];
+      const second = await heightsOf([ABROAD, POUNDS, REFUND, ...others]);
+      const plain = await heightsOf([UNCONVERTED, PLAIN]);
+      const heights = grows ? plain : [...plain, ...second];
       const where = `${path} at ${width}px${at === atLargeText ? ', 150% text' : ''}`;
       expect(new Set(heights).size, `${where}: ${heights.join(', ')}`).toBe(1);
+      expect(Math.min(...second), where).toBeGreaterThanOrEqual(plain[0]);
       expect(await brokenAmounts(page.getByRole('main')), where).toEqual([]);
       const {open, line, amounts} = transactionRow(page, YEAR_AGO);
       const [row, detail, ...figures] = await Promise.all([
@@ -262,4 +267,41 @@ test('a payment in another currency shows a second amount under its own, on a ro
   await expect(transactionRow(page, ABROAD).open).toHaveAccessibleName(
     /-€23\.10 Original amount -\$25\.00$/,
   );
+});
+
+test('at 390px and 150% text a page that brings the first second amount leaves the rows already shown in place, sorted by amount', async ({
+  page,
+  bankData,
+}) => {
+  const abroad = payment(ABROAD, {
+    amount: '-23.10',
+    instructedAmount: '25.00',
+    instructedCurrency: 'USD',
+  });
+  const plain = Array.from({length: 50}, (_, index) =>
+    shopRow(index, '2026-11-09', {amount: `-${200 - index}.00`}),
+  );
+  await bankData({accounts: [{transactions: [...plain, abroad]}]});
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 900});
+  await page.goto(BY_AMOUNT);
+  await atLargeText(page, async () => {
+    const list = transactionList(page);
+    await expect(list.rows).toHaveCount(50);
+    const places = () =>
+      list.rows.evaluateAll((rows) =>
+        rows.slice(0, 50).map((row) => {
+          const {top, height} = row.getBoundingClientRect();
+          return {top: top - rows[0].getBoundingClientRect().top, height};
+        }),
+      );
+    const before = await places();
+    await list.loadRows(51);
+    await expect(transactionRow(page, ABROAD).amounts).toHaveText(['-€23.10', '-$25.00']);
+    expect(layoutShifts(before, await places())).toEqual([]);
+    const [grown, last] = await Promise.all(
+      [transactionRow(page, ABROAD).open, rowParts(list.rows.nth(49)).open].map(boxOf),
+    );
+    expect(grown.height).toBeGreaterThan(last.height);
+  });
 });

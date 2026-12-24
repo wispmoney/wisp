@@ -54,7 +54,6 @@ const NARROW = {
   secondValue: '@max-phone/rows:order-5 @max-phone/rows:mt-0 @max-phone/rows:ml-auto',
   secondValueUnderValue:
     '@max-phone/rows:order-1 @max-phone/rows:mt-0 @max-phone/rows:basis-full @max-phone/rows:text-right',
-  datedRow: '@max-phone/rows:min-h-(--dated-row,var(--spacing-row))',
   lead: '@max-phone/rows:order-3',
   detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
   afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
@@ -128,7 +127,6 @@ function drawList({
     className: cn(
       LINE,
       detail || cells ? ['grid', cells ? cellColumns : plain, detail && NARROW.row] : ONE_LINE,
-      detail && lead !== undefined && NARROW.datedRow,
     ),
     children: (
       <>

@@ -75,7 +75,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
 
-- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height.
+- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there the second amount has its own line under the first, and only that row can grow.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date.
 - Each active filter shows as its own chip that can be edited or removed.
 - Picking has a visible button, and a long press on touch. While picking, a press picks instead of opening.

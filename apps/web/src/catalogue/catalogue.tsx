@@ -40,7 +40,6 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {NARROW_ROWS_WITH_SECOND_VALUES} from '@/components/core/row-columns';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
@@ -1232,10 +1231,7 @@ export function Catalogue() {
             <div className='@container/rows'>
               <Row
                 data-sample='row-second-long'
-                className={cn(
-                  '[--lead-width:var(--spacing-date-year)]',
-                  NARROW_ROWS_WITH_SECOND_VALUES,
-                )}
+                className='[--lead-width:var(--spacing-date-year)]'
                 lead='18 Jun 2025'
                 leading={<Mark icon={<ShoppingBasket />} />}
                 title={LONG_NAME}

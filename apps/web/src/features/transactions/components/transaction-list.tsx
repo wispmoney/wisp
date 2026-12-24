@@ -3,7 +3,6 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
-import {NARROW_ROWS_WITH_SECOND_VALUES} from '@/components/core/row-columns';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
   reportingCurrencyKnown,
@@ -82,7 +81,6 @@ export function TransactionList({
           withYear
             ? '[--lead-width:var(--spacing-date-year)]'
             : '[--lead-width:var(--spacing-date)]',
-          items.some(({second}) => second) && NARROW_ROWS_WITH_SECOND_VALUES,
           clearOfBar,
         )}
       >
