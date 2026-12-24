@@ -162,10 +162,10 @@ export function TransactionRow({
                 <span className='max-w-max min-w-0 flex-[1_1_3.5rem] truncate'>{title}</span>{' '}
                 <span
                   data-testid='ledger-row-pending'
-                  className='flex shrink-0 items-center gap-1 text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft'
+                  className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft'
                 >
-                  <Clock aria-hidden className='size-3 icon-stroke' />
                   Pending
+                  <Clock aria-hidden className='size-3 icon-stroke' />
                 </span>
               </span>
             ) : (

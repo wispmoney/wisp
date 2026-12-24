@@ -502,7 +502,7 @@ const pendingMarks = (of: Locator) =>
   of.evaluateAll((rows) =>
     rows.map((row) => {
       const mark = [...row.querySelectorAll('button span')].find(
-        (span) => span.lastChild?.nodeType === Node.TEXT_NODE && span.textContent === 'Pending',
+        (span) => span.firstChild?.nodeType === Node.TEXT_NODE && span.textContent === 'Pending',
       )!;
       const text = document.createRange();
       text.selectNodeContents(mark);
