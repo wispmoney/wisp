@@ -53,23 +53,27 @@ export function TotalsStep({
   const stored = storedTotalsChoice(transaction);
   const ticked = attempt?.outcome === 'saving' ? attempt.from : stored;
 
-  const sayOtherSide = async (counterpartId: BankTransaction['id'] | undefined) => {
-    if (counterpartId && (await otherSideIsMarked(counterpartId).catch(() => false)))
+  const sayOtherSide = async (isOwnTransfer: boolean) => {
+    onHint(null);
+    const counterpartId = transaction.ownTransfer?.counterpart?.id;
+    if (
+      !isOwnTransfer &&
+      counterpartId &&
+      (await otherSideIsMarked(counterpartId).catch(() => false))
+    )
       onHint(OTHER_SIDE_MARKED);
   };
 
   const send = async (choice: TotalsChoice) => {
     const {ownTransfer, leftOut} = totalsChange(transaction, choice);
-    const counterpartId = transaction.ownTransfer?.counterpart?.id;
     if (ownTransfer !== undefined) {
       await updateBankTransactionOwnTransfer({
         id,
         override: ownTransfer ? 'MARKED' : 'UNMARKED',
-        counterpartId,
+        counterpartId: transaction.ownTransfer?.counterpart?.id,
         quietIfUnanswered: true,
       });
-      onHint(null);
-      if (!ownTransfer) void sayOtherSide(counterpartId);
+      void sayOtherSide(ownTransfer);
     }
     if (leftOut !== undefined)
       await updateLeftOutOfTotals({id, leftOutOfTotals: leftOut, quietIfUnanswered: true});
@@ -81,8 +85,8 @@ export function TotalsStep({
       await send(choice);
     } catch (error) {
       const now = mayHaveArrived(error) ? await readStored(id) : null;
-      if (now?.ownTransferOverride === 'UNMARKED' && transaction.ownTransfer)
-        void sayOtherSide(transaction.ownTransfer.counterpart?.id);
+      if (now && Boolean(now.ownTransfer) !== Boolean(transaction.ownTransfer))
+        void sayOtherSide(Boolean(now.ownTransfer));
       if (!now || !isStoredAs(now, choice)) {
         const reported = isReportedElsewhere(error);
         setAttempt(reported ? null : {choice, from: stored, outcome: 'failed'});

@@ -216,6 +216,24 @@ test.describe('own transfers', () => {
     await expectOwnTransferBecause(page, 'Matched by account holder name');
   });
 
+  test('an own transfer whose reply was lost shows as stored, with the note about the other side only while that side still is one', async ({
+    page,
+  }) => {
+    const {details} = await openTransfer(page, ids.ibanPairOutgoing);
+    await expect(details.inTotals).toContainText('Own transfer');
+    const lost = await holdRequests(page, '**/own-transfer', {
+      serverFirst: true,
+      then: (route) => route.abort(),
+    });
+    lost();
+    await setInTotals(page, 'Spending');
+    await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
+    await setInTotals(page, 'Own transfer');
+    await expect(details.message).toHaveCount(0);
+    expect(lost.held).toHaveLength(2);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
   test('marking an unmarked side of a recognized transfer again matches both sides by IBAN', async ({
     page,
   }) => {
