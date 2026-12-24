@@ -17,8 +17,7 @@ import {checkWispAnswers, markSignedIn} from '@/utils/api';
 
 import {router} from './router';
 
-type Shown =
-  {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
+type Shown = {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
 
 export function App() {
   const isOnline = useConnection();

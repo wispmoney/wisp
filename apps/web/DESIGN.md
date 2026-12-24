@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, and a page adds none of its own.
+- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none of its own.
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
@@ -103,7 +103,9 @@ Every component and screen has a design for loading, refreshing, empty, no match
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does that first; where it can't, the line says to check, and the button may say "Try again".
-- **Offline** shows saved data with its date, under a phone's header, and switches off changes, with the reason in words.
+- **Offline** shows saved data with its date and switches off changes, with the reason in words.
+- **The state line** says that figures are older: offline, or after a refresh that failed. It has one place on every page, kept free when there is nothing to say: above a phone's title, and in the top bar from 1000 px.
+- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app, whose top bar has the full name, with an icon.
 
 ## Motion, vibration and sound
 
@@ -115,7 +117,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Logo and icons
 
-- The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The icon files are listed in `config/app-icons.ts`.
+- The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together. The icon files are listed in `config/app-icons.ts`.
 - Interface icons are Lucide, all at one stroke width, with the open page's icon slightly heavier. An icon that means something has a text equivalent.
 
 ## Enforcement
