@@ -1,0 +1,93 @@
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  useImperativeHandle,
+} from 'react';
+
+import {CHART_TOUCH_AREA, useChartTouch} from '@/hooks/use-chart-touch';
+import {cn} from '@/utils/cn';
+
+export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & {
+  ref?: RefObject<HTMLDivElement | null>;
+  label: string;
+  valueText: string;
+  at: number;
+  onPick: (index: number | null) => void;
+  onOpen?: () => void;
+};
+
+type AreaProps = ReadingAreaProps & {
+  count: number;
+  indexAt: (share: number) => number;
+  pageStep?: number;
+  children: ReactNode;
+};
+
+export function ReadingArea({
+  ref,
+  label,
+  valueText,
+  at,
+  count,
+  indexAt,
+  pageStep,
+  onPick,
+  onOpen,
+  children,
+  ...data
+}: AreaProps) {
+  const pick = (area: HTMLElement | null, clientX: number) => {
+    const box = area!.getBoundingClientRect();
+    onPick(indexAt(Math.min(1, Math.max(0, (clientX - box.left) / box.width))));
+  };
+  const {ref: plot, handlers} = useChartTouch({show: pick});
+  useImperativeHandle(ref, () => plot.current!);
+  const onMouseDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const {currentTarget, pointerId, pointerType} = event;
+    if (pointerType !== 'mouse') return;
+    if (event.type === 'pointerdown' && event.button === 0)
+      currentTarget.setPointerCapture(pointerId);
+    if (currentTarget.hasPointerCapture(pointerId)) pick(currentTarget, event.clientX);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter') return onOpen?.();
+    if (event.key === 'Escape') return onPick(null);
+    const to = {
+      ArrowLeft: at - 1,
+      ArrowDown: at - 1,
+      ArrowRight: at + 1,
+      ArrowUp: at + 1,
+      ...(pageStep && {PageDown: at - pageStep, PageUp: at + pageStep}),
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    onPick(Math.min(count - 1, Math.max(0, to)));
+  };
+  return (
+    <div
+      ref={plot}
+      role='slider'
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={1}
+      aria-valuemax={count}
+      aria-valuenow={at + 1}
+      aria-valuetext={valueText}
+      className={cn(
+        CHART_TOUCH_AREA,
+        'relative cursor-crosshair rounded-focus focus-ring focus-inside',
+      )}
+      {...data}
+      {...handlers}
+      onPointerDown={onMouseDrag}
+      onPointerMove={onMouseDrag}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+    </div>
+  );
+}

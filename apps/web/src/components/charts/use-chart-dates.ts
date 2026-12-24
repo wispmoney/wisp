@@ -1,6 +1,6 @@
 import {type RefObject, useLayoutEffect, useState} from 'react';
 
-import {chartDates} from '../utils/chart-dates';
+import {chartDates} from './chart-dates';
 
 export function useChartDates(row: RefObject<HTMLElement | null>, key: string, most: number) {
   const [shown, setShown] = useState<number[]>([]);

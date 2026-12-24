@@ -10,6 +10,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
+import {reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -23,7 +24,6 @@ import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {reachableNotes, startedInWindow} from '../utils/scope-notes';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';

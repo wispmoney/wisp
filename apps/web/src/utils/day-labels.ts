@@ -1,0 +1,25 @@
+import {addDays, format, parseISO} from 'date-fns';
+
+export const daysAfter = (date: string, days: number) =>
+  format(addDays(parseISO(date), days), 'yyyy-MM-dd');
+
+export const dayLabel = (date: string) => format(parseISO(date), 'd MMM');
+
+export const longDayLabel = (date: string) => format(parseISO(date), 'd MMMM');
+
+export function rangeLabel(from: string, to: string) {
+  const start = parseISO(from);
+  const end = parseISO(to);
+  if (from === to) return format(end, 'd MMM');
+  if (format(start, 'yyyy-MM') === format(end, 'yyyy-MM'))
+    return `${format(start, 'd')} – ${format(end, 'd MMM')}`;
+  return `${format(start, 'd MMM')} – ${format(end, 'd MMM')}`;
+}
+
+export function datedRangeLabel(from: string, to: string, today: string) {
+  const year = today.slice(0, 4);
+  const ends = to.slice(0, 4);
+  if (from.slice(0, 4) !== ends)
+    return `${format(parseISO(from), 'd MMM yyyy')} – ${format(parseISO(to), 'd MMM yyyy')}`;
+  return ends === year ? rangeLabel(from, to) : `${rangeLabel(from, to)} ${ends}`;
+}

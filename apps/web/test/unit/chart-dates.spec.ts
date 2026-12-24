@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {chartDates, dateShift} from '../../src/features/home/utils/chart-dates';
+import {chartDates, dateShift} from '../../src/components/charts/chart-dates';
 
 const GAP = 8;
 

@@ -715,6 +715,9 @@
   --spacing-chart-gap: 8px;
   --spacing-chart-after: 45px;
   --spacing-chart-dot: 13px;
+  --spacing-chart-end: 9px;
+  --spacing-bar-edge: 1.5px;
+  --spacing-table-lines: calc(2 * 1.35 * var(--text-detail) + --spacing(4));
   --spacing-pin: 30px;
   --spacing-pin-edge: 48px;
   --spacing-pin-lift: 12px;

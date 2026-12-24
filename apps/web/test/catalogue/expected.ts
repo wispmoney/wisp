@@ -882,7 +882,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
   ],
-  'Spending chart': [
+  'Line chart': [
     {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
     {
       sample: 'spending-chart',
