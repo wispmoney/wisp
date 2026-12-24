@@ -942,6 +942,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ACTION),
     },
   ],
+  'Layer that is already open': [
+    {
+      sample: SHEET,
+      opener: 'already-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
+      ...paint('backgroundColor', PAPER),
+    },
+  ],
   Menu: [
     {
       sample: SHEET,

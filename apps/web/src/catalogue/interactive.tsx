@@ -203,6 +203,30 @@ function AboveDemo() {
   );
 }
 
+function AlreadyOpenDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='already-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Open as a link does
+      </Button>
+      {open && (
+        <Layer open alreadyOpen title='Transaction' opener={opener} onClose={() => setOpen(false)}>
+          <p className='text-copy text-ink-soft'>Example Shop · 18 Jun</p>
+        </Layer>
+      )}
+    </>
+  );
+}
+
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
@@ -895,6 +919,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
+          </Specimen>
+          <Specimen state='Named by the link that opened the page'>
+            <AlreadyOpenDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

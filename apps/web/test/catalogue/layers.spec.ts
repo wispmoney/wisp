@@ -232,6 +232,18 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         }
     });
 
+    test('a layer that the page opens with is in place from its first frame, with focus inside', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const frames = await pressAndWatch(page, 'already-open');
+      const inWindow = frames.filter(({top}) => top >= 0);
+      expect(new Set(inWindow.map(({top}) => top)).size, 'places').toBe(1);
+      expect(entryOf(inWindow[0], viewport.height)).toBe('in place');
+      expect(new Set(inWindow.map(({opacity}) => opacity))).toEqual(new Set([1]));
+      await expect(title(page)).toBeFocused();
+    });
+
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
       await openCatalogue(page);
       const opener = page.locator('[data-sample="menu-open"]');
