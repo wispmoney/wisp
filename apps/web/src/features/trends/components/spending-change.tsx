@@ -1,4 +1,4 @@
-import {signed} from '@/features/dashboard/utils/format';
+import {signed} from '@/utils/format';
 
 export function SpendingChange({cents, currency}: {cents: number; currency: string | null}) {
   return (

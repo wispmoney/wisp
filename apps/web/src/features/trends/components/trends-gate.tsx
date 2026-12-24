@@ -13,7 +13,7 @@ import {
   isOnFirstFetch,
   onFirstFetch,
   withData,
-} from '@/features/home/utils/first-fetch';
+} from '@/features/banking/utils/first-fetch';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {
   RecalculatingTotals,

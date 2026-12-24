@@ -6,7 +6,7 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 
 import {usePrefetchSpending} from '../api/use-prefetch-spending';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {CategorySpending} from './category-spending';

@@ -10,6 +10,12 @@ import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
+  awaitingFirstFetch,
+  isOnFirstFetch,
+  onFirstFetch,
+  withData,
+} from '@/features/banking/utils/first-fetch';
+import {
   reportingCurrencyKnown,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
@@ -21,7 +27,6 @@ import {useNow} from '@/hooks/use-now';
 
 import {useHeldFailure} from '../api/use-held-failure';
 import {useLatestTransactions} from '../api/use-home-reads';
-import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../utils/first-fetch';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {HomeSections} from './home-sections';

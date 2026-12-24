@@ -4,8 +4,16 @@ import {format} from 'date-fns';
 import {Store} from 'lucide-react';
 import {useState} from 'react';
 
+import {IntervalToggle} from '@/components/charts/interval-toggle';
+import {
+  PanelBarChart,
+  type PanelChartNote,
+  PanelChartTitle,
+} from '@/components/charts/panel-bar-chart';
+import {PANEL_CHART_HEIGHTS} from '@/components/charts/panel-chart-heights';
 import {FoldButton} from '@/components/shared/fold-button';
 import {LoadMore} from '@/components/shared/load-more';
+import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
   PropertyHeader,
@@ -23,22 +31,14 @@ import {
   formatBankTransactionCompactDate,
   formatBankTransactionDate,
 } from '@/features/banking/utils/formatters';
-import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
-import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {
-  PanelBarChart,
-  type PanelChartNote,
-  PanelChartTitle,
-} from '@/features/dashboard/components/panel-bar-chart';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
-import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
-import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
+import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
+import {latestWindow} from '@/utils/period-window';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';

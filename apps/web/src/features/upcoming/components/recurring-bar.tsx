@@ -1,9 +1,6 @@
 import {type ReactNode, useId, useRef, useState} from 'react';
 
-import {
-  type PanelChartNote,
-  PanelChartTitle,
-} from '@/features/dashboard/components/panel-bar-chart';
+import {type PanelChartNote, PanelChartTitle} from '@/components/charts/panel-bar-chart';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 

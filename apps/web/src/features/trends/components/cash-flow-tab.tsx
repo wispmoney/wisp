@@ -3,7 +3,7 @@ import type {SpendingComparison} from '@wisp/contracts';
 import {BandMessage} from '@/components/shared/band-message';
 
 import {useCashFlowHistory} from '../api/use-cash-flow-history';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {hasData, lastCompletePeriod, lastMonthOf} from '../utils/cash-flow-months';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {BalanceFigure} from './balance-figure';

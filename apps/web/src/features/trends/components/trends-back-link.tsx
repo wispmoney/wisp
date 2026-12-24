@@ -1,7 +1,7 @@
 import {SubPageBackLink} from '@/components/shared/layout/sub-page-back-link';
 
-import type {InsightsSubPageSearch} from '../types/insights-search';
-import {insightsSearch} from '../utils/insights-links';
+import type {InsightsSubPageSearch} from '../types/trends-search';
+import {insightsSearch} from '../utils/trends-links';
 
 export function InsightsBackLink({search, title}: {search: InsightsSubPageSearch; title?: string}) {
   return (

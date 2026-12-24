@@ -2,7 +2,7 @@ import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {RecurringChanges, RecurringChangesQuery} from '@wisp/contracts';
 
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
+import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {api} from '@/utils/api';
 
 export const recurringChangesQuery = (month: string, asOf: string) =>

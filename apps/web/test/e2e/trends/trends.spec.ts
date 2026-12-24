@@ -2,8 +2,8 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
-import {shownPeriod} from '../../utils/insights';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
+import {shownPeriod} from '../../utils/trends';
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
 const LONG_MERCHANT = 'Long Merchant Name';

@@ -17,11 +17,11 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {flowDrill} from '@/features/dashboard/utils/drill-links';
-import {toCents} from '@/features/dashboard/utils/money';
+import {flowDrill} from '@/features/banking/utils/drill-links';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
+import {toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {HomeSearch} from '../utils/home-search';

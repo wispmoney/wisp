@@ -1,13 +1,13 @@
 import {useMemo} from 'react';
 
+import {Bone, LoadingLabel} from '@/components/shared/loading';
 import {PageSection} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Bone, LoadingLabel} from '@/features/dashboard/components/loading';
-import {signed} from '@/features/dashboard/utils/format';
-import {shiftMonth} from '@/features/dashboard/utils/month';
+import {signed} from '@/utils/format';
+import {shiftMonth} from '@/utils/month';
 
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {MONTHS_SHOWN, shownMonths, usualLeftOver} from '../utils/cash-flow-months';
 import {type SpendingPeriod, insightsPeriod} from '../utils/spending-period';
 import {LeftOverBars, MonthLabel, PLOT} from './left-over-bars';

@@ -1,8 +1,8 @@
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
-import {wholeCents} from '@/features/dashboard/utils/format';
+import {axisFormatter, axisTicks} from '@/components/charts/chart-axis';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
+import {wholeCents} from '@/utils/format';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {CategoryBar} from '../utils/category-figures';

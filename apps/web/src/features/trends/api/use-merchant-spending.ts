@@ -6,7 +6,7 @@ import {
 } from '@wisp/contracts';
 
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
+import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
 

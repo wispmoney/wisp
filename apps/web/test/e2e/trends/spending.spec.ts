@@ -17,6 +17,8 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
+import {boxOf, expectLoaded} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
   byMerchant,
@@ -32,9 +34,7 @@ import {
   pickComparison,
   categoryRows as rows,
   shownPeriod,
-} from '../../utils/insights';
-import {boxOf, expectLoaded} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

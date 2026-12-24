@@ -2,9 +2,10 @@ import type {BankConnection} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
-import type {ConnectingBank as Bank} from '@/features/banking/components/connect-bank-steps';
 import {wasToasted} from '@/utils/api';
 import {readStorage, writeStorage} from '@/utils/storage';
+
+import type {ConnectingBank as Bank} from '../components/connect-bank-steps';
 
 const CONNECTING_KEY = 'wisp-connecting-bank';
 

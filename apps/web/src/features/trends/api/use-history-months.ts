@@ -1,6 +1,6 @@
-import {useGetBankTransactionCashFlow} from '@/features/dashboard/api/use-get-bank-transaction-cash-flow';
-import {historyFrom} from '@/features/dashboard/utils/history';
+import {useGetBankTransactionCashFlow} from '@/features/banking/api/use-get-bank-transaction-cash-flow';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {historyFrom} from '@/utils/history';
 
 export function useHistoryMonths(today: string) {
   const {cashFlow, isError, error, refetch} = useGetBankTransactionCashFlow(

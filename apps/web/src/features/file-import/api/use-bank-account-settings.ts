@@ -8,8 +8,9 @@ import type {
 
 import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {invalidateAfterImportChange} from '@/features/file-import/api/use-bank-imports';
 import {HttpError, api} from '@/utils/api';
+
+import {invalidateAfterImportChange} from './use-bank-imports';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 

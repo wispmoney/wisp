@@ -9,11 +9,11 @@ import {CheckCheck, CircleAlert, FilePlus, FileQuestion, Files} from 'lucide-rea
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
-import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 

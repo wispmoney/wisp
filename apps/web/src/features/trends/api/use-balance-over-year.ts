@@ -1,8 +1,8 @@
-import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';
-import {historyFrom} from '@/features/dashboard/utils/history';
-import {toCents} from '@/features/dashboard/utils/money';
-import {monthDates, shiftMonth} from '@/features/dashboard/utils/month';
+import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {historyFrom} from '@/utils/history';
+import {toCents} from '@/utils/money';
+import {monthDates, shiftMonth} from '@/utils/month';
 
 export type BalanceOverYear = {
   currency: string | null;

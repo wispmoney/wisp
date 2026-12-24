@@ -2,10 +2,9 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RecurringContinuationUpdate, RecurringSeriesHiddenUpdate} from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
 import {HttpError, api, wasToasted} from '@/utils/api';
-
-import {dashboardQueryKeys} from './aggregate-query-keys';
-import {recurringQueryKeys} from './recurring-query-keys';
 
 type Change =
   | {kind: 'hidden'; key: string; hidden: boolean}

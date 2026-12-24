@@ -4,7 +4,7 @@ import {
   NEUTRAL_SLICE_COLOR,
   OTHER_SLICE_COLOR,
   tagArcColor,
-} from '../../src/features/insights/utils/spending-slices';
+} from '../../src/features/trends/utils/spending-slices';
 import {
   type Context,
   type Theme,

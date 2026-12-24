@@ -37,7 +37,6 @@ import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
-import {merchantIdOf} from '../../utils/insights';
 import {
   animationsSettled,
   atLargeText,
@@ -52,6 +51,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
+import {merchantIdOf} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

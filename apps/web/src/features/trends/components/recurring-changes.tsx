@@ -9,7 +9,7 @@ import {
   newSeriesTitle,
   priceChangeTitle,
 } from '@/features/banking/utils/recurring-format';
-import {formatMoney} from '@/features/dashboard/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {useRecurringChanges} from '../api/use-recurring-changes';
 import {formatDay} from '../utils/spending-period';

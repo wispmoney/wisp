@@ -1,7 +1,7 @@
-import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
+import {MONTH_PATTERN} from '@/utils/month';
 
-import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
-import {DEFAULT_PERIOD} from './insights-period';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/trends-search';
+import {DEFAULT_PERIOD} from './trends-period';
 
 export function periodSearch(period: string): Pick<InsightsSubPageSearch, 'period'> {
   if (period === DEFAULT_PERIOD) return {};

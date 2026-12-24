@@ -16,7 +16,7 @@ import {PageSection, SectionRows} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
-import {useConnectBank} from '@/features/accounts/api/use-connect-bank';
+import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useDismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
 import {

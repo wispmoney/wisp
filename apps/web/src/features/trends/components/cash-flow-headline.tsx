@@ -2,8 +2,8 @@ import type {SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {signed} from '@/features/dashboard/utils/format';
-import {historyFrom} from '@/features/dashboard/utils/history';
+import {signed} from '@/utils/format';
+import {historyFrom} from '@/utils/history';
 
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
 import {usePeriodSpending} from '../api/use-period-spending';

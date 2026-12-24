@@ -11,9 +11,9 @@ import {
   BANK_TRANSACTION_CATEGORY_META,
   categoryLabel,
 } from '@/features/banking/utils/bank-transaction-category-meta';
-import {toCents} from '@/features/dashboard/utils/money';
+import {toCents} from '@/utils/money';
 
-import type {InsightsSubPageSearch} from '../types/insights-search';
+import type {InsightsSubPageSearch} from '../types/trends-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
 import {NEUTRAL_SLICE_COLOR, sharedTotal, spendingSlices} from '../utils/spending-slices';

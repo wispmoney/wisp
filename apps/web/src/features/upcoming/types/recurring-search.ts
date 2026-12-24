@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-import {recurringSeriesKeySchema} from './bank-transaction';
+import {recurringSeriesKeySchema} from '@/features/banking/types/bank-transaction';
 
 export const recurringSearchSchema = z.object({
   series: recurringSeriesKeySchema.optional().catch(undefined),

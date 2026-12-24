@@ -2,8 +2,8 @@ import type {ScopedSpendingPace} from '@wisp/contracts';
 import {addDays, format, parseISO} from 'date-fns';
 
 import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
-import {flowDrill} from '@/features/dashboard/utils/drill-links';
-import {toCents} from '@/features/dashboard/utils/money';
+import {flowDrill} from '@/features/banking/utils/drill-links';
+import {toCents} from '@/utils/money';
 
 export type SpendingDay = {
   day: number;

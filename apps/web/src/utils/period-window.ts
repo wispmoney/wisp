@@ -1,8 +1,7 @@
 import type {CashFlowInterval} from '@wisp/contracts';
 import {format, startOfWeek, subWeeks} from 'date-fns';
 
-import {parseCalendarDate} from './drill-links';
-import {localDate, shiftMonth} from './month';
+import {localDate, parseCalendarDate, shiftMonth} from './month';
 
 const WEEKS_SHOWN = 26;
 const MONTHS_SHOWN = 12;

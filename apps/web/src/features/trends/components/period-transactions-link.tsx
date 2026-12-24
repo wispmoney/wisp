@@ -2,7 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 
 import {TextAction} from '@/components/shared/text-action';
-import {periodDrill} from '@/features/dashboard/utils/drill-links';
+import {periodDrill} from '@/features/banking/utils/drill-links';
 
 import {type SpendingPeriod, formatDay} from '../utils/spending-period';
 

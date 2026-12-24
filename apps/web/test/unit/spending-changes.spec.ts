@@ -5,7 +5,7 @@ import {
   biggestChange,
   rowChange,
   totalChange,
-} from '../../src/features/insights/utils/spending-changes';
+} from '../../src/features/trends/utils/spending-changes';
 
 const spendingOf = (usual: string | null, previous: string): PeriodSpending => ({
   baseCurrency: 'EUR',

@@ -2,7 +2,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {mock} from 'node:test';
 import {expect, test} from 'vitest';
 
-import {accountFreshness} from '../../src/features/accounts/utils/account-freshness';
+import {accountFreshness} from '../../src/features/banking/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;

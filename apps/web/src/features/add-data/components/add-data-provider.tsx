@@ -1,13 +1,12 @@
 import {type ReactNode, Suspense, lazy, useCallback, useMemo, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
-import {takeConnectingBank, useConnectBank} from '@/features/accounts/api/use-connect-bank';
-import type {ConnectingBank} from '@/features/banking/components/connect-bank-steps';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 import {useBankSync} from '@/hooks/use-current-account';
 
+import {takeConnectingBank, useConnectBank} from '../api/use-connect-bank';
 import {
   type AddData,
   type AddDataAsk,
@@ -18,6 +17,7 @@ import {
   useAddData,
 } from '../use-add-data';
 import type {SheetHandle} from './add-data-sheet';
+import type {ConnectingBank} from './connect-bank-steps';
 
 const AddDataSheet = lazy(() =>
   import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),

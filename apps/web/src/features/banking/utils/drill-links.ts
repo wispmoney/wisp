@@ -4,15 +4,10 @@ import {
   type BankTransactionBreakdownPart,
   type BankTransactionCategoryFilterValue,
 } from '@wisp/contracts';
-import {parse} from 'date-fns';
 
-import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
+import type {BankTransactionSearchParams} from '../types/bank-transaction';
 
 type BankTransactionDrillSearch = Partial<BankTransactionSearchParams>;
-
-export function parseCalendarDate(value: string) {
-  return parse(value, 'yyyy-MM-dd', new Date());
-}
 
 export function periodDrill(from: string, to: string): BankTransactionDrillSearch {
   return {date: {from, to}};

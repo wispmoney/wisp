@@ -12,6 +12,7 @@ import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'reac
 import {toast} from 'sonner';
 
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
+import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
   PROPERTY_FIELD,
@@ -26,15 +27,22 @@ import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {fieldVariants} from '@/components/ui/field';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
+import {
+  type AccountFreshness,
+  accountFreshness,
+  shortDate,
+} from '@/features/banking/utils/account-freshness';
+import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
 import {accountName, formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
 import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
@@ -42,10 +50,6 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
-import {useUpdateBankAccount} from '../api/use-bank-account-settings';
-import {useConnectBank} from '../api/use-connect-bank';
-import {type AccountFreshness, accountFreshness, shortDate} from '../utils/account-freshness';
-import {type AccountEntry, accountBalance} from '../utils/account-groups';
 import {accountDetail} from '../utils/account-labels';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';

@@ -3,7 +3,7 @@ import {useEffect, useRef} from 'react';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
-import type {PeriodOption} from '../utils/insights-period';
+import type {PeriodOption} from '../utils/trends-period';
 
 export function PeriodPicker({
   options,

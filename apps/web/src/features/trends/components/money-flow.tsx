@@ -1,4 +1,4 @@
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 

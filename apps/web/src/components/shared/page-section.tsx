@@ -2,9 +2,9 @@ import {Link, type LinkProps} from '@tanstack/react-router';
 import type {ReactNode, Ref} from 'react';
 
 import {Button} from '@/components/ui/button';
-import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 
+import {Bone, LoadingLabel, TextBone} from './loading';
 import {SECTION_HEADING} from './section-heading';
 
 export function PageSection({

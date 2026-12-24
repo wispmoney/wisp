@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 
-import {TextBone} from '@/features/dashboard/components/loading';
-import {wholeCents} from '@/features/dashboard/utils/format';
+import {TextBone} from '@/components/shared/loading';
+import {wholeCents} from '@/utils/format';
 
 export function PeriodFigure({
   name,

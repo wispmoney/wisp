@@ -14,6 +14,8 @@ import {
 } from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {boxOf, storeTheme} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   byMerchant,
   byTag,
@@ -22,9 +24,7 @@ import {
   groupBy,
   openInsights,
   pickComparison,
-} from '../../utils/insights';
-import {boxOf, storeTheme} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

@@ -1,7 +1,7 @@
 import type {ScopedBankTransactionBreakdownPeriod} from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
-import {formatMonth} from '@/features/dashboard/utils/month';
+import {toCents} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 const MONTH_BARS = 24;
 

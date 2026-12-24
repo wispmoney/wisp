@@ -6,9 +6,9 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
-import {formatMonth, monthDates, shiftMonth} from '@/features/dashboard/utils/month';
+import {formatMonth, monthDates, shiftMonth} from '@/utils/month';
 
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 
 export type SpendingPeriod = {
   interval: BreakdownInterval;

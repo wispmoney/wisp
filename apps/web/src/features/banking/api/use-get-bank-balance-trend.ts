@@ -1,8 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BalanceTrendInterval, ScopedBankBalanceTrend} from '@wisp/contracts';
 
-import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {api} from '@/utils/api';
+
+import {dashboardQueryKeys} from './aggregate-query-keys';
 
 const BALANCE_TREND_REFRESH_MS = 5 * 60_000;
 

@@ -9,9 +9,9 @@ import {listTotalsQueryOptions} from '@/features/banking/api/use-bank-transactio
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {showTransactionsLabel} from '@/features/banking/utils/transaction-filter-list';
-import {useBankTransactionFilterLabels} from '@/hooks/use-bank-transaction-filter-labels';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
+import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {
   type AmountText,
   type Filters,

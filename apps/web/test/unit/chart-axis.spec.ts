@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {axisTicks, fittedTicks, spacedTicks} from '../../src/features/dashboard/utils/chart-axis';
+import {axisTicks, fittedTicks, spacedTicks} from '../../src/components/charts/chart-axis';
 
 test('a chart ruler takes four to six even steps from zero, with room over the tallest value and under the deepest', () => {
   expect(axisTicks(0, 40_000)).toEqual([0, 120, 240, 360, 480]);

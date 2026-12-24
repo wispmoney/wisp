@@ -1,7 +1,7 @@
 import {shownFailure} from '@/components/shared/load-failure';
-import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {toCents} from '@/features/dashboard/utils/money';
+import {useGetBankTransactionBreakdown} from '@/features/banking/api/use-get-bank-transaction-breakdown';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {toCents} from '@/utils/money';
 
 import {buildMoneyFlow} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';

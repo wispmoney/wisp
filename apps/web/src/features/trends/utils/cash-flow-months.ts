@@ -5,8 +5,8 @@ import {
   USUAL_PACE_MONTHS,
 } from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
-import {shiftMonth} from '@/features/dashboard/utils/month';
+import {toCents} from '@/utils/money';
+import {shiftMonth} from '@/utils/month';
 
 import {type SpendingPeriod, spendingPeriod} from './spending-period';
 

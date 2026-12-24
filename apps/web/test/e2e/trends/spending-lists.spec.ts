@@ -4,15 +4,15 @@ import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
 import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {boxOf, expectLoaded} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
   choosePeriod,
   spentFigure as figure,
   listedDates,
   openInsights,
-} from '../../utils/insights';
-import {boxOf, expectLoaded} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

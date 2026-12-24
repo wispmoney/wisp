@@ -1,6 +1,6 @@
 import type {ComparedSpending, ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
+import {toCents} from '@/utils/money';
 
 const NOTABLE_OF_PERIOD = 0.005;
 const NOTABLE_OF_ROW = 0.2;

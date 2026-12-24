@@ -1,12 +1,12 @@
 import {type ComponentProps, useLayoutEffect, useRef, useState} from 'react';
 
+import {LoadingLabel} from '@/components/shared/loading';
 import {PageSection} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {LoadingLabel} from '@/features/dashboard/components/loading';
-import {formatMonth} from '@/features/dashboard/utils/month';
+import {formatMonth} from '@/utils/month';
 
 import {useMoneyFlow} from '../api/use-money-flow';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {type SpendingPeriod, shiftPeriod} from '../utils/spending-period';
 import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';

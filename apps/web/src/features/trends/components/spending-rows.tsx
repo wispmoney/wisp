@@ -1,9 +1,9 @@
 import {Link, type NavigateOptions} from '@tanstack/react-router';
 import type {ReactNode} from 'react';
 
-import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
+import {Bone, LoadingLabel, TextBone} from '@/components/shared/loading';
 import {cn} from '@/utils/cn';
+import {signed, wholeCents} from '@/utils/format';
 import {keepInPlace} from '@/utils/page-scroller';
 
 import type {SpendingChange as Change} from '../utils/spending-changes';

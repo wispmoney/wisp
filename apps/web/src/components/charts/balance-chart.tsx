@@ -11,18 +11,17 @@ import {
   ZIndexLayer,
 } from 'recharts';
 
+import {Bone} from '@/components/shared/loading';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
+import {signOf, wholeCents} from '@/utils/format';
+import type {BalancePoint} from '@/utils/history';
+import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {formatMonth, parseCalendarDate} from '@/utils/month';
 
-import {axisFormatter, fittedTicks, spacedTicks} from '../utils/chart-axis';
-import {parseCalendarDate} from '../utils/drill-links';
-import {signOf, wholeCents} from '../utils/format';
-import type {BalancePoint} from '../utils/history';
-import {formatMoney, formatWholeMoney} from '../utils/money';
-import {formatMonth} from '../utils/month';
+import {axisFormatter, fittedTicks, spacedTicks} from './chart-axis';
 import {Scrub} from './chart-scrub';
-import {Bone} from './loading';
 import {X_TICK, Y_GAP, Y_PLACEHOLDER, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TOP = 10;

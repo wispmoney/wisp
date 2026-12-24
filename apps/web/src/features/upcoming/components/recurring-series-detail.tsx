@@ -4,7 +4,15 @@ import {differenceInCalendarMonths, format} from 'date-fns';
 import {Repeat} from 'lucide-react';
 import {useState} from 'react';
 
+import {ChartTable} from '@/components/charts/chart-table';
+import {
+  PanelBarChart,
+  type PanelChartNote,
+  PanelChartTitle,
+} from '@/components/charts/panel-bar-chart';
+import {PANEL_CHART_HEIGHTS} from '@/components/charts/panel-chart-heights';
 import {LoadMore} from '@/components/shared/load-more';
+import {Bone, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
 import {
   PropertyHeader,
   PropertyList,
@@ -14,35 +22,30 @@ import {
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
-import {ChartTable} from '@/features/dashboard/components/chart-table';
-import {Bone, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
+import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
+import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
-  PanelBarChart,
-  type PanelChartNote,
-  PanelChartTitle,
-} from '@/features/dashboard/components/panel-bar-chart';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
-import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
-import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
-import {cn} from '@/utils/cn';
-import {opensNewTab} from '@/utils/opens-new-tab';
-
-import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
-import {useListedTransactions} from '../api/use-listed-transactions';
-import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
-import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
-import {categoryLabel} from '../utils/bank-transaction-category-meta';
-import {formatBankTransactionCompactDate, formatBankTransactionDate} from '../utils/formatters';
+  formatBankTransactionCompactDate,
+  formatBankTransactionDate,
+} from '@/features/banking/utils/formatters';
 import {
   chartMonth,
   formatAmount,
   formatRelativeDays,
   riseTone,
   signed,
-} from '../utils/recurring-format';
-import {SeriesTile} from './recurring-series-tile';
-import {TransactionListRow} from './transaction-list-row';
+} from '@/features/banking/utils/recurring-format';
+import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
+import {cn} from '@/utils/cn';
+import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
+import {opensNewTab} from '@/utils/opens-new-tab';
+
+import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
+import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 
 const CHART_SIZE = 12;
 

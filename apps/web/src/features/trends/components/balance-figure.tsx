@@ -1,10 +1,10 @@
+import {ChartTable} from '@/components/charts/chart-table';
+import {TextBone} from '@/components/shared/loading';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {ChartTable} from '@/features/dashboard/components/chart-table';
-import {TextBone} from '@/features/dashboard/components/loading';
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
-import {balanceDays} from '@/features/home/utils/balance-day';
+import {balanceDays} from '@/features/banking/utils/balance-day';
 import {cn} from '@/utils/cn';
+import {signed, wholeCents} from '@/utils/format';
 
 import {useBalanceOverYear} from '../api/use-balance-over-year';
 import {formatDay} from '../utils/spending-period';

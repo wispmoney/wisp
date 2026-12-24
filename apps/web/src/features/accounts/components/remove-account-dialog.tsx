@@ -16,10 +16,12 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {useAccountName} from '@/features/banking/api/use-account-names';
+import {
+  REMOVE_BANK_ACCOUNT_KEY,
+  useRemoveBankAccount,
+} from '@/features/file-import/api/use-bank-account-settings';
 import {plural} from '@/features/file-import/utils/import-format';
 import {wasToasted} from '@/utils/api';
-
-import {REMOVE_BANK_ACCOUNT_KEY, useRemoveBankAccount} from '../api/use-bank-account-settings';
 
 export type RemovalCounts = {transactions: number; imports: number | null} | null;
 

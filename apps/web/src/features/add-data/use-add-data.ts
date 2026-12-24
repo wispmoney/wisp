@@ -1,10 +1,8 @@
 import {createContext, useContext} from 'react';
 
-import type {
-  ConnectingBank,
-  ReturnedResult,
-} from '@/features/banking/components/connect-bank-steps';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+
+import type {ConnectingBank, ReturnedResult} from './components/connect-bank-steps';
 
 export type ConnectResult = 'connected' | ReturnedResult;
 

@@ -1,7 +1,7 @@
 import type {BankTransactionBreakdownPart} from '@wisp/contracts';
 
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
-import {toCents} from '@/features/dashboard/utils/money';
+import {toCents} from '@/utils/money';
 
 const SMALL_SHARE = 0.05;
 const TINY_SHARE = 0.01;

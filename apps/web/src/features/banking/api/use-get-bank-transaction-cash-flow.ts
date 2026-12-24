@@ -1,9 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
 import type {CashFlowInterval, ScopedBankTransactionCashFlow} from '@wisp/contracts';
 
-import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {api} from '@/utils/api';
 
+import {dashboardQueryKeys} from './aggregate-query-keys';
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
 export const useGetBankTransactionCashFlow = (

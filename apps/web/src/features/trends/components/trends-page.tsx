@@ -8,13 +8,13 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchSpending} from '../api/use-prefetch-spending';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {insightsPeriod, spendingComparison, spendingPeriod} from '../utils/spending-period';
 import {CashFlowTab} from './cash-flow-tab';
-import {InsightsGate} from './insights-gate';
 import {MerchantDetails} from './merchant-details';
 import {PeriodStepper} from './period-controls';
 import {SpendingTab} from './spending-tab';
+import {InsightsGate} from './trends-gate';
 
 type PageProps = {
   search: InsightsSearch;

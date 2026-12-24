@@ -1,7 +1,7 @@
 import {format, parseISO, subDays} from 'date-fns';
 
-import {getFormatter} from '@/features/dashboard/utils/money';
 import {formatCurrency} from '@/utils/format-currency';
+import {getFormatter} from '@/utils/money';
 
 export const dayLabel = (date: string) => format(parseISO(date), 'd MMM');
 

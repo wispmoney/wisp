@@ -1,4 +1,4 @@
-import {MONTH_PATTERN, formatMonth, shiftMonth} from '@/features/dashboard/utils/month';
+import {MONTH_PATTERN, formatMonth, shiftMonth} from '@/utils/month';
 
 export const CATEGORY_PERIOD_PATTERN = /^(month|6m|12m|all|(19|20)\d{2}(-(0[1-9]|1[0-2]))?)$/;
 

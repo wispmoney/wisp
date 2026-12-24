@@ -8,7 +8,7 @@ import {
   isFileConnection,
   isReauthorizationRequired,
   isSyncInProgress,
-} from '@/features/banking/utils/bank-sync-status';
+} from './bank-sync-status';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

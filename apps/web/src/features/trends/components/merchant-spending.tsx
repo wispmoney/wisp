@@ -4,11 +4,11 @@ import {useEffect, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {toCents} from '@/features/dashboard/utils/money';
 import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
+import {toCents} from '@/utils/money';
 
 import {useMerchantSpending} from '../api/use-merchant-spending';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {logoSliceColor} from '../utils/logo-slice-color';
 import {noDataYet} from '../utils/no-data';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';

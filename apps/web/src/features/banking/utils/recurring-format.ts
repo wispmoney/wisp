@@ -1,8 +1,8 @@
 import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
 
 export const isCounted = (series: Pick<RecurringSeries, 'hidden' | 'status'>) =>
   !series.hidden && series.status === 'ACTIVE';

@@ -10,6 +10,7 @@ import {type ReactNode, useEffect, useId, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
+import {TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
@@ -38,7 +39,6 @@ import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
 import {TagPicker} from '@/features/banking/components/tag-picker';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
-import {TextBone} from '@/features/dashboard/components/loading';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';

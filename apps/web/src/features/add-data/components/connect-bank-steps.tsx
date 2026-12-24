@@ -13,13 +13,12 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
-import {cn} from '@/utils/cn';
-import {browserRegion, countryName} from '@/utils/countries';
-import {matchesSearch} from '@/utils/text-search';
-
-import {bankConnectionsQueryOptions} from '../api/use-get-all-bank-connections';
-import {supportedBanksQueryOptions, useGetSupportedBanks} from '../api/use-get-supported-banks';
-import {BankWordmark} from './bank-wordmark';
+import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
+import {
+  supportedBanksQueryOptions,
+  useGetSupportedBanks,
+} from '@/features/banking/api/use-get-supported-banks';
+import {BankWordmark} from '@/features/banking/components/bank-wordmark';
 import {
   COUNTRY_SHAPE,
   COUNTRY_TILE,
@@ -31,7 +30,10 @@ import {
   ROW_SHAPE,
   SearchField,
   countOf,
-} from './picker-parts';
+} from '@/features/banking/components/picker-parts';
+import {cn} from '@/utils/cn';
+import {browserRegion, countryName} from '@/utils/countries';
+import {matchesSearch} from '@/utils/text-search';
 
 const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}};
 

@@ -1,8 +1,9 @@
 import type {BankConnection} from '@wisp/contracts';
 
-import {accountBalance} from '@/features/accounts/utils/account-groups';
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {localDate} from '@/features/dashboard/utils/month';
+import {localDate} from '@/utils/month';
+
+import {accountBalance} from './account-groups';
+import {isFileConnection} from './bank-sync-status';
 
 export function balanceDays(connections: readonly BankConnection[]) {
   const days = connections.flatMap((connection) => {

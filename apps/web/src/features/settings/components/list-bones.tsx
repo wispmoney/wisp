@@ -1,7 +1,7 @@
 import {ChevronRight} from 'lucide-react';
 import {Fragment, type ReactNode} from 'react';
 
-import {Bone, LoadingLabel, SentenceBone, TextBone} from '@/features/dashboard/components/loading';
+import {Bone, LoadingLabel, SentenceBone, TextBone} from '@/components/shared/loading';
 
 const MAX_ROWS = 14;
 

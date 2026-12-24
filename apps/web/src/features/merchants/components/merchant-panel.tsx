@@ -1,12 +1,12 @@
 import {MERCHANT_ERROR_COPY} from '@wisp/contracts';
 import {ArrowLeft, FileQuestion, Store} from 'lucide-react';
 
+import {PANEL_CHART_HEIGHTS} from '@/components/charts/panel-chart-heights';
+import {TextBone, TileRowsSkeleton} from '@/components/shared/loading';
 import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
-import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';

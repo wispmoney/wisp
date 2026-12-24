@@ -1,9 +1,9 @@
 import {MERCHANT_GROUP_ID_PATTERN} from '@wisp/contracts';
 import {z} from 'zod';
 
-import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
+import {MONTH_PATTERN} from '@/utils/month';
 
-import {CATEGORY_PERIOD_PATTERN} from '../utils/insights-period';
+import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
 
 // TanStack Router: parses a search value that looks like a number as one.
 const year = z.number().int().min(1900).max(2099);

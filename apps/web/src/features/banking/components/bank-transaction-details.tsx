@@ -6,9 +6,9 @@ import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {FoldButton} from '@/components/shared/fold-button';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {PROPERTY_VALUE_HEIGHT, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';

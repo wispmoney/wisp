@@ -2,7 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankTransaction} from '@wisp/contracts';
 import {endOfMonth, format, parseISO, startOfMonth} from 'date-fns';
 
-import {breakdownQueryOptions} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
+import {breakdownQueryOptions} from '@/features/banking/api/use-get-bank-transaction-breakdown';
 import {useLocalDate} from '@/hooks/use-local-date';
 
 export function useMonthSpending(transaction: BankTransaction) {

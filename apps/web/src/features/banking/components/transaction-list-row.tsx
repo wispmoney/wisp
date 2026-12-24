@@ -3,8 +3,8 @@ import type {BankTransaction} from '@wisp/contracts';
 
 import {Figure} from '@/components/core/figure';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {formatMoney} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
+import {formatMoney} from '@/utils/money';
 
 import {BANK_TRANSACTION_UNCATEGORIZED_LABEL} from '../types/bank-transaction';
 import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';

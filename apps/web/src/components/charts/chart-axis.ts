@@ -1,4 +1,4 @@
-import {getFormatter} from './money';
+import {getFormatter} from '@/utils/money';
 
 const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const FITTED_STEPS = [1, 2, 2.5, 5, 10];

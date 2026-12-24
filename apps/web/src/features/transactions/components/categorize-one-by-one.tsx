@@ -17,22 +17,22 @@ import {Progress} from '@/components/ui/progress';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useFreshBankTransactionCategoryPreview} from '@/features/banking/api/use-fresh-bank-transaction-category-preview';
+import {useUpdateBankTransactionCategory} from '@/features/banking/api/use-update-bank-transaction-category';
+import {BankTransactionCategoryChoices} from '@/features/banking/components/bank-transaction-category-choices';
+import type {CategoryDraft} from '@/features/banking/components/bank-transaction-category-draft';
+import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {
+  formatBankTransactionCompactDate,
+  resolveBankTransactionDisplayTitle,
+} from '@/features/banking/utils/formatters';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
 
-import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
-import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
-import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {
-  formatBankTransactionCompactDate,
-  resolveBankTransactionDisplayTitle,
-} from '../utils/formatters';
-import {BankTransactionCategoryChoices} from './bank-transaction-category-choices';
-import type {CategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
-import {MerchantLogoTile} from './merchant-logo-tile';
 
 const QUEUE_SIZE = 100;
 

@@ -2,12 +2,12 @@ import type {DataExport} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {useState} from 'react';
 
+import {Bone, SentenceBone, TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
-import {Bone, SentenceBone, TextBone} from '@/features/dashboard/components/loading';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 

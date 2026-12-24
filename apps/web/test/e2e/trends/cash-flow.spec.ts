@@ -13,15 +13,15 @@ import {
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
+import {boxOf} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   choosePeriod,
   leftOverFigure,
   pickComparison,
   shownPeriod,
   spentFigure,
-} from '../../utils/insights';
-import {boxOf} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

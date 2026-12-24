@@ -1,6 +1,6 @@
 import {type FetchQueryOptions, type QueryKey, useQueryClient} from '@tanstack/react-query';
 
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {merchantSpendingQuery} from './use-merchant-spending';
 import {oneOffPurchasesQuery} from './use-one-off-purchases';

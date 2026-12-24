@@ -1,4 +1,4 @@
-import {formatCurrency} from '@/utils/format-currency';
+import {formatCurrency} from './format-currency';
 
 const formatters = new Map<string, Intl.NumberFormat>();
 

@@ -1,6 +1,6 @@
 import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
 
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {isFileConnection} from './bank-sync-status';
 
 const FETCHING: readonly BankSyncStatus[] = ['IDLE', 'QUEUED', 'RUNNING', 'RATE_LIMITED'];
 

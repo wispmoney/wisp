@@ -18,7 +18,6 @@ import {
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
-import {merchantIdOf} from '../../utils/insights';
 import {
   atLargeText,
   boxOf,
@@ -35,6 +34,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {openSeries} from '../../utils/recurring';
+import {merchantIdOf} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 

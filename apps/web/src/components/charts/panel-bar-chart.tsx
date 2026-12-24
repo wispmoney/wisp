@@ -13,9 +13,9 @@ import {
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {cn} from '@/utils/cn';
 
-import {axisFormatter, axisTicks} from '../utils/chart-axis';
-import {PANEL_CHART_HEIGHTS, type PanelChartSize} from '../utils/panel-chart-heights';
+import {axisFormatter, axisTicks} from './chart-axis';
 import {Scrub} from './chart-scrub';
+import {PANEL_CHART_HEIGHTS, type PanelChartSize} from './panel-chart-heights';
 import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;

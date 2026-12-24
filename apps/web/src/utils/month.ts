@@ -2,6 +2,10 @@ import {addMonths, endOfMonth, format, parse} from 'date-fns';
 
 export const MONTH_PATTERN = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 
+export function parseCalendarDate(value: string) {
+  return parse(value, 'yyyy-MM-dd', new Date());
+}
+
 function parseMonth(month: string) {
   return parse(month, 'yyyy-MM', new Date());
 }

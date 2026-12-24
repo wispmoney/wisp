@@ -1,4 +1,4 @@
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
+import {signed, wholeCents} from '@/utils/format';
 
 import {NEUTRAL_SLICE_COLOR, isShare, shareLabel} from '../utils/spending-slices';
 import {RADIUS, WIDTH} from './spending-donut';

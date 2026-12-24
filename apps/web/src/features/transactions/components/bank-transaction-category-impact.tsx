@@ -11,21 +11,20 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {useNativeScroll} from '@/hooks/use-native-scroll';
-import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
-
-import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
+import {useUpdateBankTransactionCategory} from '@/features/banking/api/use-update-bank-transaction-category';
+import type {CategoryDraft} from '@/features/banking/components/bank-transaction-category-draft';
+import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
+import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {useEscapeBeforeSheet} from '@/features/banking/use-escape-before-sheet';
 import {
   formatBankTransactionCategory,
   formatBankTransactionDate,
   toBankTransactionCategory,
-} from '../utils/formatters';
-import {ignoreReportedError} from '../utils/ignore-reported-error';
-import type {CategoryDraft} from './bank-transaction-category-draft';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
-import {MerchantLogoTile} from './merchant-logo-tile';
+} from '@/features/banking/utils/formatters';
+import {ignoreReportedError} from '@/features/banking/utils/ignore-reported-error';
+import {useNativeScroll} from '@/hooks/use-native-scroll';
+import {cn} from '@/utils/cn';
+import {formatCurrency} from '@/utils/format-currency';
 
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 

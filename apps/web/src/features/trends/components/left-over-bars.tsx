@@ -8,16 +8,16 @@ import {
   useState,
 } from 'react';
 
-import {ChartSlider} from '@/features/dashboard/components/chart-slider';
-import {ChartTable} from '@/features/dashboard/components/chart-table';
-import {Readout, ReadoutRow, ReadoutTitle} from '@/features/dashboard/components/data-tip';
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
-import {formatMonth} from '@/features/dashboard/utils/month';
+import {ChartSlider} from '@/components/charts/chart-slider';
+import {ChartTable} from '@/components/charts/chart-table';
+import {Readout, ReadoutRow, ReadoutTitle} from '@/components/charts/data-tip';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
+import {signed, wholeCents} from '@/utils/format';
+import {formatMonth} from '@/utils/month';
 
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {type CashFlowMonth, type LeftOverScale, leftOverScale} from '../utils/cash-flow-months';
 
 export const PLOT = 'h-44';

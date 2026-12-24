@@ -1,7 +1,7 @@
 import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react';
 
-import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
+import {signed, wholeCents} from '@/utils/format';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {OTHER_SLICE, type SpendingSlice, shareLabel} from '../utils/spending-slices';

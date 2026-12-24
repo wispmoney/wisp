@@ -1,6 +1,6 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
+import {formatMoney, toCents} from '@/utils/money';
 
 import {formatAmount, formatEstimate, signed} from './recurring-format';
 

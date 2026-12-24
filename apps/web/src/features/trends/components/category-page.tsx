@@ -7,6 +7,7 @@ import {BandMessage} from '@/components/shared/band-message';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
+import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -16,36 +17,35 @@ import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-tran
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
-import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {categoryDrill} from '@/features/dashboard/utils/drill-links';
-import {wholeCents} from '@/features/dashboard/utils/format';
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
-import {monthDates} from '@/features/dashboard/utils/month';
+import {categoryDrill} from '@/features/banking/utils/drill-links';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {wholeCents} from '@/utils/format';
+import {formatMoney, toCents} from '@/utils/money';
+import {monthDates} from '@/utils/month';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
 import {useHistoryMonths} from '../api/use-history-months';
-import {useInsightsHistory} from '../api/use-insights-history';
 import {usePeriodSpending} from '../api/use-period-spending';
-import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
+import {useInsightsHistory} from '../api/use-trends-history';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/trends-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
-import {insightsSearch, periodSearch} from '../utils/insights-links';
+import {noData} from '../utils/no-data';
+import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
+import {insightsSearch, periodSearch} from '../utils/trends-links';
 import {
   calendarPeriod,
   formatPeriodSpan,
   periodMonths,
   periodOptions,
-} from '../utils/insights-period';
-import {noData} from '../utils/no-data';
-import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
+} from '../utils/trends-period';
 import {CategoryBars, CategoryBarsLoading} from './category-bars';
-import {InsightsBackLink} from './insights-back-link';
-import {InsightsGate} from './insights-gate';
 import {PeriodPicker} from './period-picker';
+import {InsightsBackLink} from './trends-back-link';
+import {InsightsGate} from './trends-gate';
 
 const TOP = 6;
 

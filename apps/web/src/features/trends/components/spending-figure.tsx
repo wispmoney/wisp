@@ -1,7 +1,7 @@
 import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 
-import {wholeCents} from '@/features/dashboard/utils/format';
-import {toCents} from '@/features/dashboard/utils/money';
+import {wholeCents} from '@/utils/format';
+import {toCents} from '@/utils/money';
 
 import {totalChange} from '../utils/spending-changes';
 import {type SpendingPeriod, countedDay} from '../utils/spending-period';

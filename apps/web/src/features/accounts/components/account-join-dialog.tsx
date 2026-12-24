@@ -21,6 +21,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
 import {BankLogo} from '@/features/banking/components/bank-logo';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {plural} from '@/features/file-import/utils/import-format';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -28,7 +29,6 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
-import {shortDate} from '../utils/account-freshness';
 import {BankLine, BankLineButton} from './bank-line';
 
 function dayRange(from: string | null, through: string | null) {

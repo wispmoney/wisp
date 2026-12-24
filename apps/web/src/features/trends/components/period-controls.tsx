@@ -17,9 +17,9 @@ import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Separator} from '@/components/ui/separator';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {formatMonth} from '@/features/dashboard/utils/month';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {focusChosen} from '@/utils/focus-chosen';
+import {formatMonth} from '@/utils/month';
 
 import {
   type SpendingPeriod,

@@ -1,9 +1,9 @@
 import {Link} from '@tanstack/react-router';
 
+import {SentenceBone} from '@/components/shared/loading';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {Button} from '@/components/ui/button';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
-import {SentenceBone} from '@/features/dashboard/components/loading';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {wasToasted} from '@/utils/api';
 

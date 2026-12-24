@@ -1,6 +1,6 @@
 import {isBankTransactionCategory} from '@wisp/contracts';
 
-import {TruncatedText} from '@/features/dashboard/components/data-tip';
+import {TruncatedText} from '@/components/charts/data-tip';
 import {cn} from '@/utils/cn';
 
 import {categoryLabel} from '../utils/bank-transaction-category-meta';

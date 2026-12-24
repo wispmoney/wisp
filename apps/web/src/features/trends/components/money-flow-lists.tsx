@@ -1,5 +1,5 @@
-import {wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
+import {wholeCents} from '@/utils/format';
 
 import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
 import {nodeColor, opens} from '../utils/money-flow-nodes';

@@ -5,10 +5,10 @@ import {useEffect, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {flowDrill} from '@/features/banking/utils/drill-links';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
-import {flowDrill} from '@/features/dashboard/utils/drill-links';
-import {toCents} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
+import {toCents} from '@/utils/money';
 
 import {useTagSpending} from '../api/use-tag-spending';
 import {noDataYet} from '../utils/no-data';

@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {buildMoneyFlow} from '../../src/features/insights/utils/money-flow';
+import {buildMoneyFlow} from '../../src/features/trends/utils/money-flow';
 
 const part = (key: string, amount: string, label = key) => ({key, label, amount, count: 1});
 const nodes = (side: {label: string; cents: number}[]) =>

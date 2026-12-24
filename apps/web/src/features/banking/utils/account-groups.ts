@@ -1,8 +1,7 @@
 import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contracts';
 
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-
 import {connectionProblem} from './account-freshness';
+import {isFileConnection} from './bank-sync-status';
 
 export type AccountEntry = {account: BankAccount; connection: BankConnection};
 export type Money = {amount: number; currency: string};

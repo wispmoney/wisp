@@ -1,7 +1,7 @@
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {groupAccounts} from '../../src/features/accounts/utils/account-groups';
+import {groupAccounts} from '../../src/features/banking/utils/account-groups';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const [current, savings] = MOCK_CONNECTION.bankAccounts;

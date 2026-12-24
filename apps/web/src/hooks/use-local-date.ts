@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 
-import {localDate} from '@/features/dashboard/utils/month';
+import {localDate} from '@/utils/month';
 
 export function useLocalDate() {
   const [date, setDate] = useState(() => localDate());

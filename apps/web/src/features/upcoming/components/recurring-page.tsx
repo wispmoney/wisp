@@ -8,6 +8,7 @@ import {flushSync} from 'react-dom';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
+import {Bone, TextBone} from '@/components/shared/loading';
 import {SECTION_HEADING} from '@/components/shared/section-heading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -18,27 +19,19 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useHasRail} from '@/hooks/use-has-rail';
-import {cn} from '@/utils/cn';
-import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
-import {savedDataStatus} from '@/utils/query-status';
-import {readStorage, writeStorage} from '@/utils/storage';
-
-import {useGetRecurringSeries} from '../api/use-get-recurring-series';
-import type {RecurringSearch} from '../types/recurring-search';
-import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
-import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
+import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
+import {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
+import {ReadoutCategoryIcon} from '@/features/banking/components/category-name';
+import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
+import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
+import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   formatAmount,
   formatPriceChange,
   isCounted,
   riseTone,
   signed,
-} from '../utils/recurring-format';
+} from '@/features/banking/utils/recurring-format';
 import {
   type MonthItem,
   itemAmount,
@@ -47,12 +40,19 @@ import {
   monthItems,
   nextMonthItems,
   pastSeries,
-} from '../utils/recurring-month';
-import {BankTransactionDetailsPanel} from './bank-transaction-details-panel';
-import {ReadoutCategoryIcon} from './category-name';
+} from '@/features/banking/utils/recurring-month';
+import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useHasRail} from '@/hooks/use-has-rail';
+import {cn} from '@/utils/cn';
+import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {savedDataStatus} from '@/utils/query-status';
+import {readStorage, writeStorage} from '@/utils/storage';
+
+import type {RecurringSearch} from '../types/recurring-search';
 import {type BarSegment, RecurringBar} from './recurring-bar';
 import {RecurringSeriesDetail} from './recurring-series-detail';
-import {SeriesTile} from './recurring-series-tile';
 
 type Open = (key: string, row: HTMLElement) => void;
 type View = 'month' | 'all';

@@ -18,7 +18,7 @@ import {API_URL, APP_ORIGIN_HEADERS, expect, home, test} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {leftOverFigure, spentFigure} from '../../utils/insights';
+import {leftOverFigure, spentFigure} from '../../utils/trends';
 
 const QUESTION = 'Which currency should totals use?';
 

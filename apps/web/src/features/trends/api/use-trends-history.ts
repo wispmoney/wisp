@@ -1,6 +1,6 @@
-import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {historyFrom} from '@/features/dashboard/utils/history';
+import {useGetBankTransactionBreakdown} from '@/features/banking/api/use-get-bank-transaction-breakdown';
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {historyFrom} from '@/utils/history';
 
 import {useHistoryMonths} from './use-history-months';
 

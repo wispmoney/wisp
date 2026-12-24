@@ -4,13 +4,13 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {openInsights, shownPeriod} from '../../utils/insights';
 import {
   animationsSettled,
   boxOf,
   dragFingerDown,
   expectNoHorizontalOverflow,
 } from '../../utils/layout';
+import {openInsights, shownPeriod} from '../../utils/trends';
 
 test.use({
   viewport: {width: 320, height: 850},

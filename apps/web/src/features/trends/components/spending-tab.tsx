@@ -4,7 +4,7 @@ import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
 
 import {usePeriodSpending} from '../api/use-period-spending';
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import {noData} from '../utils/no-data';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {GroupedSpending} from './grouped-spending';

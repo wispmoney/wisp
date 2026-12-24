@@ -2,9 +2,9 @@ import {Link} from '@tanstack/react-router';
 import type {ComponentProps, ReactNode} from 'react';
 
 import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
-import {sourceDrill} from '@/features/dashboard/utils/drill-links';
+import {sourceDrill} from '@/features/banking/utils/drill-links';
 
-import type {InsightsSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/trends-search';
 import type {MoneyFlowNode} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
 

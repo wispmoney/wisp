@@ -1,6 +1,6 @@
 import type {BankConnection, BankTransactionReviewCounts} from '@wisp/contracts';
 
-import {daysUntil} from '@/features/accounts/utils/account-freshness';
+import {daysUntil} from '@/features/banking/utils/account-freshness';
 import {
   isConnectedBank,
   isConsentEndingSoon,
