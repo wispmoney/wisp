@@ -31,7 +31,7 @@ const CHARTS = [
 ];
 
 for (const {name, address, frame, across, opens} of CHARTS)
-  test(`${name} can't be dragged off as a link, and a middle click opens it in a new tab`, async ({
+  test(`${name} stays where it is when dragged with a mouse, and opens by a click or in a new tab`, async ({
     page,
     context,
   }) => {
@@ -49,11 +49,17 @@ for (const {name, address, frame, across, opens} of CHARTS)
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    await page.mouse.move(at.x - 60, at.y + 60, {steps: 8});
+    await page.mouse.move(at.x - 6, at.y + 20, {steps: 8});
     await page.mouse.up();
     await expect(page.locator('html')).not.toHaveAttribute('data-dragged');
 
     const popup = context.waitForEvent('page');
     await page.mouse.click(at.x, at.y, {button: 'middle'});
     await expect(await popup).toHaveURL(opens);
+    await expect(page).toHaveURL(address);
+
+    await page.mouse.down();
+    await page.mouse.move(at.x + 3, at.y + 3);
+    await page.mouse.up();
+    await expect(page).toHaveURL(opens);
   });

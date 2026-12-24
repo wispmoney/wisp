@@ -9,6 +9,7 @@ type Gesture = {
   x: number;
   y: number;
   inspecting: boolean;
+  hasRead: boolean;
   timer: ReturnType<typeof setTimeout>;
 };
 
@@ -32,10 +33,10 @@ function endChartInspection(area: Element | null) {
 }
 
 type Inspection = {
-  show: (area: HTMLDivElement | null, x: number, y: number) => void;
+  show: (area: HTMLDivElement | null, x: number, y: number) => boolean | void;
   hide?: (area: HTMLDivElement | null) => void;
   readsOnTouchDown?: boolean;
-  startsAt?: (area: HTMLDivElement, x: number, y: number) => boolean;
+  canStartAt?: (area: HTMLDivElement, x: number, y: number) => boolean;
   followsEveryWay?: boolean;
 };
 
@@ -58,11 +59,15 @@ export function useChartTouch(inspection = RECHARTS) {
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const tapped = useRef(false);
+  const mousePress = useRef({x: 0, y: 0});
   const [touch, setTouch] = useState(false);
   const [inspecting, setInspecting] = useState(false);
 
   // Recharts: handles mouse/touch-move, but not pointer events or stationary touch-down.
-  const point = (x: number, y: number) => latest.current.show(ref.current, x, y);
+  const point = (x: number, y: number) => {
+    const hasRead = latest.current.show(ref.current, x, y) !== false;
+    if (gesture.current && hasRead) gesture.current.hasRead = true;
+  };
   const leave = () => latest.current.hide?.(ref.current);
 
   const finish = useCallback(() => {
@@ -89,7 +94,7 @@ export function useChartTouch(inspection = RECHARTS) {
     const area = ref.current;
     if (!area || !followsEveryWay) return;
     const holdPage = (event: Event) => {
-      if (gesture.current?.inspecting && event.cancelable) event.preventDefault();
+      if (gesture.current?.hasRead && event.cancelable) event.preventDefault();
     };
     // React: listens to touchmove passively, which can't stop the page from scrolling.
     area.addEventListener('touchmove', holdPage, {passive: false});
@@ -108,6 +113,7 @@ export function useChartTouch(inspection = RECHARTS) {
     suppressClick.current = false;
     tapped.current = false;
     if (event.pointerType === 'mouse') {
+      mousePress.current = {x: event.clientX, y: event.clientY};
       setTouch(false);
       return;
     }
@@ -117,14 +123,15 @@ export function useChartTouch(inspection = RECHARTS) {
       finish();
       return;
     }
-    const {startsAt} = latest.current;
-    if (startsAt && !startsAt(event.currentTarget, event.clientX, event.clientY)) return;
+    const {canStartAt} = latest.current;
+    if (canStartAt && !canStartAt(event.currentTarget, event.clientX, event.clientY)) return;
     if (latest.current.readsOnTouchDown) point(event.clientX, event.clientY);
     const current: Gesture = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       inspecting: false,
+      hasRead: false,
       timer: setTimeout(() => {
         activate(current);
         point(current.x, current.y);
@@ -135,6 +142,12 @@ export function useChartTouch(inspection = RECHARTS) {
 
   const onPointerMoveCapture = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse') {
+      const {x, y} = mousePress.current;
+      if (
+        event.buttons &&
+        Math.max(Math.abs(event.clientX - x), Math.abs(event.clientY - y)) >= MOVE_PX
+      )
+        suppressClick.current = true;
       setTouch(false);
       return;
     }
@@ -176,7 +189,10 @@ export function useChartTouch(inspection = RECHARTS) {
       onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
         if (event.target === event.currentTarget) end(event);
       },
-      onTouchMove: (event: TouchEvent<HTMLDivElement>) => event.stopPropagation(),
+      // apps/web/docs/frontend-conventions.md, "Charts": a chart library never sees a finger's moves.
+      [followsEveryWay ? 'onTouchMove' : 'onTouchMoveCapture']: (
+        event: TouchEvent<HTMLDivElement>,
+      ) => event.stopPropagation(),
       onDragStart: (event: DragEvent<HTMLDivElement>) => event.preventDefault(),
       onKeyDownCapture: () => setTouch(false),
       onContextMenu: (event: MouseEvent<HTMLDivElement>) => {

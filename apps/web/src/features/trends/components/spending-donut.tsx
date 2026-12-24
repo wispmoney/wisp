@@ -52,10 +52,11 @@ export function SpendingDonut({
   const {ref, handlers} = useChartTouch({
     show: (area, x, y) => {
       const place = turnAt(area!, x, y);
-      if (!place) return;
+      if (!place) return false;
       onActive(slices[starts.filter((start) => start <= place.turn * AROUND).length - 1].key);
+      return true;
     },
-    startsAt: (area, x, y) => turnAt(area, x, y)?.onRing ?? true,
+    canStartAt: (area, x, y) => turnAt(area, x, y)?.onRing ?? true,
     followsEveryWay: true,
   });
   return (

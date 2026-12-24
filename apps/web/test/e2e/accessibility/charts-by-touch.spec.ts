@@ -187,6 +187,7 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
     await finger.lift();
     await reads(keepsReading ? at[0.2] : rest);
     await expect.poll(async () => (await boxOf(plot)).y).toBeLessThan(before);
+    await expect(plot.locator('.recharts-active-dot, .recharts-tooltip-cursor')).toHaveCount(0);
   });
 
 const SLICES = [
@@ -244,4 +245,19 @@ test("Trends' ring: moving up without a hold scrolls without reading, and a touc
   await expect.poll(async () => (await boxOf(ring)).y).toBeLessThan(box.y);
   await expect(centre).toHaveText('');
   await expect(page).toHaveURL('/trends?period=2026-10');
+});
+
+test("Trends' ring: a finger resting in its empty middle reads nothing and leaves the page to scroll", async ({
+  page,
+}) => {
+  const {ring, box, pointAt, centre, finger} = await openRing(page);
+  await finger.down(pointAt(0, 0));
+  await page.waitForFunction(
+    (from) => performance.now() - from > 400,
+    await page.evaluate(() => performance.now()),
+  );
+  await finger.moveTo({y: box.y - 40});
+  await finger.lift();
+  await expect.poll(async () => (await boxOf(ring)).y).toBeLessThan(box.y);
+  await expect(centre).toHaveText('');
 });
