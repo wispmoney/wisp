@@ -8,6 +8,7 @@ import {
   createVerifiedAccount,
   expect,
   home,
+  logIn,
   loginForm,
   profileSettings,
   settingsDialog,
@@ -16,6 +17,7 @@ import {
   test,
 } from '../../fixtures';
 import {fulfillError, fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   SAVED_DATA_KEY,
   flushPersistence,
@@ -27,6 +29,19 @@ import {
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
+import {setToastsPaused, toasts} from '../../utils/toasts';
+
+const PAST_OFFLINE_LIMIT = '25:00:00';
+
+async function openWithWaitingMessage(page: Page) {
+  await page.clock.install();
+  await page.goto('/verify-email');
+  await expect(sidebar(page).navigation).toBeVisible();
+  const message = toasts(page).filter({hasText: 'Your email has already been verified.'});
+  await expect(message).toBeVisible();
+  await setToastsPaused(page, true);
+  return message;
+}
 
 const logoutLocks = (page: Page) =>
   page.evaluate(async () => {
@@ -180,8 +195,69 @@ test('logout clears private data even when its pending marker cannot be stored',
   await settingsDialog(page).logOut();
   await expect.poll(() => readSavedData(page)).toBe(null);
   await expect(sidebar(page).navigation).toBeHidden();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(toasts(page)).toContainText("Couldn't confirm the logout");
+  await toasts(page).getByRole('button', {name: 'Close'}).click();
+  await expect(toasts(page)).toContainText('Keep Wisp open until logout is confirmed');
   await context.setOffline(false);
   await expect.poll(() => serverSessionStatus(page), {timeout: 20_000}).toBe(401);
+});
+
+test('another person logging in from another tab takes away the messages of the one before', async ({
+  page,
+  context,
+  request,
+  freshAccount: _account,
+}) => {
+  const next = await createVerifiedAccount(request);
+  const message = await openWithWaitingMessage(page);
+  await context.clearCookies();
+  const other = await context.newPage();
+  await other.goto('/login');
+  await expect(message).toBeVisible();
+  await loginForm(other).logIn(next.email, next.password);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(toasts(page)).toBeHidden();
+});
+
+test('when a check finds another account signed in, messages of the one before go and saving that fails is told again', async ({
+  page,
+  freshAccount: _account,
+  request,
+}) => {
+  await page.addInitScript((key) => {
+    const setItem = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
+      this: Storage,
+      name: string,
+      value: string,
+    ) => void;
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (name === key) throw new DOMException('Full', 'QuotaExceededError');
+      setItem.call(this, name, value);
+    };
+  }, SAVED_DATA_KEY);
+  const message = await openWithWaitingMessage(page);
+  const next = await createVerifiedAccount(request);
+  await logIn(page.request, next);
+  await skipClock(page, PAST_OFFLINE_LIMIT);
+  await expect(message).toBeHidden();
+  await expect(toasts(page)).toContainText("Can't save data for offline use");
+  await expect(sidebar(page).navigation).toBeVisible();
+});
+
+test('when saved data passes its limit offline, messages go with it', async ({
+  page,
+  context,
+  freshAccount: _account,
+}) => {
+  const message = await openWithWaitingMessage(page);
+  await expect.poll(() => readSavedData(page)).not.toBe(null);
+  await context.setOffline(true);
+  await expect(offlineStatus(page)).toBeVisible();
+  await expect(message).toBeVisible();
+  await skipClock(page, PAST_OFFLINE_LIMIT);
+  await expect.poll(() => readSavedData(page)).toBe(null);
+  await expect(message).toBeHidden();
 });
 
 test('two reconnecting tabs finish a pending logout only once', async ({
