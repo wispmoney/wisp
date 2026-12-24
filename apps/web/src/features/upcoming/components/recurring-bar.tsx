@@ -36,7 +36,11 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
               'aria-label': shown.map(({label, amount}) => `${label} ${amount}`).join(', '),
             }
           : {'aria-hidden': true})}
-        className={cn(CHART_TOUCH_AREA, 'flex h-6 items-center gap-0.5')}
+        className={cn(
+          CHART_TOUCH_AREA,
+          'flex h-6 items-center gap-0.5',
+          shown.length > 0 && 'cursor-crosshair',
+        )}
         onPointerLeave={() => setHovered(null)}
       >
         {shown.length === 0 && <div className='h-2 flex-1 rounded-full bg-muted' />}

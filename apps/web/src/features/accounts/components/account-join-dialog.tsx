@@ -86,7 +86,7 @@ export function JoinDialog({
 
 type Entry = {importedAccountId: string; candidates: BankAccountJoinCandidate[]};
 
-const ROW = 'flex min-h-11 cursor-pointer gap-3 px-3 py-3 hover:wash-hover';
+const ROW = 'flex min-h-11 gap-3 px-3 py-3 hover:wash-hover';
 
 function PairsScroll({children}: {children: ReactNode}) {
   const isMobile = useIsMobile();

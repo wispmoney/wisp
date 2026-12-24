@@ -77,7 +77,7 @@ export function Leading({
 }
 
 const QUICK_PICK =
-  'hit-area focus-inside pointer-events-auto grid size-full cursor-pointer place-items-center rounded-full [&_svg]:icon-stroke';
+  'hit-area focus-inside pointer-events-auto grid size-full place-items-center rounded-full [&_svg]:icon-stroke';
 
 export function TransactionRow({
   transaction,

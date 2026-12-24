@@ -98,7 +98,7 @@ export function DocumentLayout({
 
             {headings.length > 1 && (
               <details className='group mt-6 rounded-md border lg:hidden'>
-                <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-body font-medium [&::-webkit-details-marker]:hidden'>
+                <summary className='flex min-h-11 list-none items-center justify-between px-3 text-body font-medium [&::-webkit-details-marker]:hidden'>
                   On this page
                   <ChevronDown
                     aria-hidden='true'
