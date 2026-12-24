@@ -4,7 +4,7 @@ import type {ComponentProps, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 const ICON_BUTTON = cn(
-  'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default aria-disabled:cursor-default',
+  'inline-grid shrink-0 place-items-center rounded-round text-ink',
   'transition-[background-color,color,scale,opacity] duration-press',
   'focus-inside hit-area press disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:icon-stroke',
 );

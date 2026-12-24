@@ -43,7 +43,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-8 w-full touch-manipulation items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11 [&>span]:line-clamp-1',
+      'flex h-8 w-full touch-manipulation items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent disabled:opacity-50 data-placeholder:text-muted-foreground data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11 [&>span]:line-clamp-1',
       className,
     )}
     {...props}
@@ -62,7 +62,7 @@ const SelectScrollUpButton = React.forwardRef<
 >(({className, ...props}, ref) => (
   <SelectPrimitive.ScrollUpButton
     ref={ref}
-    className={cn('flex cursor-default items-center justify-center py-1', className)}
+    className={cn('flex items-center justify-center py-1', className)}
     {...props}
   >
     <ChevronUp className='h-4 w-4' />
@@ -76,7 +76,7 @@ const SelectScrollDownButton = React.forwardRef<
 >(({className, ...props}, ref) => (
   <SelectPrimitive.ScrollDownButton
     ref={ref}
-    className={cn('flex cursor-default items-center justify-center py-1', className)}
+    className={cn('flex items-center justify-center py-1', className)}
     {...props}
   >
     <ChevronDown className='h-4 w-4' />
@@ -141,7 +141,7 @@ const SelectItem = React.forwardRef<
       <SelectPrimitive.Item
         ref={ref}
         className={cn(
-          'relative flex w-full cursor-default touch-manipulation items-center rounded-sm py-1.5 pr-2 pl-8 text-body select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11',
+          'relative flex w-full touch-manipulation items-center rounded-sm py-1.5 pr-2 pl-8 text-body select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11',
           className,
         )}
         {...props}

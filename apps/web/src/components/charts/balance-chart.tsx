@@ -182,8 +182,6 @@ export function BalanceChart({
         <ComposedChart
           data={data}
           margin={{left: 0, right: RIGHT, top: TOP, bottom: 0}}
-          // Recharts: sets its own cursor on the chart surface.
-          style={{cursor: 'inherit'}}
           onClick={(_state, event) => {
             const plot = plotRef.current?.getBoundingClientRect();
             const {clientX} = event as unknown as MouseEvent;

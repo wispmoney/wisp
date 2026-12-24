@@ -8,7 +8,7 @@ export const PAGE_LINK = {
 export const NAV = 'dock z-35 wide:ml-nav-start wide:flex wide:h-full wide:gap-nav-gap';
 
 export const NAV_ITEM = cn(
-  'relative flex min-w-0 cursor-pointer items-center justify-center font-text text-ink-quiet',
+  'relative flex min-w-0 items-center justify-center font-text text-ink-quiet',
   'transition-[color,scale,opacity] duration-press hit-area press hover:text-action',
   'max-wide:h-tab max-wide:flex-col max-wide:gap-0.5 max-wide:rounded-tab max-wide:text-tab max-wide:[--text-tab:var(--text-tab-fit)] max-wide:focus-visible:z-10 max-wide:focus-visible:after:z-10',
   'wide:h-full wide:focus-inside wide:hit-side wide:gap-2 wide:rounded-focus wide:text-nav wide:text-ink-soft',

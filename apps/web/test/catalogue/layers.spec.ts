@@ -12,6 +12,7 @@ import {
   expectPressableAcross44px,
   swipeDrawerDown,
 } from '../utils/layout';
+import {expectPointers} from '../utils/mouse-pointer';
 import {toasts} from '../utils/toasts';
 
 const PHONE = {width: 390, height: 844};
@@ -436,6 +437,21 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
     });
   });
 }
+
+test('the pointer is a hand on every working part, and an arrow on one that is off or busy', async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE);
+  await openCatalogue(page);
+  await expectPointers(page, {working: 100, off: 10});
+  for (const opener of ['filters-open', 'menu-open', 'select', 'dialog-open']) {
+    await page.locator(`[data-sample="${opener}"]`).click();
+    await expect(layer(page)).toBeVisible();
+    await expectPointers(page, {working: 2});
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+  }
+});
 
 test("choosing from a searchable list keeps choices that the list doesn't show", async ({page}) => {
   await openCatalogue(page);
