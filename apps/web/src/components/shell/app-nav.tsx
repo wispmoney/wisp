@@ -18,7 +18,6 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
-import {keepsFocusClear} from './keep-focus-clear';
 import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
 import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
@@ -58,11 +57,10 @@ export function AppNav() {
   const badgeOf = useNavBadges();
   const nav = useRef<HTMLElement>(null);
   useEffect(marksTyping, []);
-  useEffect(keepsFocusClear, []);
   useShrinkWhileScrolling(nav, useLocation({select: (location) => location.pathname}));
   return (
     <nav ref={nav} aria-label='Primary' data-testid='app-nav' className={NAV}>
-      <NavSurface />
+      <NavSurface current={NAV_ITEMS.findIndex(isCurrent)} />
       {NAV_ITEMS.map((item) => {
         const current = isCurrent(item);
         return (

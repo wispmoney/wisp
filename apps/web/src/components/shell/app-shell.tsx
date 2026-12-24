@@ -6,8 +6,10 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useIsWide} from '@/hooks/use-is-wide';
 
 import {AppNav, ProfileButton} from './app-nav';
+import {keepFocusClearOfNav} from './keep-focus-clear';
 import {PAGE_LINK} from './nav-look';
 import {useNavInPage} from './use-nav-in-page';
 
@@ -28,11 +30,13 @@ function Wordmark() {
 
 export function AppShell({children}: {children: ReactNode}) {
   const [pageTop, setPageTop] = useState<HTMLElement | null>(null);
+  const isNavInPage = useNavInPage();
+  const isNavOverPage = !useIsWide() && !isNavInPage;
   return (
     <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
       <header className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'>
         <Wordmark />
-        <Held framed={useNavInPage()} slot={pageTop}>
+        <Held framed={isNavInPage} slot={pageTop}>
           <AppNav />
         </Held>
         <div className='ml-auto flex items-center gap-mast-gap max-wide:hidden'>
@@ -51,6 +55,7 @@ export function AppShell({children}: {children: ReactNode}) {
           viewportProps={{
             'data-page-scroller': '',
             className: 'relative overscroll-contain max-md:overscroll-auto',
+            onKeyUp: isNavOverPage ? keepFocusClearOfNav : undefined,
           }}
           scrollbarProps={{className: 'z-30'}}
         >
