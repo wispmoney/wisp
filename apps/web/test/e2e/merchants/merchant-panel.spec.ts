@@ -172,6 +172,7 @@ test.describe('a merchant opened from Trends on a phone', () => {
     await animationsSettled(details.root);
     const chartTop = (await boxOf(surface)).y;
     await inspectBar(page, chartBars(overTime).first());
+    await expect(surface).toHaveCSS('cursor', 'crosshair');
     await expect(details.total).toHaveText('€40.00');
     await expect(readout).toHaveText('Aug 2026');
     await expect(interval).toBeHidden();

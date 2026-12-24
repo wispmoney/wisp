@@ -30,7 +30,7 @@ export function PickerTrigger({
       }}
       className={cn(
         variant === 'text' ? FIELD_AS_TEXT : fieldVariants({variant}),
-        'group flex min-w-0 items-center justify-between gap-2 text-left not-aria-disabled:hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:not-has-data-saving:opacity-50',
+        'group flex min-w-0 items-center justify-between gap-2 text-left not-aria-disabled:hover:bg-accent aria-disabled:not-has-data-saving:opacity-50',
         variant !== 'text' && 'h-8 text-body data-[state=open]:border-ring',
         variant === 'quiet' && 'data-[state=open]:bg-muted',
         className,

@@ -111,11 +111,7 @@ export function Switch({
         aria-labelledby={labelId}
         aria-describedby={described || undefined}
         {...data}
-        className={cn(
-          'group/switch row-surface cursor-pointer outline-none disabled:cursor-default disabled:opacity-50',
-          ROW,
-          padding,
-        )}
+        className={cn('group/switch row-surface outline-none disabled:opacity-50', ROW, padding)}
       >
         {words}
         <span
@@ -142,7 +138,11 @@ export function Switch({
           )}
         >
           {action}
-          <label htmlFor={id} aria-hidden className='min-w-0 flex-1 cursor-pointer self-stretch' />
+          <label
+            htmlFor={id}
+            aria-hidden
+            className={cn('min-w-0 flex-1 self-stretch', !disabled && !loading && 'cursor-pointer')}
+          />
         </div>
       )}
       <span role='status' className='sr-only font-text'>

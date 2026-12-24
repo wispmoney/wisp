@@ -70,7 +70,7 @@ export function ChartSlider({
       aria-valuetext={valueText}
       className={cn(
         CHART_TOUCH_AREA,
-        'relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        'relative cursor-crosshair rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
         className,
       )}
       onPointerMove={(event) =>

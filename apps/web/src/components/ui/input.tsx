@@ -14,7 +14,7 @@ const Input = React.forwardRef<
       type={type}
       className={cn(
         fieldVariants({variant}),
-        'flex h-8 py-1 text-base file:border-0 file:bg-transparent file:text-body-small file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-body',
+        'flex h-8 py-1 text-base file:border-0 file:bg-transparent file:text-body-small file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:opacity-50 aria-invalid:border-destructive md:text-body',
         className,
       )}
       ref={ref}
