@@ -6,7 +6,7 @@ import {tabTo} from '../utils/keyboard';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../utils/layout';
 import {countAfterToasts, toasts} from '../utils/toasts';
 
-const PHONE = {width: 390, height: 844};
+const PHONE = {width: 320, height: 844};
 const WIDE = {width: 1280, height: 900};
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
@@ -20,19 +20,21 @@ async function openCatalogue(page: Page) {
 
 const places = (part: Locator) =>
   part.evaluate((element) =>
-    [element, ...element.querySelectorAll('p, h2, label, button, input')].map((one) => {
-      const {top, left, width, height} = one.getBoundingClientRect();
-      const from = one.closest('[data-layer]')?.getBoundingClientRect();
-      let scrolled = 0;
-      for (let parent = one.parentElement; from && parent; parent = parent.parentElement)
-        if (!parent.matches('html, body')) scrolled += parent.scrollTop;
-      return {
-        top: from ? top - from.top + scrolled : top + scrollY,
-        left: from ? left - from.left : left,
-        width,
-        height,
-      };
-    }),
+    [element, ...element.querySelectorAll('p, h2, label, button, input:not([aria-hidden])')].map(
+      (one) => {
+        const {top, left, width, height} = one.getBoundingClientRect();
+        const from = one.closest('[data-layer]')?.getBoundingClientRect();
+        let scrolled = 0;
+        for (let parent = one.parentElement; from && parent; parent = parent.parentElement)
+          if (!parent.matches('html, body')) scrolled += parent.scrollTop;
+        return {
+          top: from ? top - from.top + scrolled : top + scrollY,
+          left: from ? left - from.left : left,
+          width,
+          height,
+        };
+      },
+    ),
   );
 
 const recordAlerts = (page: Page) =>
@@ -178,6 +180,7 @@ for (const [name, viewport, standsAt] of [
       const reminder = sample(page, 'fails-row').getByRole('button', {name: 'Reminder'});
       const pickDay = async () => {
         await reminder.click();
+        await animationsSettled(layer(page).last());
         await page.locator('[data-option]', {hasText: '3 days before'}).click();
         await expect(reminder).toHaveAccessibleName('Reminder Saving…');
       };
@@ -283,6 +286,17 @@ for (const [name, viewport, standsAt] of [
       await expect(opener).toBeFocused();
       await expect(page.getByText('Everyday account removed')).toBeVisible();
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 2 times');
+
+      await opener.click();
+      await expect(password).toHaveValue('');
+      await dialog.getByRole('button', {name: 'Hide it instead'}).click();
+      await expect(dialog.getByRole('button', {name: 'Hiding…'})).toBeVisible();
+      await password.press('Enter');
+      await expect(dialog.getByRole('button', {name: 'Try again'})).toBeVisible();
+      await expect(dialog.getByRole('alert').last()).toHaveText(
+        "Couldn't hide Everyday account. Try again.",
+      );
+      await expect(sample(page, 'confirm-sent')).toHaveText('Sent 2 times');
     });
 
     for (const [way, leave] of [
@@ -336,7 +350,8 @@ for (const [name, viewport, standsAt] of [
       await animationsSettled(locked);
       await locked.getByRole('button', {name: 'Turn on'}).click();
       await page.keyboard.press('Escape');
-      await expect(locked).toBeVisible();
+      await expect(locked).not.toHaveAttribute('data-closed');
+      await expect(locked.getByRole('button', {name: 'Turning on…'})).toBeVisible();
       await expect(locked).toHaveCount(0);
 
       await sample(page, 'blocked-open').click();
@@ -353,9 +368,11 @@ for (const [name, viewport, standsAt] of [
       const field = sample(page, 'select-field').getByRole('button', {name: 'Works for'});
       await expect(field).toHaveAccessibleName('Works for 90 days');
       await field.focus();
+      const scrolled = await page.evaluate(() => scrollY);
       await page.keyboard.press('Enter');
       const option = (label: string) => layer(page).locator('[data-option]', {hasText: label});
       await expect(option('90 days')).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBe(scrolled);
       await page.keyboard.press('ArrowDown');
       await expect(option('1 year')).toBeFocused();
       await page.keyboard.press('Escape');
@@ -383,7 +400,7 @@ for (const [name, viewport, standsAt] of [
       await animationsSettled(layer(page));
       const search = layer(page).getByRole('combobox');
       await expect(search).not.toBeFocused();
-      await expect(layer(page).getByRole('option', {selected: true})).toBeInViewport();
+      await expect(layer(page).getByRole('option', {selected: true})).toBeInViewport({ratio: 1});
       const groups = layer(page).getByRole('listbox').getByRole('group');
       await expect(groups).toHaveCount(2);
       await expect(groups.first()).toHaveAccessibleName('Your accounts');
@@ -402,10 +419,9 @@ for (const [name, viewport, standsAt] of [
       await search.fill('dollar');
       await layer(page).getByRole('option', {name: 'USD US Dollar'}).click();
 
-      await expect(layer(page)).toHaveCount(0);
       await expect(field).toHaveAccessibleName('Main currency Saving…');
-      await expect(field).toBeFocused();
       expect(layoutShifts(before, await places(part))).toEqual([]);
+      await expect(field).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
       await expect(field).toHaveAccessibleName('Main currency USD US Dollar');

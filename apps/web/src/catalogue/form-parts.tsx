@@ -20,7 +20,7 @@ import {HttpError, NetworkError} from '@/utils/api';
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
-const answered = () => new Promise((resolve) => setTimeout(resolve, 400));
+const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
 const serverError = new HttpError(500, 'Internal Server Error');
 
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
@@ -883,7 +883,7 @@ function ConfirmationDemo() {
         negative
         title='Remove Everyday account?'
         detail='Choose what happens to its transactions.'
-        note='Imports shared with another account stay.'
+        note='Shared imports stay.'
         confirm='Remove account'
         busy={remove.busy}
         busyLabel='Removing…'
