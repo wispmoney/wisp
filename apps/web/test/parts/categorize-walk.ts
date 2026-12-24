@@ -2,24 +2,37 @@ import type {Page} from '@playwright/test';
 
 export function categorizeWalk(page: Page) {
   const root = page.getByRole('dialog', {name: 'Categorize', exact: true});
-  const card = root
-    .getByRole('region')
-    .filter({hasNot: page.getByRole('heading', {name: 'All done', exact: true})})
-    .first();
-  const categories = root.getByRole('group', {name: 'Categories', exact: true});
+  const header = root
+    .getByRole('group')
+    .filter({has: page.getByRole('heading', {level: 3})})
+    .last();
+  const categories = root.getByRole('listbox', {name: 'Find category', exact: true});
+  const suggested = root.getByRole('group', {name: 'Suggested categories', exact: true});
   return {
     root,
-    progress: root.getByRole('banner').getByText(/^\d[\d,]* of \d[\d,]*$/),
-    card,
-    description: card.getByRole('paragraph').last(),
+    left: root.getByText(/^[\d,]+ payments? left$/),
+    header,
+    merchant: (name: string) => header.getByRole('heading', {name, exact: true}),
+    amount: header.getByText(/^[-+]\S*[\d.,]+$/),
+    payments: header.getByRole('button', {name: /^[\d,]+ payments?$/}),
+    payment: (name: string | RegExp) => root.getByRole('checkbox', {name}),
+    alreadyIn: (category: string) =>
+      root.getByRole('group', {name: `Already in ${category}`, exact: true}),
+    slimBar: root.locator('[data-slim-bar]'),
+    suggested,
+    onTop: (name: string | RegExp) =>
+      root
+        .getByRole('group', {name: /^(Suggested categories|Category)$/})
+        .getByRole('button', {name}),
+    allCategories: root.getByRole('button', {name: 'All categories'}),
     categories,
-    suggested: categories.getByRole('list', {name: 'Suggested', exact: true}),
-    search: root.getByRole('searchbox', {name: 'Search categories'}),
-    question: (name: string | RegExp) => root.getByRole('region', {name}),
-    done: root.getByRole('region', {name: 'All done', exact: true}),
-    close: root.getByRole('button', {name: 'Close Categorize'}),
-    previous: root.getByRole('button', {name: 'Previous', exact: true}),
+    category: (name: string) => categories.getByRole('option', {name, exact: true}),
+    search: root.getByRole('combobox', {name: 'Find category'}),
+    whereItWent: root.getByRole('list', {name: 'What went where'}),
+    close: root.getByRole('button', {name: 'Close', exact: true}),
+    previous: root.getByRole('button', {name: 'Previous'}),
     next: root.getByRole('button', {name: 'Next', exact: true}),
     skip: root.getByRole('button', {name: 'Skip for now'}),
+    finish: root.getByRole('button', {name: 'Back to Transactions'}),
   };
 }

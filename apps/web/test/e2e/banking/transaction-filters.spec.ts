@@ -653,6 +653,45 @@ test.describe('on a phone', () => {
   });
 });
 
+test('while new rows load, the old ones stay dimmed, and clearing a filter without matches never calls the list empty', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto('/transactions?search=Salary');
+  const {rows, search, clearSearchAndFilters} = transactionList(page);
+  await expect(rows).toHaveCount(1);
+  const main = page.getByRole('main');
+  const refresh = main.locator('[aria-busy=true]');
+  const noMatches = page.getByRole('heading', {name: 'No matches'});
+  let release = await holdRequests(page, /\/bank-transactions\?/);
+  try {
+    await search.fill('No such shop');
+    await expect(refresh).toHaveCSS('opacity', '0.5');
+    await expect(rows).toHaveCount(1);
+  } finally {
+    release();
+  }
+  await expect(noMatches).toBeVisible();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, {seen});
+    new MutationObserver(() => {
+      if (document.body.textContent.includes('No transactions yet')) seen.push('empty');
+    }).observe(document.body, {childList: true, subtree: true, characterData: true});
+  });
+  release = await holdRequests(page, /\/bank-transactions\?/);
+  try {
+    await clearSearchAndFilters.click();
+    await expect(main.getByText('Loading transactions')).toBeAttached();
+    await expect(noMatches).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveCount(4);
+  expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
+});
+
 test('the button that shows the transactions keeps its height inside the sheet as its count loads and changes, at every width and text size', async ({
   page,
   bankData,

@@ -1,0 +1,83 @@
+import type {BankTransactionCategory} from '@wisp/contracts';
+
+import type {CategorizeStep} from './categorize-steps';
+
+type Answer = {category: BankTransactionCategory; ticked: string[]};
+
+export type Walk = {
+  steps: CategorizeStep[];
+  at: number;
+  answers: Record<string, Answer>;
+  skipped: string[];
+  filed: Record<string, BankTransactionCategory>;
+};
+
+export const startWalk = (steps: CategorizeStep[]): Walk => ({
+  steps,
+  at: 0,
+  answers: {},
+  skipped: [],
+  filed: {},
+});
+
+const isOpen = ({answers, skipped}: Walk, {id}: CategorizeStep) =>
+  !answers[id] && !skipped.includes(id);
+
+export const isDecided = (walk: Walk, step: CategorizeStep) => !isOpen(walk, step);
+
+export const hasOpenSteps = (walk: Walk) => walk.steps.some((step) => isOpen(walk, step));
+
+function moveOn(walk: Walk): Walk {
+  const later = walk.steps.findIndex((step, index) => index > walk.at && isOpen(walk, step));
+  if (later >= 0) return {...walk, at: later};
+  const earlier = walk.steps.findIndex((step) => isOpen(walk, step));
+  return {...walk, at: earlier >= 0 ? earlier : walk.steps.length};
+}
+
+const toNext = (walk: Walk): Walk => ({
+  ...walk,
+  at: hasOpenSteps(walk) ? walk.at + 1 : walk.steps.length,
+});
+
+export function answer(walk: Walk, category: BankTransactionCategory, ticked: string[]): Walk {
+  const {id} = walk.steps[walk.at];
+  const wasDecided = !isOpen(walk, walk.steps[walk.at]);
+  const answered = {
+    ...walk,
+    answers: {...walk.answers, [id]: {category, ticked}},
+    skipped: walk.skipped.filter((other) => other !== id),
+    filed: {...walk.filed, ...Object.fromEntries(ticked.map((payment) => [payment, category]))},
+  };
+  return wasDecided ? toNext(answered) : moveOn(answered);
+}
+
+export function pass(walk: Walk): Walk {
+  const step = walk.steps[walk.at];
+  if (!isOpen(walk, step)) return toNext(walk);
+  return moveOn({...walk, skipped: [...walk.skipped, step.id]});
+}
+
+export const back = (walk: Walk): Walk => ({...walk, at: Math.max(0, walk.at - 1)});
+
+export const add = (walk: Walk, steps: CategorizeStep[]): Walk =>
+  steps.length === 0 ? walk : {...walk, steps: [...walk.steps, ...steps]};
+
+const countOf = (steps: CategorizeStep[]) =>
+  steps.reduce((count, {payments}) => count + payments.length, 0);
+
+export const paymentsIn = (walk: Walk) => countOf(walk.steps);
+export const paymentsLeft = (walk: Walk) =>
+  countOf(walk.steps.filter((step) => isOpen(walk, step)));
+
+export const paymentsSkipped = ({steps, filed}: Walk) =>
+  steps.flatMap(({payments}) => payments).filter(({id}) => !filed[id]).length;
+
+export function whereItWent({answers, filed}: Walk, {id, payments}: CategorizeStep) {
+  const ids = new Set([...payments.map((payment) => payment.id), ...(answers[id]?.ticked ?? [])]);
+  const counts = new Map<BankTransactionCategory | null, number>();
+  for (const payment of ids) {
+    const category = filed[payment] ?? null;
+    counts.set(category, (counts.get(category) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => Number(a === null) - Number(b === null));
+}

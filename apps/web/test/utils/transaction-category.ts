@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
 
 import {expect} from '../fixtures';
@@ -30,4 +30,11 @@ export function recordSavedCategoryWrites(page: Page) {
     writes.push({id: match[1], category, applyToTransactionIds});
   });
   return writes;
+}
+
+export async function pressUntil(button: Locator, arrived: Locator) {
+  await expect(async () => {
+    await button.click({timeout: 1000});
+    await expect(arrived).toBeVisible({timeout: 200});
+  }).toPass();
 }

@@ -25,6 +25,7 @@ import {
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {pressUntil} from '../../utils/transaction-category';
 import {chooseCategory} from '../../utils/transaction-details';
 import {
   filterChip,
@@ -447,14 +448,15 @@ test('Categorize on the waiting rows steps through them without suggestions, and
   await openList(page, '/transactions?waiting=true');
   await list.categorize.click();
   const walk = categorizeWalk(page);
-  await expect(walk.progress).toHaveText('1 of 2');
+  await expect(walk.left).toHaveText('2 payments left');
   expect(lists.last()?.get('filter[waiting]')).toBe('true');
   expect(lists.last()?.has('filter[uncategorized]')).toBe(false);
   await expect(walk.suggested).toHaveCount(0);
   await walk.skip.click();
-  await walk.skip.click();
-  await expect(walk.root).toContainText('0 sorted · 2 skipped, still waiting');
-  await walk.root.getByRole('button', {name: 'Back to Transactions'}).click();
+  await expect(walk.left).toHaveText('1 payment left');
+  await pressUntil(walk.skip, walk.root.getByRole('heading', {name: '2 payments skipped'}));
+  await expect(walk.whereItWent.getByRole('listitem')).toContainText(['Waiting', 'Waiting']);
+  await walk.finish.click();
   await expect(walk.root).toBeHidden();
   await expect(list.rows).toHaveCount(2);
 });

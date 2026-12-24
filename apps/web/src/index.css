@@ -633,6 +633,7 @@
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
   --spacing-figure-line: var(--text-figure);
   --spacing-key: 20px;
+  --spacing-count-room: 72px;
   --spacing-slim-bar: 44px;
   --spacing-step-lines: calc(
     3 * var(--text-identity-meta) * var(--text-identity-meta--line-height) + --spacing(1)
