@@ -391,8 +391,8 @@ describe('Bank transaction filters', () => {
 			.query({filter: {date: {from: may(1), to: may(31)}, amount: {min: '100'}}})
 			.expect(200);
 		expect(days.body.days).toEqual([
-			{date: may(5), spending: '200.00', income: '0.00', net: '-200.00'},
-			{date: may(4), spending: '0.00', income: '100.00', net: '100.00'},
+			{date: may(5), spending: '200.00', income: '0.00', net: '-200.00', count: 1},
+			{date: may(4), spending: '0.00', income: '100.00', net: '100.00', count: 1},
 		]);
 	});
 

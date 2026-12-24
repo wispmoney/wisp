@@ -324,18 +324,21 @@ test.describe('west of UTC', () => {
     expect(requests.totals.last()?.get('filter[categories][]')).toBe('SHOPPING');
   });
 
-  test("a day header shows only its own filter's total, none while it loads", async ({
+  test("a day header shows only its own rows' total: the old one until filtered rows arrive, then none until theirs loads", async ({
     page,
     bankData,
   }) => {
-    await bankData({accounts: [{transactions: history()}]});
+    const rows = history();
+    rows[3] = {...rows[3], bookingDate: '2026-11-08'};
+    await bankData({accounts: [{transactions: rows}]});
     const requests = recordLedger(page);
     const list = transactionList(page);
     await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(`/transactions?cashFlows=${encodeURIComponent('["SPENDING"]')}`);
     const sunday = list.day('Sunday 8 November').getByText(/^Day total \S/);
-    await expect(sunday).toHaveText('Day total -€10.00');
+    await expect(sunday).toHaveText('Day total -€20.00');
+    const releaseRows = await holdRequests(page, LIST);
     const release = await holdRequests(page, DAY_TOTALS);
     await filterPanel(page).open('Type');
     await filterPanel(page).choice('Income').click();
@@ -344,13 +347,17 @@ test.describe('west of UTC', () => {
       await expect
         .poll(() => requests.list.last()?.getAll('filter[cashFlows][]'))
         .toEqual(['SPENDING', 'INCOME']);
+      await expect(page.locator('main [aria-busy=true]')).toBeVisible();
+      await expect(sunday).toHaveText('Day total -€20.00');
+      releaseRows();
       await expect(list.rows).toHaveCount(50);
       await expect(list.day('Sunday 8 November')).toBeVisible();
       await expect(list.dayTotals).toHaveCount(0);
     } finally {
+      releaseRows();
       release();
     }
-    await expect(sunday).toHaveText('Day total +€15.00');
+    await expect(sunday).toHaveText('Day total +€5.00');
     await filterChip(page, 'Spending, Income').click();
     await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
   });

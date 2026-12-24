@@ -372,16 +372,6 @@ export const TEXT_STYLES: Expectation[] = [
       letterSpacing: -0.197,
     },
   },
-  {
-    sample: 'text-column',
-    both: {
-      fontFamily: GEIST,
-      fontSize: 12.26,
-      fontWeight: '460',
-      lineHeight: 17.16,
-      letterSpacing: -0.123,
-    },
-  },
 ];
 
 const FOCUS = {
@@ -2028,6 +2018,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 44.09, fontSize: 12.08, fontWeight: '430'},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'row-second', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-second',
+      part: ':scope > span:last-child > span:last-child',
+      both: {fontSize: 12.8, fontWeight: '420'},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'row-second-long', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
@@ -2157,5 +2155,25 @@ export const NARROW_ROW = {
       detail: [129, 44, 89, 16],
     },
     300: narrowRow(268, 113, 76),
+  },
+  'row-second-long': {
+    250: {
+      row: [0, 0, 218, 80],
+      mark: [0, 20, 39, 39],
+      title: [47, 4, 171, 18],
+      amount: [106, 22, 112, 19],
+      second: [47, 41, 171, 16],
+      date: [47, 60, 76, 15],
+      detail: [129, 59, 89, 16],
+    },
+    300: {
+      row: [0, 0, 268, 64],
+      mark: [0, 13, 39, 39],
+      title: [47, 6, 101, 18],
+      amount: [156, 5, 112, 19],
+      second: [47, 24, 221, 16],
+      date: [47, 44, 76, 15],
+      detail: [129, 43, 139, 16],
+    },
   },
 };
