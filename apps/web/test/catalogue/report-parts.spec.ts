@@ -2,23 +2,17 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {animationsSettled, atLargeText, atUsualText, boxOf, fingerOn} from '../utils/layout';
 import {coloursIn, isLike, tokenOf} from '../utils/pixels';
-
-const PHONE = {width: 390, height: 844};
-const WIDE = {width: 1280, height: 900};
-
-const THEMES = ['light', 'dark'] as const;
-
-async function openCatalogue(page: Page, theme: (typeof THEMES)[number] = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(page.locator('[data-bars="Every state"]')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
-
-const line = (page: Page, state: string) => page.locator(`[data-line="${state}"]`);
-const bars = (page: Page, state: string) => page.locator(`[data-bars="${state}"]`);
-const slider = (part: Locator) => part.getByRole('slider');
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', {name, exact: true});
-const layer = (page: Page) => page.locator('[data-layer]');
+import {
+  PHONE,
+  THEMES,
+  WIDE,
+  bars,
+  button,
+  layer,
+  line,
+  openCatalogue,
+  slider,
+} from '../utils/report-catalogue';
 
 const inside = async (locator: Locator) => {
   await locator.evaluate((element) => element.scrollIntoView({block: 'center'}));
@@ -268,42 +262,39 @@ test('a flat line and a day alone have ink, and a value carried on has a fainter
   page,
 }) => {
   await openCatalogue(page);
-  const paper = await tokenOf(page, '--color-paper');
-  const strength = async (state: string, run: number, from: number, to: number) => {
+  const paper = await tokenOf(page, 'paper');
+  const strongestInk = async (part: Locator, [from, to]: [number, number], trim: number) => {
+    const box = await boxOf(part);
+    const pixels = await coloursIn(page, {
+      x: box.x + box.width * from - 1,
+      y: box.y + trim,
+      width: box.width * (to - from) + 2,
+      height: box.height - 2 * trim,
+    });
+    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
+  };
+  const atFirstDay = async (state: string) => {
     const chart = slider(line(page, state));
     await chart.press('Home');
     await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
-    const box = await boxOf(line(page, state).locator('[data-chart-line]').nth(run));
-    const pixels = await coloursIn(page, {
-      x: box.x + box.width * from - 1,
-      y: box.y + box.height / 2 - 2,
-      width: box.width * (to - from) + 2,
-      height: 4,
-    });
-    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
+    return chart;
   };
-  const flat = 'The same every day, still running';
-  const carried = 'Carried on after the last day with data';
-  expect(await strength(flat, 0, 0.3, 0.6)).toBeGreaterThan(120);
-  expect(await strength('A day alone between gaps', 1, 0, 1)).toBeGreaterThan(120);
+  for (const [state, run, across] of [
+    ['The same every day, still running', 0, [0.3, 0.6]],
+    ['A day alone between gaps', 1, [0, 1]],
+  ] as [string, number, [number, number]][]) {
+    await atFirstDay(state);
+    const drawn = line(page, state).locator('[data-chart-line]').nth(run);
+    expect(await strongestInk(drawn, across, -2), state).toBeGreaterThan(120);
+  }
 
+  const carried = 'Carried on after the last day with data';
   const chart = slider(line(page, carried));
   await chart.press('End');
   await expect(chart).toHaveAttribute('aria-valuetext', /^31 Oct, €[\d,.]+, no data after 21 Oct$/);
-  await chart.press('Home');
-  await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
-  const box = await boxOf(chart);
-  const strongest = async (from: number, to: number) => {
-    const pixels = await coloursIn(page, {
-      x: box.x + box.width * from,
-      y: box.y + 8,
-      width: box.width * (to - from),
-      height: box.height - 16,
-    });
-    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
-  };
-  expect(await strongest(0.4, 0.6)).toBeGreaterThan(150);
-  const faint = await strongest(0.7, 0.95);
+  await atFirstDay(carried);
+  expect(await strongestInk(chart, [0.4, 0.6], 8)).toBeGreaterThan(150);
+  const faint = await strongestInk(chart, [0.7, 0.95], 8);
   expect(faint).toBeGreaterThan(50);
   expect(faint).toBeLessThan(110);
 });
@@ -313,7 +304,7 @@ for (const theme of THEMES)
     page,
   }) => {
     await openCatalogue(page, theme);
-    const outline = await tokenOf(page, '--color-action');
+    const outline = await tokenOf(page, 'action');
     for (const state of ['One payment', 'Every state']) {
       const chart = slider(bars(page, state));
       await chart.press('End');
@@ -337,7 +328,7 @@ for (const theme of THEMES)
         ).toBe(true);
       }
     }
-    const paper = await tokenOf(page, '--color-paper');
+    const paper = await tokenOf(page, 'paper');
     const usual = await boxOf(bars(page, 'Every state').getByTestId('usual-line'));
     const bar = await boxOf(bars(page, 'Every state').locator('[data-bar="complete"]').last());
     const across = await coloursIn(page, {
@@ -351,18 +342,59 @@ for (const theme of THEMES)
     expect(isLike(across[9], paper)).toBe(false);
   });
 
-test('labels keep apart after another year with the same names, at every width', async ({page}) => {
-  await page.setViewportSize(WIDE);
-  await openCatalogue(page);
-  await button(page, 'Show another year').click();
-  await expect(slider(bars(page, 'Another year'))).toHaveAttribute(
-    'aria-valuetext',
-    /^December 2026/,
-  );
-  for (const width of [320, 1440, 390]) {
+for (const width of [320, 1440])
+  test(`labels keep apart after another year with the same names, also when the window becomes ${width}px`, async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    await button(page, 'Show another year').click();
+    await expect(slider(bars(page, 'Another year'))).toHaveAttribute(
+      'aria-valuetext',
+      /^December 2026/,
+    );
     await page.setViewportSize({width, height: 900});
-    await expect.poll(() => labelFaults(page), `${width}px`).toEqual([]);
-  }
+    await expect.poll(() => labelFaults(page)).toEqual([]);
+  });
+
+test('labels and bars are there as soon as a chart is', async ({page}) => {
+  await page.addInitScript(() => {
+    const seen = new Map<Element, number>();
+    Object.assign(window, {firstDrawn: seen});
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll('[data-chart-labels]'))
+        if (!seen.has(row))
+          seen.set(
+            row,
+            [...row.children].filter((label) => getComputedStyle(label).visibility === 'visible')
+              .length,
+          );
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await openCatalogue(page);
+  const drawn = await page.evaluate(() => {
+    const {firstDrawn} = window as unknown as {firstDrawn: Map<Element, number>};
+    return [...firstDrawn].map(([row, labels]) => labels > 0 || row.children.length === 0);
+  });
+  expect(drawn.length).toBeGreaterThan(15);
+  expect(drawn).not.toContain(false);
+});
+
+test('the mark of a period still running is whole on all four sides', async ({page}) => {
+  await openCatalogue(page);
+  const mark = bars(page, 'Every state').locator('[data-bar-mark="so-far"]').first();
+  const [whole, stroked] = await mark.evaluate((svg) => {
+    const path = svg.querySelector('path')!;
+    const {x, y, width, height} = path.getBBox();
+    const half = parseFloat(getComputedStyle(path).strokeWidth) / 2;
+    return [
+      [svg.clientWidth, svg.clientHeight],
+      [x - half, y - half, x + width + half, y + height + half],
+    ];
+  });
+  expect(stroked[0]).toBeGreaterThanOrEqual(0);
+  expect(stroked[1]).toBeGreaterThanOrEqual(0);
+  expect(stroked[2]).toBeLessThanOrEqual(whole[0]);
+  expect(stroked[3]).toBeLessThanOrEqual(whole[1]);
 });
 
 test('bars take their room before they load, without periods and in every state', async ({

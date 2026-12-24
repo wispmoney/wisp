@@ -369,7 +369,10 @@ function BarMark({state, tone}: {state: 'complete' | 'so-far'; tone: BarSeries['
   const {width, height} = MARK;
   return (
     <svg aria-hidden data-bar-mark={state} width={width} height={height} className='shrink-0'>
-      <path {...barLook(state, tone, '')} d={barPath({left: 0, width}, height, 0, edgeOf(state))} />
+      <path
+        {...barLook(state, tone, '')}
+        d={barPath({left: 0, width}, height - edgeOf(state) / 2, 0, edgeOf(state))}
+      />
     </svg>
   );
 }

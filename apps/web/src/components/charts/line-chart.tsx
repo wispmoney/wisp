@@ -1,4 +1,4 @@
-import {useId, useRef} from 'react';
+import {useCallback, useId, useRef} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
@@ -6,6 +6,7 @@ import {cn} from '@/utils/cn';
 import {chartDates, dateShift, datesToTry} from './chart-dates';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
+import type {RowRoom} from './row-places';
 import {useRowPlaces} from './use-row-places';
 import {
   PLOT_HEIGHT,
@@ -231,10 +232,11 @@ function PointLabels({points}: {points: LinePoint[]}) {
   const count = points.length;
   const most = wide ? 5 : 3;
   const tried = datesToTry(count, most);
+  const place = useCallback((room: RowRoom) => chartDates(room, count, most), [count, most]);
   const {places: shown} = useRowPlaces(
     row,
     tried.map((index) => points[index].label).join(),
-    (room) => chartDates(room, count, most),
+    place,
   );
   const x = indexScale(count);
   return (

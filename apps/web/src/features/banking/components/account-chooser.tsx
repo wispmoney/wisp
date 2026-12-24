@@ -1,3 +1,4 @@
+import {Landmark} from 'lucide-react';
 import {useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
@@ -6,6 +7,7 @@ import {Choice, ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Layer} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
+import {StateBlock} from '@/components/core/state-block';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
@@ -84,13 +86,13 @@ export function AccountChooser({
         />
       )}
       {!failure && accounts?.length === 0 && (
-        <div className='flex flex-col items-start gap-1 py-3 font-text'>
-          <p className='text-copy text-pretty text-ink'>No accounts to choose from</p>
-          <p className='text-detail text-pretty text-ink-quiet'>
-            Hidden accounts aren&apos;t in reports. You can show them again in Accounts.
-          </p>
-          <TextLink to='/accounts'>Open Accounts</TextLink>
-        </div>
+        <StateBlock
+          size='section'
+          icon={<Landmark />}
+          title='No accounts to choose from'
+          detail="Hidden accounts aren't in reports. You can show them again in Accounts."
+          action={<TextLink to='/accounts'>Open Accounts</TextLink>}
+        />
       )}
       {!failure && accounts?.length !== 0 && (
         <div className='flex flex-wrap items-center gap-x-6 font-text pointer-coarse:min-h-touch'>

@@ -1,4 +1,4 @@
-import {type RefObject, useEffectEvent, useLayoutEffect, useState} from 'react';
+import {type RefObject, useLayoutEffect, useState} from 'react';
 
 import type {RowRoom} from './row-places';
 
@@ -8,24 +8,24 @@ export function useRowPlaces<T>(
   place: (room: RowRoom) => T[],
 ) {
   const [layout, setLayout] = useState({width: 0, height: 0, places: [] as T[]});
-  const measure = useEffectEvent(() => {
+  useLayoutEffect(() => {
     const labels = row.current!;
     const plot = labels.parentElement!;
-    setLayout({
-      width: plot.clientWidth,
-      height: plot.clientHeight,
-      places: place({
-        plot: plot.clientWidth,
-        line: labels.offsetHeight,
-        labels: Array.from(labels.children, (label) => (label as HTMLElement).offsetWidth),
-      }),
-    });
-  });
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(row.current!);
-    observer.observe(row.current!.parentElement!);
+    const measure = () =>
+      setLayout({
+        width: plot.clientWidth,
+        height: plot.clientHeight,
+        places: place({
+          plot: plot.clientWidth,
+          line: labels.offsetHeight,
+          labels: Array.from(labels.children, (label) => (label as HTMLElement).offsetWidth),
+        }),
+      });
+    const observer = new ResizeObserver(measure);
+    observer.observe(labels);
+    observer.observe(plot);
+    measure();
     return () => observer.disconnect();
-  }, [row, key]);
+  }, [row, key, place]);
   return layout;
 }

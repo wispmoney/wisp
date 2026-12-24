@@ -9,21 +9,9 @@ import {
   expectPressableAcross44px,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
+import {PHONE, THEMES, WIDE, bars, button, layer, openCatalogue} from '../utils/report-catalogue';
 
-const PHONE = {width: 390, height: 844};
-const WIDE = {width: 1280, height: 900};
 const SIZES = {phone: PHONE, wide: WIDE};
-const THEMES = ['light', 'dark'] as const;
-
-async function openCatalogue(page: Page, theme: (typeof THEMES)[number] = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(page.getByRole('button', {name: 'Choose period'})).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
-
-const bars = (page: Page, state: string) => page.locator(`[data-bars="${state}"]`);
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', {name, exact: true});
-const layer = (page: Page) => page.locator('[data-layer]');
 
 for (const [size, viewport] of Object.entries(SIZES))
   test.describe(`choosing on a ${size}`, () => {

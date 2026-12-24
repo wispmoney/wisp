@@ -1,5 +1,7 @@
 import type {Page} from '@playwright/test';
 
+import {themeColour} from './panel-chart';
+
 type Clip = {x: number; y: number; width: number; height: number};
 
 export async function coloursIn(page: Page, clip: Clip) {
@@ -17,17 +19,11 @@ export async function coloursIn(page: Page, clip: Clip) {
   }, picture);
 }
 
-export const tokenOf = (page: Page, name: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('i');
-    probe.style.color = `var(${name})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe)
-      .color.match(/[\d.]+/g)!
-      .map(Number);
-    probe.remove();
-    return colour.slice(0, 3);
-  }, name);
+export const tokenOf = async (page: Page, token: string) =>
+  (await themeColour(page, token))
+    .match(/[\d.]+/g)!
+    .slice(0, 3)
+    .map(Number);
 
 export const isLike = (one: number[], other: number[]) =>
   one.every((channel, i) => Math.abs(channel - other[i]) <= 12);

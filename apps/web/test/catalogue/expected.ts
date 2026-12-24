@@ -1110,6 +1110,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Choice list': [
     {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child',
+      both: {height: 52.3125, columnGap: 12},
+      wide: {height: 50.875},
+    },
+    {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 31, height: 31},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'choice-bones',
+      part: '[role="status"] > :last-child > :last-child',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
       sample: 'choice',
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
