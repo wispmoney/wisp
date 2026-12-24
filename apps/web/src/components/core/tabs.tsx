@@ -20,7 +20,7 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
         className={cn(
           'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
           wraps
-            ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))]'
+            ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
             : 'auto-cols-fr grid-flow-col',
         )}
       >

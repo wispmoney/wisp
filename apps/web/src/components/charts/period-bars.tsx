@@ -104,7 +104,7 @@ export function PeriodBars({
       ) : (
         <ChartRoom />
       )}
-      <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4'>
+      <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
         <HoldRoom room={[<Legend key='full' series={series} usual={usual?.label} soFar />]}>
           <Legend
             series={series}

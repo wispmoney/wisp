@@ -706,6 +706,7 @@
   --spacing-context: 48px;
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
+  --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
@@ -1950,7 +1951,10 @@
     button,
     summary,
     input:is([type='checkbox'], [type='radio']),
-    label:has(input:is([type='checkbox'], [type='radio']), button:is([role='checkbox'], [role='switch'])),
+    label:has(
+      input:is([type='checkbox'], [type='radio']),
+      button:is([role='checkbox'], [role='switch'])
+    ),
     [role='option'],
     [role^='menuitem']
   ) {
