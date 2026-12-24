@@ -61,7 +61,14 @@ window.addEventListener('pageshow', (event) => {
 drawUnderAndroidGestureBar();
 
 const TEXT_FONT_LIMIT_MS = 300;
-const PAGES_WITHOUT_INTER = ['/transactions'];
+const PAGES_WITHOUT_INTER = [
+  '/transactions',
+  '/login',
+  '/signup',
+  '/verify-email',
+  '/reset-password',
+  '/reminder-off',
+];
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -115,7 +122,7 @@ if (!('locks' in navigator)) {
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPage, (error: unknown) =>
             isSignedOut(error)
-              ? void startFont('Inter Variable')
+              ? void startFont('Newsreader Variable')
               : loadInitialPageAndCheckSessionAgain(),
           );
   void ready.then(() => {

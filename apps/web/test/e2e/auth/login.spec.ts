@@ -16,7 +16,12 @@ import {
   transactionList,
   verifyEmailForm,
 } from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {
+  expectSaidOnce,
+  expectUnrecognizedFailures,
+  failureAtButton,
+} from '../../utils/access-pages';
+import {holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {CORRECTED, OTHERS, SHOP} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
@@ -48,7 +53,7 @@ test.describe('Login', () => {
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
       ]);
     });
 
@@ -60,11 +65,11 @@ test.describe('Login', () => {
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
       expect(await entrances()).toEqual([
         {element: 'Create your Wisp account', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
       ]);
     });
 
-    test('with reduced motion, auth headings and form cards appear without fading in', async ({
+    test('with reduced motion, auth headings and forms appear without fading in', async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
@@ -78,11 +83,13 @@ test.describe('Login', () => {
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
         {element: 'Reset your password', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
         {element: 'Check your email', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
       ]);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
     });
 
     test('shows the login form while the requested page is still loading', async ({
@@ -213,6 +220,20 @@ test.describe('Login', () => {
       await expect(verifyEmailForm(page).heading).toBeVisible();
     });
 
+    test('Help opens from the login page, and Back returns to it with the email still there', async ({
+      page,
+    }) => {
+      await page.goto('/login');
+      const form = loginForm(page);
+      await form.email.fill('user@example.com');
+      await form.help.click();
+      await expect(page).toHaveURL('/help');
+      await page.goBack();
+      await expect(page).toHaveURL('/login');
+      await expect(form.email).toHaveValue('user@example.com');
+      await expect(form.password).toHaveValue('');
+    });
+
     test('should navigate to signup on link click', async ({page}) => {
       await page.goto('/login');
       await loginForm(page).signUp.click();
@@ -226,10 +247,7 @@ test.describe('Login', () => {
       await page.goto('/login');
       await loginForm(page).forgotPassword.click();
       await expect(page).toHaveURL('/reset-password');
-      await expect(page.getByRole('heading', {level: 1, name: 'Reset your password'})).toHaveCSS(
-        'opacity',
-        '1',
-      );
+      await expect(page.getByRole('heading', {level: 1})).toBeFocused();
       await expect(page.getByRole('region', {name: 'Reset your password'})).toHaveCSS(
         'opacity',
         '1',
@@ -237,9 +255,9 @@ test.describe('Login', () => {
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
         {element: 'Reset your password', shownAtOnce: false},
-        {element: 'form card', shownAtOnce: false},
+        {element: 'form', shownAtOnce: false},
       ]);
     });
   });
@@ -260,6 +278,30 @@ test.describe('Login', () => {
         await expect(page.getByText(error)).toBeVisible();
       });
     }
+
+    test('a failure the form does not recognize shows one line at the button, keeps what was typed and moves nothing', async ({
+      page,
+    }) => {
+      await page.goto('/login');
+      const form = loginForm(page);
+      await form.email.fill('user@example.com');
+      await form.password.fill('example-password');
+      const places = await expectUnrecognizedFailures(page, {
+        url: `${API_URL}/auth/login`,
+        send: () => form.submit.click(),
+        button: form.submit,
+        message: "Couldn't log you in. Try again.",
+        fields: [form.email, form.password],
+      });
+      expect(places).toHaveLength(1);
+
+      await rateLimited(page, `${API_URL}/auth/login`, {times: 1});
+      await form.submit.click();
+      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await loseReplies(page, `${API_URL}/auth/login`, {times: 1, arrives: false});
+      await form.submit.click();
+      await expectSaidOnce(page, failureAtButton(page, "Couldn't log you in. Try again."));
+    });
 
     test('an incorrect password shows its error and is asked for again', async ({
       page,

@@ -1,20 +1,18 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {verificationCodeInvalidMessage} from '@wisp/contracts';
-import {REGEXP_ONLY_DIGITS} from 'input-otp';
-import {CircleAlert} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type FormEvent, useEffect, useRef, useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Alert, AlertDescription} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
-import {Form, FormControl, FormField, FormItem, FormMessage} from '@/components/ui/form';
-import {InputOTP, InputOTPGroup, InputOTPSlot} from '@/components/ui/input-otp';
-import {PasswordInputField} from '@/components/ui/password-input-field';
-import {errorCode, wasToasted} from '@/utils/api';
+import {Button} from '@/components/core/button';
+import {CodeField, PasswordField} from '@/components/core/field';
+import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {errorCode} from '@/utils/api';
 
 import {useVerifyEmail} from '../../api/use-verify-email';
-import {EmailVerifyForm, emailVerifyFormSchema} from '../../types/email-verify.dto';
+import {VERIFICATION_CODE} from '../../types/email-verify.dto';
+import {accessFailureRoom, signUpFailure} from '../../utils/access-failure';
+import {AccountForPasswordManager} from '../account-for-password-manager';
+
+const CONFIRM_FAILED = "Couldn't confirm your email. Try again.";
+const CONFIRM_ROOM = accessFailureRoom(CONFIRM_FAILED);
 
 type VerifyEmailFormProps = {
   email: string;
@@ -23,108 +21,85 @@ type VerifyEmailFormProps = {
 };
 
 export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEmailFormProps) {
-  const {verifyEmail, isPending: isVerifying} = useVerifyEmail();
+  const {verifyEmail, isPending} = useVerifyEmail();
   const asksPassword = rememberedPassword === undefined;
-  const [failure, setFailure] = useState<string | null>(null);
-
-  const form = useForm<EmailVerifyForm>({
-    resolver: zodResolver(emailVerifyFormSchema),
-    mode: 'onChange',
-    defaultValues: {code: linkCode ?? '', password: rememberedPassword ?? ''},
-  });
-
-  async function confirm({code, password}: EmailVerifyForm, quiet = false) {
+  const [code, setCode] = useState(linkCode ?? '');
+  const [password, setPassword] = useState(rememberedPassword ?? '');
+  const [failure, setFailure] = useState<FormMessageContent | null>(null);
+  const [isRefused, setRefused] = useState(false);
+  const refusal = verificationCodeInvalidMessage({asksPassword});
+  const clearProblems = () => {
+    setRefused(false);
     setFailure(null);
-    await verifyEmail(
+  };
+
+  const confirm = ({quiet = false} = {}) => {
+    clearProblems();
+    verifyEmail(
       {email, code, password, quiet},
       {
         onError: (error) => {
-          if (errorCode(error, ['verification_code_invalid'])) {
-            setFailure(verificationCodeInvalidMessage({asksPassword}));
-          } else if (!wasToasted(error)) {
-            setFailure("Couldn't confirm your email. Try again.");
-          }
+          if (errorCode(error, ['verification_code_invalid'])) setRefused(true);
+          else setFailure(signUpFailure(error, CONFIRM_FAILED));
         },
       },
-    ).catch(() => undefined);
-  }
-
-  const onSubmit = (values: EmailVerifyForm) => confirm(values);
+    );
+  };
 
   const submittedLink = useRef(false);
   useEffect(() => {
     if (submittedLink.current || !linkCode || asksPassword) return;
     submittedLink.current = true;
-    void form.handleSubmit((values) => confirm(values, true))();
+    confirm({quiet: true});
   });
 
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!isPending) confirm();
+  };
+
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className='flex flex-col gap-3'>
-        <FormField
-          control={form.control}
-          name='code'
-          render={({field}) => (
-            <FormItem className='flex flex-col items-center'>
-              <FormControl>
-                <InputOTP
-                  data-testid='input-otp'
-                  maxLength={6}
-                  {...field}
-                  value={String(field.value || '')}
-                  pattern={REGEXP_ONLY_DIGITS}
-                  inputMode='numeric'
-                  autoComplete='one-time-code'
-                  aria-label='6-digit verification code'
-                  containerClassName='w-full justify-center'
-                  disabled={isVerifying}
-                >
-                  <InputOTPGroup className='grid w-full max-w-xs grid-cols-6 gap-1'>
-                    <InputOTPSlot index={0} className='h-11 w-full rounded-md border' />
-                    <InputOTPSlot index={1} className='h-11 w-full rounded-md border' />
-                    <InputOTPSlot index={2} className='h-11 w-full rounded-md border' />
-                    <InputOTPSlot index={3} className='h-11 w-full rounded-md border' />
-                    <InputOTPSlot index={4} className='h-11 w-full rounded-md border' />
-                    <InputOTPSlot index={5} className='h-11 w-full rounded-md border' />
-                  </InputOTPGroup>
-                </InputOTP>
-              </FormControl>
-              <FormMessage className='pt-1 text-center' />
-            </FormItem>
-          )}
+    <form onSubmit={onSubmit} noValidate>
+      <div className='flex flex-col gap-5'>
+        <CodeField
+          label='6-digit verification code'
+          value={code}
+          onValueChange={(value) => {
+            setCode(value);
+            clearProblems();
+          }}
+          failure={{text: isRefused ? refusal : undefined, room: [refusal]}}
+          refused={isRefused}
+          busy={isPending}
+          data-testid='input-otp'
         />
         {asksPassword && (
-          <FormField
-            control={form.control}
-            name='password'
-            render={({field, fieldState}) => (
-              <PasswordInputField<EmailVerifyForm, 'password'>
-                field={field}
-                fieldState={fieldState}
-                label='Password'
-                description='The password you chose when you signed up.'
-                id='verify-password'
-                autoComplete='current-password'
-                disabled={isVerifying}
-              />
-            )}
-          />
+          <div>
+            <AccountForPasswordManager email={email} />
+            <PasswordField
+              label='Password'
+              hint='The password you chose when you signed up.'
+              autoComplete='current-password'
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearProblems();
+              }}
+              busy={isPending}
+            />
+          </div>
         )}
-        {failure && (
-          <Alert variant='destructive' role='alert'>
-            <CircleAlert aria-hidden='true' />
-            <AlertDescription>{failure}</AlertDescription>
-          </Alert>
-        )}
-        <Button
-          type='submit'
-          disabled={isVerifying || !form.formState.isValid}
-          className='mt-1 w-full'
-          data-testid='verify-button'
-        >
-          {isVerifying ? <PendingLabel>Verifying…</PendingLabel> : <span>Verify email</span>}
-        </Button>
-      </form>
-    </Form>
+      </div>
+      <FormMessage message={failure} room={CONFIRM_ROOM} />
+      <Button
+        type='submit'
+        busy={isPending}
+        busyLabel='Verifying…'
+        disabled={!VERIFICATION_CODE.test(code) || !password}
+        data-testid='verify-button'
+      >
+        Verify email
+      </Button>
+    </form>
   );
 }

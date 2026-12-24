@@ -629,7 +629,6 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
-  const signedIn = await statusBar(page);
   await page.context().clearCookies();
   await page.goto('/login');
   await expect(sidebar(page).navigation).toHaveCount(0);
@@ -641,7 +640,6 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
-  expect((await statusBar(page)).status).not.toBe(signedIn.status);
 });
 
 const statusBar = (page: Page) =>

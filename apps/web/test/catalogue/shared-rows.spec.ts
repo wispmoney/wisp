@@ -461,44 +461,43 @@ test('a bill waiting for a bank shows the longest text that fits on its line, an
 
 const SHARED = ['property-rows', 'link-rows', 'task-rows', 'switch-rows', 'failed-loads', 'empty'];
 
-test('every row, failed load and page state keeps its text inside its own width at usual and at 150% text', async ({
-  page,
-}) => {
-  test.slow();
-  const cut = () =>
-    page.evaluate(
-      (ids) =>
-        ids.flatMap((id) =>
-          [
-            ...document.querySelectorAll<HTMLElement>(`[aria-labelledby="${id}"] .gap-2 > div`),
-          ].flatMap((specimen) => {
-            const room = specimen.getBoundingClientRect();
-            const words = document.createTreeWalker(specimen, NodeFilter.SHOW_TEXT);
-            const outside: string[] = [];
-            while (words.nextNode()) {
-              if (!words.currentNode.textContent!.trim()) continue;
-              const parent = words.currentNode.parentElement!;
-              if (parent.closest('.sr-only, .truncate') || !parent.checkVisibility()) continue;
-              const range = document.createRange();
-              range.selectNodeContents(words.currentNode);
-              const {left, right} = range.getBoundingClientRect();
-              if (left < room.left - 0.5 || right > room.right + 0.5)
-                outside.push(words.currentNode.textContent!.slice(0, 40));
-            }
-            return outside;
-          }),
-        ),
-      SHARED,
-    );
-  for (const width of [320, 390, 1000, 1440]) {
+for (const width of [320, 390, 1000, 1440])
+  test(`every row, failed load and page state at ${width}px keeps its text inside its own width at usual and at 150% text`, async ({
+    page,
+  }) => {
+    test.slow();
+    const cut = () =>
+      page.evaluate(
+        (ids) =>
+          ids.flatMap((id) =>
+            [
+              ...document.querySelectorAll<HTMLElement>(`[aria-labelledby="${id}"] .gap-2 > div`),
+            ].flatMap((specimen) => {
+              const room = specimen.getBoundingClientRect();
+              const words = document.createTreeWalker(specimen, NodeFilter.SHOW_TEXT);
+              const outside: string[] = [];
+              while (words.nextNode()) {
+                if (!words.currentNode.textContent!.trim()) continue;
+                const parent = words.currentNode.parentElement!;
+                if (parent.closest('.sr-only, .truncate') || !parent.checkVisibility()) continue;
+                const range = document.createRange();
+                range.selectNodeContents(words.currentNode);
+                const {left, right} = range.getBoundingClientRect();
+                if (left < room.left - 0.5 || right > room.right + 0.5)
+                  outside.push(words.currentNode.textContent!.slice(0, 40));
+              }
+              return outside;
+            }),
+          ),
+        SHARED,
+      );
     await page.setViewportSize({width, height: 900});
     await openCatalogue(page);
-    expect(await cut(), `at ${width}px`).toEqual([]);
+    expect(await cut()).toEqual([]);
     await atLargeText(page, async () => {
-      expect(await cut(), `at ${width}px, 150% text`).toEqual([]);
+      expect(await cut(), '150% text').toEqual([]);
     });
-  }
-});
+  });
 
 for (const [width, at] of [
   [320, atUsualText],

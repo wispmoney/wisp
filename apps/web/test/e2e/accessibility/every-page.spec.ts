@@ -198,16 +198,11 @@ const PAGES: PageScan[] = [
   {route: '/reset-password', visit: signedOut('/reset-password')},
   {
     route: '/reminder-off',
-    visit: async (page) => {
-      // eslint-disable-next-line wisp-playwright/mock-helper -- the code arrives only in a reminder email
-      await page.route(`${API_URL}/import-reminders/unsubscribe`, (route) =>
-        route.fulfill({status: 204}),
-      );
-      return {
+    visit: (page) =>
+      Promise.resolve({
         url: '/reminder-off#example-code',
-        ready: [page.getByText(/^The reminder is off/)],
-      };
-    },
+        ready: [page.getByRole('button', {name: 'Turn off reminder'})],
+      }),
   },
   {route: '/privacy', visit: signedOut('/privacy')},
   {route: '/terms', visit: signedOut('/terms')},

@@ -68,8 +68,8 @@ Each outcome is reported once: an `Alert`, a notice, or neither.
 ## Fonts
 
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins that list once nothing on it is drawn in Inter, or its text would change font after it appears.
-- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with, so the whole typeface downloads only for other serif text. `src/main.tsx` starts it on Home once the session is known, so a signed-out visitor doesn't download it. It is a family of its own, because letters and punctuation from two files lose their kerning. Section headings need the whole typeface: on a first visit Home asks for it only after its first figure, and its grey headings wait for it (`src/features/home/use-first-visit.ts`), so it never delays the figure or changes a heading's letters.
-- Start-up with a session waits for Geist beside the page's code, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, and the buttons at the right edge would move. The login page waits for no font.
+- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with, so the whole typeface downloads only for other serif text. `src/main.tsx` starts it on Home once the session is known, so a signed-out visitor doesn't download it: the login pages' titles need the whole typeface, which starts instead. It is a family of its own, because letters and punctuation from two files lose their kerning. Section headings need the whole typeface: on a first visit Home asks for it after its first figure, and grey headings wait for it (`src/features/home/use-first-visit.ts`), so it never delays the figure.
+- Start-up with a session waits for Geist, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, which would move buttons at the right edge. The login page waits for no font.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
 
@@ -133,6 +133,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check failed for another reason than being signed out.
+- After a session ends by itself, the next login by the same account returns to the page that was open; the first page kept wins until then. The browser tab keeps the account's id from login on, because saved data goes after a day, and at the end the page's address with it (`src/utils/return-page.ts`), never in the login page's address, since an address can hold search text. Logging out by hand forgets it.
 
 ## Query caches
 

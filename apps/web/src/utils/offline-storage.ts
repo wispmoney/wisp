@@ -13,6 +13,7 @@ import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {readStorage, writeStorage} from '@/utils/storage';
 
@@ -78,7 +79,7 @@ export function dropSavedData(queryClient: QueryClient, next: Account | null = n
 
 export function createOfflinePersistence(
   queryClient: QueryClient,
-  signOut: () => void,
+  signOut: (options: {expired: boolean}) => void,
 ): Omit<PersistQueryClientOptions, 'queryClient'> {
   const cache = queryClient.getQueryCache();
   const isShown = ({queryHash}: SavedQuery) => !!cache.get(queryHash)?.getObserversCount();
@@ -129,11 +130,14 @@ export function createOfflinePersistence(
     };
   };
 
-  onAccountChangeElsewhere((signedInAccountId) => {
+  onAccountChangeElsewhere((signedInAccountId, {expired}) => {
     const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
     if (account) {
-      if (account.id !== signedInAccountId) signOut();
-    } else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
+      if (account.id !== signedInAccountId) signOut({expired});
+      return;
+    }
+    if (!signedInAccountId && !expired) forgetReturnPage();
+    if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
         .then(() => queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}));

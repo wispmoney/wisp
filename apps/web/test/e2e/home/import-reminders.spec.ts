@@ -11,16 +11,24 @@ import type {
 
 import {toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, addDataSheet, expect, test} from '../../fixtures';
+import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   errorReply,
+  fulfillError,
   fulfillJson,
   holdRequests,
   mockApi,
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  watchPlaces,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -271,31 +279,60 @@ test('an account made before the reminder step lists out-of-date accounts but is
   ]);
 });
 
-test('the link in a reminder email turns it off without logging in, and says so when the link no longer works', async ({
+test('the link in a reminder email asks first, turns the reminder off on a press without logging in, and says so when it could not or the link no longer works', async ({
   page,
 }) => {
   const sent: string[] = [];
+  let answers = false;
   // eslint-disable-next-line wisp-playwright/mock-helper -- the code arrives only in a reminder email, which the API sends on its own schedule
   await page.route(`${API_URL}/import-reminders/unsubscribe`, async (route) => {
     const {token} = route.request().postDataJSON() as ImportReminderUnsubscribe;
     sent.push(token);
-    await (token === 'example-code' ? route.fulfill({status: 204}) : route.fallback());
+    if (token !== 'example-code') return route.fallback();
+    return answers ? route.fulfill({status: 204}) : fulfillError(route, 500);
   });
+  const heading = page.getByRole('heading', {level: 1});
+  const turnOff = page.getByRole('button', {name: 'Turn off reminder', exact: true});
+  const open = async (code: string) => {
+    await page.goto('about:blank');
+    await page.goto(`/reminder-off#${code}`);
+  };
 
-  await page.goto('/reminder-off#example-code');
-  await expect(page.getByRole('status')).toHaveText(
-    "The reminder is off, so it won't email you again. You can turn it back on in Notifications.",
-  );
-  expect(sent).toEqual(['example-code']);
+  await open('example-code');
+  await expect(page).toHaveTitle('Import reminder · Wisp');
+  await expect(heading).toHaveText('Turn off this reminder?');
+  await expect(turnOff).toBeEnabled();
+  await expectLoaded(page);
+  expect(sent).toEqual([]);
   expect(page.url()).not.toContain('?');
 
+  const places = await watchPlaces(page.locator('h1'), page.locator('main button, main a'));
+  await turnOff.click();
+  await expectSaidOnce(page, failureAtButton(page, "Couldn't turn off the reminder."));
+  expect(await places()).toHaveLength(1);
+  answers = true;
+  await page.getByRole('button', {name: 'Try again', exact: true}).click();
+  await expect(heading).toHaveText('The reminder is off');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAccessibleDescription(
+    /^It won't email you again\. You can turn it back on in Notifications ?\.$/,
+  );
+  expect(sent).toEqual(['example-code', 'example-code']);
+
+  await open('example-code');
+  await turnOff.click();
+  await expect(heading).toHaveText('The reminder is off');
+
   for (const brokenCode of ['A'.repeat(43), 'cut-off-code']) {
-    await page.goto('about:blank');
-    await page.goto(`/reminder-off#${brokenCode}`);
-    await expect(page.getByRole('status')).toHaveText(
-      "This link doesn't work. Log in and turn the reminder off in Settings › Notifications.Open Notifications",
+    await open(brokenCode);
+    await turnOff.click();
+    await expect(heading).toHaveText("This link doesn't work");
+    await expect(heading).toHaveAccessibleDescription(
+      'Log in and turn the reminder off in Settings › Notifications.',
     );
   }
+  await open('');
+  await expect(heading).toHaveText("This link doesn't work");
   await expect(page.getByRole('link', {name: 'Open Notifications'})).toHaveAttribute(
     'href',
     '/settings/notifications',

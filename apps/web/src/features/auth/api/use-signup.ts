@@ -20,14 +20,14 @@ function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
 export const useSignUp = () => {
   const navigate = useNavigate();
 
-  const {mutateAsync: signUp, isPending} = useMutation<void, HttpError, SignUpRequest>({
+  const {mutate: signUp, isPending} = useMutation<void, HttpError, SignUpRequest>({
     mutationFn: async (signUpDto: SignUpRequest) => {
       const body = {
         ...signUpDto,
         timeZone: browserTimeZone(),
         ...sourceTag(),
       } satisfies SignUpRequest;
-      await api.post('/auth/signup', body);
+      await api.post('/auth/signup', body, {failsInPlace: true});
     },
     onSuccess: (_data, {email, password}) => {
       rememberSignUpPassword(email, password);

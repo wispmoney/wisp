@@ -69,11 +69,6 @@
       "count": 5
     }
   },
-  "src/components/shared/layout/logo-link.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/components/shared/layout/page-header.tsx": {
     "design/values": {
       "count": 2
@@ -247,51 +242,6 @@
   "src/features/add-data/components/connect-bank-steps.tsx": {
     "design/values": {
       "count": 10
-    }
-  },
-  "src/features/auth/components/auth-layout.tsx": {
-    "design/values": {
-      "count": 11
-    }
-  },
-  "src/features/auth/components/login-form.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/auth/components/login-page.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/auth/components/reminder-off-page.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/auth/components/reset-password/reset-password-request.tsx": {
-    "design/values": {
-      "count": 15
-    }
-  },
-  "src/features/auth/components/reset-password/reset-password-verify.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
-  "src/features/auth/components/signup-page.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/auth/components/verify-email/verify-email-form.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/auth/components/verify-email/verify-email-page.tsx": {
-    "design/values": {
-      "count": 8
     }
   },
   "src/features/banking/api/use-bank-logos.ts": {

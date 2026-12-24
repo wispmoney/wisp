@@ -19,7 +19,6 @@ export type FormMessageContent = {
 type FormMessageProps = {
   message: FormMessageContent | null;
   room?: readonly FormMessageContent[];
-  'data-sample'?: string;
 };
 
 function Words({kind, title, text, action}: FormMessageContent) {
@@ -38,13 +37,10 @@ function Words({kind, title, text, action}: FormMessageContent) {
   );
 }
 
-export function FormMessage({message, room = [], ...data}: FormMessageProps) {
+export function FormMessage({message, room = []}: FormMessageProps) {
   const isFailure = message?.kind === 'failure';
   return (
-    <div
-      className='grid min-h-8 grid-cols-1 items-center py-1.5 font-text text-detail text-ink-soft *:col-start-1 *:row-start-1'
-      {...data}
-    >
+    <div className='grid min-h-8 grid-cols-1 items-center py-1.5 font-text text-detail text-ink-soft *:col-start-1 *:row-start-1'>
       {room.map((content, index) => (
         <div key={index} inert className='invisible'>
           <Words {...content} />

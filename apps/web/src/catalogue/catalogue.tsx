@@ -44,6 +44,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
+import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {NavItemContent} from '@/components/shell/nav-item';
@@ -131,6 +132,12 @@ const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
 const TEXT_STYLES = [
   ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
+  ['access-title', 'font-display text-access-title', 'Log in to Wisp'],
+  [
+    'access-intro',
+    'font-text text-access-intro',
+    'Enter the 6-digit code from the email to user@example.com.',
+  ],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending up to and including 18 June, compared with usual.'],
@@ -382,6 +389,23 @@ export function Catalogue() {
             </li>
           ))}
         </ul>
+      </Chapter>
+
+      <Chapter id='wordmark' title='Wordmark'>
+        <Specimens>
+          <Specimen state='Link to Home'>
+            <span className='flex' data-sample='wordmark-link'>
+              <Wordmark />
+            </span>
+          </Specimen>
+          {(['focus', 'press'] as const).map((force) => (
+            <Specimen key={force} state={{focus: 'Focus', press: 'Pressed'}[force]}>
+              <span className='flex'>
+                <Wordmark data-sample={`wordmark-link-${force}`} data-force={force} />
+              </span>
+            </Specimen>
+          ))}
+        </Specimens>
       </Chapter>
 
       <Chapter id='values' title='Space, corners, depth and motion'>
@@ -689,6 +713,11 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <Button data-sample='text-waiting' aria-disabled variant='text'>
+              Select
+            </Button>
+          </Specimen>
           <Specimen state='Waiting'>
             <Button data-sample='text-busy' busy variant='text'>
               Loading more
@@ -776,6 +805,14 @@ export function Catalogue() {
               </InlineAction>
             </p>
           </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <p className='font-text text-message text-ink-soft'>
+              Not everything is up to date.
+              <InlineAction data-sample='inline-waiting' aria-disabled>
+                Try again
+              </InlineAction>
+            </p>
+          </Specimen>
           <Specimen state='Waiting'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
@@ -795,6 +832,11 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Disabled'>
             <Button data-sample='header-disabled' disabled variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state="Can't be pressed yet">
+            <Button data-sample='header-waiting' aria-disabled variant='header'>
               Undo
             </Button>
           </Specimen>

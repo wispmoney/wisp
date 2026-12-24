@@ -437,14 +437,15 @@ const SAVE_FAILED = "Couldn't save. Try again.";
 function ShortSelect() {
   const [lifetime, setLifetime] = useState('90');
   return (
-    <SelectField
-      data-sample='select-field'
-      label='Works for'
-      hint='You can revoke it earlier.'
-      value={lifetime}
-      onValueChange={setLifetime}
-      options={LIFETIMES}
-    />
+    <div data-sample='select-field'>
+      <SelectField
+        label='Works for'
+        hint='You can revoke it earlier.'
+        value={lifetime}
+        onValueChange={setLifetime}
+        options={LIFETIMES}
+      />
+    </div>
   );
 }
 
@@ -452,22 +453,23 @@ function SavingSelect() {
   const [currency, setCurrency] = useState('NOK');
   const [saving, setSaving] = useState(false);
   return (
-    <SelectField
-      data-sample='select-field-long'
-      label='Main currency'
-      value={currency}
-      saving={saving}
-      onValueChange={(next) => {
-        setSaving(true);
-        void answered().then(() => {
-          setCurrency(next);
-          setSaving(false);
-        });
-      }}
-      options={CURRENCIES}
-      search={CURRENCY_SEARCH}
-      failure={refusal(SAVE_FAILED, false)}
-    />
+    <div data-sample='select-field-long'>
+      <SelectField
+        label='Main currency'
+        value={currency}
+        saving={saving}
+        onValueChange={(next) => {
+          setSaving(true);
+          void answered().then(() => {
+            setCurrency(next);
+            setSaving(false);
+          });
+        }}
+        options={CURRENCIES}
+        search={CURRENCY_SEARCH}
+        failure={refusal(SAVE_FAILED, false)}
+      />
+    </div>
   );
 }
 
@@ -481,14 +483,15 @@ function SelectParts() {
         <SavingSelect />
       </Specimen>
       <Specimen state='Nothing chosen'>
-        <SelectField
-          data-sample='select-field-empty'
-          label='Country'
-          placeholder='Choose a country'
-          value={null}
-          onValueChange={nothing}
-          options={LIFETIMES}
-        />
+        <div data-sample='select-field-empty'>
+          <SelectField
+            label='Country'
+            placeholder='Choose a country'
+            value={null}
+            onValueChange={nothing}
+            options={LIFETIMES}
+          />
+        </div>
       </Specimen>
       {(['focus', 'hover', 'press'] as const).map((force) => (
         <Specimen key={force} state={{focus: 'Focus', hover: 'Hover', press: 'Pressed'}[force]}>
@@ -502,119 +505,132 @@ function SelectParts() {
         </Specimen>
       ))}
       <Specimen state='Saving'>
-        <SelectField
-          data-sample='select-field-saving'
-          label='Time zone'
-          value='30'
-          saving
-          onValueChange={nothing}
-          options={LIFETIMES}
-        />
+        <div data-sample='select-field-saving'>
+          <SelectField
+            label='Time zone'
+            value='30'
+            saving
+            onValueChange={nothing}
+            options={LIFETIMES}
+          />
+        </div>
       </Specimen>
       <Specimen state="Couldn't save">
-        <SelectField
-          data-sample='select-field-error'
-          label='Time zone'
-          value='30'
-          failure={refusal(SAVE_FAILED, true)}
-          onValueChange={nothing}
-          options={LIFETIMES}
-        />
+        <div data-sample='select-field-error'>
+          <SelectField
+            label='Time zone'
+            value='30'
+            failure={refusal(SAVE_FAILED, true)}
+            onValueChange={nothing}
+            options={LIFETIMES}
+          />
+        </div>
       </Specimen>
       <Specimen state='Disabled, long value'>
-        <SelectField
-          data-sample='select-field-disabled'
-          label='Tag'
-          value='long'
-          disabled
-          onValueChange={nothing}
-          options={[{value: 'long', label: LONG_NAME}]}
-        />
+        <div data-sample='select-field-disabled'>
+          <SelectField
+            label='Tag'
+            value='long'
+            disabled
+            onValueChange={nothing}
+            options={[{value: 'long', label: LONG_NAME}]}
+          />
+        </div>
       </Specimen>
       <Specimen state='Loading'>
-        <SelectField
-          data-sample='select-field-loading'
-          label='Bank'
-          placeholder='Choose a bank'
-          value={null}
-          onValueChange={nothing}
-          options={[]}
-          search={{label: 'Find a bank', noMatch: '', state: {loading: 'Loading banks'}}}
-        />
+        <div data-sample='select-field-loading'>
+          <SelectField
+            label='Bank'
+            placeholder='Choose a bank'
+            value={null}
+            onValueChange={nothing}
+            options={[]}
+            search={{label: 'Find a bank', noMatch: '', state: {loading: 'Loading banks'}}}
+          />
+        </div>
       </Specimen>
       <Specimen state='Failed to load'>
-        <SelectField
-          data-sample='select-field-failed'
-          label='Bank'
-          placeholder='Choose a bank'
-          value={null}
-          onValueChange={nothing}
-          options={[]}
-          search={{
-            label: 'Find a bank',
-            noMatch: '',
-            state: {
-              failed: "Couldn't load the banks",
-              failure: {error: serverError, retry: answered},
-            },
-          }}
-        />
+        <div data-sample='select-field-failed'>
+          <SelectField
+            label='Bank'
+            placeholder='Choose a bank'
+            value={null}
+            onValueChange={nothing}
+            options={[]}
+            search={{
+              label: 'Find a bank',
+              noMatch: '',
+              state: {
+                failed: "Couldn't load the banks",
+                failure: {error: serverError, retry: answered},
+              },
+            }}
+          />
+        </div>
       </Specimen>
       <Specimen state='Offline'>
-        <SelectField
-          data-sample='select-field-offline'
-          label='Bank'
-          placeholder='Choose a bank'
-          value={null}
-          onValueChange={nothing}
-          options={[]}
-          search={{
-            label: 'Find a bank',
-            noMatch: '',
-            state: {
-              failed: "Couldn't load the banks",
-              failure: {error: new NetworkError(), retry: answered},
-            },
-          }}
-        />
+        <div data-sample='select-field-offline'>
+          <SelectField
+            label='Bank'
+            placeholder='Choose a bank'
+            value={null}
+            onValueChange={nothing}
+            options={[]}
+            search={{
+              label: 'Find a bank',
+              noMatch: '',
+              state: {
+                failed: "Couldn't load the banks",
+                failure: {error: new NetworkError(), retry: answered},
+              },
+            }}
+          />
+        </div>
       </Specimen>
       <Specimen state='No options'>
-        <SelectField
-          data-sample='select-field-none'
-          label='Merge into'
-          placeholder='Choose a tag'
-          value={null}
-          onValueChange={nothing}
-          options={[]}
-          search={{label: 'Find a tag', noMatch: 'No matching tags.', empty: 'No other tags yet.'}}
-        />
+        <div data-sample='select-field-none'>
+          <SelectField
+            label='Merge into'
+            placeholder='Choose a tag'
+            value={null}
+            onValueChange={nothing}
+            options={[]}
+            search={{
+              label: 'Find a tag',
+              noMatch: 'No matching tags.',
+              empty: 'No other tags yet.',
+            }}
+          />
+        </div>
       </Specimen>
       <Specimen state='As text in a row'>
         <TextSelect />
       </Specimen>
       <Specimen state='As text, saving'>
-        <SelectField
-          data-sample='select-text-saving'
-          look='text'
-          label='Reminder'
-          value='3'
-          saving
-          failure={refusal(SAVE_FAILED, false)}
-          onValueChange={nothing}
-          options={REMINDER_DAYS}
-        />
+        <div data-sample='select-text-saving'>
+          <SelectField
+            look='text'
+            label='Reminder'
+            value='3'
+            saving
+            failure={refusal(SAVE_FAILED, false)}
+            onValueChange={nothing}
+            options={REMINDER_DAYS}
+          />
+        </div>
       </Specimen>
       <Specimen state='As text, a value that is not in the list'>
-        <SelectField
-          look='text'
-          data-sample='select-text-shown'
-          label='Reminder'
-          shown='Different days'
-          value={null}
-          failure={refusal(SAVE_FAILED, true)}
-          onValueChange={nothing}
-          options={REMINDER_DAYS}
-        />
+        <div data-sample='select-text-shown'>
+          <SelectField
+            look='text'
+            label='Reminder'
+            shown='Different days'
+            value={null}
+            failure={refusal(SAVE_FAILED, true)}
+            onValueChange={nothing}
+            options={REMINDER_DAYS}
+          />
+        </div>
       </Specimen>
     </Specimens>
   );
@@ -623,15 +639,16 @@ function SelectParts() {
 function TextSelect() {
   const [day, setDay] = useState('1');
   return (
-    <SelectField
-      data-sample='select-text'
-      look='text'
-      label='Reminder'
-      value={day}
-      onValueChange={setDay}
-      options={REMINDER_DAYS}
-      failure={refusal(SAVE_FAILED, false)}
-    />
+    <div data-sample='select-text'>
+      <SelectField
+        look='text'
+        label='Reminder'
+        value={day}
+        onValueChange={setDay}
+        options={REMINDER_DAYS}
+        failure={refusal(SAVE_FAILED, false)}
+      />
+    </div>
   );
 }
 
@@ -669,34 +686,32 @@ function ChoiceParts() {
   return (
     <Specimens>
       <Specimen state='A title and a second line'>
-        <ChoiceRows
-          data-sample='choice-rows'
-          label='What happens to the accounts'
-          rows={REMOVAL}
-          value={removal}
-          onValueChange={setRemoval}
-        />
+        <div data-sample='choice-rows'>
+          <ChoiceRows
+            label='What happens to the accounts'
+            rows={REMOVAL}
+            value={removal}
+            onValueChange={setRemoval}
+          />
+        </div>
       </Specimen>
       <Specimen state='One line, nothing chosen yet'>
-        <ChoiceRows
-          data-sample='choice-rows-plain'
-          label='Days'
-          rows={[
-            {value: 'month', title: 'First day of the month'},
-            {value: 'salary', title: 'The day your salary arrives'},
-          ]}
-          value={plain}
-          onValueChange={setPlain}
-        />
+        <div data-sample='choice-rows-plain'>
+          <ChoiceRows
+            label='Days'
+            rows={[
+              {value: 'month', title: 'First day of the month'},
+              {value: 'salary', title: 'The day your salary arrives'},
+            ]}
+            value={plain}
+            onValueChange={setPlain}
+          />
+        </div>
       </Specimen>
       <Specimen state='With a mark, long text'>
-        <ChoiceRows
-          data-sample='choice-rows-mark'
-          label='Account'
-          rows={ACCOUNTS}
-          value={account}
-          onValueChange={setAccount}
-        />
+        <div data-sample='choice-rows-mark'>
+          <ChoiceRows label='Account' rows={ACCOUNTS} value={account} onValueChange={setAccount} />
+        </div>
       </Specimen>
       {(['hover', 'focus', 'press'] as const).map((force) => (
         <Specimen key={force} state={{focus: 'Focus', hover: 'Hover', press: 'Pressed'}[force]}>
@@ -715,14 +730,15 @@ function ChoiceParts() {
         </Specimen>
       ))}
       <Specimen state='Sending'>
-        <ChoiceRows
-          data-sample='choice-rows-busy'
-          label='Accounts, sending'
-          rows={REMOVAL}
-          value='delete'
-          busy
-          onValueChange={nothing}
-        />
+        <div data-sample='choice-rows-busy'>
+          <ChoiceRows
+            label='Accounts, sending'
+            rows={REMOVAL}
+            value='delete'
+            busy
+            onValueChange={nothing}
+          />
+        </div>
       </Specimen>
       <Specimen state='Refused'>
         <div data-sample='choice-rows-error'>
@@ -736,14 +752,15 @@ function ChoiceParts() {
         </div>
       </Specimen>
       <Specimen state='Disabled'>
-        <ChoiceRows
-          data-sample='choice-rows-disabled'
-          label='Accounts, disabled'
-          rows={REMOVAL}
-          value='keep'
-          disabled
-          onValueChange={nothing}
-        />
+        <div data-sample='choice-rows-disabled'>
+          <ChoiceRows
+            label='Accounts, disabled'
+            rows={REMOVAL}
+            value='keep'
+            disabled
+            onValueChange={nothing}
+          />
+        </div>
       </Specimen>
     </Specimens>
   );
@@ -759,7 +776,9 @@ function MessageDemo() {
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   return (
     <div>
-      <FormMessage data-sample='form-message' message={message} room={LOGIN_ROOM} />
+      <div data-sample='form-message'>
+        <FormMessage message={message} room={LOGIN_ROOM} />
+      </div>
       <Button
         data-sample='form-message-show'
         onClick={() => setMessage(message ? null : LOGIN_FAILED)}
@@ -777,34 +796,37 @@ function MessageParts() {
         <MessageDemo />
       </Specimen>
       <Specimen state='Failure'>
-        <FormMessage data-sample='form-message-failure' message={LOGIN_FAILED} />
+        <div data-sample='form-message-failure'>
+          <FormMessage message={LOGIN_FAILED} />
+        </div>
       </Specimen>
       <Specimen state='Failure with a title and an action'>
-        <FormMessage
-          data-sample='form-message-action'
-          message={{
-            kind: 'failure',
-            title: "This link doesn't work anymore",
-            text: 'It works for one hour. Ask for a new one.',
-            action: <Button variant='text'>Send a new link</Button>,
-          }}
-        />
+        <div data-sample='form-message-action'>
+          <FormMessage
+            message={{
+              kind: 'failure',
+              title: "This link doesn't work anymore",
+              text: 'It works for one hour. Ask for a new one.',
+              action: <Button variant='text'>Send a new link</Button>,
+            }}
+          />
+        </div>
       </Specimen>
       <Specimen state='Warning'>
-        <FormMessage
-          data-sample='form-message-warning'
-          message={{
-            kind: 'warning',
-            title: 'Sign-up is closed',
-            text: 'Wisp opens to new people later.',
-          }}
-        />
+        <div data-sample='form-message-warning'>
+          <FormMessage
+            message={{
+              kind: 'warning',
+              title: 'Sign-up is closed',
+              text: 'Wisp opens to new people later.',
+            }}
+          />
+        </div>
       </Specimen>
       <Specimen state='Information, long text'>
-        <FormMessage
-          data-sample='form-message-info'
-          message={{kind: 'info', text: `${LONG_NAME} ${UNBROKEN}`}}
-        />
+        <div data-sample='form-message-info'>
+          <FormMessage message={{kind: 'info', text: `${LONG_NAME} ${UNBROKEN}`}} />
+        </div>
       </Specimen>
     </Specimens>
   );
@@ -859,25 +881,27 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
           void hide.run().then((saved) => !saved && setHidden(!next));
         }}
       />
-      <SelectField
-        data-sample='fails-row'
-        look='text'
-        label='Reminder'
-        value={day}
-        saving={remind.busy}
-        failure={remind.inPlace}
-        onValueChange={(next) => void remind.run().then((saved) => saved && setDay(next))}
-        options={REMINDER_DAYS}
-      />
-      <SelectField
-        data-sample='sheet-currency'
-        look='text'
-        label='Currency'
-        value={currency}
-        onValueChange={setCurrency}
-        options={CURRENCIES}
-        search={CURRENCY_SEARCH}
-      />
+      <div data-sample='fails-row'>
+        <SelectField
+          look='text'
+          label='Reminder'
+          value={day}
+          saving={remind.busy}
+          failure={remind.inPlace}
+          onValueChange={(next) => void remind.run().then((saved) => saved && setDay(next))}
+          options={REMINDER_DAYS}
+        />
+      </div>
+      <div data-sample='sheet-currency'>
+        <SelectField
+          look='text'
+          label='Currency'
+          value={currency}
+          onValueChange={setCurrency}
+          options={CURRENCIES}
+          search={CURRENCY_SEARCH}
+        />
+      </div>
       <TextField
         data-sample='fails-name'
         label='Name'

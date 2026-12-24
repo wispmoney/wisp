@@ -113,9 +113,9 @@ test('a button that is busy shows the arrow until its answer arrives', async ({p
   await expect(submit).toHaveCSS('cursor', 'pointer');
   try {
     await submitWith('user@example.com', 'example-password');
-    await expect(submit).toHaveText('Logging in…');
+    await expect(submit).toHaveAccessibleName('Logging in…');
     await expect(submit).toHaveCSS('cursor', 'default');
-    await expectPointers(page, {off: 1});
+    await expectPointers(page, {off: 2});
   } finally {
     release();
   }

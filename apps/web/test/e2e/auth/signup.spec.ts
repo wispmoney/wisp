@@ -12,9 +12,39 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {expectSaidOnce, expectUnrecognizedFailures} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
+
+test.describe('Signup on a touch screen', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('every corner of a link opens that link, from 320 to 412px', async ({page}) => {
+    await page.goto('/signup');
+    await expect(signupForm(page).logIn).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 340, 360, 375, 390, 412]) {
+      await page.setViewportSize({width, height: 844});
+      const wrong = await page.locator('main p a').evaluateAll((links) =>
+        links.flatMap((link) => {
+          link.scrollIntoView({block: 'center'});
+          const words = document.createRange();
+          words.selectNodeContents(link);
+          return [...words.getClientRects()].flatMap(({left, right, top, bottom}) =>
+            [left + 1, right - 1].flatMap((x) =>
+              [top + 1, bottom - 1].flatMap((y) => {
+                const pressed = document.elementFromPoint(x, y)?.closest('a');
+                return pressed === link ? [] : `${link.textContent} → ${pressed?.textContent}`;
+              }),
+            ),
+          );
+        }),
+      );
+      expect(wrong, `${width}px`).toEqual([]);
+    }
+  });
+});
 
 test.describe('Signup', () => {
   test.beforeEach(async ({page}) => {
@@ -63,10 +93,12 @@ test.describe('Signup', () => {
       const corrected = await signupForm(page).signUp({password: OTHER_PASSWORD});
       await expect(verifyEmailForm(page).sentTo(corrected.toLowerCase())).toBeVisible();
 
-      await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(corrected));
+      const code = await EmailUtils.getVerificationCode(corrected);
+      await expect(verifyEmailForm(page).verify).toBeDisabled();
+      await verifyEmailForm(page).enterCode(` ${code.slice(0, 3)} ${code.slice(3)} `);
 
       await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
+      await expect(page.getByText('Welcome to Wisp', {exact: true})).toBeVisible();
       await expect(page.getByText('Your email has been verified.')).toBeVisible();
       await expectAccessible(page);
       await sidebar(page).settings.click();
@@ -91,7 +123,7 @@ test.describe('Signup', () => {
       await verifyEmailForm(page).enterPassword(PASSWORD);
 
       await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
+      await expect(page.getByText('Welcome to Wisp', {exact: true})).toBeVisible();
       await expect(page.getByText('Your email has been verified.')).toBeVisible();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -124,12 +156,35 @@ test.describe('Signup', () => {
 
     const email = await signupForm(page).signUp();
 
-    await expect(
-      page.getByText('Sign-ups are paused for today. Try again tomorrow.'),
-    ).toBeVisible();
+    await expectSaidOnce(
+      page,
+      page.getByRole('status').filter({
+        hasText: 'Sign-ups are paused for today. Try again tomorrow.',
+      }),
+    );
     await expectAccessible(page);
     await expect(signupForm(page).email).toHaveValue(email);
     await expect(page).toHaveURL(/\/signup/);
+  });
+
+  test('a failure the form does not recognize shows one line at the button, and a closed door says sign-up is not open yet', async ({
+    page,
+  }) => {
+    const form = signupForm(page);
+    await form.email.fill('user@example.com');
+    await form.password.fill('example-password');
+    const places = await expectUnrecognizedFailures(
+      page,
+      {
+        url: '**/auth/signup',
+        send: () => form.submit.click(),
+        button: form.submit,
+        message: "Couldn't create your account. Try again.",
+        fields: [form.email, form.password],
+      },
+      "Sign-up isn't open yet.",
+    );
+    expect(places).toHaveLength(1);
   });
 
   test.describe('Signup (Authenticated)', () => {
@@ -165,11 +220,10 @@ test.describe('Signup', () => {
     test('refuses a disposable address at the email field', async ({page}) => {
       await signupForm(page).signUp({email: 'someone@yopmail.com'});
 
-      await expect(
-        page.getByText(
-          "This looks like a disposable email address. Sign up with an address you'll keep.",
-        ),
-      ).toBeVisible();
+      await expect(signupForm(page).email).toBeFocused();
+      await expect(signupForm(page).email).toHaveAccessibleDescription(
+        "This looks like a disposable email address. Sign up with an address you'll keep.",
+      );
       await expect(page).toHaveURL(/\/signup/);
     });
 
