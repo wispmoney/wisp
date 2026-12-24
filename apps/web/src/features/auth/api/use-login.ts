@@ -4,6 +4,7 @@ import type {Account, LogInRequest} from '@wisp/contracts';
 
 import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
+import {returnPageOf} from '@/utils/return-page';
 
 import {rememberSignUpPassword} from '../utils/sign-up-password';
 
@@ -15,15 +16,17 @@ export const useLogIn = (redirectTo?: string) => {
       return await api.post<Account>('/auth/login', logInDto, {expectUnauthorized: true});
     },
     onSuccess: (account, {password}) => {
+      const returnPage = returnPageOf(account.id);
       signIn(account);
 
       if (!account.isEmailVerified) {
         rememberSignUpPassword(account.email, password);
         return navigate({to: '/verify-email', search: {email: account.email}, replace: true});
       }
-      return redirectTo
-        ? navigate({href: redirectTo, replace: true})
-        : navigate({to: '/', replace: true});
+      if (redirectTo) return navigate({href: redirectTo, replace: true});
+      if (!returnPage) return navigate({to: '/', replace: true});
+      const {href, shownAs} = returnPage;
+      return navigate({href, mask: shownAs ? {to: shownAs} : undefined, replace: true});
     },
   });
   return {logIn, isPending};

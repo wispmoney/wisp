@@ -1,66 +1,214 @@
 import type {Page, Request} from '@playwright/test';
-import type {Account, EMAIL_NOT_VERIFIED_CODE, ErrorResponse} from '@wisp/contracts';
+import type {
+  Account,
+  EMAIL_NOT_VERIFIED_CODE,
+  ErrorResponse,
+  TestBankDataRequest,
+} from '@wisp/contracts';
 
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
   accountDeletion,
   createUnverifiedAccount,
+  createVerifiedAccount,
   expect,
+  home,
   loginForm,
   profileSettings,
   securitySettings,
   settingsDialog,
   test,
+  transactionDetails,
+  transactionList,
   verifyEmailForm,
 } from '../../fixtures';
-import {fulfillJson, stackSetting} from '../../utils/api-mocks';
+import {fulfillError, fulfillJson, holdRequests, stackSetting} from '../../utils/api-mocks';
+import {logOutOnServer, readSavedData} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
-function apiQuietAfterBankRefresh(page: Page) {
-  let refreshed = false;
-  let inFlight = 0;
-  let lastActivity = Date.now();
-  const track = (change: number) => (request: Request) => {
-    if (!request.url().startsWith(API_URL)) return;
-    if (/\/bank-connections\/[^/]+\/refresh$/.test(request.url())) refreshed = true;
-    inFlight += change;
-    lastActivity = Date.now();
-  };
-  page.on('request', track(1));
-  page.on('requestfinished', track(-1));
-  page.on('requestfailed', track(-1));
-  return () => refreshed && inFlight === 0 && Date.now() - lastActivity >= 500;
+const COFFEE: TestBankDataRequest = {
+  accounts: [
+    {transactions: [{amount: '-3.40', bookingDate: '2026-08-24', description: 'Coffee shop'}]},
+  ],
+};
+
+const isApiRequest = (request: Request) => request.url().startsWith(API_URL);
+
+async function endSessionWithNothingOnItsWay(
+  page: Page,
+  {sent, open}: {sent: Set<Request>; open: Request[]},
+  answered: (url: URL) => boolean = () => false,
+) {
+  const release = await holdRequests(page, `${API_URL}/**`, {
+    when: (request) => !answered(new URL(request.url())),
+  });
+  await expect
+    .poll(() => {
+      const held = new Set([...open, ...release.held]);
+      return [...sent].filter((request) => !held.has(request)).length;
+    })
+    .toBe(0);
+  expect((await logOutOnServer(page)).status()).toBe(204);
+  return release;
 }
 
-test.describe('auth errors during a session', () => {
+const holdOpenRead = (page: Page) =>
+  holdRequests(page, `${API_URL}/bank-connections`, {
+    then: (route) => fulfillError(route, 401, 'Unauthorized'),
+    times: 1,
+  });
+type HeldRead = Awaited<ReturnType<typeof holdOpenRead>>;
+
+const isCoffeeSearch = (url: URL) =>
+  url.pathname.endsWith('/bank-transactions') &&
+  url.searchParams.get('filter[search]') === 'coffee';
+
+test.describe('a session that ends while a read is still open', () => {
+  // Playwright: page.route never sees what a service worker serves.
+  test.use({serviceWorkers: 'block'});
+
+  const EXPIRED = 'Your session has expired';
+  let sent: Set<Request>;
+  let refuseOpenRead: HeldRead;
+
   test.beforeEach(async ({page, bankData}) => {
-    await bankData({
-      accounts: [
-        {
-          transactions: [{amount: '-3.40', bookingDate: '2026-08-24', description: 'Coffee shop'}],
-        },
-      ],
-    });
-    const settled = apiQuietAfterBankRefresh(page);
+    await bankData(COFFEE);
+    sent = new Set();
+    page.on('request', (request) => isApiRequest(request) && sent.add(request));
+    page.on('requestfinished', (request) => sent.delete(request));
+    page.on('requestfailed', (request) => sent.delete(request));
+    refuseOpenRead = await holdOpenRead(page);
     await page.goto('/transactions');
     await expect(page.getByText('Coffee shop')).toBeVisible();
-    await expect.poll(settled).toBe(true);
+    await expect.poll(() => refuseOpenRead.held.length).toBeGreaterThan(0);
   });
 
-  test('redirects to login when the session expires mid-session', async ({page, context}) => {
-    await context.clearCookies();
-    const searchResponse = page.waitForResponse(
-      (response) =>
-        response.url().startsWith(`${API_URL}/bank-transactions?`) &&
-        new URL(response.url()).searchParams.get('filter[search]') === 'coffee',
-    );
-    await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
-    expect((await searchResponse).status()).toBe(401);
-
-    await expect(page.getByText('Your session has expired')).toBeVisible();
+  const expectLoggedOutOnce = async (page: Page) => {
+    await expect(page.getByText(EXPIRED)).toBeVisible();
     await expect(page).toHaveURL('/login');
     await expect(loginForm(page).email).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(EXPIRED))).toBe(1);
+  };
+
+  test('a search answered "not logged in" leads to login once, whatever the open read answers later', async ({
+    page,
+  }) => {
+    const release = await endSessionWithNothingOnItsWay(
+      page,
+      {sent, open: refuseOpenRead.held},
+      isCoffeeSearch,
+    );
+    try {
+      await transactionList(page).search.fill('coffee');
+      await expectLoggedOutOnce(page);
+      refuseOpenRead();
+    } finally {
+      release();
+    }
+    await expect.poll(() => sent.size).toBe(0);
+    await expectLoggedOutOnce(page);
+  });
+
+  test('the open read answered "not logged in" leads to login by itself', async ({page}) => {
+    await endSessionWithNothingOnItsWay(page, {sent, open: refuseOpenRead.held});
+    refuseOpenRead();
+    await expectLoggedOutOnce(page);
+  });
+});
+
+test.describe('logging in again after the session expired', () => {
+  test.use({serviceWorkers: 'block'});
+
+  const openTransaction = async (page: Page, id: string) => {
+    await page.goto(`/transactions?search=coffee&transactionId=${id}`);
+    await expect(transactionDetails(page).heading('Coffee shop')).toBeVisible();
+    await expect(transactionList(page).search).toHaveValue('coffee');
+    await expect.poll(() => readSavedData(page)).not.toBe(null);
+    return page.url();
+  };
+  const expire = async (page: Page) => {
+    expect((await logOutOnServer(page)).status()).toBe(204);
+    await page.reload();
+    await expect(loginForm(page).email).toBeVisible();
+    await expect(page).toHaveURL('/login');
+  };
+
+  test('the same person is back on the page they were on, with its search and open transaction', async ({
+    page,
+    freshAccount,
+    bankData,
+  }) => {
+    test.slow();
+    const {bankAccounts} = await bankData(COFFEE);
+    const refuseOpenRead = await holdOpenRead(page);
+    const address = await openTransaction(page, bankAccounts[0].transactionIds[0]);
+    await expect.poll(() => refuseOpenRead.held.length).toBe(1);
+    await transactionDetails(page).close.click();
+    await transactionList(page).search.fill('coffee shop');
+    await expect(page).toHaveURL(/search=coffee(%20|\+)shop/);
+
+    refuseOpenRead();
+    await expect(page.getByText('Your session has expired')).toBeVisible();
+    await expect(page).toHaveURL('/login');
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await expect(transactionList(page).search).toHaveValue('coffee shop');
+    await expect(transactionList(page).rows).toHaveCount(1);
+
+    await openTransaction(page, bankAccounts[0].transactionIds[0]);
+    await expire(page);
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await expect(transactionDetails(page).heading('Coffee shop')).toBeVisible();
+    await expect(transactionList(page).search).toHaveValue('coffee');
+    await expect(page).toHaveURL(address);
+
+    await settingsDialog(page).logOut();
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await home(page).arrived();
+  });
+
+  test('someone else who logs in there gets Home, and nothing stays of the page before', async ({
+    page,
+    request,
+    bankData,
+  }) => {
+    const other = await createVerifiedAccount(request);
+    const {bankAccounts} = await bankData(COFFEE);
+    await openTransaction(page, bankAccounts[0].transactionIds[0]);
+    await expire(page);
+    await loginForm(page).submitWith(other.email, other.password);
+    await home(page).arrived();
+    await expect(page).toHaveURL('/');
+    expect(
+      await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
+    ).not.toContain('coffee');
+  });
+
+  test('a tab that another tab logged out returns to its own page', async ({
+    page,
+    context,
+    freshAccount,
+  }) => {
+    await page.goto('/transactions');
+    await expect(transactionList(page).title).toBeVisible();
+    await expect.poll(() => readSavedData(page)).not.toBe(null);
+    const other = await context.newPage();
+    await other.goto('/settings/security');
+    await expect(settingsDialog(other).root).toBeVisible();
+
+    await expire(page);
+    await expect(other).toHaveURL('/login');
+    await loginForm(other).submitWith(freshAccount.email, freshAccount.password);
+    await expect(settingsDialog(other).root).toBeVisible();
+    await expect(other).toHaveURL('/settings/security');
+  });
+});
+
+test.describe('an unverified email reported during a session', () => {
+  test.beforeEach(async ({page, bankData}) => {
+    await bankData(COFFEE);
+    await page.goto('/transactions');
+    await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
   test('redirects to email verification when the API requires a verified email', async ({

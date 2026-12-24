@@ -23,6 +23,7 @@ import {
   reportSessionExpired,
 } from '@/utils/api';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {forgetReturnPage, keepReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 
 import {router} from './router';
@@ -37,31 +38,41 @@ function changeAccount(account: Account | null) {
   });
 }
 
+function rememberPageShown() {
+  const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  if (!account?.isEmailVerified) return;
+  const {href, maskedLocation} = router.state.location;
+  keepReturnPage({accountId: account.id, href, shownAs: maskedLocation?.href});
+}
+
 export function signIn(account: Account) {
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
 
-export function signOutHere() {
+export function signOutHere({expired = false} = {}) {
+  if (expired) rememberPageShown();
+  else forgetReturnPage();
   changeAccount(null);
-  void router.navigate({to: '/login'});
+  void router.navigate({to: '/login', replace: expired});
 }
 
-export function signOut() {
-  signOutHere();
-  announceAccountChange(null);
+export function signOut({expired = false} = {}) {
+  signOutHere({expired});
+  announceAccountChange(null, {expired});
 }
 
 export function endExpiredSession() {
   if (isSignedOut()) return;
   reportSessionExpired();
-  signOut();
+  signOut({expired: true});
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
-    if (!isSignedOut()) signOut();
+    if (!isSignedOut()) signOut({expired: true});
   } else if (error instanceof EmailNotVerifiedError) {
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,
@@ -85,9 +96,10 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     query.state.data
   ) {
     if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
+      rememberPageShown();
       dropSavedData(queryClient);
-      announceAccountChange(null);
-    } else signOut();
+      announceAccountChange(null, {expired: true});
+    } else signOut({expired: true});
     return;
   }
   handleAuthError(error);
