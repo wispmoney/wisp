@@ -7,7 +7,7 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - `docs/browser-and-e2e-testing.md`: before writing or running Playwright specs, mocking routes, testing dialogs, drawers, dates or search limits. Shared test helpers: `docs/e2e-helpers.md`.
 - Write new specs like `test/e2e/banking/income-filter.spec.ts` (`docs/e2e-helpers.md`); ESLint checks the rest.
 - `docs/env-boundaries.md`: before changing `VITE_*` values, `NODE_ENV`, `docker-compose.e2e.yml`, the API image, Nginx or `Dockerfile.production`, or when local E2E setup fails.
-- `docs/frontend-conventions.md`: before adding or moving a file, or changing components, feedback/toasts, merchant logo tiles, phone layouts, scrolling, charts, Settings, copy, addresses or query caches.
+- `docs/frontend-conventions.md`: before adding or moving a file, or changing components, feedback/notices, merchant logo tiles, phone layouts, scrolling, charts, Settings, copy, addresses or query caches.
 - `docs/pwa.md`: the manifest, icons, base path or offline shell. `docs/file-import.md`: the statement file import's screens in the Add data sheet.
 - `PRODUCT.md`: before deciding what a screen, figure, list or filter shows. `DESIGN.md`: before any change to how Wisp looks or behaves.
 
@@ -28,6 +28,6 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - `eslint-suppressions.json` lists violations older than their rule, and only shrinks. Fix what lint reports instead of adding an entry; after fixing a listed one, run `npm run lint`.
 - DTO files in feature `types` directories define a Zod schema and infer the exported type from it.
 - API request and response types and the fixed value lists they use come from `@wisp/contracts` (root `packages/contracts`); pass them to `api.get<T>()` and check request bodies with `satisfies`. Labels and other UI copy for those values stay in the feature's `types` or `utils`.
-- JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network toasts and redirects.
+- JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network notices and redirects.
 - `npm run format` skips CSS; edit `src/index.css` by hand. `npx prettier --write src` touches it, so run it on changed paths and check `git status` for collateral files.
 - A new or changed data-driven card, row or list extends its layout spec's worst-case data (`docs/browser-and-e2e-testing.md`): long and unbreakable names, huge amounts, and labels that wrap at 150% text, at 320px and 1440px.

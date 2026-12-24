@@ -212,9 +212,6 @@
   "src/features/accounts/components/accounts-list.tsx": {
     "design/values": {
       "count": 34
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/accounts/components/bank-line.tsx": {
@@ -333,11 +330,6 @@
     }
   },
   "src/features/banking/api/use-get-recurring-series.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-notes-and-tags.ts": {
     "queries/shared-options": {
       "count": 1
     }
@@ -547,24 +539,9 @@
       "count": 1
     }
   },
-  "src/features/home/api/use-spending-reading.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/balance-summary.tsx": {
-    "layers/imports": {
-      "count": 3
-    }
-  },
   "src/features/home/components/coming-up.tsx": {
     "design/values": {
       "count": 9
-    }
-  },
-  "src/features/home/components/home-page.tsx": {
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/home/components/needs-you.tsx": {
@@ -836,11 +813,6 @@
       "count": 17
     },
     "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/transactions/components/transactions-page.tsx": {
-    "layers/imports": {
       "count": 1
     }
   },

@@ -2,22 +2,22 @@ import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {SmallCents} from '@/components/core/total';
-import {AddDataButton} from '@/components/shell/app-nav';
-import {BankDot} from '@/components/shell/nav-item';
-import {useAccountsBadge} from '@/components/shell/use-nav-badges';
+import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {useBanksToCheck} from '@/features/banking/api/use-banks-to-check';
+import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountBalance, groupAccounts} from '@/features/banking/utils/account-groups';
 import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
+import type {Failure} from '@/hooks/use-held-failure';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
-
-import {type Failure, LoadFailed} from './load-failed';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -45,7 +45,7 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
 
 export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
   const balance = useBalance(connections, now);
-  const badge = useAccountsBadge();
+  const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
   const count = balance?.accounts.length ?? 0;
   return (
@@ -55,7 +55,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
         data-testid='balance'
         className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
       >
-        {badge && <BankDot className='absolute top-1.5 right-0' />}
+        {banksToCheck && <BankDot className='absolute top-1.5 right-0' />}
         <small className='flex text-detail text-ink-quiet'>
           {balance ? (
             <>
@@ -72,7 +72,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
           <Figure size='portfolio' longest={total}>
             <BalanceTotal balance={balance} />
           </Figure>
-          {badge && <span className='sr-only'>, {badge.label}</span>}
+          {banksToCheck && <span className='sr-only'>, {banksToCheck}</span>}
         </strong>
       </Link>
     </FigureRoom>
@@ -85,7 +85,7 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
     <section aria-label='Total balance' data-testid='balance' className='font-text'>
       {!balance && failure ? (
         <div className='flex items-start gap-3'>
-          <LoadFailed title="Couldn't load your balance" failure={failure} className='flex-1' />
+          <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
           <AddDataButton />
         </div>
       ) : (

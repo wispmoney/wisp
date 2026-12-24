@@ -432,7 +432,7 @@ type Hit = {
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page
-    .locator('button, a')
+    .locator('button, a, [data-field]')
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls
@@ -552,7 +552,7 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    test('option rows and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
+    test('option rows, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
       page,
       browser,
     }) => {
@@ -565,9 +565,10 @@ for (const width of [320, 390, 1280]) {
       const drawn = (on: Page) =>
         on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
-            const grows = control.matches(
-              '[data-option], [data-field] > input, [data-variant="field"]',
-            );
+            const grows = Object.entries({
+              '[data-property]': 46,
+              '[data-option], [data-field] > input, [data-variant="field"]': 44,
+            }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
             const box = control.getBoundingClientRect();
             return {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
@@ -585,7 +586,7 @@ for (const width of [320, 390, 1280]) {
       const grown = (controls: typeof withMouse) =>
         controls.map((control) => ({
           ...control,
-          height: control.grows ? Math.max(44, control.height) : control.height,
+          height: Math.max(control.grows, control.height),
         }));
       expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
       expect(onTouch).toEqual(grown(withMouse));

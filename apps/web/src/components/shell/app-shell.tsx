@@ -4,11 +4,12 @@ import {type ReactNode, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
+import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsWide} from '@/hooks/use-is-wide';
 
-import {AppNav, ProfileButton} from './app-nav';
+import {AppNav} from './app-nav';
 import {keepFocusClearOfNav} from './keep-focus-clear';
 import {PAGE_LINK} from './nav-look';
 import {useNavInPage} from './use-nav-in-page';

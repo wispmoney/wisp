@@ -131,7 +131,6 @@ export function UpdateButton({
     <CommitButton
       action={unreachable ? 'check' : 'save'}
       busy={phase === 'saving' || phase === 'checking'}
-      isRetry={retry}
       busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
       status={
         phase === 'checking' ? 'Lost the connection. Checking whether the change was saved…' : null

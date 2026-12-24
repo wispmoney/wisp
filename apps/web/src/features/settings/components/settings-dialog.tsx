@@ -8,12 +8,12 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
+import type {SettingsView} from '@/hooks/use-settings-view';
 import {cn} from '@/utils/cn';
 
 import {settingsSection} from '../sections';
 import {
   SettingsSectionContent,
-  type SettingsView,
   opensWithPage,
   useCloseSettings,
   useShowSettings,

@@ -16,14 +16,17 @@ import '../assets/fonts/fonts.css';
 import '../index.css';
 import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';
+import {OfflineFailedLoads} from './shared-rows';
 
 forceStates();
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
 document.documentElement.classList.toggle('dark', theme === 'dark');
+const offline = params.has('offline');
+if (offline) Object.defineProperty(navigator, 'onLine', {get: () => false});
 
 const router = createRouter({
-  routeTree: createRootRoute({component: Catalogue}),
+  routeTree: createRootRoute({component: offline ? OfflineFailedLoads : Catalogue}),
   history: createMemoryHistory(),
 });
 

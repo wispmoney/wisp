@@ -20,7 +20,7 @@ import {flushSync} from 'react-dom';
 import {ACTION_LINK} from '@/components/core/action-link';
 import {Button} from '@/components/core/button';
 import {Card} from '@/components/core/card';
-import {EmptyState} from '@/components/core/empty-state';
+import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {ListEnd} from '@/components/core/list-end';
@@ -28,8 +28,8 @@ import {Menu, MenuItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
+import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
-import {describeFailure} from '@/components/shared/load-failure';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {TEXT_LINK} from '@/components/shared/text-link';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -50,12 +50,13 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
-import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
+import {useSettingsView} from '@/hooks/use-settings-view';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {savedDataStatus} from '@/utils/query-status';
@@ -248,8 +249,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     void navigate({search: (prev) => ({...prev, waiting: undefined, uncategorized: true})});
 
   const status = savedDataStatus(pages);
-  const isPending = status.isPending;
-  const isError = status.isError && pages.data === undefined;
+  const failure = useHeldFailure(
+    {...pages, isError: status.isError},
+    pages.data === undefined || pages.isPlaceholderData,
+    JSON.stringify([filters, sort]),
+  );
+  const isError = failure !== undefined;
+  const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
   const isEmpty =
     knownEmpty ||
@@ -317,14 +323,14 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const emptyState = () => {
     if (onlyUncategorized)
       return (
-        <EmptyState
+        <StateBlock
           icon={<CircleCheck />}
           title={ALL_CATEGORIZED}
           detail='Every transaction has a category.'
         />
       );
     return (
-      <EmptyState
+      <StateBlock
         icon={<Search />}
         title={NO_MATCHES}
         detail={
@@ -333,7 +339,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             : 'Try a different period or remove a filter.'
         }
         action={
-          <span className='flex flex-wrap justify-center gap-x-6'>
+          <>
             <Button variant='text' onClick={clearEverything}>
               {clearLabel}
             </Button>
@@ -342,7 +348,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
                 {filters.search?.trim() ? 'Search all dates' : 'Show all dates'}
               </Button>
             )}
-          </span>
+          </>
         }
       />
     );
@@ -484,17 +490,19 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const main = () => {
-    if (isError)
+    if (failure)
       return (
         <>
           {header}
           {searchLine}
           {bulkEditing}
-          <LoadFailed
-            error={pages.error}
-            onRetry={() => pages.refetch()}
-            clear={isFiltered ? {label: clearLabel, onClick: clearEverything} : undefined}
-          />
+          <FailedLoad size='page' title="Couldn't load transactions" failure={failure}>
+            {isFiltered && (
+              <Button variant='text' onClick={clearEverything}>
+                {clearLabel}
+              </Button>
+            )}
+          </FailedLoad>
         </>
       );
     if (isEmpty)
@@ -710,54 +718,6 @@ function MoreMenu({
   );
 }
 
-function LoadFailed({
-  error,
-  onRetry,
-  clear,
-}: {
-  error: unknown;
-  onRetry: () => Promise<unknown>;
-  clear?: {label: string; onClick: () => void};
-}) {
-  const failure = describeFailure(error);
-  const Icon = failure.icon;
-  const [retrying, setRetrying] = useState(false);
-  const retry = async () => {
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  };
-  return (
-    <div role='alert'>
-      <EmptyState
-        icon={<Icon />}
-        title={failure.offline ? "You're offline" : "Couldn't load transactions"}
-        detail={failure.description}
-        action={
-          <span className='flex flex-wrap justify-center gap-x-6'>
-            <Button
-              variant='text'
-              busy={retrying}
-              busyLabel='Trying again…'
-              onClick={() => void retry()}
-            >
-              Try again
-            </Button>
-            {clear && (
-              <Button variant='text' onClick={clear.onClick}>
-                {clear.label}
-              </Button>
-            )}
-          </span>
-        }
-      />
-    </div>
-  );
-}
-
 function NoTransactionsYet() {
   const {bankSync, importOn, openImport} = useAddData();
   const {bankConnections} = useGetAllBankConnections();
@@ -785,7 +745,7 @@ function NoTransactionsYet() {
     return undefined;
   };
   return (
-    <EmptyState icon={<ReceiptText />} title={NOTHING_YET} detail={detail()} action={action()} />
+    <StateBlock icon={<ReceiptText />} title={NOTHING_YET} detail={detail()} action={action()} />
   );
 }
 

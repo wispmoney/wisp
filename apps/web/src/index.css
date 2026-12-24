@@ -283,6 +283,7 @@
   --color-bloom-glow: #eea15e;
   --color-positive: #026956;
   --color-negative: #98411d;
+  --color-attention: #915400;
   --color-action-inverse: #ffa7be;
   --color-negative-inverse: #ffac75;
   --color-shade: #07070955;
@@ -350,10 +351,14 @@
   --text-button--line-height: 1.5;
   --text-button--letter-spacing: -0.026em;
   --text-button--font-weight: 610;
-  --text-button-long: min(0.96rem, calc((100cqi - 1.25rem) / 14.5));
+  --text-button-long: min(0.96rem, calc((100cqi - 1.25rem) / 15.1));
   --text-button-long--line-height: 1.5;
   --text-button-long--letter-spacing: -0.026em;
   --text-button-long--font-weight: 610;
+  --text-button-count: min(0.96rem, calc((100cqi - 1.25rem) / 13.1));
+  --text-button-count--line-height: 1.5;
+  --text-button-count--letter-spacing: -0.026em;
+  --text-button-count--font-weight: 610;
   --text-sheet-title: 1.09rem;
   --text-sheet-title--line-height: 1.15;
   --text-sheet-title--letter-spacing: -0.035em;
@@ -573,6 +578,7 @@
   --spacing-control: 44px;
   --spacing-link: 44px;
   --spacing-input: 48px;
+  --spacing-button-room: 6px;
   --spacing-row: 64px;
   --spacing-mark: 39px;
   --spacing-display-top: 0.12em;
@@ -588,6 +594,8 @@
   --spacing-hit-side: 0.375rem;
   --spacing-hit-side-tight: 0.1875rem;
   --spacing-focus-inset: calc(var(--focus-width) * -1);
+  --spacing-ring-room: calc(var(--focus-width) + 1px);
+  --spacing-ring-gap: calc(var(--focus-width) + 3px);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
   --spacing-bone-strip: 42px;
@@ -633,6 +641,7 @@
   --spacing-identity-mark-wide: 42px;
   --spacing-property: 46px;
   --spacing-property-wide: 39px;
+  --spacing-property-room: 7px;
   --spacing-impact-track: 5px;
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
@@ -1082,7 +1091,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
-  &:is([aria-current='true'], [data-picked]) {
+  &:is([aria-current='true'], [data-selected], [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted] {
@@ -1093,17 +1102,26 @@
     outline-offset: var(--spacing-focus-inset);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:enabled:not([aria-disabled='true']) {
+    &:hover:is(:enabled, a):not([aria-disabled='true']) {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [data-picked]):hover:enabled:not([aria-disabled='true']) {
+    &:is([aria-current='true'], [data-selected], [data-picked]):hover:is(:enabled, a):not(
+        [aria-disabled='true']
+      ) {
       --row-fill: var(--color-row-selected-hover);
     }
   }
-  &:active:enabled:not([aria-disabled='true']) {
+  &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
-  &:is([aria-current='true'], [data-picked]):active:enabled:not([aria-disabled='true']) {
+  &:is([aria-current='true'], [data-selected])::before {
+    @media (forced-colors: active) {
+      border: var(--spacing-hairline) solid var(--color-forced-edge);
+    }
+  }
+  &:is([aria-current='true'], [data-selected], [data-picked]):active:is(:enabled, a):not(
+      [aria-disabled='true']
+    ) {
     --row-fill: var(--color-row-selected-press);
   }
 }
@@ -1993,7 +2011,8 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --text-link--font-weight: 530;
       --text-control--letter-spacing: -0.019em;
       --text-button: 0.90625rem;
-      --text-button-long: min(0.90625rem, calc((100cqi - 1.25rem) / 14.5));
+      --text-button-long: min(0.90625rem, calc((100cqi - 1.25rem) / 15.1));
+      --text-button-count: min(0.90625rem, calc((100cqi - 1.25rem) / 13.1));
       --text-button--letter-spacing: -0.018em;
 
       --spacing-edge: clamp(30px, 5vw, 86px);
@@ -2121,6 +2140,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-bloom-glow: #fd876d;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
+    --color-attention: #f2c14e;
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;

@@ -25,6 +25,9 @@ export type Measured = Partial<{
   justifyItems: string;
   position: string;
   textDecorationLine: string;
+  textAlign: string;
+  paddingRight: number;
+  rotate: string;
 }>;
 
 export type Painted = Partial<{
@@ -32,6 +35,7 @@ export type Painted = Partial<{
   backgroundColor: string;
   borderTopColor: string;
   outlineColor: string;
+  textDecorationColor: string;
 }>;
 
 export type Expectation = {
@@ -61,6 +65,27 @@ const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
+
+const TINT = {light: '#f6e8ed', dark: '#3c2b32', lightWide: '#f7ecf0', darkWide: '#35252c'};
+const POSITIVE = {light: '#026956', dark: '#77d9bd', lightWide: '#026956', darkWide: '#77d9bd'};
+const ROW_SELECTED_HOVER = {
+  light: '#ede0e5',
+  dark: '#2d2429',
+  lightWide: '#eee4e8',
+  darkWide: '#30272c',
+};
+const ROW_SELECTED_PRESS = {
+  light: '#e5d8dd',
+  dark: '#352d31',
+  lightWide: '#e6dbdf',
+  darkWide: '#392f35',
+};
+const ATTENTION = {
+  light: '#915400',
+  dark: '#f2c14e',
+  lightWide: '#915400',
+  darkWide: '#f2c14e',
+};
 
 type Themed = {light: string; dark: string; lightWide: string; darkWide: string};
 const paint = (property: keyof Painted, value: Themed) => ({
@@ -95,27 +120,18 @@ export const COLOURS: Record<string, Themed> = {
   rule: {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'},
   action: ACTION,
   'on-action': PAPER,
-  tint: {light: '#f6e8ed', dark: '#3c2b32', lightWide: '#f7ecf0', darkWide: '#35252c'},
+  tint: TINT,
   'row-hover': ROW_HOVER,
   'row-selected': ROW_SELECTED,
-  'row-selected-hover': {
-    light: '#ede0e5',
-    dark: '#2d2429',
-    lightWide: '#eee4e8',
-    darkWide: '#30272c',
-  },
-  'row-selected-press': {
-    light: '#e5d8dd',
-    dark: '#352d31',
-    lightWide: '#e6dbdf',
-    darkWide: '#392f35',
-  },
+  'row-selected-hover': ROW_SELECTED_HOVER,
+  'row-selected-press': ROW_SELECTED_PRESS,
   bone: {light: '#eae7e7', dark: '#252324', lightWide: '#ebe8e9', darkWide: '#292629'},
   spending: {light: '#c13360', dark: '#ff93ad', lightWide: '#c13360', darkWide: '#ff93ad'},
   usual: {light: '#887782', dark: '#a1919c', lightWide: '#887782', darkWide: '#978891'},
   grid: {light: '#e7dde1', dark: '#383136', lightWide: '#e7dde1', darkWide: '#393639'},
-  positive: {light: '#026956', dark: '#77d9bd', lightWide: '#026956', darkWide: '#77d9bd'},
+  positive: POSITIVE,
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
+  attention: ATTENTION,
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
@@ -518,6 +534,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > span > span:last-child',
       both: {position: 'absolute'},
     },
+    {
+      sample: 'text-busy-middle',
+      both: {height: 44, width: 103.4, columnGap: 4},
+      wide: {height: 34, width: 103.6, columnGap: 6},
+      ...paint('color', ACTION),
+    },
+    {sample: 'text-busy-middle', part: ':scope > span:first-child', both: {opacity: '0'}},
+    {sample: 'text-busy-middle', part: ':scope > span:last-child', both: {position: 'absolute'}},
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
   'Button inside a sentence': [
@@ -526,7 +550,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {
         height: 22,
         paddingLeft: 6,
-        marginRight: 6,
+        marginRight: -6,
         fontSize: 14.8,
         textDecorationLine: 'none',
       },
@@ -907,6 +931,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'p',
       both: {height: 21.61, fontSize: 14.4},
       ...paint('color', INK_QUIET),
+    },
+    {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
+    {sample: 'section-state', part: ':scope > div', both: {paddingTop: 24, paddingBottom: 16}},
+    {
+      sample: 'section-state',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontWeight: '535'},
+      ...paint('color', INK),
     },
   ],
 
@@ -1328,14 +1360,262 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
-  'Failed read': [
+  'Facts and settings': [
     {
-      sample: 'failed-read',
-      part: 'p',
+      sample: 'property-group',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontSize: 13.01, fontWeight: '480', lineHeight: 18.21},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'property-fact',
+      both: {height: 46, columnGap: 8, fontFamily: GEIST},
+      wide: {height: 39},
+    },
+    {
+      sample: 'property-fact',
+      part: 'dt',
+      both: {fontSize: 14.72, fontWeight: '440', lineHeight: 19.87},
+      wide: {fontSize: 14.24, lineHeight: 19.22},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'property-fact',
+      part: 'dd',
+      both: {fontSize: 14.72, fontWeight: '535', textDecorationLine: 'none'},
+      wide: {fontSize: 14.24},
+      ...paint('color', INK),
+    },
+    {sample: 'property-editable', both: {height: 46}, wide: {height: 39}},
+    {
+      sample: 'property-editable',
+      part: 'span:last-child',
+      both: {fontWeight: '535', textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'property-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'property-focus', part: '::before', ...FOCUS_INSIDE},
+    {
+      sample: 'facts',
+      part: 'dl',
+      both: {rowGap: 12, paddingBottom: 12, fontFamily: GEIST},
+    },
+    {
+      sample: 'facts',
+      part: 'dt',
+      both: {fontSize: 12.8, fontWeight: '420'},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'facts',
+      part: 'dd',
+      both: {fontSize: 14.72, fontWeight: '400'},
+      wide: {fontSize: 14.24},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'fold',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'fold-open', part: 'button', both: {height: 50}},
+    {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
+    {
+      sample: 'property-field',
+      part: '[data-field]',
+      both: {height: 44, borderRadius: '16px'},
+      wide: {height: 36, borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'property-field',
+      part: 'input',
+      both: {fontSize: 16, textAlign: 'right'},
+      wide: {fontSize: 14.72},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'row-field-empty',
+      part: '[data-field]',
+      both: {height: 44, borderRadius: '16px', outlineStyle: 'none', opacity: '1'},
+      wide: {height: 36, borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'row-field-focus',
+      part: '[data-field]',
+      both: {
+        height: 44,
+        borderRadius: '16px',
+        outlineStyle: 'solid',
+        outlineWidth: 2,
+        outlineOffset: -2,
+      },
+      wide: {height: 36, borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
+    },
+    {
+      sample: 'row-field-disabled',
+      part: '[data-field]',
+      both: {height: 44, borderRadius: '16px', outlineStyle: 'none', opacity: '0.5'},
+      wide: {height: 36, borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {sample: 'property-top', both: {paddingTop: 10, paddingBottom: 10}},
+    {sample: 'fold-hover', part: 'button::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'fold-press', part: 'button::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'fold-focus', part: 'button::before', ...FOCUS_INSIDE},
+    {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
+    {
+      sample: 'identity',
+      part: 'h3',
+      both: {fontFamily: NEWSREADER, fontSize: 24.96, fontWeight: '485', lineHeight: 28.2},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'identity',
+      part: 'div > span > span > span',
+      both: {width: 53, height: 53},
+      wide: {width: 42, height: 42},
+    },
+    {
+      sample: 'identity',
+      part: 'h3 + p',
+      both: {fontSize: 13.44, fontWeight: '450'},
+      wide: {fontSize: 12.64},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  'Rows that open a page': [
+    {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
+    {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
+    {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
+    {
+      sample: 'row-link',
+      part: '[aria-hidden]:last-child svg',
+      both: {width: 17, height: 17},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'row-link-attention',
+      part: '[aria-hidden]:last-child svg',
+      ...paint('color', ATTENTION),
+    },
+    {
+      sample: 'row-link-positive',
+      part: '[aria-hidden]:last-child svg',
+      ...paint('color', POSITIVE),
+    },
+    {sample: 'row-link-list', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-link-selected-rest',
+      part: '::before',
+      ...paint('backgroundColor', ROW_SELECTED),
+    },
+    {
+      sample: 'row-link-selected-hover',
+      part: '::before',
+      ...paint('backgroundColor', ROW_SELECTED_HOVER),
+    },
+    {sample: 'row-link-selected-focus', part: '::before', ...FOCUS_INSIDE},
+    {
+      sample: 'row-link-selected-press',
+      part: '::before',
+      ...paint('backgroundColor', ROW_SELECTED_PRESS),
+    },
+    {
+      sample: 'row-link-selected-press',
+      part: 'span > span:last-child',
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'row-link-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'row-link-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-link-focus', part: '::before', ...FOCUS_INSIDE},
+    {
+      sample: 'row-ruled',
+      both: {
+        paddingTop: 14,
+        paddingBottom: 14,
+        borderTopWidth: 1,
+        fontSize: 15.04,
+        fontWeight: '535',
+      },
+    },
+    {
+      sample: 'link-inline',
+      both: {textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-button',
+      both: {height: 48, borderRadius: '999px'},
+      wide: {height: 40, borderRadius: '8px'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {sample: 'link-button-content', both: {paddingLeft: 24, paddingRight: 24}},
+    {sample: 'link-button-hover', both: {filter: 'brightness(0.93)'}},
+    {
+      sample: 'link-button-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
+    {sample: 'link-button-press', ...PRESS},
+    {sample: 'link-inline-hover', ...paint('textDecorationColor', ACTION)},
+    {sample: 'link-inline-focus', ...FOCUS_INSIDE},
+    {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
+  ],
+  Tasks: [
+    {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'task-urgent', part: '[aria-hidden]', ...paint('color', ATTENTION)},
+    {
+      sample: 'task-filled',
+      part: 'button',
+      both: {height: 48, paddingLeft: 24, paddingRight: 24},
+      wide: {height: 40},
+      ...paint('backgroundColor', ACTION),
+    },
+    {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
+  ],
+  'Rows with a switch': [
+    {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
+    {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
+    {sample: 'switch-saving', both: {opacity: '0.5'}},
+  ],
+  'Failed loads': [
+    {
+      sample: 'failed-line',
+      part: 'div',
       both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '420', paddingTop: 14},
       ...paint('color', INK_SOFT),
     },
-    {sample: 'failed-read', part: 'button', both: {height: 22}, ...paint('color', ACTION)},
+    {
+      sample: 'failed-line',
+      part: 'button',
+      both: {height: 22, marginLeft: -6},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'failed-section',
+      part: '[role=alert] > :first-child',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'failed-section',
+      part: '[role=alert] > :last-child',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
+    {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
   ],
   'Preview row': [
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
@@ -1676,6 +1956,10 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['icon-link-hover', 'icon-link-focus'],
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
+  ['property-hover', 'property-focus'],
+  ['row-link-hover', 'row-link-focus'],
+  ['row-link-selected-hover', 'row-link-selected-focus'],
+  ['link-button', 'link-button-focus'],
 ];
 
 export type Placed = [left: number, top: number, width: number, height: number];

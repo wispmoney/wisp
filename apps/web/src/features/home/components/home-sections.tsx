@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
 import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
@@ -13,10 +14,10 @@ import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
-import {useHeldFailure} from '../api/use-held-failure';
 import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
@@ -30,7 +31,6 @@ import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
 import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
-import {type Failure, LoadFailed} from './load-failed';
 import {NeedsYou} from './needs-you';
 import {SpendingPanel} from './spending-panel';
 import {StandsOut} from './stands-out';
@@ -172,7 +172,7 @@ export function HomeSections({
       main={
         <HomeStack startsWithText={band !== undefined}>
           {!wide && failure && !connections && (
-            <LoadFailed title="Couldn't load your balance" failure={failure} />
+            <FailedLoad title="Couldn't load your balance" failure={failure} />
           )}
           {band ?? (
             <SpendingPanel

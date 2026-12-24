@@ -24,7 +24,7 @@ import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
-import {FailedRead} from '@/components/core/failed-read';
+import {FailedLoad} from '@/components/core/failed-load';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
@@ -37,9 +37,10 @@ import {Select} from '@/components/core/select';
 import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
+import {HttpError} from '@/utils/api';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
-import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const TONES = [
   'var(--color-spending)',
@@ -460,9 +461,13 @@ function ListDemos() {
           label='Find or add a tag'
           empty={NO_MATCHES}
           instead={
-            <FailedRead
-              text="Couldn't load your tags."
-              onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+            <FailedLoad
+              size='line'
+              title="Couldn't load your tags"
+              failure={{
+                error: new HttpError(500, 'Internal Server Error'),
+                retry: () => new Promise((resolve) => setTimeout(resolve, 1000)),
+              }}
             />
           }
           items={[]}
@@ -618,7 +623,7 @@ function TabsDemo() {
         </div>
       </Specimen>
       <Specimen state='Focus on a panel'>
-        <FocusedWithin data-sample='panel-focus' parts='[role=tabpanel]'>
+        <ForcedWithin data-sample='panel-focus' force='focus' parts='[role=tabpanel]'>
           <Tabs
             label='Figure in a focused panel'
             value='spending'
@@ -629,7 +634,7 @@ function TabsDemo() {
               <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
             </TabPanel>
           </Tabs>
-        </FocusedWithin>
+        </ForcedWithin>
       </Specimen>
       <Specimen state='Four, long labels'>
         <Tabs

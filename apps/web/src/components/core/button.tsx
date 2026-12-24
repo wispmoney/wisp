@@ -15,8 +15,8 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
-  'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-on-action',
+  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
 const TEXT_LOOK =
@@ -36,7 +36,7 @@ const VARIANTS = {
   ),
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
   inline: cn(
-    'focus-inside mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-none text-action underline-offset-3',
+    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
   header: cn(
@@ -44,6 +44,17 @@ const VARIANTS = {
     'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet',
   ),
 } as const;
+
+const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
+const WAITS_AT = {
+  middle: 'left-1/2 -translate-x-1/2',
+  start: cn(
+    'inset-x-0 justify-center before:w-bleed before:min-w-ring-room before:shrink-2',
+    'after:w-ring-gap after:min-w-ring-room after:grow',
+  ),
+} as const;
+const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
+type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
@@ -55,6 +66,51 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
         PRESSABLE,
         TEXT_LOOK,
         'hover:underline',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ButtonLink({
+  icon,
+  trailingIcon,
+  width = 'full',
+  className,
+  children,
+  ...props
+}: Omit<LinkComponentProps<'a'>, 'children'> &
+  FilledWidth & {
+    icon?: ReactNode;
+    trailingIcon?: ReactNode;
+    children: ReactNode;
+  }) {
+  return (
+    <Link
+      data-variant='primary'
+      className={cn(
+        'inline-flex items-center font-text transition-[scale,opacity,filter] duration-press',
+        PRESSABLE,
+        VARIANTS.primary,
+        WIDTHS[width],
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      <span className='min-w-0 wrap-anywhere'>{children}</span>
+      {trailingIcon}
+    </Link>
+  );
+}
+
+export function InlineLink({className, ...props}: LinkComponentProps<'a'>) {
+  return (
+    <Link
+      data-variant='inline'
+      className={cn(
+        'hit-area rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
         className,
       )}
       {...props}
@@ -74,13 +130,30 @@ export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}
 export type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
-  variant?: ButtonVariant;
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
   children: ReactNode;
-};
+} & (
+    | ({
+        variant?: 'primary' | 'negative';
+        waitsAt?: undefined;
+        bleeds?: undefined;
+      } & FilledWidth)
+    | {
+        variant: 'text';
+        width?: undefined;
+        waitsAt?: keyof typeof WAITS_AT;
+        bleeds?: keyof typeof BLEEDS;
+      }
+    | {
+        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
+        width?: undefined;
+        waitsAt?: undefined;
+        bleeds?: undefined;
+      }
+  );
 
 const ignore = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault();
 const STACKED = 'col-start-1 row-start-1';
@@ -91,6 +164,9 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
+  waitsAt,
+  bleeds = 'both',
+  width = 'full',
   className,
   children,
   onClick,
@@ -99,22 +175,29 @@ export function Button({
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
-  return (
-    <button
-      type={type}
-      aria-busy={busy || undefined}
-      data-variant={variant}
-      aria-disabled={busy || undefined}
-      onClick={busy ? ignore : onClick}
-      className={cn(
-        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
-        'transition-[background-color,color,scale,opacity,filter] duration-press',
-        PRESSABLE,
-        VARIANTS[variant],
-        className,
+  const inPlace = (
+    <>
+      <span
+        aria-hidden={busy || undefined}
+        className={cn('flex items-center [gap:inherit]', busy && 'opacity-0')}
+      >
+        {icon}
+        {children}
+      </span>
+      {busy && (
+        <span
+          className={cn(
+            'absolute inset-y-0 flex items-center whitespace-nowrap',
+            waitsAt && WAITS_AT[waitsAt],
+          )}
+        >
+          <span className='shrink-0'>{waitingLabel}</span>
+        </span>
       )}
-      {...props}
-    >
+    </>
+  );
+  const stacked = (
+    <>
       {busy && icon ? spinner : icon}
       <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
@@ -134,7 +217,43 @@ export function Button({
           </span>
         )}
       </span>
+    </>
+  );
+  return (
+    <button
+      type={type}
+      aria-busy={busy || undefined}
+      data-variant={variant}
+      aria-disabled={busy || undefined}
+      onClick={busy ? ignore : onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
+        'transition-[background-color,color,scale,opacity,filter] duration-press',
+        PRESSABLE,
+        VARIANTS[variant],
+        WIDTHS[width],
+        BLEEDS[bleeds],
+        className,
+      )}
+      {...props}
+    >
+      {waitsAt ? inPlace : stacked}
       {trailingIcon}
     </button>
+  );
+}
+
+export function InlineAction(
+  props: Omit<ComponentProps<'button'>, 'children'> & {
+    busy?: boolean;
+    busyLabel?: string;
+    children: ReactNode;
+  },
+) {
+  return (
+    <>
+      <span className='[word-spacing:--spacing(2.25)]'> </span>
+      <Button variant='inline' {...props} />
+    </>
   );
 }

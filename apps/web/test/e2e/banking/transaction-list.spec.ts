@@ -11,7 +11,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {errorReply, failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
@@ -24,6 +24,7 @@ const HISTORY_TOTALS =
 const SHOPPING_TOTALS =
   'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;
+const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -581,6 +582,37 @@ test('a later page that fails keeps the loaded rows and offers Try again at the 
     .getByRole('checkbox')
     .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')));
   expect(new Set(titles).size).toBe(100);
+});
+
+test('a filter whose list fails after another list loaded keeps its failure and focus while Try again runs, then shows its rows', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page);
+  const {rows} = transactionList(page);
+  let failing = true;
+  await rateLimited(page, LIST, {when: () => failing});
+  await filterPanel(page).open('Category');
+  await filterPanel(page).option('Shopping').click();
+  await filterPanel(page).close();
+  const main = page.getByRole('main');
+  const alert = main.getByRole('alert').filter({hasText: "Couldn't load transactions"});
+  await expect(alert).toBeVisible();
+
+  failing = false;
+  const release = await holdRequests(page, LIST);
+  try {
+    await main.getByRole('button', {name: 'Try again'}).press('Enter');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(main.getByRole('button', {name: 'Trying again…'})).toBeFocused();
+    await expect(alert).toBeVisible();
+    await expect(rows).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveCount(40);
+  await expect(alert).toHaveCount(0);
 });
 
 test('when the totals fail to load, the list shows and the totals beside it stay blank', async ({

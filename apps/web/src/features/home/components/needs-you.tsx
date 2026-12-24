@@ -26,11 +26,11 @@ import {
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
+import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts} from '../utils/section-counts';
-import type {Failure} from './load-failed';
 
 type RowView = {
   icon: LucideIcon;

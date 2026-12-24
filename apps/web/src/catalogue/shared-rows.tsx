@@ -1,0 +1,735 @@
+import {
+  Bell,
+  Check,
+  CloudOff,
+  FileQuestion,
+  Inbox,
+  Landmark,
+  Link2Off,
+  Receipt,
+  ScanFace,
+  Search,
+  Shapes,
+  ShoppingBasket,
+  TriangleAlert,
+} from 'lucide-react';
+import {type ComponentProps, type ReactNode, useId, useState} from 'react';
+
+import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
+import {FactsList} from '@/components/core/facts-list';
+import {FailedLoad} from '@/components/core/failed-load';
+import {RowField} from '@/components/core/field';
+import {Figure} from '@/components/core/figure';
+import {Fold, FoldBones} from '@/components/core/fold';
+import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
+import {Mark} from '@/components/core/mark';
+import {PropertyControl, PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {RowList} from '@/components/core/row-list';
+import {StateBlock} from '@/components/core/state-block';
+import {Switch} from '@/components/core/switch';
+import {TaskRow} from '@/components/core/task-row';
+import {HttpError, NetworkError} from '@/utils/api';
+
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+
+const nothing = () => undefined;
+const waits = () => new Promise((resolve) => setTimeout(resolve, 1000));
+const BASKET = <Mark icon={<ShoppingBasket />} />;
+const OUT_OF_REACH = new NetworkError();
+const REFUSED = new HttpError(500, 'Internal Server Error');
+const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
+const OFFLINE = {error: null, retry: waits};
+const openFold = (sample: HTMLElement | null) =>
+  sample?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
+
+function NameRow() {
+  const [name, setName] = useState('Example Person');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const id = useId();
+  return (
+    <PropertyControl
+      data-sample='property-field'
+      label='Name'
+      controlId={id}
+      saveState={state}
+      control={
+        <>
+          <RowField id={id} value={name} onChange={(event) => setName(event.target.value)} />
+          <Button
+            variant='text'
+            bleeds='end'
+            data-sample='property-save'
+            onClick={() => {
+              setState('saving');
+              setTimeout(() => setState('saved'), 600);
+            }}
+          >
+            Save
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+function FieldRow({label, ...props}: {label: string} & ComponentProps<typeof RowField>) {
+  const id = useId();
+  return <PropertyControl label={label} controlId={id} control={<RowField id={id} {...props} />} />;
+}
+
+function PropertyRows() {
+  return (
+    <Specimens>
+      <Specimen state='Facts, rows to press, a field and an action'>
+        <PropertyGroup
+          data-sample='property-group'
+          title='Account'
+          detail='What Wisp knows about this account.'
+          action={<Button variant='text'>Edit</Button>}
+        >
+          <PropertyRow data-sample='property-fact' label='Account type' value='Current account' />
+          <PropertyRow
+            data-sample='property-editable'
+            label='Category'
+            mark={<Mark size='cell' icon={<ShoppingBasket />} />}
+            value='Groceries'
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-one-line'
+            label='Note'
+            value={LONG_NAME}
+            oneLine
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-action'
+            label='Password'
+            value='Set'
+            action={
+              <Button variant='text' aria-label='Change password'>
+                Change
+              </Button>
+            }
+          />
+          <NameRow />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='Hover, focus, pressed, waiting'>
+        <PropertyGroup>
+          {(['hover', 'focus', 'press'] as const).map((force) => (
+            <PropertyRow
+              key={force}
+              data-sample={`property-${force}`}
+              data-force={force === 'press' ? 'hover press' : force}
+              label='Category'
+              value='Groceries'
+              onClick={nothing}
+            />
+          ))}
+          <PropertyRow
+            data-sample='property-busy'
+            label='Undoing…'
+            value='Groceries'
+            busy
+            onClick={nothing}
+          />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='Field: empty, focus, disabled'>
+        <PropertyGroup>
+          <div data-sample='row-field-empty'>
+            <FieldRow label='Nickname' placeholder='Add a nickname' />
+          </div>
+          <div data-sample='row-field-focus'>
+            <FieldRow label='Focused name' data-force='focus' defaultValue='Example Person' />
+          </div>
+          <div data-sample='row-field-disabled'>
+            <FieldRow label='Fixed name' disabled defaultValue='Example Person' />
+          </div>
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='Long text'>
+        <PropertyGroup title={LONG_NAME}>
+          <PropertyRow
+            data-sample='property-action-wrapped'
+            label={LONG_NAME}
+            value='Set'
+            action={<Button variant='text'>Replace</Button>}
+          />
+          <PropertyRow
+            data-sample='property-wrapped'
+            label='Account'
+            value={LONG_NAME}
+            onClick={nothing}
+          />
+          <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
+          <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
+          <PropertyRow
+            top
+            data-sample='property-top'
+            label='Address'
+            value={
+              <>
+                Example Street 1
+                <br />
+                1000 AA Example City
+              </>
+            }
+          />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='Loading, and a control below its label on phones'>
+        <PropertyGroup>
+          <PropertyRow data-sample='property-loading' loading label='Account type' />
+          <PropertyControl
+            data-sample='property-stacked'
+            stacksOnPhone
+            label='Theme'
+            control={
+              <>
+                <Button variant='soft'>Light</Button>
+                <Button variant='soft'>Dark</Button>
+              </>
+            }
+          />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='Facts and folds'>
+        <div data-sample='facts'>
+          <FactsList
+            facts={[
+              ['Original description', 'EXAMPLE SHOP 4471'],
+              ['Payment reference', UNBROKEN],
+            ]}
+          />
+        </div>
+        <div data-sample='fold'>
+          <Fold title='Bank details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
+        <div data-sample='fold-open' ref={openFold}>
+          <Fold title='Payment details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
+        <Fold title={LONG_NAME}>
+          <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+        </Fold>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <ForcedWithin
+            key={force}
+            data-sample={`fold-${force}`}
+            parts='button'
+            force={force === 'press' ? 'hover press' : force}
+          >
+            <Fold title='Bank details'>
+              <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+            </Fold>
+          </ForcedWithin>
+        ))}
+        <div data-sample='fold-loading'>
+          <FoldBones />
+        </div>
+      </Specimen>
+      <Specimen state='Header above the rows'>
+        <div data-sample='identity'>
+          <Identity
+            kind={{icon: <Receipt />, label: 'Card payment'}}
+            mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+            title='Example Market'
+            caption='18 Jun 2026 · Daily spending'
+            amount={
+              <Figure size='figure' longest={{text: '−€11.71'}}>
+                −€11.71
+              </Figure>
+            }
+          />
+        </div>
+        <Identity
+          mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+          title={LONG_NAME}
+          caption={UNBROKEN}
+          amount={
+            <Figure size='figure' longest={{text: '−IDR 1,234,567,890.12'}}>
+              −IDR 1,234,567,890.12
+            </Figure>
+          }
+        />
+        <div data-sample='identity-loading'>
+          <IdentityBones />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
+function LinkRows() {
+  return (
+    <Specimens>
+      <Specimen state='Rows that open a page'>
+        <RowLink
+          data-sample='row-link'
+          to='/'
+          leading={BASKET}
+          title='Example Shop'
+          detail='Monthly · next on 18 Jul'
+        />
+        <RowLink
+          data-sample='row-link-amount'
+          to='/'
+          leading={BASKET}
+          title='Example Market'
+          detail={
+            <>
+              <Shapes aria-hidden />
+              Groceries · €84.20 this month
+            </>
+          }
+          value='−€11.71'
+        />
+        <RowLink
+          data-sample='row-link-attention'
+          to='/'
+          leading={<Mark icon={<TriangleAlert />} tone='var(--color-attention)' />}
+          title='Example Bank needs you'
+          detail='Its consent ends in 3 days.'
+          attention
+          iconTone='attention'
+        />
+        <RowLink
+          data-sample='row-link-positive'
+          to='/'
+          leading={BASKET}
+          title='Example Bank is connected'
+          icon={<Check />}
+          iconTone='positive'
+        />
+        <RowLink to='/' title='Salary' value='+€2,826.01' incoming />
+        <RowLink
+          data-sample='row-link-list'
+          look='list'
+          to='/'
+          leading={BASKET}
+          title='Example Market'
+          detail='Daily spending'
+          value='−€11.71'
+        />
+      </Specimen>
+      <Specimen state='Open now, with hover, focus and pressed'>
+        {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (
+          <RowLink
+            key={force}
+            data-sample={`row-link-selected-${force}`}
+            data-force={force === 'press' ? 'hover press' : force}
+            selected
+            to='/'
+            leading={BASKET}
+            title='Example Shop'
+            detail='Monthly · next on 18 Jul'
+          />
+        ))}
+      </Specimen>
+      <Specimen state='Hover, focus, pressed'>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <RowLink
+            key={force}
+            data-sample={`row-link-${force}`}
+            data-force={force === 'press' ? 'hover press' : force}
+            to='/'
+            leading={BASKET}
+            title='Example Shop'
+          />
+        ))}
+      </Specimen>
+      <Specimen state='Long text'>
+        <RowLink
+          data-sample='row-link-long'
+          to='/'
+          leading={BASKET}
+          title={`${LONG_NAME} ${LONG_NAME} ${LONG_NAME}`}
+          detail={UNBROKEN}
+          value='−IDR 1,234,567,890.12'
+        />
+      </Specimen>
+      <Specimen state='Under a line, and loading'>
+        <RowLink
+          data-sample='row-ruled'
+          look='ruled'
+          to='/'
+          title='Recurring payment'
+          detail='Monthly · Next expected 18 Jul 2026'
+        />
+        <Row look='ruled' title='Merchant history' detail='All accounts' onClick={nothing} />
+        <div data-sample='row-ruled-loading'>
+          <RuledRowBones />
+        </div>
+      </Specimen>
+      <div className='min-w-0 wide:col-span-2'>
+        <Specimen state='Two columns where there is room'>
+          <div data-sample='row-list'>
+            <RowList label='Merchants' columns={2}>
+              {['Example Shop', 'Example Market', 'City Transit', LONG_NAME].map((title) => (
+                <li key={title}>
+                  <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
+                </li>
+              ))}
+            </RowList>
+          </div>
+        </Specimen>
+      </div>
+      <Specimen state='Links in text and as a button'>
+        <p className='font-text text-copy text-ink'>
+          Import a statement, or{' '}
+          <InlineLink data-sample='link-inline' to='/'>
+            connect a bank
+          </InlineLink>{' '}
+          to see payments here.
+        </p>
+        <div className='pt-6'>
+          <ButtonLink data-sample='link-button' to='/'>
+            Add data
+          </ButtonLink>
+        </div>
+        <div className='flex justify-center pt-6'>
+          <ButtonLink data-sample='link-button-content' width='content' to='/'>
+            Back to Home
+          </ButtonLink>
+        </div>
+      </Specimen>
+      <Specimen state='Links: hover, focus, pressed'>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <div key={force} className='pb-6'>
+            <p className='pb-6 font-text text-copy text-ink'>
+              Import a statement, or{' '}
+              <InlineLink
+                data-sample={`link-inline-${force}`}
+                data-force={force === 'press' ? 'hover press' : force}
+                to='/'
+              >
+                connect a bank
+              </InlineLink>
+            </p>
+            <ButtonLink
+              data-sample={`link-button-${force}`}
+              data-force={force === 'press' ? 'hover press' : force}
+              to='/'
+            >
+              Add data
+            </ButtonLink>
+          </div>
+        ))}
+      </Specimen>
+    </Specimens>
+  );
+}
+
+function ReconnectDemo() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant='soft'
+      data-sample='task-reconnect'
+      busy={busy}
+      busyLabel='Starting…'
+      onClick={() => {
+        setBusy(true);
+        void waits().then(() => setBusy(false));
+      }}
+    >
+      Reconnect
+    </Button>
+  );
+}
+
+function TaskRows() {
+  return (
+    <Specimens>
+      <Specimen state='Urgent, and not'>
+        <div data-sample='task-urgent'>
+          <TaskRow
+            urgent
+            icon={<Link2Off />}
+            title='Example Bank is disconnected'
+            detail='Last updated on 12 Jun.'
+            action={<ReconnectDemo />}
+          />
+        </div>
+        <div data-sample='task-neutral'>
+          <TaskRow
+            icon={<Shapes />}
+            title='12 transactions have no category'
+            action={<TextLink to='/'>Categorize</TextLink>}
+          />
+        </div>
+        <div data-sample='task-close'>
+          <TaskRow
+            icon={<Bell />}
+            title='Get a message when a payment changes'
+            detail='You choose which ones.'
+            action={<Button variant='text'>Set</Button>}
+            onClose={nothing}
+          />
+        </div>
+        <div data-sample='task-filled'>
+          <TaskRow
+            urgent
+            icon={<Link2Off />}
+            title='Example Bank is disconnected'
+            detail='Last updated on 12 Jun.'
+            action={<Button width='content'>Reconnect</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Long text'>
+        <div data-sample='task-long'>
+          <TaskRow
+            urgent
+            icon={<Landmark />}
+            title={LONG_NAME}
+            detail={UNBROKEN}
+            action={<Button variant='soft'>Reconnect</Button>}
+            onClose={nothing}
+          />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
+function SwitchRowDemo() {
+  const [on, setOn] = useState(true);
+  return (
+    <Switch
+      data-sample='switch-row'
+      mark={<Mark size='bank' icon={<Landmark />} />}
+      label='Daily spending'
+      detail={on ? 'Counts in totals' : 'Left out of totals'}
+      checked={on}
+      onCheckedChange={setOn}
+      action={<Button variant='text'>Rename</Button>}
+    />
+  );
+}
+
+function SwitchRows() {
+  return (
+    <Specimens>
+      <Specimen state='With a mark and an action'>
+        <SwitchRowDemo />
+      </Specimen>
+      <Specimen state='Loading, saving, long text'>
+        <Switch
+          loading
+          data-sample='switch-loading'
+          mark={<Mark size='bank' icon={<ScanFace />} />}
+          label='Unlock with a fingerprint'
+          detail='Checking this device…'
+        />
+        <Switch
+          data-sample='switch-saving'
+          label='Weekly summary'
+          detail='Saving…'
+          checked
+          disabled
+          onCheckedChange={nothing}
+        />
+        <Switch
+          data-sample='switch-waiting'
+          label='Include similar transactions'
+          waitsFor='Looking for them'
+          checked
+          disabled
+          onCheckedChange={nothing}
+        />
+        <Switch label={LONG_NAME} detail={UNBROKEN} checked onCheckedChange={nothing} />
+      </Specimen>
+    </Specimens>
+  );
+}
+
+function RetryDemo({
+  sample,
+  children,
+}: {
+  sample: string;
+  children: (failure: {error: unknown; retry: () => Promise<void>}) => ReactNode;
+}) {
+  const [tries, setTries] = useState(0);
+  const [error, setError] = useState<unknown>(REFUSED);
+  const retry = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    setTries(tries + 1);
+    setError(tries === 0 ? OUT_OF_REACH : null);
+  };
+  return (
+    <section data-sample={sample} aria-label={sample}>
+      {error ? children({error, retry}) : <Button variant='text'>See all</Button>}
+    </section>
+  );
+}
+
+function FailedLoads() {
+  return (
+    <Specimens>
+      <Specimen state='One line'>
+        <div data-sample='failed-line'>
+          <FailedLoad
+            size='line'
+            title="Couldn't load your tags"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='In a section'>
+        <div data-sample='failed-section'>
+          <FailedLoad
+            title="Couldn't load bank accounts"
+            showsCode
+            failure={{error: REFUSED, retry: waits}}
+          >
+            <Button variant='text'>Close</Button>
+          </FailedLoad>
+        </div>
+      </Specimen>
+      <Specimen state='A whole page'>
+        <div data-sample='failed-page'>
+          <FailedLoad
+            size='page'
+            title="Couldn't load transactions"
+            failure={{error: OUT_OF_REACH, retry: waits}}
+          >
+            <Button variant='text'>Clear filters</Button>
+          </FailedLoad>
+        </div>
+      </Specimen>
+      <Specimen state='Offline'>
+        <iframe
+          title='Failed loads without a connection'
+          src={`/catalogue.html?${new URLSearchParams({theme: shownTheme(), offline: ''})}`}
+          className='h-112 w-full'
+        />
+      </Specimen>
+      <Specimen state='Long text'>
+        <FailedLoad title={UNBROKEN} failure={{error: REFUSED, retry: waits}} />
+        <FailedLoad size='line' title={LONG_NAME} failure={{error: REFUSED, retry: waits}} />
+      </Specimen>
+      <Specimen state='Fails once more, then loads'>
+        <RetryDemo sample='retry-line'>
+          {(failure) => (
+            <FailedLoad size='line' title="Couldn't load your tags" failure={failure} />
+          )}
+        </RetryDemo>
+        <RetryDemo sample='retry-section'>
+          {(failure) => <FailedLoad title="Couldn't load your balance" failure={failure} />}
+        </RetryDemo>
+        <RetryDemo sample='retry-page'>
+          {(failure) => (
+            <FailedLoad size='page' title="Couldn't load transactions" failure={failure} />
+          )}
+        </RetryDemo>
+      </Specimen>
+    </Specimens>
+  );
+}
+
+function PageStates() {
+  return (
+    <Specimens>
+      <Specimen state='No matches'>
+        <div data-sample='empty'>
+          <StateBlock
+            icon={<Search />}
+            title='No matches'
+            detail='Try a merchant, note or exact amount.'
+            action={<Button variant='text'>Clear search and filters</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Nothing yet, with a filled action'>
+        <div data-sample='empty-filled'>
+          <StateBlock
+            icon={<Inbox />}
+            title='No transactions yet'
+            detail='Import a statement file to see them here.'
+            action={
+              <>
+                <Button width='content'>Import statement</Button>
+                <Button variant='text'>Connect a bank</Button>
+              </>
+            }
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A whole page, with a small line'>
+        <div data-sample='page-state'>
+          <StateBlock
+            icon={<FileQuestion />}
+            title="This page doesn't exist"
+            titleAs='h3'
+            detail='Check the address, or go to Home.'
+            note='404 · /example'
+            action={<Button width='content'>Go to Home</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='In a section'>
+        <div data-sample='section-state'>
+          <StateBlock
+            size='section'
+            icon={<Inbox />}
+            title='Nothing coming up'
+            detail='Payments that repeat show here.'
+            action={<Button variant='text'>See all</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Long text'>
+        <StateBlock icon={<CloudOff />} title={UNBROKEN} detail={LONG_NAME} note={UNBROKEN} />
+      </Specimen>
+    </Specimens>
+  );
+}
+
+export function OfflineFailedLoads() {
+  return (
+    <main className='min-h-dvh bg-paper px-1.5 text-copy text-ink'>
+      <div data-sample='failed-offline-line'>
+        <FailedLoad size='line' title="Couldn't load your tags" failure={OFFLINE} />
+      </div>
+      <div data-sample='failed-offline-section'>
+        <FailedLoad showsCode title="Couldn't load bank accounts" failure={OFFLINE} />
+      </div>
+      <div data-sample='failed-offline-page'>
+        <FailedLoad size='page' title="Couldn't load transactions" failure={OFFLINE} />
+      </div>
+    </main>
+  );
+}
+
+export function SharedRows() {
+  return (
+    <>
+      <Chapter id='property-rows' title='Facts and settings'>
+        <PropertyRows />
+      </Chapter>
+      <Chapter id='link-rows' title='Rows that open a page'>
+        <LinkRows />
+      </Chapter>
+      <Chapter id='task-rows' title='Tasks'>
+        <TaskRows />
+      </Chapter>
+      <Chapter id='switch-rows' title='Rows with a switch'>
+        <SwitchRows />
+      </Chapter>
+      <Chapter id='failed-loads' title='Failed loads'>
+        <FailedLoads />
+      </Chapter>
+      <Chapter id='empty' title='Empty and page states'>
+        <PageStates />
+      </Chapter>
+    </>
+  );
+}

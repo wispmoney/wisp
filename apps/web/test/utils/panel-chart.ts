@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {FrameLocator, Locator, Page} from '@playwright/test';
 
 import {expect} from '../fixtures';
 import {animationsSettled, boxOf} from './layout';
@@ -9,11 +9,11 @@ export const chartBars = (scope: Locator) =>
 export const valueTicks = (scope: Locator) =>
   panelChart(scope).locator('.recharts-yAxis-tick-labels text');
 
-export const themeColour = (page: Page, token: string) =>
-  page.evaluate((name) => {
+export const themeColour = (scope: Page | FrameLocator, token: string) =>
+  scope.locator('body').evaluate((body, name) => {
     const probe = document.createElement('i');
     probe.style.color = `var(--color-${name})`;
-    document.body.append(probe);
+    body.append(probe);
     const {color} = getComputedStyle(probe);
     probe.remove();
     return color;
