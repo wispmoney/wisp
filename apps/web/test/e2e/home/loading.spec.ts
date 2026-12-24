@@ -393,6 +393,16 @@ test('a retry that fills in the balance leaves the focus in a message the person
   await expect(close).toBeFocused();
 });
 
+test('on a phone, a balance that fails keeps a section’s room below the header', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await refuse(page, '**/bank-connections', () => true);
+  await page.goto('/');
+  const failed = page.getByRole('alert').getByText("Couldn't load your balance");
+  await expect
+    .poll(() => gapBetween(page.getByTestId('app-phone-header'), failed))
+    .toBeGreaterThan(31);
+});
+
 for (const {device, viewport} of [
   {device: 'phone', viewport: {width: 390, height: 844}},
   {device: 'desktop', viewport: {width: 1440, height: 900}},
@@ -408,10 +418,6 @@ for (const {device, viewport} of [
     const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
     await expect(failed).toBeVisible();
     await expect(sidebar(page).addData).toBeVisible();
-    if (device === 'phone') {
-      const header = page.getByTestId('app-phone-header');
-      expect(await gapBetween(header, failed.getByText("Couldn't load"))).toBeGreaterThan(31);
-    }
     const tryAgain = page.getByRole('button', {name: 'Try again'});
     const release = await holdRequests(page, '**/bank-connections');
     await tryAgain.focus();

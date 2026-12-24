@@ -161,7 +161,7 @@
   },
   "src/components/shared/section-heading.ts": {
     "design/values": {
-      "count": 5
+      "count": 3
     }
   },
   "src/components/shared/state-message.tsx": {
