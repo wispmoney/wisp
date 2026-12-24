@@ -215,7 +215,8 @@ test.describe('saved Home', () => {
         expect(time.y).toBe(0);
         expect(reason.y > time.y).toBe(reasonBelow);
         const after = await inHeader();
-        const down = reasonBelow ? after[0].y - before[0].y : 0;
+        const down = after[0].y - before[0].y;
+        expect(down > 0).toBe(reasonBelow);
         expect(down).toBeLessThanOrEqual(reason.height);
         expect(
           layoutShifts(
