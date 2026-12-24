@@ -1,25 +1,38 @@
 import type {BankTransaction} from '@wisp/contracts';
+import {ChevronRight} from 'lucide-react';
 
-import {PageSection, SectionLink, SectionRows} from '@/components/shared/page-section';
-import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+import {TextLink} from '@/components/core/button';
+import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 
-export function LatestTransactions({transactions}: {transactions: BankTransaction[]}) {
+import {useHomeLinks} from '../use-home-opener';
+import {HomeSection} from './home-section';
+
+export function LatestTransactions({
+  transactions,
+  today,
+}: {
+  transactions: BankTransaction[];
+  today: string;
+}) {
+  const linkFrom = useHomeLinks('latest');
   if (transactions.length === 0) return null;
   return (
-    <PageSection title='Latest transactions' aside={<AllTransactionsLink />}>
-      <SectionRows>
-        {transactions.map((transaction) => (
-          <li key={transaction.id}>
-            <TransactionListRow
-              transaction={transaction}
-              inset='bleed'
-              link={{to: '/transactions', search: {transactionId: transaction.id}}}
-            />
-          </li>
-        ))}
-      </SectionRows>
-    </PageSection>
+    <HomeSection part='latest' action={<AllTransactionsLink />}>
+      <TransactionLinks
+        transactions={transactions}
+        today={today}
+        linkTo={(id) => linkFrom(id, {to: '/transactions', search: {transactionId: id}})}
+      />
+    </HomeSection>
   );
 }
 
-export const AllTransactionsLink = () => <SectionLink to='/transactions'>All</SectionLink>;
+export function AllTransactionsLink() {
+  const linkFrom = useHomeLinks('latest');
+  return (
+    <TextLink {...linkFrom('all', {to: '/transactions'})}>
+      All
+      <ChevronRight aria-hidden />
+    </TextLink>
+  );
+}

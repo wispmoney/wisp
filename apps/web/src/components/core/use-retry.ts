@@ -7,7 +7,7 @@ const follows = (from: Element, element: Element) =>
   !from.contains(element) &&
   Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-function placeOf(shown: HTMLElement) {
+export function placeOf(shown: HTMLElement) {
   const around = shown.closest('[data-layer]') ?? document;
   const focusable = () =>
     [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) =>

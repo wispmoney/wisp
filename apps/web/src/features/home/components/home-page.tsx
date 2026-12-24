@@ -5,7 +5,6 @@ import type {ReactNode} from 'react';
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
-import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -30,6 +29,7 @@ import {useNow} from '@/hooks/use-now';
 import {useLatestTransactions} from '../api/use-home-reads';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
+import {LoadingSection} from './home-section';
 import {HomeSections} from './home-sections';
 import {HomeStack} from './home-stack';
 import {NoDataHome} from './no-data-home';
@@ -97,11 +97,7 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   return awaitingFirstFetch(connections, hasTransactions) ? (
     <HomeStack startsWithText>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
-      <SectionSkeleton
-        title='Latest transactions'
-        count={latestRows({standsOut: 0, due: 1})}
-        still
-      />
+      <LoadingSection part='latest' count={latestRows({standsOut: 0, due: 1})} still />
     </HomeStack>
   ) : (
     children

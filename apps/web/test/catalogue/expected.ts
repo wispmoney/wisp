@@ -1027,6 +1027,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bone-row]:nth-child(2) > span',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
+    {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'bones-columns',
+      part: ':scope > div > div',
+      wide: {columnGap: 40},
+    },
   ],
   'Empty state': [
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
@@ -1964,6 +1970,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', POSITIVE),
     },
     {sample: 'row-link-list', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-awaiting', part: 'a', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'row-link-selected-rest',
       part: '::before',

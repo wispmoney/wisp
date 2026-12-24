@@ -5,10 +5,11 @@ const PAGE = 'home';
 const FIRST = {
   line: 1,
   needs: 0,
-  needsHeight: 0,
+  needsRoom: 0,
   standsOut: 2,
-  standsOutHeight: 0,
+  standsOutRoom: 0,
   due: 4,
+  dueRoom: 0,
   latest: 6,
 };
 export type SectionCounts = typeof FIRST;

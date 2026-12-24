@@ -72,6 +72,8 @@ async function openHome(page: Page, width: number, theme: 'light' | 'dark') {
   return errors;
 }
 
+const markSize = (width: number) => (width >= WIDE ? 32 : 39);
+
 async function expectHomeFits(page: Page, name: string, width: number, theme: string) {
   await expectTheme(page, theme as 'light' | 'dark');
   await expect(home(page).figure).toBeVisible();
@@ -91,15 +93,16 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenOnHome(page)).toEqual({amounts: [], outside: []});
   const latest = home(page).section('Latest transactions').getByRole('link').nth(1);
-  expect.soft((await boxOf(latest)).height).toBe(60);
-  expect.soft((await boxOf(latest.getByTestId('merchant-logo-tile'))).height).toBe(36);
-  expect.soft((await boxOf(oneOffOf(page).getByTestId('merchant-logo-tile'))).height).toBe(36);
+  expect.soft((await boxOf(latest)).height).toBe(width >= WIDE ? 51 : 64);
+  expect.soft((await boxOf(markIn(latest))).height).toBe(markSize(width));
+  expect.soft((await boxOf(markIn(oneOffOf(page)))).height).toBe(markSize(width));
   const spending = home(page).spending.getByRole('heading', {name: 'Spending'});
   expect.soft((await boxOf(spending)).height).toBeLessThan(30);
 }
 
 async function expectOneOffRow(page: Page, width: number) {
-  if (width === 1440 || width === 390) expect.soft((await boxOf(oneOffOf(page))).height).toBe(60);
+  if (width === 1440 || width === 390)
+    expect.soft((await boxOf(oneOffOf(page))).height).toBe(width >= WIDE ? 51 : 64);
 }
 
 async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
@@ -115,6 +118,9 @@ const brokenOnHome = async (page: Page) => ({
   amounts: await brokenAmounts(page),
   outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
 });
+
+const markIn = (row: Locator) =>
+  row.getByTestId('merchant-logo-tile').or(row.getByTestId('ledger-row-mark'));
 
 const oneOffOf = (page: Page) =>
   home(page)

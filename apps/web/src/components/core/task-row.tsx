@@ -1,5 +1,5 @@
 import {X} from 'lucide-react';
-import type {ReactNode} from 'react';
+import type {MouseEventHandler, ReactNode} from 'react';
 
 import {IconButton} from './icon-button';
 import {Mark} from './mark';
@@ -10,7 +10,7 @@ type TaskRowProps = {
   title: ReactNode;
   detail?: ReactNode;
   action: ReactNode;
-  onClose?: () => void;
+  onClose?: MouseEventHandler<HTMLButtonElement>;
 };
 
 export function TaskRow({icon, urgent = false, title, detail, action, onClose}: TaskRowProps) {

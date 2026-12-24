@@ -1,18 +1,23 @@
-import {Link} from '@tanstack/react-router';
 import {differenceInCalendarDays, format} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
+import {useLayoutEffect, useRef} from 'react';
 
+import {TextLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
-import {PageSection, SectionLink, SectionRows} from '@/components/shared/page-section';
-import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
-import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
+import {Mark} from '@/components/core/mark';
+import {RowLink} from '@/components/core/row';
+import {RowList} from '@/components/core/row-list';
+import {SeriesMark} from '@/features/banking/components/merchant-mark';
+import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {cn} from '@/utils/cn';
 import {parseCalendarDate} from '@/utils/month';
 
+import {useHomeLinks} from '../use-home-opener';
 import {DUE_ROWS} from '../utils/due-soon';
+import {rememberSectionCounts} from '../utils/section-counts';
+import {HomeSection} from './home-section';
 
 function when(date: string, today: string) {
   const day = parseCalendarDate(date);
@@ -26,59 +31,65 @@ export function ComingUp({
   late,
   coming,
   today,
+  awaited,
 }: {
   late: number;
   coming: readonly MonthItem[];
   today: string;
+  awaited: (item: MonthItem) => string[];
 }) {
-  if (late + coming.length === 0) return null;
+  const linkFrom = useHomeLinks('coming');
+  const list = useRef<HTMLUListElement>(null);
   const shown = coming.slice(0, DUE_ROWS - (late > 0 ? 1 : 0));
   const more = coming.length - shown.length;
+  const count = shown.length + (late > 0 ? 1 : 0);
+  useLayoutEffect(() => {
+    rememberSectionCounts({due: count, dueRoom: Math.round(list.current?.offsetHeight ?? 0)});
+  });
+  if (count === 0) return null;
   return (
-    <PageSection
-      title='Coming up'
-      aside={<SectionLink to='/upcoming'>{more > 0 ? `${more} more` : 'All'}</SectionLink>}
+    <HomeSection
+      part='coming'
+      action={
+        <TextLink {...linkFrom('all', {to: '/upcoming'})}>
+          {more > 0 ? `${more} more` : 'All'}
+          <ChevronRight aria-hidden />
+        </TextLink>
+      }
     >
-      <SectionRows>
+      <RowList ref={list} columns={2}>
         {late > 0 && (
-          <li className='-mx-bleed'>
-            <Link to='/upcoming' className={SECTION_ROW_LINK}>
-              <span
-                aria-hidden='true'
-                className='grid size-9 place-items-center rounded-full bg-warning-muted text-warning'
-              >
-                <CircleAlert className='size-4' />
-              </span>
-              <span className='truncate text-body text-warning'>
-                {countLabel(late, 'late payment')}
-              </span>
-              <ChevronRight aria-hidden='true' className='size-4 text-muted-foreground' />
-            </Link>
+          <li>
+            <RowLink
+              {...linkFrom('late', {to: '/upcoming'})}
+              leading={<Mark icon={<CircleAlert />} tone='var(--color-attention)' />}
+              title={countLabel(late, 'late payment')}
+              attention
+            />
           </li>
         )}
-        {shown.map(({id, series, date}) => (
-          <li key={id} className='-mx-bleed'>
-            <Link to='/upcoming' search={{series: series.key}} className={SECTION_ROW_LINK}>
-              <SeriesTile series={series} />
-              <span className='@container col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>
-                <span className='min-w-0 flex-[1_1_6rem]'>
-                  <span className='block truncate text-body'>{series.name}</span>
-                  <span className='block truncate text-body-small text-muted-foreground'>
-                    {when(date, today)}
-                  </span>
-                </span>
-                <Figure
-                  size='body'
-                  longest={{text: signed(series, formatAmount(series))}}
-                  className={cn('ml-auto numeric', series.direction === 'INCOME' && 'text-success')}
-                >
-                  {signed(series, formatAmount(series))}
-                </Figure>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </SectionRows>
-    </PageSection>
+        {shown.map((item) => {
+          const {id, series, date} = item;
+          const banks = awaited(item);
+          const amount = signed(series, formatAmount(series));
+          return (
+            <li key={id}>
+              <RowLink
+                {...linkFrom(id, {to: '/upcoming', search: {series: series.key}})}
+                leading={<SeriesMark series={series} />}
+                title={series.name}
+                detail={banks.length > 0 ? noDataYet(banks) : when(date, today)}
+                value={
+                  <Figure size='amount' longest={{text: amount}}>
+                    {amount}
+                  </Figure>
+                }
+                incoming={series.direction === 'INCOME'}
+              />
+            </li>
+          );
+        })}
+      </RowList>
+    </HomeSection>
   );
 }

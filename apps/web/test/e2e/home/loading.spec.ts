@@ -5,7 +5,7 @@ import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/h
 import {WIDE_LOGO} from '../../data/home-history.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {expectLoaded, gapBetween, visibleText} from '../../utils/layout';
+import {boxOf, expectLoaded, gapBetween, layoutShifts, visibleText} from '../../utils/layout';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -265,7 +265,9 @@ for (const {read, url, section, failed, loaded} of [
 ]) {
   const others = Object.entries(SECTIONS).filter(([name]) => name !== section);
 
-  test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
+  test(`when ${read} fails, the rest of Home stays, and Try again waits in place, fills it in and moves focus on to it`, async ({
+    page,
+  }) => {
     let failing = true;
     await rateLimited(page, url, {
       body: {statusCode: 429, message: 'Too Many Requests'},
@@ -279,8 +281,21 @@ for (const {read, url, section, failed, loaded} of [
     for (const [name, text] of others) await expect(home(page).section(name)).toContainText(text);
 
     failing = false;
-    await failedSection.getByRole('button', {name: 'Try again'}).click();
+    const retry = failedSection.locator('[data-retry]');
+    await retry.focus();
+    const before = await boxOf(retry);
+    const release = await holdRequests(page, url);
+    try {
+      await retry.press('Enter');
+      await expect(retry).toHaveAccessibleName('Trying again…');
+      await expect(retry).toBeFocused();
+      await expect(failedSection).toContainText(failed);
+      expect(layoutShifts(before, await boxOf(retry))).toEqual([]);
+    } finally {
+      release();
+    }
     await expect(failedSection).toContainText(loaded);
+    await expect(failedSection.locator(':focus')).toHaveCount(1);
     await expect(failedSection).not.toContainText("Couldn't load");
   });
 }

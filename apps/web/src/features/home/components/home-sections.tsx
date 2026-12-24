@@ -1,14 +1,13 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useMemo, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
-import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
-import {LoadErrorState} from '@/components/shared/state-message';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
+import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 import {
@@ -22,6 +21,7 @@ import {useNow} from '@/hooks/use-now';
 import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
+import {useFocusOpener} from '../use-home-opener';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
@@ -29,6 +29,7 @@ import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
+import {FailedSection, LoadingSection} from './home-section';
 import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsYou} from './needs-you';
@@ -69,6 +70,11 @@ export function HomeSections({
     now,
   });
 
+  const root = useRef<HTMLDivElement>(null);
+  useFocusOpener(root, search);
+  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data);
+  const comingFailure = useHeldFailure(recurring, !recurring.data);
+  const latestFailure = useHeldFailure(latest, !latest.data);
   const spendingFailure = useHeldFailure(
     reading,
     !reading.pace,
@@ -84,6 +90,11 @@ export function HomeSections({
     () => (coverage.data ? startedInWindow(coverage.data) : []),
     [coverage.data],
   );
+  const awaited = useAwaitedBanks({
+    today,
+    coverage: coverage.data,
+    scope: recurring.data?.scope,
+  });
   const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
   const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
@@ -96,12 +107,12 @@ export function HomeSections({
       : undefined;
   const standsOutRows = band
     ? 0
-    : (standsOut?.items.length ?? (standsOutRead.isError ? 1 : counts.standsOut));
+    : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
   const due = recurring.data && dueSoon(recurring.data, today);
   const dueRows = due && dueRowCount(due);
   const rows = latestRows({
     standsOut: standsOutRows,
-    due: dueRows ?? (recurring.isError ? 1 : counts.due),
+    due: dueRows ?? (comingFailure ? 1 : counts.due),
   });
   const transactions = latest.data?.transactions.slice(0, rows);
 
@@ -111,59 +122,58 @@ export function HomeSections({
   const accountNames = useAccountNames();
   const names = (id: string) => accountNames.get(id) ?? 'An account';
   useEffect(() => {
-    if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
-  }, [dueRows]);
-  useEffect(() => {
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
   }, [latestCount]);
 
   const sections: Record<HomeSectionKey, ReactNode> = {
     needs: (
       <Section
-        title='Needs you'
+        part='needs'
         failedTitle="Couldn't load what needs you"
         loaded={needs}
         failure={needsFailure}
         count={counts.needs}
-        height={counts.needsHeight}
+        height={counts.needsRoom}
       >
         {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
       </Section>
     ),
     standsOut: !band && (
       <Section
-        title='Stands out this month'
+        part='standsOut'
         failedTitle="Couldn't load what stands out"
         loaded={standsOut}
-        failure={failureOf(standsOutRead)}
+        failure={standsOutFailure}
         count={counts.standsOut}
-        height={counts.standsOutHeight}
-        marks
+        height={counts.standsOutRoom}
       >
         {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
       </Section>
     ),
     coming: (
       <Section
-        title='Coming up'
+        part='coming'
         failedTitle="Couldn't load what's coming up"
         loaded={due}
-        failure={failureOf(recurring)}
+        failure={comingFailure}
         count={counts.due}
+        height={counts.dueRoom}
       >
-        {(due) => <ComingUp late={due.late.length} coming={due.coming} today={today} />}
+        {(due) => (
+          <ComingUp late={due.late.length} coming={due.coming} today={today} awaited={awaited} />
+        )}
       </Section>
     ),
     latest: (
       <Section
-        title='Latest transactions'
+        part='latest'
         failedTitle="Couldn't load your latest transactions"
         loaded={transactions}
-        failure={failureOf(latest)}
+        failure={latestFailure}
         count={Math.min(rows, counts.latest)}
-        aside={<AllTransactionsLink />}
+        action={<AllTransactionsLink />}
       >
-        {(transactions) => <LatestTransactions transactions={transactions} />}
+        {(transactions) => <LatestTransactions transactions={transactions} today={today} />}
       </Section>
     ),
   };
@@ -172,6 +182,7 @@ export function HomeSections({
     <PageColumns
       main={
         <HomeStack
+          ref={root}
           startsWithText={band !== undefined || (balanceFailed && !settings?.setupRequired)}
         >
           {balanceFailed && <FailedLoad title="Couldn't load your balance" failure={failure} />}
@@ -210,46 +221,26 @@ export function HomeSections({
   );
 }
 
-const failureOf = (read: {
-  isError: boolean;
-  error: unknown;
-  refetch: () => unknown;
-}): Failure | undefined =>
-  read.isError ? {error: read.error, retry: () => read.refetch()} : undefined;
-
 function Section<T>({
-  title,
+  part,
   failedTitle,
   loaded,
   failure,
   count,
   height,
-  marks,
-  aside,
+  action,
   children,
 }: {
-  title: string;
+  part: HomeSectionKey;
   failedTitle: string;
   loaded: T | undefined;
   failure: Failure | undefined;
   count: number;
   height?: number;
-  marks?: boolean;
-  aside?: ReactNode;
+  action?: ReactNode;
   children: (loaded: T) => ReactNode;
 }) {
   if (loaded !== undefined) return children(loaded);
-  if (failure)
-    return (
-      <PageSection title={title}>
-        <LoadErrorState
-          size='section'
-          className='pt-2'
-          title={failedTitle}
-          error={failure.error}
-          onRetry={failure.retry}
-        />
-      </PageSection>
-    );
-  return <SectionSkeleton {...{title, count, height, marks, aside}} />;
+  if (failure) return <FailedSection part={part} title={failedTitle} failure={failure} />;
+  return <LoadingSection {...{part, count, height, action}} />;
 }

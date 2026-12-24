@@ -1500,6 +1500,16 @@ export function Catalogue() {
         <div data-sample='bones' className='wide:w-1/2'>
           <RowBones count={3} />
         </div>
+        <Specimen state='Two columns where there is room'>
+          <div data-sample='bones-columns'>
+            <RowBones count={4} columns={2} />
+          </div>
+        </Specimen>
+        <Specimen state='Still, before anything is asked for'>
+          <div data-sample='bones-still' className='wide:w-1/2'>
+            <RowBones count={2} still />
+          </div>
+        </Specimen>
       </Chapter>
 
       <ReportParts />

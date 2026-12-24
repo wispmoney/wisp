@@ -534,26 +534,6 @@
       "count": 3
     }
   },
-  "src/features/home/api/use-home-reads.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/coming-up.tsx": {
-    "design/values": {
-      "count": 9
-    }
-  },
-  "src/features/home/components/needs-you.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/home/components/stands-out.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
   "src/features/install/components/install-button.tsx": {
     "design/values": {
       "count": 6

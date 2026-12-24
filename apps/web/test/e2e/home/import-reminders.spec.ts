@@ -20,7 +20,7 @@ import {
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,7 +86,18 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   await expect(section).toContainText("Couldn't check for new statements");
   expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(1);
   failing = false;
-  await section.getByRole('button', {name: 'Try again'}).click();
+  const release = await holdRequests(page, `${API_URL}/import-reminders`);
+  const retry = section.getByRole('button', {name: /^Try/});
+  await retry.focus();
+  const before = await boxOf(retry);
+  try {
+    await retry.press('Enter');
+    await expect(retry).toHaveAccessibleName('Trying again…');
+    await expect(needs(page)).toHaveText([/uncategorized/]);
+    expect(layoutShifts(before, await boxOf(retry))).toEqual([]);
+  } finally {
+    release();
+  }
   await expect(needs(page).first()).toContainText('Import your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
 });

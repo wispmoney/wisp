@@ -14,9 +14,10 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
-import {API_URL, expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {runClock} from '../../utils/clock';
 import {
   atLargeText,
   boxOf,
@@ -76,6 +77,9 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
   ]);
   const latest = home(page).section('Latest transactions');
   await expect(latest.getByRole('listitem')).toHaveCount(6);
+  await expect(latest.getByRole('listitem').first()).toHaveText(
+    'Example Gym3 Nov · Health and fitness-€20.50',
+  );
   await expect
     .poll(() => sectionNames(page))
     .toEqual([
@@ -353,7 +357,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(heldBack).toHaveCount(0);
   await expect(balance).toContainText('€24,300.00Updated 28 Oct');
   await expect(section('Coming up').getByRole('listitem')).toHaveText([
-    'Example HousingSun 1 Nov€1,200.00',
+    'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
   await expect(section('Latest transactions').getByRole('listitem')).toHaveCount(8);
 
@@ -372,6 +376,50 @@ test('while the month has no data yet, Home opens on the month the data runs to,
     'Example Account Holder has no data after 28 Oct Leave out Example Account Holder',
   );
   await expect(monthButton).toHaveText('1 – 28 Oct');
+});
+
+for (const {device, viewport} of [
+  {device: 'phone', viewport: {width: 390, height: 700}},
+  {device: 'desktop', viewport: {width: 1440, height: 700}},
+])
+  test(`on a ${device}, Back from a row or a heading's link returns to it, at the same place on Home`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize(viewport);
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+    await expectLoaded(page.getByRole('main'));
+    const {section} = home(page);
+    for (const [link, url] of [
+      [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
+      [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
+      [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
+      [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions$/],
+      [section('Latest transactions').getByRole('link').last(), /\/transactions\?transactionId=/],
+    ] as const) {
+      await link.focus();
+      const before = await boxOf(link);
+      await link.press('Enter');
+      await expect(page).toHaveURL(url);
+      await page.goBack();
+      await expect(link).toBeFocused();
+      await expect.poll(async () => layoutShifts(before, await boxOf(link))).toEqual([]);
+    }
+  });
+
+test('a row opens in a new tab with the modifier key, and Home stays', async ({page, bankData}) => {
+  await bankData(standingOutHome());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  const opened = page.context().waitForEvent('page');
+  await home(page)
+    .section('Coming up')
+    .getByRole('link', {name: /^Example Mobile/})
+    .click({modifiers: ['ControlOrMeta']});
+  await expect(await opened).toHaveURL(/\/upcoming\?series=/);
+  await expect(page).toHaveURL('/');
 });
 
 async function openArrangeHome(page: Page) {
@@ -485,9 +533,9 @@ test('Needs you lists a bank that stopped, then one whose access ends soon, and 
   await page.goto('/');
   const needs = home(page).section('Needs you').getByRole('listitem');
   await expect(needs).toHaveText([
-    'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
-    'Reconnect Example Evening BankIts access ends todayReconnect',
-    'Reconnect Sample BankIts access ends in 3 daysReconnect',
+    'Reconnect Example BankIts access ended, so it no longer syncsReconnectStarting…',
+    'Reconnect Example Evening BankIts access ends todayReconnectStarting…',
+    'Reconnect Sample BankIts access ends in 3 daysReconnectStarting…',
     /^3 uncategorized/,
   ]);
   for (const index of [0, 1]) {
@@ -572,7 +620,7 @@ test('Coming up shows the waiting and coming bills in their own currencies in si
   const coming = home(page).section('Coming up');
   await expect(coming.getByRole('listitem')).toHaveText([
     '1 late payment',
-    'Example WaitingWed 4 Nov€24.00',
+    'Example WaitingNo data yet from Example Behind Bank€24.00',
     'Example WeeklyToday€10.00',
     'Example GymTomorrow€20.50',
     'Example AbroadSat 7 Nov£90.00',
@@ -609,3 +657,39 @@ for (const {name, bills, coming} of [
     await page.goto('/');
     await expect(home(page).section('Coming up').getByRole('listitem')).toHaveText([coming]);
   });
+
+const covering = (bankName: string, through: string, transactions: TestBankTransactionInput[]) => ({
+  bankName,
+  syncedAt: '2026-11-05T11:00:00.000Z',
+  accounts: [{name: `Account at ${bankName}`, transactionsFetchedThrough: through, transactions}],
+});
+
+test('a bill past its day names the bank it waits for, and becomes late without a reload once that data arrives', async ({
+  page,
+  bankData,
+}) => {
+  const bill = monthly('Example Water', '-24.00', '02');
+  const interest = [paid('2026-10-01', '1.00', 'Example Interest', 'INCOME')];
+  const furtherAlong = async (behind: {connectionId: string}, data: TestBankDataRequest) => {
+    const removed = await page.request.delete(
+      `${API_URL}/bank-connections/${behind.connectionId}`,
+      {data: {confirmation: 'DELETE'}, headers: APP_ORIGIN_HEADERS},
+    );
+    expect(removed.ok()).toBe(true);
+    return bankData(data);
+  };
+  const bankA = await bankData(covering('Bank A', '2026-11-01', bill));
+  await page.clock.install({time: HOME_NOW});
+  await page.goto('/');
+  const coming = home(page).section('Coming up').getByRole('listitem');
+  await expect(coming).toHaveText(['Example WaterNo data yet from Bank A€24.00']);
+
+  const bankB = await bankData(covering('Bank B', '2026-11-01', interest));
+  await furtherAlong(bankA, covering('Bank A', '2026-11-05', bill));
+  await page.reload();
+  await expect(coming).toHaveText(['Example WaterNo data yet from Bank B€24.00']);
+
+  await furtherAlong(bankB, covering('Bank B', '2026-11-05', interest));
+  await runClock(page, 31_000);
+  await expect(coming).toHaveText(['1 late payment']);
+});

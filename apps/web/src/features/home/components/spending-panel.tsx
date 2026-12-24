@@ -1,4 +1,4 @@
-import {Link, useLocation, useNavigate} from '@tanstack/react-router';
+import {Link, useNavigate} from '@tanstack/react-router';
 import type {ReportScope, ScopedSpendingPace} from '@wisp/contracts';
 import {
   ArrowDownLeft,
@@ -9,7 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, useRef, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -51,12 +51,6 @@ type Names = (id: string) => string;
 
 type Opener = 'figure' | 'only' | 'chart' | 'daily' | 'leave-out' | 'show-all';
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    homeOpener?: Opener;
-  }
-}
-
 type NewAccounts = ReportScope['newAccounts'];
 
 type SpendingPanelProps = {
@@ -85,11 +79,14 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const reading = pace && spendingDays(pace);
-  const section = useRef<HTMLElement>(null);
-  useFocusOpener(section, search);
   const scopeTo = useScopeTo();
   return (
-    <section ref={section} aria-label='Spending' data-testid='spending' className='@container'>
+    <section
+      aria-label='Spending'
+      data-home-part='spending'
+      data-testid='spending'
+      className='@container'
+    >
       <TitleRow today={today} pace={pace} />
       <ReportNotes
         shown={shown && shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)}
@@ -349,34 +346,6 @@ function valueText(day: SpendingDay | undefined, currency: string) {
   if (day.through === null) return `${longDayLabel(day.date)}, no data`;
   const usual = day.usual === null ? '' : `, usual ${centsMoney(day.usual, currency)}`;
   return `${longDayLabel(day.date)}, ${centsMoney(day.through, currency)} spent${usual}`;
-}
-
-const scopeOf = ({period, accounts}: HomeSearch) => JSON.stringify([period, accounts]);
-
-function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSearch) {
-  const {key, opener, entry} = useLocation({
-    select: (location) => ({
-      key: location.state.__TSR_key,
-      opener: location.state.homeOpener,
-      entry: scopeOf(location.search as HomeSearch),
-    }),
-  });
-  const shows = scopeOf(search);
-  const restored = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const movedOn = () => (restored.current = key);
-    document.addEventListener('focusin', movedOn);
-    return () => document.removeEventListener('focusin', movedOn);
-  }, [key]);
-  useEffect(() => {
-    if (!opener || restored.current === key || entry !== shows) return;
-    const target =
-      section.current?.querySelector<HTMLElement>(`[data-report-opener='${opener}']`) ??
-      section.current?.querySelector<HTMLElement>('[data-retry]');
-    if (!target) return;
-    restored.current = key;
-    target.focus({preventScroll: true});
-  });
 }
 
 function longestFigure(currency: string | null, days: SpendingDay[]): FigureText {

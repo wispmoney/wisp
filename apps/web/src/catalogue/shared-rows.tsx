@@ -29,6 +29,7 @@ import {RowList} from '@/components/core/row-list';
 import {StateBlock} from '@/components/core/state-block';
 import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
+import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -380,6 +381,23 @@ function LinkRows() {
           </div>
         </Specimen>
       </div>
+      <Specimen state='A bill waiting for a bank'>
+        <div data-sample='row-awaiting'>
+          {[['Example Bank'], ['Example Bank', 'Sample Bank'], ['A', 'B', 'C'], [LONG_NAME]].map(
+            (banks) => (
+              <RowLink
+                key={banks.join()}
+                look='list'
+                to='/'
+                leading={BASKET}
+                title='Example Water'
+                detail={noDataYet(banks)}
+                value='€24.00'
+              />
+            ),
+          )}
+        </div>
+      </Specimen>
       <Specimen state='Links in text and as a button'>
         <p className='font-text text-copy text-ink'>
           Import a statement, or{' '}

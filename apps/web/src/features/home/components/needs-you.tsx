@@ -1,21 +1,12 @@
-import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
-import {
-  Bell,
-  CircleAlert,
-  Clock,
-  FileUp,
-  ListChecks,
-  type LucideIcon,
-  Smartphone,
-  X,
-} from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
+import {Bell, CircleAlert, Clock, FileUp, ListChecks, Smartphone} from 'lucide-react';
+import {type MouseEvent, useLayoutEffect, useRef} from 'react';
 
-import {PageSection, SectionRows} from '@/components/shared/page-section';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
+import {Button, TextLink} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {RowList} from '@/components/core/row-list';
+import {TaskRow} from '@/components/core/task-row';
+import {placeOf} from '@/components/core/use-retry';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useDismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
@@ -27,20 +18,11 @@ import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
-import {cn} from '@/utils/cn';
 
+import {useHomeLinks} from '../use-home-opener';
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts} from '../utils/section-counts';
-
-type RowView = {
-  icon: LucideIcon;
-  urgent?: boolean;
-  title: string;
-  detail: string;
-  action: ReactNode;
-  filled?: boolean;
-  onClose?: () => void;
-};
+import {HomeSection} from './home-section';
 
 export function NeedsYou({
   needs,
@@ -53,37 +35,52 @@ export function NeedsYou({
   useLayoutEffect(() => {
     rememberSectionCounts({
       needs: needs.length,
-      needsHeight: Math.round(list.current?.offsetHeight ?? 0),
+      needsRoom: Math.round(list.current?.offsetHeight ?? 0),
     });
   }, [needs]);
   if (needs.length === 0 && !remindersFailure) return null;
   return (
-    <PageSection title='Needs you' aside={needs.length || undefined}>
-      <SectionRows ref={list}>
+    <HomeSection
+      part='needs'
+      action={
+        needs.length > 0 && (
+          <span className='mr-0.75 text-detail text-ink-quiet tabular-nums'>{needs.length}</span>
+        )
+      }
+    >
+      <RowList ref={list} columns={2}>
         {needs.map((need) => (
-          <NeedRow key={'id' in need ? need.id : need.kind} need={need} />
+          <li key={'id' in need ? need.id : need.kind}>
+            <NeedRow need={need} />
+          </li>
         ))}
-      </SectionRows>
+      </RowList>
       {remindersFailure && (
-        <LoadErrorState
-          size='section'
+        <FailedLoad
+          showsCode
           className='pt-2'
           title="Couldn't check for new statements"
-          error={remindersFailure.error}
-          onRetry={remindersFailure.retry}
+          failure={remindersFailure}
         />
       )}
-    </PageSection>
+    </HomeSection>
   );
 }
 
+const closing = (close: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
+  const successor = placeOf(event.currentTarget.closest('li')!);
+  close();
+  requestAnimationFrame(() => successor()?.focus({preventScroll: true}));
+};
+
 function NeedRow({need}: {need: Need}) {
+  const linkFrom = useHomeLinks('needs');
   switch (need.kind) {
     case 'reconnect':
     case 'ending':
       return (
-        <Row
-          icon={CircleAlert}
+        <TaskRow
+          icon={<CircleAlert />}
           urgent
           title={`Reconnect ${need.connection.aspspName}`}
           detail={
@@ -92,32 +89,30 @@ function NeedRow({need}: {need: Need}) {
               : 'Its access ended, so it no longer syncs'
           }
           action={<Reconnect connection={need.connection} />}
-          filled
         />
       );
     case 'import':
       return (
-        <Row
-          icon={FileUp}
+        <TaskRow
+          icon={<FileUp />}
           urgent
           title={`Import your ${need.name} statement`}
           detail={`Last imported ${need.days.toLocaleString()} days ago`}
           action={<Import />}
-          filled
         />
       );
     case 'uncategorized':
       return (
-        <Row
-          icon={ListChecks}
+        <TaskRow
+          icon={<ListChecks />}
           title={countLabel(need.count, 'uncategorized transaction')}
           detail='Choose their categories'
           action={
-            <TextAction asChild>
-              <Link to='/transactions' search={{uncategorized: true}}>
-                Categorize
-              </Link>
-            </TextAction>
+            <TextLink
+              {...linkFrom('uncategorized', {to: '/transactions', search: {uncategorized: true}})}
+            >
+              Categorize
+            </TextLink>
           }
         />
       );
@@ -125,14 +120,12 @@ function NeedRow({need}: {need: Need}) {
       return <WaitingRow need={need} />;
     case 'reminder':
       return (
-        <Row
-          icon={Bell}
+        <TaskRow
+          icon={<Bell />}
           title='Set an import reminder'
           detail='Get an email when a new statement is due'
           action={
-            <TextAction asChild atEnd>
-              <Link to='/settings/notifications'>Set</Link>
-            </TextAction>
+            <TextLink {...linkFrom('reminder', {to: '/settings/notifications'})}>Set</TextLink>
           }
         />
       );
@@ -142,20 +135,19 @@ function NeedRow({need}: {need: Need}) {
 }
 
 function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
+  const linkFrom = useHomeLinks('needs');
   const dismiss = useDismissWaitingNote();
   return (
-    <Row
-      icon={Clock}
+    <TaskRow
+      icon={<Clock />}
       title={formatWaitingTransactions(need.count, need.until)}
       detail={formatWaitingMeanwhile(need.count)}
       action={
-        <TextAction asChild>
-          <Link to='/transactions' search={{waiting: true}}>
-            Show
-          </Link>
-        </TextAction>
+        <TextLink {...linkFrom('waiting', {to: '/transactions', search: {waiting: true}})}>
+          Show
+        </TextLink>
       }
-      onClose={() => dismiss(need.last)}
+      onClose={closing(() => dismiss(need.last))}
     />
   );
 }
@@ -164,12 +156,12 @@ function Reconnect({connection}: {connection: BankConnection}) {
   const {reconnect, isStarting} = useConnectBank();
   return (
     <Button
-      variant='tonal'
-      size='sm'
-      disabled={isStarting}
+      variant='soft'
+      busy={isStarting}
+      busyLabel='Starting…'
       onClick={() => void reconnect(connection)}
     >
-      {isStarting ? 'Starting…' : 'Reconnect'}
+      Reconnect
     </Button>
   );
 }
@@ -177,7 +169,7 @@ function Reconnect({connection}: {connection: BankConnection}) {
 function Import() {
   const {openImport} = useAddData();
   return (
-    <Button variant='tonal' size='sm' onClick={(event) => openImport(event)}>
+    <Button variant='soft' onClick={(event) => openImport(event)}>
       Import
     </Button>
   );
@@ -187,50 +179,12 @@ function InstallRow() {
   const way = useInstallWay();
   const {dismiss} = useInstallCardDismissed();
   return (
-    <Row
-      icon={Smartphone}
+    <TaskRow
+      icon={<Smartphone />}
       title='Add Wisp to your Home Screen'
       detail='Opens from its own icon, without the address bar'
-      action={<InstallButton way={way} trigger={<TextAction>Add</TextAction>} />}
-      onClose={dismiss}
+      action={<InstallButton way={way} trigger={<Button variant='text'>Add</Button>} />}
+      onClose={closing(dismiss)}
     />
-  );
-}
-
-function Row({
-  icon: Icon,
-  urgent = false,
-  title,
-  detail,
-  action,
-  filled = false,
-  onClose,
-}: RowView) {
-  return (
-    <li className='flex min-h-15 items-center gap-3 py-2'>
-      <span
-        aria-hidden='true'
-        className={cn(
-          'grid size-9 shrink-0 place-items-center rounded-full',
-          urgent ? 'bg-warning-muted text-warning' : 'bg-muted text-muted-foreground',
-        )}
-      >
-        <Icon className='size-4' />
-      </span>
-      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3'>
-        <span className='min-w-0 flex-[1_1_9rem] break-words'>
-          <span className='block text-body'>{title}</span>
-          <span className='block text-body-small text-muted-foreground'>{detail}</span>
-        </span>
-        <span className={cn('ml-auto flex items-center', !filled && '-mr-2')}>
-          {action}
-          {onClose && (
-            <Button variant='ghost' size='icon' aria-label='Close' onClick={onClose}>
-              <X aria-hidden='true' />
-            </Button>
-          )}
-        </span>
-      </span>
-    </li>
   );
 }
