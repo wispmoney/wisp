@@ -21,7 +21,7 @@ const NARROW = {
   ),
   text: '@max-phone/rows:contents',
   mark: '@max-phone/rows:*:first:absolute @max-phone/rows:*:first:top-1/2 @max-phone/rows:*:first:left-0 @max-phone/rows:*:first:grid @max-phone/rows:*:first:-translate-y-1/2',
-  title: '@max-phone/rows:flex-[1_1_5rem]',
+  title: '@max-phone/rows:flex-[1_1_var(--title-room,5rem)]',
   value: '@max-phone/rows:order-1 @max-phone/rows:ml-auto',
   lead: '@max-phone/rows:order-3',
   detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
