@@ -77,15 +77,18 @@ function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Out
   );
 }
 
-type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> & {
-  checked: boolean;
-  mark?: ReactNode;
-  many?: boolean;
-  detail?: readonly string[];
-  outcome?: Outcome;
-  locked?: 'saving' | 'offline';
-  children: ReactNode;
-};
+type ChoiceLines =
+  | {detail: readonly [string, ...string[]]; outcome?: Outcome}
+  | {detail?: undefined; outcome?: undefined};
+
+type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &
+  ChoiceLines & {
+    checked: boolean;
+    mark?: ReactNode;
+    many?: boolean;
+    locked?: 'saving' | 'offline';
+    children: ReactNode;
+  };
 
 export function Choice({
   checked,

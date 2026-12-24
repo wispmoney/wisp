@@ -32,7 +32,7 @@ export function Dialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={ignoresNotices((next) => onOpenChange(next))}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0' />
+        <AlertDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
         <AlertDialog.Popup
           ref={marksLayerOpen}
           data-layer='dialog'
@@ -40,7 +40,7 @@ export function Dialog({
             'fixed z-40 sheet-height grid grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
             'inset-x-0 bottom-0 rounded-t-sheet px-edge pt-6 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
             'wide:inset-x-auto wide:top-1/2 wide:bottom-auto wide:left-1/2 wide:w-dialog wide:-translate-1/2 wide:rounded-popover wide:border wide:border-rule wide:p-6 wide:shadow-lift',
-            'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0',
+            'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
           )}
         >
           <ScrollArea label={title} className='-mx-edge min-h-0 wide:-mx-6'>
