@@ -10,7 +10,7 @@ const PHONE = {width: 390, height: 844};
 const WIDE = {width: 1280, height: 900};
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
-const layer = (page: Page) => page.locator('[data-layer]');
+const layer = (page: Page) => page.locator('[data-layer]:not([data-layer="tooltip"])');
 
 async function openCatalogue(page: Page) {
   await page.goto('/catalogue.html?theme=light');

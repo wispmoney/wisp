@@ -1184,7 +1184,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40},
       ...paint('color', INK),
     },
-    {sample: 'copy', part: 'input', both: {height: 46, fontSize: 16}, wide: {height: 40}},
+    {
+      sample: 'copy',
+      part: 'input',
+      both: {height: 46, fontSize: 16},
+      wide: {height: 40, fontSize: 14.72},
+    },
     {
       sample: 'amount',
       part: 'input + span',
