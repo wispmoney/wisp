@@ -1,0 +1,530 @@
+import {type Locator, type Page, expect, test} from '@playwright/test';
+
+import {animationsSettled, atLargeText, atUsualText, boxOf, fingerOn} from '../utils/layout';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
+import {
+  PHONE,
+  THEMES,
+  WIDE,
+  bars,
+  button,
+  layer,
+  line,
+  openCatalogue,
+  slider,
+} from '../utils/report-catalogue';
+
+const inside = async (locator: Locator) => {
+  await locator.evaluate((element) => element.scrollIntoView({block: 'center'}));
+  const box = await boxOf(locator);
+  return (share: number) => ({x: box.x + box.width * share, y: box.y + box.height / 2});
+};
+
+const labelFaults = (page: Page) =>
+  page.locator('[data-line], [data-bars]').evaluateAll((parts) =>
+    parts.flatMap((part) => {
+      const state = part.getAttribute('data-line') ?? part.getAttribute('data-bars');
+      const edge = part.getBoundingClientRect();
+      const visible = (selector: string) =>
+        [...part.querySelectorAll<HTMLElement>(selector)]
+          .filter((one) => getComputedStyle(one).visibility === 'visible')
+          .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
+      const rows = visible('[data-chart-labels] > *');
+      const axis = visible('[data-chart-axis] > span');
+      const plot = part.querySelector('[role="slider"], [role="img"]')?.getBoundingClientRect();
+      return [
+        ...rows.flatMap(({text, box}, i) =>
+          i > 0 && box.left < rows[i - 1].box.right + 3 ? [`${state}: ${text} touches`] : [],
+        ),
+        ...axis.flatMap(({text, box}, i) =>
+          i > 0 && box.bottom > axis[i - 1].box.top + 3 ? [`${state}: ${text} touches`] : [],
+        ),
+        ...[...rows, ...axis].flatMap(({text, box}) =>
+          box.left < edge.left - 1 || box.right > edge.right + 1
+            ? [`${state}: ${text} is cut`]
+            : [],
+        ),
+        ...axis.flatMap(({text, box}) =>
+          plot && box.right > plot.left ? [`${state}: ${text} is in the plot`] : [],
+        ),
+      ];
+    }),
+  );
+
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+
+test.describe('reading a chart', () => {
+  test('a pressed or dragged bar is read above the chart, keys walk the bars, Escape goes back to the last one, and Enter opens its transactions', async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    const part = bars(page, 'Every state');
+    const chart = slider(part);
+    const reading = part.locator('[data-chart-reading]');
+    const places = () =>
+      part.evaluate((element) =>
+        [...element.querySelectorAll('[role="slider"], button')].map((one) => {
+          const {x, y, width, height} = one.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round).join();
+        }),
+      );
+    const at = await inside(chart);
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (['fetch', 'xhr', 'document'].includes(request.resourceType()))
+        requests.push(request.url());
+    });
+    const steps = await historyLength(page);
+    const before = await places();
+
+    await expect(chart).toHaveAttribute(
+      'aria-valuetext',
+      'October 2026, so far, Spent €610.10, Average month €1,035.00',
+    );
+    await expect(reading).toContainText('October 2026, so far €610.10');
+
+    await page.mouse.click(at(2.5 / 7).x, at(0).y);
+    await expect(reading).toContainText('June 2026, some days missing €1,120.50');
+    await page.mouse.move(at(2.5 / 7).x, at(0).y);
+    await page.mouse.down();
+    await page.mouse.move(at(3.5 / 7).x, at(0).y, {steps: 4});
+    await page.mouse.up();
+    await expect(chart).toHaveAttribute('aria-valuetext', 'July 2026, no data');
+    await expect(reading).toHaveText('July 2026 No data');
+    await expect(part.getByRole('link')).toHaveCount(0);
+    expect(await places()).toEqual(before);
+
+    for (const [key, month] of [
+      ['ArrowRight', 'August 2026'],
+      ['ArrowLeft', 'July 2026'],
+      ['Home', 'April 2026'],
+      ['ArrowLeft', 'April 2026'],
+      ['End', 'October 2026'],
+      ['ArrowRight', 'October 2026'],
+      ['Home', 'April 2026'],
+      ['Escape', 'October 2026'],
+    ]) {
+      await chart.press(key);
+      await expect(reading, key).toContainText(month);
+    }
+    expect(requests).toEqual([]);
+    expect(await historyLength(page)).toBe(steps);
+
+    const opened = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          document.addEventListener(
+            'click',
+            (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              resolve((event.target as Element).closest('a')?.getAttribute('href'));
+            },
+            {capture: true, once: true},
+          );
+        }),
+    );
+    await chart.press('Enter');
+    expect(await opened).toMatch(/\/transactions$/);
+    await expect(part.getByRole('link', {name: 'Show transactions'})).toHaveAttribute(
+      'href',
+      /\/transactions$/,
+    );
+  });
+
+  test('keys walk a line day by day or a week at a time, past days without data', async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    const chart = slider(line(page, 'Missing days, not compared'));
+    await expect(chart).toHaveAttribute('aria-valuetext', '4 Oct, €991.20');
+    for (const [key, said] of [
+      ['ArrowRight', '5 Oct, no data'],
+      ['PageUp', '12 Oct, €1,089.10'],
+      ['PageDown', '5 Oct, no data'],
+      ['End', '19 Oct, no data'],
+      ['Home', '1 Oct, €950.00'],
+      ['Escape', '4 Oct, €991.20'],
+    ]) {
+      await chart.press(key);
+      await expect(chart, key).toHaveAttribute('aria-valuetext', said);
+    }
+  });
+
+  test.describe('by touch', () => {
+    test.use({viewport: PHONE, hasTouch: true});
+
+    for (const [kind, partOf, first] of [
+      ['bars', (page: Page) => bars(page, 'Every state'), /^October 2026/],
+      ['line', (page: Page) => line(page, 'Balance crossing zero'), /^31 Oct/],
+    ] as const)
+      test(`${kind}: a tap or a sideways drag reads, and a finger scrolling past reads nothing`, async ({
+        page,
+      }) => {
+        await openCatalogue(page);
+        const chart = slider(partOf(page));
+        let at = await inside(chart);
+        const said = () => chart.getAttribute('aria-valuetext');
+        await expect(chart).toHaveAttribute('aria-valuetext', first);
+
+        const finger = await fingerOn(page);
+        const scrolled = () => page.evaluate(() => scrollY);
+        const top = await scrolled();
+        await finger.down(at(0.2));
+        await finger.moveTo({y: at(0.2).y - 160});
+        await finger.lift();
+        await expect.poll(scrolled).toBeGreaterThan(top + 60);
+        await expect(chart).toHaveAttribute('aria-valuetext', first);
+
+        at = await inside(chart);
+        await page.touchscreen.tap(at(0.02).x, at(0.02).y);
+        await expect(chart).not.toHaveAttribute('aria-valuetext', first);
+        const tapped = await said();
+        const still = await scrolled();
+        await finger.down(at(0.1));
+        await finger.moveTo({x: at(0.7).x});
+        const dragged = await said();
+        expect(dragged).not.toBe(tapped);
+        await finger.lift();
+        expect(await said()).toBe(dragged);
+        expect(await scrolled()).toBe(still);
+        expect(new URL(page.url()).pathname).toBe('/catalogue.html');
+      });
+  });
+});
+
+test('a line is drawn for every state of its days', async ({page}) => {
+  await openCatalogue(page);
+  const drawn = (state: string) =>
+    line(page, state).evaluate((element) => {
+      const slider = element.querySelector('[role="slider"], [role="img"]')!;
+      const area = slider.getBoundingClientRect();
+      const lines = [...element.querySelectorAll<SVGPathElement>('[data-chart-line]')];
+      const boxes = [...lines, ...element.querySelectorAll('[data-chart-missing]')].map((one) =>
+        one.getBoundingClientRect(),
+      );
+      return {
+        role: slider.getAttribute('role'),
+        lines: lines.length,
+        missing: element.querySelectorAll('[data-chart-missing]').length,
+        carried: element.querySelectorAll('[data-chart-carried]').length,
+        unfinished: element.querySelectorAll('[data-chart-unfinished]').length,
+        fits: boxes.every(
+          (box) =>
+            box.left >= area.left - 1 && box.right <= area.right + 1 && box.top >= area.top - 1,
+        ),
+      };
+    });
+  const seen = {role: 'slider', missing: 0, carried: 0, unfinished: 0, fits: true};
+  expect(await drawn('Missing days, not compared')).toEqual({...seen, lines: 2, missing: 2});
+  expect(await drawn('No data yet')).toEqual({...seen, lines: 0, missing: 1});
+  expect(await drawn('No days')).toEqual({...seen, role: 'img', lines: 0, missing: 1});
+  expect(await drawn('One day')).toEqual({...seen, lines: 1});
+  expect(await drawn('One day, no data')).toEqual({...seen, lines: 0, missing: 1});
+  expect(await drawn('Carried on after the last day with data')).toEqual({
+    ...seen,
+    lines: 1,
+    carried: 1,
+  });
+  expect(await drawn('A day alone between gaps')).toEqual({...seen, lines: 3, missing: 2});
+  expect(await drawn('Balance crossing zero')).toEqual({...seen, lines: 1});
+  expect(await drawn('The same every day, still running')).toEqual({
+    ...seen,
+    lines: 1,
+    unfinished: 1,
+  });
+  expect(await drawn('A year of days')).toEqual({...seen, lines: 1, unfinished: 1});
+  const rooms = await page
+    .locator('[data-line]')
+    .evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().height)));
+  expect(new Set(rooms).size).toBe(1);
+});
+
+test('one missing day is hatched over half the plot, and no days at all over the whole', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  for (const [state, share] of [
+    ['One day, no data', 0.5],
+    ['No days', 1],
+  ] as const) {
+    const [plot, hatched] = await Promise.all(
+      ['[role="slider"], [role="img"]', '[data-chart-missing]'].map((part) =>
+        boxOf(line(page, state).locator(part)),
+      ),
+    );
+    expect(hatched.width / plot.width, state).toBeCloseTo(share, 2);
+    expect(hatched.x + hatched.width, state).toBeCloseTo(plot.x + plot.width, 0);
+  }
+});
+
+test('a flat line and a day alone have ink, and a value carried on has a fainter line that is still read', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const paper = await tokenOf(page, 'paper');
+  const strongestInk = async (part: Locator, [from, to]: [number, number], trim: number) => {
+    const box = await boxOf(part);
+    const pixels = await coloursIn(page, {
+      x: box.x + box.width * from - 1,
+      y: box.y + trim,
+      width: box.width * (to - from) + 2,
+      height: box.height - 2 * trim,
+    });
+    return Math.max(...pixels.map((pixel) => paper[1] - pixel[1]));
+  };
+  const atFirstDay = async (state: string) => {
+    const chart = slider(line(page, state));
+    await chart.press('Home');
+    await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
+    return chart;
+  };
+  for (const [state, run, across] of [
+    ['The same every day, still running', 0, [0.3, 0.6]],
+    ['A day alone between gaps', 1, [0, 1]],
+  ] as [string, number, [number, number]][]) {
+    await atFirstDay(state);
+    const drawn = line(page, state).locator('[data-chart-line]').nth(run);
+    expect(await strongestInk(drawn, across, -2), state).toBeGreaterThan(120);
+  }
+
+  const carried = 'Carried on after the last day with data';
+  const chart = slider(line(page, carried));
+  await chart.press('End');
+  await expect(chart).toHaveAttribute('aria-valuetext', /^31 Oct, €[\d,.]+, no data after 21 Oct$/);
+  await atFirstDay(carried);
+  expect(await strongestInk(chart, [0.4, 0.6], 8)).toBeGreaterThan(150);
+  const faint = await strongestInk(chart, [0.7, 0.95], 8);
+  expect(faint).toBeGreaterThan(50);
+  expect(faint).toBeLessThan(110);
+});
+
+for (const theme of THEMES)
+  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line has an edge on them`, async ({
+    page,
+  }) => {
+    await openCatalogue(page, theme);
+    const outline = await tokenOf(page, 'action');
+    for (const state of ['One payment', 'Every state']) {
+      const chart = slider(bars(page, state));
+      await chart.press('End');
+      await chart.evaluate((element) => element.scrollIntoView({block: 'center'}));
+      const box = await boxOf(chart);
+      const inset = 4;
+      const sides = [0.02, 0.1, 0.3, 0.5, 0.7, 0.9, 0.98].flatMap((share) => {
+        const [x, y] = [box.x + box.width * share, box.y + 10 + (box.height - 20) * share];
+        return [
+          {side: 'top', x, y: box.y, width: 1, height: inset},
+          {side: 'bottom', x, y: box.y + box.height - inset, width: 1, height: inset},
+          {side: 'left', x: box.x, y, width: inset, height: 1},
+          {side: 'right', x: box.x + box.width - inset, y, width: inset, height: 1},
+        ].map((clip) => ({...clip, share}));
+      });
+      for (const {side, share, ...clip} of sides) {
+        const pixels = await coloursIn(page, clip);
+        expect(
+          pixels.some((pixel) => isLike(pixel, outline)),
+          `${state}, ${side} at ${share}`,
+        ).toBe(true);
+      }
+    }
+    const paper = await tokenOf(page, 'paper');
+    const usual = await boxOf(bars(page, 'Every state').getByTestId('usual-line'));
+    const bar = await boxOf(bars(page, 'Every state').locator('[data-bar="complete"]').last());
+    const across = await coloursIn(page, {
+      x: Math.round(bar.x + bar.width / 2),
+      y: Math.round(usual.y + usual.height / 2) - 5,
+      width: 1,
+      height: 10,
+    });
+    expect(across.some((pixel) => isLike(pixel, paper))).toBe(true);
+    expect(isLike(across[0], paper)).toBe(false);
+    expect(isLike(across[9], paper)).toBe(false);
+  });
+
+for (const width of [320, 1440])
+  test(`labels keep apart after another year with the same names, also when the window becomes ${width}px`, async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    await button(page, 'Show another year').click();
+    await expect(slider(bars(page, 'Another year'))).toHaveAttribute(
+      'aria-valuetext',
+      /^December 2026/,
+    );
+    await page.setViewportSize({width, height: 900});
+    await expect.poll(() => labelFaults(page)).toEqual([]);
+  });
+
+test('labels and bars are there as soon as a chart is', async ({page}) => {
+  await page.addInitScript(() => {
+    const seen = new Map<Element, number>();
+    Object.assign(window, {firstDrawn: seen});
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll('[data-chart-labels]'))
+        if (!seen.has(row))
+          seen.set(
+            row,
+            [...row.children].filter((label) => getComputedStyle(label).visibility === 'visible')
+              .length,
+          );
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await openCatalogue(page);
+  const drawn = await page.evaluate(() => {
+    const {firstDrawn} = window as unknown as {firstDrawn: Map<Element, number>};
+    return [...firstDrawn].map(([row, labels]) => labels > 0 || row.children.length === 0);
+  });
+  expect(drawn.length).toBeGreaterThan(15);
+  expect(drawn).not.toContain(false);
+});
+
+test('the mark of a period still running is whole on all four sides', async ({page}) => {
+  await openCatalogue(page);
+  const mark = bars(page, 'Every state').locator('[data-bar-mark="so-far"]').first();
+  const [whole, stroked] = await mark.evaluate((svg) => {
+    const path = svg.querySelector('path')!;
+    const {x, y, width, height} = path.getBBox();
+    const half = parseFloat(getComputedStyle(path).strokeWidth) / 2;
+    return [
+      [svg.clientWidth, svg.clientHeight],
+      [x - half, y - half, x + width + half, y + height + half],
+    ];
+  });
+  expect(stroked[0]).toBeGreaterThanOrEqual(0);
+  expect(stroked[1]).toBeGreaterThanOrEqual(0);
+  expect(stroked[2]).toBeLessThanOrEqual(whole[0]);
+  expect(stroked[3]).toBeLessThanOrEqual(whole[1]);
+});
+
+test('bars take their room before they load, without periods and in every state', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  for (const size of [PHONE, WIDE]) {
+    await page.setViewportSize(size);
+    const heights = await Promise.all(
+      ['Every state', 'Loading', 'No periods'].map(
+        async (state) => (await boxOf(bars(page, state))).height,
+      ),
+    );
+    expect(new Set(heights.map(Math.round)).size, `${size.width}px`).toBe(1);
+  }
+  await expect(bars(page, 'Loading').getByRole('button', {name: 'Figures'})).toBeDisabled();
+  await expect(bars(page, 'No periods').getByRole('img')).toHaveAccessibleName(
+    'Spending by period, no data',
+  );
+});
+
+test('bars stand on zero, go below it for a refund, and stay under a usual line above them', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const boxesOf = (state: string, selector: string) =>
+    bars(page, state)
+      .locator(selector)
+      .evaluateAll((all) =>
+        all.map((one) => {
+          const {top, bottom} = one.getBoundingClientRect();
+          return {top, bottom};
+        }),
+      );
+  const [may, june, , august] = await boxesOf('Refunds larger than the spending', '[data-bar]');
+  expect(june.top).toBeCloseTo(may.bottom, 0);
+  expect(june.bottom).toBeGreaterThan(june.top + 10);
+  expect(august.bottom).toBeCloseTo(may.bottom, 0);
+  const [usual] = await boxesOf('Usual above every bar', 'path[stroke-dasharray="4 4"]');
+  const [plot] = await boxesOf('Usual above every bar', '[role="slider"]');
+  expect(usual.top).toBeGreaterThanOrEqual(plot.top);
+  for (const bar of await boxesOf('Usual above every bar', '[data-bar]'))
+    expect(bar.top).toBeGreaterThan(usual.bottom);
+  for (const [state, count] of [
+    ['One payment', 1],
+    ['Twelve months, money out and in', 24],
+    ['Twenty-four months', 48],
+    ['Twenty-six weeks', 26],
+  ] as const)
+    await expect(bars(page, state).locator('[data-bar]')).toHaveCount(count);
+});
+
+for (const width of [320, 390, 1000, 1440])
+  test(`at ${width}px, axis and period labels never touch and are never cut off, at usual and 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    for (const at of [atUsualText, atLargeText])
+      await at(page, async () => {
+        expect(await labelFaults(page)).toEqual([]);
+      });
+  });
+
+test('Figures lists what every bar shows, with its link, and gives the focus back', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const part = bars(page, 'Every state');
+  const opener = part.getByRole('button', {name: 'Figures'});
+  await opener.press('Enter');
+  const table = layer(page).getByRole('table', {name: 'Spending by period'});
+  await expect(table.getByRole('row')).toHaveText([
+    'PeriodSpent',
+    'April 2026No data',
+    'May 2026€980.00',
+    'June 2026Some days missing€1,120.50',
+    'July 2026No data',
+    'August 2026€840.20',
+    'September 2026€1,200.00',
+    'October 2026So far€610.10',
+    'Average month€1,035.00',
+  ]);
+  await expect(table.getByRole('link')).toHaveCount(5);
+  await expect(table.getByRole('link', {name: '€980.00'})).toHaveAttribute(
+    'href',
+    /\/transactions$/,
+  );
+  await page.keyboard.press('Escape');
+  await expect(layer(page)).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  await bars(page, 'Twelve months, money out and in')
+    .getByRole('button', {name: 'Figures'})
+    .click();
+  await expect(layer(page).getByRole('columnheader')).toHaveText(['Period', 'Spent', 'Income']);
+  await expect(layer(page).getByRole('link')).toHaveCount(24);
+});
+
+for (const [pointer, hasTouch] of [
+  ['touch', true],
+  ['a mouse', false],
+] as const)
+  test.describe(`with ${pointer}`, () => {
+    test.use({hasTouch, viewport: PHONE});
+
+    test('a period with a second line has even room above and below, at usual and 150% text', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      await bars(page, 'Every state').getByRole('button', {name: 'Figures'}).click();
+      await animationsSettled(layer(page));
+      for (const at of [atUsualText, atLargeText])
+        await at(page, async () => {
+          const rooms = await layer(page)
+            .getByRole('rowheader')
+            .evaluateAll((names) =>
+              names
+                .filter((name) => name.children.length > 0)
+                .map((name) => {
+                  const row = name.parentElement!.getBoundingClientRect();
+                  const {top, bottom} = name.getBoundingClientRect();
+                  return {above: top - row.top, below: row.bottom - bottom};
+                }),
+            );
+          expect(rooms).toHaveLength(2);
+          for (const {above, below} of rooms) {
+            expect(above).toBeGreaterThanOrEqual(8);
+            expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+          }
+        });
+    });
+  });

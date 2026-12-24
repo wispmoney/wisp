@@ -42,7 +42,7 @@ import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {
   AMOUNT_ERRORS,
   type AmountText,
-  DATES_ERROR,
+  DATES_ERRORS,
   type Filters,
   type Sort,
   datesError,
@@ -67,6 +67,7 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
     })),
   ];
   const range = filters.date;
+  const error = datesError(filters);
   const [value, setValue] = useState<DateRangeValue>(() => ({
     preset:
       range?.from || range?.to ? (findDateFilterPreset(range, today)?.label ?? null) : ALL_TIME,
@@ -84,7 +85,8 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
       presets={presets}
       value={value}
       onChange={change}
-      failure={{text: datesError(filters) ?? undefined, room: [DATES_ERROR]}}
+      failure={{text: error?.text, room: DATES_ERRORS}}
+      wrong={error?.field}
     />
   );
 }

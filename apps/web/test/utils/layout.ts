@@ -610,3 +610,26 @@ export async function expectOwnFonts(scope: Locator) {
   );
   expect(borrowed, 'text in a font its part does not set').toEqual([]);
 }
+
+export async function expectPressableAcross44px(scope: Locator) {
+  const missed = await scope.locator('button, input, a').evaluateAll((controls) =>
+    controls.flatMap((control) => {
+      const box = control.getBoundingClientRect();
+      const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
+      if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
+      const footer = control.closest('[data-layer]')?.querySelector('footer');
+      const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
+      if (isCut && !footer!.contains(control)) return [];
+      const edges = [
+        [middle.x - 21, middle.y],
+        [middle.x + 21, middle.y],
+        [middle.x, middle.y - 21],
+        [middle.x, middle.y + 21],
+      ];
+      return edges.some(([x, y]) => !control.contains(document.elementFromPoint(x, y)))
+        ? [control.getAttribute('aria-label') ?? control.textContent?.trim()]
+        : [];
+    }),
+  );
+  expect(missed, 'controls that miss a press within 44 px').toEqual([]);
+}
