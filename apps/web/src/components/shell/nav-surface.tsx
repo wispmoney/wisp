@@ -1,40 +1,38 @@
+import {useLayoutEffect, useRef} from 'react';
+
 const sum = (widths: number[]) => widths.reduce((total, width) => total + width, 0);
 
-function followCurrentTab(highlight: HTMLElement) {
+function keepBehindTab(highlight: HTMLElement, tab: number) {
   const nav = highlight.closest('nav')!;
   const fill = highlight.querySelector('span')!;
-  let placedIn = '';
+  const tabColumns = () => getComputedStyle(nav).gridTemplateColumns;
+  let placedColumns = '';
   const place = () => {
-    placedIn = getComputedStyle(nav).gridTemplateColumns;
-    const tabs = placedIn.split(' ').map(parseFloat);
-    const current = [...nav.querySelectorAll('a')].findIndex((link) => link.ariaCurrent === 'page');
-    const isOnTab = tabs[current] > 0;
+    placedColumns = tabColumns();
+    const widths = placedColumns.split(' ').map(parseFloat);
+    const isOnTab = widths[tab] > 0;
     highlight.hidden = !isOnTab;
     if (!isOnTab) return;
-    highlight.style.translate = `${sum(tabs.slice(0, current))}px`;
-    fill.style.translate = `${tabs[current] - sum(tabs)}px`;
+    highlight.style.translate = `${sum(widths.slice(0, tab))}px`;
+    fill.style.translate = `${widths[tab] - sum(widths)}px`;
   };
-  const placeAtOnce = () => {
-    if (getComputedStyle(nav).gridTemplateColumns === placedIn) return;
+  const tabsResize = new ResizeObserver(() => {
+    if (tabColumns() === placedColumns) return;
     place();
     for (const slide of highlight.getAnimations({subtree: true})) slide.finish();
-  };
-  const pageChanges = new MutationObserver(place);
-  const tabsResize = new ResizeObserver(placeAtOnce);
+  });
   place();
-  pageChanges.observe(nav, {subtree: true, attributeFilter: ['aria-current']});
   for (const link of nav.querySelectorAll('a')) tabsResize.observe(link);
-  return () => {
-    pageChanges.disconnect();
-    tabsResize.disconnect();
-  };
+  return () => tabsResize.disconnect();
 }
 
-export function NavSurface() {
+export function NavSurface({current}: {current: number}) {
+  const highlight = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => keepBehindTab(highlight.current!, current), [current]);
   return (
     <span aria-hidden data-dock-surface='' className='dock-surface'>
       <span
-        ref={followCurrentTab}
+        ref={highlight}
         hidden
         data-tab-highlight=''
         className='absolute inset-dock-inset overflow-hidden rounded-tab transition-[translate] duration-enter ease-settle forced-colors:invisible'

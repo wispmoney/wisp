@@ -190,11 +190,13 @@ test.describe('on a touch phone', () => {
 
     await page.emulateMedia({forcedColors: 'active'});
     await expect(highlight).toBeHidden();
-    await expect(item('Home')).toHaveCSS(
-      'border',
-      `1px solid ${await themeColour(page, 'forced-edge')}`,
-    );
-    await expect(item('Trends')).toHaveCSS('border-width', '0px');
+    const ring = (name: string) =>
+      item(name).evaluate((link) => {
+        const {content, border} = getComputedStyle(link, '::before');
+        return content !== 'none' && border;
+      });
+    expect(await ring('Home')).toBe(`1px solid ${await themeColour(page, 'forced-edge')}`);
+    expect(await ring('Trends')).toBe(false);
   });
 
   for (const {label, url, from} of [

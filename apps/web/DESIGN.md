@@ -47,7 +47,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size.
+- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. The distances are set in `src/components/shell/use-shrink-while-scrolling.ts`, the sizes by `--spacing-dock-height` and `--dock-small` in `src/index.css`.
 - **The highlight slides** to the open page's tab, on from where it is if pressed again midway. With reduced motion, or from a page without a tab, it is there at once.
 - **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills the panel and leaves the list where it was.
 - Settings opens from the profile button.

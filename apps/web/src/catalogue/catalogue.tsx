@@ -911,7 +911,7 @@ export function Catalogue() {
                     data-small={isSmall ? '' : undefined}
                     className={cn(NAV, 'relative! bottom-auto! wide:h-mast')}
                   >
-                    <NavSurface />
+                    <NavSurface current={0} />
                     {SAMPLE_NAV.map(({label, icon, badge, force, sample: part}, index) => (
                       <a
                         key={label}
@@ -935,11 +935,15 @@ export function Catalogue() {
             );
           })}
           <Specimen state='Pressed item'>
-            <div className={cn(NAV, 'relative! bottom-auto! wide:h-mast')}>
+            <nav
+              aria-label='Sample pressed navigation'
+              className={cn(NAV, 'relative! bottom-auto! wide:h-mast')}
+            >
+              <NavSurface current={-1} />
               <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
                 <NavItemContent icon={House} label='Home' badge={null} current={false} />
               </a>
-            </div>
+            </nav>
           </Specimen>
           <Specimen state='Profile button, with an initial and without'>
             <div className='flex gap-4'>
