@@ -408,15 +408,22 @@ for (const context of CONTEXTS) {
 }
 
 for (const context of CONTEXTS) {
-  test(`a toned mark's icon stands out from its fill: ${contextName(context)}`, () => {
+  test(`a toned mark's icon is its own colour and stands out from its circle: ${contextName(context)}`, () => {
     const mark = utilityRule('mark-tone');
-    const failures = ['positive', 'negative', 'spending', 'action'].flatMap((tone) => {
-      const tonedBy = () => designColour(tone, context);
-      const ratio = contrast(
-        mixed(mark.get('color')!, context, tonedBy),
-        mixed(mark.get('background-color')!, context, tonedBy),
-      );
-      return ratio < GRAPHIC ? [`${tone}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    const tones = [
+      ...['positive', 'negative', 'spending', 'action'].map((name) => ({
+        name,
+        colour: designColour(name, context),
+      })),
+      ...CATEGORIES.map((category) => ({
+        name: category,
+        colour: utility(`category-${category}`, context.theme),
+      })),
+    ];
+    expect(mark.get('color')).toBe('var(--tone)');
+    const failures = tones.flatMap(({name, colour}) => {
+      const ratio = contrast(colour, mixed(mark.get('background-color')!, context, () => colour));
+      return ratio < GRAPHIC ? [`${name}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
     });
     expect(failures).toEqual([]);
   });

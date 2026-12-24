@@ -763,10 +763,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'mark-tone',
-      light: {backgroundColor: '#e1ebe8', color: '#0b5246'},
-      dark: {backgroundColor: '#1a2522', color: '#9ee2ce'},
-      lightWide: {backgroundColor: '#e1ecea', color: '#0c5246'},
-      darkWide: {backgroundColor: '#1e2927', color: '#9ee2ce'},
+      light: {backgroundColor: '#e1ebe8', color: '#026956'},
+      dark: {backgroundColor: '#1a2522', color: '#77d9bd'},
+      lightWide: {backgroundColor: '#e1ecea', color: '#026956'},
+      darkWide: {backgroundColor: '#1e2927', color: '#77d9bd'},
     },
   ],
   'Totals and headings': [

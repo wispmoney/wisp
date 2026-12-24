@@ -795,7 +795,7 @@
 
 @utility mark-tone {
   background-color: color-mix(in srgb, var(--tone) 12%, var(--color-paper));
-  color: color-mix(in srgb, var(--tone) 70%, var(--color-ink));
+  color: var(--tone);
 }
 
 @utility hit-area {
