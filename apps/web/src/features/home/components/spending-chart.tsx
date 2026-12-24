@@ -1,4 +1,11 @@
-import {type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef} from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
@@ -16,6 +23,7 @@ const SMALLEST_AXIS_CENTS = 150_000;
 type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
+  ref?: RefObject<HTMLDivElement | null>;
   days: SpendingDay[];
   roomFor?: SpendingDay[];
   at: number;
@@ -27,6 +35,7 @@ type SpendingChartProps = {
 };
 
 export function SpendingChart({
+  ref,
   days,
   roomFor = [],
   at,
@@ -38,7 +47,8 @@ export function SpendingChart({
 }: SpendingChartProps) {
   const wide = useWide();
   const ids = useId();
-  const plot = useRef<HTMLDivElement>(null);
+  const ownPlot = useRef<HTMLDivElement>(null);
+  const plot = ref ?? ownPlot;
   const gesture = useRef<Gesture | null>(null);
   const latest = useRef(onPick);
   useLayoutEffect(() => {

@@ -319,6 +319,7 @@ test.describe('the date range filter', () => {
     const error = 'The start date is after the end date.';
     await dates.from.fill('2026-08-20');
     await expect(dates.to).toHaveAccessibleDescription(error);
+    await expect(dates.root.getByRole('status').filter({hasText: error})).toHaveCount(1);
     await expect(dates.show).toBeDisabled();
     await dates.to.fill('2026-08-24');
     await expect(dates.root.getByText(error)).toHaveCount(0);
@@ -404,7 +405,12 @@ test('filters by several categories found by search, then by one, each kept in t
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
 
-  await page.getByRole('button', {name: 'Edit category, Eating out, Shopping'}).click();
+  await page
+    .getByRole('button', {
+      name: 'Eating out +1, edit category',
+      description: 'Eating out, Shopping',
+    })
+    .click();
   await layer.option('Shopping').click();
   await layer.close();
   expect(categoriesIn(page)).toEqual(['EATING_OUT']);
@@ -478,7 +484,7 @@ test('filters by where a category came from, one source at a time, and its chip 
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeHidden();
 
-  await page.getByRole('button', {name: 'Edit category source, Manual'}).click();
+  await page.getByRole('button', {name: 'Manual, edit category source'}).click();
   await choice('Manual').click();
   await choice('From your history').click();
   await close();

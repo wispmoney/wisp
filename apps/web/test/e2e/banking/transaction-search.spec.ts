@@ -2,7 +2,9 @@ import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {shopRow} from '../../data/test-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
+import {recordAnnouncements} from '../../utils/accessibility';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {noteFromAnotherDevice} from '../../utils/notes';
 import {recordQueries} from '../../utils/requests';
 
 const PAYMENTS = [
@@ -44,6 +46,7 @@ test('searches with a long description and restores it from the URL', async ({
   await expect(
     page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
   ).toBeVisible();
+  await expect(transactionList(page).title).toBeFocused();
   expect(searchParam(page).has('search')).toBe(false);
 });
 
@@ -96,11 +99,11 @@ for (const viewport of [
   {width: 390, height: 844},
   {width: 1280, height: 900},
 ]) {
-  test(`at ${viewport.width}px, search finds a transaction by its name, its note or its exact amount, and keeps the search in the address`, async ({
+  test(`at ${viewport.width}px, search finds a transaction by its name, its note or its exact amount, says what each search found as it is now, and keeps the search in the address`, async ({
     page,
     bankData,
   }) => {
-    await bankData({
+    const {bankAccounts} = await bankData({
       accounts: [
         {
           transactions: PAYMENTS.map(({name, amount, day, note}) => ({
@@ -114,21 +117,38 @@ for (const viewport of [
     });
     await page.setViewportSize(viewport);
     await page.goto('/transactions');
-    const {search, rows} = transactionList(page);
+    const {search, rows, filters} = transactionList(page);
+    const said = page.getByRole('status').filter({hasText: /^(No matches|\d+ transactions?)$/});
     const expectListed = (names: string[]) =>
       expect(rows).toHaveText(names.map((name) => new RegExp(name)));
 
+    await expect(rows).toHaveCount(PAYMENTS.length);
+    await expect(said).toHaveCount(0);
     await search.fill('bakery');
     await expectListed(['Example Bakery']);
+    await expect(said).toHaveText('1 transaction');
     await expect(page).toHaveURL(/[?&]search=bakery/);
+    const announced = await recordAnnouncements(said);
 
     await search.fill('hallway');
     await expectListed(['Example Hardware']);
+    await expect.poll(announced).toEqual(['1 transaction']);
 
     await search.fill('48,00');
     await expectListed(['Example Hardware']);
+    await expect.poll(announced).toEqual(['1 transaction', '1 transaction']);
+
+    await noteFromAnotherDevice(page, bankAccounts[0].transactionIds[0], 'Cake for the hallway');
+    await search.fill('hallway');
+    await expectListed(['Example Hardware', 'Example Bakery']);
+    const refetched = page.waitForResponse(/\/bank-transactions\?/);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await (await refetched).finished();
     await search.fill('€2400');
     await expectListed(['Example Employer']);
+    await expect
+      .poll(announced)
+      .toEqual(['1 transaction', '1 transaction', '2 transactions', '1 transaction']);
 
     await page.reload();
     await expect(search).toHaveValue('€2400');
@@ -138,5 +158,11 @@ for (const viewport of [
     await expect(search).toHaveValue('');
     await expect(page).not.toHaveURL(/[?&]search=/);
     await expectListed([...PAYMENTS].reverse().map(({name}) => name));
+
+    await search.fill('pharmacy');
+    await expect(said).toHaveText('No matches');
+    await page.getByRole('button', {name: 'Clear search and filters'}).click();
+    await expect(said).toHaveText('4 transactions');
+    await expect(filters).toBeFocused();
   });
 }

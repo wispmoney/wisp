@@ -13,7 +13,7 @@ import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {TextField} from '@/components/core/field';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
-import {Tabs} from '@/components/core/tabs';
+import {TabPanel, Tabs} from '@/components/core/tabs';
 import {FailedAt, describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
@@ -151,47 +151,49 @@ export function AmountPane({
   error?: string;
 }) {
   const currency = useReportingCurrency().data?.currency ?? 'your main currency';
+  const mode = text.exact ? 'exact' : 'range';
   return (
-    <div className='flex flex-col gap-3'>
-      <Tabs
-        label='Amount'
-        value={text.exact ? 'exact' : 'range'}
-        onValueChange={(value) =>
-          onTextChange({
-            ...text,
-            exact: value === 'exact',
-            max: value === 'exact' ? text.min : '',
-          })
-        }
-        items={[
-          {value: 'range', label: 'Range'},
-          {value: 'exact', label: 'Exact'},
-        ]}
-      />
-      <div className='grid grid-cols-2 gap-2.25'>
-        <TextField
-          label={text.exact ? 'Amount' : 'At least'}
-          inputMode='decimal'
-          placeholder='Any'
-          value={text.min}
-          error={text.exact || toAmountBound(text.min) === null ? error : undefined}
-          onChange={(event) => onTextChange({...text, min: event.target.value})}
-        />
-        {!text.exact && (
+    <Tabs
+      label='Amount'
+      value={mode}
+      onValueChange={(value) =>
+        onTextChange({
+          ...text,
+          exact: value === 'exact',
+          max: value === 'exact' ? text.min : '',
+        })
+      }
+      items={[
+        {value: 'range', label: 'Range'},
+        {value: 'exact', label: 'Exact'},
+      ]}
+    >
+      <TabPanel value={mode} tabIndex={-1}>
+        <div className='grid grid-cols-2 gap-2.25 pt-3'>
           <TextField
-            label='At most'
+            label={text.exact ? 'Amount' : 'At least'}
             inputMode='decimal'
             placeholder='Any'
-            value={text.max}
-            error={toAmountBound(text.min) === null ? undefined : error}
-            onChange={(event) => onTextChange({...text, max: event.target.value})}
+            value={text.min}
+            error={text.exact || toAmountBound(text.min) === null ? error : undefined}
+            onChange={(event) => onTextChange({...text, min: event.target.value})}
           />
-        )}
-      </div>
-      <p className='font-text text-detail text-ink-quiet'>
-        In {currency}, for money in or out. Both limits are included.
-      </p>
-    </div>
+          {!text.exact && (
+            <TextField
+              label='At most'
+              inputMode='decimal'
+              placeholder='Any'
+              value={text.max}
+              error={toAmountBound(text.min) === null ? undefined : error}
+              onChange={(event) => onTextChange({...text, max: event.target.value})}
+            />
+          )}
+        </div>
+        <p className='pt-3 font-text text-detail text-ink-quiet'>
+          In {currency}, for money in or out. Both limits are included.
+        </p>
+      </TabPanel>
+    </Tabs>
   );
 }
 
