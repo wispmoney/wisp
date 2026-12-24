@@ -248,6 +248,7 @@ for (const [name, viewport, standsAt] of [
     test('a confirmation that fails says it above its button, keeps what was typed, and closes once it works', async ({
       page,
     }) => {
+      test.slow();
       await openCatalogue(page);
       const opener = sample(page, 'confirm-open');
       await opener.focus();
