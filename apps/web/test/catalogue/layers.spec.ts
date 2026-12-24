@@ -132,6 +132,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.keyboard.press('Enter');
       await expect(title(page)).toHaveText('Category');
       await expect(title(page)).toBeFocused();
+      await expect(layer(page).getByLabel('Category', {exact: true})).toHaveAttribute(
+        'tabindex',
+        '0',
+      );
       for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
       await expect(layer(page).getByRole('combobox', {name: 'Find category'})).toBeFocused();
       await page.keyboard.type('groc');
