@@ -36,6 +36,34 @@ export function signedAmount(amount: number, currency: string) {
   return !zero && amount > 0 ? `+${text}` : text;
 }
 
+export type SecondAmount = {label: string; text: string};
+
+export function secondAmount(
+  {
+    amount,
+    currency,
+    amountInBaseCurrency,
+    instructedAmount,
+    instructedCurrency,
+  }: Pick<
+    BankTransaction,
+    'amount' | 'currency' | 'amountInBaseCurrency' | 'instructedAmount' | 'instructedCurrency'
+  >,
+  mainCurrency: string | null,
+): SecondAmount | undefined {
+  if (!mainCurrency) return undefined;
+  if (currency !== mainCurrency)
+    return amountInBaseCurrency === null
+      ? undefined
+      : {
+          label: 'In your main currency',
+          text: signedAmount(Number(amountInBaseCurrency), mainCurrency),
+        };
+  if (!instructedAmount || !instructedCurrency || instructedCurrency === currency) return undefined;
+  const original = Math.sign(Number(amount)) * Math.abs(Number(instructedAmount));
+  return {label: 'Original amount', text: signedAmount(original, instructedCurrency)};
+}
+
 export function categoryOf(transaction: BankTransaction) {
   const activity = formatBankTransactionActivity(transaction);
   if (activity) return {label: activity, kind: 'activity' as const};

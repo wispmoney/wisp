@@ -3,12 +3,12 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
-import {LEAD_COLUMNS} from '@/components/core/row-columns';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
-import {dayName, dayTitle, signedAmount} from '../utils/lines';
+import {dayName, dayTitle, secondAmount, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type TransactionListProps = {
@@ -23,24 +23,6 @@ type TransactionListProps = {
 
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
 
-function ColumnHeads({hasAccounts}: {hasAccounts: boolean}) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'sticky top-(--group-top,0) z-10 hidden min-h-column-head items-center gap-row-gap border-b border-rule bg-paper font-text text-column text-ink-quiet wide:grid short:static',
-        LEAD_COLUMNS.cells,
-      )}
-    >
-      <span className='min-w-(--lead-width,auto)'>Date</span>
-      <span>Merchant</span>
-      <span>Category</span>
-      <span className='hidden roomy:block'>{hasAccounts && 'Account'}</span>
-      <span className='text-right'>Amount</span>
-    </div>
-  );
-}
-
 export function TransactionList({
   transactions,
   byDay,
@@ -50,7 +32,9 @@ export function TransactionList({
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {accounts, rowAccount} = useActiveBankAccounts();
+  const {rowAccount} = useActiveBankAccounts();
+  const {data: settings} = useReportingCurrency();
+  const mainCurrency = settings && !settings.recalculating ? settings.currency : null;
   const now = parseISO(today);
   const clearOfBar = cn(
     'bar-room',
@@ -60,13 +44,17 @@ export function TransactionList({
     ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
   );
   const longest = longestOf(
-    transactions.map(({amount, currency}) => ({text: signedAmount(Number(amount), currency)})),
+    transactions.flatMap((transaction) => [
+      {text: signedAmount(Number(transaction.amount), transaction.currency)},
+      {text: secondAmount(transaction, mainCurrency)?.text ?? ''},
+    ]),
   );
   const row = (transaction: BankTransaction) => (
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
       account={rowAccount(transaction)}
+      second={secondAmount(transaction, mainCurrency)}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
       picking={picking}
@@ -87,7 +75,6 @@ export function TransactionList({
           clearOfBar,
         )}
       >
-        <ColumnHeads hasAccounts={accounts.length > 1} />
         <ul aria-label='Transactions' className={LIST}>
           {transactions.map(row)}
         </ul>
@@ -115,7 +102,8 @@ export function TransactionList({
             <GroupHeading
               title={title}
               value={
-                totals && (
+                totals &&
+                totals.count > 1 && (
                   <span data-testid='ledger-day-total'>
                     <span className='sr-only'>Day total </span>
                     {signedAmount(Number(totals.net), totals.currency)}

@@ -15,7 +15,7 @@ import {
 import {useLongPress} from '@/hooks/use-long-press';
 import {cn} from '@/utils/cn';
 
-import {categoryOf, shortDate, signedAmount} from '../utils/lines';
+import {type SecondAmount, categoryOf, shortDate, signedAmount} from '../utils/lines';
 
 export type RowPicking = {
   active: boolean;
@@ -27,6 +27,7 @@ export type RowPicking = {
 type TransactionRowProps = {
   transaction: BankTransaction;
   account: string | null;
+  second?: SecondAmount;
   dated: false | {withYear: boolean};
   open: boolean;
   picking?: RowPicking;
@@ -35,10 +36,9 @@ type TransactionRowProps = {
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
-type MarkSize = 'row' | 'dated' | 'cell' | 'preview';
+type MarkSize = 'row' | 'cell' | 'preview';
 const MARK_SIZE = {
   row: 'size-mark',
-  dated: 'size-dated-mark',
   preview: 'size-preview-mark',
 } as const;
 
@@ -82,6 +82,7 @@ const QUICK_PICK =
 export function TransactionRow({
   transaction,
   account,
+  second,
   dated,
   open,
   picking,
@@ -127,10 +128,7 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
-      className={cn(
-        'group/item @container/rows relative data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
-        dated ? 'min-h-dated-row' : 'min-h-row',
-      )}
+      className='group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]'
       {...longPress.handlers}
     >
       <Row
@@ -152,7 +150,7 @@ export function TransactionRow({
                 : 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
             )}
           >
-            <Leading transaction={transaction} size={dated ? 'dated' : 'row'} />
+            <Leading transaction={transaction} size='row' />
           </span>
         }
         title={
@@ -186,28 +184,38 @@ export function TransactionRow({
           ) : null,
         ]}
         value={
-          <span className={cn('flex flex-col items-end', leftOut && 'text-ink-quiet')}>
-            <Figure
-              size='amount'
-              longest={{text: shownAmount}}
-              data-testid='ledger-row-amount'
-              className={cn(leftOut && 'line-through')}
-            >
-              {shownAmount}
-            </Figure>
-          </span>
+          <Figure
+            size='amount'
+            longest={{text: shownAmount}}
+            data-testid='ledger-row-amount'
+            className={cn(leftOut && 'text-ink-quiet line-through')}
+          >
+            {shownAmount}
+          </Figure>
+        }
+        secondValue={
+          second && (
+            <>
+              <span className='sr-only'>{second.label} </span>
+              <Figure
+                size='detail'
+                longest={{text: second.text}}
+                className={cn(leftOut && 'line-through')}
+              >
+                {second.text}
+              </Figure>
+            </>
+          )
         }
         incoming={incoming && !leftOut}
         data-transaction-row
-        className={cn(dated && '[--row-mark:var(--spacing-dated-mark)]')}
       />
       {picking && (
         <span
           className={cn(
-            'pointer-events-none absolute top-1/2 left-0 grid -translate-y-1/2',
+            'pointer-events-none absolute top-1/2 left-0 grid size-mark -translate-y-1/2',
             dated &&
               'text-date @min-phone/rows:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
-            MARK_SIZE[dated ? 'dated' : 'row'],
           )}
         >
           <button

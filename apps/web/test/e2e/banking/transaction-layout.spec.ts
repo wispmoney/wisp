@@ -1,0 +1,252 @@
+import type {Page} from '@playwright/test';
+import type {
+  BankTransactionsResponse,
+  ReportingCurrencyUpdateRequest,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
+
+import {TODAY, shopRow} from '../../data/test-bank-data.data';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  rowParts,
+  test,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  brokenAmounts,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
+
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"ASC"}')}`;
+
+const placesOf = async (page: Page) => {
+  const places = await Promise.all(
+    (await transactionList(page).rows.all()).map(async (row) => {
+      const {open, tile} = rowParts(row);
+      const [icon, name] = await Promise.all([
+        boxOf(tile),
+        boxOf(open.locator('.truncate').filter({hasText: 'Example Shop'}).first()),
+      ]);
+      return {
+        icon: Math.round(icon.x),
+        iconWidth: Math.round(icon.width),
+        name: Math.round(name.x),
+      };
+    }),
+  );
+  return [...new Set(places.map((place) => JSON.stringify(place)))];
+};
+
+for (const width of [1440, 390])
+  test(`at ${width}px a search and every filter keep the day headings and each row’s icon and name in place, and so does removing them`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            shopRow(0, '2026-11-10', {tags: [{name: 'Example trip', color: 'blue'}]}),
+            shopRow(1, '2026-11-10', {category: 'NEEDS_REVIEW'}),
+            shopRow(2, '2026-11-09', {
+              category: null,
+              categoryStatus: 'PENDING',
+              categorySource: null,
+              categoryWaitingUntil: '2027-10-28',
+            }),
+          ],
+        },
+      ],
+    });
+    const reply = await page.request.get(`${API_URL}/bank-transactions`);
+    const {transactions} = (await reply.json()) as BankTransactionsResponse;
+    const first = transactions.find(({tags}) => tags.length > 0)!;
+    const list = transactionList(page);
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/transactions');
+    await expect(list.dayHeadings).toHaveText(['Today', 'Yesterday']);
+    const places = await placesOf(page);
+    expect(places).toHaveLength(1);
+
+    await list.search.fill('Example Shop 1');
+    await expect(list.dayHeadings).toHaveText(['Today']);
+    await expect(list.rows).toHaveCount(1);
+    expect(await placesOf(page), 'searched').toEqual(places);
+    await list.search.press('Escape');
+    await expect(list.rows).toHaveCount(3);
+    expect(await placesOf(page), 'search cleared').toEqual(places);
+
+    for (const [filter, day] of [
+      ['categories=["GROCERIES"]', 'Today'],
+      [`tagIds=["${first.tags[0].id}"]`, 'Today'],
+      [`merchantGroup=${first.merchantGroupId}`, 'Today'],
+      ['uncategorized=true', 'Today'],
+      ['waiting=true', 'Yesterday'],
+    ]) {
+      const [key, value] = filter.split('=');
+      await page.goto(`/transactions?${key}=${encodeURIComponent(value)}`);
+      await expect(list.dayHeadings, filter).toHaveText([day]);
+      await expect(list.rows, filter).toHaveCount(1);
+      expect(await placesOf(page), filter).toEqual(places);
+      await list.chips.getByRole('button', {name: /^Remove /}).click();
+      await expect(list.dayHeadings, filter).toHaveText(['Today', 'Yesterday']);
+      await expect(list.rows, filter).toHaveCount(3);
+      expect(await placesOf(page), `${filter} removed`).toEqual(places);
+    }
+  });
+
+test('a day has a total from two payments on, also when the list has loaded only the first of them', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          shopRow(0, '2026-11-10'),
+          ...Array.from({length: 48}, (_, index) => shopRow(index + 1, '2026-11-09')),
+          shopRow(49, '2026-11-08'),
+          shopRow(50, '2026-11-08'),
+          shopRow(51, '2026-11-07'),
+        ],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions?search=Example');
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(50);
+  await expect(list.dayHeadings).toHaveText(['Today', 'Yesterday', 'Sun 8 Nov']);
+  const totals = ['Day total -€480.00', 'Day total -€20.00'];
+  await expect(list.dayTotals).toHaveText(totals);
+  await list.loadRows(52);
+  await expect(list.rows).toHaveCount(52);
+  await expect(list.dayHeadings).toHaveText(['Today', 'Yesterday', 'Sun 8 Nov', 'Sat 7 Nov']);
+  await expect(list.dayTotals).toHaveText(totals);
+});
+
+const payment = (
+  description: string,
+  fields: Partial<TestBankTransactionInput>,
+): TestBankTransactionInput => ({
+  ...shopRow(0, '2026-11-09'),
+  description,
+  ...fields,
+});
+
+const ABROAD = 'Example Abroad Shop';
+const POUNDS = 'Example Pound Shop';
+const LARGE = 'Example Large Purchase';
+const REFUND = 'Example Abroad Refund';
+const UNCONVERTED = 'Example Franc Shop';
+const PLAIN = 'Example Plain Shop';
+const SECOND_AMOUNTS = {
+  [ABROAD]: ['-€23.10', '-$25.00'],
+  [POUNDS]: ['-£20.00', '-€23.40'],
+  [LARGE]: ['-£1,234,567.89', '-€1,444,444.43'],
+  [REFUND]: ['+€9.00', '+$10.00'],
+  [UNCONVERTED]: ['-CHF 5.00'],
+  [PLAIN]: ['-€10.00'],
+};
+
+test('a payment in another currency shows a second amount under its own, on a row as high as the others', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  const inEuros = (instructedAmount: string) => ({instructedAmount, instructedCurrency: 'EUR'});
+  const inDollars = (instructedAmount: string) => ({instructedAmount, instructedCurrency: 'USD'});
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          payment(ABROAD, {amount: '-23.10', ...inDollars('25.00')}),
+          payment(REFUND, {amount: '9.00', category: 'REFUND', ...inDollars('10.00')}),
+          payment(PLAIN, {amount: '-10.00', ...inEuros('10.00')}),
+        ],
+      },
+    ],
+  });
+  const chosen = await page.request.put(`${API_URL}/reporting-currency`, {
+    data: {currency: 'EUR'} satisfies ReportingCurrencyUpdateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(chosen.ok()).toBe(true);
+  await bankData({
+    accounts: [
+      {
+        currency: 'GBP',
+        transactions: [
+          payment(POUNDS, {amount: '-20.00', ...inEuros('23.40')}),
+          payment(LARGE, {amount: '-1234567.89', ...inEuros('1444444.43')}),
+        ],
+      },
+      {
+        currency: 'CHF',
+        transactions: [payment(UNCONVERTED, {amount: '-5.00', ...inDollars('6.00')})],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  for (const [width, at, path] of [
+    [1440, atUsualText, '/transactions'],
+    [1440, atLargeText, '/transactions'],
+    [1000, atLargeText, BY_AMOUNT],
+    [390, atUsualText, '/transactions'],
+    [390, atUsualText, BY_AMOUNT],
+    [320, atUsualText, '/transactions'],
+    [320, atUsualText, BY_AMOUNT],
+    [320, atLargeText, '/transactions'],
+    [320, atLargeText, BY_AMOUNT],
+  ] as const) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(path);
+    await expect(transactionList(page).rows).toHaveCount(6);
+    for (const [name, amounts] of Object.entries(SECOND_AMOUNTS))
+      await expect(transactionRow(page, name).amounts).toHaveText(amounts);
+    await at(page, async () => {
+      const heights = await Promise.all(
+        [ABROAD, POUNDS, REFUND, UNCONVERTED, PLAIN].map(
+          async (name) => (await boxOf(transactionRow(page, name).open)).height,
+        ),
+      );
+      const where = `${path} at ${width}px${at === atLargeText ? ', 150% text' : ''}`;
+      expect(new Set(heights).size, `${where}: ${heights.join(', ')}`).toBe(1);
+      expect(await brokenAmounts(page.getByRole('main')), where).toEqual([]);
+      const {open, line, amounts} = transactionRow(page, LARGE);
+      const [row, detail, ...figures] = await Promise.all([
+        boxOf(open),
+        boxOf(line),
+        ...(await amounts.all()).map(boxOf),
+      ]);
+      expect(detail.width, `${where}: the category stays readable`).toBeGreaterThanOrEqual(30);
+      for (const figure of figures) {
+        expect(figure.x, where).toBeGreaterThanOrEqual(row.x);
+        expect(figure.y + figure.height, where).toBeLessThanOrEqual(row.y + row.height);
+        expect(
+          figure.x + figure.width - (figures[0].x + figures[0].width),
+          `${where}: the amounts end together`,
+        ).toBeCloseTo(0, 0);
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
+  await expect(transactionRow(page, POUNDS).open).toHaveAccessibleName(
+    /-£20\.00 In your main currency -€23\.40$/,
+  );
+  await expect(transactionRow(page, ABROAD).open).toHaveAccessibleName(
+    /-€23\.10 Original amount -\$25\.00$/,
+  );
+});

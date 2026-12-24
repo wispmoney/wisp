@@ -481,10 +481,6 @@
   --text-cell--line-height: 1.28;
   --text-cell--letter-spacing: -0.015em;
   --text-cell--font-weight: 425;
-  --text-column: 0.766rem;
-  --text-column--line-height: 1.4;
-  --text-column--letter-spacing: -0.01em;
-  --text-column--font-weight: 460;
   --text-identity: 1.56rem;
   --text-identity--line-height: 1.13;
   --text-identity--letter-spacing: -0.04em;
@@ -632,10 +628,8 @@
   --spacing-chip-glyph: 15px;
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
-  --spacing-dated-row: 58px;
   --spacing-date: 3.65em;
   --spacing-date-year: 6.3em;
-  --spacing-column-head: 34px;
   --spacing-cell-mark: 23px;
   --spacing-identity-mark: 53px;
   --spacing-identity-mark-wide: 42px;
@@ -645,7 +639,6 @@
   --spacing-impact-track: 5px;
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
-  --spacing-dated-mark: 32px;
   --spacing-bank-mark: 1.9375rem;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
@@ -2035,7 +2028,6 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-choice: 44px;
       --spacing-field: 40px;
       --spacing-group-head: 42px;
-      --spacing-dated-row: var(--spacing-row);
       --text-group-title: 1.27rem;
       --text-question: 1.12rem;
       --text-selection: 0.86rem;

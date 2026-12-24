@@ -122,7 +122,9 @@ describe('Leave out of totals', () => {
 		const after = await reads(agent);
 		expect(after.totals).toMatchObject({spending: '70.00', income: '2000.00', count: 5});
 		expect(after.dayTotals).toMatchObject({
-			days: expect.arrayContaining([{date: '2026-08-05', spending: '0.00', income: '0.00', net: '0.00'}]),
+			days: expect.arrayContaining([
+				{date: '2026-08-05', spending: '0.00', income: '0.00', net: '0.00', count: 1},
+			]),
 		});
 		expect(after.summary).toMatchObject({totals: {spending: '70.00', income: '2000.00'}});
 		expect(
