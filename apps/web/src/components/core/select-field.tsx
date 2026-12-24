@@ -1,5 +1,5 @@
 import {ChevronDown} from 'lucide-react';
-import {Fragment, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState} from 'react';
+import {Fragment, type MouseEvent, type ReactNode, useId, useRef, useState} from 'react';
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
@@ -173,18 +173,13 @@ function LongOptions({
   value: string | null;
   onChoose: (value: string) => void;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const chosen = list.current!.querySelector('[role="option"][aria-selected="true"]');
-    chosen?.scrollIntoView({block: 'center'});
-  }, []);
   const instead = () => {
     if (state && 'loading' in state) return <ChoiceBones label={state.loading} count={5} />;
     if (state) return <FailedLoad size='line' title={state.failed} failure={state.failure} />;
     return undefined;
   };
   return (
-    <div ref={list} className='min-h-picker-list'>
+    <div className='min-h-picker-list'>
       <SearchList
         clearable
         label={label}

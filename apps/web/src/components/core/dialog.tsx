@@ -30,7 +30,7 @@ type DialogProps = {
   busyLabel?: string;
   blocked?: boolean;
   failure?: FailureInPlace;
-  onConfirm: () => unknown;
+  onConfirm: () => void;
   cancel?: string;
   cancelWhileBusy?: string;
   staysWhileBusy?: boolean;
@@ -147,24 +147,14 @@ function Question({
   locked,
   children,
 }: {
-  onConfirm: () => unknown;
+  onConfirm: () => void;
   locked: boolean;
   children: ReactNode;
 }) {
-  const sending = useRef(false);
-  const send = async () => {
-    if (locked || sending.current) return;
-    sending.current = true;
-    try {
-      await onConfirm();
-    } finally {
-      sending.current = false;
-    }
-  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    void send();
+    if (!locked) onConfirm();
   };
   return (
     <form noValidate onSubmit={submit} className='flex flex-col gap-2 px-edge pb-1 wide:px-6'>
