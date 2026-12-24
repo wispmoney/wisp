@@ -276,8 +276,24 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(loginForm(page).email).toBeVisible();
     await page.setViewportSize({width: 390, height: 800});
     await page.goto('/import');
+    await expect(loginForm(page).email).toBeVisible();
+    const historyEntry = () =>
+      page.evaluate(() => (history.state as {__TSR_index: number}).__TSR_index);
+    const entry = await historyEntry();
     await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
-    const twoFactorCode = page.getByLabel('Code from your authenticator app', {exact: true});
+    const {code: twoFactorCode, codeHeading, back, email, password} = loginForm(page);
+    const expectFormKept = async () => {
+      await expect(loginForm(page).heading).toBeFocused();
+      await expect(email).toHaveValue(freshAccount.email);
+      await expect(password).toHaveValue(freshAccount.password);
+    };
+    for (const goBack of [() => back.click(), () => page.goBack()]) {
+      await expect(codeHeading).toBeVisible();
+      await expect(twoFactorCode).toBeFocused();
+      await goBack();
+      await expectFormKept();
+      await loginForm(page).submit.click();
+    }
     await expect(twoFactorCode).toBeFocused();
     await expect(twoFactorCode).toHaveAttribute('inputmode', 'numeric');
     await expect(twoFactorCode).toHaveAttribute('autocomplete', 'one-time-code');
@@ -296,6 +312,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(
       addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
     ).toBeVisible();
+    expect(await historyEntry()).toBe(entry);
   });
 
   test('turning it off takes a backup code saved during setup in place of the app, refuses a wrong password, and shows it off', async ({

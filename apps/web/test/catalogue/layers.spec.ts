@@ -287,10 +287,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(confirm).toBeInViewport({ratio: 1});
     });
 
-    test('a notice stands aside while a sheet or popover is open, so every action in it can be pressed', async ({
-      page,
-    }) => {
-      for (const width of noticeWidths[name]) {
+    for (const width of noticeWidths[name])
+      test(`at ${width}px a notice stands aside while a sheet or popover is open, so every action in it can be pressed`, async ({
+        page,
+      }) => {
         await page.setViewportSize({...viewport, width});
         await openCatalogue(page);
         await page.locator('[data-sample="notice-open"]').click();
@@ -316,8 +316,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);
         await expect(notice).toBeVisible();
-      }
-    });
+      });
 
     test('every layer and notice draws its text in its own font', async ({page}) => {
       await openCatalogue(page);
@@ -355,8 +354,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(opener).toBeFocused();
     });
 
-    test('open layers fit at 150% text without scrolling sideways', async ({page}) => {
-      for (const width of [320, widest[name]]) {
+    for (const width of [320, widest[name]])
+      test(`open layers fit at 150% text at ${width}px without scrolling sideways`, async ({
+        page,
+      }) => {
         await page.setViewportSize({width, height: viewport.height});
         await openCatalogue(page);
         await expectPanelFitsAtLargeText(page, width);
@@ -373,8 +374,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
           const box = await boxOf(layer(page));
           expect(box.x + box.width, 'the layer stays on screen').toBeLessThanOrEqual(width);
         });
-      }
-    });
+      });
 
     test('a notice with Undo leaves after 6 seconds, and waits while the pointer or keyboard focus is on it', async ({
       page,
@@ -412,9 +412,9 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(notice).toHaveText(/Change undone/);
     });
 
-    test('open layers meet WCAG 2.2 AA in both themes', async ({page}) => {
-      test.slow();
-      for (const theme of ['light', 'dark'] as const) {
+    for (const theme of ['light', 'dark'] as const)
+      test(`open layers meet WCAG 2.2 AA in the ${theme} theme`, async ({page}) => {
+        test.slow();
         await openCatalogue(page, theme);
         for (const opener of ['filters-open', 'menu-open', 'select']) {
           await page.locator(`[data-sample="${opener}"]`).click();
@@ -434,8 +434,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await expect(toasts(page)).toBeVisible();
         await expectAccessible(page);
         await page.mouse.move(0, 0);
-      }
-    });
+      });
   });
 }
 

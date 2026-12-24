@@ -333,12 +333,15 @@ async function appSaving(page: Page) {
   return page.locator('html[data-saves-app]');
 }
 
-test('a signed-out visit saves the app after the login form has loaded', async ({page}) => {
+test('a signed-out visit loads the serif its title is drawn in, not the figures, and saves the app after the login form has loaded', async ({
+  page,
+}) => {
   await page.clock.install({time: HOME_NOW});
   const savesApp = await appSaving(page);
-  const figuresFont: string[] = [];
+  const serif: string[] = [];
   page.on('request', (request) => {
-    if (/newsreader/.test(request.url())) figuresFont.push(request.url());
+    const cut = /newsreader-[a-z]+/.exec(request.url());
+    if (cut) serif.push(cut[0]);
   });
   const release = await holdRequests(page, '**/assets/login-*.js');
   try {
@@ -350,7 +353,7 @@ test('a signed-out visit saves the app after the login form has loaded', async (
     release();
   }
   await expect(loginForm(page).email).toBeVisible();
-  expect(figuresFont).toEqual([]);
+  expect(serif).toEqual(['newsreader-latin']);
   await page.clock.runFor(10_000);
   await expect(savesApp).toHaveCount(1);
 });

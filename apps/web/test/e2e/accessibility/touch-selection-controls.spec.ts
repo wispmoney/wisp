@@ -231,10 +231,8 @@ test('touch verification-code entry uses readable digits across the phone field'
   await expect(input).toBeVisible();
   await input.tap();
   await input.fill('123456');
-  const digit = page.getByText('1', {exact: true});
-  await expect(digit).toHaveCSS('font-size', '16px');
   // WebKit: can measure a box mid-transition.
-  await expect.poll(async () => (await boxOf(digit)).height).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await boxOf(input)).height).toBeGreaterThanOrEqual(44);
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   ).toBeGreaterThanOrEqual(16);

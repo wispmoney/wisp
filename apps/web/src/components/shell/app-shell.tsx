@@ -1,8 +1,6 @@
-import {Link} from '@tanstack/react-router';
 import {type ReactNode, useState} from 'react';
 
-import wordmarkDark from '@/assets/brand/wisp-dark.svg';
-import wordmarkLight from '@/assets/brand/wisp-light.svg';
+import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {OfflineStatus} from '@/components/shared/offline-status';
@@ -14,21 +12,6 @@ import {keepFocusClearOfNav} from './keep-focus-clear';
 import {PAGE_LINK} from './nav-look';
 import {useNavInPage} from './use-nav-in-page';
 
-function Wordmark() {
-  return (
-    <Link
-      to='/'
-      {...PAGE_LINK}
-      aria-label='Wisp home'
-      className='hit-area shrink-0 rounded-focus focus-inside hit-side max-wide:hidden'
-      data-testid='wordmark'
-    >
-      <img src={wordmarkLight} alt='' className='h-wordmark w-auto dark:hidden' />
-      <img src={wordmarkDark} alt='' className='hidden h-wordmark w-auto dark:block' />
-    </Link>
-  );
-}
-
 export function AppShell({children}: {children: ReactNode}) {
   const [pageTop, setPageTop] = useState<HTMLElement | null>(null);
   const isNavInPage = useNavInPage();
@@ -36,7 +19,9 @@ export function AppShell({children}: {children: ReactNode}) {
   return (
     <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
       <header className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'>
-        <Wordmark />
+        <div className='flex shrink-0 max-wide:hidden'>
+          <Wordmark {...PAGE_LINK} />
+        </div>
         <Held framed={isNavInPage} slot={pageTop}>
           <AppNav />
         </Held>

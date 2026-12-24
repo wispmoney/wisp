@@ -14,14 +14,52 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {
+  animationsSettled,
+  atLargeText,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+  watchPlaces,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
 
 test.describe('Email Verification', () => {
+  for (const {width, theme} of [
+    {width: 320, theme: 'dark'},
+    {width: 1000, theme: 'light'},
+  ] as const)
+    test(`a long address fits at ${width}px in ${theme}, also at 150% text`, async ({page}) => {
+      await page.setViewportSize({width, height: 700});
+      await storeTheme(page, theme);
+      const email =
+        'a.very.long.address.that.goes.on.and.on.for.a.while@mail.subdomain.example.com';
+      await page.goto(verifyEmailUrl({email}));
+      await expectTheme(page, theme);
+      await expect(
+        page.getByText(`Enter the 6-digit code from the email to ${email}.`),
+      ).toBeVisible();
+      const fits = async () => {
+        await expectNoHorizontalOverflow(page);
+        const cut = await page
+          .locator('main :is(h1, p, label, button)')
+          .evaluateAll((parts) =>
+            parts
+              .filter((part) => part.clientWidth > 0 && part.scrollWidth > part.clientWidth)
+              .map((part) => part.textContent),
+          );
+        expect(cut).toEqual([]);
+      };
+      await fits();
+      await atLargeText(page, fits);
+    });
+
   test('shows an error and keeps the form when confirming fails', async ({page}) => {
     let attempts = 0;
     page.on('request', (request) => {
@@ -34,11 +72,7 @@ test.describe('Email Verification', () => {
     await page.goto(verifyEmailUrl({email: 'retry@example.com', code: '123456'}));
     await verifyEmailForm(page).enterPassword(OTHER_PASSWORD);
 
-    await expect(page.getByText("Couldn't confirm your email. Try again.")).toBeVisible();
-    expect(
-      await countAfterToasts(page, page.getByText("Couldn't confirm your email. Try again.")),
-    ).toBe(1);
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await expectSaidOnce(page, failureAtButton(page, "Couldn't confirm your email. Try again."));
     await verifyEmailForm(page).verify.click();
     await expect.poll(() => attempts).toBe(2);
   });
@@ -51,12 +85,17 @@ test.describe('Email Verification', () => {
 
       const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(code.length, '0');
       await verifyEmailForm(page).enterCode(wrongCode);
-      const wrong = page.getByText(
-        'This code is wrong or has expired. Check it, or ask for a new one.',
+      await expectSaidOnce(
+        page,
+        page
+          .getByRole('alert')
+          .filter({hasText: 'This code is wrong or has expired. Check it, or ask for a new one.'}),
       );
-      await expect(wrong).toBeVisible();
-      expect(await countAfterToasts(page, wrong)).toBe(1);
-      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      const {code: field} = verifyEmailForm(page);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await field.press('Backspace');
+      await expect(field).not.toHaveAttribute('aria-invalid');
     });
 
     test('sends a new code from the screen, without a session', async ({page}) => {
@@ -66,9 +105,15 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await EmailUtils.getVerificationCode(email);
 
-      await verifyEmailForm(page).resend.click();
+      const {resend} = verifyEmailForm(page);
+      await animationsSettled(page.locator('main'));
+      const places = await watchPlaces(page.locator('h1'), page.locator('main button, main input'));
+      await resend.click();
 
       await expect(page.getByText('New verification email sent')).toBeVisible();
+      await expect(resend).toHaveText(/Resend in 5\ds$/);
+      await expect(resend).toBeDisabled();
+      expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
     });
 
@@ -83,16 +128,10 @@ test.describe('Email Verification', () => {
 
       await verifyEmailForm(page).resend.click();
 
-      await expect(
-        page.getByText("Couldn't send a new verification email. Try again."),
-      ).toBeVisible();
-      expect(
-        await countAfterToasts(
-          page,
-          page.getByText("Couldn't send a new verification email. Try again."),
-        ),
-      ).toBe(1);
-      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, "Couldn't send a new verification email. Try again."),
+      );
       await expect(verifyEmailForm(page).resend).toBeEnabled();
     });
 
@@ -206,12 +245,14 @@ test.describe('Email Verification', () => {
           await otherPage.goto(verifyEmailUrl({email, code}));
 
           await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
-          const wrong = otherPage.getByText(
-            'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+          await expectSaidOnce(
+            otherPage,
+            otherPage.getByRole('alert').filter({
+              hasText:
+                'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+            }),
           );
-          await expect(wrong).toBeVisible();
-          expect(await countAfterToasts(otherPage, wrong)).toBe(1);
-          expect(await countAfterToasts(otherPage, toasts(otherPage))).toBe(0);
+          await expect(verifyEmailForm(otherPage).code).toBeFocused();
         } finally {
           await otherBrowser.close();
         }
