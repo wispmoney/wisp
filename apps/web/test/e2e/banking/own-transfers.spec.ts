@@ -23,6 +23,9 @@ import {setInTotals} from '../../utils/transaction-details';
 
 const OTHER_SIDE_MARKED =
   "The other side is still an own transfer. If it isn't one, change it there too.";
+const LEFT_OUT = 'Left outStays in your list, not counted';
+const BETWEEN = 'Own transferBetween your accounts, not counted';
+const NOT_SAVED = "Couldn't save how this transaction counts.";
 const HOLDER = 'Jane Example';
 const TRAVEL_IBAN = 'GB82WEST12345698765432';
 
@@ -190,9 +193,7 @@ test.describe('own transfers', () => {
     await expect(coincidenceRow).toHaveText('Own transfer');
     await details.inTotals.click();
     await expect(details.totalsChoice('Own transfer')).toHaveAttribute('aria-pressed', 'true');
-    await expect(details.totalsChoice('Own transfer')).toHaveText(
-      'Own transferBetween your accounts, not counted',
-    );
+    await expect(details.totalsChoice('Own transfer')).toHaveText(BETWEEN);
     await expectLinesUnbroken(page, details.totalsChoices);
   });
 
@@ -211,9 +212,7 @@ test.describe('own transfers', () => {
     const place = () => boxOf(details.totalsChoice('Own transfer'));
     const before = await place();
     await details.totalsChoice('Own transfer').click();
-    await expect(details.root.getByRole('alert')).toHaveText(
-      "Couldn't save how this transaction counts.",
-    );
+    await expect(details.root.getByRole('alert')).toHaveText(NOT_SAVED);
     expect(layoutShifts(before, await place())).toEqual([]);
     await expect(details.totalsChoice('Spending')).toHaveAttribute('aria-pressed', 'true');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -309,8 +308,8 @@ test.describe('own transfers', () => {
     await details.inTotals.click();
     await expect(details.totalsChoices).toHaveText([
       'SpendingAdded to your spending',
-      'Own transferBetween your accounts, not counted',
-      'Left outStays in your list, not counted',
+      BETWEEN,
+      LEFT_OUT,
     ]);
     await details.back.click();
     await setInTotals(page, 'Left out');
@@ -371,9 +370,6 @@ test.describe('own transfers', () => {
       await expect(details.category).toBeVisible();
       await expect(details.message).toHaveText(OTHER_SIDE_MARKED);
     });
-
-  const LEFT_OUT = 'Left outStays in your list, not counted';
-  const BETWEEN = 'Own transferBetween your accounts, not counted';
 
   for (const {label, amount, category, line} of [
     {label: 'Income', amount: '12.00', category: 'INCOME', line: 'Added to your income'},
@@ -444,6 +440,8 @@ test.describe('own transfers', () => {
       await choice.click();
       await expect(choice).toContainText("Couldn't save · Try again");
       expect(layoutShifts(before, await places())).toEqual([]);
+      await expect(details.root.getByRole('alert')).toHaveText(NOT_SAVED);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await choice.click();
       await expect(details.inTotals).toHaveText(`In totals${label}`);
     });
@@ -454,7 +452,7 @@ test.describe('own transfers', () => {
     {label: 'Income', amount: '12.00', category: 'INCOME'},
     {label: 'Refund', amount: '12.00', category: 'REFUND'},
   ] as const)
-    test(`${label} without an exchange rate says it is not counted yet`, async ({
+    test(`${label} that is not converted yet says it is not counted yet`, async ({
       page,
       bankData,
     }) => {
@@ -476,7 +474,7 @@ test.describe('own transfers', () => {
       const {details} = await openTransfer(page, bankAccounts[0].transactionIds[0]);
       await details.inTotals.click();
       await expect(details.totalsChoices).toHaveText([
-        `${label}Not counted yet, no exchange rate`,
+        `${label}Not counted yet`,
         BETWEEN,
         LEFT_OUT,
       ]);

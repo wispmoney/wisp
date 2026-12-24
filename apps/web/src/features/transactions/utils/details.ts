@@ -36,7 +36,7 @@ const COUNTED_DETAIL = {
   Spending: 'Added to your spending',
   Refund: 'Taken off your spending',
 } as const;
-const UNCONVERTED_DETAIL = 'Not counted yet, no exchange rate';
+const NOT_CONVERTED_YET_DETAIL = 'Not counted yet';
 
 export function totalsChoices(
   transaction: BankTransaction,
@@ -49,7 +49,9 @@ export function totalsChoices(
       choice: 'counted',
       label: counted,
       detail: [
-        transaction.amountInBaseCurrency === null ? UNCONVERTED_DETAIL : COUNTED_DETAIL[counted],
+        transaction.amountInBaseCurrency === null
+          ? NOT_CONVERTED_YET_DETAIL
+          : COUNTED_DETAIL[counted],
       ],
     },
     {
