@@ -51,6 +51,11 @@ export const wasToasted = (error: unknown) => error instanceof HttpError && erro
 export const isReportedElsewhere = (error: unknown) =>
   wasToasted(error) || isAuthError(error) || error instanceof SessionChangedError;
 
+export function reportSessionExpired() {
+  const {title, description} = AUTH_ERROR_COPY.session_expired;
+  toast.error(title, {description, id: 'session-expired'});
+}
+
 export function reportRateLimit<E extends HttpError>(error: E): E {
   const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
   toast.error(title, {description, id: 'rate-limit-exceeded'});
@@ -282,8 +287,7 @@ async function request<T = unknown>(
         );
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
-      const {title, description} = AUTH_ERROR_COPY.session_expired;
-      toast.error(title, {description, id: 'session-expired'});
+      reportSessionExpired();
       throw toasted(new SessionExpiredError(response.status, response.statusText));
     }
     if (response.status === 429) {

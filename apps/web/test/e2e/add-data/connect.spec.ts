@@ -178,6 +178,34 @@ test.describe('Connect a bank from Add data', () => {
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
   });
 
+  test('a session refused by the bank list leads from Connect a bank to the login page, also when Home asked for the list first', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await bankData({
+      statementFiles: true,
+      accounts: [{name: 'Example Card', bankName: 'ING', balance: '10.00'}],
+    });
+    const refused = await holdRequests(page, '**/bank-connections/aspsps', {
+      then: (route) => route.fulfill({status: 401}),
+    });
+    try {
+      await page.goto('/');
+      await expect.poll(() => refused.held.length).toBe(1);
+      await page.getByRole('main').getByRole('button', {name: 'Add data'}).click();
+      await addDataSheet(page)
+        .root.getByRole('button', {name: /^Connect a bank/})
+        .click();
+      await expect(addDataSheet(page).root.getByRole('heading', {name: /bank/i})).toBeVisible();
+      expect(refused.held).toHaveLength(1);
+    } finally {
+      refused();
+    }
+    await expect(page).toHaveURL('/login');
+    await expect(page.getByText('Your session has expired')).toBeVisible();
+  });
+
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
     page,
     baseURL,
