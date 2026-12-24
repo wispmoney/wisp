@@ -59,8 +59,8 @@ window.addEventListener('pageshow', (event) => {
 
 drawUnderAndroidGestureBar();
 
-const REDESIGNED_PAGES = ['/', '/transactions'];
-const startOlderPagesFont = () => void document.fonts.load('1em "Inter Variable"').catch(() => {});
+const PAGES_WITHOUT_INTER = ['/transactions'];
+const startFont = (family: string) => void document.fonts.load(`1em "${family}"`).catch(() => {});
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -89,14 +89,16 @@ if (!('locks' in navigator)) {
     </PersistQueryClientProvider>
   );
   const {pathname} = router.state.location;
-  if (!REDESIGNED_PAGES.includes(pathname)) startOlderPagesFont();
+  if (!PAGES_WITHOUT_INTER.includes(pathname)) startFont('Inter Variable');
   const [initialRoutes] = router.getMatchedRoutes(pathname);
-  const loadInitialPage = () =>
+  const loadInitialPage = () => {
+    if (pathname === '/') startFont('Newsreader Figures');
     // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
-    Promise.all([
+    return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       preloadSettings(router.state.location),
     ]).catch(() => undefined);
+  };
   const loadInitialPageAndCheckSessionAgain = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});
     await loadInitialPage();
@@ -110,10 +112,12 @@ if (!('locks' in navigator)) {
       : queryClient
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPage, (error: unknown) =>
-            isSignedOut(error) ? startOlderPagesFont() : loadInitialPageAndCheckSessionAgain(),
+            isSignedOut(error)
+              ? startFont('Inter Variable')
+              : loadInitialPageAndCheckSessionAgain(),
           );
   void ready.then(() => {
     root.render(import.meta.env.DEV ? <React.StrictMode>{appRoot}</React.StrictMode> : appRoot);
-    registerOfflineShellOnceLoaded(queryClient);
+    registerOfflineShellOnceLoaded(queryClient, router);
   });
 }

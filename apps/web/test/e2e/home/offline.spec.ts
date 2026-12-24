@@ -14,6 +14,7 @@ import {
   accountsPage,
   expect,
   home,
+  loginForm,
   settingsDialog,
   sidebar,
   test,
@@ -320,6 +321,40 @@ test.describe('saved Home', () => {
   });
 });
 
+async function appSaving(page: Page) {
+  await page.addInitScript(() => {
+    const {serviceWorker} = navigator;
+    const register = serviceWorker.register.bind(serviceWorker);
+    serviceWorker.register = (...request) => {
+      document.documentElement.dataset.savesApp = '';
+      return register(...request);
+    };
+  });
+  return page.locator('html[data-saves-app]');
+}
+
+test('a signed-out visit saves the app after the login form has loaded', async ({page}) => {
+  await page.clock.install({time: HOME_NOW});
+  const savesApp = await appSaving(page);
+  const figuresFont: string[] = [];
+  page.on('request', (request) => {
+    if (/newsreader/.test(request.url())) figuresFont.push(request.url());
+  });
+  const release = await holdRequests(page, '**/assets/login-*.js');
+  try {
+    await page.goto('/');
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await page.clock.runFor(10_000);
+    await expect(savesApp, 'the login form is still loading').toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(loginForm(page).email).toBeVisible();
+  expect(figuresFont).toEqual([]);
+  await page.clock.runFor(10_000);
+  await expect(savesApp).toHaveCount(1);
+});
+
 test('a first visit checks the session once, loads only the figures of the serif, saves the app after Home has loaded, and then opens offline', async ({
   page,
   context,
@@ -330,23 +365,21 @@ test('a first visit checks the session once, loads only the figures of the serif
   const opened: string[] = [];
   page.on('request', (request) => opened.push(new URL(request.url()).pathname));
   const requested = (path: RegExp) => opened.filter((pathname) => path.test(pathname)).length;
-  await page.addInitScript(() => {
-    const {serviceWorker} = navigator;
-    const register = serviceWorker.register.bind(serviceWorker);
-    serviceWorker.register = (...request) => {
-      document.documentElement.dataset.savesApp = '';
-      return register(...request);
-    };
-  });
-  const savesApp = page.locator('html[data-saves-app]');
+  const savesApp = await appSaving(page);
   const release = await holdRequests(page, '**/bank-transactions/stands-out?**');
+
+  const showHome = await holdRequests(page, '**/assets/routes-*.js');
 
   try {
     await page.goto('/');
+    for (const font of [/inter-latin-wght/, /newsreader-figures/])
+      await expect.poll(() => requested(font), `${font} starts before Home shows`).toBe(1);
+    showHome();
     await expect(home(page).figure).toHaveText('€1,200.00');
     await page.clock.runFor(10_000);
     await expect(savesApp, 'Home is still loading').toHaveCount(0);
   } finally {
+    showHome();
     release();
   }
   await expect(savesApp).toHaveCount(1);

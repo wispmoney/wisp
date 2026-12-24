@@ -63,16 +63,16 @@ Each outcome is reported once: an `Alert`, a toast, or neither.
 
 ## Fonts
 
-- `index.html` preloads Geist. Inter, which the older pages use, starts in `src/main.tsx` on those pages; a page that no longer uses it joins `REDESIGNED_PAGES` there.
-- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with, so the whole typeface downloads only for other serif text. It is a family of its own, because letters and punctuation from two files lose their kerning.
-- Geist has no Greek. `Inter Greek` names Inter's Greek files for it, which download once Greek text appears.
-- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The code points are the `unicode-range` in `src/assets/fonts/fonts.css`. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
+- `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins that list once nothing on it is drawn in Inter, or its text would change font after it appears.
+- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with, so the whole typeface downloads only for other serif text. `src/main.tsx` starts it on Home once the session is known, so a signed-out visitor doesn't download it. It is a family of its own, because letters and punctuation from two files lose their kerning.
+- Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
+- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
 
 ```sh
 cp node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2 /tmp/newsreader.woff2
 woff2_decompress /tmp/newsreader.woff2
 hb-subset /tmp/newsreader.ttf --layout-features='*' --output-file=/tmp/newsreader-figures.ttf \
-  --unicodes=20,24,27,2b-2e,30-39,a0,a2-a3,a5,2019,202f,20ac,2212
+  --unicodes="$(sed '/}/q' src/assets/fonts/fonts.css | grep -oE 'U\+[0-9A-F-]+' | paste -sd, -)"
 woff2_compress /tmp/newsreader-figures.ttf
 mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ```
