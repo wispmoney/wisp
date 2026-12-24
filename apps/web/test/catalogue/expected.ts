@@ -536,7 +536,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'text-busy-middle',
       both: {height: 44, width: 103.4, columnGap: 4},
-      wide: {height: 34, width: 103.6},
+      wide: {height: 34, width: 103.6, columnGap: 6},
       ...paint('color', ACTION),
     },
     {sample: 'text-busy-middle', part: ':scope > span:first-child', both: {opacity: '0'}},
