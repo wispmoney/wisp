@@ -1,3 +1,4 @@
+import {useRouter} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
@@ -69,17 +70,27 @@ type TransactionDetailsProps = {
   onOpenTransaction: (id: string) => void;
 };
 
+const isFirstPage = ({state}: ReturnType<typeof useRouter>) => !state.resolvedLocation;
+
 export function TransactionDetails(props: TransactionDetailsProps) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const [shownId, setShownId] = useState(props.transactionId);
-  if (props.transactionId && props.transactionId !== shownId) setShownId(props.transactionId);
-  if (!shownId) return null;
+  const router = useRouter();
+  const open = Boolean(props.transactionId);
+  const [shown, setShown] = useState({
+    id: props.transactionId,
+    open,
+    alreadyOpen: isFirstPage(router),
+  });
+  const id = props.transactionId ?? shown.id;
+  if (id !== shown.id || open !== shown.open) setShown({id, open, alreadyOpen: shown.open});
+  if (!shown.id) return null;
   return (
     <DetailsSession
-      key={`${currentAccount?.id}:${shownId}`}
+      key={`${currentAccount?.id}:${shown.id}`}
       {...props}
-      transactionId={shownId}
-      open={Boolean(props.transactionId)}
+      transactionId={shown.id}
+      open={open}
+      alreadyOpen={shown.alreadyOpen}
     />
   );
 }
@@ -87,11 +98,16 @@ export function TransactionDetails(props: TransactionDetailsProps) {
 function DetailsSession({
   transactionId,
   open,
+  alreadyOpen,
   panel,
   opener,
   onClose,
   onOpenTransaction,
-}: Omit<TransactionDetailsProps, 'transactionId'> & {transactionId: string; open: boolean}) {
+}: Omit<TransactionDetailsProps, 'transactionId'> & {
+  transactionId: string;
+  open: boolean;
+  alreadyOpen: boolean;
+}) {
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [wasOpen, setWasOpen] = useState(open);
@@ -289,6 +305,7 @@ function DetailsSession({
   return (
     <Layer
       open={open}
+      alreadyOpen={alreadyOpen}
       title={TITLES[step]}
       opener={opener}
       panel={panel}

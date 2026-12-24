@@ -127,19 +127,51 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
+  const finger = await fingerOn(page);
+  await finger.down(from);
+  await finger.moveTo({y: from.y + distance}, 12);
+  await finger.lift();
+}
+
+type FingerAt = {x: number; y: number};
+
+/** Playwright: only Chromium's DevTools protocol can send touches. */
+export async function fingerOn(page: Page) {
   const touch = await page.context().newCDPSession(page);
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
-  for (let step = 1; step <= 12; step++) {
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{x: from.x, y: from.y + (step * distance) / 12}],
-    });
+  const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: FingerAt[]) => {
+    await touch.send('Input.dispatchTouchEvent', {type, touchPoints});
+  };
+  let at: FingerAt = {x: 0, y: 0};
+  const move = async (to: FingerAt) => {
+    at = to;
+    await send('touchMove', [at]);
     await page.evaluate(() => new Promise(requestAnimationFrame));
-  }
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await touch.detach();
+  };
+  return {
+    async down(point: FingerAt) {
+      at = point;
+      await send('touchStart', [at]);
+    },
+    async tremble() {
+      const {x, y} = at;
+      await move({x: x + 2, y});
+      await move({x, y});
+    },
+    async moveTo(to: Partial<FingerAt>, steps = 5) {
+      const from = at;
+      const end = {...from, ...to};
+      for (let step = 1; step <= steps; step++)
+        await move({
+          x: from.x + ((end.x - from.x) * step) / steps,
+          y: from.y + ((end.y - from.y) * step) / steps,
+        });
+    },
+    secondDown: (point: FingerAt) => send('touchStart', [at, point]),
+    async lift() {
+      await send('touchEnd', []);
+    },
+  };
 }
 
 export async function expectWholeRowTarget(row: Locator) {

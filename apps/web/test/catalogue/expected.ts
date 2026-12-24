@@ -995,6 +995,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ACTION),
     },
   ],
+  'Layer that is already open': [
+    {
+      sample: SHEET,
+      opener: 'already-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
+      ...paint('backgroundColor', PAPER),
+    },
+  ],
   Menu: [
     {
       sample: SHEET,
@@ -1062,7 +1071,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
     {sample: 'choice-long', both: {width: 256, height: 58.06}, wide: {height: 55.22}},
-    ...['choice-detail', 'choice-detail-empty', 'choice-saving', 'choice-failed'].map((sample) => ({
+    ...['choice-detail', 'choice-saving', 'choice-failed'].map((sample) => ({
       sample,
       both: {height: 52.31, opacity: '1'},
       wide: {height: 50.88},

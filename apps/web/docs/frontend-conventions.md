@@ -105,7 +105,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Charts
 
 - A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys sends no request and adds no history entry; opening the transactions does.
-- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. Letting go never navigates.
+- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. Once held on a ring's slice, it reads every way and the page stays still. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure carries its accounts, dates and spending rule, and doesn't change after it is shown.
 
 ## Settings

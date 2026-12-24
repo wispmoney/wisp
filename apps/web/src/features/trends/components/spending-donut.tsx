@@ -1,5 +1,6 @@
 import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react';
 
+import {CHART_TOUCH_AREA, useChartTouch} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 import {signed, wholeCents} from '@/utils/format';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -14,6 +15,16 @@ const AROUND = 2 * Math.PI * RADIUS;
 const GAP = 1.6;
 const MIN_ARC = 0.5;
 const TOUCH_WIDTH = 21.5;
+
+function turnAt(area: HTMLElement, x: number, y: number) {
+  const {left, top, width, height} = area.getBoundingClientRect();
+  const right = (x - left) / width - 0.5;
+  const down = (y - top) / height - 0.5;
+  const radius = Math.hypot(right, down) * 100;
+  if (radius < RADIUS - TOUCH_WIDTH / 2) return null;
+  const turn = (Math.atan2(right, -down) / (2 * Math.PI) + 1) % 1;
+  return {turn, onRing: radius <= RADIUS + TOUCH_WIDTH / 2};
+}
 
 export function SpendingDonut({
   name,
@@ -38,8 +49,25 @@ export function SpendingDonut({
   const starts = slices.map((_, index) =>
     slices.slice(0, index).reduce((sum, {share}) => sum + share * AROUND, 0),
   );
+  const {ref, handlers} = useChartTouch({
+    show: (area, x, y) => {
+      const place = turnAt(area!, x, y);
+      if (!place) return false;
+      onActive(slices[starts.filter((start) => start <= place.turn * AROUND).length - 1].key);
+      return true;
+    },
+    canStartAt: (area, x, y) => turnAt(area, x, y)?.onRing ?? true,
+    followsEveryWay: true,
+  });
   return (
-    <div className='relative aspect-square w-full rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'>
+    <div
+      ref={ref}
+      {...handlers}
+      className={cn(
+        CHART_TOUCH_AREA,
+        'relative aspect-square w-full rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+      )}
+    >
       <svg
         viewBox='0 0 100 100'
         role='group'
