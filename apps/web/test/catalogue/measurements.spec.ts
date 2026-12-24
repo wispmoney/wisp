@@ -1,7 +1,14 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {atLargeText, atUsualText, boxOf, expectOwnFonts, roomAroundLetters} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectOwnFonts,
+  roomAroundLetters,
+} from '../utils/layout';
 import {
   COLOURS,
   COMPONENTS,
@@ -305,6 +312,26 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
         expect((await boxOf(mark(state))).width).toBeCloseTo(size, 1);
     });
 });
+
+for (const text of [atUsualText, atLargeText])
+  test(`the small dock has its icons in the middle and no names ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await page.setViewportSize({width: 390, height: 900});
+    await openCatalogue(page);
+    await text(page, async () => {
+      const dock = page.locator('[data-sample="nav-small"]');
+      await animationsSettled(dock);
+      const full = await boxOf(dock);
+      const surface = await boxOf(dock.locator('[data-dock-surface]'));
+      expect(surface.height).toBeCloseTo(full.height * 0.9, 1);
+      expect(surface.y + surface.height).toBeCloseTo(full.y + full.height, 1);
+      const icon = await boxOf(dock.locator('svg').first());
+      expect(icon.y + icon.height / 2).toBeCloseTo(surface.y + surface.height / 2, 0);
+      await expect(dock.getByText('Home', {exact: true})).toHaveCSS('opacity', '0');
+    });
+  });
 
 test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
   for (const width of [320, 390]) {

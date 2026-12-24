@@ -6,9 +6,6 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
-// Radix: ScrollArea measures the track from the scrollbar's own box.
-export const PAGE_END_INSET = '--page-end-inset';
-
 let stopKeeping: (() => void) | null = null;
 
 export function keepInPlace(row: HTMLElement) {

@@ -22,7 +22,6 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
-  pageColumn,
   pageScroller,
   storeTheme,
 } from '../../utils/layout';
@@ -50,7 +49,6 @@ const itemLook = (item: Locator) =>
       size: style.fontSize,
       weight: style.fontWeight,
       colour: style.color,
-      fill: style.backgroundColor,
       height: link.getBoundingClientRect().height,
       icon: icon.getBoundingClientRect().width,
       stroke: getComputedStyle(icon).strokeWidth,
@@ -58,27 +56,25 @@ const itemLook = (item: Locator) =>
   });
 
 const dockPlace = async (page: Page) => {
-  const [dock, column, padding] = await Promise.all([
+  const [dock, scroller, room] = await Promise.all([
     boxOf(sidebar(page).navigation),
-    boxOf(pageColumn(page)),
-    pageColumn(page).evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom)),
+    boxOf(pageScroller(page)),
+    pageScroller(page).evaluate((element) =>
+      parseFloat(getComputedStyle(element.firstElementChild!).paddingBottom),
+    ),
   ]);
   return {
     x: dock.x,
     width: dock.width,
     height: dock.height,
     below: page.viewportSize()!.height - (dock.y + dock.height),
-    aboveDock: dock.y - (column.y + column.height - padding),
+    aboveDock: dock.y - (scroller.y + scroller.height - room),
   };
 };
 
 const phoneFrame = async (page: Page) => {
-  const [scroller, place] = await Promise.all([boxOf(pageScroller(page)), dockPlace(page)]);
-  const dockTop = page.viewportSize()!.height - place.below - place.height;
-  return {
-    top: scroller.y,
-    overDock: Math.round(dockTop - place.aboveDock - (scroller.y + scroller.height)),
-  };
+  const scroller = await boxOf(pageScroller(page));
+  return {top: scroller.y, below: page.viewportSize()!.height - (scroller.y + scroller.height)};
 };
 
 for (const {width, side, below} of [
@@ -88,7 +84,7 @@ for (const {width, side, below} of [
   {width: 834, side: (834 - 440) / 2, below: 12},
   {width: 999, side: (999 - 440) / 2, below: 12},
 ]) {
-  test(`the dock floats ${below}px over the bottom at ${width}px, ${side}px from each side, and the page ends above it`, async ({
+  test(`the dock floats ${below}px over the bottom at ${width}px, ${side}px from each side, and the page has room to end above it`, async ({
     page,
     freshAccount: _account,
   }) => {
@@ -176,7 +172,6 @@ test.describe('on a touch phone', () => {
       size: '11.52px',
       weight: '640',
       colour: await themeColour(page, 'action'),
-      fill: await themeColour(page, 'tab-current'),
       height: 48,
       icon: 24,
       stroke: '2px',
@@ -184,11 +179,17 @@ test.describe('on a touch phone', () => {
     expect(await itemLook(item('Trends'))).toMatchObject({
       weight: '530',
       colour: await themeColour(page, 'ink-quiet'),
-      fill: 'rgba(0, 0, 0, 0)',
       stroke: '1.85px',
     });
 
+    const highlight = navigation.locator('[data-tab-highlight]');
+    await expect(highlight.locator('span')).toHaveCSS(
+      'background-color',
+      await themeColour(page, 'tab-current'),
+    );
+
     await page.emulateMedia({forcedColors: 'active'});
+    await expect(highlight).toBeHidden();
     await expect(item('Home')).toHaveCSS(
       'border',
       `1px solid ${await themeColour(page, 'forced-edge')}`,
@@ -288,12 +289,12 @@ test.describe('on a touch phone', () => {
     return {scroller, rows, scrollTop: () => scroller.evaluate((element) => element.scrollTop)};
   }
 
-  test('a phone list scrolls from the top of the screen to the dock, which stays in place', async ({
+  test('a phone list fills the screen and scrolls behind the dock, which stays in place', async ({
     page,
     bankData,
   }) => {
     const {scroller, scrollTop} = await phoneTransactions(page, bankData);
-    expect(await phoneFrame(page)).toEqual({top: 0, overDock: 0});
+    expect(await phoneFrame(page)).toEqual({top: 0, below: 0});
     const dock = await dockPlace(page);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
@@ -336,16 +337,18 @@ test.describe('on a touch phone', () => {
     await context.setOffline(false);
   });
 
-  test('a phone turned sideways shows the list down to the dock, to its last row', async ({
+  test('a phone turned sideways shows the list behind the dock, to its last row above it', async ({
     page,
     bankData,
   }) => {
     const {scroller, rows} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, overDock: 0});
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, below: 0});
     await expect(async () => {
       await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
       await expect(rows.last()).toBeInViewport({ratio: 1, timeout: 500});
+      const [last, dock] = [await boxOf(rows.last()), await boxOf(sidebar(page).navigation)];
+      expect(last.y + last.height).toBeLessThanOrEqual(dock.y);
     }).toPass();
   });
 
@@ -553,7 +556,7 @@ async function openDarkPhoneHome(page: Page, bankData: Parameters<typeof addHist
 test.describe('on an Android phone', () => {
   test.use({userAgent: ANDROID, isMobile: true, hasTouch: true});
 
-  test('upright, the dock floats above the gesture bar and the page ends above the dock', async ({
+  test('upright, the dock floats above the gesture bar and the page has room to end above the dock', async ({
     page,
     bankData,
     browserName,

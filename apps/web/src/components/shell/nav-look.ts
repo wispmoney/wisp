@@ -5,14 +5,14 @@ export const PAGE_LINK = {
   activeOptions: {explicitUndefined: true},
 } as const;
 
-export const NAV = 'dock z-20 wide:ml-nav-start wide:flex wide:h-full wide:gap-nav-gap';
+export const NAV = 'dock z-35 wide:ml-nav-start wide:flex wide:h-full wide:gap-nav-gap';
 
 export const NAV_ITEM = cn(
   'relative flex min-w-0 cursor-pointer items-center justify-center font-text text-ink-quiet',
   'transition-[color,scale,opacity] duration-press hit-area press hover:text-action',
   'max-wide:h-tab max-wide:flex-col max-wide:gap-0.5 max-wide:rounded-tab max-wide:text-tab max-wide:[--text-tab:var(--text-tab-fit)] max-wide:focus-visible:z-10 max-wide:focus-visible:after:z-10',
   'wide:h-full wide:focus-inside wide:hit-side wide:gap-2 wide:rounded-focus wide:text-nav wide:text-ink-soft',
-  'aria-[current=page]:text-action max-wide:aria-[current=page]:bg-tab-current max-wide:aria-[current=page]:font-current max-wide:forced-colors:aria-[current=page]:border max-wide:forced-colors:aria-[current=page]:border-forced-edge',
+  'aria-[current=page]:text-action max-wide:aria-[current=page]:font-current max-wide:forced-colors:aria-[current=page]:border max-wide:forced-colors:aria-[current=page]:border-forced-edge',
   'wide:aria-[current=page]:before:absolute wide:aria-[current=page]:before:inset-x-0 wide:aria-[current=page]:before:-bottom-px wide:aria-[current=page]:before:h-0.5 wide:aria-[current=page]:before:rounded-xs wide:aria-[current=page]:before:bg-action wide:forced-colors:aria-[current=page]:before:h-1 wide:forced-colors:aria-[current=page]:before:bg-forced-edge',
 );
 

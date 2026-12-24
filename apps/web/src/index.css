@@ -6,6 +6,13 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant short (@media (height < 300px));
+@custom-variant dock-small {
+  @media (width < 1000px) and (height >= 300px) and (prefers-reduced-motion: no-preference) {
+    [data-small]:not(:has(:focus-visible)) & {
+      @slot;
+    }
+  }
+}
 
 @utility container {
   margin-inline: auto;
@@ -261,6 +268,7 @@
   --color-bank-mark-plate: #f4f0f2;
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
+  --color-dock-fade: color-mix(in srgb, var(--color-paper) 89%, transparent);
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-bar-rule: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
@@ -632,9 +640,18 @@
   --spacing-dock-gap: 12px;
   --spacing-dock-side: 16px;
   --spacing-dock-max: 440px;
+  --spacing-dock-height: calc(
+    var(--spacing-tab) + 2 * var(--spacing-dock-inset) + 2 * var(--spacing-hairline)
+  );
   --spacing-dock-band: calc(
-    2 * var(--spacing-dock-gap) + var(--spacing-tab) + 2 * var(--spacing-dock-inset) + 2 *
-      var(--spacing-hairline) + env(safe-area-inset-bottom)
+    2 * var(--spacing-dock-gap) + var(--spacing-dock-height) + env(safe-area-inset-bottom)
+  );
+  --spacing-dock-icon-drop: calc(
+    (
+        --spacing(0.5) + var(--text-tab-fit) * var(--text-tab--line-height) +
+          var(--spacing-dock-height) * (1 - var(--dock-small))
+      ) /
+      2
   );
   --spacing-bar-max: 448px;
   --spacing-bar-glyph: 19px;
@@ -726,6 +743,7 @@
   --icon-stroke-current: 2;
   --focus-width: 2.5px;
   --press-scale: 0.97;
+  --dock-small: 0.9;
   --press-opacity: 1;
   --press-opacity-negative: 1;
 
@@ -899,22 +917,12 @@
       minmax(max-content, calc(25% - var(--spacing-tab-extra))) minmax(max-content, 25%);
     width: min(100% - 2 * var(--spacing-dock-side), var(--spacing-dock-max));
     margin-inline: auto;
-    padding: var(--spacing-dock-inset);
-    border: var(--spacing-hairline) solid var(--color-glass-rule);
+    padding: calc(var(--spacing-dock-inset) + var(--spacing-hairline));
     border-radius: var(--radius-dock);
-    background-color: var(--color-glass);
-    box-shadow: var(--shadow-dock);
-    backdrop-filter: blur(var(--blur-dock)) saturate(var(--saturate-dock));
     isolation: isolate;
-  }
-  @media (width < 1000px) and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
-    background-color: var(--color-paper);
-    backdrop-filter: none;
-  }
-  @media (width < 1000px) {
     @variant not-short {
       @media (pointer: coarse) {
-        &[data-typing] {
+        [data-typing] & {
           visibility: hidden;
         }
       }
@@ -926,6 +934,55 @@
       position: relative;
       bottom: auto;
       margin-top: var(--spacing-dock-gap);
+    }
+  }
+}
+
+@utility dock-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border: var(--spacing-hairline) solid var(--color-glass-rule);
+  border-radius: inherit;
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-dock);
+  backdrop-filter: blur(var(--blur-dock)) saturate(var(--saturate-dock));
+  scale: 1;
+  transform-origin: bottom;
+  transition: scale var(--transition-duration-change) var(--ease-settle);
+  @media (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    background-color: var(--color-paper);
+    backdrop-filter: none;
+  }
+  @media (width >= 1000px) {
+    display: none;
+  }
+  @variant dock-small {
+    scale: 1 var(--dock-small);
+  }
+}
+
+@utility dock-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--spacing-dock-band);
+  background-image: linear-gradient(
+    transparent,
+    var(--color-dock-fade) calc(100% - env(safe-area-inset-bottom) - var(--spacing-dock-gap) / 2),
+    var(--color-dock-fade) calc(100% - env(safe-area-inset-bottom)),
+    var(--color-paper) calc(100% - env(safe-area-inset-bottom))
+  );
+  pointer-events: none;
+  @media (width >= 1000px) or (forced-colors: active) {
+    display: none;
+  }
+  @variant short {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    [data-typing] & {
+      visibility: hidden;
     }
   }
 }
@@ -1811,6 +1868,9 @@
   }
   [data-page-scroller] {
     scroll-padding-block: var(--spacing-focus-room);
+    @media (width < 1000px) {
+      scroll-padding-bottom: calc(var(--spacing-dock-band) + var(--spacing-focus-room));
+    }
   }
   @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
     [data-page-scroller]:has([data-pinned-header]) {

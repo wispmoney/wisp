@@ -9,6 +9,7 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react';
+import {useEffect, useRef} from 'react';
 
 import {IconButton} from '@/components/core/icon-button';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -17,10 +18,12 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
+import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
 import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
-import {stepAsideWhileTyping} from './step-aside';
+import {NavSurface} from './nav-surface';
 import {useNavBadges} from './use-nav-badges';
+import {useShrinkWhileScrolling} from './use-shrink-while-scrolling';
 
 type NavItem = {
   label: string;
@@ -52,8 +55,12 @@ function useIsCurrent() {
 export function AppNav() {
   const isCurrent = useIsCurrent();
   const badgeOf = useNavBadges();
+  const nav = useRef<HTMLElement>(null);
+  useEffect(marksTyping, []);
+  useShrinkWhileScrolling(nav, useLocation({select: (location) => location.pathname}));
   return (
-    <nav ref={stepAsideWhileTyping} aria-label='Primary' data-testid='app-nav' className={NAV}>
+    <nav ref={nav} aria-label='Primary' data-testid='app-nav' className={NAV}>
+      <NavSurface />
       {NAV_ITEMS.map((item) => {
         const current = isCurrent(item);
         return (
