@@ -1,7 +1,7 @@
-import type {ReactNode} from 'react';
-
 import {Choice} from './choice';
 import {DateField} from './field';
+import {FieldPair} from './field-pair';
+import type {FailureInPlace} from './gives-way';
 
 export type DatePreset = {value: string; label: string; from: string; to: string};
 export type DateRangeValue = {preset: string | null; from: string; to: string};
@@ -10,10 +10,10 @@ type DateRangeProps = {
   presets: DatePreset[];
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
-  error?: ReactNode;
+  failure?: FailureInPlace;
 };
 
-export function DateRange({presets, value, onChange, error}: DateRangeProps) {
+export function DateRange({presets, value, onChange, failure}: DateRangeProps) {
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-col'>
@@ -27,19 +27,23 @@ export function DateRange({presets, value, onChange, error}: DateRangeProps) {
           </Choice>
         ))}
       </div>
-      <div className='grid grid-cols-2 gap-2.25'>
-        <DateField
-          label='From'
-          value={value.from}
-          onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
-        />
-        <DateField
-          label='To'
-          value={value.to}
-          error={error}
-          onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
-        />
-      </div>
+      <FieldPair holds='dates' failure={failure}>
+        {(wrongField) => (
+          <>
+            <DateField
+              label='From'
+              value={value.from}
+              onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
+            />
+            <DateField
+              label='To'
+              value={value.to}
+              {...wrongField}
+              onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
+            />
+          </>
+        )}
+      </FieldPair>
     </div>
   );
 }

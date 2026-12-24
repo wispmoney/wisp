@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
@@ -66,7 +66,17 @@ const expirationOption = (page: Page, name: string) =>
     ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
     : page.getByRole('option', {name, exact: true});
 
-test('touch date selection offers finger-sized ranges and side-by-side From and To fields on a narrow phone', async ({
+const roomToSpare = (date: Locator) =>
+  date.evaluate((input: HTMLInputElement) => {
+    const probe = input.cloneNode() as HTMLInputElement;
+    probe.style.cssText = 'position: absolute; width: max-content; min-width: 0; flex: none';
+    input.parentElement!.append(probe);
+    const needed = probe.offsetWidth;
+    probe.remove();
+    return input.offsetWidth - needed;
+  });
+
+test('touch date selection offers finger-sized ranges, and From and To under each other with whole dates on a narrow phone, side by side at 390px', async ({
   page,
   bankData,
 }) => {
@@ -82,14 +92,24 @@ test('touch date selection offers finger-sized ranges and side-by-side From and 
   const box = await boxOf(sheet);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  const [from, to] = await Promise.all(
-    ['From', 'To'].map((name) => boxOf(sheet.getByLabel(name, {exact: true}))),
-  );
-  expect(from.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(from.y - to.y)).toBeLessThan(1);
-  expect(from.x + from.width).toBeLessThanOrEqual(to.x);
-  expect(to.x + to.width).toBeLessThanOrEqual(box.x + box.width);
-  await expectNoHorizontalOverflow(page);
+  const dates = ['From', 'To'].map((name) => sheet.getByLabel(name, {exact: true}));
+  const dateBoxes = async () => {
+    for (const date of dates) expect(await roomToSpare(date)).toBeGreaterThanOrEqual(0);
+    const [from, to] = await Promise.all(dates.map((date) => boxOf(date)));
+    const layer = await boxOf(sheet);
+    expect(from.height).toBeGreaterThanOrEqual(44);
+    expect(to.x + to.width).toBeLessThanOrEqual(layer.x + layer.width);
+    await expectNoHorizontalOverflow(page);
+    return {from, to};
+  };
+  const narrow = await dateBoxes();
+  expect(narrow.to.y).toBeGreaterThan(narrow.from.y + narrow.from.height);
+  expect(narrow.to.x).toBe(narrow.from.x);
+  await page.setViewportSize({width: 390, height: 850});
+  const usual = await dateBoxes();
+  expect(Math.abs(usual.from.y - usual.to.y)).toBeLessThan(1);
+  expect(usual.from.x + usual.from.width).toBeLessThanOrEqual(usual.to.x);
+  await page.setViewportSize({width: 320, height: 850});
   const thisMonth = filters.choice('This month');
   await thisMonth.tap();
   await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');

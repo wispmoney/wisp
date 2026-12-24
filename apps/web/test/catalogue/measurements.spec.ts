@@ -236,15 +236,18 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
       await openCatalogue(page);
       const parts = await page.locator(located(sample)).evaluate((row) => {
         const left = row.getBoundingClientRect().left;
-        const [date, main, amount] = row.children;
+        const [date, main, amounts] = row.children;
+        const [amount, second] = amounts.childElementCount ? amounts.children : [amounts];
         const [mark, text] = main.children;
         const [title, detail] = text.children;
         return Object.fromEntries(
-          Object.entries({row, mark, title, amount, date, detail}).map(([name, part]) => {
-            const box = part.getBoundingClientRect();
-            const top = box.top - row.getBoundingClientRect().top;
-            return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
-          }),
+          Object.entries({row, mark, title, amount, date, detail, ...(second && {second})}).map(
+            ([name, part]) => {
+              const box = part.getBoundingClientRect();
+              const top = box.top - row.getBoundingClientRect().top;
+              return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
+            },
+          ),
         );
       });
       expect(parts).toEqual(expected);
@@ -420,6 +423,8 @@ test.describe('a total where the currency follows the number', () => {
 
 type Hit = {
   name: string;
+  index: number;
+  inside: number;
   left: number;
   right: number;
   top: number;
@@ -441,7 +446,7 @@ async function hitAreas(page: Page) {
             control.getClientRects().length > 0 &&
             getComputedStyle(control).pointerEvents !== 'none',
         )
-        .map((control): Hit => {
+        .map((control, index, shown): Hit => {
           control.scrollIntoView({block: 'center'});
           const box = control.getBoundingClientRect();
           const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
@@ -499,6 +504,8 @@ async function hitAreas(page: Page) {
             '';
           return {
             name,
+            index,
+            inside: shown.findIndex((other) => other !== control && other.contains(control)),
             left: hit.left + scrollX,
             right: hit.right + scrollX,
             top: hit.top + scrollY,
@@ -518,6 +525,8 @@ async function openCatalogue(page: Page, theme: Theme = 'light') {
 }
 
 const overlaps = (a: Hit, b: Hit) =>
+  a.index !== b.inside &&
+  b.index !== a.inside &&
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 

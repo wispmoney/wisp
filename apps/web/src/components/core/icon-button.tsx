@@ -13,6 +13,8 @@ const VARIANTS = {
   bare: 'size-control hover-fill [&_svg]:size-glyph',
   inverse:
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',
+  field:
+    'size-control text-ink-quiet enabled:not-aria-disabled:hover:text-action [&_svg]:size-field-glyph',
   soft: 'size-layer-button bg-surface enabled:hover:text-action [&_svg]:size-layer-glyph',
 } as const;
 

@@ -6,7 +6,6 @@ const SIZES = {
   row: 'size-mark',
   choice: 'size-choice-mark',
   cell: 'size-cell-mark',
-  dated: 'size-dated-mark',
   bank: 'size-bank-mark',
   effect: 'size-effect-mark',
   preview: 'size-preview-mark',

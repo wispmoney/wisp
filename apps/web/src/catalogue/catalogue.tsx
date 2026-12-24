@@ -56,6 +56,7 @@ import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
+import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 import {SharedRows} from './shared-rows';
@@ -183,8 +184,9 @@ const TEXT_STYLES = [
   ['meta', 'font-text text-meta', '12 transactions · Spent €84.20'],
   ['scope', 'font-text text-scope', 'This month'],
   ['date', 'font-text text-date', '18 Jun'],
+  ['code', 'font-text text-code tabular-nums', '123456'],
+  ['backup-code', 'font-text text-backup-code', 'ab12c-3de4f'],
   ['cell', 'font-text text-cell', 'Groceries'],
-  ['column', 'font-text text-column', 'Merchant'],
 ] as const;
 
 const VALUES = [
@@ -1216,6 +1218,32 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Second amount'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-second'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                value='−£20.00'
+                secondValue='−€23.40'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Second amount, dated, long text'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-second-long'
+                className='[--lead-width:var(--spacing-date-year)]'
+                lead='18 Jun 2025'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={LONG_NAME}
+                detail={UNBROKEN}
+                value='−£1,234,567.89'
+                secondValue='−€1,444,444.43'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>
             <Row
               data-sample='row-cells'
@@ -1229,7 +1257,8 @@ export function Catalogue() {
                 </Fragment>,
                 <span key='account'>Example Bank</span>,
               ]}
-              value='−€11.71'
+              value='−£20.00'
+              secondValue='−€23.40'
             />
           </Specimen>
           <Specimen state='Account on two lines from 1211 px'>
@@ -1523,6 +1552,8 @@ export function Catalogue() {
       </Chapter>
 
       <SharedRows />
+
+      <FormParts />
 
       <Interactive />
     </div>

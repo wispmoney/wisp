@@ -34,6 +34,8 @@ type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
+const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
+
 async function openHistory(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: history()}]});
   await page.clock.install({time: TODAY});
@@ -82,7 +84,7 @@ test.describe('on a computer', () => {
     expect(await Promise.all(readable.map(effectiveOpacity))).toEqual([1, 1, 1]);
   });
 
-  test('a row’s circle sits exactly over its tile, in the list by day and in search results with their dates', async ({
+  test('a row’s circle sits exactly over its tile, in the list by day and in the list by amount with its dates', async ({
     page,
     bankData,
   }) => {
@@ -91,7 +93,7 @@ test.describe('on a computer', () => {
       const {x, y, width, height} = await boxOf(part);
       return [x + width / 2, y + height / 2];
     };
-    for (const path of ['/transactions', '/transactions?search=Example']) {
+    for (const path of ['/transactions', BY_AMOUNT]) {
       await page.goto(path);
       await page.mouse.move(0, 0);
       await expect(row(1).tile).toBeVisible();
