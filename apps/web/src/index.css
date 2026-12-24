@@ -1088,6 +1088,11 @@
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
   }
+  &:is([aria-current='true'], [data-selected])::before {
+    @media (forced-colors: active) {
+      border: var(--spacing-hairline) solid var(--color-forced-edge);
+    }
+  }
   &:is([aria-current='true'], [data-selected], [data-picked]):active:is(:enabled, a):not(
       [aria-disabled='true']
     ) {

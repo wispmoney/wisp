@@ -13,7 +13,7 @@ import {
   ShoppingBasket,
   TriangleAlert,
 } from 'lucide-react';
-import {type ReactNode, useId, useState} from 'react';
+import {type ComponentProps, type ReactNode, useId, useState} from 'react';
 
 import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
@@ -31,7 +31,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {HttpError, NetworkError} from '@/utils/api';
 
-import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
 const waits = () => new Promise((resolve) => setTimeout(resolve, 1000));
@@ -40,6 +40,8 @@ const OUT_OF_REACH = new NetworkError();
 const REFUSED = new HttpError(500, 'Internal Server Error');
 const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
 const OFFLINE = {error: null, retry: waits};
+const openFold = (sample: HTMLElement | null) =>
+  sample?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
 
 function NameRow() {
   const [name, setName] = useState('Example Person');
@@ -68,6 +70,11 @@ function NameRow() {
       }
     />
   );
+}
+
+function FieldRow({label, ...props}: {label: string} & ComponentProps<typeof RowField>) {
+  const id = useId();
+  return <PropertyControl label={label} controlId={id} control={<RowField id={id} {...props} />} />;
 }
 
 function PropertyRows() {
@@ -129,8 +136,27 @@ function PropertyRows() {
           />
         </PropertyGroup>
       </Specimen>
+      <Specimen state='Field: empty, focus, disabled'>
+        <PropertyGroup>
+          <div data-sample='row-field-empty'>
+            <FieldRow label='Nickname' placeholder='Add a nickname' />
+          </div>
+          <div data-sample='row-field-focus'>
+            <FieldRow label='Focused name' data-force='focus' defaultValue='Example Person' />
+          </div>
+          <div data-sample='row-field-disabled'>
+            <FieldRow label='Fixed name' disabled defaultValue='Example Person' />
+          </div>
+        </PropertyGroup>
+      </Specimen>
       <Specimen state='Long text'>
         <PropertyGroup title={LONG_NAME}>
+          <PropertyRow
+            data-sample='property-action-wrapped'
+            label={LONG_NAME}
+            value='Set'
+            action={<Button variant='text'>Replace</Button>}
+          />
           <PropertyRow
             data-sample='property-wrapped'
             label='Account'
@@ -141,6 +167,7 @@ function PropertyRows() {
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
             top
+            data-sample='property-top'
             label='Address'
             value={
               <>
@@ -182,14 +209,26 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
-        <div data-sample='fold-open'>
-          <Fold startsOpen title='Payment details'>
+        <div data-sample='fold-open' ref={openFold}>
+          <Fold title='Payment details'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
         <Fold title={LONG_NAME}>
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />
         </Fold>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <FocusedWithin
+            key={force}
+            data-sample={`fold-${force}`}
+            parts='button'
+            force={force === 'press' ? 'hover press' : force}
+          >
+            <Fold title='Bank details'>
+              <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+            </Fold>
+          </FocusedWithin>
+        ))}
         <div data-sample='fold-loading'>
           <FoldBones />
         </div>
@@ -549,7 +588,9 @@ function FailedLoads() {
             title="Couldn't load bank accounts"
             showsCode
             failure={{error: REFUSED, retry: waits}}
-          />
+          >
+            <Button variant='text'>Close</Button>
+          </FailedLoad>
         </div>
       </Specimen>
       <Specimen state='A whole page'>
@@ -653,7 +694,7 @@ function PageStates() {
 
 export function OfflineFailedLoads() {
   return (
-    <main className='px-1.5'>
+    <main className='min-h-dvh bg-paper px-1.5 text-copy text-ink'>
       <div data-sample='failed-offline-line'>
         <FailedLoad size='line' title="Couldn't load your tags" failure={OFFLINE} />
       </div>

@@ -426,7 +426,7 @@ type Hit = {
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page
-    .locator('button, a')
+    .locator('button, a, [data-field]')
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls

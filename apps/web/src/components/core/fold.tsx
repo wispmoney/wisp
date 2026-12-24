@@ -8,16 +8,8 @@ import {WordBone} from './line-bone';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
 
-export function Fold({
-  title,
-  startsOpen = false,
-  children,
-}: {
-  title: ReactNode;
-  startsOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(startsOpen);
+export function Fold({title, children}: {title: ReactNode; children: ReactNode}) {
+  const [open, setOpen] = useState(false);
   const contentId = useId();
   return (
     <>

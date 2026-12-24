@@ -18,6 +18,18 @@ const placesIn = (part: Locator) =>
     }),
   );
 
+const pressArea = (control: Locator) =>
+  control.evaluate((element) => {
+    const {left, top, width, height} = element.getBoundingClientRect();
+    const reach = getComputedStyle(element, '::after');
+    return {
+      left: left + parseFloat(reach.left),
+      right: left + width - parseFloat(reach.right),
+      top: top + scrollY + parseFloat(reach.top),
+      height: height - parseFloat(reach.top) - parseFloat(reach.bottom),
+    };
+  });
+
 const wordsAt = (part: Locator, words: string) =>
   part.evaluate((element, words) => {
     const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -59,6 +71,7 @@ for (const [size, title] of [
     });
     const said = () => page.evaluate(() => (window as unknown as {said: string[]}).said.length);
     const before = await placesIn(part);
+    const area = await pressArea(retry);
 
     await retry.focus();
     await retry.press('Enter');
@@ -66,6 +79,7 @@ for (const [size, title] of [
     await expect(retry).toHaveAccessibleName('Trying again…');
     await expect(retry).toBeFocused();
     expect(layoutShifts(before, await placesIn(part))).toEqual([]);
+    expect(await pressArea(retry)).toEqual(area);
     expect(await said()).toBe(0);
     await retry.press('Enter');
 
@@ -110,6 +124,12 @@ test("a failed load says you're offline when the device is, in every size and wi
     );
   const icon = await boxOf(failed('page').locator('svg').first());
   expect([icon.width, icon.height]).toEqual([24, 24]);
+  const [drawn, paper] = await offline.locator('main').evaluate((main) => {
+    const probe = main.appendChild(document.createElement('i'));
+    probe.style.backgroundColor = 'var(--color-paper)';
+    return [main, probe].map((element) => getComputedStyle(element).backgroundColor);
+  });
+  expect(drawn).toBe(paper);
 });
 
 test('a row of facts takes no focus; a row to press, a fold and a switch take it once each', async ({
@@ -252,12 +272,20 @@ test('Try again on a page stands in its middle, 24 px from an action beside it',
       const icon = await boxOf(alone.locator('button svg'));
       const words = await wordsAt(alone, 'Try again');
       expect((icon.x + words.right) / 2, at).toBeCloseTo((title.left + title.right) / 2, 0);
+      const waiting = sample(page, 'text-busy-middle');
+      const [ring, busy] = [await pressArea(waiting), await wordsAt(waiting, 'Trying')];
+      expect(busy.left - ring.left, at).toBeGreaterThan(3);
+      expect(ring.right - busy.right, at).toBeGreaterThan(3);
     });
   }
   await page.setViewportSize({width: 390, height: 900});
   const pair = sample(page, 'failed-page');
   const [first, second] = [await wordsAt(pair, 'Try again'), await wordsAt(pair, 'Clear filters')];
   expect(second.left - first.right).toBeCloseTo(24, 0);
+  const [retry, clear] = await Promise.all(
+    (await pair.getByRole('button').all()).map((button) => pressArea(button)),
+  );
+  expect(clear.left).toBeGreaterThanOrEqual(retry.right - 0.1);
 });
 
 test('Try again below a one-line failure starts where its sentence starts, a full line lower', async ({
@@ -275,6 +303,60 @@ test('Try again below a one-line failure starts where its sentence starts, a ful
     const middle = ({top, bottom}: typeof action) => (top + bottom) / 2;
     expect(middle(action) - middle(sentence)).toBeGreaterThanOrEqual(lineHeight);
   });
+});
+
+test('a control that wraps under its label starts below it, and keeps clear of the action beside it', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const row = sample(page, 'property-field');
+  const field = row.locator('[data-field]');
+  let wrapped = 0;
+  const measure = async (at: string) => {
+    const label = await boxOf(row.locator('> :first-child'));
+    const box = await boxOf(field);
+    const together = box.x >= label.x + label.width;
+    wrapped += Number(!together);
+    expect(together || box.y >= label.y + label.height, at).toBe(true);
+    const save = await pressArea(sample(page, 'property-save'));
+    const sameLine = save.top < box.y + (await page.evaluate(() => scrollY)) + box.height;
+    expect(!sameLine || save.left >= box.x + box.width, at).toBe(true);
+    const long = sample(page, 'property-action-wrapped');
+    const [name, action] = [
+      await boxOf(long.getByRole('term')),
+      await boxOf(long.getByRole('button')),
+    ];
+    expect(action.y, at).toBeGreaterThanOrEqual(name.y + name.height);
+  };
+  for (const width of [260, 320, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await measure(`${width}px`);
+    await atLargeText(page, () => measure(`${width}px, 150% text`));
+  }
+  expect(wrapped).toBeGreaterThanOrEqual(3);
+});
+
+test('a filled button whose label wraps keeps room above and below it', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await openCatalogue(page);
+  const button = sample(page, 'empty-filled').getByRole('button', {name: 'Import statement'});
+  const oneLine = await boxOf(button);
+  expect(oneLine.height).toBe(48);
+  await atLargeText(page, async () => {
+    const [box, label] = [await boxOf(button), await boxOf(button.locator('> span'))];
+    expect(box.height).toBeGreaterThan(oneLine.height);
+    expect(label.y - box.y).toBeGreaterThanOrEqual(5.9);
+    expect(box.y + box.height - label.y - label.height).toBeGreaterThanOrEqual(5.9);
+  });
+});
+
+test('in forced colours the open row keeps an edge that other rows lack', async ({page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await openCatalogue(page);
+  const edge = (name: string) =>
+    sample(page, name).evaluate((row) => getComputedStyle(row, '::before').borderTopWidth);
+  expect(await edge('row-link-selected-rest')).toBe('1px');
+  expect(await edge('row-link')).toBe('0px');
 });
 
 test('titles of link rows start at one place with and without an amount', async ({page}) => {

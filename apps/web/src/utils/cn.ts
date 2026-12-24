@@ -20,6 +20,9 @@ const twMerge = extendTailwindMerge({
         'title-room-pending',
         'pending-name',
         'bank-mark',
+        'field',
+        'touch',
+        'property-room',
       ],
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],

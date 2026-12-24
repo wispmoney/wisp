@@ -30,14 +30,15 @@ export function Specimens({children}: {children: ReactNode}) {
 
 export function FocusedWithin({
   parts,
+  force = 'focus',
   children,
   ...props
-}: ComponentProps<'div'> & {parts: string}) {
+}: ComponentProps<'div'> & {parts: string; force?: string}) {
   return (
     <div
       ref={(sample) => {
         for (const part of sample?.querySelectorAll<HTMLElement>(parts) ?? [])
-          part.dataset.force = 'focus';
+          part.dataset.force = force;
       }}
       {...props}
     >

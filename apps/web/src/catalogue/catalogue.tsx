@@ -729,6 +729,18 @@ export function Catalogue() {
               Load more
             </Button>
           </Specimen>
+          <Specimen state='Waiting, from its middle'>
+            <Button
+              data-sample='text-busy-middle'
+              busy
+              busyLabel='Trying again…'
+              growsFromMiddle
+              icon={<RotateCcw />}
+              variant='text'
+            >
+              Try again
+            </Button>
+          </Specimen>
           <Specimen state='Waiting, empty label'>
             <Button data-sample='text-busy-blank' busy busyLabel='' variant='text'>
               Load more
