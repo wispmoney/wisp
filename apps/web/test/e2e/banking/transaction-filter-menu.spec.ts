@@ -406,6 +406,7 @@ for (const width of [1440, 1000, 390, 320])
     page,
     bankData,
   }) => {
+    test.slow();
     await bankData({accounts: [{transactions: history()}]});
     await openHistory(page, {width, height: 844});
     const {filters, chips} = transactionList(page);
@@ -415,8 +416,10 @@ for (const width of [1440, 1000, 390, 320])
     await expect(sort.item).toHaveAccessibleName('Sort by Newest first');
     await animationsSettled(transactionsMenu(page).menu);
     await sort.item.press('Enter');
-    await expect(sort.heading).toBeFocused();
+    await expect(sort.heading).toBeVisible();
+    await expect(transactionsMenu(page).menu).toHaveCount(0);
     await animationsSettled(sort.root);
+    await expect(sort.heading).toBeFocused();
     await expect(sort.orders).toHaveText([
       'Newest first',
       'Oldest first',

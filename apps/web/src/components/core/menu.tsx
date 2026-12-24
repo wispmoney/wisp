@@ -24,7 +24,7 @@ import {PopupContent} from './popup-content';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
-type InSheet = {close: () => void};
+type InSheet = {close: (opensDialog?: boolean) => void};
 const SheetMenu = createContext<InSheet | null>(null);
 type Radio = {value: string; onValueChange: (value: string) => void};
 const RadioContext = createContext<Radio | null>(null);
@@ -56,6 +56,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
     onOpenChange?.(next);
   };
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [opensNext, setOpensNext] = useState(false);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
   const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
@@ -69,11 +70,27 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
           onClick: (event: MouseEvent<HTMLElement>) => {
             trigger.props.onClick?.(event);
             setOpener(event.currentTarget);
+            setOpensNext(false);
             setOpen(true);
           },
         } as object)}
-        <Layer open={open} title={title} opener={opener} onClose={() => setOpen(false)}>
-          <SheetMenu value={{close: () => setOpen(false)}}>{children}</SheetMenu>
+        <Layer
+          open={open}
+          title={title}
+          opener={opener}
+          returnTo={() => (opensNext ? false : opener)}
+          onClose={() => setOpen(false)}
+        >
+          <SheetMenu
+            value={{
+              close: (opensDialog = false) => {
+                setOpensNext(opensDialog);
+                setOpen(false);
+              },
+            }}
+          >
+            {children}
+          </SheetMenu>
         </Layer>
       </>
     );
@@ -161,7 +178,7 @@ export function MenuItem({
         aria-haspopup={opensDialog ? 'dialog' : undefined}
         className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
-          sheet.close();
+          sheet.close(opensDialog);
           onSelect();
         }}
       >
