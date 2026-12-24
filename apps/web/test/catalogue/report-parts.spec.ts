@@ -391,15 +391,15 @@ for (const [size, viewport] of Object.entries(SIZES))
       const {height} = await boxOf(layer(page));
       const show = layer(page).getByRole('button', {name: /^Show/});
 
-      for (const [first, last, field, words] of [
-        ['2026-10-05', '2026-10-04', to, 'This is before the first day.'],
-        ['2026-10-13', '2026-10-20', from, 'Choose today or an earlier day.'],
-        ['2016-01-01', '2026-10-01', to, 'Choose at most 3,660 days.'],
+      for (const [first, last, submit, field, words] of [
+        ['2026-10-05', '2026-10-04', () => to.press('Enter'), to, 'This is before the first day.'],
+        ['2026-10-13', '2026-10-20', () => show.click(), from, 'Choose today or an earlier day.'],
+        ['2016-01-01', '2026-10-01', () => to.press('Enter'), to, 'Choose at most 3,660 days.'],
       ] as const) {
         await from.fill(first);
         await to.fill(last);
         await expect(field).not.toHaveAttribute('aria-invalid', 'true');
-        await (field === to ? to.press('Enter') : show.click());
+        await submit();
         await expect(field).toHaveAccessibleDescription(words);
         await expect(field).toBeFocused();
         expect((await boxOf(layer(page))).height).toBe(height);
