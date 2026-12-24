@@ -1,6 +1,7 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {useMemo, useState} from 'react';
+import {useMemo} from 'react';
 
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {transactionAccountName} from '../utils/bank-account-name';
@@ -20,13 +21,11 @@ type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const status = savedDataStatus({...query, data: bankConnections});
-  // TanStack Query: refetching a query that holds no data resets its error until the fetch settles.
-  const [held, setHeld] = useState<{error: Error | null} | null>(null);
-  const error = query.error ?? held?.error ?? null;
-  if (bankConnections && held) setHeld(null);
-  if (!bankConnections && status.isError && held?.error !== error) setHeld({error});
-  const isError = status.isError || (!bankConnections && held !== null);
-  const isPending = status.isPending && !isError;
+  const failure = useHeldFailure(
+    {...query, isError: status.isError},
+    bankConnections === undefined,
+  );
+  const isPending = status.isPending && !failure;
 
   const names = useAccountNames();
   const accounts = useMemo<ActiveBankAccount[]>(
@@ -43,7 +42,7 @@ export const useActiveBankAccounts = () => {
   const rowAccount = (transaction: NamedByAccount) =>
     accounts.length < 2 ? null : accountNameOf(transaction);
 
-  const showsAccountFilter = isPending || isError || accounts.length > 1;
+  const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 
   return {
     accounts,
@@ -51,8 +50,6 @@ export const useActiveBankAccounts = () => {
     rowAccount,
     showsAccountFilter,
     isPending,
-    isError,
-    error,
-    refetch: query.refetch,
+    failure,
   };
 };

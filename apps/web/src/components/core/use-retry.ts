@@ -33,8 +33,11 @@ export function useRetry(failed: RefObject<HTMLElement | null>, retry: () => unk
     const shown = failed.current!;
     const successor = placeOf(shown);
     let movedOn = false;
+    const holders = new Set<EventTarget | null>();
+    for (let holder = shown.parentElement; holder; holder = holder.parentElement)
+      holders.add(holder);
     const onFocus = (event: FocusEvent) => {
-      if (!shown.contains(event.target as Node)) movedOn = true;
+      if (!shown.contains(event.target as Node) && !holders.has(event.target)) movedOn = true;
     };
     document.addEventListener('focusin', onFocus);
     setRetrying(true);

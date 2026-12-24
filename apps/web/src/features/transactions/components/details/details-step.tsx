@@ -2,7 +2,7 @@ import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts
 import {FileQuestion} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {InlineAction} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {Figure} from '@/components/core/figure';
 import {Fold, FoldBones} from '@/components/core/fold';
@@ -90,9 +90,9 @@ function PinnedMessage({
             {message.refreshFailure && ` ${message.refreshFailure}`}
           </p>
           {message.refreshFailure && (
-            <Button variant='inline' busy={retrying} onClick={onRetry}>
+            <InlineAction busy={retrying} onClick={onRetry}>
               Try again
-            </Button>
+            </InlineAction>
           )}
         </div>
       </div>

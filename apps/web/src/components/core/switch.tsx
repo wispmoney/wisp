@@ -3,9 +3,12 @@ import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {LineBone} from './line-bone';
+
 type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   label: ReactNode;
-  detail?: ReactNode;
+  detail?: string;
+  waitsFor?: string;
   mark?: ReactNode;
   action?: ReactNode;
 } & (
@@ -23,11 +26,10 @@ const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
 
 const NOT_LOADED = Symbol('not loaded');
 
-function useChanged(detail: ReactNode, loading: boolean) {
-  const words = typeof detail === 'string' ? detail : null;
-  const shown = loading ? NOT_LOADED : words;
-  const [last, setLast] = useState<string | null | typeof NOT_LOADED>(shown);
-  const [changed, setChanged] = useState<string | null>(null);
+function useChanged(detail: string | undefined, loading: boolean) {
+  const shown = loading ? NOT_LOADED : detail;
+  const [last, setLast] = useState(shown);
+  const [changed, setChanged] = useState<string>();
   if (shown !== last) {
     setLast(shown);
     if (last !== NOT_LOADED && shown !== NOT_LOADED) setChanged(shown);
@@ -38,6 +40,7 @@ function useChanged(detail: ReactNode, loading: boolean) {
 export function Switch({
   label,
   detail,
+  waitsFor,
   mark,
   action,
   loading = false,
@@ -50,6 +53,14 @@ export function Switch({
   const labelId = useId();
   const detailId = useId();
   const changed = useChanged(detail, loading);
+  const line = waitsFor ? (
+    <>
+      <span className='sr-only'>{waitsFor}</span>
+      <LineBone className='h-[1lh] w-40' />
+    </>
+  ) : (
+    detail
+  );
   const words = (
     <>
       {mark}
@@ -57,12 +68,12 @@ export function Switch({
         <span id={labelId} className='block text-row text-pretty wrap-anywhere'>
           {label}
         </span>
-        {detail && (
+        {line && (
           <span
             id={detailId}
             className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'
           >
-            {detail}
+            {line}
           </span>
         )}
       </span>
@@ -86,7 +97,7 @@ export function Switch({
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
-        aria-describedby={detail ? detailId : undefined}
+        aria-describedby={line ? detailId : undefined}
         {...data}
         className={cn(
           'group/switch row-surface cursor-pointer outline-none disabled:cursor-default disabled:opacity-50',

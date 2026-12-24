@@ -36,7 +36,7 @@ const VARIANTS = {
   ),
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
   inline: cn(
-    'focus-inside mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-none text-action underline-offset-3',
+    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link text-action underline-offset-3',
     'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
   header: cn(
@@ -44,6 +44,9 @@ const VARIANTS = {
     'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet',
   ),
 } as const;
+
+const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
+type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
@@ -65,14 +68,16 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
 export function ButtonLink({
   icon,
   trailingIcon,
+  width = 'full',
   className,
   children,
   ...props
-}: Omit<LinkComponentProps<'a'>, 'children'> & {
-  icon?: ReactNode;
-  trailingIcon?: ReactNode;
-  children: ReactNode;
-}) {
+}: Omit<LinkComponentProps<'a'>, 'children'> &
+  FilledWidth & {
+    icon?: ReactNode;
+    trailingIcon?: ReactNode;
+    children: ReactNode;
+  }) {
   return (
     <Link
       data-variant='primary'
@@ -80,6 +85,7 @@ export function ButtonLink({
         'inline-flex items-center font-text transition-[scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS.primary,
+        WIDTHS[width],
         className,
       )}
       {...props}
@@ -116,13 +122,16 @@ export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}
 export type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
-  variant?: ButtonVariant;
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
+  growsFromMiddle?: boolean;
   children: ReactNode;
-};
+} & (
+    | ({variant?: 'primary' | 'negative'} & FilledWidth)
+    | {variant: Exclude<ButtonVariant, 'primary' | 'negative'>; width?: undefined}
+  );
 
 const ignore = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault();
 const STACKED = 'col-start-1 row-start-1';
@@ -133,6 +142,8 @@ export function Button({
   trailingIcon,
   busy = false,
   busyLabel,
+  growsFromMiddle = false,
+  width = 'full',
   className,
   children,
   onClick,
@@ -141,22 +152,25 @@ export function Button({
 }: ButtonProps) {
   const waitingLabel = busyLabel || undefined;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
-  return (
-    <button
-      type={type}
-      aria-busy={busy || undefined}
-      data-variant={variant}
-      aria-disabled={busy || undefined}
-      onClick={busy ? ignore : onClick}
-      className={cn(
-        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
-        'transition-[background-color,color,scale,opacity,filter] duration-press',
-        PRESSABLE,
-        VARIANTS[variant],
-        className,
+  const growing = (
+    <>
+      <span
+        aria-hidden={busy || undefined}
+        className={cn('flex items-center [gap:inherit]', busy && 'opacity-0')}
+      >
+        {icon}
+        {children}
+      </span>
+      {busy && (
+        <span className='absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center [gap:inherit] whitespace-nowrap'>
+          {spinner}
+          {waitingLabel}
+        </span>
       )}
-      {...props}
-    >
+    </>
+  );
+  const stacked = (
+    <>
       {busy && icon ? spinner : icon}
       <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
@@ -176,7 +190,43 @@ export function Button({
           </span>
         )}
       </span>
+    </>
+  );
+  return (
+    <button
+      type={type}
+      aria-busy={busy || undefined}
+      data-variant={variant}
+      aria-disabled={busy || undefined}
+      onClick={busy ? ignore : onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
+        'transition-[background-color,color,scale,opacity,filter] duration-press',
+        PRESSABLE,
+        VARIANTS[variant],
+        WIDTHS[width],
+        growsFromMiddle && busy && '[--hit-side:--spacing(2.5)]',
+        className,
+      )}
+      {...props}
+    >
+      {growsFromMiddle ? growing : stacked}
       {trailingIcon}
     </button>
+  );
+}
+
+export function InlineAction(
+  props: Omit<ComponentProps<'button'>, 'children'> & {
+    busy?: boolean;
+    busyLabel?: string;
+    children: ReactNode;
+  },
+) {
+  return (
+    <>
+      <span className='[word-spacing:--spacing(2.25)]'> </span>
+      <Button variant='inline' {...props} />
+    </>
   );
 }

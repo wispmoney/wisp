@@ -199,14 +199,14 @@ export function AmountPane({
 const SEARCHED_ACCOUNTS = 8;
 
 export function AccountPane({filters, onChange}: PaneProps) {
-  const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
-  if (isError)
+  const {accounts, isPending, failure} = useActiveBankAccounts();
+  if (failure)
     return (
       <FailedLoad
         title="Couldn't load bank accounts"
         titleAs='h3'
         showsCode
-        failure={{error, retry: refetch}}
+        failure={failure}
         className='py-3'
       />
     );

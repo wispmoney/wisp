@@ -355,7 +355,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       await expect(link.locator('svg')).toHaveCount(2);
     }
     const series = await seriesUrl(details.series);
-    await details.merchant.click();
+    await details.merchant.press('Enter');
     const merchant = details.root.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: MERCHANT})).toBeVisible();
     await merchant.getByRole('button', {name: 'Back to transaction'}).click();

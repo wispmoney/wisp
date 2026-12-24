@@ -173,7 +173,7 @@ test.describe('saved app', () => {
     await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
-  test('opened offline, bank accounts that never loaded keep their error until they load on reconnect', async ({
+  test('opened offline, bank accounts that never loaded show as loading once Wisp answers again', async ({
     page,
     bankData,
   }) => {
@@ -197,11 +197,39 @@ test.describe('saved app', () => {
     try {
       unavailable = false;
       await expect.poll(() => releaseRead.held.length, {timeout: 15000}).toBeGreaterThan(0);
-      await expect(failure).toHaveText("Couldn't load bank accounts");
+      await expect(filters.getByText('Loading accounts…')).toBeVisible();
+      await expect(filters.getByRole('alert')).toHaveCount(0);
     } finally {
       releaseRead();
     }
     await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
+  });
+
+  test('transactions opened offline with nothing saved show their loading rows as soon as the device is back online', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    test.setTimeout(25000);
+    await bankData(COFFEE);
+    await page.goto('/');
+    await waitForOfflineShell(page);
+    await context.setOffline(true);
+    await sidebar(page)
+      .navigation.getByRole('link', {name: /^Transactions/})
+      .click();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toContainText("You're offline");
+    const releaseList = await holdRequests(page, `${API_URL}/bank-transactions?**`);
+    try {
+      await context.setOffline(false);
+      await expect.poll(() => releaseList.held.length, {timeout: 15000}).toBeGreaterThan(0);
+      await expect(main.getByText('Loading transactions')).toBeAttached();
+      await expect(main.getByRole('alert')).toHaveCount(0);
+    } finally {
+      releaseList();
+    }
+    await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
   test('keeps loaded bank connections visible when a refresh fails and Wisp stops answering', async ({

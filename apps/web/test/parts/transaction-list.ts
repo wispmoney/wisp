@@ -38,6 +38,7 @@ export function transactionList(page: Page) {
       .filter({has: page.getByRole('heading', {level: 3, name: /over the AI limit/})}),
     categorize: page.getByRole('button', {name: 'Categorize', exact: true}),
     search: page.getByRole('searchbox', {name: 'Search transactions'}),
+    clearSearchAndFilters: main.getByRole('button', {name: 'Clear search and filters'}),
     noMatches: main.getByRole('heading', {name: 'No matches', exact: true}).locator('xpath=..'),
     chips: page.getByRole('group', {name: 'Filters in force'}).locator('[data-filter-chip]'),
     clearAll: main.getByRole('button', {name: 'Clear all', exact: true}),

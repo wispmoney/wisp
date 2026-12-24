@@ -179,7 +179,7 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   } finally {
     releaseRefetch();
   }
-  await expect(filters.getByRole('button', {name: /Daily spending/})).toBeVisible();
+  await expect(filters.getByRole('button', {name: /Daily spending/})).toBeFocused();
 });
 
 test('filters by bank account and by a booking day typed as its first and last date', async ({

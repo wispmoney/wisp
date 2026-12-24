@@ -10,7 +10,7 @@ import {
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
-import {Button} from './button';
+import {Button, InlineAction} from './button';
 import {StateBlock} from './state-block';
 import {useRetry} from './use-retry';
 
@@ -20,12 +20,9 @@ type FailedLoadProps = {
   className?: string;
 } & (
   | {size: 'line'}
-  | {
-      size?: 'section' | 'page';
-      titleAs?: 'h1' | 'h2' | 'h3';
-      showsCode?: boolean;
-      children?: ReactNode;
-    }
+  | ({titleAs?: 'h1' | 'h2' | 'h3'; showsCode?: boolean} & (
+      {size?: 'section'; children?: undefined} | {size: 'page'; children?: ReactNode}
+    ))
 );
 
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
@@ -40,18 +37,18 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
         <span key={tries} role='alert'>
           {loadFailureText(title, failure.error)}
         </span>
-        <Button variant='inline' data-retry busy={retrying} onClick={retry}>
+        <InlineAction data-retry busy={retrying} busyLabel='Trying again…' onClick={retry}>
           Try again
-        </Button>
+        </InlineAction>
       </div>
     );
 
   const {size = 'section', titleAs, showsCode = false, children} = look;
   const {offline, description, code, icon: Icon} = describeFailure(failure.error);
   const words = offline ? "You're offline" : title;
-  const note = showsCode && (
+  const note = showsCode && code && (
     <>
-      {code && `${code} · `}
+      {`${code} · `}
       <FailedAt key={failureKey(failure.error)} />
     </>
   );
@@ -62,6 +59,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       icon={<RotateCcw />}
       busy={retrying}
       busyLabel='Trying again…'
+      growsFromMiddle={size === 'page'}
       onClick={retry}
     >
       Try again
@@ -94,10 +92,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
         <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
       </div>
       {note && <p className='text-detail text-ink-quiet tabular-nums'>{note}</p>}
-      <div className='flex flex-wrap items-center gap-x-6'>
-        {tryAgain}
-        {children}
-      </div>
+      {tryAgain}
     </div>
   );
 }

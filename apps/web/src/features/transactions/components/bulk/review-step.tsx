@@ -3,7 +3,6 @@ import type {BankTransactionBulkCategoryPreview, BankTransactionCategory} from '
 import {useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {LineBone} from '@/components/core/line-bone';
 import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
@@ -16,13 +15,6 @@ import {type BulkDraft, similarToChange} from './bulk-draft';
 import {Scope} from './scope';
 
 type Similar = BankTransactionBulkCategoryPreview['transactions'];
-
-const LOOKING = (
-  <>
-    <span className='sr-only'>Looking for them</span>
-    <LineBone className='h-[1lh] w-40' />
-  </>
-);
 
 function similarDetail(rows: Similar, total: number) {
   const merchants = new Set(rows.map(({displayDescription}) => displayDescription)).size;
@@ -59,7 +51,8 @@ export function BulkReviewStep({
         >
           <Switch
             label='Include similar transactions'
-            detail={preview.isPending ? LOOKING : similarDetail(similar, total)}
+            detail={preview.isPending ? undefined : similarDetail(similar, total)}
+            waitsFor={preview.isPending ? 'Looking for them' : undefined}
             checked={draft.includesSimilar && (preview.isPending || similar.length > 0)}
             disabled={preview.isPending || similar.length === 0}
             onCheckedChange={onIncludeSimilar}
