@@ -329,9 +329,16 @@ test.describe('the date range filter', () => {
     await expect(dates.root.getByRole('status').filter({hasText: error})).toHaveCount(1);
     await expect(dates.show).toBeDisabled();
     await dates.to.fill('12026-08-24');
-    await expect(dates.to).toHaveAccessibleDescription('Enter a year with 4 digits.');
+    const wrongYear = 'Enter a year with 4 digits.';
+    await expect(dates.to).toHaveAccessibleDescription(wrongYear);
     await expect(dates.show).toBeDisabled();
     await dates.to.fill('2026-08-24');
+    await dates.from.fill('12026-08-20');
+    await expect(dates.from).toHaveAccessibleDescription(wrongYear);
+    await expect(dates.from).toHaveAttribute('aria-invalid', 'true');
+    await expect(dates.to).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(dates.show).toBeDisabled();
+    await dates.from.fill('2026-08-20');
     await expect(dates.root.getByText(error)).toHaveCount(0);
     await dates.close();
     await expect(datesButton(page, '20 Aug 2026 – 24 Aug 2026')).toBeVisible();
