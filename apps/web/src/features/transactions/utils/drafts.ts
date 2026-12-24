@@ -15,8 +15,7 @@ export function datesError(filters: Filters): DatesError | null {
   const {from, to} = filters.date ?? {};
   if (from && !hasFourDigitYear(from)) return {field: 'from', text: FOUR_DIGIT_YEAR};
   if (to && !hasFourDigitYear(to)) return {field: 'to', text: FOUR_DIGIT_YEAR};
-  if (from && to && from > to)
-    return {field: 'to', text: 'The start date is after the end date.'};
+  if (from && to && from > to) return {field: 'to', text: 'The start date is after the end date.'};
   return null;
 }
 
