@@ -29,7 +29,10 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor(public wispAnswers = false) {
+  constructor(
+    public wispAnswers = false,
+    public sent = false,
+  ) {
     super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
@@ -61,6 +64,20 @@ export function reportRateLimit<E extends HttpError>(error: E): E {
   const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
   notice.failure(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
+}
+
+export function reportedAsOfflineOrRateLimit(error: unknown) {
+  if (error instanceof NetworkError && error.sent)
+    notice.failure(
+      "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+      {id: 'change-unconfirmed'},
+    );
+  else if (error instanceof NetworkError)
+    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
+  else if (error instanceof HttpError && error.status === 429) reportRateLimit(error);
+  else return false;
+  toasted(error);
+  return true;
 }
 
 function toasted<E extends HttpError>(error: E): E {
@@ -215,6 +232,7 @@ type RequestOptions = RequestInit & {
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
   quietIfUnanswered?: boolean;
+  failsInPlace?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -241,9 +259,9 @@ async function request<T = unknown>(
   const epoch = sessionEpoch;
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
-    if (init?.quiet) throw new NetworkError();
-    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
-    throw toasted(new NetworkError());
+    const unsent = new NetworkError();
+    if (!init?.quiet && !init?.failsInPlace) reportedAsOfflineOrRateLimit(unsent);
+    throw unsent;
   }
   const lossesWhenSent = connectionLosses;
   const response = await fetch(url, {
@@ -256,13 +274,10 @@ async function request<T = unknown>(
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
-    const unanswered = new NetworkError(wispAnswers);
-    if (!isWrite || init?.quiet || init?.quietIfUnanswered) throw unanswered;
-    notice.failure(
-      "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
-      {id: 'change-unconfirmed'},
-    );
-    throw toasted(unanswered);
+    const unanswered = new NetworkError(wispAnswers, true);
+    if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
+      reportedAsOfflineOrRateLimit(unanswered);
+    throw unanswered;
   });
   init?.signal?.throwIfAborted();
   if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);
@@ -307,7 +322,7 @@ async function request<T = unknown>(
         }
       }
       const limited = new HttpError(response.status, response.statusText, retryAfterSeconds, code);
-      if (!isWrite || init?.quiet) throw limited;
+      if (!isWrite || init?.quiet || init?.failsInPlace) throw limited;
       throw reportRateLimit(limited);
     }
     if (response.status >= 500) {

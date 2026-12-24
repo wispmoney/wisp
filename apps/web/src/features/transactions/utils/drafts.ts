@@ -9,13 +9,19 @@ import {FOUR_DIGIT_YEAR, hasFourDigitYear} from '@/utils/day-labels';
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
 
+const DATES_SWAPPED = 'The start date is after the end date.';
+export const DATES_ERRORS = [DATES_SWAPPED, FOUR_DIGIT_YEAR] as const;
+const NOT_AN_AMOUNT = 'Enter an amount, such as 25 or 25.50.';
+const AMOUNTS_SWAPPED = 'The lowest amount is above the highest.';
+export const AMOUNT_ERRORS = [NOT_AN_AMOUNT, AMOUNTS_SWAPPED] as const;
+
 export type DatesError = {field: 'from' | 'to'; text: string};
 
 export function datesError(filters: Filters): DatesError | null {
   const {from, to} = filters.date ?? {};
   if (from && !hasFourDigitYear(from)) return {field: 'from', text: FOUR_DIGIT_YEAR};
   if (to && !hasFourDigitYear(to)) return {field: 'to', text: FOUR_DIGIT_YEAR};
-  if (from && to && from > to) return {field: 'to', text: 'The start date is after the end date.'};
+  if (from && to && from > to) return {field: 'to', text: DATES_SWAPPED};
   return null;
 }
 
@@ -40,13 +46,11 @@ export function readAmountText(text: AmountText): AmountRead {
   const min = toAmountBound(text.min);
   const max = text.exact ? min : toAmountBound(text.max);
   if (min === null || max === null) {
-    const error = 'Enter an amount, such as 25 or 25.50.';
     const halfTyped = canBecomeAmount(text.min) && (text.exact || canBecomeAmount(text.max));
-    return {error, shown: halfTyped ? undefined : error};
+    return {error: NOT_AN_AMOUNT, shown: halfTyped ? undefined : NOT_AN_AMOUNT};
   }
   if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
-    const error = 'The lowest amount is above the highest.';
-    return {error, shown: error, waitsForTyping: true};
+    return {error: AMOUNTS_SWAPPED, shown: AMOUNTS_SWAPPED, waitsForTyping: true};
   }
   return {amount: min === undefined && max === undefined ? undefined : {min, max}};
 }

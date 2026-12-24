@@ -4,6 +4,7 @@ import {type FormEvent, useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {DateField} from '@/components/core/field';
+import {FieldPair} from '@/components/core/field-pair';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {Tabs} from '@/components/core/tabs';
@@ -11,7 +12,13 @@ import {WidestLabel} from '@/components/core/widest-label';
 import {cn} from '@/utils/cn';
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
 
-import {type DayRange, neighbour, periodAround, rangeProblem} from '../utils/report-period';
+import {
+  type DayRange,
+  RANGE_PROBLEMS,
+  neighbour,
+  periodAround,
+  rangeProblem,
+} from '../utils/report-period';
 
 const LENGTHS = {
   week: 'Week',
@@ -33,6 +40,8 @@ type PeriodChooserProps = {
   onChoose: (period: ReportPeriodQuery) => void;
 };
 
+const {missing, ...otherProblems} = RANGE_PROBLEMS;
+const PROBLEM_ROOM = [missing, ...Object.values(otherProblems)] as const;
 const LONGEST_RANGE = '28 Sep 2025 – 28 Sep 2026';
 
 type Draft = {
@@ -134,17 +143,16 @@ export function PeriodChooser({
     );
     onClose();
   };
-  const dayField = (field: 'from' | 'to', name: string) => (
-    <div className='min-h-dated-field'>
-      <DateField
-        name={field}
-        label={name}
-        value={range[field]}
-        error={showsProblem && problem?.field === field && problem.text}
-        onChange={(event) => editDays({[field]: event.target.value})}
-        onBlur={() => setShowsProblem(true)}
-      />
-    </div>
+  const wrong = showsProblem ? problem : null;
+  const dayField = (field: 'from' | 'to', name: string, wrongField: object) => (
+    <DateField
+      name={field}
+      label={name}
+      value={range[field]}
+      {...(wrong?.field === field && wrongField)}
+      onChange={(event) => editDays({[field]: event.target.value})}
+      onBlur={() => setShowsProblem(true)}
+    />
   );
 
   return (
@@ -211,14 +219,15 @@ export function PeriodChooser({
             </Button>
           )}
         </div>
-        <div
-          className={cn(
-            'grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--container-date)),1fr))] gap-x-3 gap-y-1',
-            !isCustom && 'invisible',
-          )}
-        >
-          {dayField('from', 'From')}
-          {dayField('to', 'To')}
+        <div className={cn(!isCustom && 'invisible')}>
+          <FieldPair holds='dates' failure={{text: wrong?.text, room: PROBLEM_ROOM}}>
+            {(wrongField) => (
+              <>
+                {dayField('from', 'From', wrongField)}
+                {dayField('to', 'To', wrongField)}
+              </>
+            )}
+          </FieldPair>
         </div>
       </form>
     </Layer>

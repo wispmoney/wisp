@@ -54,6 +54,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
+import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 import {ReportParts} from './report-parts';
@@ -147,6 +148,8 @@ const TEXT_STYLES = [
   ['meta', 'font-text text-meta', '12 transactions · Spent €84.20'],
   ['scope', 'font-text text-scope', 'This month'],
   ['date', 'font-text text-date', '18 Jun'],
+  ['code', 'font-text text-code tabular-nums', '123456'],
+  ['backup-code', 'font-text text-backup-code', 'ab12c-3de4f'],
   ['cell', 'font-text text-cell', 'Groceries'],
 ] as const;
 
@@ -1502,6 +1505,8 @@ export function Catalogue() {
       <ReportParts />
 
       <SharedRows />
+
+      <FormParts />
 
       <Interactive />
     </div>

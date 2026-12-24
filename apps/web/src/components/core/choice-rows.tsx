@@ -1,0 +1,121 @@
+import {Radio} from '@base-ui/react/radio';
+import {RadioGroup} from '@base-ui/react/radio-group';
+import {type ReactNode, type Ref, useId} from 'react';
+
+import {cn} from '@/utils/cn';
+
+import {CHOICE, ChoiceLabel, ChosenCheck} from './choice';
+import {FieldFrame} from './field';
+import type {FailureInPlace} from './gives-way';
+
+export type ChoiceRow<Value extends string> = {
+  value: Value;
+  title: string;
+  detail?: ReactNode;
+  mark?: ReactNode;
+};
+
+type ChoiceRowsProps<Value extends string> = {
+  rows: readonly ChoiceRow<Value>[];
+  label: string;
+  value: Value | null;
+  onValueChange: (value: Value) => void;
+  busy?: boolean;
+  disabled?: boolean;
+  failure?: FailureInPlace;
+  ref?: Ref<HTMLElement>;
+  'data-sample'?: string;
+};
+
+export function ChoiceRows<Value extends string>({
+  rows,
+  label,
+  value,
+  onValueChange,
+  busy = false,
+  disabled = false,
+  failure,
+  ref,
+  ...data
+}: ChoiceRowsProps<Value>) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  const lineId = `${id}-line`;
+  const failed = failure?.text !== undefined;
+  const start = Math.max(
+    0,
+    rows.findIndex((row) => row.value === value),
+  );
+  const group = (
+    <RadioGroup
+      value={value}
+      onValueChange={(next: Value | null) => next !== null && onValueChange(next)}
+      readOnly={busy}
+      disabled={disabled}
+      aria-label={failure ? undefined : label}
+      aria-labelledby={failure ? labelId : undefined}
+      aria-invalid={failed || undefined}
+      aria-describedby={failed ? lineId : undefined}
+      className='flex flex-col'
+      {...data}
+    >
+      {rows.map((row, index) => (
+        <RowChoice
+          key={row.value}
+          ref={index === start ? ref : undefined}
+          {...row}
+          checked={row.value === value}
+          busy={busy}
+        />
+      ))}
+    </RadioGroup>
+  );
+  if (!failure) return group;
+  return (
+    <FieldFrame
+      label={label}
+      failure={failure}
+      lineId={lineId}
+      name={(text) => <span id={labelId}>{text}</span>}
+    >
+      {group}
+    </FieldFrame>
+  );
+}
+
+function RowChoice<Value extends string>({
+  value,
+  title,
+  detail,
+  mark,
+  checked,
+  busy,
+  ref,
+}: ChoiceRow<Value> & {checked: boolean; busy: boolean; ref?: Ref<HTMLElement>}) {
+  const titleId = useId();
+  const detailId = useId();
+  return (
+    <Radio.Root
+      ref={ref}
+      value={value}
+      nativeButton
+      render={<button type='button' />}
+      aria-labelledby={titleId}
+      aria-describedby={detail ? detailId : undefined}
+      aria-disabled={busy || undefined}
+      className={cn(CHOICE, detail && 'min-h-choice-lines')}
+    >
+      <ChoiceLabel mark={mark} checked={checked}>
+        <span id={titleId} className='block'>
+          {title}
+        </span>
+        {detail && (
+          <span id={detailId} className='block text-detail text-pretty text-ink-quiet'>
+            {detail}
+          </span>
+        )}
+      </ChoiceLabel>
+      <ChosenCheck shown={checked} />
+    </Radio.Root>
+  );
+}

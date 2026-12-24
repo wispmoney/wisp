@@ -43,10 +43,11 @@ Code imports only from its own folder and from lower layers.
 
 Each outcome is reported once: an `Alert`, a notice, or neither.
 
-- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry its own line instead, naming the row.
-- Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
+- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
+- An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
+- Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, which holds it during a retry, and raises no notice.
-- Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A notice only for a passing condition with no place on screen (offline storage unavailable, logout unconfirmed).
+- Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
@@ -55,7 +56,7 @@ Each outcome is reported once: an `Alert`, a notice, or neither.
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
-- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
+- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet stays mounted after first use.
 
 ## Merchant logo tiles
 

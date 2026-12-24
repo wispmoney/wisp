@@ -1,14 +1,30 @@
 import {Combobox} from '@base-ui/react/combobox';
-import {Check} from 'lucide-react';
-import {type ReactNode, useRef} from 'react';
+import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
-import {CHOICE, ChoiceLabel, Tick} from './choice';
+import {CHOICE, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {SearchField} from './field';
 
-export type SearchItem = {value: string; label: string; keywords?: string; mark?: ReactNode};
+export type SearchItem = {
+  value: string;
+  label: string;
+  keywords?: string;
+  mark?: ReactNode;
+  group?: string;
+};
+type ItemGroup = {value: string; items: SearchItem[]};
+
+function groupsOf(items: SearchItem[]): ItemGroup[] | undefined {
+  if (!items.some((item) => item.group)) return undefined;
+  const groups = new Map<string, SearchItem[]>();
+  for (const item of items) {
+    const name = item.group ?? '';
+    groups.set(name, [...(groups.get(name) ?? []), item]);
+  }
+  return [...groups].map(([value, items]) => ({value, items}));
+}
 
 type Shared = {
   label: string;
@@ -17,6 +33,7 @@ type Shared = {
   empty: string;
   instead?: ReactNode;
   onQueryChange?: (query: string) => void;
+  clearable?: boolean;
 };
 
 type SearchListProps = Shared &
@@ -27,6 +44,9 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, items, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
+  const {clearable = false} = props;
+  const [query, setQuery] = useState(defaultQuery ?? '');
+  const groups = groupsOf(items);
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
@@ -39,19 +59,51 @@ export function SearchList(props: SearchListProps) {
     (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
-    selectionHaptic(pointerType.current);
+    const isNew = props.multiple || (next as SearchItem | null)?.value !== props.value;
+    if (isNew) selectionHaptic(pointerType.current);
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
   };
+  const clear = () => {
+    setQuery('');
+    onQueryChange?.('');
+    list.current!.querySelector('input')!.focus();
+  };
+  const clearFirst = (event: KeyboardEvent) => {
+    if (!clearable || event.key !== 'Escape' || !query) return;
+    event.preventDefault();
+    event.stopPropagation();
+    clear();
+  };
+  const option = (item: SearchItem) => {
+    const checked = chosen.has(item.value);
+    return (
+      <Combobox.Item
+        key={item.value}
+        value={item}
+        render={<button type='button' />}
+        nativeButton
+        className={cn(CHOICE, 'scroll-mt-search-room')}
+      >
+        <ChoiceLabel mark={item.mark} checked={checked}>
+          {item.label}
+        </ChoiceLabel>
+        {multiple ? <Tick checked={checked} /> : checked && <ChosenCheck />}
+      </Combobox.Item>
+    );
+  };
   return (
     <Combobox.Root
       inline
-      defaultInputValue={defaultQuery}
-      onInputValueChange={onQueryChange}
+      inputValue={query}
+      onInputValueChange={(next) => {
+        setQuery(next);
+        onQueryChange?.(next);
+      }}
       filter={onQueryChange ? null : undefined}
       open
-      items={items}
+      items={groups ?? items}
       multiple={multiple}
       value={multiple ? selected : (selected[0] ?? null)}
       onValueChange={change}
@@ -73,7 +125,11 @@ export function SearchList(props: SearchListProps) {
         }}
       >
         <div className='sticky top-0 z-10 bg-paper pb-1.5'>
-          <SearchField label={label} input={<Combobox.Input />} />
+          <SearchField
+            label={label}
+            input={<Combobox.Input onKeyDownCapture={clearFirst} />}
+            onClear={clearable && query ? clear : undefined}
+          />
         </div>
         {instead || (
           <Combobox.Empty
@@ -84,32 +140,16 @@ export function SearchList(props: SearchListProps) {
           </Combobox.Empty>
         )}
         <Combobox.List aria-label={label} className='outline-none'>
-          {(item: SearchItem) => {
-            const checked = chosen.has(item.value);
-            return (
-              <Combobox.Item
-                key={item.value}
-                value={item}
-                render={<button type='button' />}
-                nativeButton
-                className={cn(CHOICE, 'scroll-mt-search-room')}
-              >
-                <ChoiceLabel mark={item.mark} checked={checked}>
-                  {item.label}
-                </ChoiceLabel>
-                {multiple ? (
-                  <Tick checked={checked} />
-                ) : (
-                  checked && (
-                    <Check
-                      aria-hidden
-                      className='ml-auto size-check shrink-0 icon-stroke text-action'
-                    />
-                  )
-                )}
-              </Combobox.Item>
-            );
-          }}
+          {groups
+            ? ({value: name, items}: ItemGroup) => (
+                <Combobox.Group key={name} items={items}>
+                  <Combobox.GroupLabel className='pt-3 pb-1 font-text text-group text-ink-quiet'>
+                    {name}
+                  </Combobox.GroupLabel>
+                  <Combobox.Collection>{option}</Combobox.Collection>
+                </Combobox.Group>
+              )
+            : option}
         </Combobox.List>
       </div>
     </Combobox.Root>

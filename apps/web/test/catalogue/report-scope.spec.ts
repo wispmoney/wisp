@@ -102,6 +102,8 @@ for (const [size, viewport] of Object.entries(SIZES))
         await expect(field).not.toHaveAttribute('aria-invalid', 'true');
         await submit();
         await expect(field).toHaveAccessibleDescription(words);
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
+        await expect(layer(page).locator('[aria-invalid="true"]')).toHaveCount(1);
         await expect(field).toBeFocused();
         expect((await boxOf(layer(page))).height).toBe(height);
       }
