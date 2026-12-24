@@ -114,7 +114,7 @@ export function PropertyControl({
         ROW,
         top && TOP,
         stacksOnPhone &&
-          'max-wide:flex-col max-wide:items-stretch max-wide:gap-1.5 max-wide:py-2.5',
+          'max-wide:flex-col max-wide:flex-nowrap max-wide:items-stretch max-wide:gap-1.5 max-wide:py-2.5',
       )}
       {...data}
     >

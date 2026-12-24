@@ -72,7 +72,7 @@ export function StateBlock({
         </p>
       )}
       {action && (
-        <div className='flex max-w-full flex-wrap items-center justify-center gap-x-6 gap-y-1.5 *:data-[variant=primary]:mt-1.5 *:data-[variant=primary]:w-auto *:data-[variant=primary]:px-6'>
+        <div className='flex max-w-full flex-wrap items-center justify-center gap-x-6 gap-y-1.5 has-data-[variant=primary]:mt-1.5 *:data-[variant=primary]:w-auto *:data-[variant=primary]:px-6'>
           {action}
         </div>
       )}

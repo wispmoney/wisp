@@ -12,7 +12,7 @@ async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
 
 const placeOf = (part: Locator) =>
   part.evaluate((element) =>
-    [element, ...element.querySelectorAll('p, h2, h3, button')].map((one) => {
+    [element, ...element.querySelectorAll('p, h2, h3, button, input')].map((one) => {
       const {top, left, width, height} = one.getBoundingClientRect();
       return [top + scrollY, left, width, height].map((value) => Math.round(value * 10) / 10);
     }),
@@ -184,6 +184,23 @@ test('a row that opens a page is a link that can open in a new tab', async ({pag
   await row.click({modifiers: ['ControlOrMeta']});
   await (await opened).close();
   await expect(row).toBeVisible();
+});
+
+test('on a phone a stacked control starts at the left edge of its label; two actions of a page state share one middle', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openCatalogue(page);
+  const stacked = sample(page, 'property-stacked');
+  const label = await boxOf(stacked.getByText('Theme'));
+  const control = await boxOf(stacked.getByRole('button', {name: 'Light'}));
+  expect(label.x).toBeCloseTo((await boxOf(stacked)).x, 0);
+  expect(control.x).toBeCloseTo(label.x, 0);
+  expect(control.y).toBeGreaterThanOrEqual(label.y + label.height);
+
+  const actions = sample(page, 'empty-filled').getByRole('button');
+  const [filled, text] = [await boxOf(actions.first()), await boxOf(actions.last())];
+  expect(filled.y + filled.height / 2).toBeCloseTo(text.y + text.height / 2, 0);
 });
 
 const SHARED = ['property-rows', 'link-rows', 'task-rows', 'switch-rows', 'failed-loads', 'empty'];
