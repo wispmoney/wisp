@@ -11,7 +11,7 @@ import {
 import {ChartSlider} from '@/components/charts/chart-slider';
 import {ChartTable} from '@/components/charts/chart-table';
 import {Readout, ReadoutRow, ReadoutTitle} from '@/components/charts/data-tip';
-import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_AREA, useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 import {signed, wholeCents} from '@/utils/format';
@@ -105,11 +105,7 @@ export function LeftOverBars({
       <div className={cn('absolute inset-x-0 top-0', PLOT)}>{plot}</div>
       {!linked && rest < 0 && columns}
       {linked && (
-        <div
-          ref={bars}
-          {...handlers}
-          className='relative touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]'
-        >
+        <div ref={bars} {...handlers} className={cn(CHART_TOUCH_AREA, 'relative')}>
           <ol aria-label='Left over per month' className='flex'>
             {months.map((month) =>
               column(

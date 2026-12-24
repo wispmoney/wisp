@@ -1,6 +1,6 @@
 import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react';
 
-import {useChartTouch} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_AREA, useChartTouch} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 import {signed, wholeCents} from '@/utils/format';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -16,13 +16,14 @@ const GAP = 1.6;
 const MIN_ARC = 0.5;
 const TOUCH_WIDTH = 21.5;
 
-const NO_TURN = -1;
-
-function turnAt({left, top, width, height}: DOMRect, x: number, y: number) {
+function turnAt(area: HTMLElement, x: number, y: number) {
+  const {left, top, width, height} = area.getBoundingClientRect();
   const right = (x - left) / width - 0.5;
   const down = (y - top) / height - 0.5;
-  if (Math.hypot(right, down) * 100 < RADIUS - TOUCH_WIDTH / 2) return NO_TURN;
-  return (Math.atan2(right, -down) / (2 * Math.PI) + 1) % 1;
+  const radius = Math.hypot(right, down) * 100;
+  if (radius < RADIUS - TOUCH_WIDTH / 2) return null;
+  const turn = (Math.atan2(right, -down) / (2 * Math.PI) + 1) % 1;
+  return {turn, onRing: radius <= RADIUS + TOUCH_WIDTH / 2};
 }
 
 export function SpendingDonut({
@@ -50,16 +51,21 @@ export function SpendingDonut({
   );
   const {ref, handlers} = useChartTouch({
     show: (area, x, y) => {
-      const turn = turnAt(area!.getBoundingClientRect(), x, y);
-      const index = starts.filter((start) => start <= turn * AROUND).length - 1;
-      if (turn !== NO_TURN && slices[index]) onActive(slices[index].key);
+      const place = turnAt(area!, x, y);
+      if (!place) return;
+      onActive(slices[starts.filter((start) => start <= place.turn * AROUND).length - 1].key);
     },
+    startsAt: (area, x, y) => turnAt(area, x, y)?.onRing ?? true,
+    followsEveryWay: true,
   });
   return (
     <div
       ref={ref}
       {...handlers}
-      className='relative aspect-square w-full touch-pan-y touch-pinch-zoom rounded-full select-none [-webkit-touch-callout:none] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'
+      className={cn(
+        CHART_TOUCH_AREA,
+        'relative aspect-square w-full rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+      )}
     >
       <svg
         viewBox='0 0 100 100'

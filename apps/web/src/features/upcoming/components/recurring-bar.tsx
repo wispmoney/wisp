@@ -1,7 +1,7 @@
 import {type ReactNode, useId, useState} from 'react';
 
 import {type PanelChartNote, PanelChartTitle} from '@/components/charts/panel-bar-chart';
-import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_AREA, useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 export type BarSegment = {
@@ -36,7 +36,7 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
               'aria-label': shown.map(({label, amount}) => `${label} ${amount}`).join(', '),
             }
           : {'aria-hidden': true})}
-        className='flex h-6 touch-pan-y touch-pinch-zoom items-center gap-0.5 select-none [-webkit-touch-callout:none]'
+        className={cn(CHART_TOUCH_AREA, 'flex h-6 items-center gap-0.5')}
         onPointerLeave={() => setHovered(null)}
       >
         {shown.length === 0 && <div className='h-2 flex-1 rounded-full bg-muted' />}

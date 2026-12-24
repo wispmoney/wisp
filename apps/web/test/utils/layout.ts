@@ -127,19 +127,11 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
-  const touch = await page.context().newCDPSession(page);
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
-  for (let step = 1; step <= 12; step++) {
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{x: from.x, y: from.y + (step * distance) / 12}],
-    });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
-  }
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await touch.detach();
+  const finger = await fingerOn(page);
+  await finger.down(from);
+  await finger.moveTo({y: from.y + distance}, 12);
+  await finger.lift();
 }
 
 type FingerAt = {x: number; y: number};
@@ -166,17 +158,19 @@ export async function fingerOn(page: Page) {
       await move({x: x + 2, y});
       await move({x, y});
     },
-    async moveTo(to: Partial<FingerAt>) {
+    async moveTo(to: Partial<FingerAt>, steps = 5) {
       const from = at;
       const end = {...from, ...to};
-      for (let step = 1; step <= 5; step++)
+      for (let step = 1; step <= steps; step++)
         await move({
-          x: from.x + ((end.x - from.x) * step) / 5,
-          y: from.y + ((end.y - from.y) * step) / 5,
+          x: from.x + ((end.x - from.x) * step) / steps,
+          y: from.y + ((end.y - from.y) * step) / steps,
         });
     },
     secondDown: (point: FingerAt) => send('touchStart', [at, point]),
-    lift: () => send('touchEnd', []),
+    async lift() {
+      await send('touchEnd', []);
+    },
   };
 }
 

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
+import type {DragEvent, MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
@@ -34,11 +34,22 @@ function endChartInspection(area: Element | null) {
 type Inspection = {
   show: (area: HTMLDivElement | null, x: number, y: number) => void;
   hide?: (area: HTMLDivElement | null) => void;
+  readsOnTouchDown?: boolean;
+  startsAt?: (area: HTMLDivElement, x: number, y: number) => boolean;
+  followsEveryWay?: boolean;
 };
 
-const RECHARTS: Inspection = {show: inspectChartAt, hide: endChartInspection};
+export const CHART_TOUCH_AREA =
+  'touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]';
+
+const RECHARTS: Inspection = {
+  show: inspectChartAt,
+  hide: endChartInspection,
+  readsOnTouchDown: true,
+};
 
 export function useChartTouch(inspection = RECHARTS) {
+  const {followsEveryWay = false} = inspection;
   const latest = useRef(inspection);
   useLayoutEffect(() => {
     latest.current = inspection;
@@ -74,6 +85,17 @@ export function useChartTouch(inspection = RECHARTS) {
     };
   }, [finish]);
 
+  useEffect(() => {
+    const area = ref.current;
+    if (!area || !followsEveryWay) return;
+    const holdPage = (event: Event) => {
+      if (gesture.current?.inspecting && event.cancelable) event.preventDefault();
+    };
+    // React: listens to touchmove passively, which can't stop the page from scrolling.
+    area.addEventListener('touchmove', holdPage, {passive: false});
+    return () => area.removeEventListener('touchmove', holdPage);
+  }, [followsEveryWay]);
+
   const activate = (current: Gesture) => {
     clearTimeout(current.timer);
     current.inspecting = true;
@@ -95,7 +117,9 @@ export function useChartTouch(inspection = RECHARTS) {
       finish();
       return;
     }
-    if (latest.current.hide) point(event.clientX, event.clientY);
+    const {startsAt} = latest.current;
+    if (startsAt && !startsAt(event.currentTarget, event.clientX, event.clientY)) return;
+    if (latest.current.readsOnTouchDown) point(event.clientX, event.clientY);
     const current: Gesture = {
       id: event.pointerId,
       x: event.clientX,
@@ -137,7 +161,7 @@ export function useChartTouch(inspection = RECHARTS) {
     clearTimeout(current.timer);
     gesture.current = null;
     tapped.current = true;
-    if (!latest.current.hide) point(event.clientX, event.clientY);
+    if (!latest.current.readsOnTouchDown) point(event.clientX, event.clientY);
   };
 
   return {
@@ -152,7 +176,8 @@ export function useChartTouch(inspection = RECHARTS) {
       onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
         if (event.target === event.currentTarget) end(event);
       },
-      onTouchMoveCapture: (event: TouchEvent<HTMLDivElement>) => event.stopPropagation(),
+      onTouchMove: (event: TouchEvent<HTMLDivElement>) => event.stopPropagation(),
+      onDragStart: (event: DragEvent<HTMLDivElement>) => event.preventDefault(),
       onKeyDownCapture: () => setTouch(false),
       onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
         if (gesture.current) event.preventDefault();

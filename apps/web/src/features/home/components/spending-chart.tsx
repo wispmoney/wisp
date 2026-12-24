@@ -8,7 +8,7 @@ import {
 } from 'react';
 
 import {useWide} from '@/components/core/use-wide';
-import {useChartTouch} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_AREA, useChartTouch} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 import {dateShift} from '../utils/chart-dates';
@@ -127,7 +127,10 @@ export function SpendingChart({
         aria-valuetext={valueText}
         data-testid='spending-chart'
         data-home-focus='chart'
-        className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus focus-ring select-none [-webkit-touch-callout:none] focus-inside'
+        className={cn(
+          CHART_TOUCH_AREA,
+          'relative cursor-crosshair rounded-focus focus-ring focus-inside',
+        )}
         {...handlers}
         onPointerDown={onMouseDrag}
         onPointerMove={onMouseDrag}
