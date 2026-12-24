@@ -18,6 +18,7 @@ test('an axis for balances holds zero only when a balance comes near it', () => 
     93_800, 94_000, 94_200, 94_400, 94_600,
   ]);
   expect(labelled([-250_000, -210_000], 'when-near')).toEqual([-2600, -2400, -2200, -2000]);
+  expect(labelled([1_000, 100_000], 'when-near')).toEqual([0, 500, 1000, 1500]);
   expect(labelled([5_000, 100_000], 'when-near')).toEqual([0, 500, 1000, 1500]);
   expect(labelled([-90_000, 120_000], 'when-near')).toEqual([-1000, 0, 1000, 2000]);
   expect(labelled([0, 100_000], 'when-near')).toEqual([0, 500, 1000, 1500]);

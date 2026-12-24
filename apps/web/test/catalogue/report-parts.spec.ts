@@ -27,7 +27,7 @@ const inside = async (locator: Locator) => {
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
-  test('a pressed or dragged bar is read above the chart, keys walk the bars, and Escape goes back to the last one', async ({
+  test('a pressed or dragged bar is read above the chart, keys walk the bars, Escape goes back to the last one, and Enter opens its transactions', async ({
     page,
   }) => {
     await openCatalogue(page);
@@ -82,6 +82,23 @@ test.describe('reading a chart', () => {
     }
     expect(requests).toEqual([]);
     expect(await historyLength(page)).toBe(steps);
+
+    const opened = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          document.addEventListener(
+            'click',
+            (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              resolve((event.target as Element).closest('a')?.getAttribute('href'));
+            },
+            {capture: true, once: true},
+          );
+        }),
+    );
+    await chart.press('Enter');
+    expect(await opened).toMatch(/\/transactions$/);
     await expect(part.getByRole('link', {name: 'Show transactions'})).toHaveAttribute(
       'href',
       /\/transactions$/,
