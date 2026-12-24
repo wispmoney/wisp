@@ -24,7 +24,6 @@ type ChoiceRowsProps<Value extends string> = {
   disabled?: boolean;
   failure?: FailureInPlace;
   ref?: Ref<HTMLElement>;
-  'data-sample'?: string;
 };
 
 export function ChoiceRows<Value extends string>({
@@ -36,7 +35,6 @@ export function ChoiceRows<Value extends string>({
   disabled = false,
   failure,
   ref,
-  ...data
 }: ChoiceRowsProps<Value>) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -57,7 +55,6 @@ export function ChoiceRows<Value extends string>({
       aria-invalid={failed || undefined}
       aria-describedby={failed ? lineId : undefined}
       className='flex flex-col'
-      {...data}
     >
       {rows.map((row, index) => (
         <RowChoice

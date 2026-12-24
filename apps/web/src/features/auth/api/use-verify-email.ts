@@ -22,7 +22,7 @@ export const useContinueVerified = () => {
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
 
     await navigate({to: '/', replace: true});
-    notice('Welcome to Wisp!', {
+    notice('Welcome to Wisp', {
       description: 'Your email has been verified.',
       id: 'welcome',
     });
@@ -34,15 +34,12 @@ type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
 export const useVerifyEmail = () => {
   const continueVerified = useContinueVerified();
 
-  const {mutateAsync: verifyEmail, isPending} = useMutation<
-    Account,
-    HttpError,
-    VerifyEmailVariables
-  >({
+  const {mutate: verifyEmail, isPending} = useMutation<Account, HttpError, VerifyEmailVariables>({
     mutationKey: VERIFY_EMAIL_MUTATION_KEY,
     mutationFn: async ({quiet, ...dto}) => {
       return await api.post<Account>('/auth/signup/verify', dto satisfies EmailVerifyRequest, {
         quiet,
+        failsInPlace: true,
       });
     },
     onSuccess: async (account) => {

@@ -144,20 +144,23 @@ export function leavePage() {
 
 export const hasLeftPage = () => pageLeft;
 
-export function announceAccountChange(signedInAccountId: string | null) {
+const EXPIRED = 'expired';
+
+export function announceAccountChange(signedInAccountId: string | null, {expired = false} = {}) {
   if (pageLeft) return;
+  const change = expired ? EXPIRED : signedInAccountId;
   const signal = crypto.randomUUID();
-  writeStorage(
-    'local',
-    ACCOUNT_SIGNAL_KEY,
-    signedInAccountId ? `${signal} ${signedInAccountId}` : signal,
-  );
+  writeStorage('local', ACCOUNT_SIGNAL_KEY, change ? `${signal} ${change}` : signal);
 }
 
-export function onAccountChangeElsewhere(listener: (signedInAccountId: string | null) => void) {
+export function onAccountChangeElsewhere(
+  listener: (signedInAccountId: string | null, options: {expired: boolean}) => void,
+) {
   window.addEventListener('storage', (event) => {
-    if (event.key === ACCOUNT_SIGNAL_KEY && event.newValue !== null)
-      listener(event.newValue.split(' ')[1] ?? null);
+    if (event.key !== ACCOUNT_SIGNAL_KEY || event.newValue === null) return;
+    const change = event.newValue.split(' ')[1] ?? null;
+    const expired = change === EXPIRED;
+    listener(expired ? null : change, {expired});
   });
 }
 

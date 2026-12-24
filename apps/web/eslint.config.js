@@ -129,7 +129,6 @@ const TEST_ID_REASONS = {
     'account-bank-logo',
     'accounts-header-total',
     'merchant-logo-tile',
-    'wisp-symbol',
   ],
   'a layout box a layout check measures, which has no role': [
     'app-phone-header',

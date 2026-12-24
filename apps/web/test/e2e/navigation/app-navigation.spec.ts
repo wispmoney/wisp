@@ -135,13 +135,14 @@ test.describe('the Wisp mark', () => {
     });
   }
 
-  test('auth pages show the mark at 48px', async ({page}) => {
+  test('the login page shows the wordmark 35px high at the page edge, a link to Home', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/login');
-    const mark = await boxOf(
-      page.getByRole('link', {name: 'Wisp home'}).getByTestId('wisp-symbol'),
-    );
-    expect(mark.width).toBe(48);
-    expect(mark.height).toBe(48);
+    const wordmark = page.getByRole('link', {name: 'Wisp home'});
+    await expect(wordmark).toHaveAttribute('href', '/');
+    const mark = await boxOf(wordmark.locator('img').filter({visible: true}));
+    expect({x: mark.x, height: mark.height}).toEqual({x: 20, height: 35});
   });
 });

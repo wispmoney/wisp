@@ -22,21 +22,21 @@ import {
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
-async function expectFocusOutline(mark: Locator) {
-  await expect(mark).toHaveCSS('outline-style', 'solid');
-  await expect(mark).toHaveCSS('outline-width', '2px');
-  await expect
-    .poll(() =>
-      mark.evaluate((element) => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--color-ring)';
-        document.body.append(probe);
-        const ring = getComputedStyle(probe).color;
-        probe.remove();
-        return getComputedStyle(element).outlineColor === ring;
-      }),
-    )
-    .toBe(true);
+async function expectFieldOutline(input: Locator) {
+  const field = input.locator('xpath=ancestor::*[@data-field][1]');
+  await expect(field).toHaveCSS('outline-style', 'solid');
+  const [drawn, expected] = await field.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.outline = 'var(--focus-width) solid var(--color-action)';
+    document.body.append(probe);
+    const looks = [element, probe].map((node) => {
+      const {outlineWidth, outlineColor} = getComputedStyle(node);
+      return {outlineWidth, outlineColor};
+    });
+    probe.remove();
+    return looks;
+  });
+  expect(drawn).toEqual(expected);
 }
 
 for (const width of [1440, 390]) {
@@ -64,23 +64,10 @@ for (const width of [1440, 390]) {
         await page.keyboard.press('Shift+Tab');
         const from = filter.getByLabel('From', {exact: true});
         await expect(from).toBeFocused();
-        const field = from.locator('xpath=ancestor::*[@data-field][1]');
-        await expect(field).toHaveCSS('outline-style', 'solid');
-        const [drawn, expected] = await field.evaluate((element) => {
-          const probe = document.createElement('span');
-          probe.style.outline = 'var(--focus-width) solid var(--color-action)';
-          document.body.append(probe);
-          const looks = [element, probe].map((node) => {
-            const {outlineWidth, outlineColor} = getComputedStyle(node);
-            return {outlineWidth, outlineColor};
-          });
-          probe.remove();
-          return looks;
-        });
-        expect(drawn).toEqual(expected);
+        await expectFieldOutline(from);
       });
 
-      test('the active slot of the verification code shows an outline', async ({
+      test('the verification code field shows an outline', async ({
         page,
         unverifiedAccount: _account,
       }) => {
@@ -89,9 +76,7 @@ for (const width of [1440, 390]) {
         await expectTheme(page, theme);
         const code = page.getByRole('textbox', {name: '6-digit verification code'});
         await code.focus();
-        await code.pressSequentially('12');
-        const slots = page.locator('[data-input-otp-container] > div:first-child > div');
-        await expectFocusOutline(slots.nth(2));
+        await expectFieldOutline(code);
       });
     });
   }

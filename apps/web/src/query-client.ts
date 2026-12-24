@@ -23,9 +23,13 @@ import {
   reportSessionExpired,
 } from '@/utils/api';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 
 import {router} from './router';
+
+const noteTabAccount = (account: Account) =>
+  keepTabAccount(account.isEmailVerified ? account.id : null);
 
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -37,31 +41,41 @@ function changeAccount(account: Account | null) {
   });
 }
 
+function rememberPageShown() {
+  const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  if (account) noteTabAccount(account);
+  keepFirstReturnPage(router.state.location);
+}
+
 export function signIn(account: Account) {
+  forgetReturnPage();
+  noteTabAccount(account);
   changeAccount(account);
   announceAccountChange(account.id);
 }
 
-export function signOutHere() {
+export function signOutHere({expired = false} = {}) {
+  if (expired) rememberPageShown();
+  else forgetReturnPage();
   changeAccount(null);
-  void router.navigate({to: '/login'});
+  void router.navigate({to: '/login', replace: expired});
 }
 
-export function signOut() {
-  signOutHere();
-  announceAccountChange(null);
+export function signOut({expired = false} = {}) {
+  signOutHere({expired});
+  announceAccountChange(null, {expired});
 }
 
 export function endExpiredSession() {
   if (isSignedOut()) return;
   reportSessionExpired();
-  signOut();
+  signOut({expired: true});
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
-    if (!isSignedOut()) signOut();
+    if (!isSignedOut()) signOut({expired: true});
   } else if (error instanceof EmailNotVerifiedError) {
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,
@@ -85,12 +99,17 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     query.state.data
   ) {
     if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
+      rememberPageShown();
       dropSavedData(queryClient);
-      announceAccountChange(null);
-    } else signOut();
+      announceAccountChange(null, {expired: true});
+    } else signOut({expired: true});
     return;
   }
   handleAuthError(error);
+};
+
+const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
+  if (isAccountQuery(query)) noteTabAccount(data as Account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
@@ -121,7 +140,7 @@ class WispQueryClient extends QueryClient {
 }
 
 export const queryClient = new WispQueryClient({
-  queryCache: new QueryCache({onError: handleQueryError}),
+  queryCache: new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess}),
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
     queries: {

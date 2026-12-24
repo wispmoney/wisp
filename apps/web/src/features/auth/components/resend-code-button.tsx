@@ -1,65 +1,55 @@
-import {CircleAlert} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Alert, AlertDescription} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
-import {wasToasted} from '@/utils/api';
+import {Button} from '@/components/core/button';
+import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {WidestLabel} from '@/components/core/widest-label';
 
 import {useResendVerificationEmail} from '../api/use-resend-verification-email';
+import {accessFailureRoom, signUpFailure} from '../utils/access-failure';
+
+const RESEND_FAILED = "Couldn't send a new verification email. Try again.";
+const RESEND_ROOM = accessFailureRoom(RESEND_FAILED);
+const WAIT_SECONDS = 60;
+const SEND = 'Send new verification email';
+const waitLabel = (seconds: number) => `Resend in ${seconds}s`;
 
 export function ResendCodeButton({email}: {email: string}) {
   const {resendVerificationEmail, isPending} = useResendVerificationEmail();
-  const [cooldown, setCooldown] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [failure, setFailure] = useState<FormMessageContent | null>(null);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    if (wait === 0) return;
+    const second = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(second);
+  }, [wait]);
 
-    if (cooldown > 0) {
-      interval = setInterval(() => {
-        setCooldown((prevCooldown) => prevCooldown - 1);
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [cooldown]);
-
-  const handleResendClick = async () => {
-    setFailed(false);
-    try {
-      await resendVerificationEmail({email});
-      setCooldown(60);
-    } catch (error) {
-      if (!wasToasted(error)) setFailed(true);
-    }
+  const resend = () => {
+    if (wait > 0) return;
+    setFailure(null);
+    resendVerificationEmail(
+      {email},
+      {
+        onSuccess: () => setWait(WAIT_SECONDS),
+        onError: (error) => setFailure(signUpFailure(error, RESEND_FAILED)),
+      },
+    );
   };
 
   return (
-    <>
+    <div className='flex flex-col items-center'>
+      <FormMessage message={failure} room={RESEND_ROOM} />
       <Button
-        className='w-full whitespace-normal'
-        type='button'
-        variant='outline'
-        onClick={handleResendClick}
-        disabled={isPending || cooldown > 0}
+        variant='text'
+        busy={isPending}
+        aria-disabled={isPending || wait > 0 || undefined}
+        onClick={resend}
         data-testid='resend-code-button'
       >
-        <ResendLabel isPending={isPending} cooldown={cooldown} />
+        <WidestLabel labels={[SEND, waitLabel(WAIT_SECONDS)]} className='justify-items-center'>
+          {wait > 0 ? waitLabel(wait) : SEND}
+        </WidestLabel>
       </Button>
-      {failed && (
-        <Alert variant='destructive' role='alert'>
-          <CircleAlert aria-hidden='true' />
-          <AlertDescription>
-            Couldn&apos;t send a new verification email. Try again.
-          </AlertDescription>
-        </Alert>
-      )}
-    </>
+    </div>
   );
-}
-
-function ResendLabel({isPending, cooldown}: {isPending: boolean; cooldown: number}) {
-  if (isPending) return <PendingLabel>Sending new verification email…</PendingLabel>;
-  if (cooldown > 0) return <span>Resend in {cooldown}s</span>;
-  return <span>Send new verification email</span>;
 }

@@ -326,6 +326,14 @@
   --text-title--line-height: 1.23;
   --text-title--letter-spacing: -0.042em;
   --text-title--font-weight: 485;
+  --text-access-title: clamp(2.28rem, 9.85vw, 2.85rem);
+  --text-access-title--line-height: 1.01;
+  --text-access-title--letter-spacing: -0.052em;
+  --text-access-title--font-weight: 500;
+  --text-access-intro: 0.965rem;
+  --text-access-intro--line-height: 1.5;
+  --text-access-intro--letter-spacing: -0.018em;
+  --text-access-intro--font-weight: 400;
   --text-heading: 1.425rem;
   --text-heading--line-height: 1.15;
   --text-heading--letter-spacing: -0.042em;
@@ -757,6 +765,12 @@
   --spacing-portfolio-mark: 36px;
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
+  --spacing-access-top: 54px;
+  --spacing-access-column: 394px;
+  --spacing-access-side: 36px;
+  --spacing-access-columns: 960px;
+  --spacing-access-form-least: 330px;
+  --spacing-access-form: 390px;
   --spacing-nav-start: clamp(14px, 3vw, 55px);
   --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
   --spacing-nav-glyph: 17px;
@@ -806,6 +820,7 @@
   --transition-duration-fade-out: 120ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-breathe: breathe 1.6s ease-in-out infinite;
+  --animate-arrive: arrive var(--transition-duration-enter) var(--ease-settle) backwards;
 
   --icon-stroke: 1.85;
   --icon-stroke-current: 2;
@@ -814,6 +829,13 @@
   --dock-small: 0.9;
   --press-opacity: 1;
   --press-opacity-negative: 1;
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 5px;
+    }
+  }
 
   @keyframes breathe {
     50% {
@@ -923,6 +945,62 @@
   &:focus-visible:not([data-variant='inline'])::after {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
+  }
+}
+
+@utility access-page {
+  display: flex;
+  flex-direction: column;
+  margin-inline: auto;
+  min-height: 100dvh;
+  max-width: calc(var(--spacing-access-columns) + 2 * var(--spacing-access-side));
+  padding: calc(env(safe-area-inset-top) + 10px) var(--spacing-edge)
+    calc(env(safe-area-inset-bottom) + 14px);
+  @media (width >= 1000px) {
+    padding-inline: var(--spacing-access-side);
+  }
+}
+
+@utility access-grid {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: 26px;
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--spacing-access-column);
+  padding-block: 24px clamp(18px, 7vh, 86px);
+  & > * {
+    min-width: 0;
+  }
+  @media (width >= 1000px) {
+    grid-template-columns: minmax(0, 1fr) minmax(
+        var(--spacing-access-form-least),
+        var(--spacing-access-form)
+      );
+    align-items: center;
+    gap: clamp(54px, 9vw, 128px);
+    max-width: none;
+    padding-bottom: 12vh;
+  }
+  @media (width < 1000px) and (height <= 710px) {
+    gap: 20px;
+    padding-block: 14px;
+  }
+  @media (height <= 510px) {
+    align-content: start;
+    padding-block: 12px;
+  }
+}
+
+@utility hit-words {
+  isolation: auto;
+  &::after {
+    z-index: 0;
+  }
+  & > span {
+    position: relative;
+    z-index: 1;
   }
 }
 
@@ -1972,7 +2050,7 @@
   html {
     @apply bg-background;
   }
-  html:has([data-app-shell]),
+  html:has([data-app-shell], [data-access-page]),
   [data-app-shell] {
     --color-background: var(--color-paper);
   }
@@ -2114,6 +2192,9 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-chart-gap: 12px;
       --spacing-chart-after: 48px;
       --text-title: 2rem;
+      --text-access-title: clamp(3rem, 4.7vw, 3.8rem);
+      --text-access-title--line-height: 0.98;
+      --text-access-intro: 1.05rem;
       --text-heading: 1.55rem;
       --text-heading--letter-spacing: -0.035em;
       --text-copy--letter-spacing: -0.018em;
@@ -2280,6 +2361,13 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --transition-duration-press: 0ms;
       --transition-duration-change: 0ms;
       --transition-duration-enter: 0ms;
+      --press-scale: 1;
+    }
+  }
+  @media (width < 1000px) and (prefers-reduced-motion: reduce) {
+    :root {
+      --press-opacity: 0.9;
+      --press-opacity-negative: 0.9;
     }
   }
 }

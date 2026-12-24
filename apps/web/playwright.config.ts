@@ -79,6 +79,7 @@ export default defineConfig({
     {
       name: 'catalogue',
       testMatch: catalogueSpecs,
+      fullyParallel: true,
       use: {...devices['Desktop Chrome'], baseURL: catalogueUrl},
     },
     {name: 'emails', testMatch: 'emails/**/*.spec.ts', use: {...devices['Desktop Chrome']}},
