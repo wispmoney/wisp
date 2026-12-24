@@ -1,5 +1,4 @@
-import {toast} from 'sonner';
-
+import {notice} from '@/components/core/notice';
 import {CurrencyList} from '@/components/shared/currency-list';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Bone} from '@/components/shared/loading';
@@ -35,7 +34,7 @@ export function ReportingCurrencyRow() {
     try {
       await choose(currency);
     } catch (error) {
-      if (!wasToasted(error)) toast.error(CURRENCY_SAVE_FAILED);
+      if (!wasToasted(error)) notice.failure(CURRENCY_SAVE_FAILED);
     }
   };
   return (

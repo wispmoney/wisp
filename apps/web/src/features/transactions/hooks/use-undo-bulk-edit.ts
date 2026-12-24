@@ -1,7 +1,7 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankTransactionUndoResult} from '@wisp/contracts';
 
-import {useNotice} from '@/components/core/use-notice';
+import {notice} from '@/components/core/notice';
 import {
   type UndoableBulkEdit,
   forgetLastBulkEdit,
@@ -14,6 +14,10 @@ import {api, isReportedElsewhere} from '@/utils/api';
 
 import {undoOutcome} from '../utils/bulk-edits';
 
+export const UNDO_LAST_BULK_EDIT = 'Undo last bulk edit';
+
+type Offer = 'Undo' | typeof UNDO_LAST_BULK_EDIT | 'Try again';
+
 const UNDO_BULK_EDIT = ['undo-bulk-edit'];
 
 const FAILURES = {
@@ -24,7 +28,6 @@ const FAILURES = {
 
 export function useUndoBulkEdit() {
   const queryClient = useQueryClient();
-  const notice = useNotice();
   const {mutateAsync} = useMutation({
     mutationKey: UNDO_BULK_EDIT,
     mutationFn: ({undoId, refresh}: UndoableBulkEdit) =>
@@ -38,10 +41,12 @@ export function useUndoBulkEdit() {
         refresh,
       }),
   });
-  const offerUndo = (edit: UndoableBulkEdit, text: string, label = 'Undo') => {
-    const {close} = notice(text, {label, run: () => undo(edit)});
-    offerLastBulkUndo(queryClient, edit, close);
-  };
+  const offerUndo = (edit: UndoableBulkEdit, text: string, offer: Offer = 'Undo') =>
+    offerLastBulkUndo(queryClient, edit, () => {
+      const raise = offer === 'Try again' ? notice.failure : notice;
+      const id = raise(text, {action: {label: offer, run: () => undo(edit)}});
+      return () => notice.close(id);
+    });
   const undo = async (edit: UndoableBulkEdit): Promise<void> => {
     try {
       const result = await mutateAsync(edit);
@@ -53,14 +58,12 @@ export function useUndoBulkEdit() {
       if (failure === 'unknown') void edit.refresh();
       if (failure === 'gone') {
         forgetLastBulkEdit(queryClient);
-        notice(FAILURES.gone);
+        notice.failure(FAILURES.gone);
       } else offerUndo(edit, FAILURES[failure], 'Try again');
     }
   };
   return {offerUndo, undo};
 }
-
-export const UNDO_LAST_BULK_EDIT = 'Undo last bulk edit';
 
 export function useMenuUndo() {
   const edit = useLastBulkEdit();

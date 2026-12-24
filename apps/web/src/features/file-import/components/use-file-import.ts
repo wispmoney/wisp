@@ -9,8 +9,8 @@ import type {
   ConfirmBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {type SetStateAction, useCallback, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {useCurrentAccount} from '@/hooks/use-current-account';
@@ -82,6 +82,12 @@ export const isUnsettled = (step: ImportStep) =>
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
 export const IMPORT_FAILED_TITLE = "Couldn't import these files";
+
+const NOTICE_IDS = {
+  failed: 'bank-import-failed',
+  question: 'bank-import-question',
+  found: 'bank-import-found',
+};
 
 function toFailure(
   error: unknown,
@@ -178,8 +184,8 @@ export function useFileImport({
       const keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null;
       setStep({kind: 'choose', files: keep ? files : [], failure});
       if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
-        toast.error(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
-          id: 'bank-import-failed',
+        notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+          id: NOTICE_IDS.failed,
         });
     },
     [setStep],
@@ -196,9 +202,9 @@ export function useFileImport({
         const question: ImportStep = {...failure, files};
         setStep(question);
         if (!openRef.current)
-          toast.error(ACCOUNT_QUESTION_TITLE, {
-            id: 'bank-import-question',
-            action: {label: 'Choose', onClick: () => reopen(question)},
+          notice.failure(ACCOUNT_QUESTION_TITLE, {
+            id: NOTICE_IDS.question,
+            action: {label: 'Choose', run: () => reopen(question)},
           });
         return;
       }
@@ -238,9 +244,9 @@ export function useFileImport({
         } satisfies ImportStep;
         setStep(found);
         if (!openRef.current)
-          toast.info(FOUND_TITLE, {
-            id: 'bank-import-found',
-            action: {label: 'Check', onClick: () => showFound(found)},
+          notice(FOUND_TITLE, {
+            id: NOTICE_IDS.found,
+            action: {label: 'Check', run: () => showFound(found)},
           });
       } catch (error) {
         showFailed(error, files);
@@ -277,7 +283,7 @@ export function useFileImport({
           } catch (error) {
             if (error instanceof SessionChangedError || wasToasted(error)) return;
             const name = known.get(accountId) ?? accountName(account);
-            toast.error(`Couldn't rename ${name}`, {
+            notice.failure(`Couldn't rename ${name}`, {
               description: 'The import is done. Rename the account on Accounts.',
               id: `bank-import-rename-${accountId}`,
             });
@@ -294,7 +300,7 @@ export function useFileImport({
       setStep({kind: 'importing', files});
       try {
         const summary = await importFiles({files, accountChoices, bankId});
-        toast.dismiss('bank-import-failed');
+        notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         const firstRun = firstRunRef.current;
         if (firstRun)
@@ -302,9 +308,9 @@ export function useFileImport({
         setStep({kind: 'summary', summary});
         if (firstRun && openRef.current) setOpen(false);
         if (!openRef.current)
-          toast.success(summaryTitle(summary), {
+          notice(summaryTitle(summary), {
             id: `bank-import-${summary.id}`,
-            action: {label: 'View', onClick: () => reopen({kind: 'summary', summary})},
+            action: {label: 'View', run: () => reopen({kind: 'summary', summary})},
           });
       } catch (error) {
         const failure =
@@ -313,12 +319,11 @@ export function useFileImport({
           const kept = {...found, names, failure};
           setStep(kept);
           if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
-            toast.error(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
-              id: 'bank-import-failed',
+            notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+              id: NOTICE_IDS.failed,
               action: {
                 label: 'Check',
-                onClick: () =>
-                  stepRef.current === kept ? showFound(kept) : reopen(stepRef.current),
+                run: () => (stepRef.current === kept ? showFound(kept) : reopen(stepRef.current)),
               },
             });
           return;
@@ -423,7 +428,8 @@ export function useFileImport({
   );
 
   const openNew = useCallback(() => {
-    if (!isUnsettled(stepRef.current)) {
+    if (isUnsettled(stepRef.current)) notice.close(NOTICE_IDS.failed);
+    else {
       setBankId(null);
       setStep(START);
     }

@@ -1,8 +1,8 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
 import {type RefObject, createElement, useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
@@ -166,7 +166,7 @@ function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
     } catch (error) {
       if (wasToasted(error)) return;
       if (openRef.current) setFailed(true);
-      else toast.error(LOG_OUT_FAILED);
+      else notice.failure(LOG_OUT_FAILED);
     }
   };
   return {logOut, isPending, failed};

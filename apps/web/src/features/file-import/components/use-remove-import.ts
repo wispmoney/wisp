@@ -1,6 +1,6 @@
 import {BANK_IMPORT_REQUEST_ERROR_COPY, type BankImportSummary} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {useImportReminders} from '@/features/banking/api/import-reminders';
 import {errorCode, wasToasted} from '@/utils/api';
 
@@ -26,12 +26,12 @@ export function useRemoveImport() {
   const removeOrThrow = async (summary: BankImportSummary) => {
     try {
       await removeBankImport(summary.id);
-      toast.success('Import removed', {id: `bank-import-removed-${summary.id}`});
+      notice('Import removed', {id: `bank-import-removed-${summary.id}`});
     } catch (error) {
       const refusal = errorCode(error, ['import_not_found']);
       if (!refusal) throw error;
       const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY[refusal];
-      toast.info(title, {description, id: `bank-import-removed-${summary.id}`});
+      notice(title, {description, id: `bank-import-removed-${summary.id}`});
     }
   };
 
@@ -41,7 +41,7 @@ export function useRemoveImport() {
       return true;
     } catch (error) {
       if (!wasToasted(error))
-        toast.error(REMOVE_FAILED, {
+        notice.failure(REMOVE_FAILED, {
           description: 'Try again in a moment.',
           id: `bank-import-remove-failed-${summary.id}`,
         });

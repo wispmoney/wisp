@@ -14,6 +14,7 @@ import {
 import {cn} from '@/utils/cn';
 
 import {Layer, LayerHeader} from './layer';
+import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {useWide} from './use-wide';
@@ -71,7 +72,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
     );
 
   return (
-    <BaseMenu.Root open={open} onOpenChange={setOpen}>
+    <BaseMenu.Root open={open} onOpenChange={ignoresNotices((next) => setOpen(next))}>
       <BaseMenu.Trigger render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner

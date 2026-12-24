@@ -9,7 +9,6 @@ import {SupportBanner} from '@/features/support/components/support-banner';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
-import {keepOpenForToasts} from '@/utils/keep-open-for-toasts';
 
 import {settingsSection} from '../sections';
 import {
@@ -90,7 +89,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
       <DialogContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
-        onInteractOutside={keepOpenForToasts}
         ownScroll
         fullScreenOnPhone
         closeButton={false}

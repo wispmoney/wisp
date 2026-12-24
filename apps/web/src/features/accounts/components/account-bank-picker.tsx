@@ -6,8 +6,8 @@ import {
 } from '@wisp/contracts';
 import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
@@ -62,7 +62,7 @@ export function AccountBankPicker({
       await updateBankAccount({connectionId: connection.id, accountId: account.id, bankName});
     } catch (error) {
       if (!wasToasted(error))
-        toast.error("Couldn't change the bank. Try again.", {
+        notice.failure("Couldn't change the bank. Try again.", {
           id: `account-bank-failed-${account.id}`,
         });
     }

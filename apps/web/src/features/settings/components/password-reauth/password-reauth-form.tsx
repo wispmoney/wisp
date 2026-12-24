@@ -1,8 +1,8 @@
 import type {PasswordReauthRequest} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 import type {UseFormReturn} from 'react-hook-form';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
@@ -64,7 +64,7 @@ export function PasswordReauthForm({
       if (mounted.current && showReauthFailure(form, error)) return;
       if (!failure || wasToasted(error)) return;
       if (mounted.current) form.setError('root', {message: failure});
-      else toast.error(failure);
+      else notice.failure(failure);
     }
   };
 

@@ -7,8 +7,8 @@ import {
 } from '@wisp/contracts';
 import {Check, ChevronRight, CloudOff} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -160,7 +160,7 @@ function TagCreateForm() {
     } catch (error) {
       const message = tagSaveFailure(error, "Couldn't create the tag. Try again.");
       if (!message) return;
-      if (!mounted.current) toast.error(message);
+      if (!mounted.current) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
@@ -256,7 +256,7 @@ function TagEditForm({
     } catch (error) {
       const message = tagSaveFailure(error, "Couldn't save the tag. Try again.");
       if (!message) return;
-      if (!mounted.current) toast.error(message);
+      if (!mounted.current) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
@@ -265,7 +265,7 @@ function TagEditForm({
   const remove = async () => {
     await deleteTag(tag.id);
     form.close();
-    toast.success(`Deleted ${tag.name}`);
+    notice(`Deleted ${tag.name}`);
   };
 
   return (
@@ -395,12 +395,12 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
     try {
       await mergeTag({id: tag.id, intoTagId: target.id});
       form.close();
-      toast.success(`Merged ${tag.name} into ${target.name}`);
+      notice(`Merged ${tag.name} into ${target.name}`);
     } catch (error) {
       if (wasToasted(error)) return;
       const message = "Couldn't merge the tags. Try again.";
       if (mounted.current) setFailure(message);
-      else toast.error(message);
+      else notice.failure(message);
     }
   };
 

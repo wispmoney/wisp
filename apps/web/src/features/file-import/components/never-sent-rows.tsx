@@ -5,8 +5,8 @@ import type {
 } from '@wisp/contracts';
 import {ChevronRight, FileX} from 'lucide-react';
 import {useId, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -135,7 +135,7 @@ function NeverSentList({
     } catch (failure) {
       const notAdded = ids.length - landed.size;
       if (!wasToasted(failure))
-        toast.error(copy.failed(notAdded), {
+        notice.failure(copy.failed(notAdded), {
           description: 'Try again in a moment.',
           id: `bank-import-add-failed-${summary.id}`,
         });

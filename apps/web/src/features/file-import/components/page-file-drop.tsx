@@ -1,6 +1,7 @@
 import {FileUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
+
+import {notice} from '@/components/core/notice';
 
 import {droppedFiles, folderNotRead} from '../utils/dropped-files';
 import {IMPORT_TILE} from '../utils/import-tile';
@@ -57,7 +58,7 @@ export function PageFileDrop({
           if (!stale && drop === latestDrop && files.length > 0) latestOnFiles.current(files);
         },
         () => {
-          if (!stale && drop === latestDrop) folderNotRead(toast.error);
+          if (!stale && drop === latestDrop) folderNotRead(notice.failure);
         },
       );
     };

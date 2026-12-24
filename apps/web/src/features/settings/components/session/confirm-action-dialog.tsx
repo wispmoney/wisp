@@ -1,6 +1,6 @@
 import {ReactNode, useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button, ButtonProps} from '@/components/ui/button';
@@ -68,7 +68,7 @@ export function ConfirmActionDialog({
     } catch (error) {
       if (!failureMessage || wasToasted(error)) return;
       if (openRef.current) setFailed(true);
-      else toast.error(failureMessage);
+      else notice.failure(failureMessage);
     }
   };
 

@@ -212,6 +212,8 @@ const VALUES = [
   'transition-duration-press',
   'transition-duration-change',
   'transition-duration-enter',
+  'transition-duration-fade-in',
+  'transition-duration-fade-out',
   'ease-settle',
 ];
 

@@ -10,7 +10,7 @@ import {
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
-import {NoticeProvider} from '@/components/core/notice';
+import {Notices} from '@/components/core/notices';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -18,7 +18,8 @@ import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';
 
 forceStates();
-const theme = new URLSearchParams(location.search).get('theme');
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme');
 document.documentElement.classList.toggle('dark', theme === 'dark');
 
 const router = createRouter({
@@ -28,10 +29,9 @@ const router = createRouter({
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <NoticeProvider>
-      <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </NoticeProvider>
+    <Notices aboveDock={!params.has('logged-out')} />
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </React.StrictMode>,
 );

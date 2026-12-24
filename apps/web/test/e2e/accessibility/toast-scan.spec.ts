@@ -41,7 +41,7 @@ test('a toast whose time runs out during a scan stays until the scan ends', asyn
 
 test('a toast with too little contrast fails a scan', async ({page}) => {
   await failExport(page);
-  await page.addStyleTag({content: '[data-sonner-toast] [data-title] {color: #ccc !important}'});
+  await page.addStyleTag({content: '[data-notice] p {color: #444 !important}'});
 
   await expect(expectAccessible(page)).rejects.toThrow('color-contrast');
 });
