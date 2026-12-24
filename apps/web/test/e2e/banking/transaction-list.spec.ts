@@ -39,9 +39,7 @@ const markOf = (mark: Locator) =>
 const markColours = (page: Page, category?: string) =>
   page.evaluate((name) => {
     const probe = document.querySelector('main')!.appendChild(document.createElement('span'));
-    probe.style.color = name
-      ? `color-mix(in srgb, var(--color-category-${name}) 70%, var(--color-ink))`
-      : 'var(--color-ink-soft)';
+    probe.style.color = name ? `var(--color-category-${name})` : 'var(--color-ink-soft)';
     probe.style.backgroundColor = name
       ? `color-mix(in srgb, var(--color-category-${name}) 12%, var(--color-paper))`
       : 'var(--color-surface)';

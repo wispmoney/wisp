@@ -422,7 +422,10 @@ for (const context of CONTEXTS) {
     ];
     expect(mark.get('color')).toBe('var(--tone)');
     const failures = tones.flatMap(({name, colour}) => {
-      const ratio = contrast(colour, mixed(mark.get('background-color')!, context, () => colour));
+      const ratio = contrast(
+        colour,
+        mixed(mark.get('background-color')!, context, () => colour),
+      );
       return ratio < GRAPHIC ? [`${name}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
     });
     expect(failures).toEqual([]);
