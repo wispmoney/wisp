@@ -2,7 +2,6 @@ import {Link, useLocation, useNavigate} from '@tanstack/react-router';
 import type {ReportScope, ScopedSpendingPace} from '@wisp/contracts';
 import {
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   ChevronDown,
@@ -309,12 +308,6 @@ function Reading({
             </Button>
           )}
         </div>
-      </div>
-      <div className='flex justify-center'>
-        <TextLink to='/trends'>
-          What changed?
-          <ArrowRight aria-hidden />
-        </TextLink>
       </div>
       <Stats pace={pace} room={room} fallbackCurrency={fallbackCurrency} />
       {pace && currency && (

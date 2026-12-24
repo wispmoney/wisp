@@ -82,7 +82,6 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     .getByRole('link', {name: /^Example Mobile went up/})
     .getAttribute('href');
   for (const [link, href] of [
-    [home(page).spending.getByRole('link', {name: 'What changed?'}), '/trends'],
     [home(page).balance.getByRole('link', {name: /^Total balance/}), '/accounts'],
     [
       standsOut.getByRole('link', {name: /^Shopping is/}),

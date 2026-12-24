@@ -10,7 +10,7 @@ export function home(page: Page) {
   const showAll = page.getByRole('link', {name: 'Show all accounts'});
   const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
-    .getByTestId('app-phone-header')
+    .getByTestId('page-title-row')
     .getByRole('link', {name: /^\d+ accounts?\b/});
   return {
     title,
@@ -27,7 +27,6 @@ export function home(page: Page) {
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     onlyDay: spending.getByRole('link', {name: /^Only /}),
-    whatChanged: spending.getByRole('link', {name: 'What changed?'}),
     dailyFigures: spending.getByRole('button', {name: 'Daily figures'}),
     dailyTable: page.getByRole('table', {name: /^Spending by day/}),
     heldBack: line(/ha(s|ve) no data after .+Leave out /),

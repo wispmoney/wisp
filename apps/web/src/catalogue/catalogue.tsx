@@ -653,23 +653,23 @@ export function Catalogue() {
         <Specimens>
           <Specimen state='Default'>
             <TextLink data-sample='link-text' to='/'>
-              What changed?
+              Merchant history
               <ArrowRight aria-hidden />
             </TextLink>
           </Specimen>
           <Specimen state='Hover'>
             <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='Focus'>
             <TextLink data-sample='link-text-focus' data-force='focus' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='Pressed'>
             <TextLink data-force='press' to='/'>
-              What changed?
+              Merchant history
             </TextLink>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
