@@ -9,9 +9,9 @@ import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
+import {FailedLoad} from '@/components/core/failed-load';
 import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
-import {LoadErrorState} from '@/components/shared/state-message';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
 import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
@@ -21,6 +21,7 @@ import {
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -51,6 +52,7 @@ export function ReviewStep({
 }) {
   const rows = impact.data?.transactions.filter(({id}) => id !== transaction.id) ?? [];
   const online = useIsOnline();
+  const failure = useHeldFailure(impact, impact.data === undefined);
   const busy = phase === 'saving' || phase === 'checking';
   const toggle = (id: string, on: boolean) =>
     onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));
@@ -65,13 +67,13 @@ export function ReviewStep({
         category={category}
         others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
       />
-      {impact.isPending && !impact.isPaused && <RowBones count={2} />}
-      {impact.isError && online && (
-        <LoadErrorState
-          size='section'
+      {impact.isPending && !impact.isPaused && !failure && <RowBones count={2} />}
+      {failure && online && (
+        <FailedLoad
+          showsCode
+          titleAs='h3'
           title="Couldn't find similar transactions"
-          error={impact.error}
-          onRetry={() => impact.refetch()}
+          failure={failure}
         />
       )}
       {rows.length > 0 && (

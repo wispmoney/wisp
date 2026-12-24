@@ -1,12 +1,12 @@
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 
 import {FIELD_LOOK} from '@/components/core/field';
+import {notice} from '@/components/core/notice';
 import {useIsWritingTransaction} from '@/features/banking/api/transaction-writes';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 
 import {DRAFT_FAILURE} from '../../utils/details';
-import {toastFailure} from '../../utils/toast-outcome';
 import {FindOrAddTag} from '../find-or-add-tag';
 import {CommitButton} from './commit-button';
 import type {Draft, DraftChange, DraftKind} from './transaction-details';
@@ -82,7 +82,7 @@ export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {i
       onValueChange={(tags) => onChange({tags})}
       onCreated={({id}) => onChange((current) => ({tags: [...(current.tags ?? saved), id]}))}
       isShown={isShown}
-      onUnseenFailure={toastFailure}
+      onUnseenFailure={(name, message) => notice.failure(message, {description: name})}
     />
   );
 }

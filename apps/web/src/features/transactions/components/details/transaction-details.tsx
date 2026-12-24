@@ -3,6 +3,8 @@ import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
+import {notice} from '@/components/core/notice';
+import {StepMovement} from '@/components/core/step-movement';
 import {
   useCategoryCorrection,
   useCategoryImpact,
@@ -11,6 +13,7 @@ import {useGetBankTransaction} from '@/features/banking/api/use-get-bank-transac
 import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/use-notes-and-tags';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 
 import {
@@ -20,7 +23,6 @@ import {
   correctionFailure,
   undoMessage,
 } from '../../utils/details';
-import {toastFailure, toastOutcome} from '../../utils/toast-outcome';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
 import {NoteStep, SaveDraft, TagsStep} from './edit-steps';
@@ -125,7 +127,8 @@ function DetailsSession({
       correction.reset();
     }
   }
-  const {transaction, isError, error, refetch} = useGetBankTransaction(transactionId);
+  const {transaction, ...reading} = useGetBankTransaction(transactionId);
+  const unavailable = useHeldFailure(reading, transaction === undefined);
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
@@ -170,10 +173,9 @@ function DetailsSession({
       const now = latest.current;
       const kept = now.open && now.draft[kind] !== null;
       if (kept && now.step === kind) return;
-      toastFailure(
-        resolveBankTransactionDisplayTitle(current),
-        `${DRAFT_FAILURE[kind]} ${kept ? 'Try again.' : MAKE_AGAIN[kind]}`,
-      );
+      notice.failure(`${DRAFT_FAILURE[kind]} ${kept ? 'Try again.' : MAKE_AGAIN[kind]}`, {
+        description: resolveBankTransactionDisplayTitle(current),
+      });
       return;
     }
     const unchanged = latest.current.draft[kind] === draft[kind];
@@ -193,16 +195,18 @@ function DetailsSession({
     if (!outcome || outcome === 'reported') return;
     if (outcome === 'saved') return goTo('details');
     if (!latest.current.open)
-      toastFailure(resolveBankTransactionDisplayTitle(current), correctionFailure(outcome)!);
+      notice.failure(correctionFailure(outcome)!, {
+        description: resolveBankTransactionDisplayTitle(current),
+      });
   };
 
   const takeBack = async (current: BankTransaction) => {
     const outcome = await correction.takeBack();
     const message = outcome && undoMessage(outcome);
     if (!message || latest.current.open) return;
-    const about = resolveBankTransactionDisplayTitle(current);
-    if (outcome.kind === 'done') toastOutcome(about, message);
-    else toastFailure(about, message);
+    const about = {description: resolveBankTransactionDisplayTitle(current)};
+    if (outcome.kind === 'done') notice(message, about);
+    else notice.failure(message, about);
   };
 
   const backTo = () => {
@@ -242,8 +246,7 @@ function DetailsSession({
   })();
 
   const body = () => {
-    if (!transaction)
-      return <DetailsUnavailable failed={isError} error={error} onRetry={() => void refetch()} />;
+    if (!transaction) return <DetailsUnavailable failure={unavailable} />;
     switch (step) {
       case 'details':
         return (
@@ -318,8 +321,10 @@ function DetailsSession({
       }
       footer={footer}
     >
-      <div data-testid='transaction-details' className='relative flex flex-col'>
-        {body()}
+      <div data-testid='transaction-details'>
+        <StepMovement step={step} className='relative flex flex-col'>
+          {body()}
+        </StepMovement>
       </div>
     </Layer>
   );

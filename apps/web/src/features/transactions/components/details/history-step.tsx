@@ -1,11 +1,11 @@
 import type {BankTransaction, MerchantGroup} from '@wisp/contracts';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {ListEnd} from '@/components/core/list-end';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
-import {LoadErrorState} from '@/components/shared/state-message';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
   formatBankTransactionCategory,
@@ -14,6 +14,7 @@ import {
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
 import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
@@ -47,6 +48,7 @@ export function HistoryStep({
   const {merchant} = useGetMerchant(merchantGroupId);
   const {rowAccount} = useActiveBankAccounts();
   const pages = useGetMerchantTransactions(merchantGroupId);
+  const failure = useHeldFailure(pages, pages.data === undefined);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? merchant?.count ?? 0;
   return (
@@ -62,13 +64,13 @@ export function HistoryStep({
           )}
         </span>
       </div>
-      {pages.isPending && <RowBones count={3} />}
-      {pages.isError && !pages.data && (
-        <LoadErrorState
-          size='section'
+      {pages.isPending && !failure && <RowBones count={3} />}
+      {failure && (
+        <FailedLoad
+          showsCode
+          titleAs='h3'
           title="Couldn't load this merchant's transactions"
-          error={pages.error}
-          onRetry={() => pages.refetch()}
+          failure={failure}
         />
       )}
       <ul aria-label='Merchant transactions' className='@container/rows flex flex-col'>
