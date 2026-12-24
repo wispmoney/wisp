@@ -11,12 +11,13 @@ import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {barPath, barPlaces} from './bar-shapes';
+import {barLabels} from './bar-labels';
+import {BAR_EDGE, barPath, barPlaces} from './bar-shapes';
 import type {ChartLink} from './chart-link';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {ReportTable} from './report-table';
-import {useBarLayout} from './use-bar-layout';
+import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, valueScale} from './value-scale';
 
 export type BarState = 'complete' | 'so-far' | 'partly-covered';
@@ -45,6 +46,7 @@ const STATE_WORDS = {
 const LONGEST_NAME = '28 Sep – 4 Oct 2026';
 const LARGEST_ROOM_CENTS = 99_999_999;
 const BAR_TOP = 8;
+const MARK = {width: 8, height: 12};
 
 type Known = Exclude<PeriodBar, {state: 'no-data'}>;
 const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data';
@@ -218,16 +220,19 @@ function BarsPlot({
   y: (cents: number) => number;
 }) {
   const ids = useId();
-  const plot = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
-  const {width, height, labels} = useBarLayout(plot, row, bars.map(({tick}) => tick).join('|'));
+  const {
+    width,
+    height,
+    places: labels,
+  } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
   const places = barPlaces(width, bars.length, series.length);
   const slot = width / Math.max(1, bars.length);
   const hatch = `url(#${ids}-hatch)`;
   const drawn = (
-    <div ref={plot} aria-hidden className='absolute inset-0'>
+    <div aria-hidden className='absolute inset-0'>
       <svg className='absolute inset-0 size-full overflow-visible'>
         <defs>
           <MissingPattern id={`${ids}-hatch`} />
@@ -265,13 +270,8 @@ function BarsPlot({
                 key={`${bar.key}-${series[i].tone}`}
                 data-bar={bar.state}
                 data-tone={series[i].tone}
-                d={barPath(
-                  places[index][i],
-                  down(0),
-                  down(cents),
-                  bar.state === 'complete' ? 0 : 1.5,
-                )}
-                {...lookOf(bar.state, series[i].tone, ids)}
+                {...barLook(bar.state, series[i].tone, ids)}
+                d={barPath(places[index][i], down(0), down(cents), edgeOf(bar.state))}
               />
             ))
           ) : (
@@ -287,13 +287,21 @@ function BarsPlot({
           ),
         )}
         {usual !== null && (
-          <path
-            data-testid='usual-line'
-            d={`M0 ${down(usual)} H${width}`}
-            stroke='var(--color-usual)'
-            strokeWidth='1.6'
-            strokeDasharray='4 4'
-          />
+          <>
+            <path
+              d={`M0 ${down(usual)} H${width}`}
+              stroke='var(--color-paper)'
+              strokeWidth='4'
+              data-usual-edge=''
+            />
+            <path
+              data-testid='usual-line'
+              d={`M0 ${down(usual)} H${width}`}
+              stroke='var(--color-usual)'
+              strokeWidth='1.6'
+              strokeDasharray='4 4'
+            />
+          </>
         )}
       </svg>
       <div
@@ -333,10 +341,12 @@ function BarsPlot({
   );
 }
 
-function lookOf(state: BarState, tone: BarSeries['tone'], ids: string) {
+const edgeOf = (state: BarState) => (state === 'complete' ? 0 : BAR_EDGE);
+
+function barLook(state: BarState, tone: BarSeries['tone'], ids: string) {
   const colour = TONE[tone];
   if (state === 'complete') return {fill: colour};
-  const edge = {stroke: colour, strokeWidth: 1.5};
+  const edge = {stroke: colour, strokeWidth: BAR_EDGE};
   if (state === 'so-far') return {...edge, fill: colour, fillOpacity: 0.14};
   return {...edge, fill: `url(#${ids}-${tone})`};
 }
@@ -355,6 +365,15 @@ function StripedPattern({id, colour}: {id: string; colour: string}) {
   );
 }
 
+function BarMark({state, tone}: {state: 'complete' | 'so-far'; tone: BarSeries['tone']}) {
+  const {width, height} = MARK;
+  return (
+    <svg aria-hidden data-bar-mark={state} width={width} height={height} className='shrink-0'>
+      <path {...barLook(state, tone, '')} d={barPath({left: 0, width}, height, 0, edgeOf(state))} />
+    </svg>
+  );
+}
+
 function Legend({
   series,
   usual,
@@ -364,13 +383,12 @@ function Legend({
   usual: string | undefined;
   soFar: boolean;
 }) {
-  const square = 'size-2.5 rounded-check';
   return (
     <ul className='flex flex-wrap gap-x-4 text-detail text-ink-quiet *:flex *:items-center *:gap-1.5'>
       {series.length > 1 &&
         series.map(({label, tone}) => (
           <li key={label}>
-            <i aria-hidden className={cn(square, tone === 'out' ? 'bg-spending' : 'bg-positive')} />
+            <BarMark state='complete' tone={tone} />
             {label}
           </li>
         ))}
@@ -382,10 +400,7 @@ function Legend({
       )}
       {soFar && (
         <li>
-          <i
-            aria-hidden
-            className={cn(square, 'border-(length:--spacing-bar-edge) border-spending')}
-          />
+          <BarMark state='so-far' tone='out' />
           So far
         </li>
       )}

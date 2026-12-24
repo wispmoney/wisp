@@ -1,3 +1,5 @@
+import {type RowRoom, areClear} from './row-places';
+
 export function dateShift(index: number, count: number) {
   if (index === count - 1) return 1;
   return index === 0 ? 0 : 0.5;
@@ -12,21 +14,17 @@ export function datesToTry(count: number, most: number) {
   return [...new Set([last, ...tries.flat()])].sort((a, b) => a - b);
 }
 
-export function chartDates(
-  {plot, labels, gap}: {plot: number; labels: readonly number[]; gap: number},
-  most: number,
-) {
-  const count = labels.length;
+export function chartDates({plot, line, labels}: RowRoom, count: number, most: number) {
   const last = count - 1;
-  const start = (index: number) =>
-    (last === 0 ? plot : (plot * index) / last) - dateShift(index, count) * labels[index];
-  const clear = (shown: number[]) =>
-    shown.every(
-      (index, i) => i === 0 || start(index) - start(shown[i - 1]) - labels[shown[i - 1]] >= gap,
-    );
+  const widths = new Map(datesToTry(count, most).map((index, i) => [index, labels[i]]));
+  const place = (index: number) => {
+    const width = widths.get(index)!;
+    const day = last === 0 ? plot : (plot * index) / last;
+    return {width, left: day - dateShift(index, count) * width};
+  };
   for (let gaps = Math.min(most, last); gaps > 0; gaps -= 1) {
     const shown = spread(last, gaps);
-    if (clear(shown)) return shown;
+    if (areClear(shown.map(place), line / 2)) return shown;
   }
   return [last];
 }

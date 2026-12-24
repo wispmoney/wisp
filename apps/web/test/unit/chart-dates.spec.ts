@@ -2,7 +2,13 @@ import {expect, test} from 'vitest';
 
 import {chartDates, dateShift, datesToTry} from '../../src/components/charts/chart-dates';
 
-const GAP = 8;
+const LINE = 16;
+const GAP = LINE / 2;
+
+const datesFor = (plot: number, labels: number[]) => {
+  const tried = datesToTry(labels.length, 5).map((index) => labels[index]);
+  return chartDates({plot, line: LINE, labels: tried}, labels.length, 5);
+};
 
 const drawn = (plot: number, labels: number[], shown: number[]) =>
   shown.map((index) => {
@@ -16,7 +22,7 @@ test('a month of any length shows the first and last day and as many between as 
     for (const width of [30, 45, 62])
       for (let days = 1; days <= 31; days += 1) {
         const labels = Array.from({length: days}, (_, index) => (index < 9 ? width : width + 8));
-        const shown = chartDates({plot, labels, gap: GAP}, 5);
+        const shown = datesFor(plot, labels);
         const where = `${days} days, ${plot}px, ${width}px labels`;
         expect(shown[shown.length - 1], where).toBe(days - 1);
         expect(shown.length, where).toBeLessThanOrEqual(6);
@@ -31,7 +37,7 @@ test('a month of any length shows the first and last day and as many between as 
 
 test('the days shown are spread over the month, fewer where the labels are wider', () => {
   const month = (width: number) => Array.from({length: 31}, () => width);
-  expect(chartDates({plot: 600, labels: month(40), gap: GAP}, 5)).toEqual([0, 6, 12, 18, 24, 30]);
-  expect(chartDates({plot: 262, labels: month(60), gap: GAP}, 5)).toEqual([0, 15, 30]);
-  expect(chartDates({plot: 100, labels: month(60), gap: GAP}, 5)).toEqual([30]);
+  expect(datesFor(600, month(40))).toEqual([0, 6, 12, 18, 24, 30]);
+  expect(datesFor(262, month(60))).toEqual([0, 15, 30]);
+  expect(datesFor(100, month(60))).toEqual([30]);
 });

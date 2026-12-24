@@ -5,10 +5,10 @@ import {extendTailwindMerge} from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
+      radius: ['check'],
       spacing: [
         'mark',
         'dated-mark',
-        'table-lines',
         'identity-mark',
         'identity-mark-wide',
         'effect-mark',

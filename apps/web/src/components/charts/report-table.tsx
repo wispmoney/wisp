@@ -30,6 +30,7 @@ const ROW =
 const PRESSED_ROW =
   'pointer-coarse:gap-y-press-gap pointer-coarse:[--day-space:calc(var(--spacing-press-gap)/2)]';
 const NAME = 'absolute top-(--day-space) left-0 text-left font-normal';
+const TWO_LINES = 'min-h-[calc(2lh+2*var(--day-space)+1px)]';
 const NAME_ROOM = {
   day: {row: 'pl-14.5', name: undefined},
   period: {row: 'pl-33', name: 'w-31'},
@@ -75,11 +76,7 @@ export function ReportTable({
       </thead>
       <tbody role='rowgroup'>
         {rows.map(({key, name: shown, spokenName, detail, cells}) => (
-          <tr
-            key={key}
-            {...row}
-            className={cn(ROW, PRESSED_ROW, nameRoom, detail && 'min-h-table-lines')}
-          >
+          <tr key={key} {...row} className={cn(ROW, PRESSED_ROW, nameRoom, detail && TWO_LINES)}>
             <th role='rowheader' scope='row' className={name}>
               {spokenName ? (
                 <>

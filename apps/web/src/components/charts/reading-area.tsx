@@ -68,26 +68,25 @@ export function ReadingArea({
     onPick(Math.min(count - 1, Math.max(0, to)));
   };
   return (
-    <div
-      ref={plot}
-      role='slider'
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={1}
-      aria-valuemax={count}
-      aria-valuenow={at + 1}
-      aria-valuetext={valueText}
-      className={cn(
-        CHART_TOUCH_AREA,
-        'relative cursor-crosshair rounded-focus focus-ring focus-inside',
-      )}
-      {...data}
-      {...handlers}
-      onPointerDown={onMouseDrag}
-      onPointerMove={onMouseDrag}
-      onKeyDown={onKeyDown}
-    >
-      {children}
+    <div className='scroll-ring relative isolate grid rounded-focus'>
+      <div
+        ref={plot}
+        role='slider'
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={at + 1}
+        aria-valuetext={valueText}
+        className={cn(CHART_TOUCH_AREA, 'relative cursor-crosshair outline-none')}
+        {...data}
+        {...handlers}
+        onPointerDown={onMouseDrag}
+        onPointerMove={onMouseDrag}
+        onKeyDown={onKeyDown}
+      >
+        {children}
+      </div>
     </div>
   );
 }

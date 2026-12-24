@@ -28,7 +28,8 @@ export function valueScale(
 ) {
   const {low, high} = rangeOf(values, zero);
   const unit = Math.max(100, 10 ** Math.floor(Math.log10(Math.max(100, high - low) / 3)));
-  const step = (STEPS.find((size) => size * unit * 3 >= high - low) ?? 10) * unit;
+  const step =
+    (STEPS.find((size) => (size * unit) % 100 === 0 && size * unit * 3 >= high - low) ?? 10) * unit;
   const min = Math.floor(low / step) * step;
   const max = Math.max(Math.ceil(high / step) * step, min + step * 3);
   const ticks = Array.from({length: Math.round((max - min) / step) + 1}, (_, i) => min + i * step);
@@ -73,18 +74,18 @@ export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
   return runs;
 }
 
-function axisMoney(cents: number, currency: string, wide: boolean) {
-  return getFormatter(`axis:${currency}:${wide}`, {
+const compactMoney = (cents: number, currency: string, maximumFractionDigits: number) =>
+  getFormatter(`axis:${currency}:${maximumFractionDigits}`, {
     style: 'currency',
     currency,
-    ...(wide ? {maximumFractionDigits: 0} : {notation: 'compact', maximumFractionDigits: 1}),
+    notation: 'compact',
+    maximumFractionDigits,
   })
     .format(cents / 100)
     .replace(/K$/, 'k');
-}
 
 export function axisLabels(ticks: readonly number[], currency: string, wide: boolean) {
-  const labels = ticks.map((tick) => axisMoney(tick, currency, wide));
-  const repeats = new Set(labels).size < labels.length;
-  return repeats ? ticks.map((tick) => formatWholeMoney(tick / 100, currency)) : labels;
+  const short = ticks.map((cents) => compactMoney(cents, currency, 1));
+  const isExact = ticks.every((cents, i) => compactMoney(cents, currency, 9) === short[i]);
+  return isExact && !wide ? short : ticks.map((cents) => formatWholeMoney(cents / 100, currency));
 }

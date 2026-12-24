@@ -3,10 +3,10 @@ import {useId, useRef} from 'react';
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
 
-import {dateShift, datesToTry} from './chart-dates';
+import {chartDates, dateShift, datesToTry} from './chart-dates';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
-import {useChartDates} from './use-chart-dates';
+import {useRowPlaces} from './use-row-places';
 import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
@@ -24,6 +24,7 @@ export type LinePoint = {
   label: string;
   value: number | null;
   usual?: number | null;
+  carriedOn?: boolean;
 };
 
 type LineChartProps = ReadingAreaProps & {
@@ -37,6 +38,13 @@ type LineChartProps = ReadingAreaProps & {
 
 const valuesOf = (points: LinePoint[]) =>
   points.flatMap(({value, usual}) => [value ?? [], usual ?? []].flat());
+
+const AROUND = {
+  x: -PLOT_WIDTH,
+  width: 3 * PLOT_WIDTH,
+  y: -PLOT_HEIGHT,
+  height: 3 * PLOT_HEIGHT,
+};
 
 const isKnown = ({value}: LinePoint) => value !== null;
 
@@ -60,10 +68,13 @@ export function LineChart({
     points
       .slice(run.from, run.to + 1)
       .map((point, offset) => ({index: run.from + offset, cents: value(point)}));
-  const step = count <= 1 ? 2 * PLOT_WIDTH : PLOT_WIDTH / (count - 1);
+  const step = count === 0 ? 2 * PLOT_WIDTH : PLOT_WIDTH / Math.max(1, count - 1);
   const top = y(ticks[ticks.length - 1]);
   const bottom = y(ticks[0]);
-  const unfinished = running && known.length > 0 ? known[known.length - 1].to : null;
+  const carried = runsOf(points, ({carriedOn}) => carriedOn === true);
+  const lastKnown = known.length > 0 ? known[known.length - 1].to : null;
+  const unfinished =
+    running && lastKnown !== null && !points[lastKnown].carriedOn ? lastKnown : null;
 
   const plot = (
     <>
@@ -87,6 +98,19 @@ export function LineChart({
             <rect width={PLOT_WIDTH} height={PLOT_HEIGHT} fill={`url(#${ids}-wash)`} />
           </mask>
           <MissingPattern id={`${ids}-hatch`} />
+          <mask id={`${ids}-faint`} maskUnits='userSpaceOnUse' {...AROUND}>
+            <rect {...AROUND} fill='white' />
+            {carried.map(({from, to}) => (
+              <rect
+                key={from}
+                {...AROUND}
+                x={x(Math.max(0, from - 1))}
+                width={to === count - 1 ? AROUND.width : x(to) - x(Math.max(0, from - 1))}
+                fillOpacity='.6'
+                data-chart-carried=''
+              />
+            ))}
+          </mask>
         </defs>
         <GridLines ticks={ticks} y={y} />
         {unknown.map(({from, to}) => (
@@ -100,41 +124,43 @@ export function LineChart({
             fill={`url(#${ids}-hatch)`}
           />
         ))}
-        {known.map((run) => {
-          const drawn = pointsOf(run, ({value}) => value!);
-          const line = smoothPath(drawn, x, y);
-          const [start, end] = [x(run.from), x(run.to)];
-          const isAlone = drawn.length === 1;
-          return (
-            <g key={run.from}>
-              {/* https://www.w3.org/TR/SVG2/pservers.html#LinearGradientElementGradientUnitsAttribute: a gradient sized to its shape paints nothing on a flat one. */}
-              <linearGradient
-                id={`${ids}-ink-${run.from}`}
-                gradientUnits='userSpaceOnUse'
-                x1={start}
-                x2={end}
-              >
-                <stop stopColor='var(--color-bloom-start)' />
-                <stop offset='.6' stopColor='var(--color-spending)' />
-                <stop offset='1' stopColor='var(--color-bloom-end)' />
-              </linearGradient>
-              <path
-                d={`${line} L${end} ${y(base)} L${start} ${y(base)} Z`}
-                fill={`url(#${ids}-bloom)`}
-                mask={`url(#${ids}-veil)`}
-              />
-              <path
-                d={isAlone ? `${line} h0.01` : line}
-                fill='none'
-                stroke={isAlone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
-                strokeWidth={isAlone ? 6 : 2.45}
-                strokeLinecap='round'
-                vectorEffect='non-scaling-stroke'
-                data-chart-line=''
-              />
-            </g>
-          );
-        })}
+        <g mask={carried.length > 0 ? `url(#${ids}-faint)` : undefined}>
+          {known.map((run) => {
+            const drawn = pointsOf(run, ({value}) => value!);
+            const line = smoothPath(drawn, x, y);
+            const [start, end] = [x(run.from), x(run.to)];
+            const isAlone = drawn.length === 1;
+            return (
+              <g key={run.from}>
+                {/* https://www.w3.org/TR/SVG2/pservers.html#LinearGradientElementGradientUnitsAttribute: a gradient sized to its shape paints nothing on a flat one. */}
+                <linearGradient
+                  id={`${ids}-ink-${run.from}`}
+                  gradientUnits='userSpaceOnUse'
+                  x1={start}
+                  x2={end}
+                >
+                  <stop stopColor='var(--color-bloom-start)' />
+                  <stop offset='.6' stopColor='var(--color-spending)' />
+                  <stop offset='1' stopColor='var(--color-bloom-end)' />
+                </linearGradient>
+                <path
+                  d={`${line} L${end} ${y(base)} L${start} ${y(base)} Z`}
+                  fill={`url(#${ids}-bloom)`}
+                  mask={`url(#${ids}-veil)`}
+                />
+                <path
+                  d={isAlone ? `${line} h0.01` : line}
+                  fill='none'
+                  stroke={isAlone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
+                  strokeWidth={isAlone ? 6 : 2.45}
+                  strokeLinecap='round'
+                  vectorEffect='non-scaling-stroke'
+                  data-chart-line=''
+                />
+              </g>
+            );
+          })}
+        </g>
         {usualRuns.map((run) => (
           <path
             key={run.from}
@@ -204,16 +230,21 @@ function PointLabels({points}: {points: LinePoint[]}) {
   const row = useRef<HTMLDivElement>(null);
   const count = points.length;
   const most = wide ? 5 : 3;
-  const shown = useChartDates(row, points.map(({label}) => label).join(), count, most);
+  const tried = datesToTry(count, most);
+  const {places: shown} = useRowPlaces(
+    row,
+    tried.map((index) => points[index].label).join(),
+    (room) => chartDates(room, count, most),
+  );
   const x = indexScale(count);
   return (
     <div
       ref={row}
       aria-hidden
       data-chart-labels=''
-      className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
+      className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
     >
-      {datesToTry(count, most).map((index) => (
+      {tried.map((index) => (
         <span
           key={points[index].key}
           className={cn('absolute whitespace-nowrap', !shown.includes(index) && 'invisible')}
