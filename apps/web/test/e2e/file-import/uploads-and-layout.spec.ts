@@ -387,6 +387,33 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(toasts(page)).toBeHidden();
   });
 
+  test("files dropped after a failed import close that failure's message", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {release} = await holdUploads(page, (route) => fulfillError(route, 500));
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles(THREE.slice(0, 1));
+    try {
+      await files.confirm();
+      await expect(files.importing).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(files.sheet).toBeHidden();
+      await setToastsPaused(page, true);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText("Couldn't import these files");
+
+    await files.drop(page.getByRole('main'), [
+      {name: 'dropped.xml', content: statementOf('2026-04-02')},
+    ]);
+    await expect(files.checkHeading).toBeVisible();
+    await expect(toasts(page)).toBeHidden();
+  });
+
   test('a lost connection keeps Check before you import for another try', async ({
     page,
     freshAccount: _account,

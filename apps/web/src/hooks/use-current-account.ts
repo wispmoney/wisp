@@ -1,6 +1,7 @@
 import {type QueryClient, useQuery} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 import {loadedThisPage} from '@/utils/saved-data';
 
@@ -12,6 +13,13 @@ export const markSavedSessionShown = () => {
 };
 export const wasSavedSessionShown = () => savedSessionShown;
 
+export function endPreviousSession(client: QueryClient, next: Account | null) {
+  const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  const hasEnded = !!previous && previous.id !== next?.id;
+  if (hasEnded) notice.endSession();
+  return hasEnded;
+}
+
 export const currentAccountQuery = {
   queryKey: CURRENT_ACCOUNT_KEY,
   queryFn: async ({client, signal}: {client: QueryClient; signal: AbortSignal}) => {
@@ -19,9 +27,8 @@ export const currentAccountQuery = {
       expectUnauthorized: true,
       neededByWholeApp: true,
     });
-    const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
     signal.throwIfAborted();
-    if (previous && previous.id !== account.id)
+    if (endPreviousSession(client, account))
       client.removeQueries({predicate: ({queryKey}) => queryKey[0] !== CURRENT_ACCOUNT_KEY[0]});
     return account;
   },
