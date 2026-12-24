@@ -514,6 +514,7 @@ test.describe('on a touch screen', () => {
       'aria-valuetext',
       'November 2026, so far: −€1,200 left over, €0 in, €1,200 out',
     );
+    await expect(slider).toHaveCSS('cursor', 'crosshair');
     const table = chart(page).getByRole('table', {name: 'Left over per month'});
     await expect(table.getByRole('row')).toHaveCount(13);
     await expect(table.getByRole('row', {name: /^March 2026/})).toHaveText(

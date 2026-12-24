@@ -23,6 +23,7 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
+import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
 
 type Visit = {url: string; ready: Locator[]};
@@ -248,7 +249,9 @@ for (const {route, width = 1280, visit} of PAGES) {
   test.describe(`${route}`, () => {
     test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
 
-    test('has no serious or critical accessibility findings', async ({page}) => {
+    test('has no serious or critical accessibility findings, and a hand on every working control', async ({
+      page,
+    }) => {
       const {url, ready} = await visit(page);
       await page.goto(url);
 
@@ -261,6 +264,7 @@ for (const {route, width = 1280, visit} of PAGES) {
       for (const content of ready) await expect(content).toBeVisible();
       await expectLoaded(page);
       await expectAccessible(page);
+      await expectPointers(page);
     });
   });
 }

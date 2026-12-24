@@ -68,7 +68,7 @@ export function ChartSlider({
       aria-valuenow={current + 1}
       aria-valuetext={valueText}
       className={cn(
-        'relative touch-pan-y touch-pinch-zoom rounded-sm select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        'relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-sm select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
         className,
       )}
       onPointerMove={(event) =>

@@ -18,7 +18,7 @@ export function Fold({title, children}: {title: ReactNode; children: ReactNode})
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(!open)}
-        className={cn(FOLD, 'cursor-pointer')}
+        className={FOLD}
       >
         <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
         <ChevronRight

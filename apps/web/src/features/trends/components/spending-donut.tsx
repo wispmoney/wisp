@@ -175,7 +175,7 @@ function Slice({
         role='img'
         aria-label={label}
         tabIndex={0}
-        className='outline-none'
+        className='cursor-crosshair outline-none'
         onClick={() => onActive(slice.key)}
         {...events}
       >

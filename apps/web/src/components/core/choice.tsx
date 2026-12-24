@@ -7,7 +7,7 @@ import {selectionHaptic} from '@/utils/haptics';
 import {LineBone} from './line-bone';
 
 export const CHOICE =
-  'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 py-1.5 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
+  'row-surface flex min-h-choice w-full items-center gap-3 py-1.5 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:opacity-50';
 
 export function Tick({checked}: {checked: boolean}) {
   return (
@@ -110,7 +110,6 @@ export function Choice({
       className={cn(
         CHOICE,
         detail && 'min-h-choice-lines',
-        locked && 'cursor-default',
         locked === 'offline' && 'opacity-50',
         className,
       )}

@@ -154,7 +154,7 @@ export function PanelBarChart({
     <div className='relative'>
       {measurer}
       <ChartContainer
-        className={cn('aspect-auto w-full', PANEL_CHART_HEIGHTS[size])}
+        className={cn('aspect-auto w-full cursor-crosshair', PANEL_CHART_HEIGHTS[size])}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
         role='img'
         aria-label={label}
@@ -162,6 +162,8 @@ export function PanelBarChart({
         <BarChart
           data={data}
           margin={{left: 0, right: 4, top: 12, bottom: 0}}
+          // Recharts: sets its own cursor on the chart surface.
+          style={{cursor: 'inherit'}}
           barGap={1}
           barCategoryGap='22%'
         >

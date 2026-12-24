@@ -227,7 +227,7 @@ export function Button({
       aria-disabled={busy || undefined}
       onClick={busy ? ignore : onClick}
       className={cn(
-        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
+        'inline-flex items-center font-text',
         'transition-[background-color,color,scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS[variant],

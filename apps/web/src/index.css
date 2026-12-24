@@ -1943,6 +1943,34 @@
   }
 }
 
+/* apps/web/DESIGN.md, "Controls": the pointer is a hand on everything a click acts on. */
+@layer base {
+  :is(
+    a[href],
+    button,
+    summary,
+    input:is([type='checkbox'], [type='radio']),
+    label:has(input:is([type='checkbox'], [type='radio']), button:is([role='checkbox'], [role='switch'])),
+    [role='option'],
+    [role^='menuitem']
+  ) {
+    cursor: pointer;
+    &:is(:disabled, [aria-disabled='true'], [aria-busy='true']),
+    &:is(label):has(:disabled) {
+      cursor: default;
+    }
+  }
+  ::-webkit-calendar-picker-indicator,
+  ::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+  /* Chrome: a date field has the arrow of its own. */
+  input[type='date']:enabled,
+  [data-field]:not(:has(:disabled)) {
+    cursor: text;
+  }
+}
+
 body:has([data-side-sheet][data-state='open']) [data-notices] {
   margin-inline: 0 auto;
 }
