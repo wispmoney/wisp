@@ -1,4 +1,4 @@
-import type {Page, Route} from '@playwright/test';
+import type {Locator, Page, Route} from '@playwright/test';
 import type {
   BankConnectionAuthorizationResponse,
   BankLogo,
@@ -378,11 +378,19 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(monthButton).toHaveText('1 – 28 Oct');
 });
 
-for (const {device, viewport} of [
-  {device: 'phone', viewport: {width: 390, height: 700}},
-  {device: 'desktop', viewport: {width: 1440, height: 700}},
+for (const {device, viewport, balanceLinks} of [
+  {
+    device: 'phone',
+    viewport: {width: 390, height: 700},
+    balanceLinks: (balance: Locator) => balance,
+  },
+  {
+    device: 'desktop',
+    viewport: {width: 1440, height: 700},
+    balanceLinks: (balance: Locator) => balance.getByRole('link'),
+  },
 ])
-  test(`on a ${device}, Back from a row or a heading's link returns to it, at the same place on Home`, async ({
+  test(`on a ${device}, Back from every kind of link on Home returns to it, at the same place`, async ({
     page,
     bankData,
   }) => {
@@ -391,8 +399,18 @@ for (const {device, viewport} of [
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
     await expectLoaded(page.getByRole('main'));
-    const {section} = home(page);
+    const {balance, section, spending} = home(page);
+    expect(
+      await page
+        .getByRole('main')
+        .locator('a:not([data-report-opener]):not([href="/settings"])')
+        .evaluateAll((links) => links.map((link) => link.textContent)),
+    ).toEqual([]);
     for (const [link, url] of [
+      [spending.getByRole('link', {name: /^Income/}), /\/transactions\?/],
+      [spending.getByRole('link', {name: /^Left over/}), /\/transactions\?/],
+      [balanceLinks(balance).first(), /\/accounts$/],
+      [balanceLinks(balance).last(), /\/accounts/],
       [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
       [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],

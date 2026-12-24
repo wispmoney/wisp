@@ -15,7 +15,12 @@ import {
   homeStandsOut,
   mockSyntheticHome,
 } from '../../data/home-history.data';
-import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
+import {
+  UNBROKEN_BANK,
+  mockWorstHome,
+  worstCase,
+  worstConnections,
+} from '../../data/home-worst-case.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
 import {
@@ -100,9 +105,40 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   expect.soft((await boxOf(spending)).height).toBeLessThan(30);
 }
 
+async function expectAwaitedRow(page: Page, detail: string) {
+  const row = home(page)
+    .section('Coming up')
+    .getByRole('link', {name: /No data yet from/});
+  await expect(row).toHaveAccessibleName(new RegExp(UNBROKEN_BANK));
+  const line = await row
+    .getByText(detail)
+    .first()
+    .evaluate((text) => {
+      const {lineHeight} = getComputedStyle(text);
+      return text.getBoundingClientRect().height / parseFloat(lineHeight);
+    });
+  expect.soft(line, 'lines the late bank takes').toBeCloseTo(1, 1);
+}
+
 async function expectOneOffRow(page: Page, width: number) {
   if (width === 1440 || width === 390)
     expect.soft((await boxOf(oneOffOf(page))).height).toBe(width >= WIDE ? 51 : 64);
+}
+
+async function expectStatsShareLine(page: Page) {
+  const stats = await home(page)
+    .spending.getByRole('link', {name: /^(Income|Left over)/})
+    .evaluateAll((links) =>
+      links.map((link) => ({
+        cell: link.getBoundingClientRect().top,
+        amount: link.querySelector('.figure')!.getBoundingClientRect().bottom,
+        icon: link.querySelector('svg')!.getBoundingClientRect().width,
+      })),
+    );
+  expect.soft(stats).toHaveLength(2);
+  const [income, left] = stats;
+  if (income.cell === left.cell) expect.soft(left.amount).toBeCloseTo(income.amount, 0);
+  expect.soft(left.icon).toBe(income.icon);
 }
 
 async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
@@ -111,6 +147,8 @@ async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
     await capturePolish(page, `home-large-text-worst-case-${theme}-${width}.png`, width >= 640);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenOnHome(page), '150% text').toEqual({amounts: [], outside: []});
+    await expectAwaitedRow(page, `No data yet from ${UNBROKEN_BANK}`);
+    await expectStatsShareLine(page);
   });
 }
 
@@ -160,6 +198,7 @@ test.describe('with worst-case data', () => {
       await mockWorstHome(page);
       await page.goto('/');
       await expectHomeFits(page, 'worst-case', width, theme);
+      await expectAwaitedRow(page, `No data yet from ${UNBROKEN_BANK}`);
       await expectFitsAtLargeText(page, width, theme);
       await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
         'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',

@@ -9,7 +9,7 @@ import {CategoryMark, MerchantMark, SeriesMark} from '@/features/banking/compone
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 
 import {type HomeLink, useHomeLinks} from '../use-home-opener';
-import {rememberSectionCounts} from '../utils/section-counts';
+import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
 
@@ -26,10 +26,7 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
   const linkFrom = useHomeLinks('standsOut');
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
-    rememberSectionCounts({
-      standsOut: items.length,
-      standsOutRoom: Math.round(list.current?.offsetHeight ?? 0),
-    });
+    rememberSectionCounts({standsOutRoom: roomOf(list.current)});
   }, [items]);
   if (items.length === 0) return null;
   return (
@@ -37,14 +34,13 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
       <RowList ref={list} columns={2}>
         {items.map((item) => {
           const {title, detail} = standsOutWords(item, baseCurrency, now);
-          const endsInName = item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF';
           return (
             <li key={keyOf(item)}>
               <RowLink
                 {...linkFrom(keyOf(item), linkOf(item))}
                 {...END[item.kind]}
                 leading={<ItemMark item={item} />}
-                title={endsInName ? title : <MoneyWords size='amount'>{title}</MoneyWords>}
+                title={<Title item={item}>{title}</Title>}
                 detail={
                   <>
                     <MoneyWords size='detail'>{detail}</MoneyWords>
@@ -76,15 +72,33 @@ function linkOf(item: StandsOutItem): HomeLink {
   };
 }
 
+function Title({item, children: title}: {item: StandsOutItem; children: string}) {
+  if (item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF') return title;
+  if (item.kind !== 'PRICE_RISE') return <MoneyWords size='amount'>{title}</MoneyWords>;
+  const {name} = item.series;
+  return (
+    <span className='flex flex-wrap gap-x-1'>
+      <span className='line-clamp-2 min-w-0'>{name}</span>{' '}
+      <span>
+        <MoneyWords size='amount'>{title.slice(name.length).trimStart()}</MoneyWords>
+      </span>
+    </span>
+  );
+}
+
 function OneOffCategory({item}: {item: StandsOutItem}) {
   const category = item.kind === 'ONE_OFF' ? item.transaction.category : null;
   if (!category) return null;
   const {icon: Icon} = categoryMark(category);
+  const [first, ...rest] = categoryLabel(category).split(' ');
   return (
     <>
       {' · '}
-      <Icon aria-hidden />
-      {categoryLabel(category)}
+      <span className='whitespace-nowrap'>
+        <Icon aria-hidden />
+        {first}
+      </span>
+      {rest.map((word) => ` ${word}`)}
     </>
   );
 }

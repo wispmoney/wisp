@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useMemo, useRef, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
@@ -21,15 +21,17 @@ import {useNow} from '@/hooks/use-now';
 import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
+import {useFirstVisit} from '../use-first-visit';
 import {useFocusOpener} from '../use-home-opener';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
+import {orOffline} from '../utils/or-offline';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
-import {FailedSection, LoadingSection} from './home-section';
+import {FailedSection, LoadingSection, LoadingTogether} from './home-section';
 import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsYou} from './needs-you';
@@ -70,13 +72,12 @@ export function HomeSections({
     now,
   });
 
-  const root = useRef<HTMLDivElement>(null);
-  useFocusOpener(root, search);
-  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data);
-  const comingFailure = useHeldFailure(recurring, !recurring.data);
-  const latestFailure = useHeldFailure(latest, !latest.data);
+  useFocusOpener(search);
+  const standsOutFailure = useHeldFailure(orOffline(standsOutRead), !standsOutRead.data);
+  const comingFailure = useHeldFailure(orOffline(recurring), !recurring.data);
+  const latestFailure = useHeldFailure(orOffline(latest), !latest.data);
   const spendingFailure = useHeldFailure(
-    reading,
+    orOffline(reading),
     !reading.pace,
     JSON.stringify([search.period, search.accounts]),
   );
@@ -121,9 +122,33 @@ export function HomeSections({
   const balanceFailed = !wide && failure !== undefined && !connections;
   const accountNames = useAccountNames();
   const names = (id: string) => accountNames.get(id) ?? 'An account';
+  const standsOutCount = standsOut?.items.length;
   useEffect(() => {
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
-  }, [latestCount]);
+    if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
+    if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
+  }, [latestCount, standsOutCount, dueRows]);
+
+  const isAnswered: Record<HomeSectionKey, boolean> = {
+    needs: Boolean(needs ?? needsFailure),
+    standsOut: Boolean(standsOut ?? standsOutFailure),
+    coming: Boolean(due ?? comingFailure),
+    latest: Boolean(transactions ?? latestFailure),
+  };
+  const onScreen = layout.order.filter(
+    (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
+  );
+  const firstVisit = useFirstVisit({
+    sections: onScreen,
+    isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
+    isAnswered: (key) => isAnswered[key],
+  });
+  const rowsLoading: Record<HomeSectionKey, number> = {
+    needs: firstVisit.isFirst ? Math.max(1, counts.needs) : counts.needs,
+    standsOut: counts.standsOut,
+    coming: counts.due,
+    latest: Math.min(rows, counts.latest),
+  };
 
   const sections: Record<HomeSectionKey, ReactNode> = {
     needs: (
@@ -132,19 +157,19 @@ export function HomeSections({
         failedTitle="Couldn't load what needs you"
         loaded={needs}
         failure={needsFailure}
-        count={counts.needs}
+        count={rowsLoading.needs}
         height={counts.needsRoom}
       >
         {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
       </Section>
     ),
-    standsOut: !band && (
+    standsOut: (
       <Section
         part='standsOut'
         failedTitle="Couldn't load what stands out"
         loaded={standsOut}
         failure={standsOutFailure}
-        count={counts.standsOut}
+        count={rowsLoading.standsOut}
         height={counts.standsOutRoom}
       >
         {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
@@ -156,7 +181,7 @@ export function HomeSections({
         failedTitle="Couldn't load what's coming up"
         loaded={due}
         failure={comingFailure}
-        count={counts.due}
+        count={rowsLoading.coming}
         height={counts.dueRoom}
       >
         {(due) => (
@@ -170,7 +195,8 @@ export function HomeSections({
         failedTitle="Couldn't load your latest transactions"
         loaded={transactions}
         failure={latestFailure}
-        count={Math.min(rows, counts.latest)}
+        count={rowsLoading.latest}
+        height={counts.latestRoom}
         action={<AllTransactionsLink />}
       >
         {(transactions) => <LatestTransactions transactions={transactions} today={today} />}
@@ -182,7 +208,6 @@ export function HomeSections({
     <PageColumns
       main={
         <HomeStack
-          ref={root}
           startsWithText={band !== undefined || (balanceFailed && !settings?.setupRequired)}
         >
           {balanceFailed && <FailedLoad title="Couldn't load your balance" failure={failure} />}
@@ -200,12 +225,12 @@ export function HomeSections({
               names={names}
             />
           )}
-          {layout.order
-            .filter((key) => !layout.hidden.includes(key))
-            .map((key) => (
-              <Fragment key={key}>{sections[key]}</Fragment>
-            ))}
-          <ArrangeHome layout={layout} onChange={setLayout} />
+          {firstVisit.isTogether ? (
+            <LoadingTogether counts={onScreen.map((key) => rowsLoading[key])} />
+          ) : (
+            onScreen.map((key) => <Fragment key={key}>{sections[key]}</Fragment>)
+          )}
+          {firstVisit.hasSettled && <ArrangeHome layout={layout} onChange={setLayout} />}
         </HomeStack>
       }
       side={

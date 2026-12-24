@@ -22,6 +22,7 @@ import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
+import {startFont} from './utils/start-font';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -60,7 +61,6 @@ window.addEventListener('pageshow', (event) => {
 drawUnderAndroidGestureBar();
 
 const PAGES_WITHOUT_INTER = ['/transactions'];
-const startFont = (family: string) => void document.fonts.load(`1em "${family}"`).catch(() => {});
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -89,10 +89,10 @@ if (!('locks' in navigator)) {
     </PersistQueryClientProvider>
   );
   const {pathname} = router.state.location;
-  if (!PAGES_WITHOUT_INTER.includes(pathname)) startFont('Inter Variable');
+  if (!PAGES_WITHOUT_INTER.includes(pathname)) void startFont('Inter Variable');
   const [initialRoutes] = router.getMatchedRoutes(pathname);
   const loadInitialPage = () => {
-    if (pathname === '/') startFont('Newsreader Figures');
+    if (pathname === '/') void startFont('Newsreader Figures');
     // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),

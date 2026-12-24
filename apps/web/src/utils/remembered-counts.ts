@@ -6,8 +6,13 @@ export function readRowCounts<T extends RowCounts>(page: string, first: T): T {
   const saved = readKnownSizes();
   const counts = Object.keys(first)
     .map((section) => [section, saved[`${page}.${section}`]] as const)
-    .filter(([, count]) => Number.isSafeInteger(count) && count >= 0);
+    .filter(([, count]) => Number.isFinite(count) && count >= 0);
   return {...first, ...Object.fromEntries(counts)};
+}
+
+export function hasRowCounts(page: string, sections: string[]) {
+  const saved = readKnownSizes();
+  return sections.every((section) => `${page}.${section}` in saved);
 }
 
 export function rememberRowCounts(page: string, counts: RowCounts) {

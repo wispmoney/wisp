@@ -1,4 +1,4 @@
-import {Link, useNavigate} from '@tanstack/react-router';
+import {Link, useNavigate, useSearch} from '@tanstack/react-router';
 import type {ReportScope, ScopedSpendingPace} from '@wisp/contracts';
 import {
   ArrowDownLeft,
@@ -9,7 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import {type MouseEvent, type ReactNode, useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -23,7 +23,12 @@ import {useWide} from '@/components/core/use-wide';
 import {DayByDay} from '@/features/banking/components/day-by-day';
 import {ReportNotes} from '@/features/banking/components/report-notes';
 import {flowDrill} from '@/features/banking/utils/drill-links';
-import {longestRange, monthName, ownerMonthStarts} from '@/features/banking/utils/owner-months';
+import {
+  longestRange,
+  monthName,
+  ownerMonthStart,
+  ownerMonthStarts,
+} from '@/features/banking/utils/owner-months';
 import {
   type ScopeNotes,
   missingDaysNote,
@@ -46,11 +51,10 @@ import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {useHomeLinks, useLeaveHome} from '../use-home-opener';
 import type {HomeSearch} from '../utils/home-search';
 
 type Names = (id: string) => string;
-
-type Opener = 'figure' | 'only' | 'chart' | 'daily' | 'leave-out' | 'show-all';
 
 type NewAccounts = ReportScope['newAccounts'];
 
@@ -121,22 +125,21 @@ export function SpendingPanel({
   );
 }
 
-type ScopeTo = (accounts: string[] | undefined, from: Opener, to: Opener) => void;
+type ScopeOpener = 'leave-out' | 'show-all';
+type ScopeTo = (accounts: string[] | undefined, from: ScopeOpener, to: ScopeOpener) => void;
 
 function useScopeTo(): ScopeTo {
-  const navigate = useNavigate({from: '/'});
+  const leave = useLeaveHome();
+  const {period} = useSearch({from: '/'});
   return (accounts, from, to) =>
-    void navigate({
-      search: (previous) => previous,
-      state: (previous) => ({...previous, homeOpener: from}),
-      replace: true,
-      resetScroll: false,
-    }).then(() =>
-      navigate({
-        search: (previous) => ({period: previous.period, accounts}),
-        state: {homeOpener: to},
+    leave(
+      {part: 'spending', name: from},
+      {
+        to: '/',
+        search: {period, accounts},
+        state: {homeOpener: {part: 'spending', name: to}},
         resetScroll: false,
-      }),
+      },
     );
 }
 
@@ -209,7 +212,8 @@ function Reading({
   search: HomeSearch;
   names: Names;
 }) {
-  const navigate = useNavigate({from: '/'});
+  const leave = useLeaveHome();
+  const linkFrom = useHomeLinks('spending');
   const days = reading?.days ?? [];
   const [pickedDate, setPickedDate] = useState(search.day ?? null);
   const found = days.findIndex(({date}) => date === pickedDate);
@@ -226,16 +230,10 @@ function Reading({
   const links = pace && day && spendingLinks(pace, day.date, search.accounts);
   const room = [pace ?? shown, unscoped].filter((of) => of !== undefined);
 
-  const open = (opener: Opener, date: string, to: TransactionsSearch, event?: MouseEvent) => {
-    if (event && opensNewTab(event)) return;
-    event?.preventDefault();
-    void navigate({
-      search: (previous) => ({...previous, day: date}),
-      state: (previous) => ({...previous, homeOpener: opener}),
-      replace: true,
-      resetScroll: false,
-    }).then(() => navigate({to: '/transactions', search: to}));
-  };
+  const toRows = (name: 'figure' | 'only', search: TransactionsSearch, date: string) =>
+    linkFrom(name, {to: '/transactions', search}, date);
+  const openRows = (name: 'chart' | 'daily', search: TransactionsSearch, date: string) =>
+    leave({part: 'spending', name}, {to: '/transactions', search}, date);
 
   return (
     <>
@@ -247,8 +245,7 @@ function Reading({
           ...(unscoped ? spendingDays(unscoped).days : []),
         ])}
         picked={picked !== null}
-        href={day?.known && links ? links.through : undefined}
-        onOpen={(to, event) => day && open('figure', day.date, to, event)}
+        link={day?.known && links ? toRows('figure', links.through, day.date) : undefined}
         onReset={() => {
           setPicked(null);
           chart.current?.focus({preventScroll: true});
@@ -276,7 +273,7 @@ function Reading({
           label='Spending up to and including the day'
           valueText={valueText(day, currency)}
           onPick={(index) => setPicked(index === restIndex ? null : index)}
-          onOpen={() => day?.known && links && open('chart', day.date, links.through)}
+          onOpen={() => day?.known && links && openRows('chart', links.through, day.date)}
         />
       ) : (
         <ChartRoom />
@@ -284,13 +281,7 @@ function Reading({
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           {links && currency && day?.known && day.only !== null && (
-            <TextLink
-              to='/transactions'
-              search={links.only}
-              onClick={(event) => open('only', day.date, links.only, event)}
-              data-report-opener='only'
-              data-testid='only-day-link'
-            >
+            <TextLink {...toRows('only', links.only, day.date)} data-testid='only-day-link'>
               <span>
                 Only {dayLabel(day.date)},{' '}
                 <LinkEnd icon={<ChevronRight aria-hidden />}>
@@ -318,6 +309,7 @@ function Reading({
       <Stats
         today={today}
         pace={pace}
+        period={search.period}
         chosen={search.accounts}
         room={room}
         fallbackCurrency={fallbackCurrency}
@@ -333,8 +325,9 @@ function Reading({
           currency={currency}
           onOpen={(date, to, event) => {
             if (opensNewTab(event)) return;
+            event.preventDefault();
             setTableOpen(false);
-            open('daily', date, to, event);
+            openRows('daily', to, date);
           }}
         />
       )}
@@ -369,16 +362,14 @@ function SpendingFigure({
   currency,
   longest,
   picked,
-  href,
-  onOpen,
+  link,
   onReset,
 }: {
   day: SpendingDay | undefined;
   currency: string | null;
   longest: FigureText;
   picked: boolean;
-  href: TransactionsSearch | undefined;
-  onOpen: (to: TransactionsSearch, event?: MouseEvent) => void;
+  link: ReturnType<ReturnType<typeof useHomeLinks>> | undefined;
   onReset: () => void;
 }) {
   const amount = day?.through ?? null;
@@ -396,12 +387,9 @@ function SpendingFigure({
         data-testid='spending-reading'
       >
         <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)] @max-reading/reading:basis-full'>
-          {href && day && currency ? (
+          {link && day && currency ? (
             <Link
-              data-report-opener='figure'
-              to='/transactions'
-              search={href}
-              onClick={(event) => onOpen(href, event)}
+              {...link}
               aria-label={`Spending up to and including ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
               data-testid='spending-figure'
               className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top focus-inside hit-side'
@@ -594,13 +582,13 @@ type StatProps = {
   value: string | null;
   longest: FigureText;
   widest: FigureText;
-  search: TransactionsSearch | undefined;
+  link: ReturnType<ReturnType<typeof useHomeLinks>> | undefined;
 };
 
 const STAT =
-  'flex min-h-stat flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
+  'flex h-full min-h-stat flex-col justify-end rounded-focus font-text wide:flex-row wide:flex-wrap wide:content-end wide:items-center wide:justify-start wide:gap-x-3.5 wide:pb-stat-slack';
 
-function Stat({label, widestLabel = label, icon, value, longest, widest, search}: StatProps) {
+function Stat({label, widestLabel = label, icon, value, longest, widest, link}: StatProps) {
   const content = (label: string, value: string | null, longest: FigureText) => (
     <>
       <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
@@ -621,12 +609,8 @@ function Stat({label, widestLabel = label, icon, value, longest, widest, search}
           </span>
         ))}
       >
-        {search && value !== null ? (
-          <Link
-            to='/transactions'
-            search={search}
-            className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}
-          >
+        {link && value !== null ? (
+          <Link {...link} className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}>
             {content(label, value, longest)}
           </Link>
         ) : (
@@ -648,20 +632,26 @@ function flowsOf({income, spending}: ScopedSpendingPace) {
 function Stats({
   today,
   pace,
+  period,
   chosen,
   room,
   fallbackCurrency,
 }: {
   today: string;
   pace: ScopedSpendingPace | undefined;
+  period: string | undefined;
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
   fallbackCurrency: string;
 }) {
+  const linkFrom = useHomeLinks('spending');
   const currency = pace?.baseCurrency;
   const through = pace?.scope.through;
   const known = pace && currency && through;
-  const isRunning = !pace || today <= pace.end;
+  const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
+  const isRunning = pace
+    ? today <= pace.end
+    : !period || period >= ownerMonthStart(today, startDay);
   const [income = null, left = null] = known ? flowsOf(pace) : [];
   const flow = income !== null &&
     pace &&
@@ -679,20 +669,28 @@ function Stats({
     >
       <Stat
         label='Income'
-        icon={<ArrowDownLeft aria-hidden className='size-4 icon-stroke text-positive' />}
+        widestLabel={LEFT_SO_FAR}
+        icon={<ArrowDownLeft aria-hidden className='size-4 shrink-0 icon-stroke text-positive' />}
         value={money(income)}
         longest={longest}
         widest={widest}
-        search={flow || undefined}
+        link={flow ? linkFrom('income', {to: '/transactions', search: flow}) : undefined}
       />
       <Stat
         label={isRunning ? LEFT_SO_FAR : 'Left over'}
         widestLabel={LEFT_SO_FAR}
-        icon={<ArrowUpRight aria-hidden className='size-4 icon-stroke' />}
+        icon={<ArrowUpRight aria-hidden className='size-4 shrink-0 icon-stroke' />}
         value={money(left)}
         longest={longest}
         widest={widest}
-        search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING']} : undefined}
+        link={
+          flow
+            ? linkFrom('left-over', {
+                to: '/transactions',
+                search: {...flow, cashFlows: ['INCOME', 'SPENDING']},
+              })
+            : undefined
+        }
       />
     </FigureRoom>
   );

@@ -1,14 +1,21 @@
-import {type LinkProps, useLocation, useNavigate} from '@tanstack/react-router';
-import {type MouseEvent, type RefObject, useEffect, useRef} from 'react';
+import {
+  type LinkProps,
+  type NavigateOptions,
+  useLocation,
+  useNavigate,
+} from '@tanstack/react-router';
+import {type MouseEvent, useEffect, useRef} from 'react';
 
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {HomeSearch} from './utils/home-search';
 import type {HomeSectionKey} from './utils/section-layout';
 
+type HomeOpener = {part: HomeSectionKey | 'spending' | 'balance'; name: string};
+
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    homeOpener?: string;
+    homeOpener?: HomeOpener;
   }
 }
 
@@ -19,33 +26,40 @@ type OpenerLink = HomeLink & {
   onClick: (event: MouseEvent) => void;
 };
 
-export function useHomeLinks(part: HomeSectionKey) {
+export function useLeaveHome() {
   const navigate = useNavigate({from: '/'});
-  return (name: string, link: HomeLink): OpenerLink => {
-    const opener = `${part}/${name}`;
-    return {
-      ...link,
-      'data-report-opener': opener,
-      onClick: (event: MouseEvent) => {
-        if (opensNewTab(event)) return;
-        event.preventDefault();
-        void navigate({
-          search: (previous) => previous,
-          state: (previous) => ({...previous, homeOpener: opener}),
-          replace: true,
-          resetScroll: false,
-        }).then(() => navigate(link));
-      },
-    };
-  };
+  return (homeOpener: HomeOpener, next: NavigateOptions, day?: string) =>
+    void navigate({
+      search: (previous) => (day ? {...previous, day} : previous),
+      state: (previous) => ({...previous, homeOpener}),
+      replace: true,
+      resetScroll: false,
+    }).then(() => navigate(next));
+}
+
+export function useHomeLinks(part: HomeOpener['part']) {
+  const leave = useLeaveHome();
+  return (name: string, link: HomeLink, day?: string): OpenerLink => ({
+    ...link,
+    'data-report-opener': name,
+    onClick: (event) => {
+      if (opensNewTab(event)) return;
+      event.preventDefault();
+      leave({part, name}, link, day);
+    },
+  });
 }
 
 const scopeOf = ({period, accounts}: HomeSearch) => JSON.stringify([period, accounts]);
 
-const partOf = (opener: string) =>
-  opener.includes('/') ? opener.slice(0, opener.indexOf('/')) : 'spending';
+const shownIn = (part: string, selector: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-home-part='${part}'] ${selector}, [data-home-part='${part}']${selector}`,
+    ),
+  ].find((element) => element.checkVisibility());
 
-export function useFocusOpener(root: RefObject<HTMLElement | null>, search: HomeSearch) {
+export function useFocusOpener(search: HomeSearch) {
   const {key, opener, entry} = useLocation({
     select: (location) => ({
       key: location.state.__TSR_key,
@@ -63,8 +77,8 @@ export function useFocusOpener(root: RefObject<HTMLElement | null>, search: Home
   useEffect(() => {
     if (!opener || restored.current === key || entry !== shows) return;
     const target =
-      root.current?.querySelector<HTMLElement>(`[data-report-opener='${opener}']`) ??
-      root.current?.querySelector<HTMLElement>(`[data-home-part='${partOf(opener)}'] [data-retry]`);
+      shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
+      shownIn(opener.part, '[data-retry]');
     if (!target) return;
     restored.current = key;
     target.focus({preventScroll: true});

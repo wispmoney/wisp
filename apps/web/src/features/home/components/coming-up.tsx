@@ -4,6 +4,7 @@ import {useLayoutEffect, useRef} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {Mark} from '@/components/core/mark';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
@@ -16,7 +17,7 @@ import {parseCalendarDate} from '@/utils/month';
 
 import {useHomeLinks} from '../use-home-opener';
 import {DUE_ROWS} from '../utils/due-soon';
-import {rememberSectionCounts} from '../utils/section-counts';
+import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
 
 function when(date: string, today: string) {
@@ -44,7 +45,7 @@ export function ComingUp({
   const more = coming.length - shown.length;
   const count = shown.length + (late > 0 ? 1 : 0);
   useLayoutEffect(() => {
-    rememberSectionCounts({due: count, dueRoom: Math.round(list.current?.offsetHeight ?? 0)});
+    rememberSectionCounts({dueRoom: roomOf(list.current)});
   });
   if (count === 0) return null;
   return (
@@ -78,7 +79,9 @@ export function ComingUp({
                 {...linkFrom(id, {to: '/upcoming', search: {series: series.key}})}
                 leading={<SeriesMark series={series} />}
                 title={series.name}
-                detail={banks.length > 0 ? noDataYet(banks) : when(date, today)}
+                detail={
+                  banks.length > 0 ? <FittingText texts={noDataYet(banks)} /> : when(date, today)
+                }
                 value={
                   <Figure size='amount' longest={{text: amount}}>
                     {amount}

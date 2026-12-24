@@ -19,6 +19,8 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
+import {useHomeLinks} from '../use-home-opener';
+
 type BalanceProps = {
   connections: BankConnection[] | undefined;
   failure: Failure | undefined;
@@ -29,7 +31,7 @@ const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
   balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
-  if (!balance) return ' ';
+  if (!balance) return '\u00a0';
   return balance.total ? <SmallCents {...balance.total} /> : '—';
 }
 
@@ -44,6 +46,7 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
 }
 
 export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
+  const linkFrom = useHomeLinks('balance');
   const balance = useBalance(connections, now);
   const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
@@ -51,7 +54,8 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
   return (
     <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
       <Link
-        to='/accounts'
+        {...linkFrom('total', {to: '/accounts'})}
+        data-home-part='balance'
         data-testid='balance'
         className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
       >
@@ -65,7 +69,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
               )}
             </>
           ) : (
-            ' '
+            '\u00a0'
           )}
         </small>
         <strong className='flex text-ink'>
@@ -82,7 +86,12 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
 export function BalanceColumn({connections, failure, now}: BalanceProps) {
   const balance = useBalance(connections, now);
   return (
-    <section aria-label='Total balance' data-testid='balance' className='font-text'>
+    <section
+      aria-label='Total balance'
+      data-home-part='balance'
+      data-testid='balance'
+      className='font-text'
+    >
       {!balance && failure ? (
         <div className='flex items-start gap-3'>
           <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
@@ -96,13 +105,14 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
 }
 
 function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+  const linkFrom = useHomeLinks('balance');
   const names = useAccountNames();
   const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
   return (
     <>
       <div className='flex items-start gap-3'>
         <Link
-          to='/accounts'
+          {...linkFrom('total', {to: '/accounts'})}
           className='group @container hit-area block min-w-0 flex-1 rounded-focus focus-inside hit-side'
         >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
@@ -127,8 +137,7 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
           return (
             <li key={account.id} className='flex min-h-row border-b border-rule'>
               <Link
-                to='/accounts'
-                search={{accountId: account.id}}
+                {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
                 className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
               >
                 <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>

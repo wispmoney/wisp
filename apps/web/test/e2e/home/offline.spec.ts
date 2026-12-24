@@ -355,7 +355,7 @@ test('a signed-out visit saves the app after the login form has loaded', async (
   await expect(savesApp).toHaveCount(1);
 });
 
-test('a first visit checks the session once, loads only the figures of the serif, saves the app after Home has loaded, and then opens offline', async ({
+test('a first visit checks the session once, loads only the figures of the serif before Home shows and the rest once, after the first figure, saves the app after Home has loaded, and then opens offline', async ({
   page,
   context,
   bankData,
@@ -374,6 +374,7 @@ test('a first visit checks the session once, loads only the figures of the serif
     await page.goto('/');
     for (const font of [/inter-latin-wght/, /newsreader-figures/])
       await expect.poll(() => requested(font), `${font} starts before Home shows`).toBe(1);
+    expect(requested(/newsreader-latin/), 'the whole serif waits for Home').toBe(0);
     showHome();
     await expect(home(page).figure).toHaveText('€1,200.00');
     await page.clock.runFor(10_000);
@@ -386,11 +387,39 @@ test('a first visit checks the session once, loads only the figures of the serif
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   expect(requested(/\/accounts\/me$/)).toBe(1);
   expect(requested(/newsreader-figures/)).toBe(1);
-  expect(requested(/newsreader-latin/)).toBe(0);
+  expect(requested(/newsreader-latin-opsz/)).toBe(1);
+  expect(requested(/newsreader-(?!figures|latin-opsz)/)).toBe(0);
 
   await context.setOffline(true);
   await page.goto('/trends');
   await expect(sidebar(page).navigation).toBeVisible();
+});
+
+test('when the connection drops while Home first loads, each section that has not loaded says so', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  const releases = await Promise.all(
+    [
+      '**/bank-transactions/review-counts',
+      '**/bank-transactions/stands-out?**',
+      '**/recurring-series?**',
+      '**/bank-transactions?**',
+    ].map((url) => holdRequests(page, url, {then: (route) => route.abort()})),
+  );
+  try {
+    await page.goto('/');
+    await expect(home(page).figure).toHaveText('€1,200.00');
+    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(4);
+    await context.setOffline(true);
+  } finally {
+    releases.forEach((release) => release());
+  }
+  for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
+    await expect(home(page).section(name)).toContainText("You're offline");
 });
 
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({

@@ -21,7 +21,7 @@ import type {Failure} from '@/hooks/use-held-failure';
 
 import {useHomeLinks} from '../use-home-opener';
 import type {Need} from '../utils/needs';
-import {rememberSectionCounts} from '../utils/section-counts';
+import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
 
 export function NeedsYou({
@@ -35,7 +35,7 @@ export function NeedsYou({
   useLayoutEffect(() => {
     rememberSectionCounts({
       needs: needs.length,
-      needsRoom: Math.round(list.current?.offsetHeight ?? 0),
+      needsRoom: roomOf(list.current),
     });
   }, [needs]);
   if (needs.length === 0 && !remindersFailure) return null;

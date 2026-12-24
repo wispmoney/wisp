@@ -1,10 +1,12 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
+import {useLayoutEffect, useRef} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 
 import {useHomeLinks} from '../use-home-opener';
+import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
 
 export function LatestTransactions({
@@ -15,10 +17,15 @@ export function LatestTransactions({
   today: string;
 }) {
   const linkFrom = useHomeLinks('latest');
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    rememberSectionCounts({latestRoom: roomOf(list.current)});
+  });
   if (transactions.length === 0) return null;
   return (
     <HomeSection part='latest' action={<AllTransactionsLink />}>
       <TransactionLinks
+        ref={list}
         transactions={transactions}
         today={today}
         linkTo={(id) => linkFrom(id, {to: '/transactions', search: {transactionId: id}})}

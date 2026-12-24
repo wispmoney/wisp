@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {LoadingLabel} from '@/components/shared/loading';
@@ -42,6 +43,22 @@ export function LoadingSection({
         <RowBones count={count} columns={2} still={still} />
       </div>
     </HomeSection>
+  );
+}
+
+export function LoadingTogether({counts}: {counts: number[]}) {
+  return (
+    <div aria-busy>
+      <LoadingLabel>Loading the rest of Home</LoadingLabel>
+      <div aria-hidden className='flex flex-col gap-8'>
+        {counts.map((count, index) => (
+          <div key={index}>
+            <SectionHeading title={<WordBone className='w-40' />} />
+            <RowBones count={count} columns={2} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
