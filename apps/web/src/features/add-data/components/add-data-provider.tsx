@@ -1,6 +1,6 @@
 import {type ReactNode, Suspense, lazy, useCallback, useMemo, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
@@ -64,7 +64,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
         const bank = takeConnectingBank() ?? returnedBank.current;
         returnedBank.current = bank;
         if (result === 'connected') {
-          toast.success('Bank connection added', {id: 'bank-connection-success'});
+          notice('Bank connection added', {id: 'bank-connection-success'});
           return;
         }
         ask({kind: 'returned', result, bank});

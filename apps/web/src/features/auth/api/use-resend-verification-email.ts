@@ -1,7 +1,7 @@
 import {useMutation} from '@tanstack/react-query';
 import type {SignUpResendRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 
 export const useResendVerificationEmail = () => {
@@ -14,7 +14,7 @@ export const useResendVerificationEmail = () => {
       await api.post('/auth/signup/resend', body);
     },
     onSuccess: (_data, {email}) => {
-      toast.success('New verification email sent', {description: `Check your inbox at ${email}.`});
+      notice('New verification email sent', {description: `Check your inbox at ${email}.`});
     },
   });
 

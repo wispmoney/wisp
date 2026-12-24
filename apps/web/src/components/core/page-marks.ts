@@ -1,8 +1,10 @@
-function mark(name: string) {
+import {useSyncExternalStore} from 'react';
+
+function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {
     holders += by;
-    document.documentElement.toggleAttribute(name, holders > 0);
+    onChange(holders > 0);
   };
   return () => {
     change(1);
@@ -10,5 +12,21 @@ function mark(name: string) {
   };
 }
 
-export const marksLayerOpen = mark('data-layer-open');
-export const marksSelecting = mark('data-selecting');
+export const marksSelecting = holds((isSelecting) =>
+  document.documentElement.toggleAttribute('data-selecting', isSelecting),
+);
+
+let isLayerOpen = false;
+const layerListeners = new Set<() => void>();
+
+export const marksLayerOpen = holds((isOpen) => {
+  isLayerOpen = isOpen;
+  layerListeners.forEach((listener) => listener());
+});
+
+const followLayers = (listener: () => void) => {
+  layerListeners.add(listener);
+  return () => void layerListeners.delete(listener);
+};
+
+export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);

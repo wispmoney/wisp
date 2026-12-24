@@ -9,6 +9,7 @@ import {
   expectOwnFonts,
   roomAroundLetters,
 } from '../utils/layout';
+import {toasts} from '../utils/toasts';
 import {
   COLOURS,
   COMPONENTS,
@@ -111,6 +112,11 @@ async function openSample(page: Page, expected: Expectation) {
   if (expected.opensOnHover) return opener.hover();
   await opener.click();
   await page.locator(located(expected.sample)).hover();
+  if (expected.presses)
+    await page
+      .locator(located(expected.sample))
+      .getByRole('button', {name: expected.presses})
+      .click();
 }
 
 async function closeSample(page: Page, expected: Expectation) {
@@ -662,12 +668,14 @@ for (const [input, device] of Object.entries(INPUTS)) {
   }
 }
 
-test('with forced colours, an unticked box, a switch, a field and the chosen tab keep a visible edge', async ({
+test('with forced colours, an unticked box, a switch, a field, the chosen tab and a message keep a visible edge', async ({
   page,
 }) => {
   await page.emulateMedia({forcedColors: 'active'});
   await page.goto('/catalogue.html');
+  await page.locator('[data-sample="notice-failure-open"]').click();
   for (const control of [
+    toasts(page),
     page.locator('[data-sample="choice-many-off"] [data-tick]'),
     page.locator('[data-sample="switch"] [data-switch-track]'),
     page.locator('[data-sample="field"] .field-ring'),

@@ -2,7 +2,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankTransactionUndoReference} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
-import {useNotice} from '@/components/core/use-notice';
+import {notice} from '@/components/core/notice';
 import {
   type UndoableBulkEdit,
   keepLastBulkEdit,
@@ -31,7 +31,6 @@ export type BulkSave = ReturnType<typeof useBulkEdit>;
 
 export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSaved: () => void}) {
   const queryClient = useQueryClient();
-  const notice = useNotice();
   const {offerUndo} = useUndoBulkEdit();
   const {mutateAsync, isPending} = useMutation({
     mutationFn: (attempt: CorrectionAttempt<BulkEdit>) => {
@@ -66,7 +65,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
     leaving.current =
       unconfirmed && !isPending
         ? () => {
-            notice(LEFT_UNCONFIRMED);
+            notice.failure(LEFT_UNCONFIRMED);
             void bulkRequest(unconfirmed).refresh(queryClient);
           }
         : null;
@@ -103,9 +102,9 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
       if (isReportedElsewhere(error)) return;
       const {isSheetOpen: sheetShowsIt, isMounted} = screen.current;
       if (error instanceof UnconfirmedSaveError) {
-        if (!isMounted) notice(error.message);
+        if (!isMounted) notice.failure(error.message);
       } else if (sheetShowsIt) setFailed(true);
-      else notice(correctionFailure('failed')!);
+      else notice.failure(correctionFailure('failed')!);
     } finally {
       setSending(null);
     }

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
@@ -34,9 +34,9 @@ export function useFailureReport(
       if (wasToasted(error)) return;
       const failure = saveFailureText(error, message);
       if (opening && openingRef.current === opening) setText(failure);
-      else if (failure !== message) toast.error(failure, {id: toastId});
+      else if (failure !== message) notice.failure(failure, {id: toastId});
       else
-        toast.error(toastText?.title ?? message, {
+        notice.failure(toastText?.title ?? message, {
           id: toastId,
           description: toastText?.description,
         });

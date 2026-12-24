@@ -217,6 +217,8 @@ const VALUES = [
   'transition-duration-press',
   'transition-duration-change',
   'transition-duration-enter',
+  'transition-duration-fade-in',
+  'transition-duration-fade-out',
   'ease-settle',
 ];
 
@@ -737,7 +739,19 @@ export function Catalogue() {
               data-sample='text-busy-middle'
               busy
               busyLabel='Trying again…'
-              waitsInMiddle
+              waitsAt='middle'
+              icon={<RotateCcw />}
+              variant='text'
+            >
+              Try again
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting, from its start'>
+            <Button
+              data-sample='text-busy-start'
+              busy
+              busyLabel='Trying again…'
+              waitsAt='start'
               icon={<RotateCcw />}
               variant='text'
             >

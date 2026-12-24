@@ -7,6 +7,8 @@ import type {
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
+import {addDays} from '@core/time/days';
+
 import {bankRow} from '../../utils/bank-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {AS_OF, RECURRING, STANDS_OUT, reportReader, scopeTo} from '../../utils/report-utils';
@@ -131,6 +133,39 @@ describe('Recurring payments in the report scope', () => {
 			upcoming: [{name: 'Example Stream'}],
 			scope: {bankAccountIds: [second], from: '2026-10-01', through: AS_OF},
 		});
+	});
+
+	it('names one of the chosen accounts for a recurring payment that moved after the last counted day', async () => {
+		const lessons = Array.from({length: 12}, (_, week) =>
+			bankRow(addDays('2026-07-29', week * 7), '-10.00', {
+				category: 'SERVICES',
+				counterpartyName: 'Example Lessons',
+			}),
+		);
+		const {agent, get, first, second} = await createRecurringOwner({
+			first: lessons.slice(0, 7),
+			second: lessons.slice(7),
+		});
+		const behind = await addAccountThrough(agent, '2026-09-15');
+		const lastPaidOn = async (...chosen: string[]) => {
+			const {expenses} = await get<ScopedRecurringSeriesLists>(RECURRING, scopedTo(...chosen));
+			const {upcoming} = await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scopedTo(...chosen));
+			const {payments} = await get<ScopedRecurringExpectedPayments>(`${RECURRING}/expected`, {
+				...scopedTo(...chosen),
+				from: AS_OF,
+				to: '2026-10-24',
+			});
+			const named = [...expenses.series, ...upcoming, ...payments.map(({series}) => series)];
+			expect(named).toHaveLength(3);
+			return {
+				lastDate: expenses.series[0].lastDate,
+				bankAccountIds: [...new Set(named.map(({bankAccountId}) => bankAccountId))],
+			};
+		};
+
+		expect(await lastPaidOn(second)).toEqual({lastDate: '2026-10-14', bankAccountIds: [second]});
+		expect(await lastPaidOn(first, second, behind)).toEqual({lastDate: '2026-09-09', bankAccountIds: [first]});
+		expect(await lastPaidOn(second, behind)).toEqual({lastDate: '2026-09-09', bankAccountIds: [second]});
 	});
 
 	it('expects the payments of the series counted under the chosen accounts, through the last day they all cover', async () => {

@@ -224,14 +224,15 @@ export async function failLaterPages(
   url: string,
   isLater: (params: URLSearchParams) => string | null,
 ) {
-  const state = {failing: true, pages: [] as string[]};
-  await page.route(url, (route) => {
+  const state = {failing: true, pages: [] as string[], answer: Promise.resolve()};
+  await page.route(url, async (route) => {
     const request = route.request();
     const later = ['fetch', 'xhr'].includes(request.resourceType())
       ? isLater(new URL(request.url()).searchParams)
       : null;
     if (later === null) return route.fallback();
     state.pages.push(later);
+    await state.answer;
     if (state.failing) return fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429);
     return route.fallback();
   });
@@ -253,8 +254,22 @@ export async function expectFailedPageRetried(
   await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
   expect(new Set(later.pages).size).toBe(1);
 
+  const tryAgain = toast.getByRole('button', {name: 'Try again'});
+  const refused = later.pages.length;
+  await tryAgain.click();
+  await expect.poll(() => later.pages.length).toBeGreaterThan(refused);
+  await expect(toast).toBeVisible();
+  await expect(tryAgain).not.toHaveAttribute('aria-busy');
+
   later.failing = false;
-  await toast.getByRole('button', {name: 'Try again'}).click();
+  let answer!: () => void;
+  later.answer = new Promise((resolve) => (answer = resolve));
+  try {
+    await tryAgain.click();
+    await expect(tryAgain).toHaveAttribute('aria-busy', 'true');
+  } finally {
+    answer();
+  }
   await expect(rows).toHaveCount(after);
   await expect(toast).toBeHidden();
   expect(new Set(later.pages).size).toBe(1);

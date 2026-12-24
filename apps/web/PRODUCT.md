@@ -22,7 +22,7 @@ The question they come with: am I spending more than usual, and why?
 
 Bank sync through Enable Banking stays current by itself. Statement files fill in history that sync doesn't reach and banks without it. An account can use either or both. Enable Banking's UK coverage is weak; don't assume it.
 
-- Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or toast, because failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
+- Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or notice, because failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
 - Bank sync is a paid feature, importing files is free (Free and paid, below).
 - Import is behind `FILE_IMPORT_ENABLED` on the API, its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Screens: `docs/file-import.md`; rules: `apps/api/docs/file-import.md`.
 - What a bank sent is never questioned. Questions to the person concern only rows from files.

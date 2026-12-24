@@ -119,6 +119,11 @@ export type RecurringSeries = {
 	continuation: RecurringContinuation | null;
 	/** The latest payment's category. */
 	category: BankTransactionCategory | null;
+	/**
+	 * The account the latest counted payment came from. When that is not one of the scope's accounts, the one the latest
+	 * payment came from.
+	 */
+	bankAccountId: string;
 	/** Path of the latest payment's merchant logo on the API; null when no trusted logo exists. */
 	merchantLogoUrl: string | null;
 	/** What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. */
@@ -231,6 +236,7 @@ export type RecurringSeriesBrief = Pick<
 	| 'amountKind'
 	| 'currency'
 	| 'category'
+	| 'bankAccountId'
 	| 'merchantLogoUrl'
 	| 'flags'
 >;

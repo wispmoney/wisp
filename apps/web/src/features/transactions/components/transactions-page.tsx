@@ -25,10 +25,10 @@ import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
+import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
-import {useNotice} from '@/components/core/use-notice';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {TEXT_LINK} from '@/components/shared/text-link';
@@ -136,7 +136,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     JSON.stringify({filters, sort}),
     BANK_TRANSACTION_BULK_MAX_IDS,
   );
-  const notice = useNotice();
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
   const startButton = useRef<HTMLButtonElement>(null);

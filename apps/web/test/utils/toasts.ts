@@ -1,22 +1,29 @@
-import {Locator, Page} from '@playwright/test';
+import {Locator, Page, expect} from '@playwright/test';
 
-export const toasts = (page: Page) => page.locator('[data-sonner-toast]');
+import {boxOf, dragFingerDown} from './layout';
+
+export const toasts = (page: Page) =>
+  page.locator('[data-notice]:not([hidden], [data-ending-style])');
 
 /**
- * Sonner: renders a toast in a timeout after it is raised. Playwright: a retrying `toHaveCount` would wait an extra
- * toast out.
+ * React: may render a message after the change that raised it. Playwright: a retrying `toHaveCount` would wait an extra
+ * message out.
  */
 export async function countAfterToasts(page: Page, locator: Locator) {
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
   return locator.count();
 }
 
-/** Sonner: pauses its timers while `document.hidden`, read when a toast mounts and on `visibilitychange`. */
 export function setToastsPaused(page: Page, paused: boolean) {
   return page.evaluate((hidden) => {
     if (hidden) Object.defineProperty(document, 'hidden', {value: true, configurable: true});
     else Reflect.deleteProperty(document, 'hidden');
-    if (document.querySelector('[data-sonner-toast]'))
-      document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
   }, paused);
+}
+
+export async function swipeToastAway(page: Page) {
+  const box = await boxOf(toasts(page));
+  await dragFingerDown(page, {x: box.x + 60, y: box.y + box.height / 2}, 70);
+  await expect(page.locator('[data-notice]')).toBeHidden();
 }

@@ -11,9 +11,9 @@ import {FormMessage, type FormMessageContent} from '@/components/core/form-messa
 import {GivesWay} from '@/components/core/gives-way';
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
+import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
-import {useNotice} from '@/components/core/use-notice';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
 
@@ -43,7 +43,6 @@ function RefusedForm() {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<'password' | 'code' | null>(null);
   const [tries, setTries] = useState(0);
-  const notice = useNotice();
   const send = async () => {
     setBusy(true);
     await answered();
@@ -852,7 +851,6 @@ function ConfirmationDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState(0);
-  const notice = useNotice();
   const remove = useFailsOnce(REMOVE_FAILED, serverError, open);
   const hide = useFailsOnce(HIDE_INSTEAD_FAILED, serverError, open);
   const hideFailed = hide.inPlace.text !== undefined;

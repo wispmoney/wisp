@@ -2,8 +2,8 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {useCallback} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
@@ -22,7 +22,7 @@ export const useContinueVerified = () => {
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
 
     await navigate({to: '/', replace: true});
-    toast.success('Welcome to Wisp!', {
+    notice('Welcome to Wisp!', {
       description: 'Your email has been verified.',
       id: 'welcome',
     });

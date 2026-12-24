@@ -59,6 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
 - A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
+- A short message is one bar in the ink colour, dark on the light theme and light on the dark one, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
@@ -116,4 +117,4 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`.
 - Browser tests check measurements, sideways overflow, contrast and accessibility.
 - A deliberate change updates value, component, catalogue and expected measurement together.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark, `?logged-out` for a message's place without the dock). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

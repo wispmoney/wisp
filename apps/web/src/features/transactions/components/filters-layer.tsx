@@ -192,13 +192,15 @@ export function FiltersLayer({
           <Button variant='text' onClick={reset}>
             Reset
           </Button>
-          <Button
-            className='flex-1'
-            disabled={Boolean(error)}
-            onClick={() => onApply(query, order)}
-          >
-            {showTransactionsLabel(matches)}
-          </Button>
+          <div className='@container flex-[1_1_10rem]'>
+            <Button
+              className='px-2 text-button-count'
+              disabled={Boolean(error)}
+              onClick={() => onApply(query, order)}
+            >
+              {showTransactionsLabel(matches)}
+            </Button>
+          </div>
         </>
       }
     >

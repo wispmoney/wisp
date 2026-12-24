@@ -419,6 +419,7 @@ describe('Hosted MCP tools', () => {
 				amountKind,
 				currency,
 				category,
+				bankAccountId,
 				merchantLogoUrl,
 				flags,
 			});

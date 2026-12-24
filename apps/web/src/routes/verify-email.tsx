@@ -1,6 +1,6 @@
 import {createFileRoute, redirect} from '@tanstack/react-router';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {VerifyEmailPage} from '@/features/auth/components/verify-email/verify-email-page';
 import {searchParamsSchema} from '@/features/auth/types/email-verify.dto';
 
@@ -9,12 +9,12 @@ export const Route = createFileRoute('/verify-email')({
   validateSearch: searchParamsSchema,
   beforeLoad: ({context, search}) => {
     if (context.isAuthenticated && context.isEmailVerified) {
-      toast.info('Your email has already been verified.', {id: 'email-already-verified'});
+      notice('Your email has already been verified.', {id: 'email-already-verified'});
       throw redirect({to: '/'});
     }
 
     if (!context.isAuthenticated && !search.email) {
-      toast.error('Invalid verification link', {
+      notice.failure('Invalid verification link', {
         description: 'Log in to request a new link.',
         id: 'invalid-verification-link',
       });

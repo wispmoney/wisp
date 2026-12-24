@@ -1,7 +1,7 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import {INVALID_PASSWORD_CODE, type PasswordChangeRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
 
@@ -16,7 +16,7 @@ export const useChangePassword = () => {
       await api.post('/auth/change-password', dto, {expectUnauthorized: INVALID_PASSWORD_CODE});
     },
     onSuccess: () => {
-      toast.success('Password changed.');
+      notice('Password changed.');
       void queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
     },
   });

@@ -10,8 +10,7 @@ import {
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
-import {NoticeProvider} from '@/components/core/notice';
-import {Toaster} from '@/components/ui/sonner';
+import {Notices} from '@/components/core/notices';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -21,7 +20,8 @@ import {OfflineFailedLoads} from './shared-rows';
 
 forceStates();
 const params = new URLSearchParams(location.search);
-document.documentElement.classList.toggle('dark', params.get('theme') === 'dark');
+const theme = params.get('theme');
+document.documentElement.classList.toggle('dark', theme === 'dark');
 const offline = params.has('offline');
 if (offline) Object.defineProperty(navigator, 'onLine', {get: () => false});
 
@@ -32,11 +32,9 @@ const router = createRouter({
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <NoticeProvider>
-      <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider router={router} />
-        <Toaster />
-      </QueryClientProvider>
-    </NoticeProvider>
+    <Notices aboveDock={!params.has('logged-out')} />
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </React.StrictMode>,
 );

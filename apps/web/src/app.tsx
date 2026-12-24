@@ -2,11 +2,10 @@ import {RouterProvider} from '@tanstack/react-router';
 import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
 import React, {useEffect} from 'react';
 
-import {NoticeProvider} from '@/components/core/notice';
+import {Notices} from '@/components/core/notices';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
-import {Toaster} from '@/components/ui/sonner';
 import {useAppOpenBankRefresh} from '@/features/banking/api/use-app-open-bank-refresh';
 import {useWatchTotalsCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useConnection} from '@/hooks/use-connection';
@@ -20,8 +19,6 @@ import {markSignedIn} from '@/utils/api';
 
 import Logo from './assets/logo';
 import {router} from './router';
-
-const SHELL_TOAST_OFFSET = 'var(--spacing-toast-bottom)';
 
 export function App() {
   const isOnline = useConnection();
@@ -81,11 +78,8 @@ export function App() {
 
   return (
     <ThemeProvider storageKey='vite-ui-theme'>
-      <NoticeProvider>{screen()}</NoticeProvider>
-      <Toaster
-        offset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}
-        mobileOffset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}
-      />
+      <Notices aboveDock={inShell} />
+      {screen()}
     </ThemeProvider>
   );
 }

@@ -72,6 +72,7 @@ const twMerge = extendTailwindMerge({
           'fold',
           'effect-heading',
           'button-long',
+          'button-count',
           'effect-name',
           'effect-before',
           'effect-after',

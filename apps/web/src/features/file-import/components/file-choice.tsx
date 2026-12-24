@@ -1,7 +1,7 @@
 import {FileUp, Info} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
@@ -99,7 +99,7 @@ export function FileChoice({
                 if (drop === latestDrop.current && files.length > 0) latest.current.onFiles(files);
               },
               () => {
-                if (drop === latestDrop.current) folderNotRead(toast.error);
+                if (drop === latestDrop.current) folderNotRead(notice.failure);
               },
             );
           }}

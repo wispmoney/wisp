@@ -37,24 +37,26 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, or merging drops it.
-- Parts in `src/components/ui` built on Radix, vaul, cmdk or sonner serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
+- Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
 
-Each outcome is reported once: an `Alert`, a toast, or neither.
+Each outcome is reported once: an `Alert`, a notice, or neither.
 
-- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A toast when that surface has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry its own short line, naming it, instead of a toast.
-- In an open core sheet a failure replaces text (`DESIGN.md`, "States"): `inPlace` from `useFailureReport`, with `failsInPlace: true` on the write.
-- Failures the `api` wrapper (`src/utils/api.ts`) already toasted get no `Alert` or toast at the call site: check `wasToasted(error)`. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without the wrapper's toast. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the toast (`src/query-client.ts`) unless it passes `meta: {background: true}`.
-- A read that failed with nothing saved shows `FailedLoad` with `useHeldFailure`, which keeps it in place while a retry runs.
-- Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A toast only for a passing one with no place on screen (offline storage unavailable, keep Wisp open until logout confirms).
-- Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
-- Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
-- A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
+- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
+- An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
+- Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
+- A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, which holds it during a retry, and raises no notice.
+- Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
+- Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
+- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
+- Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
+- One shows at a time, newest first. A covered failure, warning or action waits for its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
+- A write shows as saved once the server confirms it. A failed refresh of the rest isn't a failed save. After a lost connection, find out if it arrived first: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.
-- One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
-- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
+- One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
+- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet stays mounted after first use.
 
 ## Merchant logo tiles
 
@@ -148,8 +150,6 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 
 For screens that still use them.
 
-- Toasts must stay clickable over modals: `src/components/ui/sonner.tsx` and `src/utils/keep-open-for-toasts.ts` each hold half of that; keep both.
-- When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (see `docs/e2e-helpers.md`).
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so `src/components/ui/responsive-dialog.tsx` makes the dialog beneath pass an early Escape to the top one instead of closing both. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.

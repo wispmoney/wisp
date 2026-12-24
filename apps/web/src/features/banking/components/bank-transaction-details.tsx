@@ -2,8 +2,8 @@ import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
 import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {FoldButton} from '@/components/shared/fold-button';
 import {Bone, TextBone} from '@/components/shared/loading';
@@ -378,7 +378,8 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
     try {
       await updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals});
     } catch (error) {
-      if (!wasToasted(error)) toast.error("Couldn't save whether it counts in totals. Try again.");
+      if (!wasToasted(error))
+        notice.failure("Couldn't save whether it counts in totals. Try again.");
     }
   };
   return (

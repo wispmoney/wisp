@@ -9,8 +9,8 @@ import {
 import {format} from 'date-fns';
 import {FileQuestion, FileUp, Landmark, Pencil, RefreshCw, Trash2} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {TileRowsSkeleton} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
@@ -302,7 +302,7 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
       setSaved(true);
     } catch (error) {
       if (!wasToasted(error))
-        toast.error("Couldn't rename the account. Try again.", {
+        notice.failure("Couldn't rename the account. Try again.", {
           id: `account-rename-failed-${account.id}`,
         });
     }
@@ -367,7 +367,7 @@ function HideSetting({account, connection}: {account: BankAccount; connection: B
           await updateBankAccount({connectionId: connection.id, accountId: account.id, isHidden});
         } catch (error) {
           if (!wasToasted(error))
-            toast.error(`Couldn't ${isHidden ? 'hide' : 'show'} ${name}. Try again.`, {
+            notice.failure(`Couldn't ${isHidden ? 'hide' : 'show'} ${name}. Try again.`, {
               id: `account-hidden-failed-${account.id}`,
             });
         }

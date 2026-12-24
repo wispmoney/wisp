@@ -863,7 +863,7 @@ function SeriesPanel({
       >
         <div
           ref={listRef}
-          className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-toast-bottom))]'
+          className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-dock-band))]'
         >
           <RecurringSeriesDetail
             series={series}

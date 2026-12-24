@@ -1,6 +1,6 @@
 import type {Tag} from '@wisp/contracts';
 
-import {useNotice} from '@/components/core/use-notice';
+import {notice} from '@/components/core/notice';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useTaggedCount} from '@/features/banking/api/use-tagged-count';
 
@@ -24,7 +24,6 @@ export function BulkTagStep({
   onChoose: (tag: Tag) => void;
 }) {
   const {tags} = useGetTags();
-  const notice = useNotice();
   const {tag, filters, matching, saves} = draft;
   const isKnown = knowsEveryRow(draft);
   const counted = useTaggedCount(isKnown ? null : filters, matching, tag?.id);
@@ -44,7 +43,7 @@ export function BulkTagStep({
           if (now.tag === tag && now.saves === saves) onChoose(created);
         }}
         isShown={() => latest().isShown}
-        onUnseenFailure={(_name, text) => notice(text)}
+        onUnseenFailure={(_name, text) => notice.failure(text)}
       />
     </div>
   );

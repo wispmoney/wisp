@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
 import {
   EmailNotVerifiedError,
@@ -28,6 +29,8 @@ import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {router} from './router';
 
 function changeAccount(account: Account | null) {
+  const previous = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  if (previous && previous.id !== account?.id) notice.endSession();
   changeSession(!!account);
   void queryClient.cancelQueries();
   dropSavedData(queryClient);

@@ -5,6 +5,7 @@ import {cn} from '@/utils/cn';
 
 import {Button} from './button';
 import {type FailureInPlace, GivesWay} from './gives-way';
+import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {ScrollArea} from './scroll-area';
 import {WidestLabel} from './widest-label';
@@ -69,7 +70,7 @@ export function Dialog({
     failure ? <FailingLine failure={failure}>{words}</FailingLine> : words;
   const hasFailed = failure?.text !== undefined;
   return (
-    <BaseDialog.Root open={open} onOpenChange={change}>
+    <BaseDialog.Root open={open} onOpenChange={ignoresNotices(change)}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0' />
         <BaseDialog.Popup

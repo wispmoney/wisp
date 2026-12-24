@@ -232,10 +232,12 @@ test.describe('rows a bank never sent', () => {
     );
 
     const shown = toasts(page);
-    await expect(shown.filter({hasText: "Couldn't add the transaction"})).toBeVisible();
-    await expect(shown.filter({hasText: 'Too many requests'})).toBeVisible();
+    await expect(shown).toContainText('Too many requests');
     await expect.poll(reads).toBe(2);
-    expect(await countAfterToasts(page, shown)).toBe(2);
+    expect(await countAfterToasts(page, page.getByText('Too many requests'))).toBe(1);
+    expect(await countAfterToasts(page, page.getByText("Couldn't add the transaction"))).toBe(1);
+    await shown.getByRole('button', {name: 'Close'}).click();
+    await expect(shown).toContainText("Couldn't add the transaction");
     await expect(list.getByRole('alert')).toHaveCount(0);
     await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
     await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
