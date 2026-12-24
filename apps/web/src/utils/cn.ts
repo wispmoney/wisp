@@ -25,6 +25,8 @@ const twMerge = extendTailwindMerge({
         'property-room',
         'button-room',
         'code-gap',
+        'ring-room',
+        'ring-gap',
       ],
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
