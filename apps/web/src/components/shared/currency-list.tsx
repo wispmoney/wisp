@@ -84,7 +84,7 @@ export function CurrencyList({
     );
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
+    <div className='flex min-h-0 flex-1 flex-col short:flex-none'>
       <SearchInput
         variant='panel'
         value={query}
@@ -96,7 +96,7 @@ export function CurrencyList({
         wrapperClassName={cn('mb-2', searchClassName)}
         data-testid='currency-search'
       />
-      <ScrollArea key={query} type='auto' className='-mx-2 min-h-0 flex-1'>
+      <ScrollArea key={query} type='auto' className='-mx-2 min-h-0 flex-1 short:flex-none'>
         <div ref={list} className='pr-5 pl-2'>
           {choices}
         </div>

@@ -45,10 +45,10 @@ const HEADER: Record<Presentation, string> = {
   panel: 'min-h-panel-header gap-3 mb-2.5',
 };
 
-const BLEED: Record<Presentation, {area: string; content: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3'},
+const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'short:-mx-edge short:px-edge'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'short:-mx-4.5 short:px-4.5'},
+  panel: {area: '-mx-3', content: 'px-3', whole: 'short:-mx-3 short:px-3'},
 };
 
 function Body({content, presentation}: {content: HTMLElement; presentation: Presentation}) {
@@ -59,8 +59,8 @@ function Body({content, presentation}: {content: HTMLElement; presentation: Pres
   }, [content]);
   return (
     <ScrollArea
-      className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
-      viewportClassName='scroll-py-focus-room'
+      className={cn('min-h-0 flex-1 rounded-focus short:flex-none', BLEED[presentation].area)}
+      viewportClassName='scroll-py-focus-room short:overscroll-auto'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>
@@ -206,11 +206,16 @@ export function Layer({
     />
   );
   const content = (
-    <>
+    <div
+      className={cn(
+        'contents short:flex short:min-h-0 short:scroll-py-focus-room short:flex-col short:overflow-y-auto short:overscroll-contain',
+        BLEED[presentation].whole,
+      )}
+    >
       {header}
       <Body content={bodyNode} presentation={presentation} />
       {footer && <Footer>{footer}</Footer>}
-    </>
+    </div>
   );
 
   return (
@@ -417,7 +422,9 @@ function useStepFocus(
       steps.current.push({title: shown.current, opener});
     }
     shown.current = title;
-    (target ?? titleRef.current)?.focus({preventScroll: true});
+    const place = target ?? titleRef.current;
+    place?.focus({preventScroll: true});
+    place?.scrollIntoView({block: 'nearest'});
   }, [open, title, titleRef, body]);
 }
 
