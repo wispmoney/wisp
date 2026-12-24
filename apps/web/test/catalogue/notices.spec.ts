@@ -8,8 +8,7 @@ import {countAfterToasts, setToastsPaused, toasts} from '../utils/toasts';
 const raise = (page: Page, sample: string) =>
   page.locator(`[data-sample="${sample}"]`).dispatchEvent('click');
 
-/** Base UI: takes a dispatched click for a press outside the open layer. The development server serves the module. */
-const raiseFromCode = (page: Page, kind: 'plain' | 'failure', title: string) =>
+const raiseWithoutPress = (page: Page, kind: 'plain' | 'failure', title: string) =>
   page.evaluate(
     async ({path, ...message}) => {
       const {notice} = (await import(path)) as typeof import('../../src/components/core/notice');
@@ -70,12 +69,12 @@ for (const [name, viewport] of Object.entries({
         await openCatalogue(page);
         await page.locator(`[data-sample="${opener}"]`).click();
         await animationsSettled(layer(page));
-        await raiseFromCode(page, 'plain', PLAIN);
+        await raiseWithoutPress(page, 'plain', PLAIN);
         await page.clock.runFor(10_000);
         expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
         for (const label of ['Try again', 'Close']) {
-          await raiseFromCode(page, 'failure', FAILURE);
+          await raiseWithoutPress(page, 'failure', FAILURE);
           await expect(toasts(page)).toContainText(FAILURE);
           const button = await boxOf(toasts(page).getByRole('button', {name: label}));
           await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
@@ -83,7 +82,7 @@ for (const [name, viewport] of Object.entries({
           await expect(layer(page)).toBeVisible();
         }
 
-        await raiseFromCode(page, 'failure', FAILURE);
+        await raiseWithoutPress(page, 'failure', FAILURE);
         await expect(toasts(page)).toContainText(FAILURE);
         await page.keyboard.press('F6');
         await page.keyboard.press('Tab');
