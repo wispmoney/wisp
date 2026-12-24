@@ -358,6 +358,7 @@
   --text-detail--letter-spacing: -0.01em;
   --text-detail--font-weight: 420;
   --text-message: var(--text-detail);
+  --text-message-fit: min(var(--text-detail), (100cqi - 20px) / 15.5);
   --text-message--line-height: 1.25;
   --text-message--letter-spacing: -0.01em;
   --text-message--font-weight: 420;

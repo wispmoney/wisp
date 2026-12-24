@@ -205,7 +205,9 @@ test.describe('saved Home', () => {
         await page.clock.setFixedTime(new Date(HOME_NOW.getTime() + 2 * 86_400_000));
         await context.setOffline(true);
         const status = offlineStatus(page).filter({visible: true});
-        await expect(status).toHaveText(/^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d$/);
+        await expect(status).toHaveText(
+          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
+        );
         expect(layoutShifts(before, await inHeader())).toEqual([]);
         const line = await boxOf(status);
         expect(line.y).toBeGreaterThanOrEqual(before[0].y + before[0].height);

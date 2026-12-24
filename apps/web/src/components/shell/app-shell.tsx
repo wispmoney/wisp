@@ -26,7 +26,7 @@ export function AppShell({children}: {children: ReactNode}) {
         <Held framed={isNavInPage} slot={pageTop}>
           <AppNav />
         </Held>
-        <AppStateLine className='flex min-w-0 flex-1 basis-0 justify-end max-wide:hidden' />
+        <AppStateLine className='@container flex min-w-0 flex-1 basis-0 justify-end [--text-message:var(--text-message-fit)] max-wide:hidden' />
         <div className='flex shrink-0 max-wide:hidden'>
           <ProfileButton />
         </div>
