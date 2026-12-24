@@ -94,7 +94,7 @@ Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both th
 
 ## Main flows: axe and Firefox
 
-`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shell/app-nav.tsx`).
+`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). The phone dock's spec runs in `firefox` too, which scrolls to focus by its own rules. axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shell/app-nav.tsx`).
 
 ## Back-forward cache
 
