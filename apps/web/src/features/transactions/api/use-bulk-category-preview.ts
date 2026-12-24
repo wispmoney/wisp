@@ -4,9 +4,8 @@ import type {
   BankTransactionBulkCategoryPreviewRequest,
 } from '@wisp/contracts';
 
+import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {api} from '@/utils/api';
-
-import {bankQueryKeys} from './query-keys';
 
 export const useBulkCategoryPreview = (
   request: BankTransactionBulkCategoryPreviewRequest | null,

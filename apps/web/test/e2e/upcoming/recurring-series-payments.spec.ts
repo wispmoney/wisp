@@ -10,6 +10,10 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test, transactionList} from '../../fixtures';
 import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {countAfterToasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
 import {
   closeDetails,
   detail,
@@ -18,11 +22,7 @@ import {
   properties,
   row,
   showView,
-} from '../../utils/recurring';
-import {recordQueries} from '../../utils/requests';
-import {camt053, importStatements, statementFile} from '../../utils/statement-files';
-import {countAfterToasts} from '../../utils/toasts';
-import {filterChip} from '../../utils/transaction-filters';
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 

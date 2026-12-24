@@ -10,7 +10,7 @@ import {
 import {expect, merchantDetails, paymentDetails, test, transactionDetails} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {paymentPath} from '../../utils/payment-details';
-import {openSeries} from '../../utils/recurring';
+import {openSeries} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 

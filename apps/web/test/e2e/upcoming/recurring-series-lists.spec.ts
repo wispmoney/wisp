@@ -5,7 +5,7 @@ import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {barChart, detail, figureOf, row, section, showView} from '../../utils/recurring';
+import {barChart, detail, figureOf, row, section, showView} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 

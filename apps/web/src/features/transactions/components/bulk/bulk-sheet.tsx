@@ -2,8 +2,8 @@ import type {BankTransactionBulkCategoryPreview} from '@wisp/contracts';
 import {type RefObject, useEffect, useRef} from 'react';
 
 import {Layer} from '@/components/core/layer';
-import {useBulkCategoryPreview} from '@/features/banking/api/use-bulk-category-preview';
 
+import {useBulkCategoryPreview} from '../../api/use-bulk-category-preview';
 import type {BulkSave} from '../../hooks/use-bulk-edit';
 import type {BulkEdit} from '../../utils/bulk-edits';
 import {correctionFailure} from '../../utils/details';
