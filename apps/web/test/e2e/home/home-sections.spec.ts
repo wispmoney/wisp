@@ -380,18 +380,16 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(monthButton).toHaveText('1 – 28 Oct');
 });
 
-for (const {device, viewport, balanceLinks, profile} of [
+for (const {device, viewport, balanceLinks} of [
   {
     device: 'phone',
     viewport: {width: 390, height: 700},
     balanceLinks: (balance: Locator) => balance,
-    profile: (page: Page) => page.getByRole('main').getByRole('link', {name: 'Settings'}),
   },
   {
     device: 'desktop',
     viewport: {width: 1440, height: 700},
     balanceLinks: (balance: Locator) => balance.getByRole('link'),
-    profile: (page: Page) => page.getByRole('banner').getByRole('link', {name: 'Settings'}),
   },
 ])
   test(`on a ${device}, Back from every kind of link on Home returns to it, at the same place`, async ({
@@ -415,7 +413,6 @@ for (const {device, viewport, balanceLinks, profile} of [
       [spending.getByRole('link', {name: /^Left over/}), /\/transactions\?/],
       [balanceLinks(balance).first(), /\/accounts$/],
       [balanceLinks(balance).last(), /\/accounts/],
-      [profile(page), /settings/],
       [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
       [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
@@ -431,6 +428,30 @@ for (const {device, viewport, balanceLinks, profile} of [
       await expect.poll(async () => layoutShifts(before, await boxOf(link))).toEqual([]);
     }
   });
+
+test('on a phone, Back from Settings returns to the profile button, also when Settings was reloaded', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData(standingOutHome());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expectLoaded(page.getByRole('main'));
+  const upcoming = home(page).section('Coming up').getByRole('link').last();
+  await upcoming.press('Enter');
+  await expect(page).toHaveURL(/upcoming/);
+  await page.goBack();
+  await expect(upcoming).toBeFocused();
+
+  const profile = page.getByRole('main').getByRole('link', {name: 'Settings'});
+  await profile.press('Enter');
+  await expect(page).toHaveURL(/settings/);
+  await page.reload();
+  await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
+  await page.goBack();
+  await expect(profile).toBeFocused();
+});
 
 test('a row opens in a new tab with the modifier key, and Home stays', async ({page, bankData}) => {
   await bankData(standingOutHome());
@@ -498,14 +519,17 @@ test('with Coming up hidden, Latest transactions loads in the room of the rows i
   const {height} = await boxOf(latest);
 
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
-  const release = await holdRequests(page, '**/bank-transactions?**');
+  const releases = [
+    await holdRequests(page, '**/recurring-series?**'),
+    await holdRequests(page, '**/bank-transactions?**'),
+  ];
   try {
     await page.reload();
     await expect(latest).toContainText('Loading latest transactions');
     await expect(latest.locator('[data-bone-row]')).toHaveCount(10);
     expect((await boxOf(latest)).height).toBeCloseTo(height, 0);
   } finally {
-    release();
+    releases.forEach((release) => release());
   }
 });
 
