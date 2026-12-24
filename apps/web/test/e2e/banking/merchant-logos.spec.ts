@@ -303,18 +303,16 @@ const identityMark = (page: Page) =>
 
 test.beforeEach(async ({bankData}) => addPayments(bankData));
 
-for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
+for (const {width, rowSize, identitySize, expectCategoryCell} of [
   {
     width: 1440,
-    listSize: {row: 51, tile: 32},
-    dayRowSize: {row: 51, tile: 32},
+    rowSize: {row: 51, tile: 32},
     identitySize: 42,
     expectCategoryCell: (mark: Locator) => expectMark(mark, GROCERIES_MARK),
   },
   {
     width: 390,
-    listSize: {row: 64, tile: 32},
-    dayRowSize: {row: 64, tile: 39},
+    rowSize: {row: 64, tile: 39},
     identitySize: 53,
     expectCategoryCell: (mark: Locator) => expect(mark).toBeHidden(),
   },
@@ -357,12 +355,12 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
           marketRow.tile,
           marketRow.open.getByText(/^Example Market/).first(),
         );
-        await expectTransactionRowSize(marketRow.root, marketRow.tile, listSize);
+        await expectTransactionRowSize(marketRow.root, marketRow.tile, rowSize);
         const rowHeights = await page
           .getByRole('listitem')
           .filter({has: page.getByRole('checkbox', {name: /^Select /, includeHidden: true})})
           .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
-        expect([...new Set(rowHeights)]).toEqual([listSize.row]);
+        expect([...new Set(rowHeights)]).toEqual([rowSize.row]);
         await expectNoHorizontalOverflow(page);
         expect(logoRequests).toHaveLength(maskRequests);
         expectMaskLogos(images, LOGO, BROKEN_LOGO);
@@ -475,7 +473,7 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
         const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
         const {images, transfer} = await openAllTransactions(page);
         await expectMark(transfer.tile, TRANSFER_MARK);
-        await expectTransactionRowSize(transfer.root, transfer.tile, dayRowSize);
+        await expectTransactionRowSize(transfer.root, transfer.tile, rowSize);
         await expect(
           transactionRow(page, 'Example Stream').tile.first().locator('img'),
         ).toBeVisible();

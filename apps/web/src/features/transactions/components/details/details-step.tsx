@@ -316,7 +316,7 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
       'Balance after transaction',
       money(transaction.balanceAfterAmount, transaction.balanceAfterCurrency),
     ],
-    ['Instructed amount', money(transaction.instructedAmount, transaction.instructedCurrency)],
+    ['Original amount', money(transaction.instructedAmount, transaction.instructedCurrency)],
     ['Exchange rate', withScheme(exchangeRate, transaction.exchangeRateType)],
     [
       'Payment reference',
