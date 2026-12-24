@@ -224,11 +224,11 @@ const recordPlaces = (page: Page) =>
 
 const LOWER = ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'];
 
-for (const {when, latest, width} of [
-  {when: 'answers within two seconds', latest: 900, width: 1440},
-  {when: 'answers within two seconds', latest: 900, width: 390},
-  {when: 'has one answer after two seconds', latest: 3500, width: 1440},
-  {when: 'has one answer after two seconds', latest: 3500, width: 390},
+for (const {when, latest, isLate, width} of [
+  {when: 'answers within two seconds', latest: 900, isLate: false, width: 1440},
+  {when: 'answers within two seconds', latest: 900, isLate: false, width: 390},
+  {when: 'has one answer after two seconds', latest: 3500, isLate: true, width: 1440},
+  {when: 'has one answer after two seconds', latest: 3500, isLate: true, width: 390},
 ])
   test(`at ${width}px, a first visit that ${when} shows the lower sections together, and nothing shown moves`, async ({
     page,
@@ -253,6 +253,8 @@ for (const {when, latest, width} of [
     const placed = await page.evaluate(() => [...window.__placed.values()]);
     const headings = LOWER.map((name) => placed.find(({what}) => what === `${name}: h2 ${name}`));
     expect(new Set(headings.map((heading) => heading?.frame)).size).toBe(1);
+    const firstRow = placed.find(({what}) => what.startsWith('Latest transactions: li'));
+    expect(firstRow!.frame > headings[3]!.frame).toBe(isLate);
     expect(placed.filter(({places}) => places.length > 1)).toEqual([]);
   });
 
