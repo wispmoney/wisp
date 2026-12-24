@@ -544,7 +544,7 @@ describe('Bank transaction summary', () => {
 		expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);
 		const {body: otherCounts} = await other.get(REVIEW_COUNTS).expect(200);
 		expect(otherCounts.uncategorized).toBe(1);
-		expect(await listTotal({'filter[categories][]': 'UNCATEGORIZED'}, other)).toBe(1);
+		expect(await listTotal({'filter[uncategorized]': 'true'}, other)).toBe(1);
 		await agent.get(LIST).query({'filter[uncategorized]': 'false'}).expect(400);
 	});
 });
