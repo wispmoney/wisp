@@ -9,19 +9,17 @@ const STEPS = [1, 2, 2.5, 5, 10];
 
 export type ZeroLine = 'always' | 'when-near';
 
-const NEAR_ZERO = 0.1;
 const FITTED_ROOM = 0.05;
 
 function rangeOf(values: readonly number[], zero: ZeroLine) {
   if (values.length === 0) return {low: 0, high: 0};
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const closest = low > 0 ? low : Math.max(0, -high);
-  const furthest = Math.max(Math.abs(low), Math.abs(high));
-  if (zero === 'always' || closest <= furthest * NEAR_ZERO)
-    return {low: Math.min(0, low), high: Math.max(0, high)};
-  const room = (high - low || furthest) * FITTED_ROOM;
-  return {low: low - room, high: high + room};
+  if (zero === 'always' || low * high <= 0) return {low: Math.min(0, low), high: Math.max(0, high)};
+  const room = (high - low || Math.abs(high)) * FITTED_ROOM;
+  return low > 0
+    ? {low: Math.max(0, low - room), high: high + room}
+    : {low: low - room, high: Math.min(0, high + room)};
 }
 
 export function valueScale(

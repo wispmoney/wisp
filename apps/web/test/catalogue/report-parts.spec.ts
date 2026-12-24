@@ -237,6 +237,8 @@ test('bars stand on zero, go below it for a refund, and stay under a usual line 
   expect(june.bottom).toBeGreaterThan(june.top + 10);
   expect(august.bottom).toBeCloseTo(may.bottom, 0);
   const [usual] = await boxesOf('Usual above every bar', 'path[stroke-dasharray="4 4"]');
+  const [plot] = await boxesOf('Usual above every bar', '[role="slider"]');
+  expect(usual.top).toBeGreaterThanOrEqual(plot.top);
   for (const bar of await boxesOf('Usual above every bar', '[data-bar]'))
     expect(bar.top).toBeGreaterThan(usual.bottom);
   for (const [state, count] of [
@@ -397,7 +399,7 @@ for (const [size, viewport] of Object.entries(SIZES))
         await from.fill(first);
         await to.fill(last);
         await expect(field).not.toHaveAttribute('aria-invalid', 'true');
-        await show.click();
+        await (field === to ? to.press('Enter') : show.click());
         await expect(field).toHaveAccessibleDescription(words);
         await expect(field).toBeFocused();
         expect((await boxOf(layer(page))).height).toBe(height);
