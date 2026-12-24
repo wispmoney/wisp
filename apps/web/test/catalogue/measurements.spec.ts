@@ -258,21 +258,22 @@ test('a total drawn from the figures file looks the same as from the whole typef
   }
 });
 
-test('Greek text is drawn with letters that load once it appears', async ({page}) => {
-  await page.goto('/catalogue.html');
-  const name = page.locator(located('text-row'));
-  const greek = () =>
-    page.evaluate(async () => {
-      await document.fonts.ready;
-      return [...document.fonts].flatMap(({family, status}) =>
-        /Inter Greek/.test(family) && status !== 'unloaded' ? [status] : [],
-      );
-    });
-  await expect(name).toBeVisible();
-  expect(await greek()).toEqual([]);
-  await name.evaluate((element) => (element.textContent = 'Παράδειγμα'));
-  await expect.poll(greek).toEqual(['loaded']);
-});
+for (const sample of ['text-row', 'text-identity'])
+  test(`${sample}: Greek text is drawn with letters that load once it appears`, async ({page}) => {
+    await page.goto('/catalogue.html');
+    const name = page.locator(located(sample));
+    const greek = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts].flatMap(({family, status}) =>
+          /Inter Greek/.test(family) && status !== 'unloaded' ? [status] : [],
+        );
+      });
+    await expect(name).toBeVisible();
+    expect(await greek()).toEqual([]);
+    await name.evaluate((element) => (element.textContent = 'Παράδειγμα'));
+    await expect.poll(greek).toEqual(['loaded']);
+  });
 
 test('an amount that does not fit beside its label goes whole on the next line', async ({page}) => {
   await openCatalogue(page);

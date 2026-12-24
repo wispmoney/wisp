@@ -228,7 +228,7 @@
   --breakpoint-roomy: 1211px;
 
   --font-text: 'Geist Variable', 'Inter Greek', Arial, sans-serif;
-  --font-display: 'Newsreader Variable', Georgia, serif;
+  --font-display: 'Newsreader Variable', 'Inter Greek', Georgia, serif;
   --font-figure: 'Newsreader Figures', 'Newsreader Variable', Georgia, serif;
 
   --color-ink: #211b1f;

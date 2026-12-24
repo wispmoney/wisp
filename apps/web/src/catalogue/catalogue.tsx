@@ -167,6 +167,7 @@ const TEXT_STYLES = [
   ['link', 'font-text text-link', 'See all'],
   ['control', 'font-text text-control', '1 – 18 Jun'],
   ['button', 'font-text text-button', 'Show 6 transactions'],
+  ['identity', 'font-display text-identity', 'Example Market'],
   ['group-title', 'font-display text-group-title', 'Yesterday'],
   ['group-value', 'font-text text-group-value tabular-nums', '−€42.10'],
   ['chip', 'font-text text-chip', 'Groceries'],

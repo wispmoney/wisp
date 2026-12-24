@@ -248,6 +248,16 @@ export const TEXT_STYLES: Expectation[] = [
     wide: {fontSize: 14.5, lineHeight: 21.75, letterSpacing: -0.261},
   },
   {
+    sample: 'text-identity',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 24.96,
+      fontWeight: '485',
+      lineHeight: 28.2,
+      letterSpacing: -0.998,
+    },
+  },
+  {
     sample: 'text-group-title',
     both: {
       fontFamily: NEWSREADER,
