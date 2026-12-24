@@ -23,7 +23,7 @@ export function PickerOverlay({
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
 
   const body = (
-    <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3'>
+    <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3 short:flex-none'>
       {children(() => setOpen(false))}
       <p className='text-detail text-ink-quiet'>{description}</p>
     </div>
@@ -40,7 +40,7 @@ export function PickerOverlay({
           description={description}
           onOpenAutoFocus={focusSheetNotSearch}
         >
-          <div className='flex h-[78dvh] min-h-0 flex-col'>{body}</div>
+          <div className='flex h-[78dvh] min-h-0 flex-col short:overflow-y-auto'>{body}</div>
         </PickerSheetContent>
       </Drawer>
     );
@@ -54,7 +54,7 @@ export function PickerOverlay({
         align='start'
         aria-label={title}
         onOpenAutoFocus={focusSheetNotSearch}
-        className='flex h-96 w-(--radix-popover-trigger-width) min-w-80 flex-col p-0'
+        className='flex h-96 w-(--radix-popover-trigger-width) min-w-80 flex-col p-0 short:overflow-y-auto'
       >
         {body}
       </PopoverContent>

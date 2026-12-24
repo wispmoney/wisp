@@ -265,6 +265,17 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);
         await expect(notice).toBeVisible();
+
+        await page.locator('[data-sample="filters-open"]').click();
+        await expect(layer(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.locator('[data-sample="menu-open"]').dispatchEvent('click');
+        await expect(layer(page).last()).toHaveAccessibleName('Actions');
+        await expect(layer(page)).toHaveCount(1);
+        await expect(notice).toBeHidden();
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+        await expect(notice).toBeVisible();
       }
     });
 

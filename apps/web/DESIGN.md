@@ -27,7 +27,7 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Type
 
 - **Newsreader**, a serif, is for the few large totals. It gives money weight without colour or boxes.
-- **Geist** is for everything else. Controls and rows sit slightly heavier than body text, so they read as things to press.
+- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows sit slightly heavier than body text, so they read as things to press.
 - Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
 
@@ -39,6 +39,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
+- In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content.
 - On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 
 ## Finding your way

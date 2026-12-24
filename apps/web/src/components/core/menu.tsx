@@ -14,6 +14,7 @@ import {
 import {cn} from '@/utils/cn';
 
 import {Layer, LayerHeader} from './layer';
+import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {useWide} from './use-wide';
 
@@ -80,7 +81,12 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
           collisionPadding={SCREEN_EDGE_GAP}
           className='z-40'
         >
-          <BaseMenu.Popup aria-labelledby={titleId} data-layer='menu' className={POPOVER_FRAME}>
+          <BaseMenu.Popup
+            ref={marksLayerOpen}
+            aria-labelledby={titleId}
+            data-layer='menu'
+            className={POPOVER_FRAME}
+          >
             <LayerHeader
               presentation='popover'
               title={title}

@@ -20,12 +20,13 @@ cleanup() {
 trap cleanup EXIT
 
 assert_headers() {
-    python3 - "$1" "$2" <<'PY'
+    python3 - "$1" "$2" "${3-}" <<'PY'
 import sys
 from pathlib import Path
 
 headers_path = Path(sys.argv[1])
 mode = sys.argv[2]
+cache_control = sys.argv[3]
 status = None
 headers = {}
 for line in headers_path.read_text(encoding='utf-8').splitlines():
@@ -82,6 +83,9 @@ elif mode == 'proxy':
         assert name not in headers, f'SPA {name} leaked to proxied response'
 else:
     raise AssertionError(f'unknown header assertion mode {mode!r}')
+if cache_control:
+    actual = headers.get('cache-control')
+    assert actual == cache_control, f'{headers_path}: expected Cache-Control {cache_control!r}, got {actual!r}'
 PY
 }
 
@@ -113,12 +117,15 @@ if [[ "$ready" != 1 ]]; then
 fi
 
 check() {
-    local name=$1 path=$2 kind=$3
-    curl -sS --max-time 5 -H 'Accept-Encoding: gzip' -D "$tmp_dir/$name.headers" -o /dev/null \
+    local name=$1 path=$2 kind=$3 cache_control=${4-}
+    curl -sS --max-time 5 -H 'Via: 1.1 Caddy' -H 'Accept-Encoding: gzip' -D "$tmp_dir/$name.headers" -o /dev/null \
         "http://127.0.0.1:$port$path"
-    assert_headers "$tmp_dir/$name.headers" "$kind"
+    assert_headers "$tmp_dir/$name.headers" "$kind" "$cache_control"
 }
-check spa / spa
+check spa / spa no-cache
+check spa-compressed / compressed
+check worker /sw.js spa no-cache
+check worker-compressed /sw.js compressed
 check asset /favicon.svg spa
 email_header_type=$(curl -fsS --max-time 5 -o /dev/null -w '%{content_type}' "http://127.0.0.1:$port/email-header.png")
 [[ $email_header_type == image/png ]] || { echo "email header image served as '$email_header_type'" >&2; exit 1; }
@@ -168,7 +175,8 @@ assert expires - now >= timedelta(days=30), (
 )
 print('wisp security.txt: PASS')
 PY
-check deep-link /bank-transactions spa
+check deep-link /bank-transactions spa no-cache
+check missing-asset /assets/missing.js spa no-cache
 encoded_search=$(python3 -c 'from urllib.parse import quote; print(quote("€" * 1000))')
 check unicode-api-search "/api/bank-transactions?filter%5Bsearch%5D=$encoded_search" proxy
 check unicode-search "/bank-transactions?search=$encoded_search" spa
@@ -178,7 +186,12 @@ check callback /bank-connections/callback proxy
 index_html=$(curl -sS --max-time 5 "http://127.0.0.1:$port/")
 for asset in js css; do
     [[ $index_html =~ (/assets/[^\"]+\.$asset) ]] || { echo "index.html links no .$asset asset" >&2; exit 1; }
-    check "app-$asset" "${BASH_REMATCH[1]}" compressed
+    path=${BASH_REMATCH[1]}
+    check "app-$asset" "$path" spa 'public, max-age=31536000, immutable'
+    check "app-$asset-compressed" "$path" compressed
+    curl -fsS --max-time 5 -o "$tmp_dir/app.$asset" "http://127.0.0.1:$port$path"
+    curl -fsS --max-time 5 --compressed -o "$tmp_dir/app-unpacked.$asset" "http://127.0.0.1:$port$path"
+    cmp "$tmp_dir/app.$asset" "$tmp_dir/app-unpacked.$asset"
 done
 
 python3 - "$port" <<'PY'

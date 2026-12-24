@@ -155,7 +155,7 @@ const NEXT_PAGES: NextPages = {
 const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
 
 const TEXT_STYLES = [
-  ['total', 'font-display text-total', '€1,879'],
+  ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
@@ -167,6 +167,7 @@ const TEXT_STYLES = [
   ['link', 'font-text text-link', 'See all'],
   ['control', 'font-text text-control', '1 – 18 Jun'],
   ['button', 'font-text text-button', 'Show 6 transactions'],
+  ['identity', 'font-display text-identity', 'Example Market'],
   ['group-title', 'font-display text-group-title', 'Yesterday'],
   ['group-value', 'font-text text-group-value tabular-nums', '−€42.10'],
   ['chip', 'font-text text-chip', 'Groceries'],

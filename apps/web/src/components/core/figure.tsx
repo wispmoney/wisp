@@ -4,10 +4,10 @@ import {cn} from '@/utils/cn';
 import {type FigureText, measured} from '@/utils/figure-text';
 
 const LOOK = {
-  total: 'figure-display font-display text-total fit-total',
-  'side-total': 'figure-display-even font-display text-side-total fit-side-total tabular-nums',
+  total: 'figure-display font-figure text-total fit-total',
+  'side-total': 'figure-display-even font-figure text-side-total fit-side-total tabular-nums',
   figure:
-    'figure-display-even font-display text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
+    'figure-display-even font-figure text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
   portfolio: 'font-text text-portfolio fit-portfolio tabular-nums',
   stat: 'font-text text-stat fit-stat leading-stat-line tabular-nums',
   amount: 'font-text text-amount fit-amount tabular-nums',
