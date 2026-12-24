@@ -157,7 +157,11 @@ test.describe('own transfers', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(details.category).toHaveCount(0);
     await expect(coincidenceRow).toHaveText('Own transfer');
-    await expectOwnTransferBecause(page, 'Marked by you');
+    await details.inTotals.click();
+    await expect(details.totalsChoice('Own transfer')).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.totalsChoice('Own transfer')).toHaveText(
+      'Own transferBetween your own accounts, so not in income or spending',
+    );
   });
 
   test('a refused own transfer says so once on its choice, and pressing it again saves it without waiting for the list', async ({

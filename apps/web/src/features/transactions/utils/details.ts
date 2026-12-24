@@ -34,8 +34,8 @@ export function storedTotalsChoice({leftOutOfTotals, ownTransfer}: BankTransacti
 export function totalsChoices(
   transaction: BankTransaction,
 ): {choice: TotalsChoice; label: string; detail: string[]}[] {
-  const reason =
-    transaction.ownTransfer && formatOwnTransferEvidence(transaction.ownTransfer.evidence);
+  const evidence = transaction.ownTransfer?.evidence;
+  const reason = evidence && evidence !== 'MANUAL' && formatOwnTransferEvidence(evidence);
   return [
     {choice: 'counted', label: countedLabel(transaction), detail: []},
     {
