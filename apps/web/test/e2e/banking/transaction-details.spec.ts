@@ -20,6 +20,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
   boxOf,
@@ -610,41 +611,18 @@ test('a note refused after the window crossed 1000 px while it saved says so on 
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 });
 
-type LayerFrame = {top: number; opacity: number; focused: boolean};
-
-const watchLayer = (page: Page) =>
-  page.addInitScript(() => {
-    const frames: LayerFrame[] = [];
-    Object.assign(window, {layerFrames: frames});
-    const look = () => {
-      const layer = document.querySelector('[data-layer]');
-      if (layer)
-        frames.push({
-          top: layer.getBoundingClientRect().top,
-          opacity: Number(getComputedStyle(layer).opacity),
-          focused: layer.contains(document.activeElement),
-        });
-      requestAnimationFrame(look);
-    };
-    look();
-  });
-
-const layerFrames = (page: Page) =>
-  page.evaluate(() => (window as unknown as {layerFrames: LayerFrame[]}).layerFrames);
-
 test('on a phone, the first transaction opened slides up from below with its title focused', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   await bankData({accounts: [{transactions: DAILY_SPENDING}]});
-  await watchLayer(page);
+  await recordLayerFromLoad(page);
   await page.goto('/transactions');
   const details = transactionDetails(page);
   await transactionRow(page, COFFEE).open.click();
   await expect(details.step).toBeFocused();
-  await animationsSettled(details.root);
-  const frames = await layerFrames(page);
+  const frames = await settledLayerFrames(page);
   expect(frames[0].top, 'starts below the window').toBeGreaterThanOrEqual(844);
   expect(
     frames.filter(({top}) => top < 844).every(({focused}) => focused),
@@ -659,13 +637,12 @@ for (const [layer, width] of Object.entries({sheet: 390, 'side panel': 1440}))
   }) => {
     await page.setViewportSize({width, height: 844});
     const {bankAccounts} = await bankData({accounts: [{transactions: DAILY_SPENDING}]});
-    await watchLayer(page);
+    await recordLayerFromLoad(page);
     await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
     const details = transactionDetails(page);
     await expect(details.step).toBeFocused();
     await expect(details.inTotals).toBeVisible();
-    await animationsSettled(details.root);
-    const frames = await layerFrames(page);
+    const frames = await settledLayerFrames(page);
     const {y} = await boxOf(details.root);
     expect(Math.max(...frames.map(({top}) => top))).toBeLessThanOrEqual(y + 0.5);
     expect(new Set(frames.map(({opacity}) => opacity))).toEqual(new Set([1]));

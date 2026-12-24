@@ -2,6 +2,7 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
 import {tabTo} from '../utils/keyboard';
+import {recordLayer, settledLayerFrames} from '../utils/layer-frames';
 import {
   animationsSettled,
   atLargeText,
@@ -52,26 +53,11 @@ async function pressAndWatch(page: Page, sample: string) {
   const opener = page.locator(`[data-sample="${sample}"]`);
   await expect(layer(page)).toHaveCount(0);
   await opener.evaluate((element) => element.scrollIntoView({block: 'center'}));
-  return opener.evaluate(async (element) => {
-    (element.matches('button') ? element : element.querySelector('button')!).click();
-    const frames: {top: number; opacity: number}[] = [];
-    let still = 0;
-    while (still < 5) {
-      await new Promise(requestAnimationFrame);
-      const shown = document.querySelector('[data-layer]');
-      if (!shown) continue;
-      const before = frames[frames.length - 1];
-      const {top} = shown.getBoundingClientRect();
-      const now = {top, opacity: Number(getComputedStyle(shown).opacity)};
-      const isMoving =
-        now.top !== before?.top ||
-        now.opacity !== before?.opacity ||
-        shown.getAnimations().length > 0;
-      still = isMoving ? 0 : still + 1;
-      frames.push(now);
-    }
-    return frames;
-  });
+  await recordLayer(page);
+  await opener.evaluate((element) =>
+    (element.matches('button') ? element : element.querySelector('button')!).click(),
+  );
+  return settledLayerFrames(page);
 }
 
 const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number) => {
