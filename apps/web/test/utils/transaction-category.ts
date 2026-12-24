@@ -34,7 +34,7 @@ export function recordSavedCategoryWrites(page: Page) {
 
 export async function pressUntil(button: Locator, arrived: Locator) {
   await expect(async () => {
-    await button.click({timeout: 1000});
+    if (!(await arrived.isVisible())) await button.click({timeout: 1000});
     await expect(arrived).toBeVisible({timeout: 200});
   }).toPass();
 }

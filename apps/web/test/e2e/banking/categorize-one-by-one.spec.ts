@@ -226,7 +226,9 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   await walk.payments.click();
   const ticks = walk.root.getByRole('group', {name: 'Payments', exact: true}).getByRole('checkbox');
   await expect(ticks).toHaveCount(3);
+  const header = await boxOf(walk.header);
   for (const tick of await ticks.all()) await tick.click();
+  expect(await boxOf(walk.header), 'the reason has its room').toEqual(header);
   await expect(walk.header).toContainText('Tick a payment to choose a category');
   await expect(walk.amount).toHaveCount(0);
   await atLargeText(page, async () => {
