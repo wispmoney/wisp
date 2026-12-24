@@ -84,7 +84,7 @@ export function FieldFrame({
         className={cn(
           'flex text-field-label text-ink-quiet',
           labelAction &&
-            'items-baseline-last justify-between gap-x-3 *:last:min-h-link *:last:shrink-0 *:last:items-end *:last:pb-1.5 wide:pointer-coarse:pb-1.25',
+            'items-end justify-between gap-x-3 *:last:min-h-link *:last:shrink-0 *:last:items-end *:last:pb-1.5 wide:pointer-coarse:pb-1.25',
         )}
       >
         <span className='min-w-0 flex-1 pb-1.5'>{shownLabel}</span>

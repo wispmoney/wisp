@@ -369,11 +369,9 @@ for (const [name, viewport, standsAt] of [
       const field = sample(page, 'select-field').getByRole('button', {name: 'Works for'});
       await expect(field).toHaveAccessibleName('Works for 90 days');
       await field.focus();
-      const scrolled = await page.evaluate(() => scrollY);
       await page.keyboard.press('Enter');
       const option = (label: string) => layer(page).locator('[data-option]', {hasText: label});
       await expect(option('90 days')).toBeFocused();
-      expect(await page.evaluate(() => scrollY)).toBe(scrolled);
       await page.keyboard.press('ArrowDown');
       await expect(option('1 year')).toBeFocused();
       await page.keyboard.press('Escape');
@@ -462,6 +460,7 @@ for (const [name, viewport, standsAt] of [
   });
 
 test('a message above a button leaves everything in place', async ({page}) => {
+  await page.setViewportSize(PHONE);
   await openCatalogue(page);
   const show = sample(page, 'form-message-show');
   const before = await places(show);

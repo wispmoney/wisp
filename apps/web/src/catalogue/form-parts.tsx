@@ -609,7 +609,7 @@ function ChoiceParts() {
 
 const LOGIN_FAILED: FormMessageContent = {
   kind: 'failure',
-  text: "Couldn't log in. Try again in a moment.",
+  text: "Couldn't log in. Check your connection, then try again in a moment.",
 };
 const LOGIN_ROOM = [LOGIN_FAILED];
 

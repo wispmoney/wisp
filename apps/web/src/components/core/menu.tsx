@@ -198,13 +198,12 @@ export function MenuStartsAtChosen({children}: {children: ReactNode}) {
   const options = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const layer = options.current!.closest('[data-layer]')!;
-    const toChosen = () =>
-      options.current?.querySelector<HTMLElement>(CHOSEN)?.focus({preventScroll: !inSheet});
+    const toChosen = () => options.current?.querySelector<HTMLElement>(CHOSEN)?.focus();
     if (layer.matches(':focus-within')) return toChosen();
     const afterFirstFocus = () => queueMicrotask(toChosen);
     layer.addEventListener('focusin', afterFirstFocus, {once: true});
     return () => layer.removeEventListener('focusin', afterFirstFocus);
-  }, [inSheet]);
+  }, []);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = KEY_STEPS[event.key];
     if (!step) return;
