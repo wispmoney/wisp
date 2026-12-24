@@ -441,6 +441,7 @@ export function useFileImport({
       onShow?.();
       setOpen(true);
       if (BUSY.includes(stepRef.current.kind)) return;
+      notice.close(NOTICE_IDS.failed);
       setBankId(null);
       void run(files);
     },

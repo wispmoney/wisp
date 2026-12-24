@@ -10,7 +10,7 @@ import type {Account} from '@wisp/contracts';
 import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
@@ -33,7 +33,7 @@ const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
-let saveFailed = false;
+let saveFailedFor: string | undefined;
 
 type SavedQuery = PersistedClient['clientState']['queries'][number];
 
@@ -59,8 +59,8 @@ export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
 
 function clearOfflineCache() {
   if (hasLeftPage()) return;
-  if (saveFailed) notice.close(SAVE_FAILED_TOAST);
-  saveFailed = false;
+  if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
+  saveFailedFor = undefined;
   writeStorage('local', CACHE_KEY, null);
 }
 
@@ -68,7 +68,8 @@ export function hasSavedAccount() {
   return readStorage('local', CACHE_KEY) !== null;
 }
 
-export function dropSavedData(queryClient: QueryClient) {
+export function dropSavedData(queryClient: QueryClient, next: Account | null = null) {
+  endPreviousSession(queryClient, next);
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
   clearOfflineCache();
@@ -102,20 +103,21 @@ export function createOfflinePersistence(
     return queries.filter((query) => !dropped.has(query));
   };
 
+  // TanStack Query: the persister serializes the client, then stores that string.
+  let serializedAccountId: string | undefined;
   const retry: PersistRetryer = ({persistedClient}) => {
     const queries = withinBudget(persistedClient.clientState.queries);
     const oldest = queries
       .filter((query) => !isKept(query))
       .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt)[0];
     if (!oldest) {
-      if (!saveFailed)
+      if (saveFailedFor !== serializedAccountId)
         notice.warning("Can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
           description: 'The browser refused to store it. What you open now may not work offline.',
           stays: true,
-          outlivesSession: true,
         });
-      saveFailed = true;
+      saveFailedFor = serializedAccountId;
       return undefined;
     }
     return {
@@ -144,8 +146,6 @@ export function createOfflinePersistence(
       else dropSavedData(queryClient);
     }
   }, 60_000);
-  // TanStack Query: the persister serializes the client, then stores that string.
-  let serializedAccountId: string | undefined;
   const persister = createAsyncStoragePersister({
     key: CACHE_KEY,
     throttleTime: 1000,
@@ -171,8 +171,8 @@ export function createOfflinePersistence(
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
         if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
-        if (saveFailed) notice.close(SAVE_FAILED_TOAST);
-        saveFailed = false;
+        if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
+        saveFailedFor = undefined;
       },
     },
     serialize: (client) => {

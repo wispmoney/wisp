@@ -290,6 +290,24 @@ test.describe('removing a bank connection', () => {
       await expect(panel).toBeVisible();
     });
 
+    test('Escape in a message over the drawer closes the message and leaves the drawer open', async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
+      await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH'});
+      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      const {panel, hideSwitch} = accountsPage(page);
+      await animationsSettled(panel);
+      await hideSwitch.tap();
+      await expect(toasts(page)).toContainText("Couldn't hide Example Checking. Try again.");
+      await toasts(page).getByRole('button', {name: 'Close'}).press('Escape');
+      await expect(toasts(page)).toBeHidden();
+      await animationsSettled(panel);
+      await expect(panel).toBeVisible();
+      await expect(hideSwitch).toBeEnabled();
+    });
+
     test('explains blocked removal in the drawer', async ({page, bankData}) => {
       const {bankAccounts} = await bankData({
         bankName: BANK,
