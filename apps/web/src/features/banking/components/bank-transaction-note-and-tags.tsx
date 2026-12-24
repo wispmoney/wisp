@@ -1,8 +1,8 @@
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction, type Tag} from '@wisp/contracts';
 import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
@@ -57,7 +57,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
         await updateNote({id: transaction.id, note: next || null});
         setLastSaved(next);
       } catch (error) {
-        if (!wasToasted(error)) toast.error("Couldn't save the note. Try again.");
+        if (!wasToasted(error)) notice.failure("Couldn't save the note. Try again.");
         return;
       } finally {
         if (sending.current === next) sending.current = null;
@@ -124,7 +124,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     try {
       await updateTransactionTags({id: transaction.id, tagIds});
     } catch (error) {
-      if (!wasToasted(error)) toast.error("Couldn't save the tags. Try again.");
+      if (!wasToasted(error)) notice.failure("Couldn't save the tags. Try again.");
     }
     if (latest.current === tagIds) {
       latest.current = null;
@@ -141,7 +141,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       await save([...current(), tag.id]);
     } catch (error) {
       const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
-      if (failure) toast.error(failure);
+      if (failure) notice.failure(failure);
     }
   };
 

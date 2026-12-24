@@ -38,10 +38,11 @@ function createKeeper() {
         },
       });
     },
-    offer: (edit: UndoableBulkEdit, close: () => void) => {
-      if (kept?.edit !== edit) return;
-      kept.closeOffer?.();
-      kept.closeOffer = close;
+    offer: (edit: UndoableBulkEdit, raise: () => () => void) => {
+      const offered = kept?.edit === edit ? kept : null;
+      offered?.closeOffer?.();
+      const close = raise();
+      if (offered) offered.closeOffer = close;
     },
     forget: () => {
       if (kept) change(null);
@@ -72,8 +73,8 @@ export const lastBulkEdit = (queryClient: QueryClient) => keeperOf(queryClient).
 export const offerLastBulkUndo = (
   queryClient: QueryClient,
   edit: UndoableBulkEdit,
-  close: () => void,
-) => keeperOf(queryClient).offer(edit, close);
+  raise: () => () => void,
+) => keeperOf(queryClient).offer(edit, raise);
 
 export const forgetLastBulkEdit = (queryClient: QueryClient) => keeperOf(queryClient).forget();
 

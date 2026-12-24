@@ -1,7 +1,7 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Session} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
@@ -15,7 +15,7 @@ export const useRevokeAllSessions = () => {
     },
 
     onSuccess: () => {
-      toast.success('Other devices logged out.');
+      notice('Other devices logged out.');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.isCurrent === true);

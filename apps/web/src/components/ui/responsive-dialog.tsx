@@ -26,7 +26,6 @@ import {SheetContent} from '@/components/ui/sheet';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
-import {keepOpenForToasts} from '@/utils/keep-open-for-toasts';
 
 interface BaseProps {
   children: React.ReactNode;
@@ -164,7 +163,6 @@ const ResponsiveDialogContent = ({
           (isDesktop ? 'w-full max-w-lg gap-0 p-0' : 'max-h-[90dvh] overflow-hidden'),
         className,
       )}
-      onInteractOutside={keepOpenForToasts}
       onEscapeKeyDown={escapeToTopmost}
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}

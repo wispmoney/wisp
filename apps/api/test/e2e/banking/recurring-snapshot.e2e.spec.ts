@@ -133,6 +133,9 @@ describe('Recurring detection snapshot', () => {
 		};
 		expect(payload.series.length).toBeGreaterThan(0);
 		expect(payload.pairs).toHaveLength(1);
+		const [{id: bankAccountId}] = owner.bankAccounts;
+		for (const {series} of [before.expenses, before.income])
+			for (const entry of series) expect(entry).toMatchObject({bankAccountId});
 		for (const entry of [...payload.series, ...payload.pairs.map(({joined}) => joined)]) {
 			expect(entry).not.toHaveProperty('monthlyEquivalent');
 			expect(entry).not.toHaveProperty('status');
@@ -142,8 +145,18 @@ describe('Recurring detection snapshot', () => {
 		expect(JSON.parse(JSON.stringify(await restarted.list(account, AS_OF)))).toEqual(before);
 		expect(await storedDetection(owner.id)).toBe(stored);
 
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": an earlier release stored this snapshot, and no writer stores its rules version now.
-		await snapshots().update({accountId: owner.id}, {rulesVersion: 'older-rules', payload: {series: []}});
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": an earlier release stored this snapshot, without the account, and no writer stores its rules version now.
+		const withoutAccount = ({bankAccountId: _, ...entry}: Record<string, unknown>) => entry;
+		await snapshots().update(
+			{accountId: owner.id},
+			{
+				rulesVersion: '19',
+				payload: {
+					series: payload.series.map(withoutAccount),
+					pairs: payload.pairs.map((pair) => ({...pair, joined: withoutAccount(pair.joined)})),
+				},
+			},
+		);
 		expect(await owner.lists()).toEqual(before);
 		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toMatchObject({
 			rulesVersion: RECURRING_DETECTION_RULES_VERSION,

@@ -103,26 +103,11 @@ const bills = () =>
     ]),
   ]);
 
-async function expectToastStyle(page: Page, action: string, width: number) {
-  const toast = toasts(page).filter({hasText: action}).last();
-  const style = await toast.evaluate((element) => {
-    const button = element.querySelector<HTMLElement>('[data-button]')!;
-    return {
-      font: getComputedStyle(element).fontFamily.split(',')[0].replace(/"/g, ''),
-      size: getComputedStyle(element).fontSize,
-      radius: getComputedStyle(element).borderRadius,
-      buttonSize: getComputedStyle(button).fontSize,
-      // Sonner: moves a toast in under a transform, which a bounding box would include.
-      buttonHeight: button.offsetHeight,
-    };
-  });
-  expect(style).toEqual({
-    font: 'Inter Variable',
-    size: '14px',
-    radius: '6px',
-    buttonSize: '13px',
-    buttonHeight: width < 640 ? 44 : 32,
-  });
+async function coveredByMessage(page: Page) {
+  const panel = page.locator('[data-side-sheet]');
+  if ((await panel.count()) === 0) return 0;
+  const message = await boxOf(toasts(page));
+  return Math.max(0, message.x + message.width - (await boxOf(panel)).x);
 }
 
 for (const viewport of [
@@ -381,7 +366,26 @@ for (const viewport of [
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
-      await expectToastStyle(page, 'Undo', viewport.width);
+      const undo = toasts(page).getByRole('button', {name: 'Undo'});
+      await expect(undo).toBeVisible();
+      expect(await coveredByMessage(page)).toBe(0);
+      await page.keyboard.press('F6');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(undo).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(toasts(page)).toHaveText('Counted as recurring again.');
+      await expect(hideSwitch(page)).not.toBeChecked();
+      await expect(hideSwitch(page)).toBeFocused();
+      await hideSwitch(page).click();
+      await expect(undo).toBeVisible();
+      await hideSwitch(page).click();
+      await expect(toasts(page)).toContainText('Counted as recurring again.');
+      expect(await countAfterToasts(page, page.getByText('Hidden from recurring payments.'))).toBe(
+        0,
+      );
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked();
       await closeDetails(page);
       await expect(figureOf(page)).toHaveText(
         'Monthly bills cost about€118.18Bills by category€1,418.16 a year',
@@ -572,6 +576,26 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   expect(await countAfterToasts(page, failed)).toBe(1);
   await expect(hide).not.toBeChecked();
   await expect(hide).toBeEnabled();
+});
+
+test('when the session ends, its messages go and only the expiry is told', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(gym());
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming');
+  await showView(page, 'All');
+  await openSeries(page, 'Example Gym');
+  await hideSwitch(page).click();
+  await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
+  await page.context().clearCookies();
+  await hideSwitch(page).click();
+  await expect(page).toHaveURL('/login');
+  await expect(toasts(page)).toContainText('Your session has expired');
+  await toasts(page).getByRole('button', {name: 'Close'}).click();
+  expect(await countAfterToasts(page, page.getByRole('button', {name: 'Undo'}))).toBe(0);
+  await expect(toasts(page)).toBeHidden();
 });
 
 test('hiding a series keeps its loaded payments without reading them again', async ({

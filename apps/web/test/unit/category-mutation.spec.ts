@@ -21,14 +21,6 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
       getSessionSignal: () => new AbortController().signal,
     },
     '@/hooks/use-connection': {useIsOnline: () => true},
-    sonner: {
-      toast: {
-        loading: () => 'toast',
-        success: () => undefined,
-        error: () => undefined,
-        dismiss: () => undefined,
-      },
-    },
   });
   const hook = <T>(filename: string, exportName: string) =>
     renderHook<T>(`src/features/banking/api/${filename}`, exportName);

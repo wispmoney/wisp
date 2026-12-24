@@ -38,6 +38,7 @@ export function recurringSeries(
     amountRange: null,
     recentPayments: [],
     category: 'ENTERTAINMENT',
+    bankAccountId: '00000000-0000-4000-8000-000000000097',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
     nextMonth: {paid: [], due: []},

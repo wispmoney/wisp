@@ -1,8 +1,8 @@
 import {useIsMutating} from '@tanstack/react-query';
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
@@ -123,7 +123,7 @@ function RemoveStep({
     const reportFailure = failure.attempt();
     try {
       await deleteBankConnection(connection.id, removal());
-      toast.success('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
+      notice('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
       onRemoved({kept: keeping});
     } catch (error) {
       reportFailure(error);

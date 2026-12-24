@@ -42,6 +42,7 @@ export type Expectation = {
   sample: string;
   opener?: string;
   opensOnHover?: boolean;
+  presses?: string;
   part?: string;
   both?: Measured;
   wide?: Measured;
@@ -1181,18 +1182,90 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Notice: [
     {
-      sample: '[data-notice]',
+      sample: '[data-notice=plain]',
       opener: 'notice-open',
       both: {borderRadius: '22px', fontSize: 13.92, fontWeight: '520', paddingLeft: 16},
       wide: {borderRadius: '15px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
     {
-      sample: '[data-notice]',
+      sample: '[data-notice=plain]',
       opener: 'notice-plain-open',
       both: {borderRadius: '22px', fontSize: 13.92, paddingLeft: 16, height: 50},
       wide: {borderRadius: '15px', height: 42},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-detail-open',
+      part: 'p + p',
+      both: {fontSize: 12.8, lineHeight: 16},
+      ...paint('color', {
+        light: '#c5c2c3',
+        dark: '#4b4a4a',
+        lightWide: '#c5c3c4',
+        darkWide: '#4e4d4e',
+      }),
+    },
+    ...[
+      ['notice-failure-open', 'failure'],
+      ['notice-stays-open', 'warning'],
+    ].map(([opener, kind]) => ({
+      sample: `[data-notice=${kind}]`,
+      opener,
+      part: 'svg',
+      both: {width: 17, height: 17},
+      ...paint('color', {
+        light: '#ffac75',
+        dark: '#98411d',
+        lightWide: '#ffac75',
+        darkWide: '#98411d',
+      }),
+    })),
+    {
+      sample: '[data-notice=waiting]',
+      opener: 'notice-waiting-open',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=waiting]',
+      opener: 'notice-waiting-open',
+      part: 'svg',
+      both: {width: 17, height: 17},
+      ...paint('color', PAPER),
+    },
+    {
+      sample: '[data-notice=failure]',
+      opener: 'notice-failure-open',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-short-open',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-slow-open',
+      presses: 'Undo',
+      both: {height: 50},
+      wide: {height: 42},
+    },
+    {
+      sample: '[data-notice=plain]',
+      opener: 'notice-slow-open',
+      presses: 'Undo',
+      part: '[aria-busy=true] svg',
+      both: {width: 16, height: 16},
+      ...paint('color', {
+        light: ACTION.dark,
+        dark: ACTION.light,
+        lightWide: ACTION.dark,
+        darkWide: ACTION.light,
+      }),
     },
   ],
 

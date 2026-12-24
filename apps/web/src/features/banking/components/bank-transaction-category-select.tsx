@@ -1,7 +1,7 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {useLayoutEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
@@ -85,7 +85,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         },
         onError: (error) => {
           if (!wasToasted(error)) {
-            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
+            notice.failure("Couldn't preview the category changes. Nothing was saved. Try again.", {
               description: rateLimitDescription(error),
             });
           }

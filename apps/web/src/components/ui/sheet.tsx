@@ -3,6 +3,7 @@ import {type VariantProps, cva} from 'class-variance-authority';
 import {X} from 'lucide-react';
 import * as React from 'react';
 
+import {keepOpenForNotices} from '@/components/core/notice';
 import {cn} from '@/utils/cn';
 
 const Sheet = SheetPrimitive.Root;
@@ -60,7 +61,13 @@ const SheetContent = React.forwardRef<
 >(({side = 'right', className, children, closeButton = true, ...props}, ref) => (
   <SheetPortal>
     <SheetOverlay />
-    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({side}), className)} {...props}>
+    <SheetPrimitive.Content
+      ref={ref}
+      onInteractOutside={keepOpenForNotices}
+      onEscapeKeyDown={keepOpenForNotices}
+      className={cn(sheetVariants({side}), className)}
+      {...props}
+    >
       {children}
       {closeButton && (
         <SheetPrimitive.Close className='absolute top-1 right-1 flex size-11 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none'>

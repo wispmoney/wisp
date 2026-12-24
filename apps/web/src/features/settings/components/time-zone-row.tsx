@@ -1,8 +1,8 @@
 import type {Account} from '@wisp/contracts';
 import {Check} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {ScrollArea} from '@/components/ui/scroll-area';
@@ -23,7 +23,7 @@ export function TimeZoneRow({timeZone}: {timeZone: Account['timeZone']}) {
     try {
       await updateTimeZone(next);
     } catch (error) {
-      if (!wasToasted(error)) toast.error(TIME_ZONE_SAVE_FAILED);
+      if (!wasToasted(error)) notice.failure(TIME_ZONE_SAVE_FAILED);
     }
   };
 

@@ -1,6 +1,6 @@
 import {type ComponentProps, useEffect} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Button} from '@/components/ui/button';
 import {wasToasted} from '@/utils/api';
@@ -13,17 +13,21 @@ type NextPage = {
   fetchNextPage: () => Promise<unknown>;
 };
 
+const told = new WeakSet<Error>();
+
 export function LoadMore({query}: {query: NextPage}) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, error, fetchNextPage} = query;
 
   useEffect(() => {
-    if (!isFetchNextPageError || (error && wasToasted(error))) return;
-    toast.error("Couldn't load more.", {
+    if (isFetchingNextPage || !isFetchNextPageError || !error) return;
+    if (told.has(error) || wasToasted(error)) return;
+    told.add(error);
+    notice.failure("Couldn't load more.", {
       description: rateLimitDescription(error),
       id: 'load-more-failed',
-      action: {label: 'Try again', onClick: () => void fetchNextPage()},
+      action: {label: 'Try again', run: fetchNextPage},
     });
-  }, [error, fetchNextPage, isFetchNextPageError]);
+  }, [error, fetchNextPage, isFetchNextPageError, isFetchingNextPage]);
 
   if (!hasNextPage) return null;
   return (

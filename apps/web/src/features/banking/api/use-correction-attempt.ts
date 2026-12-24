@@ -1,7 +1,7 @@
 import type {BankTransactionSaveReference} from '@wisp/contracts';
 import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {useIsOnline} from '@/hooks/use-connection';
 import {HttpError, api, isReportedElsewhere} from '@/utils/api';
 
@@ -28,8 +28,8 @@ export class UnconfirmedSaveError extends Error {
 }
 
 export function toastSaveFailure(error: unknown, nothingSaved: string) {
-  if (error instanceof UnconfirmedSaveError) toast.error(error.message, {id: error.saveId});
-  else toast.error(nothingSaved);
+  if (error instanceof UnconfirmedSaveError) notice.failure(error.message, {id: error.saveId});
+  else notice.failure(nothingSaved);
 }
 
 export const NO_CHANGES = 'No transactions changed';
@@ -69,7 +69,7 @@ export function useCorrectionAttempt<Change extends object, Answer>(
   const run = async (attempt: CorrectionAttempt<Change>, isRepeat: boolean) => {
     const isKept = () => kept.current?.attempt === attempt;
     const answered = () => {
-      if (isRepeat) toast.dismiss(attempt.saveId);
+      if (isRepeat) notice.close(attempt.saveId);
       if (isKept()) end();
     };
     try {

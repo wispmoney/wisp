@@ -27,12 +27,6 @@ export const PART_IMPORTS = {
   notifications: ['file-import', 'install'],
 };
 
-const NO_TOAST_PROMISE = {
-  object: 'toast',
-  property: 'promise',
-  message:
-    'Use toastRequest (src/utils/toast-request.ts): toast.promise toasts again a failure the api wrapper already toasted.',
-};
 const NO_ACTIVE_ELEMENT = {
   object: 'document',
   property: 'activeElement',
@@ -219,7 +213,6 @@ export default [
       'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
       'no-restricted-properties': [
         'error',
-        NO_TOAST_PROMISE,
         NO_ACTIVE_ELEMENT,
         ...NO_PAGE_LOAD_PROPERTIES,
         ...NO_STORAGE_PROPERTIES,
@@ -261,25 +254,9 @@ export default [
     },
   },
   {
-    files: ['src/utils/toast-request.ts'],
-    rules: {
-      'no-restricted-properties': [
-        'error',
-        NO_ACTIVE_ELEMENT,
-        ...NO_PAGE_LOAD_PROPERTIES,
-        ...NO_STORAGE_PROPERTIES,
-      ],
-    },
-  },
-  {
     files: ['src/utils/saved-data.ts'],
     rules: {
-      'no-restricted-properties': [
-        'error',
-        NO_TOAST_PROMISE,
-        NO_ACTIVE_ELEMENT,
-        ...NO_STORAGE_PROPERTIES,
-      ],
+      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT, ...NO_STORAGE_PROPERTIES],
       'no-restricted-syntax': ['error', ...SOURCE_SYNTAX],
     },
   },
@@ -287,12 +264,7 @@ export default [
     files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
     rules: {
       'no-restricted-globals': 'off',
-      'no-restricted-properties': [
-        'error',
-        NO_TOAST_PROMISE,
-        NO_ACTIVE_ELEMENT,
-        ...NO_PAGE_LOAD_PROPERTIES,
-      ],
+      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT, ...NO_PAGE_LOAD_PROPERTIES],
     },
   },
   {

@@ -6,7 +6,7 @@ import {WIDE_LOGO} from '../../data/home-history.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {expectLoaded, visibleText} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -348,6 +348,34 @@ test('when Show all accounts leads to a Spending failure, focus moves to its Try
   }
   await expect(spending).toContainText("Couldn't load this month's spending");
   await expect(addData).toBeFocused();
+});
+
+test('a retry that fills in the balance leaves the focus in a message the person moved to', async ({
+  page,
+}) => {
+  let failing = true;
+  await refuse(page, '**/bank-connections', () => failing);
+  await page.goto('/verify-email');
+  await expect(toasts(page)).toContainText('Your email has already been verified.');
+  await setToastsPaused(page, true);
+  const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
+  await expect(failed).toBeVisible();
+  failing = false;
+  const release = await holdRequests(page, '**/bank-connections');
+  const close = toasts(page).getByRole('button', {name: 'Close'});
+  try {
+    await page.getByRole('button', {name: 'Try again'}).press('Enter');
+    await expect(page.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(failed).toHaveCount(0);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(close).toBeFocused();
 });
 
 for (const {device, viewport} of [

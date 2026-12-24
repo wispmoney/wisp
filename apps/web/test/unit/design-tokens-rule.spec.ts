@@ -331,14 +331,6 @@ describe('the app lint config', () => {
     expect(await severity('src/components/ui/button.tsx')).toBeUndefined();
   });
 
-  test('only the toast-request helper calls toast.promise', async () => {
-    const code = `import {toast} from 'sonner';\nexport const a = toast.promise;\n`;
-    expect(await ruleIds(code, 'src/utils/toast-request.ts')).not.toContain(
-      'no-restricted-properties',
-    );
-    expect(await ruleIds(code, 'src/utils/api.ts')).toContain('no-restricted-properties');
-  });
-
   test('only the core components import Base UI', async () => {
     const code = `import {Menu} from '@base-ui/react/menu';\nexport const a = Menu;\n`;
     expect(await ruleIds(code, 'src/components/core/menu.ts')).not.toContain(

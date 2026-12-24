@@ -5,8 +5,8 @@ import type {
   PushSubscriptionRegistration,
   PushSubscriptionRemoval,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {api, wasToasted} from '@/utils/api';
 import {
   NotificationPermissionError,
@@ -50,7 +50,7 @@ export function useUpdateNotificationPreferences() {
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
       if (!wasToasted(error))
-        toast.error("Couldn't turn on notifications for this device. Try again.");
+        notice.failure("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
@@ -80,7 +80,7 @@ export function useAllowNotifications() {
     },
     onError: (error) => {
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      toast.error("Couldn't turn on notifications for this device. Try again.");
+      notice.failure("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
@@ -98,7 +98,7 @@ export function useTurnOffNotifications() {
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
     onError: (error) => {
       if (!wasToasted(error))
-        toast.error("Couldn't turn off notifications for this device. Try again.");
+        notice.failure("Couldn't turn off notifications for this device. Try again.");
     },
   });
 }

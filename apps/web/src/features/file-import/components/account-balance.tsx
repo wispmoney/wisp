@@ -1,8 +1,8 @@
 import type {BankAccount, BankImportSummary} from '@wisp/contracts';
 import {Check} from 'lucide-react';
 import {useId, useState} from 'react';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -69,7 +69,7 @@ function BalanceForm({
     } catch (error) {
       if (wasToasted(error)) return;
       const {title, description} = describeBalanceFailure(error);
-      toast.error(title, {description, id: `account-balance-failed-${accountId}`});
+      notice.failure(title, {description, id: `account-balance-failed-${accountId}`});
     }
   };
 

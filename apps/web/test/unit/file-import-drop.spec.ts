@@ -31,7 +31,6 @@ test('two drops before the page renders read one of them, the first', () => {
       useConfirmLayout: () => ({confirmLayout: () => new Promise(() => undefined)}),
       useRejectLayout: () => ({rejectLayout: () => new Promise(() => undefined)}),
     },
-    sonner: {toast: {success: () => undefined, error: () => undefined}},
   });
   const controller = renderHook<Controller>(
     'src/features/file-import/components/use-file-import.ts',
