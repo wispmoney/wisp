@@ -32,8 +32,8 @@ function endChartInspection(area: Element | null) {
 }
 
 type Inspection = {
-  show: (area: HTMLDivElement | null, x: number) => void;
-  hide: (area: HTMLDivElement | null) => void;
+  show: (area: HTMLDivElement | null, x: number, y: number) => void;
+  hide?: (area: HTMLDivElement | null) => void;
 };
 
 const RECHARTS: Inspection = {show: inspectChartAt, hide: endChartInspection};
@@ -51,8 +51,8 @@ export function useChartTouch(inspection = RECHARTS) {
   const [inspecting, setInspecting] = useState(false);
 
   // Recharts: handles mouse/touch-move, but not pointer events or stationary touch-down.
-  const point = (x: number) => latest.current.show(ref.current, x);
-  const leave = () => latest.current.hide(ref.current);
+  const point = (x: number, y: number) => latest.current.show(ref.current, x, y);
+  const leave = () => latest.current.hide?.(ref.current);
 
   const finish = useCallback(() => {
     if (gesture.current) clearTimeout(gesture.current.timer);
@@ -95,13 +95,16 @@ export function useChartTouch(inspection = RECHARTS) {
       finish();
       return;
     }
-    point(event.clientX);
+    if (latest.current.hide) point(event.clientX, event.clientY);
     const current: Gesture = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       inspecting: false,
-      timer: setTimeout(() => activate(current), HOLD_MS),
+      timer: setTimeout(() => {
+        activate(current);
+        point(current.x, current.y);
+      }, HOLD_MS),
     };
     gesture.current = current;
   };
@@ -124,7 +127,7 @@ export function useChartTouch(inspection = RECHARTS) {
       }
       activate(current);
     }
-    point(event.clientX);
+    point(event.clientX, event.clientY);
   };
 
   const end = (event: PointerEvent<HTMLDivElement>) => {
@@ -134,6 +137,7 @@ export function useChartTouch(inspection = RECHARTS) {
     clearTimeout(current.timer);
     gesture.current = null;
     tapped.current = true;
+    if (!latest.current.hide) point(event.clientX, event.clientY);
   };
 
   return {

@@ -11,7 +11,7 @@ import {
 import {ChartSlider} from '@/components/charts/chart-slider';
 import {ChartTable} from '@/components/charts/chart-table';
 import {Readout, ReadoutRow, ReadoutTitle} from '@/components/charts/data-tip';
-import {usePinRelease} from '@/hooks/use-chart-touch';
+import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 import {signed, wholeCents} from '@/utils/format';
@@ -42,6 +42,14 @@ export function LeftOverBars({
   const [active, setActive] = useState<string | null>(null);
   const release = useCallback(() => setActive(null), []);
   usePinRelease(active !== null, ref, release);
+  const {ref: bars, handlers} = useChartTouch({
+    show: (area, x) => {
+      const box = area!.getBoundingClientRect();
+      const at = Math.floor(((x - box.left) / box.width) * months.length);
+      const month = months[Math.min(months.length - 1, Math.max(0, at))];
+      if (month.state !== 'empty') setActive(month.month);
+    },
+  });
 
   const scale = leftOverScale(
     months.filter(isEnded).map(({leftOver}) => leftOver),
@@ -97,26 +105,32 @@ export function LeftOverBars({
       <div className={cn('absolute inset-x-0 top-0', PLOT)}>{plot}</div>
       {!linked && rest < 0 && columns}
       {linked && (
-        <ol aria-label='Left over per month' className='relative flex'>
-          {months.map((month) =>
-            column(
-              month,
-              month.state === 'empty' ? undefined : (
-                <MonthLink
-                  label={readingOf(month, currency)}
-                  search={searchOf(month.month)}
-                  active={month.month === active}
-                  onActive={(next) =>
-                    setActive((current) => {
-                      if (next) return month.month;
-                      return current === month.month ? null : current;
-                    })
-                  }
-                />
+        <div
+          ref={bars}
+          {...handlers}
+          className='relative touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]'
+        >
+          <ol aria-label='Left over per month' className='flex'>
+            {months.map((month) =>
+              column(
+                month,
+                month.state === 'empty' ? undefined : (
+                  <MonthLink
+                    label={readingOf(month, currency)}
+                    search={searchOf(month.month)}
+                    active={month.month === active}
+                    onActive={(next) =>
+                      setActive((current) => {
+                        if (next) return month.month;
+                        return current === month.month ? null : current;
+                      })
+                    }
+                  />
+                ),
               ),
-            ),
-          )}
-        </ol>
+            )}
+          </ol>
+        </div>
       )}
       {!linked && rest >= 0 && (
         <ChartSlider

@@ -1,7 +1,7 @@
-import {type ReactNode, useId, useRef, useState} from 'react';
+import {type ReactNode, useId, useState} from 'react';
 
 import {type PanelChartNote, PanelChartTitle} from '@/components/charts/panel-bar-chart';
-import {usePinRelease} from '@/hooks/use-chart-touch';
+import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 export type BarSegment = {
@@ -15,11 +15,11 @@ export type BarSegment = {
 
 export function RecurringBar({title, segments}: {title: string; segments: BarSegment[]}) {
   const id = useId();
-  const bar = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  usePinRelease(pinned !== null, bar, () => setPinned(null));
   const shown = segments.filter(({cents}) => cents > 0);
+  const {ref: bar, handlers} = useChartTouch({show: (area, x) => setPinned(segmentAt(area, x))});
+  usePinRelease(pinned !== null, bar, () => setPinned(null));
   const read = shown.find(({key}) => key === (hovered ?? pinned));
   const note: PanelChartNote | null = read
     ? {when: read.label, amount: read.amount, icon: read.icon}
@@ -29,13 +29,14 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
       <PanelChartTitle id={id} as='h2' title={title} note={note} />
       <div
         ref={bar}
+        {...handlers}
         {...(shown.length > 0
           ? {
               role: 'img',
               'aria-label': shown.map(({label, amount}) => `${label} ${amount}`).join(', '),
             }
           : {'aria-hidden': true})}
-        className='flex h-6 items-center gap-0.5'
+        className='flex h-6 touch-pan-y touch-pinch-zoom items-center gap-0.5 select-none [-webkit-touch-callout:none]'
         onPointerLeave={() => setHovered(null)}
       >
         {shown.length === 0 && <div className='h-2 flex-1 rounded-full bg-muted' />}
@@ -48,9 +49,6 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
             className='flex h-full min-w-1.5 basis-0 items-center'
             onPointerEnter={(event) => {
               if (event.pointerType === 'mouse') setHovered(segment.key);
-            }}
-            onPointerDown={(event) => {
-              if (event.pointerType !== 'mouse') setPinned(segment.key);
             }}
           >
             <span
@@ -68,4 +66,10 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
       </div>
     </section>
   );
+}
+
+function segmentAt(bar: HTMLElement | null, x: number) {
+  const parts = [...bar!.querySelectorAll<HTMLElement>('[data-segment]')];
+  const part = parts.filter((one) => one.getBoundingClientRect().left <= x).pop() ?? parts[0];
+  return part?.dataset.segment ?? null;
 }

@@ -142,6 +142,44 @@ export async function dragFingerDown(page: Page, from: {x: number; y: number}, d
   await touch.detach();
 }
 
+type FingerAt = {x: number; y: number};
+
+/** Playwright: only Chromium's DevTools protocol can send touches. */
+export async function fingerOn(page: Page) {
+  const touch = await page.context().newCDPSession(page);
+  const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: FingerAt[]) => {
+    await touch.send('Input.dispatchTouchEvent', {type, touchPoints});
+  };
+  let at: FingerAt = {x: 0, y: 0};
+  const move = async (to: FingerAt) => {
+    at = to;
+    await send('touchMove', [at]);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  };
+  return {
+    async down(point: FingerAt) {
+      at = point;
+      await send('touchStart', [at]);
+    },
+    async tremble() {
+      const {x, y} = at;
+      await move({x: x + 2, y});
+      await move({x, y});
+    },
+    async moveTo(to: Partial<FingerAt>) {
+      const from = at;
+      const end = {...from, ...to};
+      for (let step = 1; step <= 5; step++)
+        await move({
+          x: from.x + ((end.x - from.x) * step) / 5,
+          y: from.y + ((end.y - from.y) * step) / 5,
+        });
+    },
+    secondDown: (point: FingerAt) => send('touchStart', [at, point]),
+    lift: () => send('touchEnd', []),
+  };
+}
+
 export async function expectWholeRowTarget(row: Locator) {
   const fit = await row.evaluate((element: HTMLElement) => {
     const list = element.parentElement!;

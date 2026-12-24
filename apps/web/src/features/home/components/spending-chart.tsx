@@ -3,11 +3,12 @@ import {
   type PointerEvent,
   type RefObject,
   useId,
-  useLayoutEffect,
+  useImperativeHandle,
   useRef,
 } from 'react';
 
 import {useWide} from '@/components/core/use-wide';
+import {useChartTouch} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 import {dateShift} from '../utils/chart-dates';
@@ -16,11 +17,7 @@ import type {SpendingDay} from '../utils/spending-days';
 import {axisMoney, dayLabel} from '../utils/spending-words';
 import {useChartDates} from './use-chart-dates';
 
-const HOLD_MS = 250;
-const MOVE_PX = 8;
 const SMALLEST_AXIS_CENTS = 150_000;
-
-type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
   ref?: RefObject<HTMLDivElement | null>;
@@ -47,69 +44,24 @@ export function SpendingChart({
 }: SpendingChartProps) {
   const wide = useWide();
   const ids = useId();
-  const ownPlot = useRef<HTMLDivElement>(null);
-  const plot = ref ?? ownPlot;
-  const gesture = useRef<Gesture | null>(null);
-  const latest = useRef(onPick);
-  useLayoutEffect(() => {
-    latest.current = onPick;
-  });
   const {ticks, x, y} = chartScale(days);
   const count = days.length;
   const dates = useRef<HTMLDivElement>(null);
   const shownDates = useChartDates(dates, days.map(({date}) => date).join(), wide ? 5 : 3);
   const day = days[at];
-  const pick = (clientX: number) => {
-    const box = plot.current!.getBoundingClientRect();
+  const pick = (area: HTMLElement | null, clientX: number) => {
+    const box = area!.getBoundingClientRect();
     const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
-    latest.current(count <= 1 ? 0 : Math.round(share * (count - 1)));
+    onPick(count <= 1 ? 0 : Math.round(share * (count - 1)));
   };
-  const stop = () => {
-    if (gesture.current) window.clearTimeout(gesture.current.timer);
-    gesture.current = null;
-  };
-  const activate = (current: Gesture, clientX: number) => {
-    window.clearTimeout(current.timer);
-    current.active = true;
-    plot.current?.setPointerCapture(current.id);
-    pick(clientX);
-  };
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary) return stop();
-    if (event.pointerType === 'mouse') {
-      if (event.button !== 0) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      gesture.current = {id: event.pointerId, x: 0, y: 0, active: true, timer: 0};
-      return pick(event.clientX);
-    }
-    const {clientX} = event;
-    const current: Gesture = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      active: false,
-      timer: window.setTimeout(() => activate(current, clientX), HOLD_MS),
-    };
-    gesture.current = current;
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const current = gesture.current;
-    if (!current || current.id !== event.pointerId) return;
-    if (!current.active) {
-      const dx = Math.abs(event.clientX - current.x);
-      const dy = Math.abs(event.clientY - current.y);
-      if (Math.max(dx, dy) < MOVE_PX) return;
-      if (dy >= dx) return stop();
-      activate(current, event.clientX);
-    }
-    pick(event.clientX);
-  };
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const current = gesture.current;
-    if (!current || current.id !== event.pointerId) return;
-    if (!current.active) pick(event.clientX);
-    stop();
+  const {ref: plot, handlers} = useChartTouch({show: pick});
+  useImperativeHandle(ref, () => plot.current!);
+  const onMouseDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const {currentTarget, pointerId, pointerType} = event;
+    if (pointerType !== 'mouse') return;
+    if (event.type === 'pointerdown' && event.button === 0)
+      currentTarget.setPointerCapture(pointerId);
+    if (currentTarget.hasPointerCapture(pointerId)) pick(currentTarget, event.clientX);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter') return onOpen();
@@ -176,11 +128,9 @@ export function SpendingChart({
         data-testid='spending-chart'
         data-home-focus='chart'
         className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus focus-ring select-none [-webkit-touch-callout:none] focus-inside'
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={stop}
-        onLostPointerCapture={stop}
+        {...handlers}
+        onPointerDown={onMouseDrag}
+        onPointerMove={onMouseDrag}
         onKeyDown={onKeyDown}
       >
         <svg
