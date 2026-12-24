@@ -1,0 +1,71 @@
+import {useCallback, useEffect, useState} from 'react';
+
+import {hasKeyboard} from '@/hooks/use-height-above-keyboard';
+
+import {POPUP_GAP} from './popup';
+import {type PopupParts, type PopupView, type Side, popupGeometry} from './popup-geometry';
+
+export const KEEPS_SIDE = {side: 'none', align: 'shift', fallbackAxisSide: 'none'} as const;
+
+const UNMEASURED: PopupParts = {header: 0, footer: 0, row: 0, frame: 0};
+const PARTS = ['header', 'footer', 'row', 'frame'] as const;
+
+// Safari: measures elements from the visible part of a panned page, other browsers from the page's own window.
+const measuresFromVisible = () => CSS.supports('-webkit-backdrop-filter', 'none');
+
+function viewAround(opener: Element): PopupView {
+  const root = document.documentElement;
+  const {top, bottom} = opener.getBoundingClientRect();
+  const {offsetTop, height} = window.visualViewport!;
+  const panned = measuresFromVisible() ? offsetTop : 0;
+  return {
+    windowHeight: root.clientHeight,
+    visible: {top: offsetTop, height},
+    hasKeyboard: hasKeyboard(),
+    button: {top: top + panned, bottom: bottom + panned},
+    highest: parseFloat(getComputedStyle(root).getPropertyValue('--spacing-popover-max')),
+  };
+}
+
+type Placed = {target: Element | null; view: PopupView; side: Side};
+
+function placeAt(target: Element, preferred: Side): Placed {
+  const view = viewAround(target);
+  return {target, view, side: popupGeometry(view, UNMEASURED, {preferred}).side};
+}
+
+export function usePopupPlace(open: boolean, opener: Element | null, preferred: Side) {
+  const target = open && opener?.isConnected ? opener : null;
+  const [placed, setPlaced] = useState<Placed | null>(null);
+  const [parts, setParts] = useState(UNMEASURED);
+  if (target && target !== placed?.target) setPlaced(placeAt(target, preferred));
+  if (!open && placed?.target) setPlaced({...placed, target: null});
+
+  useEffect(() => {
+    if (!target) return;
+    const place = () => setPlaced(placeAt(target, preferred));
+    const follow = () => setPlaced((current) => current && {...current, view: viewAround(target)});
+    const viewport = window.visualViewport!;
+    window.addEventListener('resize', place);
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
+    return () => {
+      window.removeEventListener('resize', place);
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
+    };
+  }, [target, preferred]);
+
+  const onParts = useCallback(
+    (next: PopupParts) =>
+      setParts((current) => (PARTS.every((part) => current[part] === next[part]) ? current : next)),
+    [],
+  );
+  const geometry = placed && popupGeometry(placed.view, parts, {kept: placed.side});
+  return {
+    side: geometry?.side ?? preferred,
+    whole: geometry?.whole ?? false,
+    gap: geometry?.gap ?? POPUP_GAP,
+    onParts,
+  };
+}

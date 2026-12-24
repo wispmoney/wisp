@@ -1223,7 +1223,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 17.27, fontSize: 12.8},
       ...paint('color', ACTION),
     },
-    {sample: 'choice-step-wrapped', both: {width: 256, height: 86.83}, wide: {height: 85.41}},
+    ...['choice-step-empty', 'choice-step-long', 'choice-step-unbroken'].map((sample) => ({
+      sample,
+      both: {width: 256, height: 51},
+      wide: {height: 44},
+    })),
   ],
   'Search field': [
     {

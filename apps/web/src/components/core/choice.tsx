@@ -194,11 +194,11 @@ export function ChoiceStep({icon, label, value, empty, className, ...props}: Cho
       {...props}
     >
       {icon}
-      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3'>
-        <span>{label}</span>
+      <span className='flex min-w-0 flex-1 items-center gap-x-3'>
+        <span className='truncate'>{label}</span>
         <span
           className={cn(
-            'ml-auto min-w-0 text-right text-detail wrap-anywhere',
+            'ml-auto min-w-short-value shrink-9999 truncate text-right text-detail',
             value ? 'text-action' : 'text-ink-quiet',
           )}
         >

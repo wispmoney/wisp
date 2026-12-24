@@ -10,6 +10,7 @@ import {
   dragFingerDown,
   expectOwnFonts,
   expectPressableAcross44px,
+  outOfReach,
   swipeDrawerDown,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
@@ -464,6 +465,62 @@ test("choosing from a searchable list keeps choices that the list doesn't show",
   for (const name of ['Groceries', 'Travel', 'Eating out'])
     await expect(chosen).toContainText(name);
 });
+
+for (const [sample, top, side] of [
+  ['filters-open', 100, 'below'],
+  ['filters-open', 470, 'above'],
+  ['above-open', 470, 'above'],
+  ['above-open', 60, 'below'],
+  ['menu-open', 300, 'below'],
+  ['menu-open', 470, 'above'],
+] as const)
+  test(`${sample} at ${top}px opens ${side} its button and keeps its near edge while its content grows and shrinks`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1040, height: 620});
+    await openCatalogue(page);
+    const opener = page.locator(`[data-sample="${sample}"]`);
+    await opener.evaluate(
+      (element, top) => scrollBy(0, element.getBoundingClientRect().top - top),
+      top,
+    );
+    await opener.click();
+    await animationsSettled(layer(page));
+    const button = await boxOf(opener);
+    const near = async () => {
+      const {y, height} = await boxOf(layer(page));
+      return {below: y - button.y - button.height, above: button.y - y - height}[side];
+    };
+    expect(await near()).toBeCloseTo(10, 0);
+    for (const height of [900, 20, 900]) {
+      await layer(page).evaluate((popup, height) => {
+        const scroller = popup.querySelector('[data-sample-room]') ?? document.createElement('div');
+        scroller.setAttribute('data-sample-room', '');
+        scroller.setAttribute('style', `height: ${height}px`);
+        popup.querySelector('h2')!.closest('header')!.nextElementSibling!.append(scroller);
+      }, height);
+      await animationsSettled(layer(page));
+      expect(await near(), `with ${height}px more`).toBeCloseTo(10, 0);
+      await expect(layer(page).locator('h2')).toBeInViewport({ratio: 1});
+    }
+  });
+
+for (const height of [290, 310, 350, 380])
+  test(`in a window ${height}px high, everything in a popover can be reached and pressed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1040, height});
+    await openCatalogue(page);
+    for (const opener of ['filters-open', 'menu-open']) {
+      await page.locator(`[data-sample="${opener}"]`).click();
+      await animationsSettled(layer(page));
+      const controls = layer(page).locator('button:enabled, input:not([type="hidden"])');
+      await expect(controls).not.toHaveCount(0);
+      expect(await outOfReach(controls), opener).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
+  });
 
 test.describe('on a wide screen with a side panel', () => {
   test.use({viewport: WIDE});

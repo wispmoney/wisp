@@ -479,3 +479,78 @@ test('every row, failed load and page state keeps its text inside its own width 
     });
   }
 });
+
+for (const [width, at] of [
+  [320, atUsualText],
+  [320, atLargeText],
+  [1440, atUsualText],
+  [1440, atLargeText],
+] as const)
+  test(`at ${width}px${at === atLargeText ? ' and 150% text' : ''} a row that leads to choices is as high with a long value as with none, its label whole, the value cut at its end and a short value whole`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    await at(page, async () => {
+      const none = await boxOf(sample(page, 'choice-step-empty'));
+      const isCut = (part: Locator) =>
+        part.evaluate((element) => element.scrollWidth > element.clientWidth);
+      const short = sample(page, 'choice-step-short').getByText('Any', {exact: true});
+      expect(await isCut(short), 'a short value').toBe(false);
+      const arrow = sample(page, 'choice-step-short').locator('svg').last();
+      const [value, end] = await Promise.all([short, arrow].map(boxOf));
+      expect(value.x + value.width, 'a short value').toBeLessThanOrEqual(end.x);
+      for (const name of ['choice-step-long', 'choice-step-unbroken']) {
+        const row = sample(page, name);
+        expect((await boxOf(row)).height, name).toBeCloseTo(none.height, 1);
+        const [label, value] = await Promise.all(
+          [row.getByText('Category', {exact: true}), row.locator('.text-detail')].map((part) =>
+            part.evaluate((element) => ({
+              isCut: element.scrollWidth > element.clientWidth,
+              middle: element.getBoundingClientRect().top + element.clientHeight / 2,
+            })),
+          ),
+        );
+        expect(label.isCut, name).toBe(false);
+        expect(value.isCut, name).toBe(true);
+        expect(Math.abs(value.middle - label.middle), name).toBeLessThan(3);
+      }
+    });
+  });
+
+test('a chosen option has a check and coloured text on a clear row in every list, and forced colours keep the check', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const fill = (row: Locator) =>
+    row.evaluate((element) => {
+      const {backgroundColor, borderTopWidth} = getComputedStyle(element, '::before');
+      return {backgroundColor, borderTopWidth};
+    });
+  const clear = {backgroundColor: 'rgba(0, 0, 0, 0)', borderTopWidth: '0px'};
+  const chosen = [
+    sample(page, 'search-list').getByRole('option', {selected: true}).first(),
+    sample(page, 'search-one').getByRole('option', {selected: true}),
+    sample(page, 'choice-checked'),
+  ];
+  for (const option of chosen) {
+    expect(await fill(option)).toEqual(clear);
+    await expect(option.locator('svg').last()).toBeVisible();
+  }
+  const open = await fill(sample(page, 'row-selected'));
+  expect(open.backgroundColor).not.toBe(clear.backgroundColor);
+  await chosen[1].hover();
+  await expect
+    .poll(async () => (await fill(chosen[1])).backgroundColor)
+    .not.toBe(clear.backgroundColor);
+
+  await page.mouse.move(0, 0);
+  await expect.poll(() => fill(chosen[1])).toEqual(clear);
+  await sample(page, 'search-one').getByRole('combobox').focus();
+  await expect
+    .poll(async () => (await fill(chosen[1])).backgroundColor)
+    .not.toBe(clear.backgroundColor);
+
+  await page.emulateMedia({forcedColors: 'active'});
+  for (const option of chosen) await expect(option.locator('svg').last()).toBeVisible();
+});
