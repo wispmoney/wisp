@@ -76,10 +76,9 @@ for (const width of [1440, 390])
     await page.setViewportSize({width, height: 900});
     await page.goto('/transactions');
     await expect(list.dayHeadings).toHaveText(['Today', 'Yesterday']);
-    await expect(
-      rowParts(list.rows.first()).open,
-      'the tag is said once',
-    ).toHaveAccessibleName(/^(?!.*Example trip.*Example trip).*tagged Example trip/);
+    await expect(rowParts(list.rows.first()).open, 'the tag is said once').toHaveAccessibleName(
+      /^(?!.*Example trip.*Example trip).*tagged Example trip/,
+    );
     const places = await placesOf(page);
     expect(places).toHaveLength(1);
 
