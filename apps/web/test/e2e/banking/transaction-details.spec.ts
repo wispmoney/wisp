@@ -20,6 +20,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
   boxOf,
@@ -609,6 +610,43 @@ test('a note refused after the window crossed 1000 px while it saved says so on 
   await expect(details.noteText).toHaveValue('Two coffees');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 });
+
+test('on a phone, the first transaction opened slides up from below with its title focused', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData({accounts: [{transactions: DAILY_SPENDING}]});
+  await recordLayerFromLoad(page);
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+  await transactionRow(page, COFFEE).open.click();
+  await expect(details.step).toBeFocused();
+  const frames = await settledLayerFrames(page);
+  expect(frames[0].top, 'starts below the window').toBeGreaterThanOrEqual(844);
+  expect(
+    frames.filter(({top}) => top < 844).every(({focused}) => focused),
+    'focused while it moves',
+  ).toBe(true);
+});
+
+for (const [layer, width] of Object.entries({sheet: 390, 'side panel': 1440}))
+  test(`a link to a transaction shows its ${layer} in place from the first frame`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const {bankAccounts} = await bankData({accounts: [{transactions: DAILY_SPENDING}]});
+    await recordLayerFromLoad(page);
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await expect(details.step).toBeFocused();
+    await expect(details.inTotals).toBeVisible();
+    const frames = await settledLayerFrames(page);
+    const {y} = await boxOf(details.root);
+    expect(Math.max(...frames.map(({top}) => top))).toBeLessThanOrEqual(y + 0.5);
+    expect(new Set(frames.map(({opacity}) => opacity))).toEqual(new Set([1]));
+  });
 
 test('a transaction that fails to load shows a retryable error in its details', async ({
   page,
