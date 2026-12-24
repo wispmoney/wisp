@@ -164,6 +164,28 @@ export const TEXT_STYLES: Expectation[] = [
     wide: {fontSize: 32, lineHeight: 39.36, letterSpacing: -1.344},
   },
   {
+    sample: 'text-access-title',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 38.415,
+      fontWeight: '500',
+      lineHeight: 38.8,
+      letterSpacing: -1.998,
+    },
+    wide: {fontSize: 60.16, lineHeight: 58.957, letterSpacing: -3.128},
+  },
+  {
+    sample: 'text-access-intro',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 15.44,
+      fontWeight: '400',
+      lineHeight: 23.16,
+      letterSpacing: -0.278,
+    },
+    wide: {fontSize: 16.8, lineHeight: 25.2, letterSpacing: -0.302},
+  },
+  {
     sample: 'text-heading',
     both: {
       fontFamily: NEWSREADER,
@@ -670,6 +692,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 48, borderRadius: '40px'},
       wide: {height: 0},
     },
+    {sample: 'wordmark', part: 'a', both: {height: 35}},
     {
       sample: 'nav-current',
       both: {height: 48, fontSize: 11.52, fontWeight: '640', borderRadius: '40px'},

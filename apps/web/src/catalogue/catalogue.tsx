@@ -44,6 +44,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
+import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {NavItemContent} from '@/components/shell/nav-item';
@@ -167,6 +168,8 @@ const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
 const TEXT_STYLES = [
   ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
+  ['access-title', 'font-display text-access-title', 'Log in to Wisp'],
+  ['access-intro', 'font-text text-access-intro', 'We sent a 6-digit code to your email address.'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
@@ -418,6 +421,16 @@ export function Catalogue() {
             </li>
           ))}
         </ul>
+      </Chapter>
+
+      <Chapter id='wordmark' title='Wordmark'>
+        <Specimens>
+          <Specimen state='Link to Home'>
+            <span className='flex' data-sample='wordmark'>
+              <Wordmark />
+            </span>
+          </Specimen>
+        </Specimens>
       </Chapter>
 
       <Chapter id='values' title='Space, corners, depth and motion'>

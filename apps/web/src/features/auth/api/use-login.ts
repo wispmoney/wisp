@@ -8,14 +8,20 @@ import {returnPageOf} from '@/utils/return-page';
 
 import {rememberSignUpPassword} from '../utils/sign-up-password';
 
-export const useLogIn = (redirectTo?: string) => {
+type LogInOptions = {redirectTo?: string; onAccepted: () => Promise<void>};
+
+export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
   const navigate = useNavigate();
 
   const {mutate: logIn, isPending} = useMutation<Account, HttpError, LogInRequest>({
     mutationFn: async (logInDto: LogInRequest) => {
-      return await api.post<Account>('/auth/login', logInDto, {expectUnauthorized: true});
+      return await api.post<Account>('/auth/login', logInDto, {
+        expectUnauthorized: true,
+        failsInPlace: true,
+      });
     },
-    onSuccess: (account, {password}) => {
+    onSuccess: async (account, {password}) => {
+      await onAccepted();
       const returnPage = returnPageOf(account.id);
       signIn(account);
 

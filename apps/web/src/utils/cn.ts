@@ -7,6 +7,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       spacing: [
         'mark',
+        'access-top',
         'identity-mark',
         'identity-mark-wide',
         'effect-mark',
@@ -32,6 +33,8 @@ const twMerge = extendTailwindMerge({
         ...[
           'total',
           'title',
+          'access-title',
+          'access-intro',
           'heading',
           'subheading',
           'copy',

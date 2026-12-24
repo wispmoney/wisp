@@ -26,7 +26,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Type
 
-- **Newsreader**, a serif, is for the few large totals. It gives money weight without colour or boxes.
+- **Newsreader**, a serif, is for titles and the few large totals. It gives weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows sit slightly heavier than body text, so they read as things to press.
 - Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.

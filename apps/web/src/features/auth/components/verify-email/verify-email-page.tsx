@@ -1,9 +1,9 @@
 import {useIsMutating, useQuery} from '@tanstack/react-query';
-import {Link, useNavigate} from '@tanstack/react-router';
+import {useNavigate} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 import {useEffect, useRef} from 'react';
 
-import {Button} from '@/components/ui/button';
+import {Button, InlineLink} from '@/components/core/button';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {signIn} from '@/query-client';
@@ -12,8 +12,7 @@ import {type HttpError, api} from '@/utils/api';
 import {VERIFY_EMAIL_MUTATION_KEY, useContinueVerified} from '../../api/use-verify-email';
 import type {EmailVerifySearchParams} from '../../types/email-verify.dto';
 import {signUpPasswordFor} from '../../utils/sign-up-password';
-import {AuthLayout} from '../auth-layout';
-import {FadeSwitch} from '../fade-switch';
+import {AccessLinks, AccessPage, Address} from '../access-page';
 import {ResendCodeButton} from '../resend-code-button';
 import {VerifyEmailForm} from './verify-email-form';
 
@@ -77,56 +76,54 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
   useContinueWhenConfirmedInAnotherTab(!isAuthenticated);
 
   return (
-    <AuthLayout title='Check your email'>
-      <FadeSwitch
-        viewKey='verify-content'
-        layout
-        className='flex w-full flex-col items-center gap-4'
-      >
-        <div className='w-full text-center text-body-small text-muted-foreground'>
-          <p>We sent a 6-digit code to</p>
-          <p
-            className='mt-1 font-medium wrap-break-word text-foreground'
-            data-testid='verify-email-address'
-          >
-            {email ?? 'your email address'}
+    <AccessPage
+      title='Check your email'
+      intro={
+        <>
+          <p>
+            We sent a 6-digit code to{' '}
+            {email ? (
+              <Address data-testid='verify-email-address'>{email}</Address>
+            ) : (
+              'your email address'
+            )}
+            .
           </p>
-          <p className='mt-3 text-body-small leading-5'>
-            You can also open the link in the email, in any browser.
-          </p>
-        </div>
-        {email && (
-          <div className='flex w-full flex-col gap-2'>
-            <VerifyEmailForm
-              key={`${email}-${linkCode}`}
-              email={email}
-              linkCode={linkCode}
-              rememberedPassword={signUpPasswordFor(email)}
-            />
-            <ResendCodeButton email={email} />
-          </div>
-        )}
-        <p className='pt-0 text-center text-body-small text-muted-foreground'>
+          <p>You can also open the link in the email, in any browser.</p>
+        </>
+      }
+    >
+      {email && (
+        <>
+          <VerifyEmailForm
+            key={`${email}-${linkCode}`}
+            email={email}
+            linkCode={linkCode}
+            rememberedPassword={signUpPasswordFor(email)}
+          />
+          <ResendCodeButton email={email} />
+        </>
+      )}
+      <AccessLinks>
+        <p>
           Wrong address?{' '}
           {isAuthenticated ? (
             <Button
-              variant='link'
-              className='h-fit px-1 py-0 text-foreground'
+              variant='inline'
               onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
-              disabled={isLoggingOut}
+              busy={isLoggingOut}
+              busyLabel='Logging out…'
               data-testid='sign-up-again-button'
             >
-              {isLoggingOut ? 'Logging out…' : 'Sign up again'}
+              Sign up again
             </Button>
           ) : (
-            <Button variant='link' asChild className='h-fit px-1 py-0'>
-              <Link to='/signup' className='text-foreground' data-testid='sign-up-again-link'>
-                Sign up again
-              </Link>
-            </Button>
+            <InlineLink to='/signup' data-testid='sign-up-again-link'>
+              Sign up again
+            </InlineLink>
           )}
         </p>
-      </FadeSwitch>
-    </AuthLayout>
+      </AccessLinks>
+    </AccessPage>
   );
 }

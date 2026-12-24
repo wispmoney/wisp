@@ -16,6 +16,10 @@ export function loginForm(page: Page) {
     submit,
     forgotPassword: page.getByRole('link', {name: 'Forgot your password?'}),
     signUp: page.getByRole('link', {name: 'Sign up', exact: true}),
+    help: page.getByRole('link', {name: 'Help', exact: true}),
+    code: page.getByLabel('Code from your authenticator app', {exact: true}),
+    codeHeading: page.getByRole('heading', {name: 'Enter your code', level: 1}),
+    back: page.getByRole('button', {name: 'Back', exact: true}),
     submitWith,
     async logIn(address: string, secret?: string) {
       await page.goto('/login');

@@ -11,8 +11,14 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
+import {
+  expectSaidOnce,
+  expectUnrecognizedFailures,
+  failureAtButton,
+} from '../../utils/access-pages';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {recordAuthPageEntrances} from '../../utils/layout';
+import {animationsSettled, recordAuthPageEntrances, watchPlaces} from '../../utils/layout';
 import {withSearchParams} from '../../utils/url';
 
 function resetPassword(page: Page) {
@@ -81,7 +87,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
-      await expect(page.getByText('Password reset successful')).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Password reset successful'})).toBeFocused();
+      await expect(
+        page.getByText(
+          'Every device was logged out, and your access tokens no longer work. Log in with your new password.',
+        ),
+      ).toBeVisible();
 
       await page.getByRole('link', {name: 'Go to log in'}).click();
       await expect(page).toHaveURL('/login');
@@ -115,14 +126,12 @@ test.describe('Password Reset', () => {
       const email = EmailUtils.uniqueAddress();
       const entrances = await recordAuthPageEntrances(page);
       await requestReset(page, email);
-      await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toHaveCSS(
-        'opacity',
-        '1',
-      );
+      await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toBeFocused();
       expect(await entrances()).toEqual([
         {element: 'Reset your password', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
         {element: 'Check your email', shownAtOnce: false},
+        {element: 'form', shownAtOnce: false},
       ]);
       const message = await EmailUtils.findEmailByRecipient(email);
       expect(message).toBeUndefined();
@@ -135,10 +144,51 @@ test.describe('Password Reset', () => {
       await requestReset(page, email);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
 
-      await resetPassword(page).resend.click();
-      await expect(resetPassword(page).resend).toBeHidden();
+      const {resend, useDifferentEmail} = resetPassword(page);
+      const sent = page.getByRole('heading', {level: 1, name: 'Check your email'});
+      await expect(sent).toBeFocused();
+      await animationsSettled(page.locator('main'));
+      const places = await watchPlaces(page.locator('h1'), page.locator('main button, main a'));
+      const answer = await holdRequests(page, '**/auth/reset-password/request', {
+        method: 'POST',
+        times: 1,
+        then: (route) => fulfillError(route, 500),
+      });
+      try {
+        await resend.click();
+        await expect(page.getByRole('button', {name: 'Sending link…'})).toBeVisible();
+        await expect(sent).toBeVisible();
+        await expect(resetPassword(page).email).toHaveCount(0);
+      } finally {
+        answer();
+      }
+      await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
 
+      await resend.click();
+      await expectSaidOnce(
+        page,
+        page.getByRole('status').filter({hasText: 'We sent a new reset link.'}),
+      );
+      await expect(resend).toBeHidden();
+      await expect(useDifferentEmail).toBeFocused();
+      expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 3)).toBe(3);
+    });
+
+    test('a failure the form does not recognize shows one line at the button and keeps the address', async ({
+      page,
+    }) => {
+      const {email, send} = resetPassword(page);
+      await page.goto('/reset-password');
+      await email.fill('user@example.com');
+      const places = await expectUnrecognizedFailures(page, {
+        url: '**/auth/reset-password/request',
+        send: () => send.click(),
+        button: send,
+        message: "Couldn't send the link. Try again.",
+        fields: [email],
+      });
+      expect(places).toHaveLength(1);
     });
 
     test('should return to email input form when "use a different email" is clicked', async ({

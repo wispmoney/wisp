@@ -1,163 +1,137 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {Link} from '@tanstack/react-router';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {Button} from '@/components/ui/button';
-import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
+import {Button, TextLink} from '@/components/core/button';
+import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {cn} from '@/utils/cn';
 
 import {usePasswordResetRequest} from '../../api/use-password-reset-request';
 import {
-  PasswordResetRequestDto,
+  type PasswordResetRequestDto,
   passwordResetRequestDtoSchema,
 } from '../../types/password-reset-request.dto';
-import {AuthLayout} from '../auth-layout';
-import {FadeSwitch} from '../fade-switch';
+import {accessFailure, accessFailureRoom} from '../../utils/access-failure';
+import {emptyAsMissing} from '../../utils/typed-value';
+import {AccessLinks, AccessPage, Address} from '../access-page';
+import {EmailField} from '../email-field';
+
+const REQUEST_FAILED = "Couldn't send the link. Try again.";
+const RESENT: FormMessageContent = {kind: 'info', text: 'We sent a new reset link.'};
+const REQUEST_ROOM = accessFailureRoom(REQUEST_FAILED);
 
 export function ResetPasswordRequest() {
-  const {requestPasswordReset, isPending, isSuccess, reset} = usePasswordResetRequest();
+  const {requestPasswordReset, isPending} = usePasswordResetRequest();
+  const [sentTo, setSentTo] = useState<string>();
   const [hasResent, setHasResent] = useState(false);
+  const askAgainButton = useRef<HTMLButtonElement>(null);
+  const [message, setMessage] = useState<FormMessageContent | null>(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: {errors},
+  } = useForm<PasswordResetRequestDto>({resolver: zodResolver(passwordResetRequestDtoSchema)});
 
-  const form = useForm<PasswordResetRequestDto>({
-    resolver: zodResolver(passwordResetRequestDtoSchema),
-  });
-
-  const onSubmit = async (formData: PasswordResetRequestDto) => {
-    await requestPasswordReset(formData);
+  const send = (request: PasswordResetRequestDto, onSent: () => void) => {
+    setMessage(null);
+    requestPasswordReset(request, {
+      onSuccess: onSent,
+      onError: (error) => setMessage(accessFailure(error, REQUEST_FAILED)),
+    });
   };
 
-  const handleResend = async () => {
-    try {
-      await requestPasswordReset(form.getValues());
-      setHasResent(true);
-    } catch {
-      return;
-    }
+  const onResent = () => {
+    setHasResent(true);
+    askAgainButton.current!.focus();
   };
 
-  const handleTryAgain = () => {
+  const askAgain = () => {
     reset();
-    form.reset();
+    setSentTo(undefined);
     setHasResent(false);
+    setMessage(null);
   };
 
-  return (
-    <AuthLayout title={isSuccess ? 'Check your email' : 'Reset your password'}>
-      <FadeSwitch
-        viewKey={isSuccess ? 'success-view-fade' : 'reset-form-view-fade'}
-        role={isSuccess ? 'status' : undefined}
-        aria-live={isSuccess ? 'polite' : undefined}
-        className={
-          isSuccess ? 'flex w-full flex-col gap-4 text-body' : 'flex w-full flex-col gap-4'
+  const logIn = (
+    <AccessLinks>
+      <TextLink to='/login' data-testid='return-to-login-link'>
+        Log in
+      </TextLink>
+    </AccessLinks>
+  );
+
+  if (sentTo !== undefined)
+    return (
+      <AccessPage
+        title='Check your email'
+        intro={
+          <>
+            <p>
+              If <Address>{sentTo}</Address> matches an account, we&apos;ve sent a link to reset
+              your password.
+            </p>
+            <p>It can take a few minutes. Check your spam folder if it doesn&apos;t arrive.</p>
+          </>
         }
       >
-        {isSuccess ? (
-          <>
-            <div className='space-y-2'>
-              <p className='leading-6 text-muted-foreground'>
-                {hasResent ? (
-                  <>
-                    We sent a new reset link to{' '}
-                    <span className='font-medium wrap-break-word text-foreground'>
-                      {form.getValues('email')}
-                    </span>
-                    .
-                  </>
-                ) : (
-                  <>
-                    If{' '}
-                    <span className='font-medium wrap-break-word text-foreground'>
-                      {form.getValues('email')}
-                    </span>{' '}
-                    matches an account, we&apos;ve sent a link to reset your password.
-                  </>
-                )}
-              </p>
-              <p className='text-body-small leading-5 text-muted-foreground'>
-                It can take a few minutes. Check your spam folder if it doesn&apos;t arrive.
-              </p>
-            </div>
-            <div className='flex flex-col gap-2'>
-              {!hasResent && (
-                <Button
-                  variant='outline'
-                  onClick={handleResend}
-                  className='w-full'
-                  data-testid='resend-button'
-                >
-                  Resend email
-                </Button>
-              )}
-              <Button
-                variant='ghost'
-                onClick={handleTryAgain}
-                className='w-full text-foreground'
-                data-testid='use-different-email-button'
-              >
-                Use a different email
-              </Button>
-            </div>
-            <p className='text-center text-body-small text-muted-foreground'>
-              <Button variant='link' asChild className='h-auto p-0 text-foreground'>
-                <Link to='/login' data-testid='return-to-login-link'>
-                  Log in
-                </Link>
-              </Button>
-            </p>
-          </>
-        ) : (
-          <>
-            <p className='text-body-small leading-6 text-muted-foreground'>
-              Enter your account&apos;s email address, and we&apos;ll send you a link to reset your
-              password.
-            </p>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} noValidate className='grid gap-3'>
-                <FormField
-                  control={form.control}
-                  name='email'
-                  render={({field}) => (
-                    <FormItem>
-                      <FormLabel htmlFor='email'>Email</FormLabel>
-                      <FormControl>
-                        <Input
-                          id='email'
-                          placeholder='example@domain.com'
-                          {...field}
-                          value={field.value ?? ''}
-                          type='email'
-                          autoCapitalize='none'
-                          autoComplete='email'
-                          autoCorrect='off'
-                          disabled={isPending}
-                          data-testid='email-input'
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button
-                  type='submit'
-                  className='mt-1 w-full'
-                  disabled={isPending}
-                  data-testid='continue-button'
-                >
-                  {isPending ? 'Sending link…' : 'Send reset link'}
-                </Button>
-              </form>
-            </Form>
-            <p className='pt-0 text-center text-body-small text-muted-foreground'>
-              <Button variant='link' asChild className='h-auto p-0 text-foreground'>
-                <Link to='/login' data-testid='return-to-login-link'>
-                  Log in
-                </Link>
-              </Button>
-            </p>
-          </>
-        )}
-      </FadeSwitch>
-    </AuthLayout>
+        <FormMessage message={hasResent ? RESENT : message} room={REQUEST_ROOM} />
+        <div className={cn(hasResent && 'invisible')}>
+          <Button
+            busy={isPending}
+            busyLabel='Sending link…'
+            onClick={() => send({email: sentTo}, onResent)}
+            data-testid='resend-button'
+          >
+            Resend email
+          </Button>
+        </div>
+        <AccessLinks>
+          <Button
+            ref={askAgainButton}
+            variant='text'
+            aria-disabled={isPending || undefined}
+            onClick={() => !isPending && askAgain()}
+            data-testid='use-different-email-button'
+          >
+            Use a different email
+          </Button>
+        </AccessLinks>
+        {logIn}
+      </AccessPage>
+    );
+
+  return (
+    <AccessPage
+      title='Reset your password'
+      intro={
+        <p>
+          Enter your account&apos;s email address, and we&apos;ll send you a link to reset your
+          password.
+        </p>
+      }
+    >
+      <form
+        onSubmit={handleSubmit((request) => send(request, () => setSentTo(request.email)))}
+        noValidate
+      >
+        <EmailField
+          {...register('email', {setValueAs: emptyAsMissing, onChange: () => setMessage(null)})}
+          problem={errors.email?.message}
+          busy={isPending}
+          data-testid='email-input'
+        />
+        <FormMessage message={message} room={REQUEST_ROOM} />
+        <Button
+          type='submit'
+          busy={isPending}
+          busyLabel='Sending link…'
+          data-testid='continue-button'
+        >
+          Send reset link
+        </Button>
+      </form>
+      {logIn}
+    </AccessPage>
   );
 }

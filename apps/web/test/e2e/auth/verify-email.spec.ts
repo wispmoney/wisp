@@ -14,9 +14,11 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {animationsSettled, watchPlaces} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
@@ -34,11 +36,7 @@ test.describe('Email Verification', () => {
     await page.goto(verifyEmailUrl({email: 'retry@example.com', code: '123456'}));
     await verifyEmailForm(page).enterPassword(OTHER_PASSWORD);
 
-    await expect(page.getByText("Couldn't confirm your email. Try again.")).toBeVisible();
-    expect(
-      await countAfterToasts(page, page.getByText("Couldn't confirm your email. Try again.")),
-    ).toBe(1);
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await expectSaidOnce(page, failureAtButton(page, "Couldn't confirm your email. Try again."));
     await verifyEmailForm(page).verify.click();
     await expect.poll(() => attempts).toBe(2);
   });
@@ -51,12 +49,10 @@ test.describe('Email Verification', () => {
 
       const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(code.length, '0');
       await verifyEmailForm(page).enterCode(wrongCode);
-      const wrong = page.getByText(
-        'This code is wrong or has expired. Check it, or ask for a new one.',
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'This code is wrong or has expired. Check it, or ask for a new one.'),
       );
-      await expect(wrong).toBeVisible();
-      expect(await countAfterToasts(page, wrong)).toBe(1);
-      expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
     test('sends a new code from the screen, without a session', async ({page}) => {
@@ -66,9 +62,15 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await EmailUtils.getVerificationCode(email);
 
-      await verifyEmailForm(page).resend.click();
+      const {resend} = verifyEmailForm(page);
+      await animationsSettled(page.locator('main'));
+      const places = await watchPlaces(page.locator('h1'), page.locator('main button, main input'));
+      await resend.click();
 
       await expect(page.getByText('New verification email sent')).toBeVisible();
+      await expect(resend).toHaveText(/Resend in 5\ds$/);
+      await expect(resend).toBeDisabled();
+      expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
     });
 
@@ -83,16 +85,10 @@ test.describe('Email Verification', () => {
 
       await verifyEmailForm(page).resend.click();
 
-      await expect(
-        page.getByText("Couldn't send a new verification email. Try again."),
-      ).toBeVisible();
-      expect(
-        await countAfterToasts(
-          page,
-          page.getByText("Couldn't send a new verification email. Try again."),
-        ),
-      ).toBe(1);
-      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, "Couldn't send a new verification email. Try again."),
+      );
       await expect(verifyEmailForm(page).resend).toBeEnabled();
     });
 
@@ -206,12 +202,13 @@ test.describe('Email Verification', () => {
           await otherPage.goto(verifyEmailUrl({email, code}));
 
           await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
-          const wrong = otherPage.getByText(
-            'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+          await expectSaidOnce(
+            otherPage,
+            failureAtButton(
+              otherPage,
+              'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+            ),
           );
-          await expect(wrong).toBeVisible();
-          expect(await countAfterToasts(otherPage, wrong)).toBe(1);
-          expect(await countAfterToasts(otherPage, toasts(otherPage))).toBe(0);
         } finally {
           await otherBrowser.close();
         }

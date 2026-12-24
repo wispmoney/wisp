@@ -5,13 +5,13 @@ import {HttpError, api} from '@/utils/api';
 
 export const usePasswordResetVerify = () => {
   const {
-    mutateAsync: verifyPasswordReset,
+    mutate: verifyPasswordReset,
     isPending,
     isSuccess,
     error,
   } = useMutation<void, HttpError, PasswordResetVerifyRequest>({
     mutationFn: async (dto: PasswordResetVerifyRequest) => {
-      await api.post('/auth/reset-password/verify', dto);
+      await api.post('/auth/reset-password/verify', dto, {failsInPlace: true});
     },
   });
 
