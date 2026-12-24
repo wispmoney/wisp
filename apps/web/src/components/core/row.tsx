@@ -1,3 +1,4 @@
+import {Clock} from 'lucide-react';
 import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -21,12 +22,25 @@ const NARROW = {
   ),
   text: '@max-phone/rows:contents',
   mark: '@max-phone/rows:*:first:absolute @max-phone/rows:*:first:top-1/2 @max-phone/rows:*:first:left-0 @max-phone/rows:*:first:grid @max-phone/rows:*:first:-translate-y-1/2',
-  title: '@max-phone/rows:flex-[1_1_var(--title-room,5rem)]',
+  title:
+    '@max-phone/rows:flex-1 @max-phone/rows:basis-title-room @max-phone/rows:has-data-pending:basis-title-room-pending',
   value: '@max-phone/rows:order-1 @max-phone/rows:ml-auto',
   lead: '@max-phone/rows:order-3',
   detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
   afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
 };
+
+export function PendingTitle({children}: {children: ReactNode}) {
+  return (
+    <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
+      <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate'>{children}</span>{' '}
+      <span className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft'>
+        Pending
+        <Clock aria-hidden className='size-3 icon-stroke' />
+      </span>
+    </span>
+  );
+}
 
 const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
 const ONE_LINE = 'flex flex-wrap content-center';

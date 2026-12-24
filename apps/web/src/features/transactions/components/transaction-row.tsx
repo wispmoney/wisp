@@ -1,10 +1,10 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {ArrowLeftRight, Circle, CircleCheck, Clock, StickyNote} from 'lucide-react';
+import {ArrowLeftRight, Circle, CircleCheck, StickyNote} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
-import {Row} from '@/components/core/row';
+import {PendingTitle, Row} from '@/components/core/row';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
@@ -157,20 +157,7 @@ export function TransactionRow({
         }
         title={
           <>
-            {pending ? (
-              <span className='flex flex-wrap items-center gap-x-1.5'>
-                <span className='max-w-max min-w-0 flex-[1_1_3.5rem] truncate'>{title}</span>{' '}
-                <span
-                  data-testid='ledger-row-pending'
-                  className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft'
-                >
-                  Pending
-                  <Clock aria-hidden className='size-3 icon-stroke' />
-                </span>
-              </span>
-            ) : (
-              title
-            )}
+            {pending ? <PendingTitle>{title}</PendingTitle> : title}
             {date && <span className='sr-only'>, {date}</span>}
             {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
           </>
@@ -212,10 +199,7 @@ export function TransactionRow({
         }
         incoming={incoming && !leftOut}
         data-transaction-row
-        className={cn(
-          dated && '[--row-mark:var(--spacing-dated-mark)]',
-          pending && '[--title-room:8rem]',
-        )}
+        className={cn(dated && '[--row-mark:var(--spacing-dated-mark)]')}
       />
       {picking && (
         <span

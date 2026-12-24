@@ -24,14 +24,7 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
       )}
       {...props}
     >
-      {phoneRow && (
-        <PageHeader
-          wrap
-          className='min-h-0 [--page-inset:var(--spacing-edge)] max-md:pt-page-top wide:hidden md:mt-0 md:border-b-0 md:pt-0'
-        >
-          {phoneRow}
-        </PageHeader>
-      )}
+      {phoneRow && <PageHeader phoneRow>{phoneRow}</PageHeader>}
       {children}
     </div>
   );

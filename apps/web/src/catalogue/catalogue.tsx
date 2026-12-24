@@ -40,12 +40,13 @@ import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
-import {Row, RowLine} from '@/components/core/row';
+import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
+import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
 import {SpendingChart} from '@/features/home/components/spending-chart';
@@ -1211,6 +1212,47 @@ export function Catalogue() {
                 />
               </PageFrame>
             </div>
+          </Specimen>
+          <Specimen state="Page columns: the phone's row, up to 1000 px">
+            <div data-sample='page-phone-row'>
+              <PhoneFrameProvider>
+                <AppPhoneHeader />
+                <PageFrame
+                  phoneRow={
+                    <div data-phone-row className='flex-1'>
+                      <GroupHeading title='Balance and Add data' value='+€1,234.56' />
+                    </div>
+                  }
+                >
+                  <GroupHeading title='Main column' value='−€42.10' />
+                </PageFrame>
+              </PhoneFrameProvider>
+            </div>
+          </Specimen>
+          <Specimen state='Pending'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-pending'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={<PendingTitle>Example Shop</PendingTitle>}
+                detail='Groceries'
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Pending, long text'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-pending-long'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={<PendingTitle>{LONG_NAME}</PendingTitle>}
+                detail={UNBROKEN}
+                value='−€1,234,567.89'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Mark of a bank without a name'>
+            <Mark data-sample='mark-bank' size='bank' icon={<ShoppingBasket />} />
           </Specimen>
           <Specimen state='Picked'>
             <Row
