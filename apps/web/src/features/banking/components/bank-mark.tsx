@@ -1,5 +1,6 @@
 import {Landmark} from 'lucide-react';
 
+import {Mark} from '@/components/core/mark';
 import {cn} from '@/utils/cn';
 
 import {ACCOUNT_TILE} from './account-tiles';
@@ -9,11 +10,24 @@ export function BankMark({
   name,
   artwork,
   large = false,
+  round = false,
 }: {
   name: string | null;
   artwork?: BankArtwork;
   large?: boolean;
+  round?: boolean;
 }) {
+  if (round)
+    return name?.trim() ? (
+      <BankLogo
+        bank={{name, ...artwork}}
+        className='size-bank-mark rounded-full border-0 bg-surface text-detail text-ink-soft shadow-none has-[img]:bg-logo-plate'
+        imageClassName='p-1.25'
+        testId='account-bank-logo'
+      />
+    ) : (
+      <Mark size='bank' icon={<Landmark />} />
+    );
   if (!name?.trim())
     return (
       <span

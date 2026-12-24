@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
   Account,
+  ReportingCurrency,
   ScopedStandsOut,
   TestBankDataRequest,
   TestBankDataResponse,
@@ -16,7 +17,7 @@ import {
 } from '../../data/home-history.data';
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
 import {expect, home, sidebar, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
 import {merchantIdOf} from '../../utils/insights';
 import {
   atLargeText,
@@ -28,6 +29,7 @@ import {
   expectPanelBesidePage,
   expectPhoneTargets,
   expectTheme,
+  gapBetween,
   outside,
   smallTargets,
   storeTheme,
@@ -200,6 +202,27 @@ test.describe('with worst-case data', () => {
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});
       await expectPhoneTargets(page, width);
+    });
+
+  for (const width of [390, 1000, 1440])
+    test(`at ${width}px, the question which currency totals use keeps a section's space above Spending`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await mockSyntheticHome(page);
+      await mockWorstHome(page);
+      await mockApi<ReportingCurrency>(page, '**/reporting-currency', {
+        ...SETTLED_REPORTING_CURRENCY,
+        confirmed: false,
+        setupRequired: true,
+        connectedCurrencies: ['EUR', 'GBP'],
+      });
+      await page.goto('/');
+      const {figure, spending, section} = home(page);
+      await expect(figure).toBeVisible();
+      expect(await gapBetween(section('Which currency should totals use?'), spending)).toBeCloseTo(
+        32,
+      );
     });
 
   for (const height of [800, 600])

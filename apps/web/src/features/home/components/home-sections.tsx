@@ -200,7 +200,13 @@ export function HomeSections({
         </div>
       }
       side={
-        <BalanceColumn connections={known ? connections : undefined} failure={failure} now={now} />
+        wide && (
+          <BalanceColumn
+            connections={known ? connections : undefined}
+            failure={failure}
+            now={now}
+          />
+        )
       }
     />
   );

@@ -131,8 +131,8 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
                 search={{accountId: account.id}}
                 className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
               >
-                <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-3'>
-                  <BankMark name={bank.name} artwork={artwork(bank.name, bank.connection)} />
+                <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
+                  <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
                   <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
                 </span>
                 <Figure size='control' longest={{text: amount}} className='ml-auto'>

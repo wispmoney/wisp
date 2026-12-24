@@ -23,9 +23,9 @@ const FILLS_IN: readonly FillsIn[] = [
 
 export function NoDataHome() {
   return (
-    <>
+    <div className='flex flex-col gap-8'>
       <AddFirstData />
       <FillsInList items={FILLS_IN} />
-    </>
+    </div>
   );
 }

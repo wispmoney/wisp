@@ -80,10 +80,10 @@ function HomeBody() {
   if (connections && onFirstFetch(connections))
     return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
   return (
-    <>
+    <div className='flex flex-col gap-8'>
       <ReportingCurrencySetup variant='band' />
       {sections()}
-    </>
+    </div>
   );
 }
 
@@ -91,14 +91,14 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   const {data, isError} = useLatestTransactions();
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
-    <>
+    <div className='flex flex-col gap-8'>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
       <SectionSkeleton
         title='Latest transactions'
         count={latestRows({standsOut: 0, due: 1})}
         still
       />
-    </>
+    </div>
   ) : (
     children
   );

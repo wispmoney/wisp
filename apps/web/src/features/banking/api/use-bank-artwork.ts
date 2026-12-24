@@ -19,7 +19,7 @@ export function useBankArtwork(names: readonly (string | null)[]) {
   const syncedNamed = (name: string) =>
     synced.find(({aspspName}) => bankNameKey(aspspName) === bankNameKey(name));
   const needsCatalog = names.some((name) => name && !syncedNamed(name) && listedBankNamed(name));
-  const {supportedBanks} = useGetSupportedBanks(needsCatalog);
+  const {supportedBanks} = useGetSupportedBanks(needsCatalog, {asArtwork: true});
 
   const artwork: BankArtworkLookup = (name, given) => {
     if (!name) return undefined;

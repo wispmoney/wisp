@@ -11,7 +11,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -130,6 +130,9 @@ test.describe('First run', () => {
       /^This month compared with usualAfter two full months of data$/,
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
+    await expect
+      .poll(() => gapBetween(page.getByText(dropHint), home(page).section('What fills in here')))
+      .toBeGreaterThanOrEqual(32);
     await expectAccessible(page);
   });
 
@@ -292,6 +295,12 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(home(page).section('Latest transactions')).toBeVisible();
     await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(0);
+    expect(
+      await gapBetween(
+        home(page).section('Your data is on its way'),
+        home(page).section('Latest transactions'),
+      ),
+    ).toBeCloseTo(32);
 
     await bankData(homeBankData());
     fetched = true;

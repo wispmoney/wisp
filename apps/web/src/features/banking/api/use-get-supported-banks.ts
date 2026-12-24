@@ -15,7 +15,16 @@ export const supportedBanksQueryOptions = queryOptions({
   retry: false,
 });
 
-export const useGetSupportedBanks = (enabled: boolean) => {
+const bankArtworkQueryOptions = {
+  ...supportedBanksQueryOptions,
+  queryFn: () =>
+    api.get<BankConnectionAspsp[]>('/bank-connections/aspsps', {expectUnauthorized: true}),
+};
+
+export const useGetSupportedBanks = (
+  enabled: boolean,
+  {asArtwork = false}: {asArtwork?: boolean} = {},
+) => {
   const bankSync = useBankSync();
   const {
     data: supportedBanks,
@@ -24,7 +33,10 @@ export const useGetSupportedBanks = (enabled: boolean) => {
     isError,
     error,
     refetch,
-  } = useQuery({...supportedBanksQueryOptions, enabled: enabled && bankSync});
+  } = useQuery({
+    ...(asArtwork ? bankArtworkQueryOptions : supportedBanksQueryOptions),
+    enabled: enabled && bankSync,
+  });
 
   return {supportedBanks, dataUpdatedAt, isPending, isError, error, refetch};
 };

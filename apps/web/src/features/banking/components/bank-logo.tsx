@@ -31,7 +31,7 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
   }, [metadataUrl, visible]);
   const {data: logo} = useQuery({
     queryKey: ['bank-logo', metadataUrl],
-    queryFn: () => api.get<LogoMetadata>(metadataUrl!),
+    queryFn: () => api.get<LogoMetadata>(metadataUrl!, {expectUnauthorized: true}),
     enabled: !!metadataUrl && visible,
     staleTime: 24 * 60 * 60_000,
     retry: false,
