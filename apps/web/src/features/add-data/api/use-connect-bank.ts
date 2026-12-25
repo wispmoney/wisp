@@ -1,3 +1,4 @@
+import {useRouter} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {z} from 'zod';
 
@@ -42,6 +43,7 @@ export const CONNECT_START_FAILED_TOAST = {
 };
 
 export function useConnectBank() {
+  const router = useRouter();
   const {startBankConnection, isPending} = useStartBankConnection();
 
   const connect = async (bank: ConnectingBank, from: Origin | null = null) => {
@@ -63,7 +65,10 @@ export function useConnectBank() {
 
   const reconnect = async (connection: BankConnection) => {
     try {
-      await connect({name: connection.aspspName, country: connection.aspspCountry});
+      await connect(
+        {name: connection.aspspName, country: connection.aspspCountry},
+        {index: null, href: router.state.location.href, firstRun: false},
+      );
     } catch (error) {
       if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
       notice.failure(CONNECT_START_FAILED_TOAST.title, {

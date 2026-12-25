@@ -41,9 +41,11 @@ export function FindBank({
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const [initialSearch] = useState(search);
   const countries = useMemo(() => countryOptions(supportedBanks ?? []), [supportedBanks]);
+  const [likely, setLikely] = useState<string>();
+  if (likely === undefined && countries.length > 0)
+    setLikely(likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []));
   const country =
-    countries.find(({value}) => value === chosen) ??
-    likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []);
+    countries.find(({value}) => value === chosen) ?? countries.find(({value}) => value === likely);
   const query = search.trim();
   const banks = useMemo(
     () =>
@@ -65,7 +67,7 @@ export function FindBank({
     if (!supportedBanks)
       return (
         <>
-          <span className='block h-field rounded-field bg-surface motion-safe:animate-breathe' />
+          <span className='mb-1.5 block h-field rounded-field bg-surface motion-safe:animate-breathe' />
           <span className='block min-h-property' />
           <ChoiceBones label='Loading banks…' count={BONES} />
         </>
@@ -150,14 +152,11 @@ function countryOptions(banks: readonly BankConnectionAspsp[]) {
     .sort((left, right) => left.label.localeCompare(right.label));
 }
 
-function likelyCountry(
-  countries: readonly CountryOption[],
-  connected: readonly string[],
-): CountryOption | undefined {
+function likelyCountry(countries: readonly CountryOption[], connected: readonly string[]): string {
   const counts = new Map<string, number>();
   for (const code of connected) counts.set(code, (counts.get(code) ?? 0) + 1);
   const fromConnections = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   const fromBrowser = browserRegion((region) => countries.some(({value}) => value === region));
   const code = fromConnections ?? fromBrowser;
-  return countries.find(({value}) => value === code) ?? countries[0];
+  return (countries.find(({value}) => value === code) ?? countries[0]).value;
 }

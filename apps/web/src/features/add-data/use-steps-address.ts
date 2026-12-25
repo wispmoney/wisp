@@ -31,15 +31,7 @@ function whenLoaded(router: AnyRouter, act: () => void) {
   });
 }
 
-export function useStepsAddress({
-  isFirstRun,
-  onTraversed,
-  onLeft,
-}: {
-  isFirstRun: RefObject<boolean>;
-  onTraversed: (search: AddDataSearch) => void;
-  onLeft: () => void;
-}) {
+export function useStepsAddress(isFirstRun: RefObject<boolean>) {
   const router = useRouter();
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   const location = useRouterState({
@@ -49,7 +41,8 @@ export function useStepsAddress({
   const shown = isShown ? location : undefined;
   const search = shown?.search;
   const placeRef = useRef<Place | null>(null);
-  const expected = useRef<string | null>(null);
+  const expectedRef = useRef<string | null>(null);
+  const leavingRef = useRef(false);
 
   const go = useCallback(
     (to: AddDataSearch, {replace, from}: {replace?: boolean; from?: Origin | null} = {}) => {
@@ -57,7 +50,8 @@ export function useStepsAddress({
       const key = addressKey(to);
       const entry = router.state.location;
       if (place && place.key === key) return;
-      expected.current = key;
+      expectedRef.current = key;
+      leavingRef.current = false;
       if (place && place.before === key && !replace) {
         placeRef.current = {...place, key, before: null};
         return whenLoaded(router, () => router.history.back());
@@ -90,7 +84,7 @@ export function useStepsAddress({
           replace: replaces,
         })
         .finally(() => {
-          if (expected.current === key) expected.current = null;
+          if (expectedRef.current === key) expectedRef.current = null;
           if (!isAddData(router.state.location)) placeRef.current = null;
         });
     },
@@ -98,6 +92,8 @@ export function useStepsAddress({
   );
 
   const close = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     const from = placeRef.current?.from;
     const {__TSR_index: index} = router.history.location.state;
     if (from && from.index !== null && from.index < index)
@@ -105,34 +101,41 @@ export function useStepsAddress({
     void router.navigate({href: from?.href ?? '/', replace: true});
   }, [router]);
 
+  const {before = null, from = null} = shown?.state.addData ?? {};
+  const startedAsFirstRun = useCallback(() => {
+    const place = placeRef.current;
+    return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
+  }, [isFirstRun]);
+  const moves = {shown, search, placeRef, expectedRef, leavingRef};
+  return {search, before, from, go, close, startedAsFirstRun, moves};
+}
+
+export function useFollowedAddress(
+  {shown, search, placeRef, expectedRef, leavingRef}: ReturnType<typeof useStepsAddress>['moves'],
+  {onTraversed, onLeft}: {onTraversed: (search: AddDataSearch) => void; onLeft: () => void},
+) {
   const latest = useRef({onTraversed, onLeft});
   useLayoutEffect(() => {
     latest.current = {onTraversed, onLeft};
   });
   useLayoutEffect(() => {
     if (!shown || !search) {
-      if (placeRef.current && expected.current === null) {
+      leavingRef.current = false;
+      if (placeRef.current && expectedRef.current === null) {
         placeRef.current = null;
         latest.current.onLeft();
       }
       return;
     }
     const key = addressKey(search);
-    if (expected.current !== null && expected.current !== key) return;
-    const isOwn = expected.current === key;
-    expected.current = null;
+    if (expectedRef.current !== null && expectedRef.current !== key) return;
+    const isOwn = expectedRef.current === key;
+    expectedRef.current = null;
     placeRef.current = {
       key,
       before: shown.state.addData?.before ?? null,
       from: shown.state.addData?.from ?? null,
     };
     if (!isOwn) latest.current.onTraversed(search);
-  }, [shown, search]);
-
-  const {before = null, from = null} = shown?.state.addData ?? {};
-  const startedAsFirstRun = useCallback(() => {
-    const place = placeRef.current;
-    return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
-  }, [isFirstRun]);
-  return {search, before, from, go, close, startedAsFirstRun};
+  }, [shown, search, placeRef, expectedRef, leavingRef]);
 }

@@ -12,7 +12,15 @@ import type {
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  addDataPage,
+  expect,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {
   bankProvider,
   bankSync,
@@ -274,8 +282,9 @@ test('reconnects an expired bank from its problem line after a failed start, and
 
   await accounts.account('Example Checking').click();
   await accounts.panel.getByRole('button', {name: 'Reconnect'}).click();
-  await expect(page.getByText('Bank connection added')).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
+  await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
   expect(authorizations).toEqual([{aspspName: BANK, aspspCountry: 'NL'}]);
   await expect(accounts.account('Example Checking')).toBeVisible();
   await expect(accounts.attention).toHaveCount(0);
@@ -309,7 +318,8 @@ test('returns to the installed app after bank authorization', async ({
 
   await connectThroughPicker(page, {name: BANK, countryLabel: 'Netherlands'});
 
-  await expect(page.getByText('Bank connection added')).toBeVisible();
+  await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
   await expect(page).toHaveURL(/\/accounts$/);
   expect(popupOpened).toBe(false);
 });
@@ -394,7 +404,8 @@ for (const {width, theme} of [
     await page.getByRole('checkbox', {name: 'Example Checking'}).check();
     await page.getByRole('link', {name: 'Authorize', exact: true}).click();
 
-    await expect(page.getByText('Bank connection added', {exact: true})).toBeVisible();
+    await expect(addDataPage(page).heading('Reading your accounts')).toBeFocused();
+    await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
     expect(callbackRequest?.searchParams.get('code')).toBe('example-provider-code');
     expect(callbackRequest?.searchParams.get('state')).toBe('example-authorization-state');
@@ -433,6 +444,8 @@ for (const {width, theme} of [
     });
     await bankData(bank({syncedAt: null}));
     await page.goto('/accounts?result=connected');
+    await addDataPage(page).root.getByRole('button', {name: 'Go to Home'}).click();
+    await sidebar(page).link('Accounts').click();
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await row.click();
@@ -487,7 +500,7 @@ test.describe('an account without bank sync', () => {
     await withoutBankSync(page);
   });
 
-  test('offers only file import on Accounts and in Add data at 320px, and asks nothing of banks', async ({
+  test("offers only file import on Accounts at 320px, says in Add data that automatic updates aren't available yet, and asks nothing of banks", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -495,8 +508,7 @@ test.describe('an account without bank sync', () => {
     await page.setViewportSize({width: 320, height: 700});
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
-    const sheet = addDataPage(page).root;
-    const whichBank = sheet.getByRole('heading', {name: 'Which bank is the file from?'});
+    const addData = addDataPage(page);
     try {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
@@ -507,19 +519,19 @@ test.describe('an account without bank sync', () => {
       await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       await page.getByRole('button', {name: 'Add data'}).first().click();
-      await expect(whichBank).toBeVisible();
+      await addData.connect.click();
+      await expect(addData.heading("Automatic updates aren't available yet")).toBeFocused();
     } finally {
       release();
     }
-    await expect(whichBank).toBeVisible();
-    await expect(sheet.getByText(/Connect/)).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
+    await addData.root.getByRole('button', {name: 'Import a statement'}).click();
+    await expect(addData.heading('Which bank is the file from?')).toBeFocused();
+    await addData.leave();
 
     await page.goto('/accounts?result=error');
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
-    await expect(sheet).toBeHidden();
+    await expect(addData.root).toHaveCount(0);
     expect(bankRequests).toEqual([]);
   });
 

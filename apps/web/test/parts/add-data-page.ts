@@ -8,6 +8,8 @@ export function addDataPage(page: Page) {
   return {
     root,
     heading,
+    showing: (title: string) =>
+      root.filter({has: page.getByRole('heading', {name: title, exact: true, level: 1})}),
     start: heading('Add data'),
     connect: root.getByRole('button', {name: /^Connect a bank/}),
     importStatements: root.getByRole('button', {name: /^Import statements/}),

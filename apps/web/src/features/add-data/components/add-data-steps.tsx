@@ -6,7 +6,6 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 
@@ -27,7 +26,7 @@ import {
   connectingBank,
 } from '../api/use-connect-bank';
 import type {AddDataAsk, ConnectingBank, Origin, StepsState} from '../use-add-data';
-import {useStepsAddress} from '../use-steps-address';
+import {useFollowedAddress, useStepsAddress} from '../use-steps-address';
 import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NotConnected, SyncUnavailable} from './connect-steps';
@@ -66,12 +65,7 @@ export function AddDataSteps({
   const imports = useBankImports();
   const [bankSearch, setBankSearch] = useState('');
   const [lastCountry, setLastCountry] = useState<string>();
-  const followRef = useRef<{traversed: (search: AddDataSearch) => void; left: () => void}>(null);
-  const {search, before, from, go, close, startedAsFirstRun} = useStepsAddress({
-    isFirstRun: firstRunRef,
-    onTraversed: (to) => followRef.current?.traversed(to),
-    onLeft: () => followRef.current?.left(),
-  });
+  const {search, before, from, go, close, startedAsFirstRun, moves} = useStepsAddress(firstRunRef);
 
   const importPlace = useMemo<ImportPlace>(
     () => ({
@@ -83,7 +77,7 @@ export function AddDataSteps({
     [close, go, startedAsFirstRun],
   );
   const fileImport = useFileImport(importPlace);
-  const {setOpen, openNew, show, step, importDropped, resume, bankId} = fileImport;
+  const {setOpen, openNew, goOn, show, step, importDropped, resume, bankId} = fileImport;
 
   const startFailure = useFailureReport(CONNECT_START_FAILED, {
     toastId: 'bank-connection-start-failed',
@@ -104,16 +98,13 @@ export function AddDataSteps({
     }
   };
 
-  const follow = {
-    traversed: (to: AddDataSearch) => {
+  useFollowedAddress(moves, {
+    onTraversed: (to) => {
       const showsImport = isImportAddress(to);
       setOpen(showsImport);
       if (showsImport && addressKey(to) !== addressKey(importAddress(step, bankId))) resume(to);
     },
-    left: () => setOpen(false),
-  };
-  useEffect(() => {
-    followRef.current = follow;
+    onLeft: () => setOpen(false),
   });
 
   const isOpen = search !== undefined;
@@ -222,7 +213,7 @@ export function AddDataSteps({
         importState={importState()}
         hasImports={(imports.data?.length ?? 0) > 0}
         leftBank={bankSync && left ? left.name : null}
-        onContinue={() => show(step)}
+        onContinue={goOn}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
         onConnect={() => {
           setBankSearch('');

@@ -46,16 +46,16 @@ export function ChooseStep({
       title='Import a file'
       body={
         <div className='grid grid-cols-1 gap-4'>
-          {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
-          {files.length > 0 && <FileList files={files} />}
+          {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
           {step.lost && (
             <p role='status' className='text-copy text-pretty text-ink-soft'>
               Choose your file again. The page reloaded, and chosen files aren&apos;t kept.
             </p>
           )}
+          {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
+          {files.length > 0 && <FileList files={files} />}
           <FileChoice onFiles={onFiles} />
           {files.length === 0 && <FirstImportAiNotice />}
-          {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
         </div>
       }
       footer={footer()}

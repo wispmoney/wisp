@@ -51,6 +51,7 @@ async function withImportOn(page: Page, load: () => Promise<unknown>) {
 
 const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => page.goto(path));
 
+const LOST = "Choose your file again. The page reloaded, and chosen files aren't kept.";
 const PICKER = 'Which bank is the file from?';
 
 async function goToAccountsWithNothingOpen(page: Page) {
@@ -121,6 +122,40 @@ test.describe('Add data', () => {
     await expect(
       page.getByRole('region', {name: 'Imports'}).getByRole('button', {name: /3 new/}),
     ).toBeVisible();
+  });
+
+  test('after a reload asks for the chosen file again and says why, then Back and Close lead through the steps to Accounts', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/accounts');
+    const files = statementImport(page);
+    const {root, heading, back, close} = addDataPage(page);
+    await files.open();
+    await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
+    await expect(heading('Check before you import')).toBeFocused();
+    await expect(page).toHaveURL(/step=check/);
+    await page.goBack();
+    await expect(heading('Import a file')).toBeFocused();
+    await expect(files.chosenFiles).toHaveCount(1);
+    await page.goForward();
+    await expect(heading('Check before you import')).toBeFocused();
+
+    await page.reload();
+    await expect(heading('Import a file')).toBeVisible();
+    await expect(root.getByRole('status').filter({hasText: LOST})).toBeVisible();
+    await expect(page).toHaveURL(/step=file/);
+    await back.click();
+    await expect(heading(PICKER)).toBeFocused();
+    await page.reload();
+    await root.getByRole('button', {name: /Change$/}).click();
+    await expect(heading('Choose a country')).toBeFocused();
+    await expect(page).toHaveURL(/step=country/);
+    await root.getByRole('button', {name: /^Germany/}).click();
+    await expect(heading(PICKER)).toBeFocused();
+    await expect(root.getByRole('button', {name: /^Germany/})).toBeVisible();
+    await close.click();
+    await expect(page).toHaveURL(/\/accounts$/);
   });
 
   test('a file Wisp cannot read is refused in the step, and nothing is imported', async ({

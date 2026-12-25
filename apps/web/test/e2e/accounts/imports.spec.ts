@@ -9,6 +9,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   accountsPage,
+  addDataPage,
   expect,
   settingsDialog,
   test,
@@ -18,7 +19,6 @@ import {panelRow} from '../../utils/bank-connections';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -103,7 +103,7 @@ test.describe('imports in Settings and on Accounts', () => {
     ]);
 
     await rows.first().click();
-    const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
+    const summary = addDataPage(page).showing('Imported 2 files');
     const wentTo = summary.getByRole('list', {name: 'Went to'}).getByRole('listitem');
     await expect(wentTo).toHaveCount(2);
     await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
@@ -111,8 +111,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(wentTo.nth(1)).toContainText('New account · EUR · Unknown bank');
     await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
-    await page.keyboard.press('Escape');
-    await expect(summary).toBeHidden();
+    await addDataPage(page).leave();
   });
 
   test('Settings › Data removes an import after confirming, naming what it takes, also on a second try', async ({
@@ -140,9 +139,9 @@ test.describe('imports in Settings and on Accounts', () => {
     const rows = importRows(page);
     await expect(rows).toHaveCount(3);
     await rows.first().click();
-    const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
+    const summary = addDataPage(page).showing('Imported 2 files');
     await summary.getByRole('button', {name: 'Remove import'}).click();
-    const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
+    const confirm = addDataPage(page).showing('Remove this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
       'This removes the 5 transactions it added. Any that bank sync has picked up since then are kept.',
@@ -167,15 +166,15 @@ test.describe('imports in Settings and on Accounts', () => {
     ]);
     await page.goto('/settings/data');
     await importRows(page).first().click();
-    await page
-      .getByRole('dialog', {name: 'Imported 1 file'})
+    await addDataPage(page)
+      .showing('Imported 1 file')
       .getByRole('button', {name: 'Remove import'})
       .click();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
+    const confirm = addDataPage(page).showing('Remove this import?');
     await confirm.getByRole('button', {name: 'Remove import'}).click();
 
     const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
@@ -227,13 +226,10 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await importRows(page).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', {name: 'Review 2 possible duplicates'})
+    await addDataPage(page)
+      .root.getByRole('button', {name: 'Review 2 possible duplicates'})
       .click();
-    await expect(
-      overSettings(page).getByRole('heading', {name: 'Review 2 possible duplicates'}),
-    ).toBeVisible();
+    await expect(addDataPage(page).heading('Review 2 possible duplicates')).toBeVisible();
   });
 
   test("an import's summary opens the account it went to and closes", async ({
@@ -246,7 +242,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await importRows(page).click();
-    const dialog = overSettings(page);
+    const dialog = addDataPage(page).root;
     const account = dialog.getByRole('list', {name: 'Went to'}).getByRole('link');
     const name = (await account.textContent())!;
     await account.click();
@@ -284,13 +280,12 @@ test.describe('imports in Settings and on Accounts', () => {
     ]);
     await page.goto('/settings/data');
     const rows = importRows(page);
-    const dialog = overSettings(page);
+    const dialog = addDataPage(page).root;
 
     await rows.nth(0).click();
     await dialog.getByRole('button', {name: '4 rows not added'}).click();
     await expect(dialog).toContainText("so they weren't added");
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await addDataPage(page).leave();
 
     await rows.nth(1).click();
     await expect(dialog.getByRole('list', {name: 'Went to'})).toBeVisible();
@@ -308,7 +303,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await importRows(page).filter({hasText: '1 file · 1 new'}).click();
-    const summary = page.getByRole('dialog', {name: 'Imported 1 file'});
+    const summary = addDataPage(page).showing('Imported 1 file');
     await expect(summary).toBeVisible();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${id}`, {
       headers: APP_ORIGIN_HEADERS,
@@ -327,7 +322,7 @@ test.describe('imports in Settings and on Accounts', () => {
       'No imports yet. Import a statement file from your bank to add its transactions.',
     );
     await settingsDialog(page).root.getByRole('button', {name: 'Import a file'}).click();
-    await expect(overSettings(page)).toBeVisible();
+    await expect(addDataPage(page).root).toBeVisible();
   });
 
   test("an account's panel lists only the imports that wrote to it, removable from their summary, with the next file to import", async ({
@@ -362,9 +357,9 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(imports.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
 
     await importRows(panel).first().click();
-    await page.getByRole('dialog').getByRole('button', {name: 'Remove import'}).click();
-    await page
-      .getByRole('dialog', {name: 'Remove this import?'})
+    await addDataPage(page).root.getByRole('button', {name: 'Remove import'}).click();
+    await addDataPage(page)
+      .showing('Remove this import?')
       .getByRole('button', {name: 'Remove import'})
       .click();
     await expect(page.getByText('Import removed')).toBeVisible();

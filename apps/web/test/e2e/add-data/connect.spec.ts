@@ -46,8 +46,12 @@ async function mockConnect(
 }
 
 async function openConfirm(page: Page) {
+  await addDataPage(page).openConnect();
+  return chooseBank(page);
+}
+
+async function chooseBank(page: Page) {
   const addData = addDataPage(page);
-  await addData.openConnect();
   await addData.root.getByRole('option', {name: BANK.name}).click();
   await expect(addData.heading('Connect Example Bank')).toBeFocused();
   return addData;
@@ -57,7 +61,7 @@ async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
   await page.goto('/help');
   await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
   await page.evaluate(
-    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify({bank, from: null})),
+    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
     BANK,
   );
   await page.goto(`/accounts?result=${result}`);
@@ -79,7 +83,8 @@ test.describe('Connect a bank from Add data', () => {
     const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
     await page.goto('/trends');
 
-    const addData = await openConfirm(page);
+    await page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}).click();
+    const addData = await chooseBank(page);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
     await expect(addData.heading('Example Bank connected')).toBeFocused();
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
@@ -199,7 +204,7 @@ test.describe('Connect a bank from Add data', () => {
       await page.goto('/accounts');
       const {root, back, heading} = await openConfirm(page);
       const title = heading('Connect Example Bank');
-      const button = root.getByRole('button', {name: /^(Continue|Taking you) to Example Bank/});
+      const button = root.getByRole('button', {name: /^(Continue to|Taking you to|Try again)/});
       const boxes = () => Promise.all([back, title, button].map(boxOf));
       await animationsSettled(root);
       const before = await boxes();
@@ -207,16 +212,18 @@ test.describe('Connect a bank from Add data', () => {
       const release = await holdRequests(page, `${API_URL}/bank-connections/authorize`);
       try {
         await button.click();
-        await expect(button).toHaveText('Taking you to Example Bank…');
+        await expect(button).toHaveAccessibleName('Taking you to Example Bank…');
+        await expect(button).toBeFocused();
         await expect(back).toHaveAttribute('aria-disabled', 'true');
         await back.press('Enter');
+        await button.focus();
         await expect(title).toBeVisible();
         expect(await boxes()).toEqual(before);
       } finally {
         release();
       }
       await expect(root.getByRole('alert')).toHaveText(START_FAILED);
-      await expect(button).toHaveText('Continue to Example Bank');
+      await expect(button).toHaveAccessibleName('Try again');
       await expect(button).toBeFocused();
       expect(await boxes()).toEqual(before);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);

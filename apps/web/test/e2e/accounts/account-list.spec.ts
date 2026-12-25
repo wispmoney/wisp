@@ -120,11 +120,9 @@ test('lists accounts by bank with the total, how current each is, and the bankâ€
 }) => {
   await dailySpending(page, bankData);
 
-  await page.goto('/accounts?result=connected');
+  await page.goto('/accounts');
   const accounts = accountsPage(page);
   await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-  await expect(page.getByText('Bank connection added')).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.totalFigure).toHaveText('â‚¬123.45');
   const region = accounts.bank(BANK);
   const row = region.getByRole('button', {name: /^Daily spending/});

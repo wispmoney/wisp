@@ -552,13 +552,17 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   const inView = () =>
     locator.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      const area = element
+        .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
+        .getBoundingClientRect();
       return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
     });
   await expect(async () => {
     if (!(await inView())) {
       const area = await locator.evaluate((element) => {
-        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+        const box = element
+          .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
+          .getBoundingClientRect();
         const target = element.getBoundingClientRect();
         return {
           x: box.x + box.width / 2,
@@ -573,7 +577,7 @@ export async function wheelIntoView(page: Page, locator: Locator) {
       const scrolled = await locator.evaluateHandle((element) => ({
         ended: new Promise((resolve) => {
           element
-            .closest('[data-radix-scroll-area-viewport]')!
+            .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
             .addEventListener('scrollend', resolve, {once: true});
           setTimeout(resolve, 2000);
         }),

@@ -472,6 +472,11 @@ export function useFileImport(place: ImportPlace) {
     [setBankId, setOpen, setStep],
   );
 
+  const goOn = useCallback(() => {
+    Object.values(NOTICE_IDS).forEach((id) => notice.close(id));
+    show(stepRef.current);
+  }, [show]);
+
   const importDropped = useCallback(
     (files: File[]) => {
       setOpen(true);
@@ -543,6 +548,7 @@ export function useFileImport(place: ImportPlace) {
     run,
     importFound,
     openNew,
+    goOn,
     importDropped,
     resume,
     openImported,

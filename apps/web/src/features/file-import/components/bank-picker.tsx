@@ -101,9 +101,9 @@ export function BankExportSteps({bankId, onChange}: {bankId: string; onChange?: 
   const bank = pickedBank(bankId);
   return (
     <section aria-label='Your bank' className='grid grid-cols-1 gap-3'>
-      <div className='flex items-center gap-3'>
+      <div className='flex flex-wrap items-center gap-3'>
         <PickerLogo bank={bank} />
-        <div className='min-w-0 flex-1'>
+        <div className='min-w-0 flex-1 basis-32'>
           <p className='text-body font-medium wrap-anywhere'>{bank?.name ?? 'Another bank'}</p>
           {bank && <p className='text-body-small text-muted-foreground'>{bankWhere(bank)}</p>}
         </div>

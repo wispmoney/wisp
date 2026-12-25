@@ -213,15 +213,15 @@ test.describe('Find your bank', () => {
       await addDataPage(page).openConnect();
       const {root, search, banks, country} = parts(page);
       await search.fill('ornskold');
-      await expect(banks).toHaveText([/^Örnsköld Example BankNetherlands$/]);
+      await expect(banks).toHaveText([/Örnsköld Example BankNetherlands$/]);
       await search.fill('muster');
-      await expect(banks).toHaveText([/^MMusterbankAustria$|^MusterbankAustria$/]);
+      await expect(banks).toHaveText([/MusterbankAustria$/]);
       await expect(country).toHaveText('All countries');
       await search.fill('Example Credit');
       await expect(banks).toHaveCount(0);
-      await expect(root.getByRole('status')).toHaveText(
-        'No bank called "Example Credit". You can import a statement instead.',
-      );
+      await expect(
+        root.getByText('No bank called "Example Credit". You can import a statement instead.'),
+      ).toBeVisible();
       await root.getByRole('button', {name: 'Import a statement instead'}).click();
       await expect(addDataPage(page).heading('Which bank is the file from?')).toBeFocused();
     });

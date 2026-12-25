@@ -8,7 +8,7 @@ import type {
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
 import {
@@ -19,7 +19,6 @@ import {
   pageScroller,
 } from '../../utils/layout';
 import {EXAMPLE_IBAN} from '../../utils/statement-files';
-import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
 const QUESTION = 'Join accounts you already import?';
@@ -142,7 +141,7 @@ for (const width of [1440, 390]) {
       `Joining turns the two into one account. Your imported transactions stay, and new ones come from ${BANK}. ` +
         `For days that are in both, the transactions from ${BANK} are kept, with your categories, notes and tags.`,
     );
-    expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
+    await expect(addDataPage(page).root).toHaveCount(0);
     await expect(entries).toHaveCount(3);
     await expectListCentred(dialog);
     await expect(entries.nth(0)).toContainText(
@@ -180,7 +179,9 @@ for (const width of [1440, 390]) {
     await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Second'}]});
 
     await page.goto('/accounts?result=connected');
-    await expect(page.getByText('Bank connection added')).toBeVisible();
+    await expect(addDataPage(page).heading('Example Second Bank connected')).toBeFocused();
+    await expect(joinDialog(page).dialog).toHaveCount(0);
+    await page.goto('/accounts');
     const accounts = accountsPage(page);
     await expect(accounts.bank('Example Second Bank')).toBeVisible();
     await expect(joinDialog(page).dialog).toHaveCount(0);

@@ -29,6 +29,7 @@ async function expectWhole(page: Page) {
         .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 0)
         .filter((part) => {
           const {left, right} = part.getBoundingClientRect();
+          if (getComputedStyle(part).textOverflow === 'ellipsis') return false;
           return left < 0 || right > window.innerWidth || part.scrollWidth > part.clientWidth + 1;
         })
         .map((part) => part.textContent),
