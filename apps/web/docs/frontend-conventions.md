@@ -36,7 +36,7 @@ Code imports only from its own folder and from lower layers.
 - A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls and dock tabs. Standalone text buttons pad 12 px each side inside an equal negative margin.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
-- `cn` (`src/utils/cn.ts`) must list every named type style, or merging drops it.
+- `cn` (`src/utils/cn.ts`) must list every named type style and shadow, or merging drops it.
 - Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
