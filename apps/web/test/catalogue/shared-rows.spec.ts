@@ -57,7 +57,7 @@ const wordsAt = (part: Locator, words: string) =>
 
 async function openWithRetriesHeld(page: Page) {
   await page.clock.install();
-  await openCatalogue(page);
+  await openSections(page, {sections: ['property-rows', 'failed-loads']});
   await page.clock.pauseAt(Date.now() + 1_000);
 }
 
