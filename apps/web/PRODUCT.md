@@ -63,7 +63,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Rules for figures
 
-- A total and its comparison cover the same days. Usual is read on the same day of the month, never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
+- A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods, also when one is a day longer. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual".
