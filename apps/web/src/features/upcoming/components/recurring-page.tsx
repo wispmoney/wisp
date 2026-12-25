@@ -2,25 +2,17 @@ import type {BankTransactionCategory, RecurringSeries, RecurringSeriesLists} fro
 import {addMonths, differenceInCalendarDays, format} from 'date-fns';
 import {Check, ChevronRight, CircleAlert, Repeat} from 'lucide-react';
 import type React from 'react';
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {DetailsRail} from '@/components/shared/details-rail';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {SECTION_HEADING} from '@/components/shared/section-heading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogTitle,
-} from '@/components/ui/responsive-dialog';
-import {ScrollArea} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
 import {ReadoutCategoryIcon} from '@/features/banking/components/category-name';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
@@ -42,7 +34,6 @@ import {
   pastSeries,
 } from '@/features/banking/utils/recurring-month';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
 import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -52,7 +43,7 @@ import {readStorage, writeStorage} from '@/utils/storage';
 
 import type {RecurringSearch} from '../types/recurring-search';
 import {type BarSegment, RecurringBar} from './recurring-bar';
-import {RecurringSeriesDetail} from './recurring-series-detail';
+import {SeriesPanel} from './series-panel';
 
 type Open = (key: string, row: HTMLElement) => void;
 type View = 'month' | 'all';
@@ -140,7 +131,6 @@ export function RecurringPage({
   const query = useGetRecurringSeries(asOf);
   const {isPending, isError} = savedDataStatus(query);
   const lists = query.data;
-  const hasRail = useHasRail();
   const [view, pickView] = useView();
   const all = lists ? [...lists.expenses.series, ...lists.income.series] : [];
   const [shown, setShown] = useState<{
@@ -221,19 +211,6 @@ export function RecurringPage({
     },
   };
   const late = monthItems(lists).filter(({kind}) => kind === 'late').length;
-  const details = (pinClose: boolean) =>
-    selected && (
-      <SeriesPanel
-        key={shown?.panel ?? selected.key}
-        series={selected}
-        baseCurrency={ctx.baseCurrency}
-        asOf={asOf}
-        onClose={close}
-        pinClose={pinClose}
-        paymentId={search.payment ?? null}
-        onPayment={(payment) => onChange({payment: payment ?? undefined})}
-      />
-    );
 
   return (
     <>
@@ -253,31 +230,14 @@ export function RecurringPage({
           <AllSeries lists={lists} asOf={asOf} ctx={ctx} />
         )}
       </div>
-      {hasRail && selected && (
-        <DetailsRail label='Recurring payment' onClose={close}>
-          {details(true)}
-        </DetailsRail>
-      )}
-      {!hasRail && (
-        <ResponsiveDialog
-          open={!!selected}
-          onOpenChange={(next) => {
-            if (!next) close();
-          }}
-        >
-          <ResponsiveDialogContent
-            dismiss='own'
-            ownScroll
-            aria-label='Recurring payment'
-            className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
-          >
-            <ResponsiveDialogTitle className='sr-only'>
-              {selected?.name ?? 'Recurring payment'}
-            </ResponsiveDialogTitle>
-            {details(false)}
-          </ResponsiveDialogContent>
-        </ResponsiveDialog>
-      )}
+      <SeriesPanel
+        shown={selected ? {id: shown?.panel ?? selected.key, series: selected} : null}
+        baseCurrency={ctx.baseCurrency}
+        asOf={asOf}
+        onClose={close}
+        paymentId={search.payment ?? null}
+        onPayment={(payment) => onChange({payment: payment ?? undefined})}
+      />
     </>
   );
 }
@@ -815,79 +775,6 @@ function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = fals
         </span>
       </button>
     </li>
-  );
-}
-
-function SeriesPanel({
-  series,
-  baseCurrency,
-  asOf,
-  onClose,
-  pinClose,
-  paymentId,
-  onPayment,
-}: {
-  series: RecurringSeries;
-  baseCurrency: string | null;
-  asOf: string;
-  onClose: () => void;
-  pinClose: boolean;
-  paymentId: string | null;
-  onPayment: (transactionId: string | null) => void;
-}) {
-  const returnTo = useRef<{id: string; scrollTop: number} | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const viewport = () =>
-    listRef.current?.closest<HTMLElement>('[data-radix-scroll-area-viewport]') ?? null;
-  const openPayment = (id: string) => {
-    returnTo.current = {id, scrollTop: viewport()?.scrollTop ?? 0};
-    onPayment(id);
-  };
-  useEffect(() => {
-    if (paymentId || !returnTo.current) return;
-    // Safari: resets the scroll of a hidden element.
-    const area = viewport();
-    if (area) area.scrollTop = returnTo.current.scrollTop;
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-transaction-id="${returnTo.current.id}"] a`)
-      ?.focus({preventScroll: true});
-    returnTo.current = null;
-  }, [paymentId]);
-  return (
-    <>
-      {/* Radix: ScrollArea wraps its content in a display:table div that grows to its widest row. */}
-      <ScrollArea
-        type='auto'
-        hidden={paymentId !== null}
-        className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block'
-      >
-        <div
-          ref={listRef}
-          className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-dock-band))]'
-        >
-          <RecurringSeriesDetail
-            series={series}
-            baseCurrency={baseCurrency}
-            asOf={asOf}
-            onClose={onClose}
-            onOpenPayment={openPayment}
-          />
-        </div>
-      </ScrollArea>
-      {paymentId && (
-        <BankTransactionDetailsPanel
-          transactionId={paymentId}
-          onClose={onClose}
-          pinClose={pinClose}
-          focusOnOpen
-          back={{
-            label: 'recurring payment',
-            onBack: () => onPayment(null),
-          }}
-          onOpenTransaction={onPayment}
-        />
-      )}
-    </>
   );
 }
 
