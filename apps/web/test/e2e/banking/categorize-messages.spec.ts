@@ -182,11 +182,35 @@ test('the end says which payments it could not confirm, and names no category fo
   await walk.onTop(/^Eating out/).click();
   await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
   await pressUntil(walk.next, walk.merchant('City Transit'));
+  const end = walk.root.getByRole('heading', {name: '2 payments to check', exact: true});
+  await pressUntil(walk.skip, end);
+  const unconfirmed = "Example MarketCouldn't confirm whether the change was saved · 2 payments";
+  const places = walk.whereItWent.getByRole('listitem');
+  await expect(places).toHaveText([/City Transit\s*Uncategorized/, unconfirmed]);
+  await places.getByRole('button', {name: /City Transit/}).click();
   await walk.onTop(/^Groceries/).click();
-  const unknown = "Couldn't confirm whether the change was saved";
-  await expect(walk.root.getByRole('heading', {name: unknown})).toBeVisible();
+  await expect(places).toHaveText([unconfirmed, /City Transit\s*Groceries/]);
+  await expect(end).toBeVisible();
+});
+
+test('a save sent again and refused leaves its payments in the category they had', async ({
+  page,
+}) => {
+  const walk = await openWalk(page);
+  await walk.onTop(/^Groceries/).click();
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await pressUntil(walk.previous, walk.merchant('Example Market'));
+  await loseReplies(page, SAVE, {arrives: false, times: 2});
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+  await errorReply(page, SAVE, {...REFUSED, times: 1});
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_SAVED);
+  await pressUntil(walk.next, walk.merchant('City Transit'));
+  await walk.onTop(/^Groceries/).click();
+  await expect(walk.root.getByRole('heading', {name: 'All done'})).toBeVisible();
   await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
-    `Example Market${unknown} · 2 payments`,
+    /Example Market\s*Groceries · 2 payments/,
     /City Transit\s*Groceries/,
   ]);
 });

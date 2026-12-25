@@ -33,6 +33,7 @@ import {
   pass,
   paymentsIn,
   paymentsLeft,
+  settled,
   startWalk,
 } from '../../utils/categorize-walk';
 import {isShortcut} from '../../utils/shortcut';
@@ -141,6 +142,8 @@ function CategorizeVisit({
       setWalk((current) => current && file(current, category, transactionIds)),
     onUnconfirmed: (transactionIds) =>
       setWalk((current) => current && doubt(current, transactionIds)),
+    onRepeatRefused: (transactionIds) =>
+      setWalk((current) => current && settled(current, transactionIds)),
   });
   const movedAt = useRef(0);
   const [hasMoved, setHasMoved] = useState(false);

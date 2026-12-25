@@ -16,6 +16,7 @@ import {
   pass,
   paymentsLeft,
   paymentsSkipped,
+  settled,
   startWalk,
   whereItWent,
 } from '@/features/transactions/utils/categorize-walk';
@@ -168,6 +169,16 @@ it('never counts a payment whose save was not confirmed as filed or skipped', ()
   expect(whereItWent(first, first.steps[0])).toEqual([['unconfirmed', 2]]);
   expect(whereItWent(file(first, 'SHOPPING', ['a1', 'a2']), first.steps[0])).toEqual([
     ['SHOPPING', 2],
+  ]);
+});
+
+it('returns a payment whose repeated save was refused to where it was before', () => {
+  const again = doubt(back(answer(walkOf(), 'GROCERIES', ['a1'])), ['a1', 'a2']);
+  const refused = settled(again, ['a1', 'a2']);
+  expect(refused.unconfirmed).toEqual([]);
+  expect(whereItWent(refused, refused.steps[0])).toEqual([
+    ['GROCERIES', 1],
+    ['left', 1],
   ]);
 });
 

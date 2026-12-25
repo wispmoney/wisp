@@ -65,11 +65,13 @@ export function useCategorizeSave({
   onSaved,
   onPartSaved,
   onUnconfirmed,
+  onRepeatRefused,
 }: {
   open: boolean;
   onSaved: (filing: Filing) => void;
   onPartSaved: (filing: Filing) => void;
   onUnconfirmed: (transactionIds: string[]) => void;
+  onRepeatRefused: (transactionIds: string[]) => void;
 }) {
   const queryClient = useQueryClient();
   const arrived = useRef<string[]>([]);
@@ -118,7 +120,7 @@ export function useCategorizeSave({
     };
   }, [open]);
 
-  const settle = async (filing: Filing, answer: Promise<void>) => {
+  const settle = async (filing: Filing, answer: Promise<void>, isRepeat = false) => {
     setFailure(undefined);
     setSent(filing);
     const report = (text: string) =>
@@ -134,12 +136,14 @@ export function useCategorizeSave({
       if (error instanceof UnconfirmedSaveError) {
         if (isOpen.current) onUnconfirmed(left);
         report(isOpen.current ? NOT_CONFIRMED : error.message);
-      } else
-        report(
-          saved.length > 0
-            ? partNotSaved(left.length, filing.transactionIds.length, whenToTryAgain(error))
-            : saveFailureText(error, NOT_SAVED),
-        );
+        return;
+      }
+      if (isRepeat && isOpen.current) onRepeatRefused(left);
+      report(
+        saved.length > 0
+          ? partNotSaved(left.length, filing.transactionIds.length, whenToTryAgain(error))
+          : saveFailureText(error, NOT_SAVED),
+      );
     }
   };
 
@@ -150,7 +154,7 @@ export function useCategorizeSave({
     failure,
     save: (filing: Filing) => void settle(filing, save(filing)),
     sendAgain: () => {
-      if (unconfirmed) void settle(unconfirmed, repeat(unconfirmed));
+      if (unconfirmed) void settle(unconfirmed, repeat(unconfirmed), true);
     },
     forgetFailure: () => setFailure(undefined),
     leave,

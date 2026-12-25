@@ -46,8 +46,9 @@ export function Done({
     return place === 'unconfirmed' ? UNCONFIRMED_SAVE : formatBankTransactionCategory(place);
   };
   const heading = () => {
-    if (skipped > 0) return `${countLabel(skipped, 'payment')} skipped`;
-    return walk.unconfirmed.length > 0 ? UNCONFIRMED_SAVE : 'All done';
+    if (walk.unconfirmed.length > 0)
+      return `${countLabel(walk.unconfirmed.length, 'payment')} to check`;
+    return skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done';
   };
   return (
     <section aria-labelledby='categorize-done' className='pt-8 wide:pt-6'>

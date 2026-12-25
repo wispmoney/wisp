@@ -41,10 +41,14 @@ const toNext = (walk: Walk): Walk => ({
   at: hasOpenSteps(walk) ? walk.at + 1 : walk.steps.length,
 });
 
-export const file = (walk: Walk, category: BankTransactionCategory, payments: string[]): Walk => ({
+export const settled = (walk: Walk, payments: string[]): Walk => ({
   ...walk,
-  filed: {...walk.filed, ...Object.fromEntries(payments.map((payment) => [payment, category]))},
   unconfirmed: walk.unconfirmed.filter((payment) => !payments.includes(payment)),
+});
+
+export const file = (walk: Walk, category: BankTransactionCategory, payments: string[]): Walk => ({
+  ...settled(walk, payments),
+  filed: {...walk.filed, ...Object.fromEntries(payments.map((payment) => [payment, category]))},
 });
 
 export const doubt = (walk: Walk, payments: string[]): Walk => ({
