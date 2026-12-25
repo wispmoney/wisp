@@ -122,7 +122,7 @@ test('what a button opens counts by the name of that button', PROGRAM, () => {
   const all = (measured: string[]) =>
     found('<Sheet tall opener={null} />', sheets, measured, sheet, core);
   expect(all([...plain, 'tall-open'])).toEqual([]);
-  expect(all(plain)).toEqual([
+  expect(all([...plain, 'other-open'])).toEqual([
     'Sheet (src/components/core/example.tsx)',
     'Sheet tall (src/features/example-page.tsx:2)',
   ]);
