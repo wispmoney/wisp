@@ -9,6 +9,7 @@ import {
   calendar,
   calendarDay,
   doneThisMonth,
+  figureOf,
   leftThisMonth,
   row,
   section,
@@ -206,6 +207,34 @@ for (const {width, visits, wait, title} of [
       await expect(today).toBeVisible();
       expect(await movedTexts(page)).toEqual([]);
     }
+  });
+
+for (const width of [320, 390, 1000])
+  test(`at ${width}px and large text, the calendar stays put while loading and between ten bills and one payment`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const payments = Array.from({length: 10}, (_, index) =>
+      bill(60 + index, `Example Income ${index}`, `2026-10-${16 + index}`, {direction: 'INCOME'}),
+    );
+    await mockRecurringPage(page, recurringLists([PHONE], payments));
+    const release = await holdRequests(page, EXPECTED, {times: 1});
+    await page.goto('/upcoming?kind=income');
+    await atLargeText(page, async () => {
+      const top = async () => (await boxOf(calendar(page))).y;
+      let waiting;
+      try {
+        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        waiting = await top();
+      } finally {
+        release();
+      }
+      await expect(figureOf(page)).toContainText('10 payments in the next 30 days');
+      expect(await top()).toBeCloseTo(waiting, 0);
+      await page.getByRole('tab', {name: 'Bills'}).click();
+      await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
+      expect(await top()).toBeCloseTo(waiting, 0);
+    });
   });
 
 for (const width of [320, 390, 1000, 1440])

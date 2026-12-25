@@ -812,6 +812,7 @@
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
+  --spacing-note-line: max(var(--spacing-link), 2 * 1.5 * var(--text-meta));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;
   --spacing-stat: 48px;
@@ -2416,6 +2417,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-control: 36px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);
+      --spacing-note-line: var(--spacing-link);
       --spacing-day: clamp(74px, 9.7dvh, 94px);
       --spacing-day-gap: 4px;
       --spacing-day-late: 13px;

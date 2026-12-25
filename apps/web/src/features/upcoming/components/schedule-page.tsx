@@ -172,7 +172,7 @@ export function SchedulePage({
               </div>
             </div>
           </div>
-          <div className='flex min-h-link items-center max-wide:justify-center'>
+          <div className='flex min-h-note-line items-center max-wide:justify-center'>
             {own ? (
               <TotalNote count={own.coming.length} direction={direction} />
             ) : (
