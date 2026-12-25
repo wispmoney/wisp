@@ -1,4 +1,4 @@
-import {type Locator, type Page, expect} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {toasts} from '../utils/toasts';
 
@@ -56,17 +56,6 @@ export function transactionsMenu(page: Page) {
     menu,
     more,
     open: () => more.click(),
-    chooseByKeyboard: async (choice: Locator) => {
-      await more.focus();
-      await page.keyboard.press('Enter');
-      await menu.waitFor();
-      const key = (await menu.getAttribute('role')) === 'menu' ? 'ArrowDown' : 'Tab';
-      await expect(async () => {
-        await page.keyboard.press(key);
-        await expect(choice).toBeFocused({timeout: 100});
-      }).toPass({intervals: [0]});
-      await page.keyboard.press('Enter');
-    },
     sort: item('Sort by'),
     select: item('Select transactions'),
     exportView: item('Export this view'),

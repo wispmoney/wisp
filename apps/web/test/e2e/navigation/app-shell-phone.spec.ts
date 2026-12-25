@@ -14,7 +14,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
-import {coveredStops} from '../../utils/keyboard';
+import {chooseByKeyboard, coveredStops} from '../../utils/keyboard';
 import {
   atDoubleText,
   atLargeText,
@@ -493,7 +493,7 @@ test.describe('zoomed in', () => {
       expect(await coveredStops(page)).toEqual([]);
       const bulk = bulkEditing(page);
       const menu = transactionsMenu(page);
-      await menu.chooseByKeyboard(menu.select);
+      await chooseByKeyboard(menu, menu.select);
       await expect(bulk.cancel).toBeFocused();
       await expect(bulk.cancel).toBeInViewport({ratio: 1});
       expect(await coveredStops(page)).toEqual([]);

@@ -12,6 +12,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
+import {chooseByKeyboard} from '../../utils/keyboard';
 import {expectAskedAgain} from '../../utils/settings';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -75,7 +76,7 @@ test.describe('Your data', () => {
           .or(menu.exportView),
       ).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await menu.chooseByKeyboard(menu.exportView);
+      await chooseByKeyboard(menu, menu.exportView);
       const file = await download;
       await expect(menu.more).toBeFocused();
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);

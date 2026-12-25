@@ -19,6 +19,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {nextFrames} from '../../utils/bank-refresh';
+import {chooseByKeyboard} from '../../utils/keyboard';
 import {
   animationsSettled,
   boxOf,
@@ -178,7 +179,7 @@ test.describe('on a computer', () => {
           .or(menu.select),
       ).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await menu.chooseByKeyboard(menu.select);
+      await chooseByKeyboard(menu, menu.select);
       await expect(bulk.count).toHaveText('0 selected');
       await expect(bulk.cancel).toBeFocused();
       await animationsSettled(bulk.bar);
@@ -271,7 +272,7 @@ test.describe('on a computer', () => {
     await row(2).open.click();
     await expect(details.root).toBeVisible();
     const menu = transactionsMenu(page);
-    await menu.chooseByKeyboard(menu.select);
+    await chooseByKeyboard(menu, menu.select);
     await expect(details.root).toHaveCount(0);
     await expect(page).not.toHaveURL(/transactionId/);
     await nextFrames(page);
