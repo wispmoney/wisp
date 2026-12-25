@@ -190,7 +190,7 @@ test.describe('Home on a phone', () => {
       await page.clock.setFixedTime(OCTOBER_NOW);
       for (const bank of lateSavingsHome()) await bankData(inLargeForints(bank));
       await page.goto('/');
-      const {figure, phoneBalance, dailyFigures, dailyTable} = home(page);
+      const {figure, phoneBalance, dayByDay, dayTable} = home(page);
       await expect(figure).toHaveText(/^HUF\s\d{2},\d{3},\d{3}(\.\d{2})?$/);
       await expect(phoneBalance).toContainText(/HUF\s\d{3},\d{3},\d{3}/);
       await expectLoaded(page);
@@ -200,12 +200,12 @@ test.describe('Home on a phone', () => {
       };
       const check = async () => {
         await whole();
-        await dailyFigures.click();
-        await expect(dailyTable).toBeVisible();
+        await dayByDay.click();
+        await expect(dayTable).toBeVisible();
         await whole();
-        expect(await sizesPerRow(dailyTable)).toEqual([1]);
+        expect(await sizesPerRow(dayTable)).toEqual([1]);
         await page.keyboard.press('Escape');
-        await expect(dailyTable).toBeHidden();
+        await expect(dayTable).toBeHidden();
       };
       await check();
       await atLargeText(page, check);
@@ -274,8 +274,8 @@ test.describe('Home on a phone', () => {
       await bankData(data);
       await page.setViewportSize({width, height: 844});
       await page.goto('/');
-      const {dailyFigures} = home(page);
-      await expect(dailyFigures).toBeVisible();
+      const {dayByDay} = home(page);
+      await expect(dayByDay).toBeVisible();
       await expectLoaded(page);
       await at(page, async () => {
         const before = await underTheMonth(page);
@@ -283,7 +283,7 @@ test.describe('Home on a phone', () => {
           const release = await holdRequests(page, SPENDING_PACE);
           try {
             await chooseMonth(page, month);
-            await expect(dailyFigures).toBeHidden();
+            await expect(dayByDay).toBeHidden();
             await animationsSettled(page.locator('body'));
             expect(layoutShifts(before, await underTheMonth(page)), `while ${month} loads`).toEqual(
               [],
@@ -291,7 +291,7 @@ test.describe('Home on a phone', () => {
           } finally {
             release();
           }
-          await expect(dailyFigures).toBeVisible();
+          await expect(dayByDay).toBeVisible();
           await expectLoaded(page);
           expect(layoutShifts(before, await underTheMonth(page)), `once ${month} is there`).toEqual(
             [],
@@ -316,7 +316,7 @@ test.describe('Home on a phone', () => {
       });
       await bankData(current);
       const release = await holdRequests(page, SPENDING_PACE);
-      const {dailyFigures, delta, section} = home(page);
+      const {dayByDay, delta, section} = home(page);
       try {
         const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
         await page.goto('/');
@@ -324,9 +324,9 @@ test.describe('Home on a phone', () => {
         await expect(section('Needs you')).toBeVisible();
         await at(page, async () => {
           const loading = await underTheMonth(page);
-          await expect(dailyFigures).toBeHidden();
+          await expect(dayByDay).toBeHidden();
           release();
-          await expect(dailyFigures).toBeVisible();
+          await expect(dayByDay).toBeVisible();
           await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
           await expectLoaded(page);
           expect(layoutShifts(loading, await underTheMonth(page))).toEqual([]);

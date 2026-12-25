@@ -72,10 +72,11 @@ export function readBankTransactionSearch(
     const part = validPart(key, asWrittenNow(address[key]));
     return [key, isFilterSet(part) ? part : undefined];
   });
-  const {needsAttention, uncategorized, cashFlows, ...filters} =
+  const {needsAttention, uncategorized, cashFlows, baseAmount, ...filters} =
     bankTransactionLinkFilterSchema.parse(Object.fromEntries(parts));
   return {
     ...filters,
+    baseAmount: baseAmount === 'MISSING' ? baseAmount : undefined,
     cashFlows: cashFlows && withInternalMovementsAsOne(cashFlows),
     uncategorized: uncategorized ?? needsAttention,
     ...bankTransactionPageSearchSchema.parse(address),

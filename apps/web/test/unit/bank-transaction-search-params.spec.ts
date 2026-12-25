@@ -24,7 +24,7 @@ const EVERY_FILTER: BankTransactionSearchParams = {
   categories: ['UNCATEGORIZED', 'SHOPPING'],
   categorySources: ['MANUAL'],
   cashFlows: ['SPENDING'],
-  baseAmount: 'PRESENT',
+  baseAmount: 'MISSING',
   amount: {min: '10', max: '99.5'},
   categoryStatuses: ['FAILED'],
   recurringSeriesKey: SERIES_KEY,
@@ -75,13 +75,17 @@ for (const [name, broken, rest] of [
   ['order', {sort: {by: 'mood', order: 'ASC'}}, {}],
 ] as const) {
   test(`a link with a broken ${name} opens with the rest of its filters`, () => {
-    expect(openLink({baseAmount: 'PRESENT', search: 'bakery', ...broken})).toEqual({
-      ...(!('baseAmount' in broken) && {baseAmount: 'PRESENT'}),
+    expect(openLink({baseAmount: 'MISSING', search: 'bakery', ...broken})).toEqual({
+      ...(!('baseAmount' in broken) && {baseAmount: 'MISSING'}),
       ...(!('search' in broken) && {search: 'bakery'}),
       ...rest,
     });
   });
 }
+
+test('an address that asks for the amounts in totals opens with its other filters', () => {
+  expect(openLink({baseAmount: 'PRESENT', cashFlows: ['INCOME']})).toEqual({cashFlows: ['INCOME']});
+});
 
 test('a range with one broken end keeps the other, and one with its lowest amount above the highest is dropped', () => {
   expect(openLink({date: {from: 'garbled', to: '2026-11-30'}})).toEqual({date: {to: '2026-11-30'}});

@@ -7,7 +7,7 @@ import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 import {
   formatAmount,
   newSeriesTitle,
-  priceChangeTitle,
+  priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
 import {formatMoney} from '@/utils/money';
 
@@ -45,8 +45,9 @@ function noteOf(change: RecurringChange) {
       endsInName: true,
     };
   const rose = Number(change.priceChange.amount) > 0;
+  const words = priceChangeWords(series, change.priceChange);
   return {
-    title: priceChangeTitle(series, change.priceChange),
+    title: `${words.name} ${words.change}`,
     detail: `${formatMoney(amount, series.currency)} since ${formatDay(change.priceChange.since)}`,
     icon: rose ? ArrowUpRight : ArrowDownRight,
     tone: rose ? 'text-warning' : 'text-success',

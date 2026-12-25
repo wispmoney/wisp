@@ -1,21 +1,15 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {ArrowLeftRight, Circle, CircleCheck, StickyNote} from 'lucide-react';
+import {Circle, CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
-import {Figure} from '@/components/core/figure';
-import {Mark} from '@/components/core/mark';
-import {PendingTitle, Row} from '@/components/core/row';
-import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
-import {
-  isPendingBankTransaction,
-  resolveBankTransactionDisplayTitle,
-  toBankTransactionCategory,
-} from '@/features/banking/utils/formatters';
+import {Row} from '@/components/core/row';
+import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
+import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useLongPress} from '@/hooks/use-long-press';
 import {cn} from '@/utils/cn';
 
-import {type SecondAmount, categoryOf, shortDate, signedAmount} from '../utils/lines';
+import {type SecondAmount, shortDate} from '../utils/lines';
+import {drawTransaction, shownCategoryOf} from './transaction-drawing';
 
 export type RowPicking = {
   active: boolean;
@@ -34,48 +28,6 @@ type TransactionRowProps = {
   onOpen: (id: string, trigger: HTMLButtonElement) => void;
 };
 
-const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
-
-type MarkSize = 'row' | 'cell' | 'preview';
-const MARK_SIZE = {
-  row: 'size-mark',
-  preview: 'size-preview-mark',
-} as const;
-
-export function CategoryMark({
-  transaction,
-  size,
-  testId,
-  className,
-}: {
-  transaction: BankTransaction;
-  size: MarkSize;
-  testId?: string;
-  className?: string;
-}) {
-  const {icon: Icon, tone} =
-    transaction.cashFlowTreatment === 'INTERNAL'
-      ? {icon: ArrowLeftRight, tone: undefined}
-      : categoryMark(toBankTransactionCategory(transaction.category));
-  return (
-    <Mark icon={<Icon />} tone={tone} size={size} data-testid={testId} className={className} />
-  );
-}
-
-export function Leading({
-  transaction,
-  size,
-}: {
-  transaction: BankTransaction;
-  size: keyof typeof MARK_SIZE;
-}) {
-  if (transaction.merchantLogoUrl)
-    return (
-      <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />
-    );
-  return <CategoryMark transaction={transaction} size={size} testId='ledger-row-mark' />;
-}
-
 const QUICK_PICK =
   'hit-area focus-inside pointer-events-auto grid size-full place-items-center rounded-full [&_svg]:icon-stroke';
 
@@ -89,28 +41,11 @@ export function TransactionRow({
   onOpen,
 }: TransactionRowProps) {
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const category = categoryOf(transaction);
-  const pending = isPendingBankTransaction(transaction);
-  const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
-  const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
-  const amount = Number(transaction.amount);
-  const shownAmount = signedAmount(amount, transaction.currency);
-  const incoming = amount > 0 && transaction.cashFlowTreatment !== 'INTERNAL';
   const isPicked = picking?.isPicked(transaction.id) ?? false;
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
   const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
-  const notes = [
-    transaction.note ? 'with a note' : null,
-    transaction.tags.length > 0
-      ? `tagged ${transaction.tags.map(({name}) => name).join(', ')}`
-      : null,
-  ].filter(Boolean);
-
-  const shownCategory = leftOut ? leftOutLabel(hiddenAccount) : category.label;
-  const detail = [shownCategory, account, ...transaction.tags.map(({name}) => name)]
-    .filter(Boolean)
-    .join(' · ');
+  const shownCategory = shownCategoryOf(transaction);
 
   const click = (event: MouseEvent<HTMLButtonElement>) => {
     if (longPress.endsLongPress()) return;
@@ -150,26 +85,7 @@ export function TransactionRow({
                 : 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
             )}
           >
-            <Leading transaction={transaction} size='row' />
-          </span>
-        }
-        title={
-          <>
-            {pending ? <PendingTitle>{title}</PendingTitle> : title}
-            {date && <span className='sr-only'>, {date}</span>}
-            {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
-          </>
-        }
-        detail={
-          <span data-testid='ledger-row-meta'>
-            {transaction.note && (
-              <StickyNote
-                aria-hidden
-                data-testid='ledger-row-note'
-                className='mr-1 inline size-3 icon-stroke align-[-0.1em]'
-              />
-            )}
-            {detail}
+            <MerchantMark transaction={transaction} />
           </span>
         }
         cells={[
@@ -183,31 +99,7 @@ export function TransactionRow({
             </span>
           ) : null,
         ]}
-        value={
-          <Figure
-            size='amount'
-            longest={{text: shownAmount}}
-            data-testid='ledger-row-amount'
-            className={cn(leftOut && 'text-ink-quiet line-through')}
-          >
-            {shownAmount}
-          </Figure>
-        }
-        secondValue={
-          second && (
-            <>
-              {second.state === 'known' && <span className='sr-only'>{second.label} </span>}
-              <Figure
-                size='detail'
-                longest={{text: second.text}}
-                className={cn(leftOut && 'line-through', second.state === 'waiting' && 'invisible')}
-              >
-                {second.text}
-              </Figure>
-            </>
-          )
-        }
-        incoming={incoming && !leftOut}
+        {...drawTransaction({transaction, account, second, dateBefore: date})}
         data-transaction-row
       />
       {picking && (

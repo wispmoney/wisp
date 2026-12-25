@@ -26,7 +26,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Type
 
-- **Newsreader**, a serif, is for titles and the few large totals. It gives weight without colour or boxes.
+- **Newsreader**, a serif, is for titles, section headings and the few large totals. It gives weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows sit slightly heavier than body text, so they read as things to press.
 - Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
@@ -98,7 +98,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 Every component and screen has a design for loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls are there at once. A refresh keeps the old figures until the new ones arrive.
+- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home: its lower sections are one shape until they have answered, 2 seconds at most, so nothing a person reads moves. A refresh keeps the old figures until the new ones arrive.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.

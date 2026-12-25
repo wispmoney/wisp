@@ -410,7 +410,7 @@ test('bars take their room before they load, without periods and in every state'
     );
     expect(new Set(heights.map(Math.round)).size, `${size.width}px`).toBe(1);
   }
-  await expect(bars(page, 'Loading').getByRole('button', {name: 'Figures'})).toBeDisabled();
+  await expect(bars(page, 'Loading').getByRole('button', {name: 'Month by month'})).toBeDisabled();
   await expect(bars(page, 'No periods').getByRole('img')).toHaveAccessibleName(
     'Spending by period, no data',
   );
@@ -459,16 +459,16 @@ for (const width of [320, 390, 1000, 1440])
       });
   });
 
-test('Figures lists what every bar shows, with its link, and gives the focus back', async ({
+test('Month by month lists what every bar shows, with its link, and gives the focus back', async ({
   page,
 }) => {
   await openCatalogue(page);
   const part = bars(page, 'Every state');
-  const opener = part.getByRole('button', {name: 'Figures'});
+  const opener = part.getByRole('button', {name: 'Month by month'});
   await opener.press('Enter');
   const table = layer(page).getByRole('table', {name: 'Spending by period'});
   await expect(table.getByRole('row')).toHaveText([
-    'PeriodSpent',
+    'MonthSpent',
     'April 2026No data',
     'May 2026€980.00',
     'June 2026Some days missing€1,120.50',
@@ -488,10 +488,14 @@ test('Figures lists what every bar shows, with its link, and gives the focus bac
   await expect(opener).toBeFocused();
 
   await bars(page, 'Twelve months, money out and in')
-    .getByRole('button', {name: 'Figures'})
+    .getByRole('button', {name: 'Month by month'})
     .click();
-  await expect(layer(page).getByRole('columnheader')).toHaveText(['Period', 'Spent', 'Income']);
+  await expect(layer(page).getByRole('columnheader')).toHaveText(['Month', 'Spent', 'Income']);
   await expect(layer(page).getByRole('link')).toHaveCount(24);
+  await page.keyboard.press('Escape');
+
+  await bars(page, 'Twenty-six weeks').getByRole('button', {name: 'Week by week'}).click();
+  await expect(layer(page).getByRole('columnheader')).toHaveText(['Week', 'Spent']);
 });
 
 for (const [pointer, hasTouch] of [
@@ -505,7 +509,7 @@ for (const [pointer, hasTouch] of [
       page,
     }) => {
       await openCatalogue(page);
-      await bars(page, 'Every state').getByRole('button', {name: 'Figures'}).click();
+      await bars(page, 'Every state').getByRole('button', {name: 'Month by month'}).click();
       await animationsSettled(layer(page));
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {

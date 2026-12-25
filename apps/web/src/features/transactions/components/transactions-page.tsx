@@ -243,7 +243,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const failure = useHeldFailure(
     {...pages, isError: status.isError},
     pages.data === undefined || pages.isPlaceholderData,
-    JSON.stringify([filters, sort]),
+    {scope: JSON.stringify([filters, sort])},
   );
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;

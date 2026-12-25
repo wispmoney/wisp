@@ -446,6 +446,73 @@ test.describe('failures', () => {
     expect(layoutShifts(before, await boxOf(bulk.sheet))).toEqual([]);
   });
 
+  for (const {what, url, choose, said} of [
+    {
+      what: 'tags',
+      url: '**/tags',
+      choose: async (bulk: Bulk) => bulk.tag.click(),
+      said: "Couldn't load your tags. You're offline.",
+    },
+    {
+      what: 'similar transactions',
+      url: '**/bulk-category/preview',
+      choose: async (bulk: Bulk) => bulk.chooseCategory('Groceries'),
+      said: "Couldn't find similar transactions. You're offline.",
+    },
+  ])
+    test(`when the connection drops while ${what} load, their place says so`, async ({
+      page,
+      context,
+      bankData,
+    }) => {
+      await bakery(page, bankData, {});
+      const release = await holdRequests(page, url, {then: (route) => route.abort()});
+      await page.goto('/transactions');
+      const bulk = bulkEditing(page);
+      await bulk.start.click();
+      await row(page, '-€12.40').open.click();
+      try {
+        await choose(bulk);
+        await expect.poll(() => release.held.length).toBeGreaterThan(0);
+        await context.setOffline(true);
+      } finally {
+        release();
+      }
+      await expect(messages(page)).toHaveText(said);
+    });
+
+  test('similar transactions tried again offline stay busy until they are found, back online too', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    await row(page, '-€12.40').open.click();
+    await errorReply(page, '**/bulk-category/preview', {times: 1});
+    await bulk.chooseCategory('Groceries');
+    await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    const release = await holdRequests(page, '**/bulk-category/preview');
+    const again = bulk.sheet.getByRole('button', {name: /^Try(ing)? again/});
+    try {
+      await context.setOffline(true);
+      await again.press('Enter');
+      const offline = "Couldn't find similar transactions. You're offline.";
+      await expect(messages(page)).toHaveText(offline);
+      await context.setOffline(false);
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(messages(page)).toHaveText(offline);
+      await expect(again).toHaveAccessibleName('Trying again…');
+      await expect(again).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect(bulk.similar).toBeFocused();
+    await expect(messages(page)).toHaveCount(0);
+  });
+
   for (const {where, viewport} of [
     {where: 'on a phone', ...PHONE},
     {where: 'on a computer', ...DESKTOP},

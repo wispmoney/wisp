@@ -4,6 +4,7 @@ import {
   type BankConnection,
   type BankImportList,
   type BankTransactionsResponse,
+  type DataCoverage,
   type ImportReminderList,
   type ScopedRecurringSeriesLists,
   type ScopedStandsOut,
@@ -99,7 +100,16 @@ export const worstConnections = (): BankConnection[] => [
     aspspName: 'Example Cooperative Savings and Loan Association of Luxembourg',
     bankAccounts: [],
   },
+  {
+    ...HOME_CONNECTION,
+    id: '00000000-0000-4000-8000-0000000000c3',
+    aspspName: UNBROKEN_BANK,
+    bankAccounts: [{...HOME_CONNECTION.bankAccounts[0], id: AWAITED_ACCOUNT}],
+  },
 ];
+
+export const UNBROKEN_BANK = 'Landessparkassenverbandsgirozentralengesellschaft';
+const AWAITED_ACCOUNT = '00000000-0000-4000-8000-0000000000d1';
 
 export const LONG_PAYEE =
   'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
@@ -146,6 +156,20 @@ export async function mockWorstHome(page: Page) {
       },
     }),
   );
+  recurring.expenses.series.unshift({
+    ...recurring.expenses.series[1],
+    key: 'e'.repeat(32),
+    bankAccountId: AWAITED_ACCOUNT,
+    thisMonth: {paid: [], due: [{date: '2026-11-03', amount: null, late: false}]},
+  });
+  const coverage = homeHistory().coverageOf('2026-11-05');
+  await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
+    ...coverage,
+    accounts: [
+      ...coverage.accounts,
+      {...coverage.accounts[0], bankAccountId: AWAITED_ACCOUNT, coveredThrough: '2026-11-01'},
+    ],
+  });
   await page.route('**/recurring-series?**', (route) =>
     fulfillJson<ScopedRecurringSeriesLists>(route, recurring),
   );

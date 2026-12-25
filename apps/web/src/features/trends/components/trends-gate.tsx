@@ -4,7 +4,7 @@ import type {ReactNode} from 'react';
 
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
-import {SectionSkeleton} from '@/components/shared/page-section';
+import {StillSection} from '@/components/shared/page-section';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
@@ -70,7 +70,7 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
         waiting={instead(
           <>
             <DataOnItsWay page='Trends' connections={connections.filter(isOnFirstFetch)} />
-            <SectionSkeleton title='By category' count={insightsRows().categories} still />
+            <StillSection title='By category' count={insightsRows().categories} />
           </>,
         )}
       >

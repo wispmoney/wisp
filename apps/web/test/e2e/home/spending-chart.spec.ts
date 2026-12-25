@@ -187,7 +187,7 @@ for (const {width, height, at, text} of [
   {width: 390, height: 844, at: atLargeText, text: '150%'},
   {width: 1000, height: 900, at: atLargeText, text: '150%'},
 ])
-  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, every figure stays on one line, and nothing in Daily figures touches`, async ({
+  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, every figure stays on one line, and nothing in Day by day touches`, async ({
     page,
     bankData,
   }) => {
@@ -203,7 +203,7 @@ for (const {width, height, at, text} of [
     await bankData(savings);
     await page.clock.setFixedTime(OCTOBER_NOW);
     await page.goto('/');
-    const {chart, delta, dailyFigures, dailyTable, heldBack, onlyDay, scopeBand} = home(page);
+    const {chart, delta, dayByDay, dayTable, heldBack, onlyDay, scopeBand} = home(page);
     await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
     await expect(scopeBand).toBeVisible();
     await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
@@ -224,10 +224,10 @@ for (const {width, height, at, text} of [
       await page.keyboard.press('ArrowRight');
       await expect(delta).toHaveText('No data for 15 October');
       expect(layoutShifts(top, (await boxOf(chart)).y)).toEqual([]);
-      await dailyFigures.click();
-      await expect(dailyTable).toBeVisible();
-      expect(await splitFigures(dailyTable)).toEqual([]);
-      expect(await touchingCells(dailyTable)).toEqual([]);
+      await dayByDay.click();
+      await expect(dayTable).toBeVisible();
+      expect(await splitFigures(dayTable)).toEqual([]);
+      expect(await touchingCells(dayTable)).toEqual([]);
     });
   });
 
@@ -240,7 +240,7 @@ test.describe('on a phone', () => {
     {width: 390, at: atLargeText, text: '150%'},
     {width: 1000, at: atLargeText, text: '150%'},
   ])
-    test(`at ${width}px with ${text} text, the headings and short amounts in Daily figures stay apart, and a press anywhere on an amount reaches its own link`, async ({
+    test(`at ${width}px with ${text} text, the headings and short amounts in Day by day stay apart, and a press anywhere on an amount reaches its own link`, async ({
       page,
       bankData,
     }) => {
@@ -248,13 +248,13 @@ test.describe('on a phone', () => {
       await page.clock.setFixedTime(OCTOBER_NOW);
       for (const bank of lateSavingsHome()) await bankData(bank);
       await page.goto('/');
-      const {dailyFigures, dailyTable} = home(page);
-      await dailyFigures.click();
-      await expect(dailyTable.getByRole('link').first()).toBeVisible();
+      const {dayByDay, dayTable} = home(page);
+      await dayByDay.click();
+      await expect(dayTable.getByRole('link').first()).toBeVisible();
       await animationsSettled(page.locator('body'));
       await at(page, async () => {
-        expect(await touchingCells(dailyTable)).toEqual([]);
-        expect(await missedPresses(dailyTable)).toEqual([]);
+        expect(await touchingCells(dayTable)).toEqual([]);
+        expect(await missedPresses(dayTable)).toEqual([]);
       });
     });
 

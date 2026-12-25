@@ -1,10 +1,10 @@
 import type {ReactNode, Ref} from 'react';
 
-import {cn} from '@/utils/cn';
+import {LIST_COLUMNS} from './row-columns';
 
 type RowListProps = {
   label?: string;
-  columns?: 1 | 2;
+  columns?: keyof typeof LIST_COLUMNS;
   ref?: Ref<HTMLUListElement>;
   children: ReactNode;
 };
@@ -12,11 +12,7 @@ type RowListProps = {
 export function RowList({label, columns = 1, ref, children}: RowListProps) {
   return (
     <div className='@container'>
-      <ul
-        ref={ref}
-        aria-label={label}
-        className={cn('grid grid-cols-1', columns === 2 && '@xl:grid-cols-2 @xl:gap-x-10')}
-      >
+      <ul ref={ref} aria-label={label} className={LIST_COLUMNS[columns]}>
         {children}
       </ul>
     </div>

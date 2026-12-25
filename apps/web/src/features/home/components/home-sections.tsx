@@ -5,23 +5,24 @@ import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
-import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
-import {LoadErrorState} from '@/components/shared/state-message';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
+import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
 import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
+import {useFirstVisit} from '../hooks/use-first-visit';
+import {useFocusOpener} from '../hooks/use-home-opener';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
@@ -29,6 +30,7 @@ import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
+import {FailedSection, LoadingSection, LoadingTogether} from './home-section';
 import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsYou} from './needs-you';
@@ -37,12 +39,14 @@ import {StandsOut} from './stands-out';
 
 export function HomeSections({
   connections,
+  connectionsRead,
   failure,
   known,
   band,
   search,
 }: {
   connections: BankConnection[] | undefined;
+  connectionsRead: Read;
   failure: Failure | undefined;
   known: boolean;
   band?: ReactNode;
@@ -52,7 +56,8 @@ export function HomeSections({
   const [layout, setLayout] = useSectionLayout();
   const now = useNow();
   const [counts] = useState(readSectionCounts);
-  const {data: settings} = useReportingCurrency();
+  const reporting = useReportingCurrency();
+  const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
@@ -65,15 +70,14 @@ export function HomeSections({
     remindersFailure,
   } = useNeeds({
     connections,
-    connectionsFailed: failure !== undefined,
+    connectionsRead,
+    connectionsFailed: failure !== undefined && !connections,
     now,
   });
 
-  const spendingFailure = useHeldFailure(
-    reading,
-    !reading.pace,
-    JSON.stringify([search.period, search.accounts]),
-  );
+  useFocusOpener(search);
+  const comingFailure = useHeldFailure(recurring, !recurring.data);
+  const latestFailure = useHeldFailure(latest, !latest.data);
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
   const reachable = useMemo(
@@ -84,85 +88,122 @@ export function HomeSections({
     () => (coverage.data ? startedInWindow(coverage.data) : []),
     [coverage.data],
   );
+  const awaited = useAwaitedBanks({
+    today,
+    coverage: coverage.data,
+    scope: recurring.data?.scope,
+  });
   const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
   const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
     known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
       ? reading.pace
       : undefined;
+  const spendingFailure = useHeldFailure(reading, !reading.pace, {
+    scope: JSON.stringify([search.period, search.accounts]),
+    section: {missing: !pace, reads: [reporting, all, coverage]},
+  });
   const standsOut =
     known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
+  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data, {
+    section: {missing: !standsOut, reads: [reporting]},
+  });
   const standsOutRows = band
     ? 0
-    : (standsOut?.items.length ?? (standsOutRead.isError ? 1 : counts.standsOut));
+    : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
   const due = recurring.data && dueSoon(recurring.data, today);
   const dueRows = due && dueRowCount(due);
   const rows = latestRows({
     standsOut: standsOutRows,
-    due: dueRows ?? (recurring.isError ? 1 : counts.due),
+    due: dueRows ?? (comingFailure ? 1 : counts.due),
   });
   const transactions = latest.data?.transactions.slice(0, rows);
 
   const latestCount = transactions?.length;
   const wide = useWide();
+  const balanceFailed = !wide && failure !== undefined && !connections;
   const accountNames = useAccountNames();
   const names = (id: string) => accountNames.get(id) ?? 'An account';
-  useEffect(() => {
-    if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
-  }, [dueRows]);
+  const standsOutCount = standsOut?.items.length;
   useEffect(() => {
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
-  }, [latestCount]);
+    if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
+    if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
+  }, [latestCount, standsOutCount, dueRows]);
+
+  const isAnswered: Record<HomeSectionKey, boolean> = {
+    needs: Boolean(needs ?? needsFailure),
+    standsOut: Boolean(standsOut ?? standsOutFailure),
+    coming: Boolean(due ?? comingFailure),
+    latest: Boolean(transactions ?? latestFailure),
+  };
+  const onScreen = layout.order.filter(
+    (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
+  );
+  const firstVisit = useFirstVisit({
+    sections: onScreen,
+    isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
+    isAnswered: (key) => isAnswered[key],
+  });
+  const rowsLoading: Record<HomeSectionKey, number> = {
+    needs: firstVisit.isFirst ? Math.max(1, counts.needs) : counts.needs,
+    standsOut: counts.standsOut,
+    coming: counts.due,
+    latest: Math.min(rows, counts.latest),
+  };
 
   const sections: Record<HomeSectionKey, ReactNode> = {
     needs: (
       <Section
-        title='Needs you'
+        part='needs'
         failedTitle="Couldn't load what needs you"
         loaded={needs}
         failure={needsFailure}
-        count={counts.needs}
-        height={counts.needsHeight}
+        count={rowsLoading.needs}
+        height={counts.needsRoom}
       >
         {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
       </Section>
     ),
-    standsOut: !band && (
+    standsOut: (
       <Section
-        title='Stands out this month'
+        part='standsOut'
         failedTitle="Couldn't load what stands out"
         loaded={standsOut}
-        failure={failureOf(standsOutRead)}
-        count={counts.standsOut}
-        height={counts.standsOutHeight}
-        marks
+        failure={standsOutFailure}
+        count={rowsLoading.standsOut}
+        height={counts.standsOutRoom}
       >
         {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
       </Section>
     ),
     coming: (
       <Section
-        title='Coming up'
+        part='coming'
         failedTitle="Couldn't load what's coming up"
         loaded={due}
-        failure={failureOf(recurring)}
-        count={counts.due}
+        failure={comingFailure}
+        count={rowsLoading.coming}
+        height={counts.dueRoom}
       >
-        {(due) => <ComingUp late={due.late.length} coming={due.coming} today={today} />}
+        {(due) => (
+          <ComingUp late={due.late.length} coming={due.coming} today={today} awaited={awaited} />
+        )}
       </Section>
     ),
     latest: (
       <Section
-        title='Latest transactions'
+        part='latest'
         failedTitle="Couldn't load your latest transactions"
         loaded={transactions}
-        failure={failureOf(latest)}
-        count={Math.min(rows, counts.latest)}
-        aside={<AllTransactionsLink />}
+        failure={latestFailure}
+        count={rowsLoading.latest}
+        height={counts.latestRoom}
+        action={<AllTransactionsLink />}
       >
-        {(transactions) => <LatestTransactions transactions={transactions} />}
+        {(transactions) => <LatestTransactions transactions={transactions} today={today} />}
       </Section>
     ),
   };
@@ -170,10 +211,10 @@ export function HomeSections({
   return (
     <PageColumns
       main={
-        <HomeStack startsWithText={band !== undefined}>
-          {!wide && failure && !connections && (
-            <FailedLoad title="Couldn't load your balance" failure={failure} />
-          )}
+        <HomeStack
+          startsWithText={band !== undefined || (balanceFailed && !settings?.setupRequired)}
+        >
+          {balanceFailed && <FailedLoad title="Couldn't load your balance" failure={failure} />}
           {band ?? (
             <SpendingPanel
               today={today}
@@ -188,12 +229,12 @@ export function HomeSections({
               names={names}
             />
           )}
-          {layout.order
-            .filter((key) => !layout.hidden.includes(key))
-            .map((key) => (
-              <Fragment key={key}>{sections[key]}</Fragment>
-            ))}
-          <ArrangeHome layout={layout} onChange={setLayout} />
+          {firstVisit.isTogether ? (
+            <LoadingTogether counts={onScreen.map((key) => rowsLoading[key])} />
+          ) : (
+            onScreen.map((key) => <Fragment key={key}>{sections[key]}</Fragment>)
+          )}
+          {firstVisit.hasSettled && <ArrangeHome layout={layout} onChange={setLayout} />}
         </HomeStack>
       }
       side={
@@ -209,46 +250,26 @@ export function HomeSections({
   );
 }
 
-const failureOf = (read: {
-  isError: boolean;
-  error: unknown;
-  refetch: () => unknown;
-}): Failure | undefined =>
-  read.isError ? {error: read.error, retry: () => read.refetch()} : undefined;
-
 function Section<T>({
-  title,
+  part,
   failedTitle,
   loaded,
   failure,
   count,
   height,
-  marks,
-  aside,
+  action,
   children,
 }: {
-  title: string;
+  part: HomeSectionKey;
   failedTitle: string;
   loaded: T | undefined;
   failure: Failure | undefined;
   count: number;
   height?: number;
-  marks?: boolean;
-  aside?: ReactNode;
+  action?: ReactNode;
   children: (loaded: T) => ReactNode;
 }) {
   if (loaded !== undefined) return children(loaded);
-  if (failure)
-    return (
-      <PageSection title={title}>
-        <LoadErrorState
-          size='section'
-          className='pt-2'
-          title={failedTitle}
-          error={failure.error}
-          onRetry={failure.retry}
-        />
-      </PageSection>
-    );
-  return <SectionSkeleton {...{title, count, height, marks, aside}} />;
+  if (failure) return <FailedSection part={part} title={failedTitle} failure={failure} />;
+  return <LoadingSection {...{part, count, height, action}} />;
 }
