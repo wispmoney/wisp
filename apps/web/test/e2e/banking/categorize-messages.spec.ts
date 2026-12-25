@@ -104,6 +104,41 @@ test('a save refused for too many requests says how long to wait', async ({page}
   await expect(walk.root.getByRole('alert')).toHaveText('Too many requests. Wait 30 seconds.');
 });
 
+test('a step whose ticks under "Already in" take it past 500 payments has room for what a save leaves over', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await page.setViewportSize({width: 320, height: 844});
+  const day = '2026-11-08';
+  const more = {description: 'Example Bulk', categorySuggestions: ['GROCERIES' as const]};
+  const open = Array.from({length: 500}, (_, index) =>
+    shopRow(10 + index, day, {...more, category: 'NEEDS_REVIEW'}),
+  );
+  const filed = shopRow(600, day, {...more, category: 'SHOPPING'});
+  await bankData({accounts: [{transactions: open.slice(0, 300)}]});
+  await bankData({accounts: [{transactions: [...open.slice(300), filed]}]});
+  await page.goto('/transactions?uncategorized=true&oneByOne=true');
+  const walk = categorizeWalk(page);
+  await walk.payments.click();
+  await walk.alreadyIn('Shopping').getByRole('checkbox').click();
+  await walk.payments.click();
+  await expect(walk.payments).toHaveText('501 payments');
+  await animationsSettled(walk.root);
+  await rateLimited(page, SAVE, {
+    times: 1,
+    when: (request) =>
+      (request.postDataJSON() as {transactionIds: string[]}).transactionIds.length === 1,
+  });
+  const before = await boxOf(walk.allCategories);
+  const groceries = walk.onTop(/^Groceries/);
+  await groceries.click();
+  await expect(groceries).toContainText(
+    "Couldn't categorize 1 of 501 payments. Try again in about 30 seconds.",
+  );
+  expect(await boxOf(walk.allCategories)).toEqual(before);
+});
+
 test('an unconfirmed save fixes the ticks and the choice, a second press sends the same save, and an unconfirmed change can be put back', async ({
   page,
 }) => {

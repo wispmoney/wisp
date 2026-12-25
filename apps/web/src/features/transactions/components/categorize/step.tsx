@@ -123,7 +123,9 @@ export function Step({
     return save.isUnconfirmed && category !== save.category ? 'off' : undefined;
   };
   const isListOff = reason !== null || save.isUnconfirmed;
-  const failureRoom = saveFailureRoom(payments.length);
+  const failureRoom = saveFailureRoom(
+    earlier.reduce((count, {payments: rows}) => count + rows.length, payments.length),
+  );
   const failureOf = (category: BankTransactionCategory) => ({
     text: save.category === category ? save.failure : undefined,
     room: failureRoom,
