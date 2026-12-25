@@ -1,13 +1,12 @@
 import {type Page, expect, test} from '@playwright/test';
 
+import {openCatalogue} from '../utils/catalogue';
 import {animationsSettled, boxOf} from '../utils/layout';
 
 const SCREENS = {phone: {width: 390, height: 844}, wide: {width: 1280, height: 900}};
 
-async function openCatalogue(page: Page) {
-  await page.goto('/catalogue.html?theme=light');
-  await expect(page.locator('[data-sample="tall-open"]')).toBeVisible();
-}
+const openSteps = (page: Page) =>
+  openCatalogue(page, {sections: ['layers', 'choices', 'property-rows']});
 
 const layer = (page: Page) => page.locator('[data-layer]');
 
@@ -15,7 +14,7 @@ test('in a window under 300 px high, a tall layer shows its whole step as it scr
   page,
 }) => {
   await page.setViewportSize({width: 320, height: 256});
-  await openCatalogue(page);
+  await openSteps(page);
   await page.locator('[data-sample="tall-open"]').click();
   await animationsSettled(layer(page));
   const step = layer(page).locator('[data-step]');
@@ -32,7 +31,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
     test('a tall layer keeps its size from step to step, moves the step in, and closes on a press outside', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openSteps(page);
       await page.locator('[data-sample="tall-open"]').click();
       await animationsSettled(layer(page));
       const before = await boxOf(layer(page));
@@ -61,7 +60,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
     test('lines unfold in place and take what follows along, and folded lines hold no focus', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openSteps(page);
       const demo = page.locator('[data-sample="unfold"]');
       const opener = demo.getByRole('button', {name: '3 payments'});
       const lines = demo.locator('#unfold-demo').getByRole('button');
@@ -79,7 +78,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
     test('a folded list opens in place without the keyboard, and typing finds the lines that stand above it', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openSteps(page);
       const demo = page.locator('[data-sample="search-folded"]');
       await demo.evaluate((element) => element.scrollIntoView({block: 'center'}));
       const place = await boxOf(demo.getByRole('button', {name: 'All categories'}));
@@ -103,7 +102,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await openCatalogue(page);
+    await openSteps(page);
     const demo = page.locator('[data-sample="search-folded"]');
     await demo.evaluate((element) => element.scrollIntoView({block: 'center'}));
     await demo.evaluate((element) => {
@@ -153,7 +152,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
 test('a header that keeps its height holds the amount and the line under it in one place, however long the name', async ({
   page,
 }) => {
-  await openCatalogue(page);
+  await openSteps(page);
   const placeOf = async (sample: string) => {
     const header = page.locator(`[data-sample="${sample}"]`);
     const [box, line] = [await boxOf(header), await boxOf(header.getByRole('button'))];
@@ -171,7 +170,7 @@ test('a step takes the place of the last one without moving under reduced motion
   page,
 }) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
-  await openCatalogue(page);
+  await openSteps(page);
   const demo = page.locator('[data-sample="step-movement"]');
   await demo.getByRole('button', {name: 'Next step'}).click();
   await expect(demo.locator('[data-step]')).toHaveText('City Transit');
