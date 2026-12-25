@@ -393,12 +393,17 @@
   },
   "src/features/file-import/components/file-import-steps.tsx": {
     "design/values": {
-      "count": 7
+      "count": 6
     }
   },
   "src/features/file-import/components/found-accounts.tsx": {
     "design/values": {
       "count": 7
+    }
+  },
+  "src/features/file-import/components/import-failure.tsx": {
+    "design/values": {
+      "count": 1
     }
   },
   "src/features/file-import/components/import-summary.tsx": {

@@ -1,42 +1,25 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankImportSummary} from '@wisp/contracts';
-import {Check, Columns3, FileX, RotateCw} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef} from 'react';
 
-import {notice} from '@/components/core/notice';
-import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {StepFrame} from '@/components/shared/step-frame';
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {CountryStep} from '@/features/banking/components/picker-parts';
-import {accountName} from '@/features/banking/utils/bank-account-name';
-import {HttpError, errorCode, wasToasted} from '@/utils/api';
 
-import {useBankImportBanks} from '../api/use-bank-import-banks';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {plural, possibleDuplicates, summaryTitle} from '../utils/import-format';
-import {OTHER_BANK, guessedBankChoice} from '../utils/layout-mapping';
-import {PICKER_COUNTRY_OPTIONS, type PickedBankId, pickedBank} from '../utils/picked-bank';
-import {type ImportFailure, accountQuestionKey} from '../utils/refusal-copy';
-import {scrollEndIntoScrollArea} from '../utils/scroll-area-scroll';
-import {AccountQuestions} from './account-questions';
-import {BankExportSteps, BankPicker} from './bank-picker';
+import {possibleDuplicates} from '../utils/import-format';
+import {PICKER_COUNTRY_OPTIONS} from '../utils/picked-bank';
+import {accountQuestionKey} from '../utils/refusal-copy';
+import {BankPicker} from './bank-picker';
+import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
-import {FileChoice, FileList} from './file-choice';
-import {FirstImportAiNotice} from './first-import-ai-notice';
-import {FoundAccounts} from './found-accounts';
-import {ImportSummaryBody} from './import-summary';
-import {LayoutPreview} from './layout-preview';
+import {FileList} from './file-choice';
+import {FoundStep} from './found-step';
+import {ImportFrame} from './import-frame';
+import {PreviewStep} from './preview-step';
+import {QuestionStep} from './question-step';
+import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
-import {
-  ACCOUNT_QUESTION_TITLE,
-  FOUND_TITLE,
-  type FileImportController,
-  IMPORT_FAILED_TITLE,
-  type ImportStep,
-} from './use-file-import';
-import {useRemoveImport} from './use-remove-import';
+import {type FileImportController} from './use-file-import';
 
 export function FileImportSteps({
   controller,
@@ -78,7 +61,7 @@ export function FileImportSteps({
 
   if (step.kind === 'bank')
     return (
-      <Frame
+      <ImportFrame
         title='Which bank is the file from?'
         onBack={onBack}
         backLabel='Back to Add data'
@@ -94,7 +77,7 @@ export function FileImportSteps({
     );
   if (step.kind === 'bankCountry')
     return (
-      <Frame
+      <ImportFrame
         title='Choose a country'
         onBack={toPicker}
         scroll={false}
@@ -135,7 +118,7 @@ export function FileImportSteps({
   if (step.kind === 'told') return <BankRequestSentStep onDone={() => setOpen(false)} />;
   if (step.kind === 'reading')
     return (
-      <Frame
+      <ImportFrame
         title='Import a file'
         body={
           <div className='grid grid-cols-1 gap-4'>
@@ -158,7 +141,7 @@ export function FileImportSteps({
     );
   if (step.kind === 'importing' && firstRun)
     return (
-      <Frame
+      <ImportFrame
         title='Building your Home'
         body={
           <p role='status' className='flex items-center text-body-small text-muted-foreground'>
@@ -169,7 +152,7 @@ export function FileImportSteps({
     );
   if (step.kind === 'importing')
     return (
-      <Frame
+      <ImportFrame
         title='Import a file'
         body={<FileList files={step.files} />}
         footer={
@@ -181,7 +164,7 @@ export function FileImportSteps({
     );
   if (step.kind === 'proposing')
     return (
-      <Frame
+      <ImportFrame
         title='Import a file'
         body={
           <div className='grid grid-cols-1 gap-4'>
@@ -220,7 +203,7 @@ export function FileImportSteps({
     return <SummaryStep summary={shown!} onStep={setStep} onClose={() => setOpen(false)} />;
   if (step.kind === 'review')
     return (
-      <Frame
+      <ImportFrame
         title={`Review ${possibleDuplicates(step.count)}`}
         onBack={() => setStep({kind: 'summary', summary: shown!})}
         body={
@@ -237,391 +220,6 @@ export function FileImportSteps({
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
       onRemoved={() => setOpen(false)}
-    />
-  );
-}
-
-function Frame({backLabel = 'Back to the summary', ...props}: Parameters<typeof StepFrame>[0]) {
-  return (
-    <StepFrame
-      testId='bank-import-dialog-body'
-      srDescription='Statement files from your bank, imported into your accounts.'
-      backLabel={backLabel}
-      {...props}
-    />
-  );
-}
-
-function ChooseStep({
-  step,
-  bankId,
-  onBack,
-  onChangeBank,
-  onFiles,
-  onMapColumns,
-  onTellUs,
-}: {
-  step: Extract<ImportStep, {kind: 'choose'}>;
-  bankId: PickedBankId;
-  onBack?: () => void;
-  onChangeBank?: () => void;
-  onFiles: (files: File[]) => void;
-  onMapColumns: (
-    failure: Extract<ImportStep, {kind: 'choose'}>['failure'] & {kind: 'refused'},
-  ) => void;
-  onTellUs: () => void;
-}) {
-  const {failure, files} = step;
-  const mappable = failure?.kind === 'refused' && failure.mapFile !== null ? failure : null;
-  const tellUs = failure?.kind === 'refused' && cannotReadBank(failure, bankId);
-  const footer = () => {
-    if (mappable && files.length > 0)
-      return <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>;
-    if (files.length > 0) return <Button onClick={() => onFiles(files)}>Import</Button>;
-    return (
-      tellUs && (
-        <Button variant='outline' onClick={onTellUs}>
-          Tell us your bank
-        </Button>
-      )
-    );
-  };
-  return (
-    <Frame
-      title='Import a file'
-      onBack={onBack}
-      backLabel={bankId ? 'Back to the banks' : 'Back to Add data'}
-      body={
-        <div className='grid grid-cols-1 gap-4'>
-          {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
-          {files.length > 0 && <FileList files={files} />}
-          <FileChoice onFiles={onFiles} />
-          {files.length === 0 && <FirstImportAiNotice />}
-          {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
-        </div>
-      }
-      footer={footer()}
-    />
-  );
-}
-
-const cannotReadBank = (failure: Extract<ImportFailure, {kind: 'refused'}>, bankId: PickedBankId) =>
-  failure.code === 'layout_not_mappable' ||
-  (failure.code === 'layout_unknown' && failure.mapFile === null) ||
-  ((failure.code === 'pdf_not_supported' || failure.code === 'legacy_xls_not_supported') &&
-    pickedBank(bankId)?.status !== 'verified');
-
-const NO_BANKS: readonly string[] = [];
-
-const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
-  failure.mapFile !== null && failure.code !== 'mapper_unavailable';
-
-function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (ref.current) scrollEndIntoScrollArea(ref.current);
-  }, [failure]);
-
-  if (failure.kind === 'refused') {
-    const offer = offersColumns(failure);
-    const Icon = offer ? Columns3 : FileX;
-    return (
-      <Alert ref={ref} role='alert' variant={offer ? 'default' : 'destructive'}>
-        <Icon aria-hidden='true' />
-        <AlertTitle>{failure.title}</AlertTitle>
-        <AlertDescription>{failure.description}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (failure.kind === 'question' || failure.toasted) return null;
-  const cause = describeFailure(failure.error);
-  const Icon = cause.icon;
-  return (
-    <Alert ref={ref} role='alert' variant='destructive'>
-      <Icon aria-hidden='true' />
-      <AlertTitle>{cause.offline ? "You're offline" : IMPORT_FAILED_TITLE}</AlertTitle>
-      <AlertDescription>
-        {cause.description}
-        {cause.code && (
-          <span className='mt-1 block font-mono text-label break-all'>
-            {cause.code} · <FailedAt key={failureKey(failure)} />
-          </span>
-        )}
-      </AlertDescription>
-      <AlertAction>
-        <Button variant='outline' size='sm' onClick={onRetry}>
-          <RotateCw aria-hidden='true' />
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
-  );
-}
-
-function PreviewStep({
-  step,
-  onConfirm,
-  onReject,
-}: {
-  step: Extract<ImportStep, {kind: 'preview'}>;
-  onConfirm: (request: {bankName: string; currency?: string}) => Promise<void>;
-  onReject: () => void;
-}) {
-  const {proposal} = step;
-  const [pending, setPending] = useState(false);
-  const bankList = useBankImportBanks(proposal.id, {enabled: !pending});
-  const banks = bankList.data ?? NO_BANKS;
-  const [pickedBank, setPickedBank] = useState<string | null>(null);
-  const bankChoice = pickedBank ?? guessedBankChoice(proposal.bankName, banks);
-  const [otherBankName, setOtherBankName] = useState(proposal.bankName ?? '');
-  const bankName = () => {
-    if (!bankList.isSuccess) return '';
-    if (bankChoice === OTHER_BANK) return otherBankName;
-    return bankChoice;
-  };
-  const [currency, setCurrency] = useState(proposal.defaultCurrency);
-  const [bankError, setBankError] = useState<string | null>(null);
-  const name = bankName().trim();
-  const bankOptions = () => {
-    if (bankList.isSuccess) return banks;
-    if (bankList.isError) return {error: bankList.error, retry: bankList.refetch};
-    return 'pending' as const;
-  };
-
-  const confirm = async () => {
-    setPending(true);
-    try {
-      await onConfirm({bankName: name, ...(proposal.currencyNeeded ? {currency} : {})});
-    } catch (error) {
-      setPending(false);
-      if (wasToasted(error)) return;
-      if (
-        error instanceof HttpError &&
-        errorCode(error, ['bank_name_reserved', 'currency_needed'])
-      ) {
-        setBankError(error.message);
-        return;
-      }
-      notice.failure("Couldn't save this layout", {
-        description: 'Try again in a moment.',
-        id: 'bank-import-layout-confirm-failed',
-      });
-    }
-  };
-
-  return (
-    <Frame
-      title='Check the columns'
-      description='These are the first and last transactions of your file, as they would be imported.'
-      body={
-        <LayoutPreview
-          proposal={proposal}
-          banks={bankOptions()}
-          bankChoice={bankChoice}
-          onBankChoice={(value) => {
-            setPickedBank(value);
-            setBankError(null);
-          }}
-          otherBankName={otherBankName}
-          onOtherBankName={(value) => {
-            setOtherBankName(value);
-            setBankError(null);
-          }}
-          bankError={bankError}
-          currency={currency}
-          onCurrency={setCurrency}
-          disabled={pending}
-        />
-      }
-      footer={
-        <>
-          <Button
-            variant='outline'
-            onClick={onReject}
-            disabled={pending}
-            className='order-2 md:order-1'
-          >
-            Not right
-          </Button>
-          <Button
-            disabled={pending || name.length === 0}
-            onClick={() => void confirm()}
-            className='order-1 md:order-2'
-          >
-            {pending ? <PendingLabel>Importing…</PendingLabel> : 'Looks right'}
-          </Button>
-        </>
-      }
-    />
-  );
-}
-
-function FoundStep({
-  step,
-  onBack,
-  onImport,
-}: {
-  step: Extract<ImportStep, {kind: 'found'}>;
-  onBack: () => void;
-  onImport: (names: readonly string[]) => void;
-}) {
-  const {preview} = step;
-  const [names, setNames] = useState(
-    () => step.names ?? preview.accounts.map((account) => accountName(account)),
-  );
-  return (
-    <Frame
-      title={FOUND_TITLE}
-      onBack={onBack}
-      backLabel='Back to the files'
-      body={
-        <div className='grid grid-cols-1 gap-4'>
-          <FoundAccounts
-            preview={preview}
-            names={names}
-            onName={(index, name) =>
-              setNames((current) => current.map((value, at) => (at === index ? name : value)))
-            }
-          />
-          {step.failure && <FailureAlert failure={step.failure} onRetry={() => onImport(names)} />}
-        </div>
-      }
-      footer={
-        <Button onClick={() => onImport(names)}>
-          <Check aria-hidden='true' />
-          Import {plural(preview.rowCount, 'transaction')}
-        </Button>
-      }
-    />
-  );
-}
-
-function QuestionStep({
-  step,
-  onCancel,
-  onImport,
-}: {
-  step: Extract<ImportStep, {kind: 'question'}>;
-  onCancel: () => void;
-  onImport: (choices: Record<string, string>) => void;
-}) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const complete = step.questions.every((question) => answers[accountQuestionKey(question)]);
-  return (
-    <Frame
-      title={ACCOUNT_QUESTION_TITLE}
-      body={
-        <AccountQuestions
-          code={step.code}
-          questions={step.questions}
-          answers={answers}
-          onAnswer={(key, value) => setAnswers((current) => ({...current, [key]: value}))}
-        />
-      }
-      footer={
-        <>
-          <Button variant='outline' onClick={onCancel} className='order-2 md:order-1'>
-            Cancel
-          </Button>
-          <Button
-            disabled={!complete}
-            onClick={() => onImport(answers)}
-            className='order-1 md:order-2'
-          >
-            Continue
-          </Button>
-        </>
-      }
-    />
-  );
-}
-
-function SummaryStep({
-  summary,
-  onStep,
-  onClose,
-}: {
-  summary: BankImportSummary;
-  onStep: (step: ImportStep) => void;
-  onClose: () => void;
-}) {
-  const review = summary.rowsDoubtful > 0;
-  return (
-    <Frame
-      title={summaryTitle(summary)}
-      body={
-        <ImportSummaryBody
-          key={summary.id}
-          summary={summary}
-          onImport={() => onStep({kind: 'choose', files: [], failure: null})}
-          onClose={onClose}
-        />
-      }
-      footer={
-        <>
-          <Button
-            variant='destructiveGhost'
-            onClick={() => onStep({kind: 'remove', summary})}
-            className='order-3 md:order-1 md:mr-auto md:-ml-4'
-          >
-            Remove import
-          </Button>
-          <Button
-            variant={review ? 'outline' : 'default'}
-            onClick={onClose}
-            className='order-2 md:order-2'
-          >
-            Done
-          </Button>
-          {review && (
-            <Button
-              onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
-              className='order-1 md:order-3'
-            >
-              Review {possibleDuplicates(summary.rowsDoubtful)}
-            </Button>
-          )}
-        </>
-      }
-    />
-  );
-}
-
-function RemoveStep({
-  summary,
-  onCancel,
-  onRemoved,
-}: {
-  summary: BankImportSummary;
-  onCancel: () => void;
-  onRemoved: () => void;
-}) {
-  const {remove, describe, isPending} = useRemoveImport();
-  return (
-    <Frame
-      title='Remove this import?'
-      description={describe(summary)}
-      body={null}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            onClick={onCancel}
-            disabled={isPending}
-            className='order-2 md:order-1'
-          >
-            Cancel
-          </Button>
-          <Button
-            variant='destructive'
-            disabled={isPending}
-            onClick={() => void remove(summary).then((removed) => removed && onRemoved())}
-            className='order-1 md:order-2'
-          >
-            {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}
-          </Button>
-        </>
-      }
     />
   );
 }
