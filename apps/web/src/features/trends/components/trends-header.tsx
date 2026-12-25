@@ -1,6 +1,6 @@
 import type {ReportPeriodQuery} from '@wisp/contracts';
 import {ChevronDown, ChevronLeft, ChevronRight, Wallet} from 'lucide-react';
-import {useState} from 'react';
+import {type Ref, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
@@ -23,6 +23,7 @@ const TABS = [
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
 type TrendsHeaderProps = {
+  ref: Ref<HTMLDivElement>;
   period: ShownPeriod;
   today: string;
   startDay: number;
@@ -36,6 +37,7 @@ type TrendsHeaderProps = {
 };
 
 export function TrendsHeader({
+  ref,
   period,
   today,
   startDay,
@@ -77,7 +79,11 @@ export function TrendsHeader({
   const nameOf = wide ? ({name}: ShownPeriod) => name : shortName;
 
   return (
-    <div data-opener-part='header' className='pinned-paper top-0 z-20 pb-2 short:top-auto'>
+    <div
+      ref={ref}
+      data-opener-part='header'
+      className='pinned-paper top-0 z-20 pb-2 short:top-auto'
+    >
       <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
         <TrendsTitle />
         <div className='-mr-1.5 ml-auto flex items-center'>

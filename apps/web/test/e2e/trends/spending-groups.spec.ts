@@ -1,10 +1,11 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {
   SHOP_COUNT,
   TRIP,
   exampleTag,
+  periodListsBankData,
   shopName,
   shopsBankData,
   tagSpendingBankData,
@@ -15,7 +16,14 @@ import {
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {atLargeText, boxOf, pageScroller, watchRows} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  expectLoaded,
+  pageScroller,
+  setTextSize,
+  watchRows,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byMerchant,
@@ -293,6 +301,49 @@ test('a merchant’s details end at the same height with larger text', async ({p
   };
   const usual = await room();
   await atLargeText(page, async () => expect(await room()).toBeCloseTo(usual, 0));
+});
+
+const cutBy = (frame: Locator) =>
+  frame.evaluate((within) => {
+    const RING = 4;
+    const [box, view] = [document.activeElement!, within].map((one) => one.getBoundingClientRect());
+    return Math.max(0, view.top + RING - box.top, box.bottom + RING - view.bottom);
+  });
+
+test('by keyboard every tab and row of a breakdown higher than the window is whole, coming from above and from below', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1000, height: 700});
+  await setTextSize(page, '150%');
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const rows = byMerchant(page).getByRole('listitem').getByRole('link');
+  await expect(rows).toHaveCount(10);
+  await expectLoaded(page);
+  await groupBy(page, 'Merchant').focus();
+  for (let row = 0; row < 10; row++) {
+    await page.keyboard.press('Tab');
+    await expect(rows.nth(row)).toBeFocused();
+    expect(await cutBy(pageScroller(page)), `row ${row + 1}`).toBe(0);
+  }
+  await page.getByRole('link', {name: 'Every transaction in October'}).focus();
+  await page.keyboard.press('Tab');
+  await expect(groupBy(page, 'Merchant')).toBeFocused();
+  expect(await cutBy(pageScroller(page)), 'the tab').toBe(0);
+});
+
+test('by keyboard the last button of a merchant’s details is whole with its outline', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1000, height: 700});
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
+  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const details = merchantDetails(page);
+  const more = details.getByRole('button', {name: 'Load more'});
+  await expect(more).toBeVisible();
+  await more.focus();
+  expect(await cutBy(details.getByRole('group', {name: 'Merchant details'}))).toBe(0);
 });
 
 async function openFullList(page: Page) {

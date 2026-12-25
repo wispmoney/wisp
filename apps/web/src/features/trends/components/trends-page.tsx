@@ -1,6 +1,7 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useState} from 'react';
 
+import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
@@ -87,10 +88,12 @@ function TrendsReport({
   const firstMonth = history?.months[0];
   const prefetch = usePrefetchReport(today);
   useFocusOpener();
+  const [pinned, setPinned] = useState<HTMLElement | null>(null);
   const [columns, setColumns] = useState<HTMLElement | null>(null);
 
   const header = (
     <TrendsHeader
+      ref={setPinned}
       period={period}
       today={today}
       startDay={startDay}
@@ -112,23 +115,27 @@ function TrendsReport({
       main={
         <>
           {header}
-          {isCash ? (
-            // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
-            <TooltipProvider delayDuration={300}>
-              <CashFlowReport
-                period={period}
-                today={today}
-                accounts={accounts}
-                compare={search.compare}
-                onChange={onChange}
-              />
-            </TooltipProvider>
-          ) : (
-            <SpendingReport
-              {...{columns, today, startDay, period, choice, search, categories}}
-              {...{onChange, onMerchantClose}}
-            />
-          )}
+          <GroupTop below={pinned}>
+            <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
+              {isCash ? (
+                // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
+                <TooltipProvider delayDuration={300}>
+                  <CashFlowReport
+                    period={period}
+                    today={today}
+                    accounts={accounts}
+                    compare={search.compare}
+                    onChange={onChange}
+                  />
+                </TooltipProvider>
+              ) : (
+                <SpendingReport
+                  {...{columns, today, startDay, period, choice, search, categories}}
+                  {...{onChange, onMerchantClose}}
+                />
+              )}
+            </div>
+          </GroupTop>
         </>
       }
     />

@@ -5,7 +5,7 @@ import {mockPeriodLists, oneOffPurchase, seriesLine} from '../../data/home-histo
 import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
 import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   choosePeriod,
@@ -207,4 +207,31 @@ test('on a phone, stepping to another month shows the heading of a list once wha
   }
   await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
   await expect(changes(page).getByRole('listitem')).toHaveCount(1);
+});
+
+test('on a phone, going back by keyboard keeps each control clear of the pinned header', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await setTextSize(page, '150%');
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01');
+  await expect(changes(page).getByRole('listitem')).toHaveCount(3);
+  await expectLoaded(page);
+  await page.getByRole('link', {name: 'Every transaction in March'}).focus();
+  const chart = page.getByRole('slider', {name: 'Spending up to and including the day'});
+  const covered: number[] = [];
+  while (!(await chart.evaluate((slider) => slider === document.activeElement))) {
+    await page.keyboard.press('Shift+Tab');
+    covered.push(
+      await page.evaluate(() => {
+        const bottomOf = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect().bottom;
+        const {top} = document.activeElement!.getBoundingClientRect();
+        return Math.max(0, Math.round(bottomOf('[data-opener-part="header"]') - top));
+      }),
+    );
+  }
+  expect(covered.length).toBeGreaterThan(10);
+  expect(covered.filter((by) => by > 0)).toEqual([]);
 });

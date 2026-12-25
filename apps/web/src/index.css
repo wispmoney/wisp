@@ -1495,6 +1495,12 @@
   --spacing-focus-offset: var(--spacing-focus-outset);
 }
 
+@utility pinned-if-whole {
+  --room-left: calc(var(--spacing-side-height) + 1px - var(--side-room, 0px));
+  position: sticky;
+  top: min(1.5rem, var(--room-left) * 1000);
+}
+
 @utility scroll-below-group {
   scroll-margin-top: calc(var(--group-top, 0px) + var(--spacing-group-room));
 }
