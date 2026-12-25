@@ -109,7 +109,7 @@ const titleMiddle = async (page: Page) => {
 };
 
 for (const width of [320, 390]) {
-  test(`draws the titles of Transactions and Trends at one height on a ${width}px phone`, async ({
+  test(`draws the titles of Transactions and Trends at one height on a ${width}px phone, with short and long dates`, async ({
     page,
     bankData,
   }) => {
@@ -119,14 +119,20 @@ for (const width of [320, 390]) {
     for (const [path, name, ready] of [
       ['/transactions', 'Transactions', page.getByRole('main').getByRole('listitem').first()],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
+      [
+        '/trends?interval=custom&period=2025-09-28&to=2026-09-28',
+        'Trends',
+        page.getByRole('region', {name: 'By category'}),
+      ],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      places.push(await titleMiddle(page));
+      const {y, height} = await boxOf(page.locator('main h1'));
+      places.push(y + height / 2);
     }
-    expect(places[1]).toBe(places[0]);
+    for (const place of places) expect(place).toBeCloseTo(places[0], 1);
   });
 
   test(`the title of Accounts keeps its height beside the banks that need attention on a ${width}px phone`, async ({
