@@ -494,7 +494,12 @@ function useStepFocus(
     shown.current = title;
     const place = target ?? titleRef.current;
     place?.focus({preventScroll: true});
-    place?.scrollIntoView({block: 'nearest'});
+    const showPlace = () => void place?.scrollIntoView({block: 'nearest'});
+    showPlace();
+    // Base UI: scrolls a new list to its ticked option in the next frame.
+    let frame = 0;
+    queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
+    return () => cancelAnimationFrame(frame);
   }, [open, title, titleRef, body]);
 }
 
