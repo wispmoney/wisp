@@ -56,12 +56,13 @@ export function NeedsYou({
         ))}
       </RowList>
       {remindersFailure && (
-        <FailedLoad
-          showsCode
-          className='pt-2'
-          title="Couldn't check for new statements"
-          failure={remindersFailure}
-        />
+        <div className='pt-2'>
+          <FailedLoad
+            showsCode
+            title="Couldn't check for new statements"
+            failure={remindersFailure}
+          />
+        </div>
       )}
     </HomeSection>
   );

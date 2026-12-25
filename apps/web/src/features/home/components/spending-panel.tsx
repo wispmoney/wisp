@@ -111,11 +111,9 @@ export function SpendingPanel({
         onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
       />
       {failed ? (
-        <FailedLoad
-          title="Couldn't load this month's spending"
-          failure={failed}
-          className='min-h-reading'
-        />
+        <div className='min-h-reading'>
+          <FailedLoad title="Couldn't load this month's spending" failure={failed} />
+        </div>
       ) : (
         <Reading
           key={search.accounts?.join() ?? 'all'}

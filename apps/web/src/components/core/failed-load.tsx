@@ -19,7 +19,7 @@ type FailedLoadProps = {
   failure: Failure;
   className?: string;
 } & (
-  | {size: 'line'}
+  | {size: 'line'; isInRow?: boolean}
   | {
       size?: 'section' | 'page';
       titleAs?: 'h1' | 'h2' | 'h3';
@@ -35,7 +35,11 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
     return (
       <div
         ref={root}
-        className={cn('py-3.5 font-text text-message text-pretty text-ink-soft', className)}
+        className={cn(
+          'font-text text-message text-pretty text-ink-soft',
+          !look.isInRow && 'py-3.5',
+          className,
+        )}
       >
         <span key={tries} role='alert'>
           {loadFailureText(title, failure.error)}

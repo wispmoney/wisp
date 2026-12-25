@@ -375,3 +375,81 @@ describe('the app lint config', () => {
     );
   });
 });
+
+const core = `import {Button, Figure, QuietAnchor as Quiet} from '@/components/core/button';`;
+const restyleOptions = [
+  {reasons: {'takes the ink of its line': {components: ['Figure'], looks: ['colour']}}},
+];
+const setsLook = (value: string, look: string, component = 'Button') => ({
+  messageId: 'look',
+  data: {value, look, component},
+});
+
+ruleTester.run('design/restyle', design.rules.restyle, {
+  valid: [
+    {
+      name: 'a core component placed by margin, grid, flex, width and alignment',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='-mx-2 ml-auto w-full max-w-64 min-w-0 flex-1 self-start justify-self-end col-start-1 text-center tabular-nums wide:hidden' />;`,
+    },
+    {
+      name: 'a part an exception names, in the look it names',
+      options: restyleOptions,
+      code: `${core} const a = <Figure className='ml-auto text-positive' />;`,
+    },
+    {
+      name: 'a component of the screen itself, and a plain element',
+      options: restyleOptions,
+      code: `${core} import {Panel} from './panel'; const a = <Panel className='p-4'><p className='text-ink'>A</p></Panel>;`,
+    },
+    {
+      name: 'a class only compared with, and one handed on from a prop',
+      options: restyleOptions,
+      code: `${core} const A = ({className, look}) => <Button className={cn(look === 'text-ink' && 'invisible', className)} />;`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'every kind of look',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='min-h-0 wide:px-6 text-button-long bg-surface border-b rounded-field focus-visible:-outline-offset-2 underline' />;`,
+      errors: [
+        setsLook('min-h-0', 'least size'),
+        setsLook('wide:px-6', 'padding'),
+        setsLook('text-button-long', 'type'),
+        setsLook('bg-surface', 'colour'),
+        setsLook('border-b', 'border'),
+        setsLook('rounded-field', 'corner'),
+        setsLook('focus-visible:-outline-offset-2', 'focus'),
+        setsLook('underline', 'line'),
+      ],
+    },
+    {
+      name: 'a class from a constant, a function, a choice and a renamed import',
+      options: restyleOptions,
+      code: `${core} const LOOK = {quiet: 'text-ink-quiet'} as const;
+        const tone = (on) => (on ? 'text-positive' : 'text-ink');
+        const a = <Quiet className={cn('ml-2', off && LOOK.quiet, tone(on))} />;`,
+      errors: [
+        setsLook('text-ink-quiet', 'colour', 'QuietAnchor'),
+        setsLook('text-positive', 'colour', 'QuietAnchor'),
+        setsLook('text-ink', 'colour', 'QuietAnchor'),
+      ],
+    },
+    {
+      name: 'a class handed on through another prop, and a changed design value',
+      options: restyleOptions,
+      code: `${core} const a = <Button textClassName='text-meta' className='[--text-message:var(--text-message-bar)]' />;`,
+      errors: [
+        setsLook('text-meta', 'type'),
+        setsLook('[--text-message:var(--text-message-bar)]', 'type'),
+      ],
+    },
+    {
+      name: 'an excepted part in a look its exception does not name',
+      options: restyleOptions,
+      code: `${core} const a = <Figure className='p-2' />;`,
+      errors: [setsLook('p-2', 'padding', 'Figure')],
+    },
+  ],
+});

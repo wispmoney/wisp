@@ -306,9 +306,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         return (
           <FailedLoad
             size='line'
+            isInRow
             title="Couldn't load the totals"
             failure={totalsFailure}
-            className='min-w-0 flex-1 py-0'
+            className='min-w-0 flex-1'
           />
         );
       return (
@@ -326,9 +327,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       return (
         <FailedLoad
           size='line'
+          isInRow
           title="Couldn't load what's uncategorized"
           failure={countsFailure}
-          className='min-w-0 flex-1 py-0'
+          className='min-w-0 flex-1'
         />
       );
     if (!reviewCounts) return null;
