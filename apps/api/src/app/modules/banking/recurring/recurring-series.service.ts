@@ -101,8 +101,7 @@ const COUNTED_COLUMNS = CANDIDATE_COLUMNS.slice(0, 9);
 export type RecurringBills = {
 	transactionIds: string[];
 	due: Array<{latestTransactionId: string; from: string}>;
-	shown: DetectedRecurringSeries[];
-	activeInAccounts: DetectedRecurringSeries[];
+	shownInAccounts: DetectedRecurringSeries[];
 };
 
 type Continuation = {
@@ -347,9 +346,6 @@ export class RecurringSeriesService {
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
 		const counted = await this.countedThrough(accountId, bills, judgedAt);
 		const dated = counted.map((entry) => atDate(entry, judgedAt));
-		const shown = dated
-			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
-			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
 		const chosenKeys = new Set(paidLatestFrom(bills, bankAccountIds).map(({key}) => key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
@@ -359,8 +355,11 @@ export class RecurringSeriesService {
 					latestTransactionId: transactionIds.at(-1)!,
 					from: addDays(lastDate, Math.ceil(daysBetween(lastDate, nextExpectedDate) / 2)),
 				})),
-			shown,
-			activeInAccounts: shown.filter(({key, status}) => status === 'ACTIVE' && chosenKeys.has(key)),
+			shownInAccounts: dated
+				.filter((entry) => chosenKeys.has(entry.key) && !isHiddenSeries(entry, hidesBySeries))
+				.sort(
+					(a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key),
+				),
 		};
 	}
 
@@ -758,7 +757,7 @@ type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
 type CountedThrough = {bankAccountIds: Report['bankAccountIds']; through: string};
 
-function countedBy(report: Report, asOf: string): CountedThrough {
+export function countedBy(report: Report, asOf: string): CountedThrough {
 	return {bankAccountIds: report.bankAccountIds, through: report.count({start: null, end: asOf}).through ?? asOf};
 }
 

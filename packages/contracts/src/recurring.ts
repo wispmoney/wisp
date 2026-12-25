@@ -1,7 +1,7 @@
 import type {BankTransactionCategory} from './categories.js';
 import {z} from 'zod';
 
-import {type ReportScope, type Scopable, scopable} from './dashboard.js';
+import {type PeriodScopable, type ReportScope, type Scopable, periodScopable, scopable} from './dashboard.js';
 import {calendarDate, yearMonth} from './request-fields.js';
 
 /** A recurring series' `key`: 32 lowercase hex digits. */
@@ -206,7 +206,7 @@ export type RecurringSeriesLine = Pick<
 
 /** `GET /recurring-series/changes` query. */
 export type RecurringChangesQuery = {
-	/** `YYYY-MM`. */
+	/** `YYYY-MM`. With a report scope, the owner's month that starts in it; a period in the scope replaces it. */
 	month: string;
 	/** The client's local date; a running month counts through the same day as `RecurringSeriesQuery`'s `asOf`. */
 	asOf: string;
@@ -221,7 +221,8 @@ export type RecurringChange =
 
 /**
  * `GET /recurring-series/changes`: the bills whose price changed in a month, then the ones first paid in it, each with
- * the larger monthly cost first. Ended bills count, hidden ones don't.
+ * the larger monthly cost first. Ended bills count, hidden ones don't. With a report scope, the bills whose latest payment
+ * came from its accounts, over its period; `month` is then the calendar month the period's first day is in.
  */
 export type RecurringChanges = {month: string; changes: RecurringChange[]};
 
@@ -318,6 +319,10 @@ export const recurringChangesQuerySchema = z.object({
 	month: yearMonth(),
 	asOf: calendarDate(),
 }) satisfies z.ZodType<RecurringChangesQuery>;
+export const scopableRecurringChangesQuerySchema = periodScopable<RecurringChangesQuery, 'month'>(
+	recurringChangesQuerySchema,
+	['month'],
+) satisfies z.ZodType<PeriodScopable<RecurringChangesQuery, 'month'>>;
 export const recurringSeriesHiddenUpdateSchema = z.object({
 	hidden: z.boolean(),
 }) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;

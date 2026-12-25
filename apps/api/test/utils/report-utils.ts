@@ -45,6 +45,7 @@ export const SCOPED_READS = [
 	['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 	['recurring payments', `${RECURRING}?asOf=${AS_OF}`],
 	['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
+	['recurring changes', `${RECURRING}/changes?month=2026-10&asOf=${AS_OF}`],
 	['expected recurring payments', `${RECURRING}/expected?asOf=${AS_OF}&from=${AS_OF}&to=2026-11-30`],
 ];
 

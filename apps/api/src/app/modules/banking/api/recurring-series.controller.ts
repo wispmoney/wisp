@@ -1,5 +1,6 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
 import {
+	type PeriodScopable,
 	type RecurringChanges,
 	type RecurringChangesQuery,
 	type RecurringContinuationUpdate,
@@ -10,9 +11,9 @@ import {
 	type ScopedRecurringExpectedPayments,
 	type ScopedRecurringSeriesLists,
 	type ScopedRecurringSummary,
-	recurringChangesQuerySchema,
 	recurringContinuationUpdateSchema,
 	recurringSeriesHiddenUpdateSchema,
+	scopableRecurringChangesQuerySchema,
 	scopableRecurringExpectedQuerySchema,
 	scopableRecurringSeriesQuerySchema,
 } from '@wisp/contracts';
@@ -67,7 +68,8 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	getChanges(
 		@CurrentAccount() account: Account,
-		@Query(new ZodValidationPipe(recurringChangesQuerySchema)) query: RecurringChangesQuery,
+		@Query(new ZodValidationPipe(scopableRecurringChangesQuerySchema))
+		query: PeriodScopable<RecurringChangesQuery, 'month'>,
 	): Promise<RecurringChanges> {
 		return this.recurringChangesService.getChanges(account, query);
 	}
