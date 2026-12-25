@@ -30,6 +30,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Select field': ['select-fields'],
   'Choice rows': ['choice-rows'],
   'Message in a form': ['form-messages'],
+  'Support banner': ['support-banner'],
   'Failure in a sheet': ['failures'],
   Switch: ['switches'],
   Tabs: ['tabs'],

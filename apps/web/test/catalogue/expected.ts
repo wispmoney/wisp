@@ -525,6 +525,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
     {
+      sample: 'link-quiet',
+      both: {height: 44, fontSize: 14.8, textDecorationLine: 'none'},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'link-quiet-hover', ...paint('color', ACTION)},
+    {sample: 'link-quiet-focus', part: '::after', ...FOCUS_INSIDE},
+    {
+      sample: 'link-quiet-current',
+      ...paints(paint('color', INK), paint('textDecorationColor', ACTION)),
+      both: {textDecorationLine: 'underline'},
+    },
+    {
+      sample: 'link-list',
+      both: {height: 44, paddingTop: 4, fontFamily: GEIST},
+      wide: {height: 34},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'link-list-hover', ...paint('color', ACTION)},
+    {sample: 'link-list-focus', part: '::after', ...FOCUS_INSIDE},
+    {
       sample: 'link-text-focus',
       part: '::after',
       ...FOCUS_INSIDE,
@@ -1608,6 +1629,25 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', COLOURS.negative),
     },
   ],
+  'Support banner': [
+    {
+      sample: 'support-banner',
+      part: '[role=status]',
+      both: {paddingTop: 16, paddingLeft: 16, columnGap: 12},
+    },
+    {
+      sample: 'support-banner',
+      part: 'p',
+      both: {fontFamily: GEIST},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'support-banner',
+      part: 'svg',
+      both: {width: 18, height: 18},
+      ...paint('color', ATTENTION),
+    },
+  ],
   'Message in a form': [
     {
       sample: 'form-message',
@@ -2104,6 +2144,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'link-inline',
+      both: {textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-inline-address',
       both: {textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },

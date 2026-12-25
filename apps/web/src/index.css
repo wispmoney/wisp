@@ -697,7 +697,8 @@
   --spacing-side: 338px;
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
-  --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
+  --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
+  --spacing-side-height: calc(var(--spacing-below-chrome) - 48px);
   --spacing-page: 680px;
   --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;

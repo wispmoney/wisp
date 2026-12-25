@@ -1,11 +1,10 @@
-import {Link, type LinkProps} from '@tanstack/react-router';
+import type {LinkProps} from '@tanstack/react-router';
 
-import {TEXT_LINK} from '@/components/shared/text-link';
+import {InlineAnchor, TextLink} from '@/components/core/button';
 
 import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS, SUPPORT_EMAIL} from '../constants';
-import {DocumentLayout} from './document-layout';
+import {DocumentLayout, type DocumentSection} from './document-layout';
 import {OfficialAddresses} from './official-addresses';
-import {PageSection} from './page-section';
 import {SupportBanner} from './support-banner';
 
 type Answer = {
@@ -15,7 +14,7 @@ type Answer = {
 };
 
 function Name({children}: {children: string}) {
-  return <strong className='font-medium text-foreground'>{children}</strong>;
+  return <strong className='font-medium text-ink'>{children}</strong>;
 }
 
 const ANSWERS: Answer[] = [
@@ -131,37 +130,45 @@ const ANSWERS: Answer[] = [
   },
 ];
 
+const SECTIONS: DocumentSection[] = [
+  ...ANSWERS.map(({question, answer, link: {label, ...to}}) => ({
+    title: question,
+    body: (
+      <>
+        <p>{answer}</p>
+        <p>
+          <TextLink {...to}>{label}</TextLink>
+        </p>
+      </>
+    ),
+  })),
+  {
+    title: 'Contact support',
+    body: (
+      <>
+        <p>
+          Email <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>. You
+          get a reply within 3 working days.
+        </p>
+        <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
+      </>
+    ),
+  },
+  {
+    id: OFFICIAL_ADDRESSES_ID,
+    title: 'Is this email or link really from Wisp?',
+    body: <OfficialAddresses />,
+  },
+];
+
 export function HelpPage() {
   return (
     <DocumentLayout
       current='/help'
       title='Help'
       intro={<p>Each answer links to the screen where you do it.</p>}
-    >
-      <SupportBanner />
-      {ANSWERS.map(({question, answer, link: {label, ...to}}) => (
-        <PageSection key={question} title={question}>
-          <p>{answer}</p>
-          <p>
-            <Link {...to} className={TEXT_LINK}>
-              {label}
-            </Link>
-          </p>
-        </PageSection>
-      ))}
-      <PageSection title='Contact support'>
-        <p>
-          Email{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
-            {SUPPORT_EMAIL}
-          </a>
-          . You get a reply within 3 working days.
-        </p>
-        <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
-      </PageSection>
-      <PageSection id={OFFICIAL_ADDRESSES_ID} title='Is this email or link really from Wisp?'>
-        <OfficialAddresses />
-      </PageSection>
-    </DocumentLayout>
+      notice={<SupportBanner className='mt-6' />}
+      sections={SECTIONS}
+    />
   );
 }

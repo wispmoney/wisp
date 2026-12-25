@@ -1,30 +1,15 @@
-import {Link} from '@tanstack/react-router';
-
-import {TEXT_LINK} from '@/components/shared/text-link';
+import {InlineAnchor, InlineLink} from '@/components/core/button';
 
 import {CONTROLLER_KVK_NUMBER, CONTROLLER_VAT_NUMBER, SUPPORT_EMAIL} from '../constants';
-import {DocumentLayout} from './document-layout';
-import {PageSection} from './page-section';
+import {DocumentLayout, type DocumentSection} from './document-layout';
 
-const support = (
-  <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
-    {SUPPORT_EMAIL}
-  </a>
-);
+const support = <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>;
 
-export function PrivacyPage() {
-  return (
-    <DocumentLayout
-      current='/privacy'
-      title='Privacy notice'
-      intro={
-        <p>
-          This notice says what Wisp stores about you, why, who else receives it, how long it stays
-          and what you can ask for. Wisp has no advertising and sells no data.
-        </p>
-      }
-    >
-      <PageSection title='In short'>
+const SECTIONS: DocumentSection[] = [
+  {
+    title: 'In short',
+    body: (
+      <>
         <ul>
           <li>
             Wisp stores your account and the transactions you import or sync, to show you your own
@@ -42,24 +27,30 @@ export function PrivacyPage() {
           </li>
           <li>
             You can export or delete your data yourself in{' '}
-            <Link to='/settings/data' className={TEXT_LINK}>
-              Your data
-            </Link>
-            , and email {support} for anything else.
+            <InlineLink to='/settings/data'>Your data</InlineLink>, and email {support} for anything
+            else.
           </li>
         </ul>
-      </PageSection>
-
-      <PageSection title='Who is responsible'>
+      </>
+    ),
+  },
+  {
+    title: 'Who is responsible',
+    body: (
+      <>
         <p>
           Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
           {CONTROLLER_KVK_NUMBER}. Its VAT number is {CONTROLLER_VAT_NUMBER}. Wisp decides what
           happens to your data and is responsible for it under the GDPR. Email {support} with any
           question about your data.
         </p>
-      </PageSection>
-
-      <PageSection title='What Wisp stores'>
+      </>
+    ),
+  },
+  {
+    title: 'What Wisp stores',
+    body: (
+      <>
         <p>
           You give Wisp most of this yourself: your account details and the statement files you
           import. For accounts with bank sync, your bank sends the transactions through Enable
@@ -90,11 +81,7 @@ export function PrivacyPage() {
           <li>
             Your sessions: for each device you log in on, its IP address, browser and device, an
             approximate location worked out on Wisp&apos;s own server, and when it was last used.
-            You see them in{' '}
-            <Link to='/settings/security' className={TEXT_LINK}>
-              Security
-            </Link>
-            .
+            You see them in <InlineLink to='/settings/security'>Security</InlineLink>.
           </li>
           <li>
             Your access tokens and alerts: each token&apos;s name, dates and first characters, with
@@ -118,9 +105,13 @@ export function PrivacyPage() {
           You need an email address and a password to have an account. Everything else is up to you,
           but Wisp can only show the money you import or sync.
         </p>
-      </PageSection>
-
-      <PageSection title='People in your transactions'>
+      </>
+    ),
+  },
+  {
+    title: 'People in your transactions',
+    body: (
+      <>
         <p>
           Your transactions name the people and companies you pay and who pay you, often with their
           IBAN. Wisp stores these details only as part of your transactions, so you can see where
@@ -129,9 +120,13 @@ export function PrivacyPage() {
           for anything else. Anyone named in a Wisp user&apos;s transactions can use the rights
           below by emailing {support}.
         </p>
-      </PageSection>
-
-      <PageSection title='What goes to the AI provider'>
+      </>
+    ),
+  },
+  {
+    title: 'What goes to the AI provider',
+    body: (
+      <>
         <p>
           Wisp uses Anthropic to sort transactions into categories, to name merchants and to read
           the columns of files it doesn&apos;t know. Anthropic processes this data for Wisp, partly
@@ -172,24 +167,22 @@ export function PrivacyPage() {
         <p>
           The AI only labels your transactions. Wisp makes no decision about you with it, and you
           can change any category. You can turn AI categorization off in{' '}
-          <Link to='/settings/categories' className={TEXT_LINK}>
-            Categories
-          </Link>
-          . It stops for the files you import afterwards, and the categories you already have stay.
-          Finding merchants and reading unknown columns keep using the AI.
+          <InlineLink to='/settings/categories'>Categories</InlineLink>. It stops for the files you
+          import afterwards, and the categories you already have stay. Finding merchants and reading
+          unknown columns keep using the AI.
         </p>
-      </PageSection>
-
-      <PageSection title='Why Wisp uses your data'>
+      </>
+    ),
+  },
+  {
+    title: 'Why Wisp uses your data',
+    body: (
+      <>
         <ul>
           <li>
             To give you the service you signed up for: your account, your imports, your categories,
             bank sync and the emails you need, such as codes and security notices. This is needed
-            for the agreement in the{' '}
-            <Link to='/terms' className={TEXT_LINK}>
-              Terms
-            </Link>
-            .
+            for the agreement in the <InlineLink to='/terms'>Terms</InlineLink>.
           </li>
           <li>
             To keep accounts safe: sessions, limits on repeated requests and error reports. This is
@@ -201,9 +194,13 @@ export function PrivacyPage() {
             in improving the service.
           </li>
         </ul>
-      </PageSection>
-
-      <PageSection title='Who else receives data'>
+      </>
+    ),
+  },
+  {
+    title: 'Who else receives data',
+    body: (
+      <>
         <p>
           These companies process data for Wisp, each under a data processing agreement and only for
           the task named.
@@ -236,9 +233,13 @@ export function PrivacyPage() {
           Wisp&apos;s server. A search holds the words searched for and a country, never your
           account or your IP address. Brave keeps searches for up to 90 days.
         </p>
-      </PageSection>
-
-      <PageSection title='Data outside the EU'>
+      </>
+    ),
+  },
+  {
+    title: 'Data outside the EU',
+    body: (
+      <>
         <p>
           Anthropic moves the data it processes for Wisp to the United States under the European
           Commission&apos;s standard contractual clauses, which are part of Anthropic&apos;s data
@@ -247,9 +248,13 @@ export function PrivacyPage() {
           the EU. Umami stores its visit counts in the EU, but may handle some of that data
           elsewhere. Everything else stays in the EU.
         </p>
-      </PageSection>
-
-      <PageSection title='Cookies and storage on your device'>
+      </>
+    ),
+  },
+  {
+    title: 'Cookies and storage on your device',
+    body: (
+      <>
         <ul>
           <li>
             One cookie keeps you logged in. It lasts 30 days from your last visit and ends when you
@@ -266,9 +271,13 @@ export function PrivacyPage() {
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>
         <p>None of these track you, so Wisp asks no cookie consent.</p>
-      </PageSection>
-
-      <PageSection title='How long data stays'>
+      </>
+    ),
+  },
+  {
+    title: 'How long data stays',
+    body: (
+      <>
         <ul>
           <li>Your data stays until you delete your account.</li>
           <li>
@@ -295,9 +304,13 @@ export function PrivacyPage() {
           session. One row without your id, email or bank data stays for the counts: where you came
           from, the weeks you signed up and first imported, and whether you came back.
         </p>
-      </PageSection>
-
-      <PageSection title='How Wisp protects your data'>
+      </>
+    ),
+  },
+  {
+    title: 'How Wisp protects your data',
+    body: (
+      <>
         <ul>
           <li>Every connection to Wisp is encrypted.</li>
           <li>
@@ -308,39 +321,59 @@ export function PrivacyPage() {
             Each account can reach only its own data. Automated tests check this on every change.
           </li>
         </ul>
-      </PageSection>
-
-      <PageSection title='Your rights'>
+      </>
+    ),
+  },
+  {
+    title: 'Your rights',
+    body: (
+      <>
         <p>
           You can ask to see your data, correct it, delete it, take a copy, restrict its use or
           object to its use. Most of these you can do yourself in Settings: export your data and
-          delete your account in{' '}
-          <Link to='/settings/data' className={TEXT_LINK}>
-            Your data
-          </Link>
-          . For anything else, email {support} and Wisp answers within one month. Using these rights
-          costs nothing.
+          delete your account in <InlineLink to='/settings/data'>Your data</InlineLink>. For
+          anything else, email {support} and Wisp answers within one month. Using these rights costs
+          nothing.
         </p>
         <p>
           You can also complain to the Dutch data protection authority, the{' '}
-          <a
+          <InlineAnchor
             href='https://autoriteitpersoonsgegevens.nl'
             target='_blank'
             rel='noreferrer'
-            className={TEXT_LINK}
           >
             Autoriteit Persoonsgegevens
-          </a>
+          </InlineAnchor>
           , or to the authority where you live.
         </p>
-      </PageSection>
-
-      <PageSection title='Changes to this notice'>
+      </>
+    ),
+  },
+  {
+    title: 'Changes to this notice',
+    body: (
+      <>
         <p>
           Wisp emails you before a change that affects how your data is used. Smaller changes, such
           as clearer wording, appear on this page.
         </p>
-      </PageSection>
-    </DocumentLayout>
+      </>
+    ),
+  },
+];
+
+export function PrivacyPage() {
+  return (
+    <DocumentLayout
+      current='/privacy'
+      title='Privacy notice'
+      intro={
+        <p>
+          This notice says what Wisp stores about you, why, who else receives it, how long it stays
+          and what you can ask for. Wisp has no advertising and sells no data.
+        </p>
+      }
+      sections={SECTIONS}
+    />
   );
 }

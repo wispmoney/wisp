@@ -4,8 +4,10 @@ export const startFont = (family: string) =>
     () => undefined,
   );
 
-export const startFontWithin = (family: string, limitMs: number) =>
+const PAGE_WAIT_MS = 300;
+
+export const withinPageWait = (work: Promise<unknown>) =>
   Promise.race([
-    startFont(family),
-    new Promise<void>((resolve) => window.setTimeout(resolve, limitMs)),
+    work.then(() => undefined),
+    new Promise<void>((resolve) => window.setTimeout(resolve, PAGE_WAIT_MS)),
   ]);

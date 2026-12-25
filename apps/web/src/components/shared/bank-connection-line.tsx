@@ -1,20 +1,38 @@
+import {InlineAnchor} from '@/components/core/button';
 import {cn} from '@/utils/cn';
+
+import {TEXT_LINK} from './text-link';
 
 const REGISTER_ENTRY =
   'https://euclid.eba.europa.eu/register/pir/view/PSD_AISP/FI_FIN_FSA!29884997';
 
-export function BankConnectionLine({className}: {className?: string}) {
+const REGISTER_LINK = {
+  target: '_blank',
+  rel: 'noreferrer',
+  children: 'Enable Banking Oy',
+} as const;
+
+export function BankConnectionLine({
+  look = 'old',
+  className,
+}: {
+  look?: 'old' | 'new';
+  className?: string;
+}) {
+  const isNew = look === 'new';
   return (
-    <p className={cn('text-body-small text-muted-foreground', className)}>
+    <p
+      className={cn(
+        isNew ? 'text-detail text-ink-quiet' : 'text-body-small text-muted-foreground',
+        className,
+      )}
+    >
       Bank connection by{' '}
-      <a
-        href={REGISTER_ENTRY}
-        target='_blank'
-        rel='noreferrer'
-        className='text-foreground underline decoration-muted underline-offset-4 hover:decoration-foreground'
-      >
-        Enable Banking Oy
-      </a>
+      {isNew ? (
+        <InlineAnchor href={REGISTER_ENTRY} {...REGISTER_LINK} />
+      ) : (
+        <a href={REGISTER_ENTRY} className={TEXT_LINK} {...REGISTER_LINK} />
+      )}
       , an account information service provider registered with the Finnish Financial Supervisory
       Authority. Wisp can only read your accounts. It can&apos;t move money.
     </p>
