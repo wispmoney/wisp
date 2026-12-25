@@ -18,7 +18,7 @@ function SampleLogo({style}: {style: MerchantLogoStyle}) {
       className={cn(
         'flex size-5 shrink-0 items-center justify-center rounded-full border',
         style === 'brand'
-          ? 'border-rule bg-bloom-start bg-clip-padding text-on-action'
+          ? 'border-rule bg-sample-brand bg-clip-padding text-paper'
           : BANK_TRANSACTION_CATEGORY_META.GROCERIES.colorClassName,
       )}
     >

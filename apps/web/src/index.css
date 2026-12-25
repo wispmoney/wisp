@@ -296,6 +296,7 @@
   --color-spending: #c13360;
   --color-usual: #887782;
   --color-grid: #e7dde1;
+  --color-sample-brand: #9244b3;
   --color-bloom-start: #9244b3;
   --color-bloom-end: #ad365f;
   --color-bloom-glow: #eea15e;
@@ -2303,6 +2304,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
     --color-grid: #383136;
+    --color-sample-brand: #d298f0;
     --color-bloom-start: #d298f0;
     --color-bloom-end: #ffb7a3;
     --color-bloom-glow: #fd876d;

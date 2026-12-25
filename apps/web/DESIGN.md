@@ -20,7 +20,7 @@ A phone is the first design, not a small desktop. It is held in one hand, often 
 - **Mulberry** means "you can act on this" or "this is where you are". It is never decoration, so people learn to trust it.
 - **Both themes are finished designs.** Each is tuned on its own; dark is not light inverted.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
-- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name.
+- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. Where Settings shows that choice, a made-up merchant stands for every brand, in a colour used for nothing else.
 
 Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
 

@@ -118,6 +118,7 @@ const COLOURS = [
   'positive',
   'negative',
   'attention',
+  'sample-brand',
   'bank-mark-plate',
 ];
 

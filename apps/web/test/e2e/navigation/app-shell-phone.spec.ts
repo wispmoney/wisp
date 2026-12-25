@@ -615,7 +615,7 @@ test("the manifest names no theme colour, leaving an installed app's navigation 
   expect(manifest).not.toHaveProperty('theme_color');
 });
 
-test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme", async ({
+test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme and in a theme chosen against the phone's", async ({
   page,
   bankData,
 }) => {
@@ -642,6 +642,12 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
+  await storeTheme(page, 'light');
+  await page.reload();
+  await expectTheme(page, 'light');
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  const {status, shown} = await statusBar(page);
+  expect(status, 'light on a dark phone').toBe(shown);
 });
 
 const statusBar = (page: Page) =>

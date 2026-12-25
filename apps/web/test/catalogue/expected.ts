@@ -132,6 +132,7 @@ export const COLOURS: Record<string, Themed> = {
   positive: POSITIVE,
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
   attention: ATTENTION,
+  'sample-brand': {light: '#9244b3', dark: '#d298f0', lightWide: '#9244b3', darkWide: '#d298f0'},
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
