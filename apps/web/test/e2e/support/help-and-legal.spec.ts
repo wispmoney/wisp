@@ -312,7 +312,7 @@ for (const {visitor, isSignedIn} of [
       ])
         await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
       await expect(official).toContainText(
-        "Wisp never asks for your bank password. You log in to your bank only on your bank's own site.",
+        "Wisp never asks for your bank password. To connect a bank, Enable Banking's page opens first and takes you to your bank.",
       );
       await expectBankConnectionLine(official);
     });
