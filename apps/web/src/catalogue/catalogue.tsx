@@ -399,7 +399,7 @@ export function Catalogue() {
               key={size}
               state={{link: 'In a link', message: 'Above a message', splash: 'At start'}[size]}
             >
-              <span data-sample={`symbol-${size}`}>
+              <span className='flex w-fit' data-sample={`symbol-${size}`}>
                 <BrandSymbol size={size} />
               </span>
             </Specimen>

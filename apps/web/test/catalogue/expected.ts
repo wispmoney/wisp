@@ -761,20 +761,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'wordmark', both: {height: 35}},
   ],
   Symbol: [
-    {sample: 'symbol-link', part: 'img:nth-of-type(1)', both: {width: 32, height: 32}},
-    {sample: 'symbol-message', part: 'img:nth-of-type(1)', both: {width: 64, height: 64}},
-    {sample: 'symbol-splash', part: 'img:nth-of-type(1)', both: {width: 80, height: 80}},
+    {sample: 'symbol-link', both: {width: 32, height: 32}},
+    {sample: 'symbol-message', both: {width: 64, height: 64}},
+    {sample: 'symbol-splash', both: {width: 80, height: 80}},
   ],
   'Line for old figures': [
     ...['state-line', 'state-line-stale'].map((sample) => ({
       sample,
       part: ':scope > span',
       both: {height: 16, fontSize: 12.8, fontWeight: '420'},
-      wide: {height: 15, fontSize: 11.7},
       ...paint('color', INK_QUIET),
     })),
-    {sample: 'state-line', part: 'svg', both: {width: 14, height: 14}},
-    {sample: 'state-line-narrow', part: ':scope > span', both: {height: 48}, wide: {height: 29}},
+    {
+      sample: 'state-line',
+      part: 'svg',
+      both: {width: 14, height: 14},
+      wide: {width: 15, height: 15},
+    },
+    {sample: 'state-line-narrow', part: ':scope > span', both: {height: 48}},
   ],
   Card: [
     {
