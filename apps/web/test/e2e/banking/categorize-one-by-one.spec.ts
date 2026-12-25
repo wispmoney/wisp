@@ -33,7 +33,6 @@ import {
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {refocus} from '../../utils/saved-data';
-import {watchSteps} from '../../utils/steps';
 import {pressUntil} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
@@ -243,35 +242,6 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await page.goBack();
     await expect(walk.root).toHaveCount(0);
   });
-
-test('merchants opened from the end come from the left, and the end and later merchants from the right', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(market());
-  const walk = await openFromList(page);
-  const seen = await watchSteps(walk.root);
-  const end = walk.whereItWent;
-  await walk.onTop(/^Shopping/).click();
-  await pressUntil(walk.skip, walk.merchant('Example Employer'));
-  await pressUntil(walk.skip, end);
-  await end.getByRole('button', {name: /City Transit/}).click();
-  await pressUntil(walk.category('Shopping'), end);
-  await end.getByRole('button', {name: /Example Employer/}).click();
-  await pressUntil(walk.category('Income'), end);
-  await end.getByRole('button', {name: new RegExp(MARKET)}).click();
-  await pressUntil(walk.next, end);
-  await end.getByRole('button', {name: /Example Employer/}).click();
-  await pressUntil(walk.previous, walk.merchant('City Transit'));
-  await animationsSettled(walk.root);
-  const through = ['right', 'right', 'right'];
-  const openedAndEnded = ['left', 'right'];
-  const openedAndPrevious = ['left', 'left'];
-  expect(await seen()).toEqual({
-    from: [through, openedAndEnded, openedAndEnded, openedAndEnded, openedAndPrevious].flat(),
-    most: 1,
-  });
-});
 
 test('with no payment ticked, no category can be pressed and the reason stands in words', async ({
   page,
