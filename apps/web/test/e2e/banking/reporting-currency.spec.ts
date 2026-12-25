@@ -348,7 +348,9 @@ test.describe('choosing the main currency', () => {
           await expect(recalculating).toBeFocused();
           await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
           await expect(recalculating).toBeHidden({timeout: 10_000});
-          await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
+          const title = page.getByRole('heading', {level: 1, name});
+          await expect(title).toBeFocused();
+          await expect(title).toHaveCSS('outline-style', 'none');
           await expect(page.getByRole('main').getByText(`${name} has loaded`)).toHaveCount(1);
         });
     }
