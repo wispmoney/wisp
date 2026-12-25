@@ -24,7 +24,7 @@ import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
-import {beforeShowing, startFont} from './utils/start-font';
+import {startFont, withinPageWait} from './utils/start-font';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -113,7 +113,7 @@ if (!('locks' in navigator)) {
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       preloadSettings(router.state.location),
-      beforeShowing(startFont('Geist Variable')),
+      withinPageWait(startFont('Geist Variable')),
     ]).catch(() => undefined);
   };
   const loadInitialPageAndCheckSessionAgain = async () => {
