@@ -285,6 +285,38 @@ const sizesAt = (widths: number[]) =>
     {width, text: atLargeText, at: `${width}px, 150% text`},
   ]);
 
+test('a line without an action keeps its height on one line, and room above and below once it wraps or its text is larger', async ({
+  page,
+}) => {
+  await openSections(page, {sections: ['lists']});
+  const roomIn = async (name: string) => {
+    const [line, ...parts] = await sample(page, name)
+      .locator(':scope > div')
+      .evaluate((row) =>
+        [row, ...row.children].map((part) => part.getBoundingClientRect().toJSON()),
+      );
+    return {
+      height: line.height,
+      wraps: parts[parts.length - 1].top >= parts[0].bottom - 1,
+      room: Math.min(
+        ...parts.map((part) => Math.min(part.top - line.top, line.bottom - part.bottom)),
+      ),
+    };
+  };
+  for (const {width, text, at} of sizesAt([320, 390, 999, 1440])) {
+    await page.setViewportSize({width, height: 900});
+    await text(page, async () => {
+      for (const name of ['row-line', 'row-line-detail', 'row-line-wrapped']) {
+        const line = await roomIn(name);
+        expect(line.room, `${name} at ${at}`).toBeGreaterThanOrEqual(6);
+        if (text === atUsualText && !line.wraps)
+          expect(line.height, `${name} at ${at}`).toBe(width < 1000 ? 64 : 51);
+      }
+      expect((await roomIn('row-line-wrapped')).wraps, at).toBe(true);
+    });
+  }
+});
+
 test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
   page,
 }) => {

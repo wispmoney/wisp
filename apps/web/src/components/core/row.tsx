@@ -92,7 +92,7 @@ export function PendingTitle({children}: {children: ReactNode}) {
 }
 
 const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
-const ONE_LINE = 'flex flex-wrap content-center';
+const ONE_LINE = 'flex flex-wrap content-center py-1.5';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 
 export function RowLine({
