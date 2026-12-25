@@ -2655,7 +2655,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'group-heading-icon',
       part: 'svg',
-      both: {width: 17.79, height: 17.79, strokeWidth: 1.8},
+      both: {width: 17.79, height: 17.79, strokeWidth: 1.85},
       wide: {width: 16.26, height: 16.26},
     },
     {sample: 'group-heading-action', both: {height: 46}, wide: {height: 42}},
