@@ -383,12 +383,15 @@ for (const [width, theme, scale, shown] of [
       const heading = list.dayLabel('Monday 9 November');
       const {open: row} = rowParts(list.rows.nth(12));
       const awayFromRows = () => page.mouse.move(0, 0);
-      const passUnder = async (bar: Locator) => {
+      const pastBar = async (bar: Locator) => {
         const [rowBox, barBox] = await Promise.all([row, bar].map(boxOf));
-        const past = rowBox.y + rowBox.height - barBox.y - barBox.height;
-        await wheelPage(page.getByRole('main'), past - 14);
+        return rowBox.y + rowBox.height - barBox.y - barBox.height;
+      };
+      const passUnder = async (bar: Locator) => {
+        await wheelPage(page.getByRole('main'), (await pastBar(bar)) - 14);
         await awayFromRows();
         await animationsSettled(row);
+        expect(Math.abs((await pastBar(bar)) - 14)).toBeLessThan(1);
       };
       const shows = async (bar: Locator) => {
         await animationsSettled(row);
@@ -430,6 +433,7 @@ for (const [width, theme, scale, shown] of [
       };
 
       await expect(row).toBeVisible();
+      await wheelPage(page.getByRole('main'), 300);
       for (const bar of [heading, list.toolbar]) {
         await passUnder(bar);
         const alone = await shows(bar);
