@@ -140,6 +140,16 @@ export function failChunkLoad(
   return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
 }
 
+export function pageCodeThrows(
+  scope: MockScope,
+  url: MockUrl,
+  {error = "new Error('Example page error')", ...match}: MockMatch & {error?: string} = {},
+) {
+  return routeMatching(scope, url, match, (route) =>
+    route.fulfill({contentType: 'text/javascript', body: `throw ${error}`}),
+  );
+}
+
 export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {
   return routeMatching(scope, url, match, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, ms));

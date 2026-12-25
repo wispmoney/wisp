@@ -8,7 +8,7 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {mockApi, outsideService} from '../../utils/api-mocks';
+import {mockApi, outsideService, pageCodeThrows} from '../../utils/api-mocks';
 
 test.use({viewport: {width: 1280, height: 900}});
 
@@ -146,12 +146,9 @@ test('a page that breaks shows its message, and its error goes to the tracker wi
     sent.push(route.request().postData() ?? '');
     await route.fulfill({status: 200});
   });
-  await outsideService(page, '**/assets/upcoming-*.js', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "throw new RangeError('Example Shop 12.50')",
-    }),
-  );
+  await pageCodeThrows(page, '**/assets/upcoming-*.js', {
+    error: "new RangeError('Example Shop 12.50')",
+  });
   const started = page.waitForResponse('**/error-tracking');
   await page.goto('/');
   await started;

@@ -1,8 +1,7 @@
 import type {Page} from '@playwright/test';
-import type {Account} from '@wisp/contracts';
 
-import {API_URL, expect, loginForm, sidebar, test, transactionList} from '../../fixtures';
-import {fulfillJson, outsideService, worstCaseReply} from '../../utils/api-mocks';
+import {expect, loginForm, sidebar, test, transactionList} from '../../fixtures';
+import {pageCodeThrows} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {documentRequests} from '../../utils/documents';
 import {
@@ -77,14 +76,7 @@ test('a page that breaks says so in the app: other pages open without a reload, 
 }) => {
   await addHistory(page, bankData);
   let isBroken = true;
-  await outsideService(page, '**/assets/upcoming-*.js', (route) =>
-    isBroken
-      ? route.fulfill({
-          contentType: 'text/javascript',
-          body: "throw new Error('Example page error')",
-        })
-      : route.fallback(),
-  );
+  await pageCodeThrows(page, '**/assets/upcoming-*.js', {when: () => isBroken});
   await page.goto('/');
   await expectLoaded(page);
   const documents = documentRequests(page);
@@ -113,13 +105,8 @@ test('an error outside every page shows the same message alone, and Back to Home
   freshAccount: _account,
 }) => {
   let isBroken = true;
-  await worstCaseReply(page, `${API_URL}/accounts/me`, async (route) => {
-    if (!isBroken) return route.fallback();
-    const response = await route.fetch();
-    const account = (await response.json()) as Account;
-    await fulfillJson<Account>(route, Object.assign(account, {name: 1}), response);
-  });
-  await page.goto('/upcoming');
+  await pageCodeThrows(page, '**/assets/settings-dialog-*.js', {when: () => isBroken});
+  await page.goto('/settings/profile');
   const {title, symbol, reload} = message(page, 'This page stopped working');
   await expect(title).toHaveText('This page stopped working');
   await expect(symbol).toHaveCount(1);
@@ -130,3 +117,63 @@ test('an error outside every page shows the same message alone, and Back to Home
   await page.getByRole('button', {name: 'Back to Home'}).click();
   await expect(sidebar(page).current).toHaveText(/^Home/);
 });
+
+const brandImages = (page: Page) =>
+  page
+    .locator('img')
+    .filter({visible: true})
+    .evaluateAll(
+      (images: HTMLImageElement[]) =>
+        images.filter(({src}) => /aria-label=['"]Wisp['"]/.test(decodeURIComponent(src))).length,
+    );
+
+const SIGNED_OUT = [
+  '/login',
+  '/signup',
+  '/verify-email?email=user@example.com',
+  '/reset-password',
+  '/reminder-off',
+];
+const EITHER_WAY = ['/help', '/privacy', '/terms', LONG_ADDRESS];
+const SIGNED_IN = [
+  '/',
+  '/transactions',
+  '/trends',
+  '/trends/categories/GROCERIES',
+  '/upcoming',
+  '/accounts',
+  '/settings/profile',
+];
+
+async function brandImagesOn(page: Page, paths: string[], signedIn: boolean) {
+  const shown: Record<string, number> = {};
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.getByTestId('page-content')).toHaveCount(signedIn ? 1 : 0);
+    shown[path] = await brandImages(page);
+  }
+  return shown;
+}
+
+const each = (paths: string[], count: number) =>
+  Object.fromEntries(paths.map((path) => [path, count]));
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px, every page signed out shows the logo once`, async ({page}) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height: 900});
+    const paths = [...SIGNED_OUT, ...EITHER_WAY];
+    expect(await brandImagesOn(page, paths, false)).toEqual(each(paths, 1));
+  });
+
+  test(`at ${width}px, no page in the app adds a logo to the top bar's`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height: 900});
+    const paths = [...SIGNED_IN, ...EITHER_WAY];
+    expect(await brandImagesOn(page, paths, true)).toEqual(each(paths, width === 1440 ? 1 : 0));
+  });
+}

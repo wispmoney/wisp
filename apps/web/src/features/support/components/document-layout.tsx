@@ -1,8 +1,9 @@
 import {Link} from '@tanstack/react-router';
 import {ChevronDown} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 
 import {BrandSymbol} from '@/components/core/brand-symbol';
+import {InAppContext} from '@/components/shared/layout/in-app';
 import {TEXT_LINK} from '@/components/shared/text-link';
 import {cn} from '@/utils/cn';
 
@@ -29,6 +30,7 @@ export function DocumentLayout({
   intro?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const isInApp = useContext(InAppContext);
   const article = useRef<HTMLElement>(null);
   const [headings, setHeadings] = useState<Heading[]>([]);
 
@@ -45,10 +47,12 @@ export function DocumentLayout({
     <div className='min-h-dvh bg-background text-foreground'>
       <header className='border-b'>
         <div className='mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6'>
-          <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
-            <BrandSymbol size='link' />
-          </Link>
-          <nav aria-label='Wisp pages' className='flex gap-1'>
+          {!isInApp && (
+            <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
+              <BrandSymbol size='link' />
+            </Link>
+          )}
+          <nav aria-label='Wisp pages' className={cn('flex gap-1', isInApp && '-ml-2')}>
             {DOCUMENTS.map(({to, label}) => (
               <Link
                 key={to}
