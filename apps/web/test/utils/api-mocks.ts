@@ -140,14 +140,20 @@ export function failChunkLoad(
   return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
 }
 
-export function pageCodeThrows(
-  scope: MockScope,
+export async function pageCodeThrows(
+  page: Page,
   url: MockUrl,
-  {error = "new Error('Example page error')", ...match}: MockMatch & {error?: string} = {},
+  error = "new Error('Example page error')",
 ) {
-  return routeMatching(scope, url, match, (route) =>
-    route.fulfill({contentType: 'text/javascript', body: `throw ${error}`}),
-  );
+  const mended = 'test-page-code-mended';
+  await routeMatching(page, url, {}, async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    // Safari: a reload may run its stored copy of a module without asking for the file again.
+    const body = `if (!sessionStorage.getItem('${mended}')) throw ${error};\n${code}`;
+    await route.fulfill({response, body});
+  });
+  return () => page.evaluate((key) => sessionStorage.setItem(key, 'yes'), mended);
 }
 
 export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {

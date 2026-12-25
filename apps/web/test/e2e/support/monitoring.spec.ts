@@ -146,9 +146,7 @@ test('a page that breaks shows its message, and its error goes to the tracker wi
     sent.push(route.request().postData() ?? '');
     await route.fulfill({status: 200});
   });
-  await pageCodeThrows(page, '**/assets/upcoming-*.js', {
-    error: "new RangeError('Example Shop 12.50')",
-  });
+  await pageCodeThrows(page, '**/assets/upcoming-*.js', "new RangeError('Example Shop 12.50')");
   const started = page.waitForResponse('**/error-tracking');
   await page.goto('/');
   await started;
