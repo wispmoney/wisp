@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
@@ -311,3 +312,41 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       });
   });
 }
+
+for (const width of [1000, 1280])
+  test(`at ${width}px on a touch screen, a press on the words of a text button or link, or in its room above and below them, presses it`, async ({
+    browser,
+  }) => {
+    const page = await browser.newPage({
+      viewport: {width, height: 900},
+      baseURL: test.info().project.use.baseURL,
+      hasTouch: true,
+      isMobile: true,
+    });
+    await openSections(page, {sections: ['buttons', 'empty', 'report-scope', 'failed-loads']});
+    const pressed = () =>
+      page
+        .locator('[data-variant="text"], [data-notes] a, [data-sample^="link-text"]')
+        .filter({visible: true})
+        .evaluateAll((controls) =>
+          controls.flatMap((control) => {
+            control.scrollIntoView({block: 'center'});
+            const box = control.getBoundingClientRect();
+            const words = document.createRange();
+            words.selectNodeContents(control);
+            return [...words.getClientRects()].flatMap(({left, right, top, bottom}) =>
+              [left + 1, right - 1].flatMap((x) =>
+                [box.top + 1, top + 1, bottom - 1, box.bottom - 1].flatMap((y) => {
+                  const taker = document.elementFromPoint(x, y)?.closest('a, button');
+                  return taker === control
+                    ? []
+                    : `${control.textContent} → ${taker?.textContent ?? 'nothing'}`;
+                }),
+              ),
+            );
+          }),
+        );
+    expect(await pressed()).toEqual([]);
+    await atLargeText(page, async () => expect(await pressed()).toEqual([]));
+    await page.close();
+  });

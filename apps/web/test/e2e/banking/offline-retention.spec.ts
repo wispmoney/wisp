@@ -15,6 +15,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
+import {waitForOfflineShell} from '../../utils/saved-data';
 
 const CACHE_KEY = 'wisp-offline-cache';
 const PADDING = {padding: 'x'.repeat(700_000)};
@@ -88,7 +89,7 @@ test.describe('offline retention', () => {
     await padTransactionPages(page);
     await page.goto('/transactions');
     await expect(transactionRow(page, 'Coffee shop').root).toBeVisible();
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await waitForOfflineShell(page);
     await search(page, 'Coffee', 'Coffee shop');
     await search(page, 'Salary', 'Salary');
     await search(page, 'Provider', 'Provider purchase');
@@ -150,7 +151,7 @@ test.describe('offline retention', () => {
     await padTransactionPages(page);
     await page.goto('/transactions');
     await expect(transactionRow(page, 'Coffee shop').root).toBeVisible();
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await waitForOfflineShell(page);
     await search(page, 'Coffee', 'Coffee shop');
     await search(page, 'Salary', 'Salary');
     await expect.poll(() => savedSearches(page)).toEqual(['Coffee', 'Salary']);

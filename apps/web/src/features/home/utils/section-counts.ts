@@ -6,6 +6,7 @@ const PAGE = 'home';
 
 const FIRST = {
   line: 1,
+  hasNotes: 1,
   needs: 0,
   needsRoom: 0,
   standsOut: 2,
