@@ -364,7 +364,10 @@ test.describe('on a touch screen with worst-case data', () => {
     await page.goto('/upcoming');
     await expect(figureOf(page)).toBeVisible();
     const strip = calendar(page);
-    await expect(strip.locator('[data-day="2026-10-15"]')).toBeInViewport();
+    await expect(calendarDay(page, '2026-10-15')).toBeInViewport();
+    await page.reload();
+    await expect(figureOf(page)).toBeVisible();
+    await expect(calendarDay(page, '2026-10-15')).toBeInViewport({ratio: 1});
     await atLargeText(page, async () => {
       const first = strip.locator('button:enabled').first();
       const last = strip.locator('button:enabled').last();
