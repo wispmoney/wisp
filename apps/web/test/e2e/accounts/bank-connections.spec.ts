@@ -287,6 +287,7 @@ test('returns to the installed app after bank authorization', async ({
   page,
   context,
   freshAccount: _account,
+  bankData,
 }) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
     {name: BANK, country: 'NL', logoUrl: 'https://enablebanking.com/brands/NL/Example-Bank/'},
@@ -300,9 +301,10 @@ test('returns to the installed app after bank authorization', async ({
     {authorizationUrl},
     201,
   );
-  await bankProvider(context, '**/mock-bank-authorization', (route) =>
-    fulfillRedirect(route, callbackUrl),
-  );
+  await bankProvider(context, '**/mock-bank-authorization', async (route) => {
+    await bankData(bank());
+    await fulfillRedirect(route, callbackUrl);
+  });
   let popupOpened = false;
   page.on('popup', () => {
     popupOpened = true;
