@@ -26,13 +26,16 @@ export function AppShell({children}: {children: ReactNode}) {
         <Held framed={isNavInPage} slot={pageTop}>
           <AppNav />
         </Held>
-        <AppStateLine className='@container flex min-w-0 flex-1 basis-0 justify-end [--text-message:var(--text-message-bar)] max-wide:hidden' />
+        <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
         <div className='flex shrink-0 max-wide:hidden'>
           <ProfileButton />
         </div>
       </header>
-      <main className='relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
-        <AppStateLine className='@container mx-edge min-h-page-top shrink-0 [--text-message:var(--text-message-strip)] wide:hidden' />
+      <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
+        <AppStateLine
+          place='strip'
+          className='mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6'
+        />
         <AppPhoneHeader />
         <ScrollArea
           type='auto'

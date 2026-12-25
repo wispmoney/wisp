@@ -384,6 +384,30 @@ export const brokenAmounts = (scope: Page | Locator) =>
     'mainFrame' in scope,
   );
 
+export const stateLines = (stateLine: Locator) =>
+  stateLine.evaluate((element) => {
+    const clip = element.getBoundingClientRect();
+    const lines = new Map<number, {text: string; left: number; right: number; middle: number}>();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const {left, right, top, bottom} of range.getClientRects()) {
+        const isClipped = right <= clip.left + 1 || left >= clip.right - 1;
+        if (isClipped) continue;
+        const line = Math.round(top);
+        const before = lines.get(line) ?? {text: '', left, right, middle: (top + bottom) / 2};
+        lines.set(line, {
+          text: before.text + node.textContent,
+          left: Math.min(before.left, left),
+          right: Math.max(before.right, right),
+          middle: before.middle,
+        });
+      }
+    }
+    return [...lines.values()];
+  });
+
 export const visibleText = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 

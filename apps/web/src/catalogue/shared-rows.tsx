@@ -13,7 +13,7 @@ import {
   ShoppingBasket,
   TriangleAlert,
 } from 'lucide-react';
-import {type ComponentProps, type ReactNode, useId, useState} from 'react';
+import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
 import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
@@ -704,30 +704,44 @@ function PageStates() {
   );
 }
 
+const STATE_LINE_PLACES = [
+  {place: 'bar', where: 'in the top bar', narrow: 'w-52'},
+  {place: 'strip', where: "above a phone's title", narrow: 'w-44'},
+] as const;
+
 function StateLines() {
   return (
     <Specimens>
-      <Specimen state='Offline, with the time of the figures'>
-        <div data-sample='state-line'>
-          <StateLine look='offline' parts={['updated 13:00', "Can't save changes"]} />
-        </div>
-      </Specimen>
-      <Specimen state='Offline, with nothing saved'>
-        <StateLine look='offline' parts={["Can't save changes"]} />
-      </Specimen>
-      <Specimen state='A refresh failed'>
-        <div data-sample='state-line-stale'>
-          <StateLine look='stale' parts={['from 13:00']} />
-        </div>
-      </Specimen>
-      <Specimen state='A refresh failed on another day'>
-        <StateLine look='stale' parts={['from 12 Nov, 13:00']} />
-      </Specimen>
-      <Specimen state='In a narrow place'>
-        <div data-sample='state-line-narrow' className='w-44'>
-          <StateLine look='offline' parts={['updated 12 Nov, 13:00', "Can't save changes"]} />
-        </div>
-      </Specimen>
+      {STATE_LINE_PLACES.map(({place, where, narrow}) => (
+        <Fragment key={place}>
+          <Specimen state={`Offline ${where}, with the time of the figures`}>
+            <div data-sample={`state-line-${place}`}>
+              <StateLine
+                look='offline'
+                place={place}
+                parts={['updated 13:00', "Can't save changes"]}
+              />
+            </div>
+          </Specimen>
+          <Specimen state={`Offline ${where}, with nothing saved`}>
+            <StateLine look='offline' place={place} parts={["Can't save changes"]} />
+          </Specimen>
+          <Specimen state={`A refresh failed on another day, ${where}`}>
+            <div data-sample={`state-line-${place}-stale`}>
+              <StateLine look='stale' place={place} parts={['from 12 Nov, 13:00']} />
+            </div>
+          </Specimen>
+          <Specimen state={`Offline ${where}, with little room`}>
+            <div data-sample={`state-line-${place}-narrow`} className={narrow}>
+              <StateLine
+                look='offline'
+                place={place}
+                parts={['updated 12 Nov, 13:00', "Can't save changes"]}
+              />
+            </div>
+          </Specimen>
+        </Fragment>
+      ))}
     </Specimens>
   );
 }

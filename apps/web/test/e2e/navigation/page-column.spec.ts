@@ -193,6 +193,32 @@ for (const [name, path] of [
     expect(layoutShifts(before, await boxOf(header))).toEqual([]);
   });
 
+for (const width of [390, 720, 999])
+  test(`at ${width}px, the offline line starts where the page's title starts`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height: 844});
+    await addHistory(page, bankData);
+    const starts: Record<string, number> = {};
+    for (const path of ['/transactions', '/trends', '/upcoming', '/accounts', '/help']) {
+      await page.goto(path);
+      const title = page.getByRole('heading', {level: 1}).filter({visible: true});
+      await expect(title).toBeVisible();
+      await expectLoaded(page);
+      await page.context().setOffline(true);
+      const icon = page.locator('main [data-state-line] svg').filter({visible: true});
+      await expect(icon).toBeVisible();
+      starts[path] = Math.round((await boxOf(icon)).x - (await boxOf(title)).x);
+      await page.context().setOffline(false);
+    }
+    expect(
+      Object.values(starts).filter((start) => Math.abs(start) > 1),
+      JSON.stringify(starts),
+    ).toEqual([]);
+  });
+
 const titleAndFirstLine = (page: Page) =>
   page.locator('main h1').evaluate((heading) => {
     const below = heading.parentElement!.getBoundingClientRect().bottom;

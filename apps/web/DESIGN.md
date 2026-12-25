@@ -104,7 +104,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does that first; where it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, with the reason in words.
-- **The state line** says that figures are older: offline, or after a refresh that failed. Its place is always kept free: above a phone's title, and in the top bar from 1000 px.
+- **The state line** says that figures are older: offline, or after a refresh that failed. Its place is always kept free: above a phone's title, or in the top bar against the profile button.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app, whose top bar has the full name, with an icon.
 
 ## Motion, vibration and sound

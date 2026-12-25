@@ -22,6 +22,7 @@ import {
   pageColumn,
   pageScroller,
   smallTargets,
+  stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -303,18 +304,30 @@ test.describe('the top bar', () => {
       const {topBar, item, settings} = sidebar(page);
       await page.clock.setFixedTime(new Date(HOME_NOW.getTime() + 2 * 86_400_000));
       await context.setOffline(true);
-      const words = topBar.getByRole('status').getByText('Offline').locator('xpath=../..');
+      const words = topBar.getByRole('status').locator('[data-state-line]');
       await at(page, async () => {
         await expect(words).toHaveText(
           /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
         );
-        const [line, bar, last, profile] = await Promise.all(
-          [words, topBar, item('Accounts'), settings].map(boxOf),
+        const [line, bar, last, profile, icon] = await Promise.all(
+          [words, topBar, item('Accounts'), settings, words.locator('svg')].map(boxOf),
         );
         expect(line.y).toBeGreaterThanOrEqual(bar.y);
         expect(line.y + line.height).toBeLessThanOrEqual(bar.y + bar.height);
         expect(line.x).toBeGreaterThanOrEqual(last.x + last.width);
         expect(line.x + line.width).toBeLessThanOrEqual(profile.x);
+        const written = await stateLines(words);
+        for (const {text: said, right} of written) {
+          expect(said.trim()).not.toMatch(/^·|·$/);
+          expect(right).toBeCloseTo(line.x + line.width, 0);
+        }
+        expect(icon.x + icon.width).toBeLessThanOrEqual(written[0].left);
+        expect(written[0].left - icon.x - icon.width).toBeLessThan(12);
+        expect(Math.abs(icon.y + icon.height / 2 - written[0].middle)).toBeLessThan(1);
+        const letters = await words.evaluate((e) =>
+          Number.parseFloat(getComputedStyle(e).fontSize),
+        );
+        expect(icon.height / letters).toBeCloseTo(1.28, 1);
       });
     });
 });

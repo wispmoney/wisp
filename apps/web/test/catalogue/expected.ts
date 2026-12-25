@@ -767,19 +767,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'symbol-splash', both: {width: 80, height: 80}},
   ],
   'Line for old figures': [
-    ...['state-line', 'state-line-stale'].map((sample) => ({
-      sample,
-      part: ':scope > span',
+    ...['bar', 'bar-stale', 'strip', 'strip-stale'].map((sample) => ({
+      sample: `state-line-${sample}`,
+      part: '[data-state-line]',
       both: {height: 16, fontSize: 12.8, fontWeight: '420'},
       ...paint('color', INK_QUIET),
     })),
-    {
-      sample: 'state-line',
-      part: 'svg',
-      both: {width: 14, height: 14},
-      wide: {width: 15, height: 15},
-    },
-    {sample: 'state-line-narrow', part: ':scope > span', both: {height: 48}},
+    {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
+    {sample: 'state-line-strip', part: 'svg', both: {width: 14, height: 14}},
+    {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
+    {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
   Card: [
     {

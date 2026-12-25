@@ -30,7 +30,7 @@ const oldestNotRefreshed = (cache: QueryCache) =>
       .map(({readAt}) => readAt),
   );
 
-export function AppStateLine({className}: {className?: string}) {
+export function AppStateLine({place, className}: {place: 'bar' | 'strip'; className?: string}) {
   const isOnline = useIsOnline();
   const cache = useQueryClient().getQueryCache();
   const subscribe = useCallback(
@@ -47,10 +47,11 @@ export function AppStateLine({className}: {className?: string}) {
       {!isOnline && (
         <StateLine
           look='offline'
+          place={place}
           parts={[...(time ? [`updated ${time}`] : []), "Can't save changes"]}
         />
       )}
-      {isOnline && time && <StateLine look='stale' parts={[`from ${time}`]} />}
+      {isOnline && time && <StateLine look='stale' place={place} parts={[`from ${time}`]} />}
     </div>
   );
 }
