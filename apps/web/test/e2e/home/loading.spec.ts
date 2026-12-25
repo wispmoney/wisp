@@ -1,9 +1,15 @@
 import type {Page, Request} from '@playwright/test';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 
-import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  lateSavingsHome,
+  paid,
+  standingOutHome,
+  waitingToCategorize,
+} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, gapBetween, layoutShifts, visibleText} from '../../utils/layout';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
@@ -193,7 +199,7 @@ for (const {width, text} of [
   });
 }
 
-type Placed = {what: string; frame: number; places: string[]};
+type Placed = {what: string; frame: number; places: string[]; moved: number[]};
 
 declare global {
   interface Window {
@@ -207,14 +213,29 @@ const recordPlaces = (page: Page) =>
     let frame = 0;
     const look = () => {
       frame++;
-      for (const one of document.querySelectorAll('main :is(h2, a, li, button)')) {
+      const seen = new Map<string, number>();
+      for (const one of document.querySelectorAll(
+        'main :is(h2, a, li, button), section[aria-label="Spending"] span',
+      )) {
         const region = one.closest('section[aria-label]')?.getAttribute('aria-label');
-        if (!region || !one.checkVisibility() || one.closest('[aria-hidden="true"]')) continue;
-        const what = `${region}: ${one.localName} ${one.textContent}`;
+        if (
+          !region ||
+          !one.checkVisibility({visibilityProperty: true}) ||
+          one.closest('[aria-hidden="true"]')
+        )
+          continue;
+        if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent!)) continue;
+        const name = `${region}: ${one.localName} ${one.textContent}`;
+        const nth = (seen.get(name) ?? 0) + 1;
+        seen.set(name, nth);
+        const what = nth === 1 ? name : `${name} (${nth})`;
         const {x, y} = one.getBoundingClientRect();
         const place = `${Math.round(x)},${Math.round(y)}`;
-        const known = window.__placed.get(what) ?? {what, frame, places: []};
-        if (!known.places.includes(place)) known.places.push(place);
+        const known = window.__placed.get(what) ?? {what, frame, places: [], moved: []};
+        if (!known.places.includes(place)) {
+          if (known.places.length > 0) known.moved.push(frame);
+          known.places.push(place);
+        }
         window.__placed.set(what, known);
       }
       requestAnimationFrame(look);
@@ -257,6 +278,115 @@ for (const {when, latest, isLate, width} of [
     expect(firstRow!.frame > headings[3]!.frame).toBe(isLate);
     expect(placed.filter(({places}) => places.length > 1)).toEqual([]);
   });
+
+const LATE_BANKS = [
+  'Example savings for the new kitchen',
+  'Example card for travelling abroad',
+].map((alias, index) => {
+  const [, savings] = lateSavingsHome();
+  const account = {...savings.accounts[0], alias, transactions: []};
+  return {
+    ...savings,
+    accounts: [{...account, transactionsFetchedThrough: `2026-10-${20 + index * 5}`}],
+  };
+});
+
+const movedPlaces = (page: Page) =>
+  page.evaluate(() =>
+    [...window.__placed.values()].flatMap(({what, places}) => {
+      const tops = places.map((place) => Number(place.split(',')[1]));
+      return Math.max(...tops) - Math.min(...tops) > 1 ? [`${what}: ${places.join(' ')}`] : [];
+    }),
+  );
+
+const NOTES_STAGGER: [string, number][] = [
+  ['**/bank-connections', 100],
+  ['**/bank-transactions/spending-pace?**', 900],
+  ['**/bank-connections/coverage?**', 600],
+  ['**/recurring-series?**', 200],
+  ['**/bank-transactions/review-counts', 300],
+  ['**/bank-transactions/stands-out?**', 400],
+  ['**/bank-transactions?**', 500],
+];
+
+async function visitWithNotes(page: Page, {text = '100%'} = {}) {
+  await page.addInitScript((size) => {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.fontSize = size;
+    });
+  }, text);
+  await page.clock.install({time: HOME_NOW});
+  await page.goto('/');
+  await expect(home(page).figure).toBeVisible();
+  await expect(home(page).heldBack).toBeVisible();
+  await expectLoaded(page.getByRole('main'));
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+    .toContain('"coverage"');
+}
+
+async function openNextMorning(page: Page) {
+  await page.clock.setSystemTime(new Date('2026-11-06T08:00:00.000Z'));
+  await openRecorded(page);
+}
+
+async function openRecorded(page: Page) {
+  await recordPlaces(page);
+  (await staggerHome(page, NOTES_STAGGER)).release();
+  await page.goto('/');
+  await expect(home(page).figure).toBeVisible();
+  await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+  await expectLoaded(page.getByRole('main'));
+}
+
+for (const width of [390, 1440])
+  for (const text of ['100%', '150%'])
+    test(`at ${width}px and ${text} text, with two accounts behind, nothing on Home moves the next morning, nor on a visit without saved data`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(40_000);
+      for (const bank of LATE_BANKS) await bankData(bank);
+      await page.setViewportSize({width, height: 900});
+      await visitWithNotes(page, {text});
+      await openNextMorning(page);
+      await expect(home(page).heldBack).toBeVisible();
+      expect(await movedPlaces(page)).toEqual([]);
+
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await expect(page.getByText('Loading the rest of Home')).toBeAttached();
+      await expect(home(page).heldBack).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+      expect(await movedPlaces(page)).toEqual([]);
+    });
+
+test('when no account is behind any more, the room of the notes closes once, as the figures appear', async ({
+  page,
+  bankData,
+}) => {
+  test.setTimeout(40_000);
+  await page.setViewportSize({width: 390, height: 900});
+  const imported = new Set<string>();
+  for (const bank of LATE_BANKS) imported.add((await bankData(bank)).connectionId);
+  await visitWithNotes(page);
+  for (const id of imported) {
+    const removed = await page.request.delete(`${API_URL}/bank-connections/${id}`, {
+      data: {confirmation: 'DELETE'},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(removed.ok()).toBe(true);
+  }
+  await openNextMorning(page);
+  await expect(home(page).heldBack).toHaveCount(0);
+
+  const placed = await page.evaluate(() => [...window.__placed.values()]);
+  const income = placed.find(({what}) => what === 'Spending: span Income');
+  const figure = placed.find(({what}) => /^Spending: a .*€/.test(what));
+  expect(income?.places).toHaveLength(2);
+  expect(income?.moved).toEqual([figure?.frame]);
+});
 
 test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
   page,

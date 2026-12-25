@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A link inside a sentence is the exception: its press area grows only as far as a neighbouring link's words allow. Only option rows, property rows that can be changed and fields grow.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, property rows that can be changed and fields grow.
 
 ## Finding your way
 
@@ -100,7 +100,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 Every component and screen has a design for loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home: its lower sections are one shape until they have answered, 2 seconds at most, so nothing a person reads moves. A refresh keeps the old figures until the new ones arrive.
+- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home, or without saved figures to size its notes by: its lower sections are one shape until they have answered, 2 seconds at most, so nothing a person reads moves. A refresh keeps the old figures until the new ones arrive.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.

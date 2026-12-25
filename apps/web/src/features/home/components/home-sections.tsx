@@ -1,15 +1,11 @@
-import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
-import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -18,8 +14,9 @@ import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure'
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
-import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
+import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
+import {useSpendingNotes} from '../api/use-spending-notes';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import {useFocusOpener} from '../hooks/use-home-opener';
@@ -79,26 +76,24 @@ export function HomeSections({
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
-  const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
-  const reachable = useMemo(
-    () => (coverage.data ? reachableNotes(coverage.data.accounts, search.accounts, today) : []),
-    [coverage.data, search.accounts, today],
-  );
-  const startedAccounts = useMemo(
-    () => (coverage.data ? startedInWindow(coverage.data) : []),
-    [coverage.data],
-  );
+  const {coverage, isIn, isRoomKnown, ...notes} = useSpendingNotes({
+    today,
+    scope: {accounts: search.accounts, period: search.period},
+    reading,
+    all,
+    known,
+    hadNone: counts.notes === 0,
+    areNamesPending:
+      !connections && !connectionsRead.isError && connectionsRead.fetchStatus !== 'paused',
+  });
   const awaited = useAwaitedBanks({
     today,
     coverage: coverage.data,
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
-  const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
-    known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
-      ? reading.pace
-      : undefined;
+    isIn && reading.pace && accepted(reading.pace.baseCurrency) ? reading.pace : undefined;
   const spendingFailure = useHeldFailure(reading, !reading.pace, {
     scope: JSON.stringify([search.period, search.accounts]),
     section: {missing: !pace, reads: [reporting, all, coverage]},
@@ -124,8 +119,6 @@ export function HomeSections({
   const latestCount = transactions?.length;
   const wide = useWide();
   const balanceFailed = !wide && failure !== undefined && !connections;
-  const accountNames = useAccountNames();
-  const names = (id: string) => accountNames.get(id) ?? 'An account';
   const standsOutCount = standsOut?.items.length;
   useEffect(() => {
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
@@ -144,6 +137,7 @@ export function HomeSections({
   );
   const firstVisit = useFirstVisit({
     sections: onScreen,
+    isNotesRoomKnown: isRoomKnown || band !== undefined,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });
@@ -220,13 +214,11 @@ export function HomeSections({
               today={today}
               search={search}
               pace={pace}
-              shown={known ? reading.shown : undefined}
               unscoped={search.accounts && all.pace}
-              reachable={reachable}
-              startedAccounts={startedAccounts}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
-              names={names}
+              isRoomKnown={isRoomKnown}
+              {...notes}
             />
           )}
           {firstVisit.isTogether ? (

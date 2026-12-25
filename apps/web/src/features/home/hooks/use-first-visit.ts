@@ -9,14 +9,16 @@ const TOGETHER_FOR_MS = 2000;
 
 export function useFirstVisit({
   sections,
+  isNotesRoomKnown,
   isFigureSettled,
   isAnswered,
 }: {
   sections: HomeSectionKey[];
+  isNotesRoomKnown: boolean;
   isFigureSettled: boolean;
   isAnswered: (section: HomeSectionKey) => boolean;
 }) {
-  const [isFirst] = useState(() => !hasSectionCounts(sections));
+  const [isFirst] = useState(() => !isNotesRoomKnown || !hasSectionCounts(sections));
   const [isInTime, setIsInTime] = useState(isFirst);
   const [hasHeadingFont, setHasHeadingFont] = useState(false);
   const [hasSettled, setHasSettled] = useState(!isFirst);
