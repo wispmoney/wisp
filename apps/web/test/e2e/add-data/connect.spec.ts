@@ -27,7 +27,13 @@ import {
   mockBankConnections,
 } from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
-import {animationsSettled, boxOf, scrollUnderFinger} from '../../utils/layout';
+import {
+  HOME_INDICATOR,
+  animationsSettled,
+  boxOf,
+  scrollUnderFinger,
+  setBottomInset,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL'};
@@ -551,6 +557,28 @@ test.describe('Connect a bank from Add data', () => {
       );
       expect(await hits([middle - 21, middle + 21])).toEqual(Array(2).fill('Enable Banking Oy'));
     });
+  });
+
+  test('on a phone with a home indicator, Continue stands above its area', async ({
+    page,
+    baseURL,
+    browserName,
+    bankData,
+  }) => {
+    test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sets a safe area.");
+    await page.setViewportSize({width: 390, height: 640});
+    await setBottomInset(page, HOME_INDICATOR);
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await page.goto('/accounts');
+    const {root} = await openConfirm(page);
+    await animationsSettled(root);
+    const line = root
+      .getByText('Enable Banking Oy')
+      .locator('xpath=ancestor::p | ancestor::div[1]')
+      .last();
+    await expect(line).toBeInViewport({ratio: 1});
+    const {y, height} = await boxOf(line);
+    expect(y + height).toBeLessThanOrEqual(640 - HOME_INDICATOR);
   });
 
   test('a hand-off that fails to start after the person left says so in a notice', async ({

@@ -23,7 +23,14 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {CHECKING, created, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectLoaded} from '../../utils/layout';
+import {
+  HOME_INDICATOR,
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectLoaded,
+  setBottomInset,
+} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -277,6 +284,40 @@ test.describe('Add data', () => {
       expect(gap).toBeLessThan(40);
     }
     expect(release.held).toHaveLength(1);
+  });
+
+  test('on a phone with a home indicator, a notice stands above its area while no button is pinned', async ({
+    page,
+    browserName,
+    freshAccount: _account,
+  }) => {
+    test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sets a safe area.");
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, start} = addDataPage(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await root.getByRole('button', {name: /^Import /}).click();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await sidebar(page).addData.click();
+      await expect(start).toBeFocused();
+      await page.setViewportSize({width: 320, height: 480});
+      await setBottomInset(page, HOME_INDICATOR);
+      await atLargeText(page, async () => {
+        release();
+        const said = toasts(page).filter({hasText: 'Imported 2 files'});
+        await expect(said).toBeVisible();
+        await animationsSettled(said);
+        await expect(
+          root.getByRole('button', {name: 'What happens with your data'}),
+        ).not.toBeInViewport();
+        const {y, height} = await boxOf(said);
+        expect(480 - (y + height)).toBeCloseTo(HOME_INDICATOR + 8, 0);
+      });
+    } finally {
+      release();
+    }
   });
 
   test('a file dropped on another page stays open when an import still being removed is gone', async ({

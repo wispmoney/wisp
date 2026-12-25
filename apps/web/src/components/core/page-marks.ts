@@ -44,12 +44,12 @@ let footSizes: ResizeObserver | undefined;
 
 function measureFeet() {
   const root = document.documentElement;
-  const height = [...pageFeet].reduce(
-    (sum, [foot, {isInView}]) => sum + (isInView ? foot.offsetHeight : 0),
-    0,
-  );
+  const shown = [...pageFeet].flatMap(([foot, {isInView}]) => (isInView ? [foot] : []));
+  const height = shown.reduce((sum, foot) => sum + foot.offsetHeight, 0);
+  const bottoms = shown.map((foot) => parseFloat(getComputedStyle(foot).bottom) || 0);
+  const below = bottoms.length > 0 ? Math.min(...bottoms) : 0;
   root.toggleAttribute('data-page-foot', pageFeet.size > 0);
-  root.style.setProperty('--page-foot', `${height}px`);
+  root.style.setProperty('--page-foot', `${height + below}px`);
 }
 
 function followViews(changes: IntersectionObserverEntry[]) {

@@ -733,3 +733,10 @@ export const setTextSize = (page: Page, text: string) =>
       document.documentElement.style.fontSize = size;
     });
   }, text);
+
+export const HOME_INDICATOR = 34;
+
+export async function setBottomInset(page: Page, bottom: number) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom}});
+}
