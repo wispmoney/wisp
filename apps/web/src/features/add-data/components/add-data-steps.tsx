@@ -210,7 +210,15 @@ export function AddDataSteps({
         />
       );
     if (search.result === 'connected' && search.step === 'returned')
-      return <BankConnected bank={bank} originName={originName} onDone={close} />;
+      return (
+        <BankConnected
+          bank={bank}
+          originName={originName}
+          onDone={close}
+          onReconnect={(ended) => void connect(ended)}
+          {...starting}
+        />
+      );
     if (search.step === 'returned' && search.result && search.result !== 'connected')
       return (
         <NotConnected

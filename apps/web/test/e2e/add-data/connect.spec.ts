@@ -37,6 +37,7 @@ import {
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL'};
+const RETURNED = `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`;
 const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
 
 async function mockConnect(
@@ -351,10 +352,15 @@ test.describe('Connect a bank from Add data', () => {
     ends: 'FAILED' as const,
     says: /^Access approvedCouldn't get your transactions yet\./,
   };
+  const IS_LIMITED = {
+    ends: 'RATE_LIMITED' as const,
+    says: /^Access approvedCouldn't get everything yet\. Wisp tries again by itself\.$/,
+  };
   for (const {saved, aspspName, id, ends, says} of [
     {...OLD_BANK, ...SUCCEEDS},
     {...SAME_BANK, ...SUCCEEDS},
     {...SAME_BANK, ...FAILS},
+    {...SAME_BANK, ...IS_LIMITED},
   ] as const)
     test(`with ${saved} in the saved list, nothing of the new connection counts as received until its own sync ends, which here ${ends}`, async ({
       page,
@@ -391,9 +397,7 @@ test.describe('Connect a bank from Add data', () => {
         .toContain(aspspName);
 
       refuses = true;
-      await page.goto(
-        `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`,
-      );
+      await page.goto(RETURNED);
       const {root, heading} = addDataPage(page);
       const accounts = root.getByRole('list', {name: 'Accounts'}).getByRole('listitem');
       await expect.poll(() => refusals.length).toBeGreaterThan(0);
@@ -414,6 +418,77 @@ test.describe('Connect a bank from Add data', () => {
       await expect(heading(`${BANK.name} connected`)).toBeVisible({timeout: 20_000});
       await expect(root.getByRole('status')).toHaveText(says);
     });
+
+  const SYNCED = '2026-11-12T09:00:00.000Z';
+  for (const {ends, lastSyncedAt, says} of [
+    {...SUCCEEDS, lastSyncedAt: SYNCED},
+    {...IS_LIMITED, ends: 'PARTIAL' as const, lastSyncedAt: SYNCED},
+    {...IS_LIMITED, lastSyncedAt: null},
+    {...FAILS, lastSyncedAt: null},
+  ])
+    test(`a first sync that ends ${ends} says what it brought beside the accounts`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockBankConnections(page, [
+        {
+          ...MOCK_CONNECTION,
+          aspspName: BANK.name,
+          aspspCountry: BANK.country,
+          syncStatus: ends,
+          lastSyncedAt,
+        },
+      ]);
+      await page.goto(RETURNED);
+      const {root, heading} = addDataPage(page);
+      await expect(heading(`${BANK.name} connected`)).toBeVisible();
+      await expect(root.getByRole('status')).toHaveText(says);
+      await expect(root.getByRole('list', {name: 'Accounts'}).getByRole('listitem')).toHaveText([
+        /1,234\.56$/,
+        /100\.44$/,
+      ]);
+    });
+
+  test('access that ended during the first sync says so and offers Reconnect, which goes to the bank after a failed start', async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
+    let isExpired = true;
+    await mockBankConnections(page, () => [
+      {
+        ...MOCK_CONNECTION,
+        aspspName: BANK.name,
+        aspspCountry: BANK.country,
+        lastSyncedAt: isExpired ? null : SYNCED,
+        status: isExpired ? 'EXPIRED' : 'AUTHORIZED',
+        syncStatus: isExpired ? 'EXPIRED' : 'SUCCEEDED',
+      },
+    ]);
+    let refuses = true;
+    await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+      body: {statusCode: 500, message: 'Internal server error'},
+      when: () => refuses,
+    });
+    await page.goto(RETURNED);
+    const {root, heading} = addDataPage(page);
+    await expect(heading(`Reconnect ${BANK.name}`)).toBeVisible();
+    await expect(root.getByRole('status')).toHaveText('Its access ended, so it no longer syncs');
+    const reconnect = root.getByRole('button', {name: 'Reconnect'});
+    const before = await boxOf(reconnect);
+    await reconnect.click();
+    await expect(root.getByRole('alert')).toHaveText(START_FAILED);
+    expect(await boxOf(reconnect)).toEqual(before);
+
+    refuses = false;
+    isExpired = false;
+    await reconnect.click();
+    await expect(heading(`${BANK.name} connected`)).toBeVisible();
+    expect(authorizations).toEqual([{aspspName: BANK.name, aspspCountry: BANK.country}]);
+    await root.getByRole('button', {name: 'Go to Home'}).click();
+    await expect(page).toHaveURL('/');
+  });
 
   test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
     page,

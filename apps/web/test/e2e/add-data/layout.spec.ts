@@ -234,6 +234,10 @@ test.describe('Add data', () => {
       await expect(heading(`${name} connected`)).toBeVisible();
       await expect(root.getByRole('list', {name: 'Accounts'})).toContainText('1,234,567.89');
       await expectWhole(page);
+      connection = {...connection, status: 'EXPIRED', syncStatus: 'EXPIRED'};
+      await page.reload();
+      await expect(heading(`Reconnect ${name}`)).toBeVisible();
+      await expectWhole(page);
       for (const {result, title} of [
         {result: 'cancelled', title: `You didn't finish at ${name}`},
         {result: 'no_accounts', title: `${name} didn't share any accounts`},

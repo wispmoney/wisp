@@ -1,26 +1,61 @@
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
 import {Check, CircleAlert, Clock3, LoaderCircle} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
+import {FailingLine} from '@/components/core/gives-way';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountNames, besideName, lastDigits} from '@/features/banking/utils/bank-account-name';
-import {isFileConnection, isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
-import {isOnFirstFetch} from '@/features/banking/utils/first-fetch';
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
-import {BankMarkOf, Joined} from './connect-steps';
+import {BankMarkOf, Joined, type StartProps} from './connect-steps';
 
 type Stage = 'done' | 'now' | 'next' | 'failed';
+
+type SyncState = 'reading' | 'received' | 'partly' | 'failed' | 'expired';
+
+const SYNC_STATES: Record<BankSyncStatus, SyncState> = {
+  IDLE: 'reading',
+  QUEUED: 'reading',
+  RUNNING: 'reading',
+  SUCCEEDED: 'received',
+  PARTIAL: 'partly',
+  RATE_LIMITED: 'partly',
+  FAILED: 'failed',
+  EXPIRED: 'expired',
+};
+
+const STAGES: Record<SyncState, readonly (readonly [Stage, string])[]> = {
+  reading: [
+    ['done', 'Access approved'],
+    ['now', 'Getting your balances'],
+    ['next', 'Your transactions come next'],
+  ],
+  received: [
+    ['done', 'Access approved'],
+    ['done', 'Balances received'],
+    ['done', 'Transactions received'],
+  ],
+  partly: [
+    ['done', 'Access approved'],
+    ['failed', "Couldn't get everything yet. Wisp tries again by itself."],
+  ],
+  failed: [
+    ['done', 'Access approved'],
+    ['failed', "Couldn't get your transactions yet. Wisp tries again by itself."],
+  ],
+  expired: [['failed', 'Its access ended, so it no longer syncs']],
+};
 
 const LIKELY_ROWS = 2;
 
@@ -58,10 +93,14 @@ export function BankConnected({
   bank,
   originName,
   onDone,
-}: {
+  onReconnect,
+  isStarting,
+  failure: startFailure,
+}: StartProps & {
   bank: ConnectingBank | null;
   originName: string;
   onDone: () => void;
+  onReconnect: (bank: ConnectingBank) => void;
 }) {
   const {bankConnections, isLoadedThisPage, ...read} = useGetAllBankConnections({
     isIncomplete: (connections, isLoadedThisPage) =>
@@ -69,13 +108,10 @@ export function BankConnected({
   });
   const failure = useHeldFailure(read, !isLoadedThisPage);
   const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
-  const isReading = !connection || isOnFirstFetch(connection) || isSyncInProgress(connection);
-  const isStuck =
-    !isReading && (connection.lastSyncedAt === null || connection.syncStatus === 'FAILED');
+  const state = connection ? SYNC_STATES[connection.syncStatus] : 'reading';
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';
   const shownBank =
     bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
-  const isRead = !isReading && !isStuck;
   const [beganUnknown] = useState(!connection);
   const reading = {
     title: 'Reading your accounts',
@@ -86,17 +122,19 @@ export function BankConnected({
     title: `${name} connected`,
     intro: CONNECTED_INTRO,
   };
+  const isReading = state === 'reading';
+  const outcome = state === 'expired' ? {title: `Reconnect ${name}`} : done;
   const rows = connection ? accountRows(connection) : [];
   const roomLeft = connection && beganUnknown ? LIKELY_ROWS - rows.length : 0;
   return (
     <StepPage
       kicker='Bank sync'
       art={<Joined bank={shownBank} />}
-      {...(isReading ? reading : done)}
+      {...(isReading ? reading : outcome)}
       room={isReading ? done : reading}
       holdsFoot
       foot={
-        <Button onClick={onDone}>
+        <Button locked={isStarting} onClick={onDone}>
           {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
         </Button>
       }
@@ -113,7 +151,7 @@ export function BankConnected({
                       leading={<BankMarkOf bank={shownBank} />}
                       title={title}
                       detail={digits}
-                      value={balance ?? (isRead ? '' : <WordBone className='w-18' />)}
+                      value={balance ?? (isReading ? <WordBone className='w-18' /> : '')}
                     />
                   </li>
                 ))}
@@ -128,11 +166,27 @@ export function BankConnected({
           </div>
           {isLoadedThisPage ? (
             <ul role='status' className='mt-5'>
-              <StageLine stage='done'>Access approved</StageLine>
-              <Stages isRead={isRead} isStuck={isStuck} />
+              {STAGES[state].map(([stage, words]) => (
+                <StageLine key={words} stage={stage}>
+                  {words}
+                </StageLine>
+              ))}
             </ul>
           ) : (
             <StageBones />
+          )}
+          {state === 'expired' && shownBank && (
+            <div className='mt-2 flex flex-col items-start gap-3'>
+              <Button
+                variant='soft'
+                busy={isStarting}
+                busyLabel='Starting…'
+                onClick={() => onReconnect(shownBank)}
+              >
+                Reconnect
+              </Button>
+              <FailingLine failure={startFailure}>{null}</FailingLine>
+            </div>
           )}
         </>
       )}
@@ -160,25 +214,6 @@ function StageBones() {
         </div>
       ))}
     </div>
-  );
-}
-
-function Stages({isRead, isStuck}: {isRead: boolean; isStuck: boolean}) {
-  if (isStuck)
-    return (
-      <StageLine stage='failed'>
-        Couldn&apos;t get your transactions yet. Wisp tries again by itself.
-      </StageLine>
-    );
-  return (
-    <>
-      <StageLine stage={isRead ? 'done' : 'now'}>
-        {isRead ? 'Balances received' : 'Getting your balances'}
-      </StageLine>
-      <StageLine stage={isRead ? 'done' : 'next'}>
-        {isRead ? 'Transactions received' : 'Your transactions come next'}
-      </StageLine>
-    </>
   );
 }
 

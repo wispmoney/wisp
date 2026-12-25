@@ -15,7 +15,7 @@ import {returnedWords} from '../utils/returned-words';
 const KICKER = 'Bank sync';
 const taking = (name: string) => `Taking you to ${name}…`;
 
-type StartProps = {isStarting: boolean; failure: FailureInPlace};
+export type StartProps = {isStarting: boolean; failure: FailureInPlace};
 
 export function BankMarkOf({bank}: {bank: ConnectingBank | null}) {
   const {supportedBanks} = useGetSupportedBanks(true, {asArtwork: true});
