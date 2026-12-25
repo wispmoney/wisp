@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 
 const IPHONE_SAFARI =
@@ -47,6 +47,11 @@ test.describe('Installing Wisp on an iPhone', () => {
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(steps).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(steps).toBeHidden();
+    await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
 
     await card.getByRole('button', {name: 'Close'}).press('Enter');
@@ -57,8 +62,19 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
     await page.goto('/settings/appearance');
-    await page.getByRole('button', {name: 'Install Wisp'}).click();
-    await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
+    const install = page.getByRole('button', {name: 'Install Wisp'});
+    for (const close of [
+      () => steps.getByRole('button', {name: 'Close', exact: true}).click(),
+      () => page.keyboard.press('Escape'),
+    ]) {
+      await install.click();
+      await expect(steps.getByRole('listitem')).toHaveCount(3);
+      await expect(steps.getByRole('heading')).toBeFocused();
+      await close();
+      await expect(steps).toBeHidden();
+      await expect(install).toBeFocused();
+      await expect(settingsDialog(page).root).toBeVisible();
+    }
   });
 
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({

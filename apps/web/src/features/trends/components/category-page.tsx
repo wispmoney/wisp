@@ -10,6 +10,7 @@ import {LoadMore} from '@/components/shared/load-more';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
 import {TooltipProvider} from '@/components/ui/tooltip';
@@ -62,9 +63,11 @@ export function CategoryPage({
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (
-          <InsightsGate title={title}>
-            <CategoryReport category={category} search={search} />
-          </InsightsGate>
+          <WaitingPage name='Trends'>
+            <InsightsGate title={title}>
+              <CategoryReport category={category} search={search} />
+            </InsightsGate>
+          </WaitingPage>
         ) : (
           <>
             <InsightsBackLink search={search} title='Category not found' />

@@ -9,7 +9,7 @@ type TaskRowProps = {
   urgent?: boolean;
   title: ReactNode;
   detail?: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
   onClose?: MouseEventHandler<HTMLButtonElement>;
 };
 
@@ -24,12 +24,14 @@ export function TaskRow({icon, urgent = false, title, detail, action, onClose}: 
             <p className='mt-0.75 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
           )}
         </div>
-        <div className='ml-auto flex items-center gap-4'>
-          {action}
-          {onClose && (
-            <IconButton label='Close' icon={<X />} className='-mr-2.5' onClick={onClose} />
-          )}
-        </div>
+        {(action ?? onClose) && (
+          <div className='ml-auto flex items-center gap-4'>
+            {action}
+            {onClose && (
+              <IconButton label='Close' icon={<X />} className='-mr-2.5' onClick={onClose} />
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -297,6 +297,8 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('main')).toContainText(
       'Example Bank is sending your transactions.',
     );
+    const announced = page.getByRole('main').getByRole('status');
+    await expect(announced).toHaveText(['Your data is on its way']);
     await expect(home(page).spending).toHaveCount(0);
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(home(page).section('Latest transactions')).toBeVisible();
@@ -324,5 +326,6 @@ test.describe('Home while a new bank fetches', () => {
     await page.clock.runFor(5_000);
     await expect(home(page).figure).toHaveText('€1,200.00');
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
+    await expect(announced.filter({hasText: 'Home has loaded'})).toHaveCount(1);
   });
 });

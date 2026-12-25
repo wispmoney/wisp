@@ -4,7 +4,7 @@ import type {ReactNode} from 'react';
 
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
-import {StillSection} from '@/components/shared/page-section';
+import {StillSection} from '@/components/shared/still-section';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
@@ -60,9 +60,9 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
       </>,
     );
   if (reporting.data?.setupRequired && reporting.data.currency === null)
-    return instead(<ReportingCurrencySetup variant='band' />);
+    return instead(<ReportingCurrencySetup />);
   if (reporting.data?.recalculating)
-    return instead(<RecalculatingTotals variant='band' currency={reporting.data.currency} />);
+    return instead(<RecalculatingTotals currency={reporting.data.currency} />);
   if (connections && onFirstFetch(connections))
     return (
       <FirstFetch

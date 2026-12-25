@@ -1,177 +1,122 @@
 import type {ReportingCurrency} from '@wisp/contracts';
-import {ChevronDown, RefreshCw} from 'lucide-react';
-import {useEffect, useId, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
+import {Button} from '@/components/core/button';
+import {SelectField} from '@/components/core/select-field';
+import {useRetry} from '@/components/core/use-retry';
 import {BandMessage} from '@/components/shared/band-message';
-import {CurrencyList} from '@/components/shared/currency-list';
-import {FailureAlert} from '@/components/shared/failure-alert';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {StateMessage} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
-} from '@/components/ui/responsive-dialog';
+import {WaitingMessage} from '@/components/shared/waiting-message';
+import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {cn} from '@/utils/cn';
-import {currencyLabel} from '@/utils/currency-names';
 
 import {
   CURRENCY_SAVE_FAILED,
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
+import {currencyOptions} from '../utils/currency-options';
 
 const codeList = (codes: string[]) =>
   codes.length < 2
     ? codes.join('')
     : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
 
-type Variant = 'card' | 'band';
+const OFFLINE = 'Offline\u00a0· Connect to save';
+const NOT_CHOSEN = 'Choose a currency before saving.';
+const SUGGESTED = 'Suggested from your recent transactions.';
 
-export function ReportingCurrencySetup({variant = 'card'}: {variant?: Variant}) {
+const SEARCH = {
+  label: 'Search by code or name',
+  noMatch: 'No matching currency. Clear the search to see them all.',
+};
+
+export function ReportingCurrencySetup() {
   const {data: settings} = useReportingCurrency();
   if (!settings?.setupRequired) return null;
-  return <Setup settings={settings} variant={variant} />;
+  return <Setup settings={settings} />;
 }
 
 function pickerHint(selected: string | null, suggested: boolean) {
-  if (selected === null) return 'Choose a currency before saving.';
-  if (suggested) return 'Suggested from your recent transactions.';
-  return null;
+  if (selected === null) return NOT_CHOSEN;
+  return suggested ? SUGGESTED : null;
 }
 
-function Setup({settings, variant}: {settings: ReportingCurrency; variant: Variant}) {
-  const headingId = useId();
-  const hintId = useId();
+function Setup({settings}: {settings: ReportingCurrency}) {
   const [picked, setPicked] = useState<{value: string | null} | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const {choose, isPending} = useChooseReportingCurrency();
-  const failure = useFailureReport(CURRENCY_SAVE_FAILED);
-  const {trackOpen} = failure;
+  const picker = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const {choose, isPending} = useChooseReportingCurrency({failsInPlace: true});
+  const {trackOpen, attempt, giveWay, failed, inPlace} = useFailureReport(CURRENCY_SAVE_FAILED);
   useEffect(() => trackOpen(true), [trackOpen]);
+  const offline = !useIsOnline() && !isPending;
   const current = settings.currencyUnavailable ? null : settings.currency;
   const selected = picked ? picked.value : (current ?? settings.suggestion);
   const suggested = selected !== null && current === null && selected === settings.suggestion;
 
-  const openPicker = () => {
-    setPicked((current) => current ?? {value: selected});
-    setPickerOpen(true);
-  };
-
-  const save = async () => {
-    if (!selected) {
-      openPicker();
-      return;
-    }
-    const reportFailure = failure.attempt();
+  const {retry: save} = useRetry(saveButton, async () => {
+    const reportFailure = attempt();
     try {
-      await choose(selected);
+      await choose(selected!);
     } catch (error) {
       reportFailure(error);
     }
-  };
-
-  const hint = pickerHint(selected, suggested);
-  const saveLabel = () => {
-    if (isPending) return <PendingLabel>Saving…</PendingLabel>;
-    if (selected) return `Use ${selected}`;
-    return 'Save';
-  };
+  });
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={cn('grid gap-3', variant === 'card' && 'rounded-lg border bg-card p-4')}
-      data-testid='reporting-currency-setup'
-    >
-      <div className='grid gap-0.5'>
-        <h2
-          id={headingId}
-          className={cn(
-            'text-balance',
-            variant === 'card' ? 'text-card-title' : 'text-section-title',
-          )}
-        >
-          Which currency should totals use?
-        </h2>
-        <p className='text-body-small text-muted-foreground'>
-          {settings.currencyUnavailable && settings.currency
-            ? `Can't convert amounts into ${settings.currency}, because there are no current exchange rates for it. Choose another main currency. Each account and transaction keeps its own.`
-            : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
-        </p>
-      </div>
-      <div className='grid gap-2'>
-        <div className='flex flex-wrap items-center gap-2 max-sm:grid'>
-          <ResponsiveDialog
-            open={pickerOpen}
-            onOpenChange={(open) => (open ? openPicker() : setPickerOpen(false))}
-          >
-            <ResponsiveDialogTrigger asChild>
-              <Button
-                variant='outline'
-                className='justify-between sm:min-w-64'
-                aria-describedby={hint ? hintId : undefined}
-                disabled={isPending}
-                data-testid='reporting-currency-picker'
-              >
-                <span className='min-w-0 truncate'>
-                  {selected ? currencyLabel(selected) : 'Choose a currency'}
-                </span>
-                <ChevronDown aria-hidden='true' className='text-muted-foreground' />
-              </Button>
-            </ResponsiveDialogTrigger>
-            <ResponsiveDialogContent dismiss='close' className='sm:max-w-lg'>
-              <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
-                <ResponsiveDialogTitle>Main currency</ResponsiveDialogTitle>
-                <ResponsiveDialogDescription>
-                  Your accounts&apos; currencies come first.
-                </ResponsiveDialogDescription>
-              </ResponsiveDialogHeader>
-              <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-4 md:px-0 md:pb-0 short:overflow-y-auto'>
-                <CurrencyList
-                  settings={settings}
-                  value={selected}
-                  onSelect={(currency) => {
-                    setPicked({value: currency});
-                    setPickerOpen(false);
-                  }}
-                />
-              </div>
-            </ResponsiveDialogContent>
-          </ResponsiveDialog>
-          <Button
-            onClick={() => void save()}
+    <BandMessage
+      title='Which currency should totals use?'
+      after={
+        <div className='mt-4 wide:max-w-[62ch]'>
+          <SelectField
+            ref={picker}
+            label='Main currency'
+            placeholder='Choose a currency'
+            value={selected}
+            options={currencyOptions(settings)}
+            search={SEARCH}
             disabled={isPending}
-            data-testid='reporting-currency-save'
-          >
-            {saveLabel()}
-          </Button>
+            onOpenChange={(open) => {
+              if (open) setPicked((before) => before ?? {value: selected});
+            }}
+            onValueChange={(currency) => {
+              giveWay();
+              setPicked({value: currency});
+            }}
+            hint={<span role='status'>{offline ? OFFLINE : pickerHint(selected, suggested)}</span>}
+            failure={{
+              text: offline ? undefined : inPlace.text,
+              room: [...inPlace.room, OFFLINE, NOT_CHOSEN, SUGGESTED],
+            }}
+            action={
+              <Button
+                ref={saveButton}
+                className='wide:w-auto wide:px-6'
+                busy={isPending}
+                busyLabel='Saving…'
+                failed={failed && !offline}
+                disabled={offline}
+                onClick={() => (selected ? save() : picker.current!.click())}
+              >
+                {selected ? `Use ${selected}` : 'Save'}
+              </Button>
+            }
+          />
         </div>
-        {failure.failed && <FailureAlert>{CURRENCY_SAVE_FAILED}</FailureAlert>}
-        {hint && (
-          <p id={hintId} className='text-body-small text-muted-foreground'>
-            {hint}
-          </p>
-        )}
-      </div>
-    </section>
+      }
+    >
+      {settings.currencyUnavailable && settings.currency
+        ? `Can't convert amounts into ${settings.currency}, because there are no current exchange rates for it. Choose another main currency. Each account and transaction keeps its own.`
+        : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
+    </BandMessage>
   );
 }
 
-export function RecalculatingTotals({
-  currency,
-  variant = 'card',
-}: {
-  currency: string | null;
-  variant?: Variant;
-}) {
-  const title = currency ? `Recalculating totals in ${currency}` : 'Recalculating totals';
-  const description = 'Converting amounts, which can take a minute.';
-  if (variant === 'band') return <BandMessage title={title}>{description}</BandMessage>;
-  return <StateMessage icon={RefreshCw} title={title} description={description} />;
+export function RecalculatingTotals({currency}: {currency: string | null}) {
+  return (
+    <WaitingMessage
+      title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
+    >
+      Converting amounts, which can take a minute.
+    </WaitingMessage>
+  );
 }

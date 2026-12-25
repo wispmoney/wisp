@@ -135,7 +135,9 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
             showTotal={pastTotal}
           />
           <div className='mt-4 grid grid-cols-1 gap-4'>
-            <ReportingCurrencySetup />
+            <div className='pb-4 empty:hidden'>
+              <ReportingCurrencySetup />
+            </div>
             <AccountsList
               connections={connections}
               isPending={isPending}

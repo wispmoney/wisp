@@ -22,6 +22,7 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
+  loseReplies,
   outsideService,
   rateLimited,
 } from '../../utils/api-mocks';
@@ -33,8 +34,7 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
 const mainCurrency = (page: Page) =>
   settingsDialog(page).root.getByRole('combobox', {name: 'Main currency'});
-const currencyPicker = (setup: Locator) =>
-  setup.getByRole('button', {name: /^(Choose a currency|[A-Z]{3} · )/});
+const currencyPicker = (setup: Locator) => setup.getByRole('button', {name: /^Main currency /});
 const searchCurrencies = (list: Locator) =>
   list.getByRole('searchbox', {name: 'Search currencies'});
 
@@ -132,7 +132,7 @@ test.describe('choosing the main currency', () => {
       expect(box.y + box.height).toBeLessThan(firstBank.y);
       await expect(picker).toHaveText('GBP · British Pound');
       await expect(suggested).toBeVisible();
-      await expect(save).toHaveText('Use GBP');
+      await expect(save).toHaveAccessibleName('Use GBP');
     });
 
     test('a currency picked from the list stays picked when a bank sync ends and the currency is read again', async ({
@@ -145,16 +145,35 @@ test.describe('choosing the main currency', () => {
 
       await picker.click();
       const dialog = page.getByRole('dialog', {name: 'Main currency'});
+      const search = dialog.getByRole('combobox', {name: 'Search by code or name'});
       await expect(
-        dialog.getByRole('region', {name: 'Your accounts'}).getByRole('button'),
-      ).toHaveText([/^EUR\s*Euro$/, /^GBP\s*British Pound$/]);
-      await searchCurrencies(dialog).fill('yen');
-      await expect(dialog.getByRole('button', {name: 'JPY Japanese Yen'})).toBeVisible();
-      await searchCurrencies(dialog).fill('');
-      await dialog.getByRole('button', {name: 'EUR Euro'}).click();
+        dialog.getByRole('group', {name: 'Your accounts'}).getByRole('option'),
+      ).toHaveText(['EUR · Euro', 'GBP · British Pound']);
+      await expect(dialog.getByRole('listbox').getByRole('group').nth(1)).toHaveAccessibleName(
+        'Other currencies',
+      );
+      await expect(dialog.getByRole('option', {selected: true})).toHaveText('GBP · British Pound');
+      await search.fill('example');
+      await expect(dialog).toContainText('No matching currency. Clear the search to see them all.');
+      await search.fill('eur');
+      await page.setViewportSize({width: 390, height: 844});
+      await expect(dialog).toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue('eur');
+      await search.fill('');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(picker).toBeFocused();
+      await expect(picker).toHaveText('GBP · British Pound');
+
+      await page.setViewportSize({width: 1440, height: 900});
+      await picker.click();
+      await search.fill('yen');
+      await expect(dialog.getByRole('option')).toHaveText(['JPY · Japanese Yen']);
+      await search.fill('');
+      await dialog.getByRole('option', {name: 'EUR · Euro'}).click();
       await expect(dialog).toBeHidden();
       await expect(picker).toHaveText('EUR · Euro');
-      await expect(save).toHaveText('Use EUR');
+      await expect(save).toHaveAccessibleName('Use EUR');
       await expect(suggested).toBeHidden();
 
       await page.clock.install();
@@ -204,22 +223,67 @@ test.describe('choosing the main currency', () => {
       await picker.click();
       await page
         .getByRole('dialog', {name: 'Main currency'})
-        .getByRole('button', {name: 'EUR Euro'})
+        .getByRole('option', {name: 'EUR · Euro'})
         .click();
       await expect(picker).toHaveText('EUR · Euro');
+      const places = async () => ({
+        picker: await boxOf(picker),
+        save: await boxOf(setup.getByRole('button').last()),
+        below: await boxOf(accountsPage(page).main.getByRole('region').nth(1)),
+      });
+      const before = await places();
 
-      await save.click();
+      const release = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
+      try {
+        await save.click();
+        const saving = setup.getByRole('button', {name: 'Saving…'});
+        await expect(saving).toHaveAttribute('aria-disabled', 'true');
+        await expect(picker).toBeDisabled();
+        expect(layoutShifts(before, await places())).toEqual([]);
+      } finally {
+        release();
+      }
       await expect(setup.getByRole('alert')).toHaveText("Couldn't save the currency. Try again.");
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save the currency. Try again.")),
       ).toBe(1);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await expect(picker).toHaveText('EUR · Euro');
+      expect(layoutShifts(before, await places())).toEqual([]);
 
-      await save.click();
+      await setup.getByRole('button', {name: 'Try again'}).press('Enter');
       await expect(setup).toBeHidden();
+      await expect(page.locator('main :focus')).toHaveCount(1);
       expect(saved).toEqual(['EUR']);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
+
+    test('a save whose answer never arrives counts as saved once the currency is read again', async ({
+      page,
+      bankData,
+    }) => {
+      const {setup, save} = await askOnAccounts(page, bankData);
+      await loseReplies(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
+      await save.click();
+      await expect(setup).toBeHidden();
+    });
+
+    test("saving isn't offered offline, and the line under the button says why", async ({
+      page,
+      bankData,
+      context,
+    }) => {
+      const {setup, picker, save, suggested} = await askOnAccounts(page, bankData);
+      await expect(suggested).toBeVisible();
+      const before = await boxOf(setup);
+      await context.setOffline(true);
+      await expect(save).toBeDisabled();
+      await expect(setup.getByRole('status').first()).toHaveText('Offline · Connect to save');
+      await expect(picker).toHaveAccessibleDescription('Offline · Connect to save');
+      expect((await boxOf(setup)).height).toBeCloseTo(before.height, 0);
+      await context.setOffline(false);
+      await expect(save).toBeEnabled();
+      await expect(suggested).toBeVisible();
     });
   });
 

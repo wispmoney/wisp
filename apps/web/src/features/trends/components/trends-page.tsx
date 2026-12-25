@@ -2,6 +2,7 @@ import type {SpendingComparison} from '@wisp/contracts';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -28,15 +29,17 @@ export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
       {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
       <TooltipProvider delayDuration={300}>
         <AppBodyLayout>
-          <InsightsGate
-            title={
-              <PageHeader>
-                <h1 className='text-page-title'>Trends</h1>
-              </PageHeader>
-            }
-          >
-            <InsightsReport search={search} onChange={onChange} />
-          </InsightsGate>
+          <WaitingPage name='Trends'>
+            <InsightsGate
+              title={
+                <PageHeader>
+                  <h1 className='text-page-title'>Trends</h1>
+                </PageHeader>
+              }
+            >
+              <InsightsReport search={search} onChange={onChange} />
+            </InsightsGate>
+          </WaitingPage>
         </AppBodyLayout>
       </TooltipProvider>
       <MerchantDetails id={search.merchant} onClose={onMerchantClose} />

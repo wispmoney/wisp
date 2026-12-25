@@ -5,6 +5,7 @@ import type {ReactNode} from 'react';
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -58,7 +59,9 @@ export function HomePage() {
       }
     >
       <h1 className='sr-only'>Home</h1>
-      <HomeBody />
+      <WaitingPage name='Home'>
+        <HomeBody />
+      </WaitingPage>
     </PageFrame>
   );
 }
@@ -87,14 +90,14 @@ function HomeBody() {
     />
   );
   if (known && settings?.setupRequired && settings.currency === null)
-    return sections(<ReportingCurrencySetup variant='band' />);
+    return sections(<ReportingCurrencySetup />);
   if (known && settings?.recalculating)
-    return sections(<RecalculatingTotals variant='band' currency={settings.currency} />);
+    return sections(<RecalculatingTotals currency={settings.currency} />);
   if (connections && onFirstFetch(connections))
     return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
   return (
     <HomeStack startsWithText={settings?.setupRequired}>
-      <ReportingCurrencySetup variant='band' />
+      <ReportingCurrencySetup />
       {sections()}
     </HomeStack>
   );

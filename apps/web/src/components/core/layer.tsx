@@ -42,6 +42,8 @@ export type LayerProps = {
   children: ReactNode;
 };
 
+const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
+
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
 
@@ -206,6 +208,7 @@ export function Layer({
     const target = returnTo?.() ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
+  const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
     getBoundingClientRect: () => {
@@ -259,7 +262,7 @@ export function Layer({
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
-            <Drawer.Portal>
+            <Drawer.Portal container={container}>
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
@@ -287,7 +290,7 @@ export function Layer({
       )}
       {presentation === 'popover' && (
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
-          <Popover.Portal>
+          <Popover.Portal container={container}>
             <Popover.Positioner
               anchor={above ? anchor : openerOf(opener)}
               side={side}

@@ -1075,6 +1075,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Empty state': [
+    {
+      sample: 'page-message',
+      part: 'h2',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'page-message',
+      part: 'p',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
@@ -1486,6 +1499,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...FOCUS_INSIDE,
       both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
+    },
+    {
+      sample: 'select-field-action',
+      part: 'button[data-variant=primary]',
+      both: {height: 48},
+      wide: {height: 40},
     },
     {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
     {sample: 'select-field-press', part: 'button', ...PRESS},

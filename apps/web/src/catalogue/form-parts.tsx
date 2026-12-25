@@ -526,6 +526,20 @@ function SelectParts() {
           />
         </div>
       </Specimen>
+      <Specimen state='Saved with a button'>
+        <div data-sample='select-field-action'>
+          <SelectField
+            label='Main currency'
+            hint='Suggested from your recent transactions.'
+            value='GBP'
+            onValueChange={nothing}
+            options={CURRENCIES}
+            search={CURRENCY_SEARCH}
+            failure={refusal(SAVE_FAILED, false)}
+            action={<Button className='wide:w-auto wide:px-6'>Use GBP</Button>}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Disabled, long value'>
         <div data-sample='select-field-disabled'>
           <SelectField
