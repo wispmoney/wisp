@@ -193,6 +193,23 @@ test('a header that keeps its height holds the amount and the line under it in o
   await expect(low.locator('[data-mark-room]')).toBeHidden();
 });
 
+test('a step under the first one comes from the right, also when opened again, and the first from the left', async ({
+  page,
+}) => {
+  await openSteps(page);
+  const demo = page.locator('[data-sample="steps-under"]');
+  const seen = await watchSteps(demo);
+  for (const name of ['Category', 'Dates', 'Category']) {
+    await demo.getByRole('button', {name, exact: true}).click();
+    await demo.getByRole('button', {name: 'Back to Filters'}).click();
+  }
+  await animationsSettled(demo);
+  expect(await seen()).toEqual({
+    from: ['right', 'left', 'right', 'left', 'right', 'left'],
+    most: 1,
+  });
+});
+
 test('a step takes the place of the last one without moving under reduced motion', async ({
   page,
 }) => {

@@ -206,6 +206,28 @@ function StepDemo() {
   );
 }
 
+function StepsUnderDemo() {
+  const [under, setUnder] = useState<string | null>(null);
+  return (
+    <div data-sample='steps-under' className='overflow-x-clip'>
+      <StepMovement step={under ?? 'filters'} place={under ? 1 : 0}>
+        <p className='font-display text-identity text-ink'>{under ?? 'Filters'}</p>
+        {under ? (
+          <Button variant='text' onClick={() => setUnder(null)}>
+            Back to Filters
+          </Button>
+        ) : (
+          ['Dates', 'Category'].map((name) => (
+            <Button key={name} variant='text' onClick={() => setUnder(name)}>
+              {name}
+            </Button>
+          ))
+        )}
+      </StepMovement>
+    </div>
+  );
+}
+
 function TallDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -1296,6 +1318,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='The movement from one step to the next'>
             <StepDemo />
+          </Specimen>
+          <Specimen state='The movement from a first step to those under it, and back'>
+            <StepsUnderDemo />
           </Specimen>
           <Specimen state='Full height, one fixed height in a dialog on a wide screen'>
             <TallDemo />
