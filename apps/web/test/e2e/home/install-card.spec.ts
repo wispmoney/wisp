@@ -84,9 +84,21 @@ test.describe('Installing Wisp on an iPhone', () => {
       await expect(settingsDialog(page).root).toBeVisible();
     }
 
+    await page.setViewportSize({width: 820, height: 1180});
+    await install.click();
+    await expect(steps).toHaveAttribute('data-layer', 'sheet');
+    await page.mouse.click(410, 8);
+    await expect(steps).toBeHidden();
+    await expect(settingsDialog(page).root).toBeVisible();
+
     await page.setViewportSize({width: 1180, height: 820});
-    const parts = settingsDialog(page).root.locator(':scope > *');
-    const places = () => Promise.all([0, 1].map((part) => boxOf(parts.nth(part))));
+    // Base UI: hides the page behind an open layer from assistive technology.
+    const behind = (role: 'navigation' | 'button', name: string) =>
+      settingsDialog(page).root.getByRole(role, {name, includeHidden: true});
+    const places = async () => ({
+      sections: await boxOf(behind('navigation', 'Settings sections')),
+      install: await boxOf(behind('button', 'Install Wisp')),
+    });
     const before = await places();
     await install.click();
     await expect(steps).toBeVisible();

@@ -6,6 +6,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,7 +16,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
-import {ignoresNotices} from './notice';
+import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
@@ -226,6 +227,7 @@ export function Layer({
       onBack();
     } else onClose();
   });
+  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
     openerOf(opener),
@@ -427,6 +429,18 @@ function Panel({
     </aside>,
     host,
   );
+}
+
+function usePressBeside(box: HTMLElement | undefined, onPress: () => void) {
+  const press = useEffectEvent(onPress);
+  useEffect(() => {
+    if (!box) return;
+    const look = ({target}: MouseEvent) => {
+      if (!box.contains(target as Node) && !isInNotices(target)) press();
+    };
+    document.addEventListener('click', look);
+    return () => document.removeEventListener('click', look);
+  }, [box]);
 }
 
 function useStepFocus(
