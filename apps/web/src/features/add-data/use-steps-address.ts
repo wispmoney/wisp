@@ -92,9 +92,9 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
   );
 
   const close = useCallback(() => {
-    if (leavingRef.current) return;
+    if (!placeRef.current || leavingRef.current) return;
     leavingRef.current = true;
-    const from = placeRef.current?.from;
+    const {from} = placeRef.current;
     const {__TSR_index: index} = router.history.location.state;
     if (from && from.index !== null && from.index < index)
       return router.history.go(from.index - index);

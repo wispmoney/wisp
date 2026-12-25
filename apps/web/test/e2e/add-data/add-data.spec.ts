@@ -158,6 +158,26 @@ test.describe('Add data', () => {
     await expect(page).toHaveURL(/\/accounts$/);
   });
 
+  test('an import from an address opened by itself runs on after leaving for Home, and says there when it is done', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/add-data?step=file');
+    const files = statementImport(page);
+    await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
+    await expect(files.checkHeading).toBeFocused();
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await files.confirm();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await expect(page).toHaveURL('/');
+    } finally {
+      release();
+    }
+    await expect(page.getByText('Imported 1 file')).toBeVisible();
+  });
+
   test('a file Wisp cannot read is refused in the step, and nothing is imported', async ({
     page,
     freshAccount: _account,

@@ -414,11 +414,6 @@
       "count": 16
     }
   },
-  "src/features/file-import/components/page-file-drop.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
   "src/features/file-import/components/supported-files.tsx": {
     "design/values": {
       "count": 4

@@ -1,10 +1,10 @@
 import {FileUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
+import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
 
 import {droppedFiles, folderNotRead} from '../utils/dropped-files';
-import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 
 export function PageFileDrop({
@@ -80,13 +80,11 @@ export function PageFileDrop({
   return (
     <div
       data-testid='bank-import-page-drop'
-      className='pointer-events-none absolute inset-0 z-30 rounded-lg border-2 border-dashed border-ring bg-background/95'
+      className='pointer-events-none absolute inset-0 z-30 rounded-field border border-dashed border-action bg-paper/95'
     >
       <div className='sticky top-1/3 grid justify-items-center gap-3 py-16 text-center'>
-        <span aria-hidden='true' className={IMPORT_TILE}>
-          <FileUp strokeWidth={2} />
-        </span>
-        <p className='text-body font-medium'>Drop to import</p>
+        <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />
+        <p className='text-nav-title text-ink'>Drop to import</p>
       </div>
     </div>
   );
