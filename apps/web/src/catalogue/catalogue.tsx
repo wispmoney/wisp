@@ -84,6 +84,8 @@ const BAR = {
   isFloating: false,
 } as const;
 
+const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
+
 const BANK_LOGO =
   'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
 
@@ -1671,7 +1673,7 @@ export function Catalogue() {
           <Specimen state='All picked'>
             <div data-sample='bar-all'>
               <SelectionBar {...BAR} selected={1284} isAll>
-                <BarAction icon={<Shapes />}>Category</BarAction>
+                {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
@@ -1687,7 +1689,7 @@ export function Catalogue() {
           <Specimen state='Rows picked while offline'>
             <div data-sample='bar-reason'>
               <SelectionBar {...BAR} selected={3} reason={'Offline\u00a0· Connect to save'}>
-                <BarAction icon={<Shapes />}>Category</BarAction>
+                {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
@@ -1703,7 +1705,7 @@ export function Catalogue() {
                   </BarState>
                 }
               >
-                <BarAction icon={<Shapes />}>Category</BarAction>
+                {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
@@ -1718,7 +1720,7 @@ export function Catalogue() {
                   </BarState>
                 }
               >
-                <BarAction icon={<Shapes />}>Category</BarAction>
+                {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
@@ -1733,7 +1735,7 @@ export function Catalogue() {
                   </BarState>
                 }
               >
-                <BarAction icon={<Shapes />}>Category</BarAction>
+                {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
