@@ -259,10 +259,13 @@ test('Trends period and comparison choices are finger-sized and select quietly',
   await page.getByRole('button', {name: /^Compared with/}).tap();
   const comparisons = page.getByRole('dialog', {name: 'Compare with'});
   await animationsSettled(comparisons);
-  for (const choice of await comparisons.getByRole('menuitemradio').all())
+  const [usual, previous] = ['Usual year', 'Previous year'].map((name) =>
+    comparisons.getByRole('button', {name, exact: true}),
+  );
+  for (const choice of [usual, previous])
     expect((await boxOf(choice)).height).toBeGreaterThanOrEqual(44);
-  await expect(comparisons.getByRole('menuitemradio', {name: 'Usual year'})).toBeFocused();
-  await comparisons.getByRole('menuitemradio', {name: 'Previous year'}).tap();
+  await expect(usual).toHaveAttribute('aria-pressed', 'true');
+  await previous.tap();
   await expect(page).toHaveURL(/compare=previous/);
   await expect(comparisons).toHaveCount(0);
 
@@ -270,9 +273,9 @@ test('Trends period and comparison choices are finger-sized and select quietly',
   await page.getByRole('button', {name: /^Compared with/}).tap();
   await expect(comparisons).toBeVisible();
   await page.setViewportSize({width: 844, height: 390});
-  await expect(page.getByRole('menuitemradio', {name: 'Previous year'})).toBeVisible();
+  await expect(previous).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(comparisons).toHaveCount(0);
   await page.setViewportSize(phone);
   await expect(page.getByRole('button', {name: /^Compared with/})).toBeVisible();
   await expect(comparisons).toHaveCount(0);

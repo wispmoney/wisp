@@ -91,7 +91,13 @@ const CHARTS: Chart[] = [
     keepsReading: true,
   },
   {name: "Trends' left over per month", height: 640, ...leftOver, keepsReading: false},
-  {name: "Trends' wide left over per month", width: 1024, ...leftOver, keepsReading: true},
+  {
+    name: "Trends' wide left over per month",
+    width: 1024,
+    height: 640,
+    ...leftOver,
+    keepsReading: true,
+  },
   {
     name: 'the total balance',
     open: async (page) => {

@@ -15,6 +15,9 @@ const chooser = (page: Page) => page.getByRole('button', {name: /^Accounts, /});
 const accountsOf = (page: Page) =>
   JSON.parse(new URL(page.url()).searchParams.get('accounts') ?? 'null') as string[] | null;
 
+const chosenIn = (page: Page) =>
+  JSON.parse(new URL(page.url()).searchParams.get('bankAccountIds') ?? 'null') as string[] | null;
+
 test.beforeEach(async ({page, bankData}) => {
   await page.clock.setFixedTime(OCTOBER_NOW);
   for (const bank of lateSavingsHome()) await bankData(bank);
@@ -48,9 +51,7 @@ for (const width of [390, 1440])
 
     const listed = async (open: () => Promise<void>) => {
       expect(await listedDates(page, open)).toEqual(['2026-10-01', '2026-10-14']);
-      expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(
-        JSON.stringify([current]),
-      );
+      expect(chosenIn(page)).toEqual([current]);
     };
     await listed(() => amount.click());
     await page.goBack();
@@ -66,6 +67,11 @@ for (const width of [390, 1440])
     await expect(page.getByText('Example Travel Shop')).toBeVisible();
     await page.goBack();
     await expect(missing).toBeFocused();
+    const every = page.getByRole('link', {name: /^Every transaction in October/});
+    expect(await listedDates(page, () => every.click())).toEqual(['2026-10-01', '2026-10-31']);
+    expect(chosenIn(page)).toEqual([current]);
+    await page.goBack();
+    await expect(every).toBeFocused();
 
     await page.goBack();
     await expect(leaveOut).toBeFocused();
