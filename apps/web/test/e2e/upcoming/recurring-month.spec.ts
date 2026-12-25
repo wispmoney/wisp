@@ -295,6 +295,23 @@ for (const viewport of [
   });
 }
 
+test('pointing at a day marks its payments, and pointing at a payment marks its day', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await page.goto('/upcoming');
+  const day = calendarDay(page, '2026-11-03');
+  const payment = row(section(page, 'Tuesday 3 November'), GYM);
+  await expect(payment).toBeVisible();
+  await day.hover();
+  await expect(payment.locator('[data-highlighted]')).toHaveCount(1);
+  await payment.hover();
+  await expect(day).toHaveAttribute('data-lit', 'true');
+  await expect(calendar(page).locator('[data-lit]')).toHaveCount(1);
+  await page.getByRole('heading', {level: 1}).hover();
+  await expect(calendar(page).locator('[data-lit]')).toHaveCount(0);
+});
+
 test('the calendar stands still while a payment opens beside it on a wide screen', async ({
   page,
 }) => {

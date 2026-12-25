@@ -282,9 +282,9 @@ test('keeps the title row of All recurring and Accounts at the top while the pag
       bankName: `Example Bank ${n}`,
       accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
     });
-  for (const [path, name, sections, hairline] of [
-    ['/upcoming?view=all', 'All recurring', 'section:has(> [data-group-heading])', 'rule'],
-    ['/accounts', 'Accounts', '[data-pinned-list] > section', 'border'],
+  for (const [path, name, sections, which, hairline] of [
+    ['/upcoming?view=all', 'All recurring', 'section:has(> [data-group-heading])', 0, 'rule'],
+    ['/accounts', 'Accounts', '[data-pinned-list] > section', 1, 'border'],
   ] as const) {
     await page.goto(path);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
@@ -305,9 +305,9 @@ test('keeps the title row of All recurring and Accounts at the top while the pag
     await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, hairline));
 
     const pinned = await scroller.evaluate(
-      async (element, {under, sections}) => {
+      async (element, {under, sections, which}) => {
         const top = () => element.getBoundingClientRect().top;
-        const section = element.querySelectorAll(sections)[1];
+        const section = element.querySelectorAll(sections)[which];
         element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
         await new Promise(requestAnimationFrame);
         return {
@@ -315,11 +315,11 @@ test('keeps the title row of All recurring and Accounts at the top while the pag
           section: section.getBoundingClientRect().top - top(),
         };
       },
-      {under: row.height, sections},
+      {under: row.height, sections, which},
     );
     expect(pinned.section, path).toBeLessThan(row.height);
     expect(pinned.label, path).toBeCloseTo(row.height, 1);
-    const section = page.locator(`main ${sections}`).nth(1);
+    const section = page.locator(`main ${sections}`).nth(which);
     expect(
       await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
       path,

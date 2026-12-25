@@ -208,7 +208,8 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           role='group'
           aria-label={label}
           data-payment-calendar='strip'
-          className='relative no-scrollbar flex snap-x snap-proximity scroll-px-edge gap-0.75 overflow-x-auto overscroll-x-contain px-edge py-1.25 *:snap-start'
+          tabIndex={pressable.length > 0 ? -1 : 0}
+          className='relative no-scrollbar flex snap-x snap-proximity scroll-px-edge gap-0.75 overflow-x-auto overscroll-x-contain px-edge py-1.25 focus-inside *:snap-start'
         >
           {days.map(cell)}
         </div>

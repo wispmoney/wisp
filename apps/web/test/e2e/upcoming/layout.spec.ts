@@ -21,7 +21,7 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
-import {calendar, figureOf, showAllRecurring} from '../../utils/upcoming';
+import {calendar, calendarDay, figureOf, showAllRecurring} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -412,11 +412,12 @@ for (const {width, text} of [
         tabs: await boxOf(page.getByRole('tablist')),
         summary: await boxOf(figureOf(page)),
         calendar: calendarBox,
-        today: await boxOf(calendar(page).locator('[data-day="2026-10-15"]')),
         list: (await boxOf(heading)).y,
       };
     };
+    const todayX = async () => (await boxOf(calendarDay(page, '2026-10-15'))).x;
     let before;
+    let todayBefore = 0;
     try {
       await page.goto('/upcoming');
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
@@ -427,12 +428,15 @@ for (const {width, text} of [
       await page.evaluate(() => document.fonts.ready);
       await expectNoHorizontalOverflow(page);
       before = await parts();
+      todayBefore = await todayX();
     } finally {
       release();
     }
     await expect(figureOf(page)).toContainText('left to pay in October');
     await expectLoaded(page);
     expect(layoutShifts(before, await parts())).toEqual([]);
+    // Chromium: a scrolled strip stops at whole pixels, so a day lands within a pixel of its place.
+    expect(Math.abs((await todayX()) - todayBefore)).toBeLessThan(1);
   });
 }
 
