@@ -13,7 +13,7 @@ export function categorizeWalk(page: Page) {
     left: root.getByText(/^[\d,]+ payments? left$/),
     header,
     merchant: (name: string) => header.getByRole('heading', {name, exact: true}),
-    amount: header.getByText(/^[-+]\S*[\d.,]+$/),
+    amount: header.getByText(/^[-+].*\d$/),
     payments: header.getByRole('button', {name: /^[\d,]+ payments?$/}),
     payment: (name: string | RegExp) => root.getByRole('checkbox', {name}),
     alreadyIn: (category: string) =>
