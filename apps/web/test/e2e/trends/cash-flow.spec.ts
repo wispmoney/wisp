@@ -22,6 +22,7 @@ import {
   showTab,
   shownPeriod,
   spentFigure,
+  startMonthOn,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -195,6 +196,41 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
   await page.goBack();
   await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
   await expect(page).toHaveURL('/trends?tab=cash&interval=year&period=2025-01-01&compare=lastYear');
+});
+
+test('an owner whose month starts on another day opens the calendar month and year, and steps and goes back through them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await startMonthOn(page, 25);
+  await open(page, bankData);
+  const unknown = page.getByRole('region', {name: 'No cash flow for this choice yet'});
+  await unknown.getByRole('link', {name: 'Show November 2026 for all accounts'}).click();
+  await expect(shownPeriod(page, 'November 2026')).toBeVisible();
+  await expect(spentFigure(page)).toContainText('Spent so far, to 5 Nov');
+  await expect(unknown).toHaveCount(0);
+
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(page).toHaveURL('/trends?tab=cash&period=2026-10-01');
+  await expect(leftOverFigure(page)).toContainText('+€1,000');
+  await chart(page)
+    .getByRole('link', {name: /^March 2026/})
+    .click();
+  await expect(leftOverFigure(page)).toContainText('−€500');
+  await choosePeriod(page, 'Year');
+  await expect(shownPeriod(page, '2026')).toBeVisible();
+  await expect(page).toHaveURL('/trends?tab=cash&period=2026-01-01&interval=year');
+  await expect(spentFigure(page)).toContainText('Spent so far, to 5 Nov');
+
+  await page.goto('/trends?tab=cash&interval=year&period=2025-01-25');
+  await unknown.getByRole('link', {name: 'Show 2025 for all accounts'}).click();
+  await expect(leftOverFigure(page)).toContainText('+€16,000');
+
+  await page.goto('/trends/categories/GROCERIES?period=2026-10&tab=cash');
+  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+  await expect(page).toHaveURL('/trends?tab=cash&period=2026-10-01');
+  await expect(leftOverFigure(page)).toContainText('+€1,000');
 });
 
 test('a new owner sees empty slots before the data starts, no usual and no balance change', async ({

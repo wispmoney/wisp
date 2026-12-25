@@ -356,6 +356,34 @@ test('months follow the day the owner’s month starts on, in every figure and l
   await expect(shownPeriod(page, '10 Feb – 9 Mar')).toBeVisible();
 });
 
+test('when the owner’s month starts on another day, a category’s months and Back open the calendar month they name', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await startMonthOn(page, 25);
+  await openTrends(
+    page,
+    bankData,
+    cashFlowBankData(),
+    '/trends/categories/GROCERIES?period=2026-03',
+  );
+  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+  await expect(shownPeriod(page, '1 – 31 Mar')).toBeVisible();
+  await expect(spent(page).amount).toHaveText('€3,500.00');
+
+  await rows(page).filter({hasText: 'Groceries'}).getByRole('link').click();
+  await page.getByRole('radio', {name: '12 months'}).click();
+  await page.getByRole('link', {name: /^October 2026/}).click();
+  await expect(shownPeriod(page, '1 – 31 Oct')).toBeVisible();
+  await expect(spent(page).amount).toHaveText('€2,000.00');
+
+  await page.goto('/trends/categories/GROCERIES?period=2025');
+  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+  await expect(shownPeriod(page, '1 Jan – 31 Dec 2025')).toBeVisible();
+  await expect(spent(page).amount).toHaveText('€24,000.00');
+});
+
 test('a period before the data says when the data starts', async ({page, bankData}) => {
   await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2024-11-01');
   await expect(page.getByRole('region', {name: 'No data for November 2024'})).toContainText(

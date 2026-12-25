@@ -4,7 +4,7 @@ import {
   SPENDING_COMPARISONS,
   type SpendingComparison,
 } from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
+import {endOfMonth, format, parseISO} from 'date-fns';
 
 import {
   type DayRange,
@@ -79,10 +79,19 @@ export const periodSearch = ({
   to,
 });
 
-export function calendarPeriodOf({interval, start}: ShownPeriod): CalendarPeriod | null {
-  if (isCalendarMonth({interval, start})) return start.slice(0, 7);
-  return isCalendarYear({interval, start}) ? Number(start.slice(0, 4)) : null;
+export const lastDayOf = (month: string) => format(endOfMonth(parseISO(month)), 'yyyy-MM-dd');
+
+export function calendarPeriodOf({start, end}: ShownPeriod): CalendarPeriod | null {
+  const month = start.slice(0, 7);
+  const year = start.slice(0, 4);
+  if (start === `${month}-01` && end === lastDayOf(month)) return month;
+  return start === `${year}-01-01` && end === `${year}-12-31` ? Number(year) : null;
 }
+
+export const startDayFor = (
+  {tab, period}: Pick<TrendsSearch, 'tab' | 'period'>,
+  startDay: number,
+) => (tab === 'cash' && period?.endsWith('-01') ? 1 : startDay);
 
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;

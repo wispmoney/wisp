@@ -3,15 +3,15 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import {PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
 
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {TrendsSearch} from '../types/trends-search';
-import {periodSearch, shownPeriod} from '../utils/shown-period';
+import {periodSearch, shownPeriod, startDayFor} from '../utils/shown-period';
 import {CashFlowReport} from './cash-flow-report';
 import {MerchantSheet} from './merchant-details';
 import {SpendingReport} from './spending-report';
@@ -58,7 +58,7 @@ function TrendsReport({
   onMerchantClose: () => void;
 }) {
   const today = useLocalDate();
-  const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
+  const startDay = startDayFor(search, useMonthStartDay());
   const period = shownPeriod(search, {today, startDay});
   const {accounts} = search;
   const choice: ReportChoice = {accounts, period: period.query};

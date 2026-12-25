@@ -21,8 +21,8 @@ import {
 } from '@/features/banking/utils/owner-months';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {chosenAccounts, comparedCents, ninesOver} from '@/features/banking/utils/spending-days';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
@@ -115,7 +115,7 @@ export function SpendingPanel({
 function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | undefined}) {
   const wide = useWide();
   const navigate = useNavigate({from: '/'});
-  const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
+  const startDay = useMonthStartDay();
   const starts = ownerMonthStarts(today, startDay);
   const label = pace ? rangeLabel(pace.start, pace.scope.through ?? pace.end) : 'This month';
   const button = {
@@ -235,7 +235,7 @@ function Stats({
   const currency = pace?.baseCurrency;
   const through = pace?.scope.through;
   const known = pace && currency && through;
-  const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
+  const startDay = useMonthStartDay();
   const isRunning = pace
     ? today <= pace.end
     : !period || period >= ownerMonthStart(today, startDay);

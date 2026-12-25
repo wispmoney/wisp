@@ -23,6 +23,7 @@ import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {monthDates} from '@/utils/month';
@@ -36,7 +37,7 @@ import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {noData} from '../utils/no-data';
 import {spendingPeriod} from '../utils/spending-period';
-import {calendarSearch, subPagePeriod, trendsSearch} from '../utils/trends-links';
+import {spendingSearch, subPagePeriod, trendsSearch} from '../utils/trends-links';
 import {
   calendarPeriod,
   formatPeriodSpan,
@@ -51,6 +52,7 @@ import {TrendsGate} from './trends-gate';
 const TOP = 6;
 
 export function CategoryPage({category, search}: {category: string; search: TrendsSubPageSearch}) {
+  const startDay = useMonthStartDay();
   const title = <CategoryTitle category={category} search={search} />;
   return (
     // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
@@ -70,7 +72,7 @@ export function CategoryPage({category, search}: {category: string; search: Tren
               description='Check the address, or choose a category in Trends.'
             >
               <Button variant='outline' asChild>
-                <Link to='/trends' search={trendsSearch(search)}>
+                <Link to='/trends' search={trendsSearch(search, startDay)}>
                   Open Trends
                 </Link>
               </Button>
@@ -114,6 +116,7 @@ function CategoryReport({
   search: TrendsSubPageSearch;
 }) {
   const today = useLocalDate();
+  const startDay = useMonthStartDay();
   const thisMonth = today.slice(0, 7);
   const {history} = useHistoryMonths(today);
   const navigate = useNavigate();
@@ -137,7 +140,7 @@ function CategoryReport({
   usePageContent(categories !== null);
   const kept = {...subPagePeriod(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): TrendsSearch => ({
-    ...calendarSearch(month),
+    ...spendingSearch(month, startDay),
     compare: search.compare,
   });
   const oneMonth = calendar?.interval === 'month';
@@ -256,7 +259,7 @@ function CategoryReport({
             onSelect={(merchant) =>
               void navigate({
                 to: '/trends',
-                search: {...trendsSearch({...kept, tab: undefined}), merchant},
+                search: {...trendsSearch({...kept, tab: undefined}, startDay), merchant},
               })
             }
           />

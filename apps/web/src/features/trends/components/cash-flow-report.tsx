@@ -7,7 +7,7 @@ import {formatMonth} from '@/utils/month';
 import type {TrendsSearch} from '../types/trends-search';
 import {type ShownPeriod, calendarPeriodOf} from '../utils/shown-period';
 import {spendingComparison, spendingPeriod} from '../utils/spending-period';
-import {calendarSearch} from '../utils/trends-links';
+import {cashFlowSearch} from '../utils/trends-links';
 import {CashFlowTab} from './cash-flow-tab';
 
 export function CashFlowReport({
@@ -26,16 +26,17 @@ export function CashFlowReport({
   const at = calendarPeriodOf(period);
   if (at === null || accounts) {
     const month = (period.end < today ? period.end : today).slice(0, 7);
-    const isYear = typeof at === 'number';
+    const around = period.interval === 'year' ? Number(period.start.slice(0, 4)) : month;
+    const offered = at ?? around;
     return (
       <div className='pt-6'>
         <BandMessage
           title='No cash flow for this choice yet'
           after={
             <p className='mt-1.5'>
-              <TextLink to='/trends' search={{tab: 'cash', ...calendarSearch(isYear ? at : month)}}>
+              <TextLink to='/trends' search={cashFlowSearch(offered)}>
                 <span>
-                  Show {isYear ? at : formatMonth(month)} for all{' '}
+                  Show {typeof offered === 'number' ? offered : formatMonth(offered)} for all{' '}
                   <LinkEnd icon={<ChevronRight aria-hidden />}>accounts</LinkEnd>
                 </span>
               </TextLink>
