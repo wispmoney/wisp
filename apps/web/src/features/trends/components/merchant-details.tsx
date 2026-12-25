@@ -1,12 +1,13 @@
 import {useEffect, useRef} from 'react';
 
+import {ScrollArea} from '@/components/core/scroll-area';
 import {useWide} from '@/components/core/use-wide';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {ScrollArea as SheetScrollArea} from '@/components/ui/scroll-area';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
@@ -28,9 +29,11 @@ export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
     <div
       ref={column}
       tabIndex={-1}
-      className='-ml-3 max-h-side-height overflow-y-auto px-3 outline-none'
+      className='-ml-3 flex max-h-side-height flex-col outline-none'
     >
-      <MerchantPanel id={id} onClose={onClose} />
+      <ScrollArea label='Merchant details' className='min-h-0 flex-1' viewportClassName='px-3'>
+        <MerchantPanel id={id} onClose={onClose} />
+      </ScrollArea>
     </div>
   );
 }
@@ -56,9 +59,9 @@ export function MerchantSheet({id, onClose}: {id: string | undefined; onClose: (
             {panel}
           </div>
         ) : (
-          <ScrollArea className='min-h-0 flex-1'>
+          <SheetScrollArea className='min-h-0 flex-1'>
             <div className='p-6'>{panel}</div>
-          </ScrollArea>
+          </SheetScrollArea>
         )}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
