@@ -1,10 +1,22 @@
-import type {ComponentProps, ReactNode} from 'react';
+import {type ComponentProps, type ReactNode, useLayoutEffect} from 'react';
 
 export const LONG_NAME =
   'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
 export const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
 
+const askedSections = new URLSearchParams(location.search).get('section')?.split(',');
+
+export function UnknownSections() {
+  useLayoutEffect(() => {
+    const drawn = [...document.querySelectorAll('section > h2')].map(({id}) => id);
+    const unknown = askedSections?.filter((id) => !drawn.includes(id));
+    if (unknown?.length) throw new Error(`The catalogue has no section "${unknown.join(', ')}".`);
+  }, []);
+  return null;
+}
+
 export function Chapter({id, title, children}: {id: string; title: string; children: ReactNode}) {
+  if (askedSections && !askedSections.includes(id)) return null;
   return (
     <section aria-labelledby={id} className='border-t border-rule py-8'>
       <h2 id={id} className='pb-4 font-display text-heading text-ink'>
