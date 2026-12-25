@@ -185,7 +185,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
               </span>
             ) : (
               <span className={cn('w-full text-chip leading-tight', isToday && TODAY)}>
-                <FittingText texts={named ? [{text: named}, {text: number}] : [{text: number}]} />
+                {named ? <FittingText texts={[{text: named}, {text: number}]} /> : number}
               </span>
             )}
             {payment && marks}
