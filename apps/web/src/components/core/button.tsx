@@ -82,9 +82,21 @@ const LINK_LOOKS = {
 export function TextLink({
   look = 'action',
   className,
+  children,
   ...props
-}: LinkComponentProps<'a'> & {look?: keyof typeof LINK_LOOKS}) {
-  return <Link className={cn(TEXT_LINK, LINK_LOOKS[look], className)} {...props} />;
+}: Omit<LinkComponentProps<'a'>, 'children'> & {
+  look?: keyof typeof LINK_LOOKS;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      data-variant={look === 'action' ? 'text' : undefined}
+      className={cn(TEXT_LINK, LINK_LOOKS[look], className)}
+      {...props}
+    >
+      <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
+    </Link>
+  );
 }
 
 export function ListAnchor(

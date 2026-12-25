@@ -1049,6 +1049,25 @@
   }
 }
 
+@utility hit-text {
+  isolation: auto;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  &::after {
+    z-index: 0;
+  }
+  & > :is(span, svg) {
+    z-index: 2;
+  }
+  &:active {
+    z-index: 2;
+  }
+}
+
 @utility hit-side {
   --hit-side: var(--spacing-hit-side);
 }

@@ -23,6 +23,20 @@ export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
   return behind.length > 0 && others.some((id) => !old.includes(id));
 }
 
+export type NoteLine =
+  | {kind: 'chosen'; accounts: string[]}
+  | {kind: 'behind'}
+  | {kind: 'out-of-date'; account: ReportScope['outOfDate'][number]};
+
+export function noteLines(notes: ScopeNotes): NoteLine[] {
+  const {chosen, outOfDate} = notes;
+  return [
+    ...(chosen ? [{kind: 'chosen', accounts: chosen} as const] : []),
+    ...(canLeaveOut(notes) ? [{kind: 'behind'} as const] : []),
+    ...outOfDate.map((account) => ({kind: 'out-of-date', account}) as const),
+  ];
+}
+
 export function shownNotes(
   {bankAccountIds, heldBackBy, outOfDate, through}: ReportScope,
   lastCoveredDay: string | null,

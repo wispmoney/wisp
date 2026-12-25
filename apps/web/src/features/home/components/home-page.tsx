@@ -71,7 +71,7 @@ function HomeBody() {
   const reporting = useReportingCurrency();
   const {isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
-  const {isEmpty, isHeld, connections} = useStartData();
+  const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
   const known = reportingCurrencyKnown(reporting) && !isHeld;
   const failure = useHeldFailure(connectionsRead, !connections, {
     section: {missing: !connections || !known, reads: [reporting]},
@@ -88,6 +88,7 @@ function HomeBody() {
       known={known}
       band={band}
       search={search}
+      mayBeEmpty={mayBeEmpty}
     />
   );
   if (!band && connections && onFirstFetch(connections))

@@ -3,7 +3,7 @@ import {cn} from '@/utils/cn';
 export const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
 export const TEXT_LOOK =
-  'focus-inside -mx-bleed gap-link-gap rounded-focus px-bleed text-left text-link text-action underline-offset-3 [&_svg]:size-4';
+  'hit-text focus-inside -mx-bleed gap-link-gap rounded-focus px-bleed text-left text-link text-action underline-offset-3 [&_svg]:size-4';
 
 const QUIET = 'focus-inside min-h-link rounded-focus hit-side hover:text-action';
 

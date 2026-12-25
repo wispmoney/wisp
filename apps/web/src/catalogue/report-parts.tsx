@@ -291,6 +291,10 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
       outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
     },
   },
+  {
+    state: 'Accounts chosen, one of them behind',
+    notes: {...NO_NOTES, chosen: ['daily', 'savings'], behind: ['daily'], others: ['savings']},
+  },
 ];
 
 function PeriodSpecimen() {

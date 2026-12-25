@@ -456,6 +456,7 @@ type Hit = {
   top: number;
   bottom: number;
   shrunkByPress: boolean;
+  keepsOwnBox: boolean;
   clippedBy?: string;
   missedAt: string[];
 };
@@ -511,6 +512,15 @@ async function hitAreas(page: Page) {
             )
               clippedBy = parent.tagName;
           }
+          const isTextButton = (one: Element) => one.matches('[data-variant="text"]');
+          const inset = (from: number, to: number) => [from + 1, (from + to) / 2, to - 1];
+          const keepsOwnBox =
+            isTextButton(control) &&
+            inset(box.top, box.bottom).every((y) =>
+              inset(box.left, box.right).every((x) =>
+                control.contains(document.elementFromPoint(x, y)),
+              ),
+            );
           const shrunkByPress = control.matches('[data-force~="press"]');
           const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
           const edges = {
@@ -522,7 +532,12 @@ async function hitAreas(page: Page) {
           const missedAt = shrunkByPress
             ? []
             : Object.entries(edges)
-                .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
+                .filter(([, [x, y]]) => {
+                  const taker = document.elementFromPoint(x, y);
+                  const owner = taker?.closest('button, a');
+                  const isShared = keepsOwnBox && owner && isTextButton(owner);
+                  return !control.contains(taker) && !isShared;
+                })
                 .map(([edge]) => edge);
           const name =
             control.dataset.sample ??
@@ -538,6 +553,7 @@ async function hitAreas(page: Page) {
             top: hit.top + scrollY,
             bottom: hit.bottom + scrollY,
             shrunkByPress,
+            keepsOwnBox,
             clippedBy,
             missedAt,
           };
@@ -546,6 +562,7 @@ async function hitAreas(page: Page) {
 }
 
 const overlaps = (a: Hit, b: Hit) =>
+  !(a.keepsOwnBox && b.keepsOwnBox) &&
   a.index !== b.inside &&
   b.index !== a.inside &&
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&

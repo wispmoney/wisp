@@ -47,3 +47,9 @@ export function home(page: Page) {
     },
   };
 }
+
+export async function onlyMainAccount(page: Page) {
+  const account = home(page).balance.getByRole('listitem').getByRole('link');
+  const link = new URL((await account.getAttribute('href'))!, page.url());
+  return `/?accounts=${encodeURIComponent(JSON.stringify([link.searchParams.get('accountId')]))}`;
+}

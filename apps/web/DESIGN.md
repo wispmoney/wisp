@@ -35,14 +35,14 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - Corners are rounder on phones and tighter on desktop.
-- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once it scrolls; in a sheet the area starts under it (`under-lid`).
+- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack.
-- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and stays readable; small flaws are fine.
-- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A link inside a sentence grows its area only as far as a neighbouring link's words allow. Only option rows, property rows that can be changed and fields grow.
+- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
+- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, property rows that can be changed and fields grow.
 
 ## Finding your way
 
@@ -61,8 +61,8 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A task with steps changes the content of its one sheet; a new step fades in from the right, at its top. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, a warning or one with an action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
-- A dialog is for a decision that must come first, such as deleting. If the page itself can change, it does.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
+- A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
@@ -70,7 +70,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
 - Light actions (Select, Clear) are coloured text. Icon buttons have a soft fill and a spoken name.
-- A control has one place on a screen. Its choice may show as a chip that opens it.
+- A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, unlike hover.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
@@ -101,14 +101,14 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home: its lower sections are one shape until they answer, 2 seconds at most, so nothing moves. Pages without data stay grey until file import is known (1.8 seconds at most). A refresh keeps the old figures until the new ones arrive.
+- **Loading** has the shape of what is coming. Headings and controls come at once, except on a visit to Home with nothing saved that may have notes on missing data: its lower sections are one shape until they answer, 2 seconds at most, and Income and Left over come with the figures, so nothing moves. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
-- **Offline** shows saved data with its date and switches off changes, with the reason in words.
-- **The state line** says that figures are older: offline, or after a failed refresh. Its place is kept free: above a phone's title, or in the top bar against the profile button.
-- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app with an icon.
+- **Offline** shows saved data with its date and switches off changes, saying why.
+- **The state line** says that figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or in the top bar against the profile button.
+- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone, it starts with the symbol; inside the app with an icon.
 
 ## Motion, vibration and sound
 
