@@ -243,6 +243,7 @@ test.describe('Add data', () => {
     page,
     freshAccount: _account,
   }) => {
+    test.setTimeout(20_000);
     await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
@@ -336,6 +337,7 @@ test.describe('Add data', () => {
       page,
       freshAccount: _account,
     }) => {
+      test.setTimeout(20_000);
       await page.setViewportSize({width, height: 900});
       await openWithImportOn(page, '/accounts');
       await sidebar(page).addData.click();
