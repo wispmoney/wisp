@@ -13,6 +13,7 @@ import {accountNames, besideName, lastDigits} from '@/features/banking/utils/ban
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
@@ -35,9 +36,11 @@ const STAGE_ICONS: Record<Stage, ReactNode> = {
   failed: <CircleAlert className='text-negative' />,
 };
 
+const STAGE_LINE = 'flex min-h-10.5 items-center gap-3 text-copy';
+
 function StageLine({stage, children}: {stage: Stage; children: ReactNode}) {
   return (
-    <li className='flex min-h-10.5 items-center gap-3 text-copy text-ink-soft'>
+    <li className={cn(STAGE_LINE, 'text-ink-soft')}>
       <span aria-hidden className='shrink-0 [&_svg]:size-glyph [&_svg]:icon-stroke'>
         {STAGE_ICONS[stage]}
       </span>
@@ -154,7 +157,7 @@ function StageBones() {
   return (
     <div aria-hidden className='mt-5'>
       {['w-28', 'w-36', 'w-44'].map((width) => (
-        <div key={width} className='flex min-h-10.5 items-center gap-3 text-copy'>
+        <div key={width} className={STAGE_LINE}>
           <LineBone className='size-glyph' />
           <WordBone className={width} />
         </div>
