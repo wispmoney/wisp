@@ -11,7 +11,7 @@ const LOADING = {isError: false, error: null, fetchStatus: 'fetching'} as const;
 const WAITING = {isError: false, error: null, fetchStatus: 'paused'} as const;
 const AT_REST = {isError: false, error: null, fetchStatus: 'idle'} as const;
 
-const PRESS = {end: () => undefined};
+const PRESS = {end: () => undefined, retried: SERVER};
 const left = (error: unknown) => ({error, press: null, hasAnswer: false});
 const pressed = (error: unknown) => ({error, press: PRESS, hasAnswer: false});
 
@@ -101,6 +101,12 @@ test.each([
     read: FAILED,
     held: pressed(SERVER),
     shows: pressed(SERVER),
+  },
+  {
+    when: 'a parent has not yet passed on that a failed read was pressed offline',
+    read: FAILED,
+    held: pressed(DEVICE_OFFLINE),
+    shows: pressed(DEVICE_OFFLINE),
   },
   {
     when: 'a parent has not yet passed on that a waiting read loads',
