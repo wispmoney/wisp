@@ -1106,7 +1106,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontFamily: GEIST, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'fills-in', part: 'li > div', both: {minHeight: 64}, wide: {minHeight: 51}},
+    {sample: 'fills-in', part: 'li > div', both: {columnGap: 12}, wide: {columnGap: 11}},
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
