@@ -283,6 +283,7 @@ export function SpendingReport({
               names={notes.names}
               chosen={accounts}
               openDay={search.day}
+              isRoomKnown={isRoomKnown || !isVisitInTime}
               noData={`No data for ${period.name} yet`}
               against={against}
               above={(picked) => (

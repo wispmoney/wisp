@@ -7,6 +7,7 @@ import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
+import {WordBone} from '@/components/core/line-bone';
 import {Total} from '@/components/core/total';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import {usePickedDay} from '@/hooks/use-picked-day';
@@ -38,6 +39,7 @@ type SpendingReadingProps = {
   chosen: string[] | undefined;
   openDay: string | undefined;
   noData: string;
+  isRoomKnown: boolean;
   against?: Against;
   above?: (picked: SpendingDay | null) => ReactNode;
   children?: ReactNode;
@@ -55,6 +57,7 @@ export function SpendingReading({
   chosen,
   openDay,
   noData,
+  isRoomKnown,
   against = AGAINST_USUAL,
   above,
   children,
@@ -85,7 +88,14 @@ export function SpendingReading({
 
   return (
     <>
-      {above?.(picked === null ? null : days[picked])}
+      {above &&
+        (isRoomKnown ? (
+          above(picked === null ? null : days[picked])
+        ) : (
+          <div className='flex min-h-link items-center font-text text-delta'>
+            <WordBone className='w-24' />
+          </div>
+        ))}
       <SpendingFigure
         day={day}
         currency={currency}
@@ -156,7 +166,7 @@ export function SpendingReading({
           )}
         </div>
       </div>
-      {children}
+      {children && <div className={cn(!isRoomKnown && 'invisible')}>{children}</div>}
       {pace && currency && (
         <DayByDay
           open={tableOpen}

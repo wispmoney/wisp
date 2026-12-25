@@ -95,6 +95,7 @@ export function SpendingPanel({
           names={names}
           chosen={search.accounts}
           openDay={search.day}
+          isRoomKnown={isRoomKnown}
           noData={pace ? `No data for ${monthName(pace.start, pace.end)} yet` : ''}
         >
           <Stats
@@ -103,7 +104,6 @@ export function SpendingPanel({
             period={search.period}
             chosen={search.accounts}
             room={room}
-            isRoomKnown={isRoomKnown}
             fallbackCurrency={fallbackCurrency}
           />
         </SpendingReading>
@@ -220,7 +220,6 @@ function Stats({
   period,
   chosen,
   room,
-  isRoomKnown,
   fallbackCurrency,
 }: {
   today: string;
@@ -228,7 +227,6 @@ function Stats({
   period: string | undefined;
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
-  isRoomKnown: boolean;
   fallbackCurrency: string;
 }) {
   const linkFrom = useOpenerLinks('spending');
@@ -251,7 +249,7 @@ function Stats({
     <FigureRoom
       as='pair'
       longest={widest}
-      className={cn('mt-1.5 border-b border-rule pt-1.75 pb-4.5', !isRoomKnown && 'invisible')}
+      className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
       data-testid='spending-stats'
     >
       <Stat
