@@ -273,12 +273,8 @@ export const contentBox = (page: Page) =>
   });
 
 /** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
-export async function wheelPage(over: Locator, by: number) {
-  const page = over.page();
-  const box = await boxOf(over);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, by);
-  await pageScroller(page).evaluate(async (element) => {
+export const pageScrollSettled = (page: Page) =>
+  pageScroller(page).evaluate(async (element) => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     for (let last = NaN, still = 0; still < 10;) {
       await frame();
@@ -286,6 +282,13 @@ export async function wheelPage(over: Locator, by: number) {
       last = element.scrollTop;
     }
   });
+
+export async function wheelPage(over: Locator, by: number) {
+  const page = over.page();
+  const box = await boxOf(over);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, by);
+  await pageScrollSettled(page);
 }
 
 export const pageColumn = (page: Page) => page.locator('main');
