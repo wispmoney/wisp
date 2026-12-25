@@ -1,24 +1,24 @@
 # Design
 
-Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds reasons and rules, not numbers:
+Why Wisp looks and behaves as it does: reasons and rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
-- **Expected measurements** (`test/catalogue`) are browser tests that compare both with what the browser draws, at phone and desktop width in both themes.
+- **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
 
 If a value or component named here isn't in code yet, add it with the first change that needs it. Screens keep their old components until they are rebuilt.
 
 ## The idea
 
-Wisp is calm, warm and exact. The page is nearly empty paper, and the person's own figures are what stands out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one colour used sparingly, never from effects.
+Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one colour used sparingly, never from effects.
 
-A phone is the first design, not a small desktop. It is held in one hand, often for ten seconds. The desktop version uses its width to keep a list and its details side by side.
+A phone is the first design, not a small desktop: held in one hand, often for ten seconds. The desktop version keeps a list and its details side by side.
 
 ## Colour
 
 - **Neutrals** are near-white and near-black with a trace of warmth. Depth comes from small steps between page, surface and overlay.
-- **Mulberry** means "you can act on this" or "this is where you are". It is never decoration, so people learn to trust it.
-- **Both themes are finished designs.** Each is tuned on its own; dark is not light inverted.
+- **Mulberry** means "you can act on this" or "this is where you are". It is never decoration.
+- **Both themes are finished designs.** Dark is not light inverted.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. The made-up merchant in Settings has its own colour.
 
@@ -26,8 +26,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Type
 
-- **Newsreader**, a serif, is for titles and the few large totals. It gives weight without colour or boxes.
-- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows sit slightly heavier than body text, so they read as things to press.
+- **Newsreader**, a serif, gives titles and the few large totals weight without colour or boxes.
+- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are slightly heavier than body text, to read as pressable.
 - Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
 
@@ -47,21 +47,21 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. The distances are set in `src/components/shell/use-shrink-while-scrolling.ts`, the sizes by `--spacing-dock-height` and `--dock-small` in `src/index.css`.
-- **The highlight slides** to the open page's tab, on from where it is if pressed again midway. With reduced motion, or from a page without a tab, it is there at once.
+- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. The distances are set in `src/components/shell/use-shrink-while-scrolling.ts`, the sizes in `src/index.css`.
+- **The highlight slides** to the open page's tab, from where it is if pressed midway. With reduced motion, or from a page without a tab, it is there at once.
 - **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills the panel and leaves the list where it was.
 - Settings opens from the profile button.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover are two presentations of one content, sharing its unfinished input. Crossing 1000 px in the middle of a change loses nothing.
+A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
 - A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
-- A short message is one bar in the ink colour, dark on the light theme and light on the dark one, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
-- A popover keeps the side it opened on, below or above its button.
+- A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
 ## Controls
@@ -96,24 +96,24 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 ## States
 
-Every component and screen has a design for loading, refreshing, empty, no matches, failed, offline and long content.
+Every component and screen is designed for loading, refreshing, empty, no matches, failed, offline and long content.
 
 - **Loading** has the shape of what is coming. Headings and controls are there at once. A refresh keeps the old figures until the new ones arrive.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.
-- **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does that first; where it can't, the line says to check, and the button may say "Try again".
+- **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, with the reason in words.
 - **The state line** says that figures are older: offline, or after a refresh that failed. Its place is always kept free: above a phone's title, or in the top bar against the profile button.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app, whose top bar has the full name, with an icon.
 
 ## Motion, vibration and sound
 
-Motion explains where something came from or that a press was felt. It is short and uses the named timings. With reduced motion nothing moves, and a press only dims. Figures change; they don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
+Motion explains where something came from or that a press was felt. It is short and uses the named timings. With reduced motion nothing moves, and a press only dims. Figures don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
 
 ## Words
 
-Few. A sentence stays only if it helps someone choose, understand a consequence or recover. No text under a chart or heading that repeats it. Tone and wording: `docs/wording.md` at the repository root.
+A sentence stays only if it helps someone choose, understand a consequence or recover. None repeats the chart or heading above it. Tone and wording: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 
