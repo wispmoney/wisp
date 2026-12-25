@@ -84,6 +84,7 @@ type StepPageProps = {
   intro?: ReactNode;
   room?: {title: string; intro: ReactNode};
   opens?: boolean;
+  holdsFoot?: boolean;
   foot?: ReactNode;
   children?: ReactNode;
   'data-testid'?: string;
@@ -96,14 +97,23 @@ export function StepPage({
   intro,
   room,
   opens = false,
+  holdsFoot = false,
   foot,
   children,
   ...props
 }: StepPageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => heading.current?.focus({preventScroll: true}), []);
+  const drawnFoot = foot && (
+    <div ref={marksPageFoot} className='step-foot'>
+      {foot}
+    </div>
+  );
   return (
-    <div className={cn('step-columns', opens && 'step-opens')} {...props}>
+    <div
+      className={cn('step-columns', opens && 'step-opens', holdsFoot && 'step-holds-foot')}
+      {...props}
+    >
       <div className='step-lead'>
         {art && <div className='step-art'>{art}</div>}
         {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
@@ -127,12 +137,9 @@ export function StepPage({
       </div>
       <div className='step-body'>
         {children}
-        {foot && (
-          <div ref={marksPageFoot} className='step-foot'>
-            {foot}
-          </div>
-        )}
+        {!holdsFoot && drawnFoot}
       </div>
+      {holdsFoot && drawnFoot}
     </div>
   );
 }

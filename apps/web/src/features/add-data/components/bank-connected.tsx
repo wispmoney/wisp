@@ -83,7 +83,6 @@ export function BankConnected({
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';
   const shownBank =
     bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
-  const isUnknown = !bankConnections && !failure;
   const isRead = !isReading && !isStuck;
   const [beganUnknown] = useState(!connection);
   const reading = {
@@ -103,10 +102,9 @@ export function BankConnected({
       art={<Joined bank={shownBank} />}
       {...(isReading ? reading : done)}
       room={isReading ? done : reading}
+      holdsFoot
       foot={
-        <Button onClick={onDone} className={isUnknown ? 'invisible' : undefined}>
-          {place === 'Home' ? 'Go to Home' : `Back to ${place}`}
-        </Button>
+        <Button onClick={onDone}>{place === 'Home' ? 'Go to Home' : `Back to ${place}`}</Button>
       }
     >
       {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}

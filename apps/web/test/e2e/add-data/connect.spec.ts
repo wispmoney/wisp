@@ -267,7 +267,7 @@ test.describe('Connect a bank from Add data', () => {
         const boxes = await Promise.all([title, stages, leave].map(boxOf));
         return boxes.map(({x, y}) => ({x, y}));
       };
-      let titleAt!: Awaited<ReturnType<typeof boxOf>>;
+      let held!: Awaited<ReturnType<typeof boxOf>>[];
       try {
         await page.goto(
           `/add-data?step=returned&result=connected&country=${country}&bank=${encodeURIComponent(name)}`,
@@ -275,8 +275,8 @@ test.describe('Connect a bank from Add data', () => {
         await expect(heading('Reading your accounts')).toBeVisible();
         await animationsSettled(root);
         await expect(root.getByRole('listitem')).toHaveCount(0);
-        await expect(leave).toHaveCount(0);
-        titleAt = await boxOf(title);
+        await leave.click({trial: true});
+        held = await Promise.all([title, leave].map(boxOf));
       } finally {
         release();
       }
@@ -284,7 +284,8 @@ test.describe('Connect a bank from Add data', () => {
       await expect(accounts).toHaveCount(3);
       await expect(root.getByRole('status')).toContainText('Your transactions come next');
       const before = await places();
-      expect(before[0].y).toBe(titleAt.y);
+      const [titleNow, , leaveNow] = before;
+      expect([titleNow, leaveNow]).toEqual(held.map(({x, y}) => ({x, y})));
 
       connection = {
         ...MOCK_CONNECTION,
@@ -294,6 +295,8 @@ test.describe('Connect a bank from Add data', () => {
       };
       await expect(heading(`${name} connected`)).toBeVisible({timeout: 20_000});
       expect(await places()).toEqual(before);
+      await leave.click();
+      await expect(page).toHaveURL('/');
     });
 
   test('on a phone, the buttons after an unfinished connection stand still while Wisp checks whether importing is on', async ({

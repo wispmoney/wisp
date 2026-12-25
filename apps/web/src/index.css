@@ -1201,6 +1201,22 @@
   }
 }
 
+@utility step-holds-foot {
+  @media (width < 1000px) and (height >= 480px) {
+    min-height: calc(100dvh - env(safe-area-inset-top) - var(--spacing-step-top));
+  }
+  @media (width >= 1000px) {
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0;
+    & > .step-body {
+      grid-area: 1 / 2 / span 2;
+    }
+    & > .step-foot {
+      grid-area: 2 / 1;
+    }
+  }
+}
+
 @utility step-opens {
   padding-top: 0;
   & .step-art {
