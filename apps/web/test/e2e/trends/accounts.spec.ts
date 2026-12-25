@@ -1,9 +1,12 @@
 import type {Page} from '@playwright/test';
 
 import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
+import {periodListsBankData} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {staggerHome} from '../../utils/api-mocks';
+import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {byCategory, listedDates, showTab, spent, spentFigure} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -92,3 +95,51 @@ test('the account chooser counts only the ticked accounts, and Cash flow says it
   await page.goBack();
   await expect(unknown).toBeVisible();
 });
+
+const STAGGER: [string, number][] = [
+  ['**/recurring-series/changes?**', 100],
+  ['**/bank-transactions/one-off-purchases?**', 200],
+  ['**/bank-transactions/period-spending?**', 300],
+  ['**/merchants/ranking?**', 400],
+  ['**/bank-connections', 500],
+  ['**/bank-connections/coverage?**', 600],
+  ['**/bank-transactions/spending-pace?**', 900],
+];
+
+for (const {width, by, text} of [
+  {width: 390, by: 'category', text: '100%'},
+  {width: 390, by: 'merchant', text: '150%'},
+  {width: 1440, by: 'category', text: '100%'},
+])
+  test(`at ${width}px and ${text} text nothing readable by ${by} moves on a first visit or the next one, with the total answering last`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    await bankData(periodListsBankData());
+    await setTextSize(page, text);
+    await page.setViewportSize({width, height: 900});
+    await page.clock.install({time: OCTOBER_NOW});
+    await recordPlaces(page);
+    (await staggerHome(page, STAGGER)).release();
+    const url = `/trends?period=2026-03-01&by=${by}`;
+    const visit = async () => {
+      await page.goto(url);
+      await expect(spent(page).delta).toContainText('counts from');
+      await expect(
+        page.getByRole('region', {name: 'Recurring changes'}).getByRole('listitem'),
+      ).toHaveCount(3);
+      await expectLoaded(page);
+      const [tabs, total] = await Promise.all([
+        boxOf(page.getByRole('main').getByRole('tablist').first()),
+        boxOf(spent(page).label),
+      ]);
+      expect(total.y - tabs.y - tabs.height, 'no room for a note of today').toBeLessThan(40);
+      return movedPlaces(page);
+    };
+    expect(await visit(), 'first visit').toEqual([]);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+      .toContain('"coverage"');
+    expect(await visit(), 'next visit').toEqual([]);
+  });

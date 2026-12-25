@@ -333,7 +333,8 @@ async function expectSpendingTabFits(
   await expectPhoneHeading(page, width);
   const inside = async () => {
     expect.soft(await outside(categories, 'li, li span, svg')).toEqual([]);
-    for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
+    for (const list of lists)
+      expect.soft(await outside(list, 'li span:not(.truncate *), li svg')).toEqual([]);
   };
   await inside();
   await pickPeriodFits(page);

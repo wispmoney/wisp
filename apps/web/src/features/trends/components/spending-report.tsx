@@ -6,7 +6,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
-import {FailedList, LoadingList} from '@/components/shared/list-section';
+import {FailedList, LoadingList, LoadingTogether} from '@/components/shared/list-section';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -91,9 +91,10 @@ export function SpendingReport({
   const tags = useTagTotals(today, choice, by === 'tag');
   const oneOffs = useOneOffs(today, choice);
   const changes = useRecurringChanges(today, choice);
-  const {coverage, pace, shown, hasNotes, reachable, ...notes} = useSpendingNotes({
+  const {coverage, pace, shown, hasNotes, reachable, isRoomKnown, ...notes} = useSpendingNotes({
     today,
     scope: choice,
+    periodEnd: period.end,
     reading,
     all,
     isCurrencyKnown: reportingCurrencyKnown(reporting),
@@ -148,6 +149,8 @@ export function SpendingReport({
   });
 
   const totalFailed = pace ? undefined : totalFailure;
+  const [waitsForTotal] = useState(!isRoomKnown);
+  const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
   const missing = spending && noData(spending, period);
   const notesAbove = (
     <SpendingNotes
@@ -188,6 +191,66 @@ export function SpendingReport({
       showsAll={showsAll}
       onGroup={(next) => onChange({by: next})}
     />
+  );
+  const underTotal = (
+    <>
+      {!wide && breakdown}
+      {isOpen(1) ? (
+        <>
+          {oneOffs.data ? (
+            <OneOffPurchases purchases={oneOffs.data.purchases} today={today} />
+          ) : (
+            oneOffsFailure && (
+              <FailedList
+                title={LISTS.oneOffs}
+                part='oneOffs'
+                failedTitle="Couldn't load one-off purchases"
+                failure={oneOffsFailure}
+              />
+            )
+          )}
+        </>
+      ) : (
+        <LoadingList
+          title={LISTS.oneOffs}
+          part='oneOffs'
+          count={remembered.oneOffs}
+          columns={2}
+          height={remembered.oneOffsHeight}
+        />
+      )}
+      {hasChanges &&
+        (isOpen(2) ? (
+          <>
+            {changes.data ? (
+              <RecurringChanges changes={changes.data.changes} now={now} />
+            ) : (
+              changesFailure && (
+                <FailedList
+                  title={LISTS.changes}
+                  part='changes'
+                  failedTitle="Couldn't load recurring changes"
+                  failure={changesFailure}
+                />
+              )
+            )}
+          </>
+        ) : (
+          <LoadingList
+            title={LISTS.changes}
+            part='changes'
+            count={remembered.changes}
+            columns={2}
+            height={remembered.changesHeight}
+          />
+        ))}
+      {isOpen(2) && (
+        <EveryTransaction
+          period={period}
+          accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
+        />
+      )}
+    </>
   );
   const isPaceShown = !isUnknown || categoriesFailure !== undefined;
   const main = (
@@ -232,57 +295,18 @@ export function SpendingReport({
             />
           )}
         </section>
-        {!wide && breakdown}
-        {isOpen(1) ? (
-          <>
-            {oneOffs.data ? (
-              <OneOffPurchases purchases={oneOffs.data.purchases} today={today} />
-            ) : (
-              oneOffsFailure && (
-                <FailedList
-                  title={LISTS.oneOffs}
-                  part='oneOffs'
-                  failedTitle="Couldn't load one-off purchases"
-                  failure={oneOffsFailure}
-                />
-              )
-            )}
-          </>
-        ) : (
-          <LoadingList
-            title={LISTS.oneOffs}
-            part='oneOffs'
-            count={remembered.oneOffs}
-            columns={2}
-            height={remembered.oneOffsHeight}
+        {isTogether ? (
+          <LoadingTogether
+            label='Loading the rest of Trends'
+            counts={[
+              wide ? 0 : remembered.categories,
+              remembered.oneOffs,
+              hasChanges ? remembered.changes : 0,
+            ].filter((count) => count > 0)}
           />
+        ) : (
+          underTotal
         )}
-        {hasChanges &&
-          (isOpen(2) ? (
-            <>
-              {changes.data ? (
-                <RecurringChanges changes={changes.data.changes} now={now} />
-              ) : (
-                changesFailure && (
-                  <FailedList
-                    title={LISTS.changes}
-                    part='changes'
-                    failedTitle="Couldn't load recurring changes"
-                    failure={changesFailure}
-                  />
-                )
-              )}
-            </>
-          ) : (
-            <LoadingList
-              title={LISTS.changes}
-              part='changes'
-              count={remembered.changes}
-              columns={2}
-              height={remembered.changesHeight}
-            />
-          ))}
-        {isOpen(2) && <EveryTransaction period={period} accounts={accounts} />}
       </div>
     </>
   );

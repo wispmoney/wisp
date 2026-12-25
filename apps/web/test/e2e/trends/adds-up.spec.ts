@@ -61,14 +61,19 @@ for (const {kind, address, startDay = 1, all, one} of [
     all: '€3,549.80',
     one: '€3,537.40',
   },
-  {kind: 'a year', address: 'interval=year&period=2026-01-01'},
+  {
+    kind: 'a year',
+    address: 'interval=year&period=2026-01-01',
+    all: '€8,387.28',
+    one: '€8,209.64',
+  },
   {
     kind: 'own days',
     address: 'interval=custom&period=2026-06-10&to=2026-06-20',
     all: '€209.90',
     one: '€134.65',
   },
-] as {kind: string; address: string; startDay?: number; all?: string; one?: string}[])
+])
   test(`in ${kind}, the total, the line, categories, merchants and transactions add up to one amount, for all accounts and one`, async ({
     page,
     bankData,
@@ -76,7 +81,7 @@ for (const {kind, address, startDay = 1, all, one} of [
     const {bankAccounts} = await bankData(homeData());
     const current = bankAccounts[0].id;
     await page.clock.setFixedTime(new Date('2026-10-20T12:00:00.000Z'));
-    if (startDay > 1) await startMonthOn(page, startDay);
+    await startMonthOn(page, startDay);
     for (const [ids, expected] of [
       [undefined, all],
       [[current], one],
@@ -87,7 +92,7 @@ for (const {kind, address, startDay = 1, all, one} of [
       const {amount, chart} = spent(page);
       await expect(amount).toContainText('€');
       const total = (await amount.textContent())!;
-      if (expected) expect(total).toBe(expected);
+      expect(total).toBe(expected);
       await expect(chart).toHaveAttribute('aria-valuetext', new RegExp(`, ${total} spent`));
       expect(await sumOf(byCategory(page))).toBe(cents(total));
       await groupBy(page, 'Merchant').click();

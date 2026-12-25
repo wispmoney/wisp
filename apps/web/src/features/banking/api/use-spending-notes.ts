@@ -69,6 +69,7 @@ const isSame = (one: SpendingSet, other: SpendingSet) =>
 export function useSpendingNotes({
   today,
   scope,
+  periodEnd,
   reading,
   all,
   isCurrencyKnown,
@@ -79,6 +80,7 @@ export function useSpendingNotes({
 }: {
   today: string;
   scope: ReportChoice;
+  periodEnd?: string;
   reading: Reading;
   all: Reading;
   isCurrencyKnown: boolean;
@@ -133,8 +135,8 @@ export function useSpendingNotes({
   const isRoomKnown = set.pace !== undefined || !expectsNotes || set.scopeKey !== scopeKey;
   const covered = set.coverage;
   const reachable = useMemo(
-    () => (covered ? reachableNotes(covered.accounts, accounts, covered.to) : []),
-    [covered, accounts],
+    () => (covered ? reachableNotes(covered.accounts, accounts, covered.to, periodEnd) : []),
+    [covered, accounts, periodEnd],
   );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 

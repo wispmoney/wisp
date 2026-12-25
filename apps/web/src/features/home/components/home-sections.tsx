@@ -4,6 +4,7 @@ import {Fragment, type ReactNode, useEffect, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
+import {LoadingTogether} from '@/components/shared/list-section';
 import {usePageContent} from '@/components/shared/page-status';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
@@ -34,7 +35,7 @@ import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
 import {ComingUp} from './coming-up';
-import {FailedSection, LoadingSection, LoadingTogether} from './home-section';
+import {FailedSection, LoadingSection} from './home-section';
 import {HomeStack} from './home-stack';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsYou} from './needs-you';
@@ -252,6 +253,7 @@ export function HomeSections({
           )}
           {firstVisit.isTogether ? (
             <LoadingTogether
+              label='Loading the rest of Home'
               counts={onScreen.map((key) => rowsLoading[key]).filter((count) => count > 0)}
             />
           ) : (

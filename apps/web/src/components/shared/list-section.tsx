@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -55,6 +56,22 @@ export function LoadingList({
     <ListSection {...{title, part, action}}>
       <LoadingRows label={`Loading ${title.toLowerCase()}`} count={count} {...rows} />
     </ListSection>
+  );
+}
+
+export function LoadingTogether({label, counts}: {label: string; counts: number[]}) {
+  return (
+    <div aria-busy>
+      <LoadingLabel>{label}</LoadingLabel>
+      <div aria-hidden className='flex flex-col gap-8'>
+        {counts.map((count, index) => (
+          <div key={index}>
+            <SectionHeading title={<WordBone className='w-40' />} />
+            <RowBones count={count} columns={2} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
