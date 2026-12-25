@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {tabTo} from '../utils/keyboard';
 import {recordLayer, settledLayerFrames} from '../utils/layer-frames';
 import {
@@ -19,10 +20,18 @@ import {toasts} from '../utils/toasts';
 const PHONE = {width: 390, height: 844};
 const WIDE = {width: 1280, height: 900};
 
-async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
-}
+const SECTIONS = [
+  'choices',
+  'select-fields',
+  'failures',
+  'layers',
+  'menus',
+  'dialogs',
+  'tooltips',
+  'notices',
+];
+const openCatalogue = (page: Page, theme?: 'light' | 'dark') =>
+  openSections(page, {sections: SECTIONS, theme});
 
 const layer = (page: Page) => page.locator('[data-layer]');
 const title = (page: Page) => layer(page).getByRole('heading', {level: 2});
@@ -438,12 +447,19 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   });
 }
 
-test('the pointer is a hand on every working part, and an arrow on one that is off or busy', async ({
-  page,
-}) => {
+for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
+  test(`${name}: the pointer is a hand on every working part, and an arrow on one that is off or busy`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openSections(page);
+    await expectPointers(page, {working: 100, off: 10});
+  });
+}
+
+test('the pointer is a hand on every working part of an open layer', async ({page}) => {
   await page.setViewportSize(WIDE);
   await openCatalogue(page);
-  await expectPointers(page, {working: 100, off: 10});
   for (const opener of ['filters-open', 'menu-open', 'select', 'dialog-open']) {
     await page.locator(`[data-sample="${opener}"]`).click();
     await expect(layer(page)).toBeVisible();

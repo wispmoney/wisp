@@ -1,16 +1,25 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
-async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(sample(page, 'property-group')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
+const SECTIONS = [
+  'buttons',
+  'rows',
+  'property-rows',
+  'link-rows',
+  'task-rows',
+  'switch-rows',
+  'failed-loads',
+  'empty',
+  'choices',
+];
+const openCatalogue = (page: Page, theme?: 'light' | 'dark') =>
+  openSections(page, {sections: SECTIONS, theme});
 
 const placesIn = (part: Locator) =>
   part.evaluate((element) =>

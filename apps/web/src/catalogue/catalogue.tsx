@@ -58,7 +58,15 @@ import {longestOf} from '@/utils/figure-text';
 
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
-import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {
+  Chapter,
+  ForcedWithin,
+  LONG_NAME,
+  Specimen,
+  Specimens,
+  UNBROKEN,
+  UnknownSections,
+} from './parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 
@@ -1563,6 +1571,7 @@ export function Catalogue() {
       <FormParts />
 
       <Interactive />
+      <UnknownSections />
     </div>
   );
 }
