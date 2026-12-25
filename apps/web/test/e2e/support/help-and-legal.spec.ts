@@ -288,16 +288,23 @@ test('Help appears with its banner in place, and nothing on it moves', async ({p
 });
 
 test('without a banner, or when it cannot be read, Help leaves no room for it', async ({page}) => {
-  const firstAnswer = page.getByRole('heading', {level: 2}).first();
-  await page.goto('/help');
-  await expect(firstAnswer).toBeVisible();
-  const usual = await boxOf(firstAnswer);
+  const room = async (intro: string) => {
+    const firstSection = page.getByRole('heading', {level: 2}).first();
+    await expect(firstSection).toBeVisible();
+    const above = await boxOf(page.getByText(intro));
+    return (await boxOf(firstSection)).y - (above.y + above.height);
+  };
+  await page.goto('/privacy');
+  const usual = await room('This notice says what Wisp stores');
+  const expectNoRoom = async () => {
+    await page.goto('/help');
+    expect(layoutShifts(usual, await room('Each answer links to the screen'))).toEqual([]);
+    await expect(page.getByRole('main').getByRole('status')).toHaveCount(0);
+  };
+  await expectNoRoom();
   for (const fail of [errorReply, loseConnection]) {
     await fail(page, '**/support-banner');
-    await page.goto('/help');
-    await expect(firstAnswer).toBeVisible();
-    await expect(page.getByRole('main').getByRole('status')).toHaveCount(0);
-    expect(layoutShifts(usual, await boxOf(firstAnswer))).toEqual([]);
+    await expectNoRoom();
   }
 });
 
