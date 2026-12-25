@@ -59,7 +59,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
                   aria-hidden='true'
                   className={cn(
                     CATEGORY_GROUP_LABEL,
-                    'pinned -top-px z-4 mt-3.5 bg-card py-1.5 [@media(max-height:30rem)]:top-auto',
+                    'pinned-card -top-px z-4 mt-3.5 py-1.5 [@media(max-height:30rem)]:top-auto',
                   )}
                 >
                   {group.label}

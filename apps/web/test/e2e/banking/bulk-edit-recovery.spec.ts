@@ -311,7 +311,6 @@ test.describe('failures', () => {
       await page.setViewportSize({width: 320, height: 700});
       await text(page, async () => {
         await animationsSettled(bulk.sheet);
-        await animationsSettled(bulk.sheet);
         const before = await boxOf(bulk.save);
         await page.context().setOffline(true);
         await expect(bulk.save).toHaveAccessibleName('Offline · Connect to save');

@@ -249,6 +249,8 @@ test.describe('the order of the transaction list', () => {
     await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
     await expect(list.sorted).toBeVisible();
     await expect(transactionRow(page, COFFEE).root).toContainText('24 Aug');
+    await expect(list.filters).toHaveText('Filters');
+    await expect(list.filters).not.toHaveAttribute('data-active');
   });
 
   test('orders by amount largest out first', async ({page}) => {

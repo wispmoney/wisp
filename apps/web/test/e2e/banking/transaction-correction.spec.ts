@@ -344,8 +344,9 @@ test('a saved correction shows as saved even when refreshing the list fails, and
   await expect(details.undo).toBeVisible();
   await expect(details.category).toContainText('Groceries');
   await expect(details.message).toHaveText(NOT_REFRESHED);
-  const cover = details.message.locator('xpath=ancestor::*[contains(@class, "pinned")]');
-  expect(await pastTheCover(cover, details.root.locator('button[data-opens]'))).toEqual([]);
+  expect(await pastTheCover(details.message, details.root.locator('button[data-opens]'))).toEqual(
+    [],
+  );
   const failed = await places(details);
   await expect(row(page, '-€8.10').line).toHaveText('Uncategorized');
 

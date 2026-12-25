@@ -358,10 +358,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       ref={groupTop}
       data-testid='transactions-toolbar'
       inert={picking || undefined}
-      className={cn(
-        'pinned top-0 z-20 bg-paper pt-2 pb-1 short:top-auto',
-        picking && '*:opacity-80',
-      )}
+      className={cn('pinned-paper top-0 z-20 pt-2 pb-1 short:top-auto', picking && '*:opacity-80')}
     >
       <div className='flex items-center gap-2.25'>
         <LedgerSearch search={filters.search} />
@@ -369,7 +366,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           ref={filtersButton}
           variant='field'
           aria-haspopup='dialog'
-          data-active={chips.length > 0 ? '' : undefined}
+          data-active={filterCount > 0 ? '' : undefined}
           icon={<SlidersHorizontal />}
           onClick={(event) => openLayer(event.currentTarget)}
         >

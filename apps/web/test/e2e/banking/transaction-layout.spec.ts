@@ -12,6 +12,7 @@ import {
   expect,
   rowParts,
   test,
+  transactionDetails,
   transactionList,
   transactionRow,
 } from '../../fixtures';
@@ -351,77 +352,92 @@ test('at 390px and 150% text a page that brings the first second amount leaves t
   });
 });
 
-for (const [width, theme] of [
-  [320, 'dark'],
-  [390, 'light'],
-  [390, 'dark'],
-  [1000, 'light'],
-  [1000, 'dark'],
-  [1440, 'dark'],
+const PHONE_STATES = ['hovered', 'pressed', 'focused'] as const;
+const DESK_STATES = [...PHONE_STATES, 'open'] as const;
+
+for (const [width, theme, scale, shown] of [
+  [320, 'dark', 1, PHONE_STATES],
+  [390, 'light', 1, PHONE_STATES],
+  [390, 'dark', 1, PHONE_STATES],
+  [412, 'light', 2.625, PHONE_STATES],
+  [1000, 'light', 1, DESK_STATES],
+  [1000, 'dark', 1, DESK_STATES],
+  [1440, 'dark', 1, DESK_STATES],
 ] as const)
-  test(`at ${width}px in ${theme}, a hovered, pressed, open or focused row shows nothing beside the day heading or the search line it passes under`, async ({
-    page,
-    bankData,
-  }) => {
-    test.slow();
-    const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-09'));
-    await bankData({accounts: [{transactions}]});
-    await page.clock.setFixedTime(TODAY);
-    await storeTheme(page, theme);
-    await page.setViewportSize({width, height: 900});
-    await page.goto('/transactions');
-    await expectTheme(page, theme);
-    const list = transactionList(page);
-    const heading = list.dayLabel('Monday 9 November');
-    const {open: row} = rowParts(list.rows.nth(12));
-    const awayFromRows = () => page.mouse.move(0, 0);
-    const passUnder = async (bar: Locator) => {
-      const [rowBox, barBox] = await Promise.all([row, bar].map(boxOf));
-      const past = rowBox.y + rowBox.height - barBox.y - barBox.height;
-      await wheelPage(page.getByRole('main'), past - 14);
-      await awayFromRows();
-      await animationsSettled(row);
-    };
-    const shows = async (bar: Locator) => {
-      await animationsSettled(row);
-      return (await bandAcross(bar)).toString('base64');
-    };
+  test.describe(`at ${width}px and ${scale}x in ${theme}`, () => {
+    test.use({deviceScaleFactor: scale});
 
-    const states = {
-      hovered: async () => {
-        const box = await boxOf(row);
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
-        await expect(row).toHaveCSS('cursor', 'pointer');
-        return awayFromRows;
-      },
-      pressed: async () => {
-        await states.hovered();
-        await page.mouse.down();
-        return async () => {
+    test(`a ${shown.join(' or ')} row shows nothing beside the day heading or the search line it passes under`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-09'));
+      await bankData({accounts: [{transactions}]});
+      await page.clock.setFixedTime(TODAY);
+      await storeTheme(page, theme);
+      await page.setViewportSize({width, height: 900});
+      await page.goto('/transactions');
+      await expectTheme(page, theme);
+      const list = transactionList(page);
+      const heading = list.dayLabel('Monday 9 November');
+      const {open: row} = rowParts(list.rows.nth(12));
+      const awayFromRows = () => page.mouse.move(0, 0);
+      const passUnder = async (bar: Locator) => {
+        const [rowBox, barBox] = await Promise.all([row, bar].map(boxOf));
+        const past = rowBox.y + rowBox.height - barBox.y - barBox.height;
+        await wheelPage(page.getByRole('main'), past - 14);
+        await awayFromRows();
+        await animationsSettled(row);
+      };
+      const shows = async (bar: Locator) => {
+        await animationsSettled(row);
+        return (await bandAcross(bar)).toString('base64');
+      };
+
+      const states = {
+        hovered: async () => {
+          const box = await boxOf(row);
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
+          await expect(row).toHaveCSS('cursor', 'pointer');
+          return awayFromRows;
+        },
+        pressed: async () => {
+          await states.hovered();
+          await page.mouse.down();
+          return async () => {
+            await awayFromRows();
+            await page.mouse.up();
+            await page.evaluate(() => getSelection()!.removeAllRanges());
+          };
+        },
+        open: async () => {
+          const box = await boxOf(row);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
+          await expect(row).toHaveAttribute('aria-current', 'true');
           await awayFromRows();
-          await page.mouse.up();
-          await page.evaluate(() => getSelection()!.removeAllRanges());
-        };
-      },
-      open: async () => {
-        await row.evaluate((element) => element.setAttribute('aria-current', 'true'));
-        return () => row.evaluate((element) => element.removeAttribute('aria-current'));
-      },
-      focused: async () => {
-        await row.press('Shift');
-        await expect(row).toBeFocused();
-        return () => row.blur();
-      },
-    };
+          return async () => {
+            await transactionDetails(page).close.click();
+            await expect(row).not.toHaveAttribute('aria-current');
+            await awayFromRows();
+          };
+        },
+        focused: async () => {
+          await row.press('Shift');
+          await expect(row).toBeFocused();
+          return () => row.blur();
+        },
+      };
 
-    await expect(row).toBeVisible();
-    for (const bar of [heading, list.toolbar]) {
-      await passUnder(bar);
-      const alone = await shows(bar);
-      for (const [state, enter] of Object.entries(states)) {
-        const leave = await enter();
-        expect(await shows(bar), state).toBe(alone);
-        await leave();
+      await expect(row).toBeVisible();
+      for (const bar of [heading, list.toolbar]) {
+        await passUnder(bar);
+        const alone = await shows(bar);
+        for (const state of shown) {
+          const leave = await states[state]();
+          expect(await shows(bar), state).toBe(alone);
+          await leave();
+        }
       }
-    }
+    });
   });

@@ -201,8 +201,8 @@ test.describe('possible duplicates and balances', () => {
       }),
     );
     expect(new Set(rights).size).toBe(1);
-    const footer = dialog.getByRole('button', {name: /^Save/}).locator('..');
-    expect(await pastTheCover(footer, blocks)).toEqual([]);
+    const save = dialog.getByRole('button', {name: /^Save/});
+    expect(await pastTheCover(save, blocks)).toEqual([]);
   });
 
   test('changes a choice, saves every answer and returns to the summary', async ({

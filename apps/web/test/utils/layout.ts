@@ -98,11 +98,17 @@ export async function bandAcross(bar: Locator, past = 12) {
   return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
 }
 
-export async function pastTheCover(bar: Locator, rows: Locator) {
-  const cover = await bar.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const past = parseFloat(getComputedStyle(element, '::before').width);
-    return {left: box.left - past, right: box.right + past};
+/** The rows reaching past what the pinned part around `inside` covers beside itself with its shadow. */
+export async function pastTheCover(inside: Locator, rows: Locator) {
+  const cover = await inside.evaluate((element) => {
+    let pinned: Element | null = element;
+    while (pinned && getComputedStyle(pinned).position !== 'sticky') pinned = pinned.parentElement;
+    if (!pinned) throw new Error('Nothing around this is pinned');
+    const {boxShadow} = getComputedStyle(pinned);
+    const past = Array.from(boxShadow.matchAll(/(-?[\d.]+)px 0px 0px 0px/g), ([, x]) => Number(x));
+    if (new Set(past.map(Math.abs)).size !== 1) throw new Error(`The pinned part has no cover beside it: ${boxShadow}`);
+    const box = pinned.getBoundingClientRect();
+    return {left: box.left + Math.min(...past), right: box.right + Math.max(...past)};
   });
   await expect(rows).not.toHaveCount(0);
   return rows.evaluateAll(
