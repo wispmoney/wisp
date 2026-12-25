@@ -792,6 +792,9 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
+  --spacing-step-quiet: calc(
+    max(var(--spacing-link), 1.5 * var(--text-link)) + 6px + max(env(safe-area-inset-bottom), 8px)
+  );
   --spacing-past-row: calc(var(--spacing) * 1.5);
   --spacing-past-option: 10px;
   --spacing-past-choice: 9px;
@@ -1194,6 +1197,7 @@
     position: sticky;
     bottom: 0;
     z-index: 4;
+    height: var(--spacing-step-quiet);
     background-color: var(--color-paper);
   }
   @media (height < 480px) {

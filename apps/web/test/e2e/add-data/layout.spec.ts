@@ -28,6 +28,7 @@ import {
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -139,6 +140,33 @@ test.describe('Add data', () => {
   test.beforeEach(async ({page, freshAccount: _account}) => {
     await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [LONG_BANK]);
   });
+
+  for (const text of [atUsualText, atLargeText])
+    test(`on a desktop, Save answer stands on the line pinned under it ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1440, height: 800});
+      const summary = importSummary({rowsDoubtful: 8});
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: Array.from({length: 8}, (_, index) => ({
+          ...DOUBTFUL_ROW,
+          id: `00000000-0000-4000-8000-00000000080${index}`,
+        })),
+      });
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      const {root} = addDataPage(page);
+      const save = root.getByRole('button', {name: 'Save answer'});
+      await expect(save).toBeVisible();
+      await animationsSettled(root);
+      await text(page, async () => {
+        const [bar, line] = await Promise.all([
+          boxOf(save.locator('..')),
+          boxOf(root.locator('footer')),
+        ]);
+        expect(bar.y + bar.height).toBeCloseTo(line.y, 0);
+      });
+    });
 
   for (const {width, theme} of [
     {width: 320, theme: 'dark'},

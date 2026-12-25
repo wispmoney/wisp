@@ -200,7 +200,7 @@ export function DoubtfulRowsReview({
           Show {formatCount(more)} more
         </Button>
       )}
-      <div className='pinned-paper bottom-0 z-2 flex flex-col gap-2 border-t pt-4 pb-4 [--pinned-past:0px] [--pinned-rise:var(--spacing-hairline)] wide:bottom-12 wide:flex-row wide:items-center wide:justify-end'>
+      <div className='pinned-paper bottom-0 z-2 flex flex-col gap-2 border-t pt-4 pb-4 [--pinned-past:0px] [--pinned-rise:var(--spacing-hairline)] wide:bottom-step-quiet wide:flex-row wide:items-center wide:justify-end'>
         {unsaved.length > 0 && unanswered > 0 && (
           <p className='text-body-small text-muted-foreground wide:mr-auto'>
             {formatCount(unanswered)} left for later
