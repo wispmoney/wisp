@@ -708,25 +708,39 @@ jobs:
                       -v "$GITHUB_WORKSPACE/apps/api/rendered-emails:/emails" \
                       "$IMAGE" node dist/scripts/render-emails.js /emails
 
+            # docs/ci-and-images.md, "What each job covers": the catalogue is sharded on its own.
             - name: Run E2E tests
               env:
                   PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
-                  SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+                  SHARD: ${{ matrix.shard }}
+                  SHARD_TOTAL: ${{ matrix.total }}
               run: |
                   set -euo pipefail
-                  if [[ $WEB_CHANGED == true ]]; then set --; else set -- --project=chromium --project=emails; fi
                   node_home=$(dirname "$(dirname "$(command -v node)")")
-                  docker run --rm --network host --ipc host \
-                      --user "$(id -u):$(id -g)" \
-                      -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$PWD" \
-                      -v "$node_home:/opt/node:ro" \
-                      -e PATH="/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-                      -e HOME=/tmp -e CI \
-                      -e VITE_API_URL=http://localhost:3000 \
-                      -e VITE_APP_URL=http://localhost:5173 \
-                      -e VITE_EMAIL_UI_URL=http://localhost:8025 \
-                      "$PLAYWRIGHT_IMAGE" \
-                      npx playwright test --shard="$SHARD" --reporter=list,blob "$@"
+                  run_share() {
+                      local report=$1
+                      shift
+                      docker run --rm --network host --ipc host \
+                          --user "$(id -u):$(id -g)" \
+                          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$PWD" \
+                          -v "$node_home:/opt/node:ro" \
+                          -e PATH="/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+                          -e HOME=/tmp -e CI \
+                          -e VITE_API_URL=http://localhost:3000 \
+                          -e VITE_APP_URL=http://localhost:5173 \
+                          -e VITE_EMAIL_UI_URL=http://localhost:8025 \
+                          -e PLAYWRIGHT_BLOB_OUTPUT_FILE="blob-report/$report-$SHARD.zip" \
+                          "$PLAYWRIGHT_IMAGE" \
+                          npx playwright test --shard="$SHARD/$SHARD_TOTAL" --reporter=list,blob "$@"
+                  }
+                  status=0
+                  if [[ $WEB_CHANGED == true ]]; then
+                      run_share catalogue --project=catalogue || status=$?
+                      run_share others --grep-invert='^ ?catalogue ' || status=$?
+                  else
+                      run_share others --project=chromium --project=emails || status=$?
+                  fi
+                  exit "$status"
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               if: ${{ !cancelled() }}
