@@ -83,12 +83,7 @@ function useRemindersFailure(
   imports: ReturnType<typeof useBankImports>,
   reminders: ReturnType<typeof useImportReminders>,
 ): Failure | undefined {
-  const isChecked = imports.state === 'off' || (imports.state === 'on' && reminders.isSuccess);
-  const isImportsUnknown = imports.state === 'unknown';
-  const {isPlaceholderData, isError, error, fetchStatus, refetch} = reminders;
-  const data = isChecked || undefined;
-  const checked = {data, isPlaceholderData, isError, error, fetchStatus, refetch};
-  return useHeldFailure(isImportsUnknown ? imports : checked, {
-    section: {missing: !isChecked, reads: [isImportsUnknown ? reminders : imports]},
-  });
+  const [read, other] = imports.state === 'unknown' ? [imports, reminders] : [reminders, imports];
+  const failure = useHeldFailure(read, {section: {missing: !reminders.isSuccess, reads: [other]}});
+  return imports.state === 'off' ? undefined : failure;
 }
