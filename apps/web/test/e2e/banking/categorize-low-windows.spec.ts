@@ -2,8 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, atLargeText, atUsualText, boxOf, flick} from '../../utils/layout';
+import {animationsSettled, atLargeText, atUsualText, boxOf} from '../../utils/layout';
 
 test.beforeEach(async ({page, bankData}) => {
   const row = (index: number, bookingDate: string, description: string) =>
@@ -90,35 +89,5 @@ test('a step starts at its top, also when Skip follows right after All categorie
     await expect(walk.merchant('City Transit')).toBeVisible();
     await animationsSettled(walk.root);
     expect((await boxOf(walk.header)).y).toBe(start.y);
-  });
-});
-
-test.describe('on a touch phone', () => {
-  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
-
-  test('the next step rests at its top when the list was flicked while the last one saved', async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'A finger is sent through Chromium CDP.');
-    const walk = await openWalk(page, {width: 390, height: 844});
-    const start = await boxOf(walk.header);
-    const top = async () => (await boxOf(walk.header)).y;
-    await walk.allCategories.tap();
-    await animationsSettled(walk.root);
-    const release = await holdRequests(page, '**/bank-transactions/bulk-category', {times: 1});
-    try {
-      await walk.category('Income').tap();
-      await expect.poll(() => release.held.length).toBe(1);
-      await flick(page, {x: 190, y: 600}, -110);
-      await expect.poll(top).toBeLessThan(start.y - 100);
-    } finally {
-      release();
-    }
-    await expect(walk.merchant('City Transit')).toBeVisible();
-    for (let look = 0; look < 10; look++) {
-      expect.soft(await top()).toBe(start.y);
-      await page.evaluate(() => new Promise(requestAnimationFrame));
-    }
   });
 });

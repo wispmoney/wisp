@@ -164,7 +164,7 @@ for (const viewport of [
       accounts: [
         {
           transactions: [
-            payment('2026-12-08', '-12.40', {category: 'TRAVEL', categoryStatus: 'COMPLETED'}),
+            payment('2026-12-08', '-12.40', {category: 'GROCERIES', categoryStatus: 'COMPLETED'}),
           ],
         },
       ],
