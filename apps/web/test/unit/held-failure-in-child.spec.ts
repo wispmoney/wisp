@@ -18,7 +18,11 @@ const KEY = ['read'];
 type Query = UseQueryResult<string>;
 type Answer = {resolve: (data: string) => void; reject: (error: Error) => void};
 
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+const ROUNDS = 10;
+const settle = () =>
+  act(async () => {
+    for (let round = 0; round < ROUNDS; round++) await new Promise((done) => setTimeout(done));
+  });
 
 type Other = {queryFn: () => Promise<string>; isAfterRead?: boolean};
 const LOADED_AT_ONCE: Other = {queryFn: () => Promise.resolve('Loaded')};
@@ -59,12 +63,14 @@ async function readInParent({other = LOADED_AT_ONCE, online = true} = {}) {
     isBusy: () => isBusy,
     saidSince: (from: number) => shown.slice(from).map((failure) => failure?.error),
     renders: () => shown.length,
-    press: () =>
-      act(() => {
+    press: async () => {
+      await act(() => {
         isBusy = true;
         void Promise.resolve(latest()!.retry()).then(() => (isBusy = false));
         return Promise.resolve();
-      }),
+      });
+      await settle();
+    },
     answer: async (give: (answer: Answer) => void) => {
       give(answers[answers.length - 1]);
       await settle();
