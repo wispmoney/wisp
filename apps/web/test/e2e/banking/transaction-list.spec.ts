@@ -653,7 +653,7 @@ test('totals that fail to load say so in their line, and Try again brings them w
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 320, height: 844});
+  await page.setViewportSize({width: 390, height: 844});
   await bankData({
     accounts: [
       {

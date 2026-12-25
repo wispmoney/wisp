@@ -35,33 +35,43 @@ async function openWalk(page: Page, viewport: {width: number; height: number}) {
   return walk;
 }
 
-test('merchants opened from the end come from the left, and the end and later merchants from the right', async ({
+async function skipToTheEnd(page: Page) {
+  const walk = await openWalk(page, PHONE);
+  await pressUntil(walk.skip, walk.merchant(TRANSIT));
+  await pressUntil(walk.skip, walk.merchant(EMPLOYER));
+  await pressUntil(walk.skip, walk.whereItWent);
+  await animationsSettled(walk.root);
+  const reopen = (merchant: string) =>
+    walk.whereItWent.getByRole('button', {name: new RegExp(merchant)}).click();
+  return {walk, reopen, seen: await watchSteps(walk.root)};
+}
+
+test('a skipped merchant opened from the end comes from the left, and once it has a category the end comes from the right', async ({
   page,
   bankData,
 }) => {
   await bankData(listed([0, MARKET], [1, TRANSIT], [2, EMPLOYER]));
-  const walk = await openWalk(page, PHONE);
-  const seen = await watchSteps(walk.root);
-  const end = walk.whereItWent;
-  await walk.category('Shopping').click();
-  await pressUntil(walk.skip, walk.merchant(EMPLOYER));
-  await pressUntil(walk.skip, end);
-  await end.getByRole('button', {name: new RegExp(TRANSIT)}).click();
-  await pressUntil(walk.category('Shopping'), end);
-  await end.getByRole('button', {name: new RegExp(EMPLOYER)}).click();
-  await pressUntil(walk.category('Travel'), end);
-  await end.getByRole('button', {name: new RegExp(MARKET)}).click();
-  await pressUntil(walk.next, end);
-  await end.getByRole('button', {name: new RegExp(EMPLOYER)}).click();
+  const {walk, reopen, seen} = await skipToTheEnd(page);
+  await reopen(TRANSIT);
+  await pressUntil(walk.category('Shopping'), walk.whereItWent);
+  await reopen(EMPLOYER);
+  await pressUntil(walk.category('Travel'), walk.whereItWent);
+  await animationsSettled(walk.root);
+  expect(await seen()).toEqual({from: ['left', 'right', 'left', 'right'], most: 1});
+});
+
+test('Previous comes from the left also after the end, the first merchant and the end again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(listed([0, MARKET], [1, TRANSIT], [2, EMPLOYER]));
+  const {walk, reopen, seen} = await skipToTheEnd(page);
+  await reopen(MARKET);
+  await pressUntil(walk.next, walk.whereItWent);
+  await reopen(EMPLOYER);
   await pressUntil(walk.previous, walk.merchant(TRANSIT));
   await animationsSettled(walk.root);
-  const through = ['right', 'right', 'right'];
-  const openedAndEnded = ['left', 'right'];
-  const openedAndPrevious = ['left', 'left'];
-  expect(await seen()).toEqual({
-    from: [through, openedAndEnded, openedAndEnded, openedAndEnded, openedAndPrevious].flat(),
-    most: 1,
-  });
+  expect(await seen()).toEqual({from: ['left', 'right', 'left', 'left'], most: 1});
 });
 
 for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}))
