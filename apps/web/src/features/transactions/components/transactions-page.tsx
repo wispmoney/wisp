@@ -581,7 +581,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       onFlow={showFlow}
     />
   );
-  const side = wide && (
+  const side = wide && (transactionId || totalsSide) && (
     <>
       <div
         ref={setDetailsHost}

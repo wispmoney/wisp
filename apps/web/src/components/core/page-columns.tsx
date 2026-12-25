@@ -81,12 +81,11 @@ export function PageColumns({main, side, sideLabel, className}: PageColumnsProps
     >
       <div className='min-w-0'>{main}</div>
       {side && (
-        <aside
-          aria-label={sideLabel}
-          className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'
-        >
-          <div className='sticky top-6 flex flex-col'>{side}</div>
-        </aside>
+        <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
+          <aside aria-label={sideLabel} className='sticky top-6 flex flex-col'>
+            {side}
+          </aside>
+        </div>
       )}
     </div>
   );
