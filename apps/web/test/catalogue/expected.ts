@@ -2109,7 +2109,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar-logos',
       part: '[data-day="2026-07-01"] > [aria-hidden] > :nth-child(2) > :last-child',
-      both: {height: 23, borderRadius: '3.35544e+07px', fontSize: 11.2},
+      both: {height: 23, borderRadius: '3.35544e+07px', fontSize: 10.56},
     },
     {
       sample: 'payment-calendar-waits',
@@ -2640,8 +2640,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'group-heading',
       part: '[role=heading], h2, h3',
-      both: {fontFamily: NEWSREADER, fontSize: 22.24},
-      wide: {fontSize: 20.32},
+      both: {fontFamily: NEWSREADER, fontSize: 22.24, fontWeight: '500', lineHeight: 24.46},
+      wide: {fontSize: 20.32, lineHeight: 22.35},
       ...paint('color', INK),
     },
     {sample: 'group-heading-icon', both: {height: 46}, wide: {height: 42}},

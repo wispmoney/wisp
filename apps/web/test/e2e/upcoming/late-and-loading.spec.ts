@@ -241,6 +241,9 @@ for (const width of [320, 390, 1000, 1440])
     expect(await sizes()).toEqual(waiting);
     await busiest.click();
     await expect(busiest).toHaveAttribute('aria-pressed', 'true');
+    await expect(section(page, 'Tuesday 20 October').locator('[data-group-heading]')).toHaveText(
+      'Tuesday 20 October€3,733.68All dates',
+    );
     await expect.poll(sizes).toEqual(waiting);
     await atLargeText(page, async () => {
       const large = await sizes();

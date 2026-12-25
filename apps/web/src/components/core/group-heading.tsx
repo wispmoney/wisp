@@ -18,7 +18,7 @@ export function GroupHeading({title, icon, tone = 'ink', value, action}: GroupHe
     >
       <h2
         className={cn(
-          'min-w-0 pt-display-top font-display text-group-title text-[length:var(--text-group-title-fit)] wrap-anywhere',
+          'min-w-0 pt-display-top font-display text-group-title-fit wrap-anywhere',
           icon && 'flex items-baseline gap-1.5 [&_svg]:beside-serif',
           tone === 'attention' ? 'text-attention' : 'text-ink',
         )}

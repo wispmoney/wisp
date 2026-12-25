@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, property rows that can be changed and fields grow.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, changeable property rows and fields grow.
 
 ## Finding your way
 
@@ -96,7 +96,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
-- A payment calendar shows whole weeks in equal boxes, without amounts below 1000 px. Pressing a payment day narrows only the list.
+- A payment calendar shows whole weeks in equal boxes from 38 px wide, below 1000 px without amounts. A pressed day narrows only the list.
 
 ## States
 

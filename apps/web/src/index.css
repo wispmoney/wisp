@@ -520,10 +520,13 @@
   --text-chip--letter-spacing: -0.015em;
   --text-chip--font-weight: 520;
   --text-group-title: 1.39rem;
-  --text-group-title-fit: min(var(--text-group-title), 10vw);
   --text-group-title--line-height: 1.1;
   --text-group-title--letter-spacing: -0.04em;
   --text-group-title--font-weight: 500;
+  --text-group-title-fit: min(var(--text-group-title), 10vw);
+  --text-group-title-fit--line-height: var(--text-group-title--line-height);
+  --text-group-title-fit--letter-spacing: var(--text-group-title--letter-spacing);
+  --text-group-title-fit--font-weight: var(--text-group-title--font-weight);
   --text-group-value: 0.8rem;
   --text-group-value--line-height: 1.4;
   --text-group-value--letter-spacing: -0.017em;
@@ -1443,13 +1446,6 @@
     &::after {
       left: 100%;
     }
-  }
-}
-
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
   }
 }
 
