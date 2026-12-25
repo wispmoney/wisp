@@ -28,7 +28,7 @@ const QUESTION = 'Which currency should totals use?';
 const stall = () => new Promise<void>(() => {});
 
 const currencyPicker = (setup: ReturnType<Page['getByRole']>) =>
-  setup.getByRole('button', {name: /^(Choose a currency|[A-Z]{3} · )/});
+  setup.getByRole('button', {name: /^Main currency /});
 
 type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -105,7 +105,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
-    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
+    await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
@@ -174,7 +174,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
     const setup = page.getByRole('region', {name: QUESTION});
     await currencyPicker(setup).click();
-    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
+    await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
     try {
@@ -236,7 +236,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
       racing = true;
       const setup = page.getByRole('region', {name: QUESTION});
       await currencyPicker(setup).click();
-      await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
+      await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
       await setup.getByRole('button', {name: 'Use GBP'}).click();
       await expect.poll(() => api.saved).toEqual(['GBP']);
 

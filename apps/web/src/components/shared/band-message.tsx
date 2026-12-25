@@ -1,10 +1,20 @@
-import type {ReactNode} from 'react';
+import type {ReactNode, Ref} from 'react';
 
-export function BandMessage({title, children}: {title: string; children: ReactNode}) {
+import {MessageHeading} from '@/components/core/section-heading';
+
+type BandMessageProps = {
+  title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+  after?: ReactNode;
+};
+
+export function BandMessage({title, headingRef, children, after}: BandMessageProps) {
   return (
-    <section aria-label={title} className='grid content-start gap-1 md:min-h-21'>
-      <h2 className='text-section-title text-balance'>{title}</h2>
-      <p className='max-w-[62ch] text-body-small text-pretty text-muted-foreground'>{children}</p>
+    <section aria-label={title} className='font-text text-copy text-ink'>
+      <MessageHeading ref={headingRef} title={title} />
+      <p className='mt-1.5 max-w-[62ch] text-pretty wrap-anywhere text-ink-quiet'>{children}</p>
+      {after}
     </section>
   );
 }

@@ -17,6 +17,7 @@ export function useEscapeToTopmost(close: () => void) {
   }, []);
   const onEscapeKeyDown = useCallback((event: KeyboardEvent) => {
     if (isInNotices(event.target)) return event.preventDefault();
+    if (contentRef.current?.querySelector('[data-layer]')) return event.preventDefault();
     const open = document.querySelectorAll('[role="dialog"][data-state="open"]');
     const topmost = open[open.length - 1];
     if (!topmost || topmost === contentRef.current) return;

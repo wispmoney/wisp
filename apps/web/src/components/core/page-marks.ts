@@ -19,8 +19,15 @@ export const marksSelecting = holds((isSelecting) =>
 let isLayerOpen = false;
 const layerListeners = new Set<() => void>();
 
+const pressesOverLayer = new WeakSet<Event>();
+const notePress = (event: Event) => void pressesOverLayer.add(event);
+
+export const wasPressedOverLayer = (press: Event) => pressesOverLayer.has(press);
+
 export const marksLayerOpen = holds((isOpen) => {
   isLayerOpen = isOpen;
+  if (isOpen) window.addEventListener('pointerdown', notePress, true);
+  else window.removeEventListener('pointerdown', notePress, true);
   layerListeners.forEach((listener) => listener());
 });
 

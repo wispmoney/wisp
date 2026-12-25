@@ -3,6 +3,7 @@ import {X} from 'lucide-react';
 import * as React from 'react';
 
 import {keepOpenForNotices} from '@/components/core/notice';
+import {wasPressedOverLayer} from '@/components/core/page-marks';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
@@ -29,6 +30,11 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+const keepOpenForLayers = (event: CustomEvent<{originalEvent: Event}>) => {
+  keepOpenForNotices(event);
+  if (wasPressedOverLayer(event.detail.originalEvent)) event.preventDefault();
+};
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
@@ -52,7 +58,7 @@ const DialogContent = React.forwardRef<
       <DialogOverlay />
       <DialogPrimitive.Content
         ref={ref}
-        onInteractOutside={keepOpenForNotices}
+        onInteractOutside={keepOpenForLayers}
         onEscapeKeyDown={keepOpenForNotices}
         className={cn(
           'overlay-motion fixed top-[50%] left-[50%] z-50 max-h-[calc(100dvh-(--spacing(8)))] w-[calc(100%-(--spacing(8)))] max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-lg border bg-card text-card-foreground shadow-lg data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',

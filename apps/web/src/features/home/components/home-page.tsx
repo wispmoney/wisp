@@ -1,19 +1,20 @@
 import {getRouteApi} from '@tanstack/react-router';
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
+import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
   awaitingFirstFetch,
   isOnFirstFetch,
   onFirstFetch,
-  withData,
 } from '@/features/banking/utils/first-fetch';
 import {
   reportingCurrencyKnown,
@@ -58,7 +59,9 @@ export function HomePage() {
       }
     >
       <h1 className='sr-only'>Home</h1>
-      <HomeBody />
+      <WaitingPage name='Home'>
+        <HomeBody />
+      </WaitingPage>
     </PageFrame>
   );
 }
@@ -66,17 +69,18 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isPending, ...connectionsRead} = useGetAllBankConnections();
+  const {isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
-  const connections = bankConnections?.filter(isConnectedBank);
-  const known = reportingCurrencyKnown(reporting);
+  const {isEmpty, isHeld, connections} = useStartData();
+  const known = reportingCurrencyKnown(reporting) && !isHeld;
   const failure = useHeldFailure(connectionsRead, !connections, {
     section: {missing: !connections || !known, reads: [reporting]},
   });
-  if (connections && withData(connections).length === 0) return <NoDataHome />;
+  if (isEmpty) return <NoDataHome />;
 
   const {data: settings} = reporting;
-  const sections = (band?: ReactNode) => (
+  const band = bandOf(known ? settings : undefined);
+  const sections = (
     <HomeSections
       connections={connections}
       connectionsRead={connectionsRead}
@@ -86,18 +90,20 @@ function HomeBody() {
       search={search}
     />
   );
-  if (known && settings?.setupRequired && settings.currency === null)
-    return sections(<ReportingCurrencySetup variant='band' />);
-  if (known && settings?.recalculating)
-    return sections(<RecalculatingTotals variant='band' currency={settings.currency} />);
-  if (connections && onFirstFetch(connections))
-    return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
+  if (!band && connections && onFirstFetch(connections))
+    return <FirstFetch connections={connections}>{sections}</FirstFetch>;
   return (
-    <HomeStack startsWithText={settings?.setupRequired}>
-      <ReportingCurrencySetup variant='band' />
-      {sections()}
+    <HomeStack startsWithText={!band && settings?.setupRequired}>
+      {!band && <ReportingCurrencySetup />}
+      {sections}
     </HomeStack>
   );
+}
+
+function bandOf(settings: ReportingCurrency | undefined) {
+  if (settings?.setupRequired && settings.currency === null) return <ReportingCurrencySetup />;
+  if (settings?.recalculating) return <RecalculatingTotals currency={settings.currency} />;
+  return undefined;
 }
 
 function FirstFetch({connections, children}: {connections: BankConnection[]; children: ReactNode}) {

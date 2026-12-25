@@ -1,4 +1,13 @@
-import {type ReactNode, Suspense, lazy, useCallback, useMemo, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -23,10 +32,18 @@ const AddDataSheet = lazy(() =>
   import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),
 );
 
+const IMPORT_ANSWER_WAIT_MS = 1800;
+
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
   const importSettled = imports.state !== 'unknown' || imports.isError;
+  const [isWaitOver, setIsWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsWaitOver(true), IMPORT_ANSWER_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const awaitsImportAnswer = !importSettled && !isWaitOver && imports.fetchStatus !== 'paused';
   const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
   const [wanted, setWanted] = useState(false);
@@ -83,10 +100,11 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       dropEnabled: !sheet.open && !sheet.busy,
       importOn,
       importSettled,
+      awaitsImportAnswer,
       bankSync,
       isStarting,
     }),
-    [actions, bankSync, importOn, importSettled, isStarting, sheet],
+    [actions, awaitsImportAnswer, bankSync, importOn, importSettled, isStarting, sheet],
   );
 
   return (
@@ -112,6 +130,5 @@ export function AddDataProvider({children}: {children: ReactNode}) {
 
 export function AddDataDrop() {
   const {importOn, dropEnabled, importDropped} = useAddData();
-  if (!importOn) return null;
-  return <PageFileDrop enabled={dropEnabled} onFiles={importDropped} />;
+  return <PageFileDrop enabled={importOn && dropEnabled} onFiles={importDropped} />;
 }

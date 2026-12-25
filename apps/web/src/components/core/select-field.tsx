@@ -27,11 +27,13 @@ type LongList = {
 type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
   value: string | null;
   onValueChange: (value: string) => void;
+  onOpenChange?: (open: boolean) => void;
   shown?: string;
   placeholder?: string;
   saving?: boolean;
   disabled?: boolean;
   look?: 'field' | 'text';
+  action?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 } & (
     | {options: readonly ShortOption[]; search?: undefined}
@@ -48,8 +50,9 @@ const LOOKS = {
 } as const;
 
 export function SelectField(props: SelectFieldProps) {
-  const {label, hint, failure, value, onValueChange, options, search} = props;
-  const {shown, placeholder = 'Choose', saving = false, disabled, look = 'field', ref} = props;
+  const {label, hint, failure, value, onValueChange, onOpenChange, options, search} = props;
+  const {shown, placeholder = 'Choose', saving = false, disabled, look = 'field'} = props;
+  const {action, ref} = props;
   const failed = failure?.text !== undefined;
   const id = useId();
   const labelId = `${id}-label`;
@@ -60,10 +63,12 @@ export function SelectField(props: SelectFieldProps) {
   const pointerType = useRef('');
   const current = shown ?? options.find((option) => option.value === value)?.label;
   const changeOpen = (next: boolean) => {
-    if (!next || !saving) setOpen(next);
+    if (next && saving) return;
+    setOpen(next);
+    onOpenChange?.(next);
   };
   const choose = (next: string) => {
-    setOpen(false);
+    changeOpen(false);
     if (next === value) return;
     onValueChange(next);
   };
@@ -128,7 +133,7 @@ export function SelectField(props: SelectFieldProps) {
   const picker = search ? (
     <>
       {trigger}
-      <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
+      <Layer open={open} title={label} opener={opener} onClose={() => changeOpen(false)}>
         <LongOptions options={options} search={search} value={value} onChoose={choose} />
       </Layer>
     </>
@@ -169,7 +174,16 @@ export function SelectField(props: SelectFieldProps) {
   return (
     <div data-select className='font-text'>
       {look === 'field' ? (
-        <FieldFrame {...{label, hint, failure, name, lineId}}>{picker}</FieldFrame>
+        <FieldFrame {...{label, hint, failure, name, lineId}}>
+          {action ? (
+            <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
+              <div className='min-w-0 flex-1'>{picker}</div>
+              {action}
+            </div>
+          ) : (
+            picker
+          )}
+        </FieldFrame>
       ) : (
         <div className='flex min-h-property items-center justify-between'>
           <span className='-mr-1 min-w-0 flex-1 text-property text-ink-quiet'>

@@ -7,8 +7,9 @@ import {
 
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
-import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
+
+import {useFiguresAccepted} from './use-figures-accepted';
 
 export const merchantSpendingQuery = (interval: BreakdownInterval, period: string, asOf: string) =>
   queryOptions({
@@ -21,12 +22,15 @@ export const merchantSpendingQuery = (interval: BreakdownInterval, period: strin
   });
 
 export function useMerchantSpending(interval: BreakdownInterval, period: string, asOf: string) {
-  const accepted = useSettledCurrencyAccepted();
+  const accepted = useFiguresAccepted();
   const {data, isError, error, refetch} = useQuery({
     ...merchantSpendingQuery(interval, period, asOf),
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
   });
-  const ranking = data && accepted(data.baseCurrency) ? data : undefined;
+  const ranking =
+    data && accepted({hasData: data.merchants.length > 0, currency: data.baseCurrency})
+      ? data
+      : undefined;
   return {ranking, isError: !ranking && isError, error, refetch};
 }

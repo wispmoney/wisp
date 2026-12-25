@@ -46,7 +46,11 @@ const VARIANTS = {
   ),
 } as const;
 
-const WIDTHS = {full: undefined, content: 'w-auto px-6'} as const;
+const WIDTHS = {
+  full: undefined,
+  content: 'w-auto px-6',
+  'content-when-wide': 'wide:w-auto wide:px-6',
+} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
   start: cn(

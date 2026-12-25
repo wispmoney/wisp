@@ -4,15 +4,14 @@ import type {ReactNode} from 'react';
 
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
-import {StillSection} from '@/components/shared/page-section';
+import {StillSection} from '@/components/shared/still-section';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
-import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
+import {useStartData} from '@/features/add-data/use-start-data';
 import {
   awaitingFirstFetch,
   isOnFirstFetch,
   onFirstFetch,
-  withData,
 } from '@/features/banking/utils/first-fetch';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {
@@ -42,17 +41,26 @@ const FILLS_IN: readonly FillsIn[] = [
   },
 ];
 
-export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
+type GateProps = {title: ReactNode; children: ReactNode};
+
+export function InsightsGate(props: GateProps) {
+  return (
+    <WaitingPage name='Trends'>
+      <Gate {...props} />
+    </WaitingPage>
+  );
+}
+
+function Gate({title, children}: GateProps) {
   const reporting = useReportingCurrency();
-  const {bankConnections} = useGetAllBankConnections();
+  const {isEmpty, connections} = useStartData();
   const instead = (message: ReactNode) => (
     <>
       {title}
       <div className='mt-4 grid grid-cols-1 gap-8'>{message}</div>
     </>
   );
-  const connections = bankConnections?.filter(isConnectedBank);
-  if (connections && withData(connections).length === 0)
+  if (isEmpty)
     return instead(
       <>
         <AddFirstData />
@@ -60,9 +68,9 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
       </>,
     );
   if (reporting.data?.setupRequired && reporting.data.currency === null)
-    return instead(<ReportingCurrencySetup variant='band' />);
+    return instead(<ReportingCurrencySetup />);
   if (reporting.data?.recalculating)
-    return instead(<RecalculatingTotals variant='band' currency={reporting.data.currency} />);
+    return instead(<RecalculatingTotals currency={reporting.data.currency} />);
   if (connections && onFirstFetch(connections))
     return (
       <FirstFetch

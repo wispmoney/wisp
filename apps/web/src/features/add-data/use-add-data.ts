@@ -27,6 +27,7 @@ export type AddData = {
   connectReturned: (result: ConnectResult) => void;
   importOn: boolean;
   importSettled: boolean;
+  awaitsImportAnswer: boolean;
   bankSync: boolean;
   isStarting: boolean;
   sheetOpen: boolean;

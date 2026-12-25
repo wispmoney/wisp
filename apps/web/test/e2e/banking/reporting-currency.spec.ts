@@ -22,19 +22,20 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
+  loseReplies,
   outsideService,
   rateLimited,
+  transformBankConnections,
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, isInScroller, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
 const mainCurrency = (page: Page) =>
   settingsDialog(page).root.getByRole('combobox', {name: 'Main currency'});
-const currencyPicker = (setup: Locator) =>
-  setup.getByRole('button', {name: /^(Choose a currency|[A-Z]{3} · )/});
+const currencyPicker = (setup: Locator) => setup.getByRole('button', {name: /^Main currency /});
 const searchCurrencies = (list: Locator) =>
   list.getByRole('searchbox', {name: 'Search currencies'});
 
@@ -132,7 +133,7 @@ test.describe('choosing the main currency', () => {
       expect(box.y + box.height).toBeLessThan(firstBank.y);
       await expect(picker).toHaveText('GBP · British Pound');
       await expect(suggested).toBeVisible();
-      await expect(save).toHaveText('Use GBP');
+      await expect(save).toHaveAccessibleName('Use GBP');
     });
 
     test('a currency picked from the list stays picked when a bank sync ends and the currency is read again', async ({
@@ -145,16 +146,35 @@ test.describe('choosing the main currency', () => {
 
       await picker.click();
       const dialog = page.getByRole('dialog', {name: 'Main currency'});
+      const search = dialog.getByRole('combobox', {name: 'Search by code or name'});
       await expect(
-        dialog.getByRole('region', {name: 'Your accounts'}).getByRole('button'),
-      ).toHaveText([/^EUR\s*Euro$/, /^GBP\s*British Pound$/]);
-      await searchCurrencies(dialog).fill('yen');
-      await expect(dialog.getByRole('button', {name: 'JPY Japanese Yen'})).toBeVisible();
-      await searchCurrencies(dialog).fill('');
-      await dialog.getByRole('button', {name: 'EUR Euro'}).click();
+        dialog.getByRole('group', {name: 'Your accounts'}).getByRole('option'),
+      ).toHaveText(['EUR · Euro', 'GBP · British Pound']);
+      await expect(dialog.getByRole('listbox').getByRole('group').nth(1)).toHaveAccessibleName(
+        'Other currencies',
+      );
+      await expect(dialog.getByRole('option', {selected: true})).toHaveText('GBP · British Pound');
+      await search.fill('example');
+      await expect(dialog).toContainText('No matching currency. Clear the search to see them all.');
+      await search.fill('eur');
+      await page.setViewportSize({width: 390, height: 844});
+      await expect(dialog).toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue('eur');
+      await search.fill('');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(picker).toBeFocused();
+      await expect(picker).toHaveText('GBP · British Pound');
+
+      await page.setViewportSize({width: 1440, height: 900});
+      await picker.click();
+      await search.fill('yen');
+      await expect(dialog.getByRole('option')).toHaveText(['JPY · Japanese Yen']);
+      await search.fill('');
+      await dialog.getByRole('option', {name: 'EUR · Euro'}).click();
       await expect(dialog).toBeHidden();
       await expect(picker).toHaveText('EUR · Euro');
-      await expect(save).toHaveText('Use EUR');
+      await expect(save).toHaveAccessibleName('Use EUR');
       await expect(suggested).toBeHidden();
 
       await page.clock.install();
@@ -184,6 +204,38 @@ test.describe('choosing the main currency', () => {
       await expect(picker).toHaveText('EUR · Euro');
     });
 
+    for (const {height, opensAt, shown} of [
+      {
+        height: 280,
+        opensAt: 'its title and search, which scroll with it',
+        shown: (dialog: Locator) => dialog.getByRole('combobox'),
+      },
+      {
+        height: 900,
+        opensAt: 'the picked currency',
+        shown: (dialog: Locator) => dialog.getByRole('option', {name: /^ZAR/, selected: true}),
+      },
+    ])
+      test(`in a window ${height}px high the list opens at ${opensAt}`, async ({
+        page,
+        bankData,
+      }) => {
+        const {picker} = await askOnAccounts(page, bankData);
+        await page.setViewportSize({width: 1440, height});
+        const dialog = page.getByRole('dialog', {name: 'Main currency'});
+        await picker.click();
+        await dialog.getByRole('option', {name: /^ZAR/}).click();
+        await expect(dialog).toBeHidden();
+        await expect(picker).toHaveText(/^ZAR/);
+        await picker.click();
+        const title = dialog.getByRole('heading', {name: 'Main currency'});
+        await expect(title).toBeFocused();
+        await nextFrames(page);
+        await nextFrames(page);
+        for (const part of [title, shown(dialog)])
+          await expect.poll(() => isInScroller(part)).toBe(true);
+      });
+
     test('a failed save keeps the pick and says so once, and saving again saves it', async ({
       page,
       bankData,
@@ -204,23 +256,174 @@ test.describe('choosing the main currency', () => {
       await picker.click();
       await page
         .getByRole('dialog', {name: 'Main currency'})
-        .getByRole('button', {name: 'EUR Euro'})
+        .getByRole('option', {name: 'EUR · Euro'})
         .click();
       await expect(picker).toHaveText('EUR · Euro');
+      await page.setViewportSize({width: 320, height: 1400});
+      await page.addStyleTag({content: 'html { font-size: 150%; }'});
+      const places = async () => ({
+        picker: await boxOf(picker),
+        save: await boxOf(setup.getByRole('button').last()),
+        below: await boxOf(accountsPage(page).main.getByRole('region').nth(1)),
+      });
+      const before = await places();
 
-      await save.click();
+      const release = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
+      try {
+        await save.click();
+        const saving = setup.getByRole('button', {name: 'Saving…'});
+        await expect(saving).toHaveAttribute('aria-disabled', 'true');
+        await expect(picker).toBeDisabled();
+        expect(layoutShifts(before, await places())).toEqual([]);
+      } finally {
+        release();
+      }
       await expect(setup.getByRole('alert')).toHaveText("Couldn't save the currency. Try again.");
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save the currency. Try again.")),
       ).toBe(1);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await expect(picker).toHaveText('EUR · Euro');
+      expect(layoutShifts(before, await places())).toEqual([]);
 
-      await save.click();
+      await setup.getByRole('button', {name: 'Try again'}).press('Enter');
       await expect(setup).toBeHidden();
+      await expect(page.locator('main :focus')).toHaveCount(1);
       expect(saved).toEqual(['EUR']);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
+
+    test('a save whose answer never arrives counts as saved once the currency is read again', async ({
+      page,
+      bankData,
+    }) => {
+      const {setup, save} = await askOnAccounts(page, bankData);
+      await loseReplies(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
+      await save.click();
+      await expect(setup).toBeHidden();
+    });
+
+    test("saving isn't offered offline, and the line under the button says why", async ({
+      page,
+      bankData,
+      context,
+    }) => {
+      const {setup, picker, save, suggested} = await askOnAccounts(page, bankData);
+      await expect(suggested).toBeVisible();
+      const before = await boxOf(setup);
+      await context.setOffline(true);
+      await expect(save).toBeDisabled();
+      await expect(setup.getByRole('status').first()).toHaveText('Offline · Connect to save');
+      await expect(picker).toHaveAccessibleDescription('Offline · Connect to save');
+      expect((await boxOf(setup)).height).toBeCloseTo(before.height, 0);
+      await context.setOffline(false);
+      await expect(save).toBeEnabled();
+      await expect(suggested).toBeVisible();
+    });
+  });
+
+  test.describe('saving puts focus on what takes the place of the question', () => {
+    test.use({hasTouch: true});
+
+    const inTwoCurrencies = {
+      bankName: 'Example Bank',
+      accounts: [accountIn('EUR'), accountIn('GBP', 3)],
+    };
+    const useGbp = (page: Page) =>
+      page.getByRole('region', {name: QUESTION}).getByRole('button', {name: 'Use GBP'});
+
+    for (const {how, press} of [
+      {how: 'Enter', press: (save: Locator) => save.press('Enter')},
+      {how: 'a tap', press: (save: Locator) => save.tap()},
+    ]) {
+      for (const {path, name} of [
+        {path: '/', name: 'Home'},
+        {path: '/trends', name: 'Trends'},
+      ])
+        test(`on ${name}, with ${how}: the wait, then the page`, async ({page, bankData}) => {
+          await bankData(inTwoCurrencies);
+          await page.goto(path);
+          await press(useGbp(page));
+          const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
+          await expect(recalculating).toBeFocused();
+          await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
+          await expect(recalculating).toBeHidden({timeout: 10_000});
+          const title = page.getByRole('heading', {level: 1, name});
+          await expect(title).toBeFocused();
+          await expect(title).toHaveCSS('outline-style', 'none');
+          await expect(page.getByRole('main').getByText(`${name} has loaded`)).toHaveCount(1);
+        });
+    }
+
+    test('on Accounts, with a tap: the next control', async ({page, bankData}) => {
+      await bankData(inTwoCurrencies);
+      await page.goto('/accounts');
+      await useGbp(page).tap();
+      await expect(useGbp(page)).toBeHidden();
+      await expect(page.locator('main :focus')).toHaveCount(1);
+    });
+  });
+
+  test('after a first fetch that brings two currencies, Home says the question, not that it has loaded', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    let fetched = false;
+    await transformBankConnections(page, (connections) =>
+      fetched
+        ? connections
+        : connections.map((connection) => ({
+            ...connection,
+            lastSyncedAt: null,
+            lastSuccessfulSyncAt: null,
+            syncStatus: 'RUNNING',
+          })),
+    );
+    await page.goto('/');
+    const announced = page.getByRole('main').getByRole('status').filter({hasText: /\S/});
+    await expect(announced).toHaveText('Your data is on its way');
+    await connectIn(bankData, 'Example Second Bank', 'GBP', 3);
+    fetched = true;
+    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible({timeout: 15_000});
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(3);
+    await expect(announced).toHaveText(QUESTION);
+  });
+
+  test('after saving on Home, sections already read keep their names while the figures are read again, and empty ones stay away', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
+    const standsOut = await holdRequests(page, '**/bank-transactions/stands-out?**');
+    await page.goto('/');
+    const setup = page.getByRole('region', {name: QUESTION});
+    await expect(setup).toBeVisible();
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
+    await expect(home(page).section('Coming up')).toHaveCount(0);
+    const reads = await holdRequests(page, '**/recurring-series**');
+    try {
+      await setup.getByRole('button', {name: 'Use GBP'}).click();
+      await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
+      await expect.poll(() => reads.held.length).toBeGreaterThan(0);
+      await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
+      await expect(home(page).section('Coming up')).toHaveCount(0);
+      reads();
+      await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
+      const nameless = page.getByText('Loading the rest of Home');
+      const firstShown = await Promise.race([
+        home(page)
+          .section('Stands out this month')
+          .waitFor()
+          .then(() => 'named'),
+        nameless.waitFor({state: 'attached'}).then(() => 'nameless'),
+      ]);
+      expect(firstShown).toBe('named');
+      await expect(home(page).section('Latest transactions')).toBeVisible();
+    } finally {
+      reads();
+      standsOut();
+    }
   });
 
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({
