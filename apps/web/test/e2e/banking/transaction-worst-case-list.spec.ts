@@ -513,7 +513,12 @@ for (const width of [320, 390, 1440])
     await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${address.toString()}`);
-    await expect(list.chips).toHaveCount(13);
+    const filters = [...address.keys()].filter((key) => key !== 'search');
+    const chips = () =>
+      list.chips.evaluateAll((all) =>
+        all.map((chip) => (chip as HTMLElement).dataset.testid!.replace('filter-chip-', '')),
+      );
+    await expect.poll(async () => (await chips()).sort()).toEqual(filters.sort());
     await expectNoHorizontalOverflow(page);
     await atLargeText(page, () => expectNoHorizontalOverflow(page));
   });
