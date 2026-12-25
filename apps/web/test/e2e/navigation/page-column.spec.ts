@@ -105,7 +105,7 @@ for (const width of [1440, 1280]) {
 
 const titleMiddle = async (page: Page) => {
   const {y, height} = await boxOf(page.locator('main h1'));
-  return Math.round(y + height / 2);
+  return y + height / 2;
 };
 
 for (const width of [320, 390]) {
@@ -129,8 +129,7 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      const {y, height} = await boxOf(page.locator('main h1'));
-      places.push(y + height / 2);
+      places.push(await titleMiddle(page));
     }
     for (const place of places) expect(place).toBeCloseTo(places[0], 1);
   });
@@ -153,7 +152,7 @@ for (const width of [320, 390]) {
       boxOf(page.getByRole('button', {name: '1 bank needs attention'})),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
-    expect(await titleMiddle(page)).toBe(alone);
+    expect(await titleMiddle(page)).toBeCloseTo(alone, 1);
   });
 }
 
