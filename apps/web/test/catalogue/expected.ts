@@ -1175,6 +1175,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bone-row]:nth-child(2) .row-bones',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
+    {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones-columns',
@@ -2681,6 +2682,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-line-detail', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-line-large', part: ':scope > div', both: {height: 64}, wide: {height: 56}},
     {
       sample: 'row-line-detail',
       part: '.text-detail',

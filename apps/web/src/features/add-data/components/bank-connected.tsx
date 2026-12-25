@@ -142,7 +142,7 @@ function RowRoom({count}: {count: number}) {
   return (
     <div className='divide-y divide-transparent'>
       {Array.from({length: count}, (_, index) => (
-        <RowBones key={index} count={1} />
+        <RowBones key={index} count={1} largeMark />
       ))}
     </div>
   );

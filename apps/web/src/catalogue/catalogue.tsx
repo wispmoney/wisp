@@ -1466,6 +1466,16 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Line with the large bank mark'>
+            <div data-sample='row-line-large'>
+              <RowLine
+                leading={<BankMark round large name='Example Bank' />}
+                title='Savings'
+                detail='••4300'
+                value='€1,234.56'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>
             <div data-sample='page-columns'>
               <PageFrame>
@@ -1742,6 +1752,11 @@ export function Catalogue() {
         <Specimen state='Of rows with cells from 1000 px'>
           <div data-sample='bones-cells'>
             <RowBones count={2} cells />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows with the large bank mark'>
+          <div data-sample='bones-large' className='wide:w-1/2'>
+            <RowBones count={1} largeMark />
           </div>
         </Specimen>
         <Specimen state='Still, before anything is asked for'>

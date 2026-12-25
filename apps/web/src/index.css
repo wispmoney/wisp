@@ -1351,7 +1351,7 @@
 
 @utility row-bones {
   --bone-inset: calc(var(--spacing-bone-mark) + var(--spacing) * 3);
-  height: var(--spacing-bone-strip);
+  height: max(var(--spacing-bone-mark), var(--spacing-bone-strip));
   background:
     radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) 0 center /
       var(--spacing-bone-mark) var(--spacing-bone-mark),

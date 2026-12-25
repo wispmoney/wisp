@@ -326,7 +326,7 @@ for (const {width, alike} of [
     width: 390,
     alike: [
       ['bones', 'row-dated'],
-      ['bones', 'row-line-detail'],
+      ['bones-large', 'row-line-large'],
     ],
   },
   {
@@ -334,6 +334,7 @@ for (const {width, alike} of [
     alike: [
       ['bones', 'row-dated'],
       ['bones', 'row-line-detail'],
+      ['bones-large', 'row-line-large'],
       ['bones-cells', 'row-cells-usual'],
     ],
   },

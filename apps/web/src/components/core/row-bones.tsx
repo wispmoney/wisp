@@ -8,16 +8,36 @@ type RowBonesProps = {
   columns?: keyof typeof LIST_COLUMNS;
   cells?: boolean;
   still?: boolean;
+  largeMark?: boolean;
 };
 
-export function RowBones({count, columns = 1, cells = false, still = false}: RowBonesProps) {
+export function RowBones({
+  count,
+  columns = 1,
+  cells = false,
+  still = false,
+  largeMark = false,
+}: RowBonesProps) {
   return (
     <div aria-hidden className={cn('@container', !still && 'motion-safe:animate-breathe')}>
       <div className={LIST_COLUMNS[columns]}>
         {Array.from({length: count}, (_, index) => (
           <div key={index} data-bone-row className='@container/rows'>
-            <div className={cn('flex min-h-row items-center', ROW_ROOM, cells && CELLS_ROW, FOLDED_ROOM)}>
-              <span className={cn('row-bones w-full', cells && 'wide:h-bone-mark')} />
+            <div
+              className={cn(
+                'flex min-h-row items-center',
+                ROW_ROOM,
+                cells && CELLS_ROW,
+                !largeMark && FOLDED_ROOM,
+              )}
+            >
+              <span
+                className={cn(
+                  'row-bones w-full',
+                  largeMark && '[--spacing-bone-mark:var(--spacing-way-mark)]',
+                  cells && 'wide:h-bone-mark',
+                )}
+              />
             </div>
           </div>
         ))}
