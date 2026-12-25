@@ -1272,6 +1272,9 @@ export function Catalogue() {
           <Specimen state='Mark of a chosen category'>
             <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
           </Specimen>
+          <Specimen state='Mark beside a category name in a table'>
+            <Mark data-sample='mark-cell' size='cell' icon={<ShoppingBasket />} />
+          </Specimen>
           <Specimen state='Row in a preview of a change'>
             <div data-sample='preview-row'>
               <PreviewRow
