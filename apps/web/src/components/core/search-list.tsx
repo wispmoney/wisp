@@ -213,6 +213,7 @@ export function SearchList(props: SearchListProps) {
       <div
         ref={list}
         data-search-list
+        className='flow-root'
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
         }}
