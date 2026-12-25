@@ -25,7 +25,10 @@ export function Mark({icon, tone, size = 'row', className, style, ...props}: Mar
       aria-hidden
       style={tone ? ({...style, '--tone': tone} as CSSProperties) : style}
       className={cn(
-        'grid shrink-0 place-items-center rounded-full [&_svg]:size-[51%] [&_svg]:icon-stroke',
+        'grid shrink-0 place-items-center rounded-full',
+        size === 'cell'
+          ? '[&_svg]:size-cell-glyph [&_svg]:icon-stroke-small'
+          : '[&_svg]:size-[51%] [&_svg]:icon-stroke',
         SIZES[size],
         tone ? 'mark-tone' : 'bg-surface text-ink-soft',
         className,

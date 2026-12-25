@@ -16,6 +16,7 @@ export type Measured = Partial<{
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
+  strokeWidth: number;
   outlineStyle: string;
   outlineWidth: number;
   outlineOffset: number;
@@ -903,6 +904,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 37, height: 37},
       wide: {width: 32, height: 32},
     },
+    {sample: 'mark-cell', both: {width: 23, height: 23}},
+    {sample: 'mark-cell', part: 'svg', both: {width: 14, height: 14, strokeWidth: 2.1}},
     {
       sample: 'mark-tone',
       light: {backgroundColor: '#e1ebe8', color: '#026956'},

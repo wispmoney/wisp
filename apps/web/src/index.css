@@ -716,6 +716,7 @@
   --spacing-date: 3.65em;
   --spacing-date-year: 6.3em;
   --spacing-cell-mark: 23px;
+  --spacing-cell-glyph: 14px;
   --spacing-identity-mark: 53px;
   --spacing-identity-mark-wide: 42px;
   --spacing-property: 46px;
@@ -883,6 +884,7 @@
 
   --icon-stroke: 1.85;
   --icon-stroke-current: 2;
+  --icon-stroke-small: 2.1;
   --under-lid: 0px;
   --focus-width: 2.5px;
   --press-scale: 0.97;
@@ -1320,6 +1322,10 @@
 
 @utility icon-stroke {
   stroke-width: var(--icon-stroke);
+}
+
+@utility icon-stroke-small {
+  stroke-width: var(--icon-stroke-small);
 }
 
 @utility icon-stroke-current {
