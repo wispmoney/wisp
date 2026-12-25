@@ -26,6 +26,7 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
+import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {SearchField} from '@/components/core/field';
@@ -125,6 +126,7 @@ const COLOURS = [
   'positive',
   'negative',
   'attention',
+  'sample-brand',
   'bank-mark-plate',
 ];
 
@@ -399,8 +401,18 @@ export function Catalogue() {
         </ul>
       </Chapter>
 
-      <Chapter id='wordmark' title='Wordmark'>
+      <Chapter id='wordmark' title='Logo'>
         <Specimens>
+          {(['link', 'message', 'splash'] as const).map((size) => (
+            <Specimen
+              key={size}
+              state={{link: 'In a link', message: 'Above a message', splash: 'At start'}[size]}
+            >
+              <span className='flex w-fit' data-sample={`symbol-${size}`}>
+                <BrandSymbol size={size} />
+              </span>
+            </Specimen>
+          ))}
           <Specimen state='Link to Home'>
             <span className='flex' data-sample='wordmark-link'>
               <Wordmark />

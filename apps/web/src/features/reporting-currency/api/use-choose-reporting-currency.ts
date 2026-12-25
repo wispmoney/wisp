@@ -3,6 +3,7 @@ import type {ReportingCurrency, ReportingCurrencyUpdateRequest} from '@wisp/cont
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
+import {storeAnswer} from '@/utils/last-refresh';
 
 import {
   noteReportingCurrency,
@@ -25,7 +26,7 @@ export function useChooseReportingCurrency() {
       } satisfies ReportingCurrencyUpdateRequest),
     onSuccess: async (saved) => {
       const previous = queryClient.getQueryData<ReportingCurrency>(reportingCurrencyQueryKey);
-      queryClient.setQueryData(reportingCurrencyQueryKey, saved);
+      storeAnswer(queryClient, reportingCurrencyQueryKey, saved);
       // apps/web/docs/frontend-conventions.md, "Query caches": the chooser checks both the noted and the cached
       // currency.
       const changed = noteReportingCurrency(queryClient, saved);

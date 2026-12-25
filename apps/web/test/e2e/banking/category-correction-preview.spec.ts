@@ -533,9 +533,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         await paymentDetails(page).close.click();
         await expect(paymentDetails(page).root).toBeHidden();
         await page.clock.runFor(11_000);
-        await expect(
-          page.getByTitle("Can't reach Wisp. Changes can't be saved until the connection returns."),
-        ).toHaveCount(0);
+        await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(preview);
         releasePreview();

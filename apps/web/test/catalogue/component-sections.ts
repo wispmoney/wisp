@@ -8,6 +8,8 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Icon button': ['icon-buttons'],
   Badge: ['badges'],
   Navigation: ['navigation', 'wordmark'],
+  Symbol: ['wordmark'],
+  'Line for old figures': ['state-lines'],
   Card: ['cards'],
   Row: ['rows', 'lists'],
   'Totals and headings': ['total'],

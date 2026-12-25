@@ -42,6 +42,8 @@ const twMerge = extendTailwindMerge({
           'row',
           'detail',
           'message',
+          'message-bar',
+          'message-strip',
           'amount',
         ],
         ...['link', 'control', 'button', 'cents', 'sheet-title', 'panel-title', 'option'],
