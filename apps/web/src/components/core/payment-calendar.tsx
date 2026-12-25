@@ -26,7 +26,7 @@ type PaymentCalendarProps = {
   onChoose: (date: string | undefined) => void;
   lit?: string;
   onLight?: (date: string | undefined) => void;
-  waits?: 'every-day' | 'past-days';
+  waits?: boolean;
 };
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -45,7 +45,7 @@ const FILLS = {
 
 const LOOKS = {
   grid: 'min-h-day justify-between rounded-row px-0.5 py-1.5',
-  strip: 'min-h-day-pill-height w-day-pill shrink-0 justify-center gap-1 rounded-day',
+  strip: 'min-h-day-pill-height w-day-pill shrink-0 justify-center gap-1 rounded-day py-2.25',
 } as const;
 
 function LateIcon() {
@@ -130,13 +130,12 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
       .filter(Boolean)
       .join(', ');
     let fill: keyof typeof FILLS = 'empty';
-    const isWaiting = waits === 'every-day' || (waits === 'past-days' && day < today);
-    if (isWaiting) fill = 'waits';
+    if (waits) fill = 'waits';
     else if (payment) fill = day === chosen ? 'chosen' : 'due';
     const button = {
       type: 'button',
       'data-day': day,
-      'aria-hidden': isWaiting || undefined,
+      'aria-hidden': waits || undefined,
       'data-lit': (payment && lit === day) || undefined,
       'aria-pressed': payment ? day === chosen : undefined,
       disabled: !payment,
@@ -189,7 +188,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         <span aria-hidden className='contents'>
           <span
             className={cn(
-              'flex h-lh flex-wrap items-center justify-center gap-x-1 overflow-hidden text-chip',
+              'flex min-h-lh flex-wrap items-center justify-center gap-x-1 text-chip',
               isToday && 'text-action group-aria-pressed/day:text-on-action',
             )}
           >
@@ -215,7 +214,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           role='group'
           aria-label={label}
           data-payment-calendar='strip'
-          aria-busy={waits ? true : undefined}
+          aria-busy={waits || undefined}
           tabIndex={pressable.length > 0 ? -1 : 0}
           className='relative no-scrollbar flex snap-x snap-proximity scroll-px-edge gap-0.75 overflow-x-auto overscroll-x-contain px-edge py-1.25 focus-inside *:snap-start'
         >
@@ -240,7 +239,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         role='group'
         aria-label={label}
         data-payment-calendar='grid'
-        aria-busy={waits ? true : undefined}
+        aria-busy={waits || undefined}
         className='grid grid-cols-7 gap-day-gap text-center'
       >
         {days.map(cell)}

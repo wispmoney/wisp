@@ -4,7 +4,7 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, pageScroller} from '../../utils/layout';
 import {
   calendar,
   calendarDay,
@@ -140,28 +140,53 @@ const movedTexts = (page: Page) =>
   );
 
 for (const width of [1440, 390])
-  test(`with a bill 3 weeks late, no words move while Upcoming loads at ${width}px, on a first visit and the next`, async ({
+  test(`no words move while Upcoming loads at ${width}px: first with a bill 3 weeks late, then once it is paid`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
     await recordReadable(page);
-    for (const visit of ['first', 'next']) {
+    for (const bills of [[ENERGY, PHONE], [PHONE]]) {
+      await mockRecurringPage(page, recurringLists(bills));
       const release = await holdRequests(page, EXPECTED, {times: 1});
-      const today = calendar(page).locator(`[data-day="${TODAY}"] :text-is("15")`);
+      const today = calendarDay(page, TODAY).getByText('15', {exact: true});
       try {
         await page.goto('/upcoming');
         await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        await expect(today).toBeVisible({visible: visit === 'next'});
+        await expect(today).toBeHidden();
       } finally {
         release();
       }
-      await expect(section(page, 'Late')).toBeVisible();
+      await expect(section(page, 'Tuesday 20 October')).toBeVisible();
+      await expect(section(page, 'Late')).toHaveCount(bills.length - 1);
       await expect(today).toBeVisible();
-      expect(await movedTexts(page), visit).toEqual([]);
+      expect(await movedTexts(page)).toEqual([]);
     }
   });
+
+test('the days that stand after 2 seconds stay where they are when the late bill turns out paid', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await page.goto('/upcoming');
+  await expect(section(page, 'Late')).toBeVisible();
+
+  await mockRecurringPage(page, recurringLists([PHONE]));
+  const release = await holdRequests(page, EXPECTED, {times: 1});
+  const today = calendarDay(page, TODAY).getByText('15', {exact: true});
+  let before: number;
+  try {
+    await page.reload();
+    await expect(today).toBeVisible();
+    before = (await boxOf(today)).y;
+  } finally {
+    release();
+  }
+  await expect(section(page, 'Tuesday 20 October')).toBeVisible();
+  await expect(calendarDay(page, '2026-09-24')).toBeDisabled();
+  expect((await boxOf(today)).y).toBeCloseTo(before, 0);
+});
 
 test('on a first visit without an answer, the days stand after 2 seconds', async ({page}) => {
   await mockRecurringPage(page, recurringLists([PHONE]));
@@ -277,7 +302,10 @@ for (const [currency, rate] of [
         await at(page, async () => {
           await expect(calendarDay(page, '2026-11-12')).toBeEnabled();
           await expect.poll(cut, `${width}px`).toEqual([]);
-          await expect(calendarDay(page, '2026-11-01')).toContainText('Today');
+          for (const words of ['Today', /^1( Nov)?$/])
+            await expect(
+              calendarDay(page, '2026-11-01').getByText(words, {exact: true}),
+            ).toBeVisible();
         });
       }
     await expect(calendarDay(page, '2026-11-12')).toHaveAccessibleName(
@@ -365,7 +393,7 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   await page.setViewportSize({width: 1280, height: 900});
   await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
   await page.goto('/upcoming');
-  const side = page.getByRole('complementary', {name: 'Coming up'});
+  const side = page.getByRole('complementary', {name: 'Coming up'}).locator('..');
   for (const day of ['2026-10-20', '2026-09-24']) {
     await calendarDay(page, day).click();
     await expect(page).toHaveURL(new RegExp(`day=${day}`));
@@ -382,29 +410,95 @@ test('a failed read of the lists alone says so in All recurring too', async ({pa
   await expect(page.getByRole('button', {name: 'Back', exact: true})).toBeVisible();
 });
 
-test('the late count in All recurring ends at Late, whatever was scrolled, and leaves no Back step behind', async ({
+for (const width of [390, 1440])
+  test(`at ${width}px, a late row's amount stands as high as in any row, unless a price hint stands under it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const plain = bill(7, 'Example Rent', '2026-10-03');
+    const hinted = bill(8, 'Example Gym', '2026-10-04', {flags: ['LATE', 'HIGHER_THAN_USUAL']});
+    await mockRecurringPage(page, recurringLists([plain, hinted, PHONE]));
+    await page.goto('/upcoming');
+    const amountIn = async (name: string) => {
+      const line = row(page, name);
+      const [amount, whole] = [await boxOf(line.getByText('€30.00')), await boxOf(line)];
+      return Math.round(amount.y - whole.y);
+    };
+    await expect(row(page, 'Example Gym').getByText('Higher than usual')).toBeVisible();
+    expect(await amountIn('Example Rent')).toBe(await amountIn('Example Phone'));
+    expect(await amountIn('Example Gym')).toBeLessThan(await amountIn('Example Phone'));
+  });
+
+test('a price hint without room beside how late the payment is goes, and the amount stands as in any row', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 390, height: 600});
-  const coming = Array.from({length: 25}, (_, index) =>
-    bill(40 + index, `Example Bill ${index + 1}`, `2026-10-${16 + (index % 15)}`),
-  );
-  await mockRecurringPage(page, recurringLists([ENERGY, ...coming]));
-  await page.goto('/help');
+  await page.setViewportSize({width: 320, height: 900});
+  const ranged = {
+    ...WATER,
+    amountKind: 'VARIABLE' as const,
+    amountRange: {low: '1987.00', high: '12534.00'},
+  };
+  await mockRecurringPage(page, recurringLists([ranged, bill(9, 'Example Rent', '2026-10-20')]));
   await page.goto('/upcoming');
-  const late = section(page, 'Late');
-  await expect(late).toBeAttached();
-  await calendar(page).hover();
-  await page.mouse.wheel(0, 700);
-  await expect(late).not.toBeInViewport();
-  await showAllRecurring(page);
-  await row(page, 'Example Energy').first().getByRole('button').click();
-  await expect(detail(page)).toContainText('Example Energy');
-  await page.keyboard.press('Escape');
-  await expect(detail(page)).toBeHidden();
-  await page.getByRole('button', {name: '1 late', exact: true}).click();
-  await expect(late).toBeFocused();
-  await expect(late).toBeInViewport({ratio: 1});
-  await page.goBack();
-  await expect(page).toHaveURL(/\/help$/);
+  const late = row(section(page, 'Late'), 'Example Water');
+  await expect(late.getByText('3 days late')).toBeInViewport();
+  await expect(late.getByText('12,534')).toHaveCount(0);
+  const heightOf = async (line: Locator, amount: string) =>
+    Math.round((await boxOf(line.getByText(amount))).y - (await boxOf(line)).y);
+  expect(await heightOf(late, 'about €46')).toBe(
+    await heightOf(row(page, 'Example Rent'), '€30.00'),
+  );
 });
+
+for (const at of [atUsualText, atLargeText])
+  for (const width of [320, 390])
+    test(`the date strip keeps room above and below its words at ${width}px${at === atLargeText ? ' and large text' : ''}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await mockRecurringPage(page, recurringLists([PHONE]));
+      await page.goto('/upcoming');
+      await at(page, async () => {
+        const day = calendarDay(page, '2026-10-20');
+        await expect(day).toBeEnabled();
+        const [box, words, mark] = [
+          await boxOf(day),
+          await boxOf(day.getByText('Tue', {exact: true})),
+          await boxOf(day.locator('.ring-2')),
+        ];
+        expect(words.y - box.y).toBeGreaterThanOrEqual(8);
+        expect(box.y + box.height - mark.y - mark.height).toBeGreaterThanOrEqual(8);
+      });
+    });
+
+for (const width of [390, 1440])
+  test(`at ${width}px the late count in All recurring ends at Late, whatever was scrolled, and leaves no Back step behind`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 600});
+    const coming = Array.from({length: 25}, (_, index) =>
+      bill(40 + index, `Example Bill ${index + 1}`, `2026-10-${16 + (index % 15)}`),
+    );
+    await mockRecurringPage(page, recurringLists([ENERGY, ...coming]));
+    await page.goto('/help');
+    await page.goto('/upcoming');
+    const late = section(page, 'Late');
+    await expect(late).toBeAttached();
+    await calendar(page).hover();
+    await page.mouse.wheel(0, 700);
+    await expect
+      .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
+      .toBeGreaterThan(100);
+    await showAllRecurring(page);
+    await row(page, 'Example Energy').first().getByRole('button').click();
+    await expect(detail(page)).toContainText('Example Energy');
+    await page.keyboard.press('Escape');
+    await expect(detail(page)).toBeHidden();
+    await page.getByRole('button', {name: '1 late', exact: true}).press('Enter');
+    await expect(late).toBeFocused();
+    await expect(late).toBeInViewport({ratio: 1});
+    await page.keyboard.press('Tab');
+    await expect(row(late, 'Example Energy').getByRole('button')).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/help$/);
+  });

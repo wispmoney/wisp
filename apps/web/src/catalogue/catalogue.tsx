@@ -1353,19 +1353,6 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
-          <Specimen state='A detail that stays whole: the second value goes first'>
-            <div className='@container/rows'>
-              <Row
-                data-sample='row-second-gives-way'
-                leading={<Mark icon={<ShoppingBasket />} />}
-                title='Example Shop'
-                detail={<span className='whitespace-nowrap'>Expected 3 Oct · 12 days late</span>}
-                value='−€23.40'
-                secondValue='Higher than usual'
-                secondValueGivesWay
-              />
-            </div>
-          </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>
             <Row
               data-sample='row-cells'
@@ -1410,7 +1397,12 @@ export function Catalogue() {
             <div data-sample='page-columns'>
               <PageFrame>
                 <PageColumns
-                  main={<GroupHeading title='Main column' value='−€42.10' />}
+                  main={
+                    <>
+                      <GroupHeading title='Main column' value='−€42.10' />
+                      <GroupHeading title='Longer than the side' value='−€8.40' />
+                    </>
+                  }
                   side={<GroupHeading title='Side column' value='+€12.00' />}
                   sideLabel='Side column'
                 />

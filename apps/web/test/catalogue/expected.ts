@@ -2065,19 +2065,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '3.35544e+07px'},
     },
     {
-      sample: 'payment-calendar-waits-past-days',
-      part: '[data-day="2026-06-17"]',
-      both: {height: 89},
-      wide: {height: 87.3},
-      ...paint('backgroundColor', SURFACE),
-    },
-    {
-      sample: 'payment-calendar-waits-past-days',
-      part: '[data-day="2026-06-22"]',
-      ...paint('backgroundColor', TRANSPARENT),
-    },
-    {
-      sample: 'payment-calendar-waits-every-day',
+      sample: 'payment-calendar-waits',
       part: '[data-day="2026-06-22"]',
       both: {height: 89},
       wide: {height: 87.3},
@@ -2612,12 +2600,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'row-second-long', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-second-gives-way', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
     {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {
+      sample: 'page-columns',
+      part: ':scope > div > div > :last-child',
+      wide: {height: 154.4},
+    },
     {
       sample: 'page-title-row',
       part: 'header',

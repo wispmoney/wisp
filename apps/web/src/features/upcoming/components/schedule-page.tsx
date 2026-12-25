@@ -144,9 +144,10 @@ export function SchedulePage({
   const [remembered] = useState(() => rememberedFirstDay(today));
   const isInTime = useIsInTime('visit');
   const answered = schedule?.firstDay;
-  const firstDay = answered ?? remembered ?? today;
-  const waitingDays = remembered ? 'past-days' : 'every-day';
-  const waits = !answered && isInTime ? waitingDays : undefined;
+  const [readFrom, setReadFrom] = useState<string>();
+  const expectedFirst = remembered ?? today;
+  if (!answered && !isInTime && !readFrom) setReadFrom(expectedFirst);
+  const starts = answered ? [answered, readFrom ?? answered].sort() : [expectedFirst];
   useEffect(() => {
     if (answered) rememberFirstDay(answered, today);
   }, [answered, today]);
@@ -258,14 +259,14 @@ export function SchedulePage({
             schedule={schedule}
             direction={direction}
             currency={currency}
-            from={firstDay}
+            from={starts[0]}
             to={to}
             today={today}
             chosen={own ? day : search.day}
             onChoose={(next) => show({day: next})}
             lit={lit}
             onLight={setLit}
-            waits={waits}
+            waits={!answered && isInTime}
           />
         </div>
         <p role='status' className='sr-only'>

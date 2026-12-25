@@ -96,18 +96,9 @@ export function CalendarParts() {
             />
           </div>
         </Specimen>
-        <Specimen state='Before the payments are known: the first day known, then not'>
-          <div className='flex flex-col gap-8'>
-            {(['past-days', 'every-day'] as const).map((waits) => (
-              <div key={waits} data-sample={`payment-calendar-waits-${waits}`}>
-                <PaymentCalendar
-                  {...TWO_WEEKS}
-                  payments={NO_PAYMENTS}
-                  onChoose={nothing}
-                  waits={waits}
-                />
-              </div>
-            ))}
+        <Specimen state='Before the payments are known'>
+          <div data-sample='payment-calendar-waits'>
+            <PaymentCalendar {...TWO_WEEKS} payments={NO_PAYMENTS} onChoose={nothing} waits />
           </div>
         </Specimen>
       </div>
