@@ -16,9 +16,9 @@ export async function mountWithoutDom(element: ReactNode) {
     ownerDocument: {...listens, nodeType: 9},
   };
   const root = createRoot(container as unknown as Container);
-  await act(async () => root.render(element));
+  await act(() => Promise.resolve(root.render(element)));
   return {
-    rerender: (next: ReactNode) => act(async () => root.render(next)),
-    unmount: () => act(async () => root.unmount()),
+    rerender: (next: ReactNode) => act(() => Promise.resolve(root.render(next))),
+    unmount: () => act(() => Promise.resolve(root.unmount())),
   };
 }

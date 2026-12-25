@@ -8,7 +8,13 @@ import type {
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  homeBankData,
+  paid,
+  standingOutHome,
+  toCategorize,
+} from '../../data/home-bank-data.data';
 import {
   API_URL,
   accountsPage,
@@ -21,6 +27,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {spentFigure} from '../../utils/trends';
@@ -459,6 +466,65 @@ test('when the connection drops while Home first loads, each section that has no
   await expect(latest.getByRole('listitem').first()).toBeVisible();
   await expect(latest.getByRole('link').first()).toBeFocused();
 });
+
+for (const {section, first, later} of [
+  {
+    section: 'Needs you',
+    first: '**/bank-transactions/review-counts',
+    later: ['**/bank-connections', '**/bank-imports', '**/import-reminders'],
+  },
+  {
+    section: 'Stands out this month',
+    first: '**/bank-transactions/stands-out?**',
+    later: ['**/reporting-currency'],
+  },
+  {
+    section: 'Spending',
+    first: '**/bank-transactions/spending-pace?**',
+    later: ['**/bank-connections/coverage?**'],
+  },
+])
+  test(`${section}, tried again offline, keeps its message and focus until everything it needs is back`, async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    let answer = (route: Route) => route.abort();
+    const dropped = await Promise.all(
+      [first, ...later].map((url) =>
+        holdRequests(page, url, {method: 'GET', then: (route) => answer(route)}),
+      ),
+    );
+    try {
+      await page.goto('/');
+      await expect.poll(() => dropped[0].held.length).toBeGreaterThan(0);
+      await context.setOffline(true);
+    } finally {
+      dropped.forEach((release) => release());
+    }
+    const part = home(page).section(section);
+    const again = part.getByRole('button', {name: /^Try(ing)? again/});
+    await expect(part.getByRole('alert').first()).toContainText("You're offline");
+    await again.first().press('Enter');
+    answer = (route) => route.fallback();
+    const held = await Promise.all(later.map((url) => holdRequests(page, url, {method: 'GET'})));
+    try {
+      const firstAnswer = page.waitForResponse(first);
+      await context.setOffline(false);
+      await (await firstAnswer).finished();
+      await expect.poll(() => held.some((one) => one.held.length > 0)).toBe(true);
+      await nextFrames(page);
+      await expect(part.getByRole('alert')).toContainText("You're offline");
+      await expect(again).toHaveAccessibleName('Trying again…');
+      await expect(again).toBeFocused();
+    } finally {
+      held.forEach((release) => release());
+    }
+    await expect(again).toHaveCount(0);
+    await expect(part.locator(':focus')).toBeVisible();
+  });
 
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({
   page,

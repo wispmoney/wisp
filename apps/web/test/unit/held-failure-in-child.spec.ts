@@ -92,7 +92,10 @@ type Read = Awaited<ReturnType<typeof readInParent>>;
 
 async function expectPressOver({client, connect, says}: Read) {
   await connect(false);
-  await act(async () => void client.refetchQueries({queryKey: KEY}));
+  await act(() => {
+    void client.refetchQueries({queryKey: KEY});
+    return Promise.resolve();
+  });
   await settle();
   expect(says()).toBe(DEVICE_OFFLINE);
   await connect(true);
@@ -118,7 +121,10 @@ test('a press on a read that already waits keeps its message once it loads', asy
   const read = await readInParent();
   await read.answer(({reject}) => reject(SERVER));
   await read.connect(false);
-  await act(async () => void read.client.refetchQueries({queryKey: KEY}));
+  await act(() => {
+    void read.client.refetchQueries({queryKey: KEY});
+    return Promise.resolve();
+  });
   await settle();
   await read.press();
   await read.connect(true);
