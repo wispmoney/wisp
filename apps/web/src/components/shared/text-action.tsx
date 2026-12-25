@@ -5,12 +5,11 @@ import {cn} from '@/utils/cn';
 
 type TextActionProps = Omit<ButtonProps, 'variant' | 'size'> & {
   destructive?: boolean;
-  atEnd?: boolean;
   size?: 'sm' | 'wrapping';
 };
 
 export const TextAction = forwardRef<HTMLButtonElement, TextActionProps>(
-  ({destructive = false, atEnd = false, size = 'sm', className, ...props}, ref) => (
+  ({destructive = false, size = 'sm', className, ...props}, ref) => (
     <Button
       ref={ref}
       variant={destructive ? 'destructiveGhost' : 'ghost'}
@@ -18,7 +17,6 @@ export const TextAction = forwardRef<HTMLButtonElement, TextActionProps>(
       className={cn(
         'w-fit px-2 font-normal',
         !destructive && 'text-primary hover:text-primary',
-        atEnd && 'justify-end',
         className,
       )}
       {...props}

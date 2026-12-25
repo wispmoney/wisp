@@ -54,10 +54,19 @@ export function spendingDays(pace: ScopedSpendingPace): SpendingDays {
 
 export type TransactionsSearch = Partial<BankTransactionSearchParams>;
 
-export function spendingLinks(pace: ScopedSpendingPace, date: string) {
+export const chosenAccounts = (
+  pace: ScopedSpendingPace,
+  chosen: string[] | undefined,
+): TransactionsSearch => (chosen ? {bankAccountIds: pace.scope.bankAccountIds} : {});
+
+export function spendingLinks(
+  pace: ScopedSpendingPace,
+  date: string,
+  chosen: string[] | undefined,
+) {
   const rule = (from: string): TransactionsSearch => ({
-    ...flowDrill('SPENDING', from, date, true),
-    bankAccountIds: pace.scope.bankAccountIds,
+    ...flowDrill('SPENDING', from, date),
+    ...chosenAccounts(pace, chosen),
   });
   return {through: rule(pace.start), only: rule(date)};
 }

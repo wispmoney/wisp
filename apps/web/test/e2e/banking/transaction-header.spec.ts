@@ -68,7 +68,7 @@ function everyFilter(bankAccounts: TestBankDataResponse['bankAccounts']) {
     categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
     cashFlows: JSON.stringify(['SPENDING', 'INCOME']),
     categorySources: JSON.stringify(['AI', 'MANUAL']),
-    baseAmount: 'PRESENT',
+    baseAmount: 'MISSING',
     categoryStatuses: JSON.stringify(['FAILED', 'CATEGORIZING']),
     recurringSeriesKey: '0123456789abcdef0123456789abcdef',
     merchantGroup: 'b_0123456789abcdef0123456789abcdef',

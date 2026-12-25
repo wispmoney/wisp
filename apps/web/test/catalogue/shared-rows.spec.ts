@@ -448,6 +448,26 @@ test('property rows whose text wraps keep 14 px between them', async ({page}) =>
   expect(lower.top - upper.bottom).toBeGreaterThanOrEqual(13.9);
 });
 
+test('a bill waiting for a bank shows the longest text that fits on its line, and says the whole of it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openCatalogue(page);
+  const bill = (at: number) => sample(page, 'row-awaiting').getByRole('link').nth(at);
+  const [one, two, , longOne, longTwo] = [0, 1, 2, 3, 4].map(bill);
+  await expect(one).toHaveText('Example WaterNo data yet from Example Bank€24.00');
+  await expect(two.getByText('No data yet from Example Bank and Sample Bank')).toBeVisible();
+  await expect(longOne.getByText(/^No data yet from \S/)).toBeVisible();
+  await expect(longTwo.getByText('No data yet from 2 banks', {exact: true})).toBeVisible();
+  await expect(longTwo).toHaveAccessibleName(/No data yet from .+ and .+ 2/);
+
+  await page.setViewportSize({width: 320, height: 900});
+  await atLargeText(page, async () => {
+    await expect(longTwo.getByText('No data yet', {exact: true})).toBeVisible();
+    await expect(longTwo).toHaveAccessibleName(/No data yet from .+ and .+ 2/);
+  });
+});
+
 const SHARED = ['property-rows', 'link-rows', 'task-rows', 'switch-rows', 'failed-loads', 'empty'];
 
 for (const width of [320, 390, 1000, 1440])

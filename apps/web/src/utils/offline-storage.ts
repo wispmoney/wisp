@@ -1,5 +1,5 @@
 import {createAsyncStoragePersister} from '@tanstack/query-async-storage-persister';
-import {type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
+import {type Query, type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
 import {
   type PersistQueryClientOptions,
   type PersistRetryer,
@@ -84,7 +84,11 @@ export function createOfflinePersistence(
 ): Omit<PersistQueryClientOptions, 'queryClient'> {
   const cache = queryClient.getQueryCache();
   const isShown = ({queryHash}: SavedQuery) => !!cache.get(queryHash)?.getObserversCount();
-  const readAt = ({queryHash, queryKey, state}: SavedQuery) => {
+  const readAt = ({
+    queryHash,
+    queryKey,
+    state,
+  }: Pick<Query, 'queryHash' | 'queryKey' | 'state'>) => {
     const query = isSavedBankData({queryKey}) && cache.get(queryHash);
     return query ? lastRefreshOf(query).readAt : state.dataUpdatedAt;
   };
@@ -211,7 +215,7 @@ export function createOfflinePersistence(
         savedQueryRoots.has(query.queryKey[0]) &&
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
-        withinOfflineLimit(query.state.dataUpdatedAt),
+        withinOfflineLimit(readAt(query)),
     },
   };
 }

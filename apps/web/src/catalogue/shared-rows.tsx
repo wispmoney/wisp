@@ -20,6 +20,7 @@ import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldBones} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
 import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
@@ -31,6 +32,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {StateLine} from '@/components/core/state-line';
 import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
+import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -382,6 +384,26 @@ function LinkRows() {
           </div>
         </Specimen>
       </div>
+      <Specimen state='A bill waiting for a bank'>
+        <div data-sample='row-awaiting'>
+          {[
+            ['Example Bank'],
+            ['Example Bank', 'Sample Bank'],
+            ['A', 'B', 'C'],
+            [LONG_NAME],
+            [LONG_NAME, `${LONG_NAME} 2`],
+          ].map((banks) => (
+            <RowLink
+              key={banks.join()}
+              to='/'
+              leading={BASKET}
+              title='Example Water'
+              detail={<FittingText texts={noDataYet(banks)} />}
+              value='€24.00'
+            />
+          ))}
+        </div>
+      </Specimen>
       <Specimen state='Links in text and as a button'>
         <p className='font-text text-copy text-ink'>
           Import a statement, or{' '}
@@ -464,6 +486,13 @@ function TaskRows() {
             icon={<Shapes />}
             title='12 transactions have no category'
             action={<TextLink to='/'>Categorize</TextLink>}
+          />
+        </div>
+        <div data-sample='task-wrapped' className='w-64 max-w-full'>
+          <TaskRow
+            icon={<Shapes />}
+            title='1,284 uncategorized transactions'
+            action={<Button variant='soft'>Categorize</Button>}
           />
         </div>
         <div data-sample='task-close'>

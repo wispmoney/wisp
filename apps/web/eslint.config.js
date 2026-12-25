@@ -33,6 +33,11 @@ const NO_ACTIVE_ELEMENT = {
   message:
     'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
 };
+const NO_CHECK_VISIBILITY = {
+  property: 'checkVisibility',
+  message:
+    'Use isShown (src/utils/is-shown.ts): Safari has checkVisibility only from 17.4 (apps/web/docs/env-boundaries.md, "Supported browsers").',
+};
 const PAGE_LOAD_CLOCK =
   'Only src/utils/saved-data.ts keeps the page-load time; use loadedThisPage or withinOfflineLimit (apps/web/docs/frontend-conventions.md, "Query caches").';
 const NO_PAGE_LOAD_PROPERTIES = ['timeOrigin', 'timing'].map((property) => ({
@@ -213,6 +218,7 @@ export default [
       'no-restricted-properties': [
         'error',
         NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
         ...NO_PAGE_LOAD_PROPERTIES,
         ...NO_STORAGE_PROPERTIES,
       ],
@@ -255,7 +261,12 @@ export default [
   {
     files: ['src/utils/saved-data.ts'],
     rules: {
-      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT, ...NO_STORAGE_PROPERTIES],
+      'no-restricted-properties': [
+        'error',
+        NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
+        ...NO_STORAGE_PROPERTIES,
+      ],
       'no-restricted-syntax': ['error', ...SOURCE_SYNTAX],
     },
   },
@@ -263,7 +274,12 @@ export default [
     files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
     rules: {
       'no-restricted-globals': 'off',
-      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT, ...NO_PAGE_LOAD_PROPERTIES],
+      'no-restricted-properties': [
+        'error',
+        NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
+        ...NO_PAGE_LOAD_PROPERTIES,
+      ],
     },
   },
   {

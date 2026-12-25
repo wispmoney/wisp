@@ -1,7 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import type {ComponentProps, ReactNode} from 'react';
 
-import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {sourceDrill} from '@/features/banking/utils/drill-links';
 
 import type {InsightsSearch} from '../types/trends-search';
@@ -26,14 +25,9 @@ export function NodeLink({
   ComponentProps<'a'>,
   'className' | 'style' | 'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'
 >) {
-  const missingBaseAmounts = useHasMissingBaseAmounts();
   if (source)
     return (
-      <Link
-        to='/transactions'
-        search={sourceDrill(source, period.start, period.end, missingBaseAmounts)}
-        {...props}
-      >
+      <Link to='/transactions' search={sourceDrill(source, period.start, period.end)} {...props}>
         {children}
       </Link>
     );

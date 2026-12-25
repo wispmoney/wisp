@@ -8,6 +8,7 @@ import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismi
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useInstallCard} from '@/features/install/use-install';
 import {useBankSync, useImportReminderStep} from '@/hooks/use-current-account';
+import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
 import {needsOf} from '../utils/needs';
@@ -17,14 +18,16 @@ const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
 
 export function useNeeds({
   connections,
+  connectionsRead,
   connectionsFailed,
   now,
 }: {
   connections: BankConnection[] | undefined;
+  connectionsRead: Read;
   connectionsFailed: boolean;
   now: number;
 }) {
-  const {reviewCounts, isError, error, refetch} = useGetBankTransactionReviewCounts();
+  const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const imports = useBankImports();
   const names = useAccountNames();
   const reminders = useImportReminders({enabled: imports.state === 'on'});
@@ -33,11 +36,9 @@ export function useNeeds({
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
   const install = useInstallCard(useIsMobile());
 
+  const remindersFailure = useRemindersFailure(imports, reminders);
   const noReminders =
-    imports.state === 'off' ||
-    (imports.state === 'unknown' && imports.isError) ||
-    reminders.isError ||
-    connectionsFailed;
+    imports.state === 'off' || remindersFailure !== undefined || connectionsFailed;
   const list = reminders.data;
   const needs = useMemo(() => {
     const banks = connections ?? (connectionsFailed ? [] : undefined);
@@ -64,20 +65,24 @@ export function useNeeds({
     reminderStep,
     install,
   ]);
+  const importReads = imports.state === 'off' ? [] : [imports, reminders];
+  const failure = useHeldFailure(countsRead, !reviewCounts, {
+    section: {missing: !needs, reads: [connectionsRead, ...importReads]},
+  });
   return {
     needs,
-    failure: isError ? {error, retry: () => refetch()} : undefined,
-    remindersFailure: remindersFailure(imports, reminders),
+    failure,
+    remindersFailure,
   };
 }
 
-function remindersFailure(
+function useRemindersFailure(
   imports: ReturnType<typeof useBankImports>,
   reminders: ReturnType<typeof useImportReminders>,
-) {
-  if (imports.state === 'unknown' && imports.isError)
-    return {error: imports.error, retry: () => imports.refetch()};
-  if (reminders.isError && !reminders.data)
-    return {error: reminders.error, retry: () => reminders.refetch()};
-  return undefined;
+): Failure | undefined {
+  const isChecked = imports.state === 'off' || (imports.state === 'on' && reminders.isSuccess);
+  const isImportsUnknown = imports.state === 'unknown';
+  return useHeldFailure(isImportsUnknown ? imports : reminders, !isChecked, {
+    section: {missing: !isChecked, reads: [isImportsUnknown ? reminders : imports]},
+  });
 }

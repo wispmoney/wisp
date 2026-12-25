@@ -15,6 +15,7 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {CategoryMark} from '@/features/banking/components/merchant-mark';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
@@ -38,7 +39,6 @@ import {
   messageText,
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
-import {CategoryMark} from '../transaction-row';
 import type {Step} from './transaction-details';
 
 export function IdentityMark({transaction}: {transaction: BankTransaction}) {

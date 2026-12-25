@@ -109,17 +109,25 @@ for (const {device, viewport} of [
       await expect(spentSummary(page)).toContainText('-€15.00');
     });
 
-    test('Daily figures lists every day, opens the transactions behind a figure, and Back reads that day', async ({
+    test('Day by day lists every day from the newest, opens the transactions behind a figure, and Back reads that day', async ({
       page,
     }) => {
       await readCurrentAccount(page);
       const history = await page.evaluate(() => window.history.length);
-      const {chart, dailyFigures, dailyTable} = home(page);
-      await dailyFigures.click();
-      const row = (day: string) => dailyTable.getByRole('row', {name: new RegExp(`^${day} `)});
-      await expect(row('4 October')).toHaveText(/€991\.20.*€950\.00.*€41\.20/);
-      await expect(row('6 October')).toHaveText(/€1,011\.20.*€0\.00/);
-      await expect(row('12 October')).toHaveText(/€1,089\.10.*-€15\.00/);
+      const {chart, dayByDay, dayTable} = home(page);
+      await dayByDay.click();
+      const row = (day: string) => dayTable.getByRole('row', {name: new RegExp(`^${day} `)});
+      await expect(dayTable.getByRole('columnheader')).toHaveText([
+        'Day',
+        'Spent',
+        'Total so far',
+        'Usual by then',
+      ]);
+      await expect(dayTable.getByRole('rowheader').first()).toHaveText(/19 October$/);
+      await expect(dayTable.getByRole('rowheader').last()).toHaveText(/1 October$/);
+      await expect(row('4 October')).toHaveText(/€41\.20.*€991\.20.*€950\.00/);
+      await expect(row('6 October')).toHaveText(/€0\.00.*€1,011\.20/);
+      await expect(row('12 October')).toHaveText(/-€15\.00.*€1,089\.10/);
       await expect(row('19 October')).toHaveText(/No data/);
       await row('5 October').getByRole('link', {name: '€1,011.20'}).click();
       await expect(page).toHaveURL(/\/transactions\?/);
@@ -134,15 +142,26 @@ for (const {device, viewport} of [
         'aria-valuetext',
         '5 October, €1,011.20 spent, usual €1,012.38',
       );
-      await expect(dailyFigures).toBeFocused();
+      await expect(dayByDay).toBeFocused();
+
+      await dayByDay.click();
+      await row('5 October').getByRole('link', {name: '€20.00'}).click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      expect(JSON.parse(opened(page).get('date')!)).toEqual({
+        from: '2026-10-05',
+        to: '2026-10-05',
+      });
+      await page.goBack();
+      await expect(chart).toHaveAttribute('aria-valuetext', /^5 October, /);
+      await expect(dayByDay).toBeFocused();
     });
 
-    test('Net flow opens the income and spending behind it, and Home in the navigation shows all accounts', async ({
+    test('Left over opens the income and spending behind it, and Home in the navigation shows all accounts', async ({
       page,
     }) => {
       await readCurrentAccount(page);
       await home(page)
-        .spending.getByRole('link', {name: /^Net flow/})
+        .spending.getByRole('link', {name: /^Left over so far/})
         .click();
       await expect(page).toHaveURL(/\/transactions\?/);
       await expect(listed(page, 'Example Market').first()).toBeVisible();

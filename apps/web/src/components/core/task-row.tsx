@@ -1,5 +1,5 @@
 import {X} from 'lucide-react';
-import type {ReactNode} from 'react';
+import type {MouseEventHandler, ReactNode} from 'react';
 
 import {IconButton} from './icon-button';
 import {Mark} from './mark';
@@ -10,14 +10,14 @@ type TaskRowProps = {
   title: ReactNode;
   detail?: ReactNode;
   action: ReactNode;
-  onClose?: () => void;
+  onClose?: MouseEventHandler<HTMLButtonElement>;
 };
 
 export function TaskRow({icon, urgent = false, title, detail, action, onClose}: TaskRowProps) {
   return (
     <div className='flex min-h-row items-center gap-x-row-gap py-2 font-text text-row text-ink'>
       <Mark icon={icon} tone={urgent ? 'var(--color-attention)' : undefined} />
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3'>
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5'>
         <div className='min-w-0 flex-[1_1_9rem]'>
           <p className='text-pretty wrap-anywhere'>{title}</p>
           {detail && (

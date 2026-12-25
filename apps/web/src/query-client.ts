@@ -22,7 +22,7 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
-import {noteFailedRefresh, noteGoodRefresh} from '@/utils/last-refresh';
+import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
@@ -93,7 +93,6 @@ const isFinalError = (error: Error) =>
   (error instanceof HttpError && [404, 429].includes(error.status));
 
 const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, QueryKey>) => {
-  noteFailedRefresh(query, error);
   if (
     error instanceof HttpError &&
     error.status === 401 &&
@@ -111,7 +110,6 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 };
 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
-  noteGoodRefresh(query);
   if (!isAccountQuery(query)) return;
   const account = data as Account;
   noteTabAccount(account);
@@ -147,8 +145,11 @@ class WispQueryClient extends QueryClient {
   }
 }
 
+const queryCache = new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess});
+trackRefreshes(queryCache);
+
 export const queryClient = new WispQueryClient({
-  queryCache: new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess}),
+  queryCache,
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
     queries: {

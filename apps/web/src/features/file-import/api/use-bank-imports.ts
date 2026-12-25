@@ -32,11 +32,18 @@ export const bankImportsQueryOptions = queryOptions({
 });
 
 export function useBankImports() {
-  const {data: list, error, isError, isFetching, refetch} = useQuery(bankImportsQueryOptions);
+  const {
+    data: list,
+    error,
+    isError,
+    isFetching,
+    fetchStatus,
+    refetch,
+  } = useQuery(bankImportsQueryOptions);
   const data = list?.imports;
   const state = importState(data !== undefined, error);
   const mapper = list?.mapper ?? false;
-  return {data, error, isError, isFetching, refetch, state, mapper};
+  return {data, error, isError, isFetching, fetchStatus, refetch, state, mapper};
 }
 
 function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
