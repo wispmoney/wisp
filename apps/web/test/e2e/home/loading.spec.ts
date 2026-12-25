@@ -377,6 +377,26 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(home(page).figure).toHaveText('€2,101.50');
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, when only Spending fails, what follows keeps its place until Try again fills it in`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    let failing = true;
+    await refuse(page, PACE, () => failing);
+    await page.goto('/');
+    const {figure, section, spending} = home(page);
+    await expect(spending.getByRole('alert')).toContainText("Couldn't load this month's spending");
+    const below = section('Needs you');
+    await expect(below).toContainText('3 uncategorized');
+    await expectLoaded(page);
+    const {y} = await boxOf(below);
+    failing = false;
+    await spending.getByRole('button', {name: 'Try again'}).click();
+    await expect(figure).toHaveText('€1,700.50');
+    expect((await boxOf(below)).y).toBeCloseTo(y, 0);
+  });
+
 const isMonthOfAll = (query: URLSearchParams) =>
   query.has('scope[period]') && asksForAllAccounts(query);
 

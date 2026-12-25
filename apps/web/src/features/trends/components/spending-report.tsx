@@ -263,39 +263,35 @@ export function SpendingReport({
           className='@container'
         >
           {notesAbove}
-          {totalFailed ? (
-            <FailedLoad
-              showsCode
-              title="Couldn't load your spending"
-              failure={totalFailed}
-              className='min-h-reading'
-            />
-          ) : (
-            <SpendingReading
-              key={round}
-              part={PART}
-              today={today}
-              pace={isPaceShown ? pace : undefined}
-              unscoped={notes.unscoped}
-              room={notes.room}
-              startedAccounts={notes.startedAccounts}
-              fallbackCurrency={reading.shown?.baseCurrency ?? reporting.data?.currency ?? 'EUR'}
-              names={notes.names}
-              chosen={accounts}
-              openDay={search.day}
-              isRoomKnown={isRoomKnown || !isVisitInTime}
-              noData={`No data for ${period.name} yet`}
-              against={against}
-              above={(picked) => (
-                <TotalLabel
-                  pace={isPaceShown ? pace : undefined}
-                  period={period}
-                  accounts={accounts}
-                  picked={picked}
-                />
-              )}
-            />
-          )}
+          <SpendingReading
+            key={round}
+            part={PART}
+            today={today}
+            pace={isPaceShown ? pace : undefined}
+            unscoped={notes.unscoped}
+            room={notes.room}
+            startedAccounts={notes.startedAccounts}
+            fallbackCurrency={reading.shown?.baseCurrency ?? reporting.data?.currency ?? 'EUR'}
+            names={notes.names}
+            chosen={accounts}
+            openDay={search.day}
+            isRoomKnown={isRoomKnown || !isVisitInTime}
+            noData={`No data for ${period.name} yet`}
+            against={against}
+            failed={
+              totalFailed && (
+                <FailedLoad showsCode title="Couldn't load your spending" failure={totalFailed} />
+              )
+            }
+            above={(picked) => (
+              <TotalLabel
+                pace={isPaceShown ? pace : undefined}
+                period={period}
+                accounts={accounts}
+                picked={picked}
+              />
+            )}
+          />
         </section>
         {isTogether ? (
           <LoadingTogether

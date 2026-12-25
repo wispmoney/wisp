@@ -1,13 +1,13 @@
 import type {Page} from '@playwright/test';
 
-import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
-import {periodListsBankData} from '../../data/spending-bank-data.data';
+import {OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
+import {TRIP, periodListsBankData, tagged} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {staggerHome} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
-import {movedPlaces, recordPlaces} from '../../utils/placed';
-import {byCategory, listedDates, showTab, spent, spentFigure} from '../../utils/trends';
+import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
+import {byCategory, groupBy, listedDates, showTab, spent, spentFigure} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -148,4 +148,36 @@ for (const {width, by, text} of [
       .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
       .toContain('"coverage"');
     expect(await visit(), 'next visit').toEqual([]);
+  });
+
+for (const width of [390, 1440])
+  test(`at ${width}px a first visit shows no word beside the total before the note on a late account, and no tab before it is known whether there are tags`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(20_000);
+    await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-10-14',
+          transactions: [tagged(paid('2026-10-01', '-5.00', 'Example Kiosk', 'EATING_OUT'), TRIP)],
+        },
+      ],
+    });
+    await page.setViewportSize({width, height: 900});
+    await page.clock.install({time: OCTOBER_NOW});
+    await recordPlaces(page);
+    (await staggerHome(page, [...STAGGER, ['**/tags', 1100]])).release();
+    await page.goto('/trends');
+    await expect(groupBy(page, 'Tag')).toBeVisible();
+    await expect(spentFigure(page)).toContainText('Savings has no data after 2 Oct');
+    await expectLoaded(page);
+    const placed = await placedOn(page);
+    const besideTotal = placed.filter(({what}) => what.startsWith('Spent in October 2026: '));
+    const note = besideTotal.find(({what}) => what.includes('no data after'))!;
+    expect(besideTotal.filter(({frame}) => frame < note.frame)).toEqual([]);
+    const tabs = placed.filter(({what}) => /: button (Category|Merchant|Tag)$/.test(what));
+    expect(tabs.map(({places}) => places.length)).toEqual([1, 1, 1]);
+    expect(new Set(tabs.map(({frame}) => frame)).size).toBe(1);
+    expect(await movedPlaces(page)).toEqual([]);
   });

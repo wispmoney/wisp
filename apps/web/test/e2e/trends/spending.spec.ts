@@ -555,6 +555,34 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   await expect(figure(page)).toContainText('€2,000');
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, when only the total fails, what follows keeps its place until Try again fills it in`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    let failing = true;
+    await rateLimited(page, '**/bank-transactions/spending-pace?**', {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+      when: () => failing,
+    });
+    const data = withRows(
+      cashFlowBankData(),
+      paid('2026-03-20', '-900.00', 'Example Desk', 'SHOPPING'),
+    );
+    await openTrends(page, bankData, data, '/trends?period=2026-03-01');
+    await expect(figure(page).getByRole('alert')).toContainText("Couldn't load your spending");
+    const below = page.getByRole('region', {name: 'One-off purchases'});
+    await expect(below.getByRole('listitem').first()).toBeVisible();
+    await expectLoaded(page);
+    const {y} = await boxOf(below);
+    failing = false;
+    await page.getByRole('button', {name: 'Try again'}).click();
+    await expect(spent(page).amount).toBeVisible();
+    await expect(figure(page).getByRole('alert')).toHaveCount(0);
+    expect((await boxOf(below)).y).toBeCloseTo(y, 0);
+  });
+
 test('a category whose spending is rate-limited while its history fails says how long to wait', async ({
   page,
   bankData,

@@ -76,38 +76,33 @@ export function SpendingPanel({
         chosen={search.accounts}
         names={names}
       />
-      {failed ? (
-        <FailedLoad
-          title="Couldn't load this month's spending"
-          failure={failed}
-          className='min-h-reading'
-        />
-      ) : (
-        <SpendingReading
-          key={JSON.stringify([search.accounts, search.period])}
-          part='spending'
+      <SpendingReading
+        key={JSON.stringify([search.accounts, search.period])}
+        part='spending'
+        today={today}
+        pace={pace}
+        unscoped={unscoped}
+        room={room}
+        startedAccounts={startedAccounts}
+        fallbackCurrency={fallbackCurrency}
+        names={names}
+        chosen={search.accounts}
+        openDay={search.day}
+        isRoomKnown={isRoomKnown}
+        failed={
+          failed && <FailedLoad title="Couldn't load this month's spending" failure={failed} />
+        }
+        noData={pace ? `No data for ${monthName(pace.start, pace.end)} yet` : ''}
+      >
+        <Stats
           today={today}
           pace={pace}
-          unscoped={unscoped}
-          room={room}
-          startedAccounts={startedAccounts}
-          fallbackCurrency={fallbackCurrency}
-          names={names}
+          period={search.period}
           chosen={search.accounts}
-          openDay={search.day}
-          isRoomKnown={isRoomKnown}
-          noData={pace ? `No data for ${monthName(pace.start, pace.end)} yet` : ''}
-        >
-          <Stats
-            today={today}
-            pace={pace}
-            period={search.period}
-            chosen={search.accounts}
-            room={room}
-            fallbackCurrency={fallbackCurrency}
-          />
-        </SpendingReading>
-      )}
+          room={room}
+          fallbackCurrency={fallbackCurrency}
+        />
+      </SpendingReading>
     </section>
   );
 }

@@ -7,6 +7,7 @@ import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total} from '@/components/core/total';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
@@ -40,6 +41,7 @@ type SpendingReadingProps = {
   openDay: string | undefined;
   noData: string;
   isRoomKnown: boolean;
+  failed?: ReactNode;
   against?: Against;
   above?: (picked: SpendingDay | null) => ReactNode;
   children?: ReactNode;
@@ -58,6 +60,7 @@ export function SpendingReading({
   openDay,
   noData,
   isRoomKnown,
+  failed,
   against = AGAINST_USUAL,
   above,
   children,
@@ -86,7 +89,7 @@ export function SpendingReading({
   const openRows = (name: 'chart' | 'daily', search: TransactionsSearch) =>
     leave({part, name}, {to: '/transactions', search});
 
-  return (
+  const read = (
     <>
       {above &&
         (isRoomKnown ? (
@@ -188,6 +191,7 @@ export function SpendingReading({
       )}
     </>
   );
+  return failed ? <HoldRoom room={[read]}>{failed}</HoldRoom> : read;
 }
 
 const linePoint = ({date, through, compared}: SpendingDay) => ({
