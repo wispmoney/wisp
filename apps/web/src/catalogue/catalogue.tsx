@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleAlert,
   CircleQuestionMark,
   CircleSlash2,
   House,
@@ -111,6 +112,7 @@ const COLOURS = [
   'ink',
   'ink-soft',
   'ink-quiet',
+  'ink-faint',
   'paper',
   'surface',
   'rule',
@@ -1280,6 +1282,28 @@ export function Catalogue() {
                 detail='Groceries'
                 value='−€11.71'
               />
+            </div>
+          </Specimen>
+          <Specimen state='Group heading with an icon'>
+            <div data-sample='group-heading-icon'>
+              <GroupHeading title='Late' icon={<CircleAlert />} tone='attention' value='€77.00' />
+            </div>
+          </Specimen>
+          <Specimen state='Group heading with a total and an action'>
+            <div data-sample='group-heading-action'>
+              <GroupHeading
+                title='Tomorrow'
+                value='€42.10'
+                action={<Button variant='text'>All dates</Button>}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Scroll bar over a pinned group heading'>
+            <div data-sample='scroll-pinned'>
+              <ScrollArea label='Pinned heading' className='-mx-3 h-24' viewportClassName='px-3'>
+                <GroupHeading title='Yesterday' value='−€42.10' />
+                <p className='py-3 font-text'>{LONG_NAME.repeat(4)}</p>
+              </ScrollArea>
             </div>
           </Specimen>
           <Specimen state='Group heading, long title'>

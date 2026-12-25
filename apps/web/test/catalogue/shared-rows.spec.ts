@@ -646,3 +646,47 @@ for (const theme of ['light', 'dark'] as const) {
       }
     });
 }
+
+test('a scroll bar stands over the pinned heading it runs past', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openSections(page, {sections: ['lists']});
+  const area = sample(page, 'scroll-pinned');
+  await area.locator('[data-group-heading]').hover();
+  const thumb = area.locator('[data-orientation="vertical"] > *');
+  await expect(thumb).toBeVisible();
+  const [bar, heading] = [await boxOf(thumb), await boxOf(area.locator('[data-group-heading]'))];
+  expect(bar.y).toBeLessThan(heading.y + heading.height);
+  expect(bar.x).toBeLessThan(heading.x + heading.width + 12);
+  const isOnTop = await thumb.evaluate((element) => {
+    const {x, y, width} = element.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + 8) === element;
+  });
+  expect(isOnTop).toBe(true);
+});
+
+for (const width of [390, 1440])
+  for (const at of [atUsualText, atLargeText])
+    test(`at ${width}px${at === atLargeText ? ' and large text' : ''}, a heading's icon stands level with its capitals`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await openSections(page, {sections: ['lists']});
+      await at(page, async () => {
+        const off = await sample(page, 'group-heading-icon')
+          .locator('h2')
+          .evaluate((heading) => {
+            const mark = document.createElement('span');
+            mark.style.display = 'inline-block';
+            heading.querySelector('span')!.append(mark);
+            const baseline = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            const context = document.createElement('canvas').getContext('2d')!;
+            const {fontWeight, fontSize, fontFamily} = getComputedStyle(heading);
+            context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+            const capitals = context.measureText('L').actualBoundingBoxAscent;
+            const icon = heading.querySelector('svg')!.getBoundingClientRect();
+            return icon.top + icon.height / 2 - (baseline - capitals / 2);
+          });
+        expect(Math.abs(off)).toBeLessThanOrEqual(1);
+      });
+    });

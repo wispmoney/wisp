@@ -5,8 +5,39 @@ import {cn} from '@/utils/cn';
 
 import {WordBone} from './line-bone';
 
-const FOLD =
-  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
+const LINE =
+  'flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
+const FOLD = cn('row-surface', LINE);
+
+function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
+  return (
+    <span className='flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3'>
+      <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
+      {value && (
+        <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
+          {value}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function FoldLine({
+  title,
+  value,
+  aboveFold = false,
+}: {
+  title: ReactNode;
+  value: ReactNode;
+  aboveFold?: boolean;
+}) {
+  return (
+    <p className={LINE}>
+      <FoldWords title={title} value={value} />
+      {aboveFold && <span className='size-4 shrink-0' />}
+    </p>
+  );
+}
 
 export function Fold({
   title,
@@ -28,14 +59,7 @@ export function Fold({
         onClick={() => setOpen(!open)}
         className={FOLD}
       >
-        <span className='flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3'>
-          <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
-          {value && (
-            <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
-              {value}
-            </span>
-          )}
-        </span>
+        <FoldWords title={title} value={value} />
         <ChevronRight
           aria-hidden
           className={cn(
