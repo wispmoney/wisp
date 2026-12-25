@@ -8,8 +8,10 @@ import {
   calendarDay,
   closeDetails,
   detail,
+  doneThisMonth,
   figureOf,
   hideSwitch,
+  leftThisMonth,
   row,
   section,
   showAllRecurring,
@@ -84,8 +86,9 @@ for (const viewport of [
 
       await expect(page.getByRole('tab', {name: 'Bills'})).toHaveAttribute('aria-selected', 'true');
       await expect(figureOf(page)).toContainText('€146.99');
-      await expect(figureOf(page)).toContainText('3 payments · Next 30 days');
-      await expect(figureOf(page)).toContainText('€117.00 left to pay in October · €29.99 paid');
+      await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
+      await expect(doneThisMonth(page)).toHaveText('Paid in October€29.99');
       await expect(calendarDay(page, '2026-10-12')).toHaveAccessibleName(
         'Monday 12 October, 1 payment, €77.00, late',
       );
@@ -95,8 +98,10 @@ for (const viewport of [
       await expect(calendarDay(page, '2026-10-15')).toBeDisabled();
       await expect(calendar(page).getByRole('button').last()).toHaveAttribute(
         'data-day',
-        '2026-11-13',
+        '2026-11-15',
       );
+      for (const day of ['2026-10-14', '2026-11-14'])
+        await expect(calendarDay(page, day)).toHaveAccessibleName(/, not in the next 30 days$/);
     });
 
     test('lists late payments first, then day by day, and folds the later and the paid ones', async ({
@@ -135,16 +140,13 @@ for (const viewport of [
       await page.goto('/upcoming');
       const day = calendarDay(page, '2026-11-03');
       await expect(day).toBeEnabled();
-      await calendar(page).evaluate((strip) => {
-        strip.scrollLeft = strip.scrollWidth / 2;
-      });
       const before = await boxOf(day);
       await day.click();
 
       await expect(day).toHaveAttribute('aria-pressed', 'true');
       await expect(page).toHaveURL(/[?&]day=2026-11-03/);
       const chosen = section(page, 'Tuesday 3 November');
-      await expect(chosen).toContainText('1 payment · €29.99');
+      await expect(chosen).toContainText('€29.99');
       await expect(chosen.getByRole('listitem')).toHaveCount(1);
       await expect(section(page, 'Late')).toBeVisible();
       await expect(section(page, 'Tuesday 20 October')).toBeHidden();
@@ -160,7 +162,7 @@ for (const viewport of [
       await expect(day).toBeFocused();
     });
 
-    test('Income has its own figures and list, the calendar stays put, and the late count leads back to Late', async ({
+    test('Income has its own figures and list, the calendar stays put, and an icon on Bills says something is late there', async ({
       page,
     }) => {
       await page.goto('/upcoming');
@@ -169,9 +171,9 @@ for (const viewport of [
       await page.getByRole('tab', {name: 'Income'}).click();
       await expect(page).toHaveURL(/[?&]kind=income/);
       await expect(figureOf(page)).toContainText('€2,500.00');
-      await expect(figureOf(page)).toContainText(
-        '€2,500.00 still to come in October · €0.00 received',
-      );
+      await expect(figureOf(page)).toContainText('1 payment in the next 30 days');
+      await expect(leftThisMonth(page)).toHaveText('Still to come in October+€2,500.00');
+      await expect(doneThisMonth(page)).toHaveCount(0);
       await expect(section(page, 'Sunday 25 October')).toContainText('Example Employer');
       expect((await boxOf(calendar(page))).y).toBe(calendarTop);
       await page.reload();
@@ -179,8 +181,13 @@ for (const viewport of [
         'aria-selected',
         'true',
       );
-      await page.getByRole('button', {name: '1 late', exact: true}).click();
-      await expect(page.getByRole('tab', {name: 'Bills'})).toHaveAttribute('aria-selected', 'true');
+      const bills = page.getByRole('tab', {name: 'Bills'});
+      await expect(bills).toHaveAccessibleName('Bills, 1 late');
+      await expect(bills.locator('svg')).toBeVisible();
+      await bills.click();
+      await expect(bills).toHaveAttribute('aria-selected', 'true');
+      await expect(bills).toHaveAccessibleName('Bills');
+      await expect(page.getByRole('tab', {name: 'Income'})).toHaveAccessibleName('Income');
       await expect(section(page, 'Late')).toBeInViewport();
     });
 
@@ -192,13 +199,20 @@ for (const viewport of [
       await calendarDay(page, '2026-10-20').focus();
       await page.keyboard.press('ArrowRight');
       await expect(calendarDay(page, '2026-11-03')).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(calendarDay(page, '2026-10-20')).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(calendarDay(page, '2026-10-12')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(calendarDay(page, '2026-11-03')).toBeFocused();
       await page.keyboard.press('Home');
       await expect(calendarDay(page, '2026-10-12')).toBeFocused();
       await page.keyboard.press('End');
       await expect(calendarDay(page, '2026-11-12')).toBeFocused();
       await page.keyboard.press('ArrowLeft');
       await page.keyboard.press('Enter');
-      await expect(section(page, 'Tuesday 3 November')).toContainText('1 payment');
+      await expect(section(page, 'Tuesday 3 November')).toContainText(GYM);
       await page.keyboard.press('Escape');
       await expect(section(page, 'Tuesday 20 October')).toBeVisible();
       await expect(calendarDay(page, '2026-11-03')).toBeFocused();
@@ -282,13 +296,13 @@ for (const viewport of [
       await hideSwitch(page).click();
       await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
       await closeDetails(page);
-      await expect(figureOf(page)).toContainText('€40.00 left to pay in October');
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€40.00');
       await expect(figureOf(page)).toContainText('€69.99');
       await expect(section(page, 'Late')).toBeHidden();
       await page.getByRole('button', {name: 'Undo'}).click();
       await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
       await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
-      await expect(figureOf(page)).toContainText('€117.00 left to pay in October');
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
     });
 
     test('All recurring lists what bills cost by category and income, and leads back with Back', async ({
@@ -364,14 +378,6 @@ test('the calendar stands still while a payment opens beside it on a wide screen
   await expect(row(section(page, 'Late'), ENERGY).getByRole('button')).toBeFocused();
 });
 
-test('the late count in All recurring leads to the late bills', async ({page}) => {
-  await page.goto('/upcoming?view=all&kind=income');
-  await page.getByRole('button', {name: '1 late', exact: true}).click();
-  await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
-  await expect(page.getByRole('tab', {name: 'Bills'})).toHaveAttribute('aria-selected', 'true');
-  await expect(section(page, 'Late')).toBeInViewport();
-});
-
 test('an address with a day that has no payments shows every date', async ({page}) => {
   await page.goto('/upcoming?day=2026-10-16&view=month');
   await expect(section(page, 'Tuesday 20 October')).toBeVisible();
@@ -395,5 +401,5 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
   await page.keyboard.press('Escape');
   await expect(settingsDialog(page).root).toBeHidden();
   await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
-  await expect(figureOf(page)).toContainText('€117.00 left to pay in October');
+  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
 });

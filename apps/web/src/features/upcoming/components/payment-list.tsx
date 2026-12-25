@@ -3,9 +3,8 @@ import {CalendarDays, CircleAlert} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
-import {Fold} from '@/components/core/fold';
+import {Fold, FoldLine} from '@/components/core/fold';
 import type {RowDetail} from '@/components/core/row';
-import {SectionHeading} from '@/components/core/section-heading';
 import {StateBlock} from '@/components/core/state-block';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
@@ -14,15 +13,15 @@ import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-mon
 import {formatMoney} from '@/utils/money';
 
 import {type Hint, priceHint} from '../utils/price-hint';
-import {type KindSchedule, LATE_SECTION, groupBy, itemsOn} from '../utils/schedule';
+import {type KindSchedule, groupBy, itemsOn} from '../utils/schedule';
 import {
   dayName,
-  dayTotal,
   lateDetail,
   leftOutLine,
   monthName,
   monthTitle,
   shortDay,
+  signedCents,
   signedTotal,
 } from '../utils/words';
 import {PaymentGroup} from './payment-group';
@@ -31,6 +30,10 @@ import {SeriesRow, type SeriesRows} from './series-row';
 const NOTHING_DUE = {
   EXPENSE: 'No bills due in the next 30 days',
   INCOME: 'No income expected in the next 30 days',
+} as const;
+const MONTH_WORDS = {
+  EXPENSE: {left: 'Left to pay', done: 'Paid'},
+  INCOME: {left: 'Still to come', done: 'Received'},
 } as const;
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
@@ -59,7 +62,7 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {late, waiting, coming, later, paid, unconverted} = schedule;
+  const {late, waiting, coming, later, paid, leftCents, unconverted} = schedule;
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
     if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
@@ -82,40 +85,33 @@ export function PaymentList({
     );
   };
   const onDay = day ? itemsOn(schedule, day) : [];
-  const done = direction === 'INCOME' ? 'Received' : 'Paid';
+  const {left, done} = MONTH_WORDS[direction];
+  const month = monthName(today);
 
   return (
     <div className='flex flex-col gap-2.75'>
       {late.length > 0 && (
         <PaymentGroup
-          id={LATE_SECTION}
           title='Late'
-          heading={
-            <span className='flex items-center gap-1.5 text-attention'>
-              <CircleAlert aria-hidden className='size-4.5 icon-stroke' />
-              Late
-            </span>
-          }
+          icon={<CircleAlert aria-hidden />}
+          tone='attention'
           value={total(late)}
         >
           {late.map(itemRow)}
         </PaymentGroup>
       )}
       {day ? (
-        <section aria-label={dayName(day, today)}>
-          <SectionHeading
-            title={dayName(day, today)}
-            action={
-              <Button variant='text' onClick={onAllDates}>
-                All dates
-              </Button>
-            }
-          />
-          <p className='pb-1 font-text text-detail text-ink-quiet tabular-nums'>
-            {dayTotal(onDay, direction, currency)}
-          </p>
-          <ul className='flex flex-col'>{onDay.map(itemRow)}</ul>
-        </section>
+        <PaymentGroup
+          title={dayName(day, today)}
+          value={onDay.length > 1 && total(onDay)}
+          action={
+            <Button variant='text' onClick={onAllDates}>
+              All dates
+            </Button>
+          }
+        >
+          {onDay.map(itemRow)}
+        </PaymentGroup>
       ) : (
         <>
           {[...groupBy([...waiting, ...coming], ({date}) => date)].map(([date, items]) => (
@@ -173,8 +169,13 @@ export function PaymentList({
                 </div>
               </Fold>
             )}
+            <FoldLine
+              title={`${left} in ${month}`}
+              value={signedCents(leftCents, direction, currency)}
+              aboveFold={paid.length > 0}
+            />
             {paid.length > 0 && (
-              <Fold title={`${done} in ${monthName(today)}`} value={total(paid)}>
+              <Fold title={`${done} in ${month}`} value={total(paid)}>
                 <ul className='flex flex-col pb-4'>
                   {paid.map((item) => (
                     <SeriesRow

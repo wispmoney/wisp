@@ -4,15 +4,14 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, boxOf, pageScroller} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
 import {
   calendar,
   calendarDay,
-  detail,
-  figureOf,
+  doneThisMonth,
+  leftThisMonth,
   row,
   section,
-  showAllRecurring,
 } from '../../utils/upcoming';
 
 test.use({
@@ -86,23 +85,52 @@ for (const {bills, total} of [
   {bills: [ENERGY, PHONE], total: '€30.00'},
   {bills: [ENERGY, WATER, PHONE], total: '€75.50'},
 ])
-  test(`with ${bills.length - 1} late, a chosen late day leaves Late whole and first, and the late count leads to it`, async ({
+  test(`with ${bills.length - 1} late, a chosen late day leaves Late whole and first`, async ({
     page,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
+    await page.setViewportSize({width: 1280, height: 844});
     await mockRecurringPage(page, recurringLists(bills));
     await page.goto('/upcoming');
     const late = section(page, 'Late');
     await calendarDay(page, '2026-09-24').click();
     const chosen = section(page, 'Thursday 24 September');
     await expect(row(chosen, 'Example Energy')).toBeVisible();
-    await expect(chosen).toContainText('1 payment · €30.00');
+    await expect(chosen).toContainText('€30.00');
     await expect(late.getByRole('listitem')).toHaveCount(bills.length - 1);
     await expect(late).toContainText(total);
     expect((await boxOf(late)).y).toBeLessThan((await boxOf(chosen)).y);
-    await page.getByRole('button', {name: `${bills.length - 1} late`, exact: true}).click();
-    await expect(late).toBeFocused();
-    await expect(late).toBeInViewport();
+  });
+
+for (const {width, height, today, weeks} of [
+  {width: 390, height: 844, today: TODAY, weeks: 5},
+  {width: 412, height: 860, today: '2026-10-18', weeks: 6},
+])
+  test(`at ${width}px the calendar starts with this week, and a bill late from an earlier week is first under its ${weeks} weeks`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height});
+    await page.clock.setFixedTime(new Date(`${today}T10:00:00Z`));
+    await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+    await page.goto('/upcoming');
+    const late = section(page, 'Late');
+    const days = calendar(page).getByRole('button');
+    await expect(days).toHaveCount(weeks * 7);
+    await expect(days.first()).toHaveAttribute('data-day', '2026-10-12');
+    await expect(page.locator('main section[aria-label]:has(> ul)').first()).toHaveAccessibleName(
+      'Late',
+    );
+    const [first, dock] = [
+      await boxOf(row(late, 'Example Energy')),
+      await boxOf(page.getByRole('navigation').filter({visible: true})),
+    ];
+    expect(first.y + first.height).toBeLessThanOrEqual(dock.y);
+
+    await page.goto('/upcoming?day=2026-09-24');
+    const chosen = section(page, 'Thursday 24 September');
+    await expect(row(chosen, 'Example Energy')).toBeVisible();
+    await chosen.getByRole('button', {name: 'All dates'}).click();
+    await expect(late).toBeVisible();
+    await expect(calendarDay(page, '2026-10-20')).toBeFocused();
   });
 
 const recordReadable = (page: Page) =>
@@ -158,7 +186,10 @@ for (const {width, visits, wait, title} of [
     for (const bills of visits) {
       await mockRecurringPage(page, recurringLists(bills));
       const release = await holdRequests(page, EXPECTED, {times: 1});
-      const today = calendarDay(page, TODAY).getByText('15', {exact: true});
+      const today = calendarDay(page, TODAY)
+        .getByText(/^(Today|15)$/)
+        .filter({visible: true})
+        .last();
       try {
         await page.goto('/upcoming');
         await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
@@ -177,50 +208,48 @@ for (const {width, visits, wait, title} of [
     }
   });
 
-test('the late count in All recurring ends at the title when the next 30 days then fail to load, and nothing scrolls once they load', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 390, height: 600});
-  await page.emulateMedia({reducedMotion: 'reduce'});
-  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
-  const release = await holdRequests(page, EXPECTED, {
-    times: 1,
-    then: (route) => route.fulfill({status: 429}),
-  });
-  try {
-    await page.goto('/upcoming?view=all');
-    await page.getByRole('button', {name: '1 late', exact: true}).press('Enter');
-    await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
-  } finally {
-    release();
-  }
-  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeFocused();
-
-  await page.getByRole('button', {name: 'Try again'}).click();
-  await expect(section(page, 'Late')).toBeAttached();
-  await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
-  expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBe(0);
-});
-
-test('at 1000px and large text, no day moves between Bills and Income, though only Bills has a late day', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 1000, height: 900});
-  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
-  await page.goto('/upcoming');
-  await atLargeText(page, async () => {
-    const heights = () =>
-      calendar(page)
+for (const width of [320, 390, 1000, 1440])
+  test(`at ${width}px every day's box has one size, whatever it holds`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    const sameDay = [31, 32, 33].map((index) =>
+      bill(index, `Example Bill ${index}`, '2026-10-20', {amount: '1234.56'}),
+    );
+    await mockRecurringPage(page, recurringLists([ENERGY, WATER, PHONE, ...sameDay]));
+    const release = await holdRequests(page, EXPECTED, {times: 1});
+    await page.goto('/upcoming');
+    const sizes = async () => {
+      const all = await calendar(page)
         .getByRole('button', {includeHidden: true})
-        .evaluateAll((all) => all.map((day) => Math.round(day.getBoundingClientRect().height)));
-    await expect(calendarDay(page, '2026-09-24')).toBeEnabled();
-    const withLate = await heights();
-    await page.getByText('Income', {exact: true}).click();
-    await expect(calendarDay(page, '2026-09-24')).toBeDisabled();
-    expect(await heights()).toEqual(withLate);
+        .evaluateAll((days) => days.map((day) => day.getBoundingClientRect().toJSON() as DOMRect));
+      const [first] = all;
+      const others = all.filter(
+        (day) =>
+          Math.abs(day.width - first.width) > 0.2 || Math.abs(day.height - first.height) > 0.2,
+      );
+      return {height: Math.round(first.height), others};
+    };
+    let waiting;
+    try {
+      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      waiting = await sizes();
+      expect(waiting.others).toEqual([]);
+    } finally {
+      release();
+    }
+    const busiest = calendarDay(page, '2026-10-20');
+    await expect(busiest).toBeEnabled();
+    expect(await sizes()).toEqual(waiting);
+    await busiest.click();
+    await expect(busiest).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(sizes).toEqual(waiting);
+    await atLargeText(page, async () => {
+      const large = await sizes();
+      expect(large.others).toEqual([]);
+      await page.getByText('Income', {exact: true}).click();
+      await expect(busiest).toBeDisabled();
+      expect(await sizes()).toEqual(large);
+    });
   });
-});
 
 test('after a refresh, a bill just paid moves to Paid only once the next 30 days are read too', async ({
   page,
@@ -245,7 +274,7 @@ test('after a refresh, a bill just paid moves to Paid only once the next 30 days
   const expectOldPair = async () => {
     await expect(row(section(page, 'Today'), 'Example Gym')).toBeVisible();
     await expect(page.getByRole('button', {name: /^Paid in October/})).toHaveCount(0);
-    await expect(figureOf(page)).toContainText('€49.00 left to pay in October');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€49.00');
   };
   const release = await holdRequests(page, EXPECTED, {
     times: 1,
@@ -265,18 +294,23 @@ test('after a refresh, a bill just paid moves to Paid only once the next 30 days
   await refresh();
   await expect(page.getByRole('button', {name: /^Paid in October/})).toBeVisible();
   await expect(section(page, 'Today')).toHaveCount(0);
-  await expect(figureOf(page)).toContainText('€30.00 left to pay in October · €19.00 paid');
+  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
+  await expect(doneThisMonth(page)).toHaveText('Paid in October€19.00');
 });
 
 test('a group whose payments are not converted yet names no total', async ({page}) => {
-  const abroad = bill(6, 'Example Hosting', '2026-10-12', {amount: null, currency: 'USD'});
-  await mockRecurringPage(page, recurringLists([abroad, PHONE]));
+  const abroad = ['Example Hosting', 'Example Storage'].map((name, index) =>
+    bill(6 + index, name, '2026-10-12', {amount: null, currency: 'USD'}),
+  );
+  await mockRecurringPage(page, recurringLists([...abroad, PHONE]));
   await page.goto('/upcoming');
   const late = section(page, 'Late');
   await expect(row(late, 'Example Hosting')).toBeVisible();
   await expect(late.locator('[data-group-heading]')).toHaveText('Late');
   await calendarDay(page, '2026-10-12').click();
-  await expect(section(page, 'Monday 12 October').getByRole('paragraph')).toHaveText('1 payment');
+  await expect(section(page, 'Monday 12 October').locator('[data-group-heading]')).toHaveText(
+    'Monday 12 OctoberAll dates',
+  );
 });
 
 for (const [currency, rate] of [
@@ -314,15 +348,19 @@ for (const [currency, rate] of [
         );
     await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
     for (const at of [atUsualText, atLargeText])
-      for (const width of [1000, 1024, 1200, 1440, 390]) {
+      for (const width of [1000, 1024, 1200, 1440, 390, 320]) {
         await page.setViewportSize({width, height: 900});
         await page.goto('/upcoming');
         await at(page, async () => {
           await expect(calendarDay(page, '2026-11-12')).toBeEnabled();
           await expect.poll(cut, `${width}px`).toEqual([]);
-          for (const words of ['Today', /^1( Nov)?$/, /Nov$/])
+          const words = width < 1000 ? [/^(Today|1)$/] : ['Today', /^1( Nov)?$/, /Nov$/];
+          for (const word of words)
             await expect(
-              calendarDay(page, '2026-11-01').getByText(words, {exact: true}),
+              calendarDay(page, '2026-11-01')
+                .getByText(word, {exact: true})
+                .filter({visible: true})
+                .last(),
             ).toBeInViewport({ratio: 0.9});
         });
       }
@@ -339,7 +377,7 @@ for (const {width, at} of [
   {width: 320, at: atUsualText},
   {width: 320, at: atLargeText},
 ])
-  test(`at ${width}px${at === atLargeText ? ' and large text' : ''}, late rows say how late they are and the month line keeps both amounts whole`, async ({
+  test(`at ${width}px${at === atLargeText ? ' and large text' : ''}, late rows say how late they are and the month's two lines keep their amounts whole`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -400,8 +438,8 @@ for (const {width, at} of [
           words.source,
         );
       expect(await isWhole(late.getByRole('listitem'), /days late$/)).toEqual([true, true, true]);
-      for (const amount of [/left to pay/, /paid$/])
-        expect(await isWhole(figureOf(page), amount)).toEqual([true]);
+      for (const line of [leftThisMonth(page), doneThisMonth(page)])
+        expect(await isWhole(line, /€/)).toEqual([true]);
     });
   });
 
@@ -489,56 +527,3 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
   await page.context().setOffline(false);
   await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
 });
-
-for (const at of [atUsualText, atLargeText])
-  for (const width of [320, 390])
-    test(`the date strip keeps room above and below its words at ${width}px${at === atLargeText ? ' and large text' : ''}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 900});
-      await mockRecurringPage(page, recurringLists([PHONE]));
-      await page.goto('/upcoming');
-      await at(page, async () => {
-        const day = calendarDay(page, '2026-10-20');
-        await expect(day).toBeEnabled();
-        const [box, words, mark] = [
-          await boxOf(day),
-          await boxOf(day.getByText('Tue', {exact: true})),
-          await boxOf(day.getByTestId('payment-mark')),
-        ];
-        expect(words.y - box.y).toBeGreaterThanOrEqual(8);
-        expect(box.y + box.height - mark.y - mark.height).toBeGreaterThanOrEqual(8);
-      });
-    });
-
-for (const width of [390, 1440])
-  test(`at ${width}px the late count in All recurring ends at Late, whatever was scrolled, and leaves no Back step behind`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 600});
-    const coming = Array.from({length: 25}, (_, index) =>
-      bill(40 + index, `Example Bill ${index + 1}`, `2026-10-${16 + (index % 15)}`),
-    );
-    await mockRecurringPage(page, recurringLists([ENERGY, ...coming]));
-    await page.goto('/help');
-    await page.goto('/upcoming');
-    const late = section(page, 'Late');
-    await expect(late).toBeAttached();
-    await calendar(page).hover();
-    await page.mouse.wheel(0, 700);
-    await expect
-      .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
-      .toBeGreaterThan(100);
-    await showAllRecurring(page);
-    await row(page, 'Example Energy').first().getByRole('button').click();
-    await expect(detail(page)).toContainText('Example Energy');
-    await page.keyboard.press('Escape');
-    await expect(detail(page)).toBeHidden();
-    await page.getByRole('button', {name: '1 late', exact: true}).press('Enter');
-    await expect(late).toBeFocused();
-    await expect(late).toBeInViewport({ratio: 1});
-    await page.keyboard.press('Tab');
-    await expect(row(late, 'Example Energy').getByRole('button')).toBeFocused();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/help$/);
-  });

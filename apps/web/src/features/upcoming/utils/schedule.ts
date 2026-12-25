@@ -36,9 +36,7 @@ export type KindSchedule = {
   paid: MonthItem[];
   totalCents: number;
   leftCents: number;
-  paidCents: number;
   unconverted: number;
-  hasMonth: boolean;
 };
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule> & {
@@ -101,9 +99,6 @@ function laterItems(lists: RecurringSeriesLists, thisMonth: MonthItem[], after: 
   return [...items.values()].sort(byDate);
 }
 
-export const lateItems = (lists: RecurringSeriesLists) =>
-  monthItems(lists).filter(({kind}) => kind === 'late');
-
 export function scheduleOf(
   lists: RecurringSeriesLists,
   expected: RecurringExpectedPayments,
@@ -116,7 +111,7 @@ export function scheduleOf(
 
   const kindOf = (
     direction: RecurringSeriesDirection,
-    {thisMonth: {remaining, paid}, unconvertedCount}: RecurringSeriesList,
+    {thisMonth: {remaining}, unconvertedCount}: RecurringSeriesList,
   ): KindSchedule => {
     const own = (items: MonthItem[]) => items.filter(({series}) => series.direction === direction);
     const month = own(thisMonth);
@@ -133,9 +128,7 @@ export function scheduleOf(
       paid: month.filter(({kind}) => kind === 'paid').reverse(),
       totalCents: sumCents(window),
       leftCents: toCents(remaining),
-      paidCents: toCents(paid),
       unconverted: unconvertedCount,
-      hasMonth: month.length > 0,
     };
   };
 
@@ -146,8 +139,6 @@ export function scheduleOf(
     .reduce((first, {date}) => (date < first ? date : first), today);
   return {EXPENSE, INCOME, firstDay};
 }
-
-export const LATE_SECTION = 'upcoming-late';
 
 export const itemsOn = ({late, waiting, coming}: KindSchedule, day: string) =>
   [...late, ...waiting, ...coming].filter(({date}) => date === day);
