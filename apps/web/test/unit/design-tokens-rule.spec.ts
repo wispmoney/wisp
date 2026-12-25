@@ -451,6 +451,13 @@ ruleTester.run('design/restyle', design.rules.restyle, {
       ],
     },
     {
+      name: 'an entry of a list, and of either object a condition picks',
+      options: restyleOptions,
+      code: `${core} const L = ['ml-2', 'text-ink']; const M = {a: 'p-2', b: 'text-negative'}; const N = {a: 'mt-2'};
+        const A = ({at, on}) => <><Button className={L[at]} /><Button className={(on ? M : N).a} /></>;`,
+      errors: [setsLook('text-ink', 'colour'), setsLook('p-2', 'padding')],
+    },
+    {
       name: 'every entry an unknown key can reach, and only those',
       options: restyleOptions,
       code: `${core} const L = {quiet: 'text-ink', tones: {good: 'text-positive', bad: 'text-negative'}};

@@ -398,13 +398,17 @@ function keysOf(given, scope) {
   return first && second && [...first, ...second];
 }
 
+const entryOf = ([index, value]) => ({key: {value: index}, value});
+
 function reachedBy(given, scope) {
   const node = bare(given);
   if (node?.type === 'Identifier') return reachedBy(definitionOf(node, scope), scope);
+  if (node?.type === 'ConditionalExpression')
+    return [node.consequent, node.alternate].flatMap((one) => reachedBy(one, scope));
   if (node?.type !== 'MemberExpression') return node ? [node] : [];
   const keys = node.computed ? keysOf(node.property, scope) : [node.property.name];
   return reachedBy(node.object, scope)
-    .flatMap(({properties = []}) => properties)
+    .flatMap(({properties, elements = []}) => properties ?? Object.entries(elements).map(entryOf))
     .filter(({key}) => key && (!keys || keys.includes(key.name ?? String(key.value))))
     .flatMap(({value}) => reachedBy(value, scope));
 }
