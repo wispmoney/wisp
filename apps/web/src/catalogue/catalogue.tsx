@@ -1582,6 +1582,11 @@ export function Catalogue() {
             <RowBones count={4} columns={2} />
           </div>
         </Specimen>
+        <Specimen state='Of rows with cells from 1000 px'>
+          <div data-sample='bones-cells'>
+            <RowBones count={2} cells />
+          </div>
+        </Specimen>
         <Specimen state='Still, before anything is asked for'>
           <div data-sample='bones-still' className='wide:w-1/2'>
             <RowBones count={2} still />

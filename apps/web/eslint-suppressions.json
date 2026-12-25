@@ -24,11 +24,6 @@
       "count": 2
     }
   },
-  "src/components/shared/band-message.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/components/shared/bank-connection-line.tsx": {
     "design/values": {
       "count": 5
@@ -52,11 +47,6 @@
   "src/components/shared/field-save-state.tsx": {
     "design/values": {
       "count": 2
-    }
-  },
-  "src/components/shared/fills-in-list.tsx": {
-    "design/values": {
-      "count": 3
     }
   },
   "src/components/shared/fold-button.tsx": {
@@ -100,11 +90,6 @@
     }
   },
   "src/components/shared/note-line.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/components/shared/page-section.tsx": {
     "design/values": {
       "count": 3
     }
@@ -212,11 +197,6 @@
   "src/features/add-data/components/add-data-sheet.tsx": {
     "design/values": {
       "count": 6
-    }
-  },
-  "src/features/add-data/components/add-first-data.tsx": {
-    "design/values": {
-      "count": 5
     }
   },
   "src/features/add-data/components/connect-bank-steps.tsx": {
@@ -464,11 +444,6 @@
       "count": 3
     }
   },
-  "src/features/install/components/install-button.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
   "src/features/merchants/api/use-get-merchant-periods.ts": {
     "queries/shared-options": {
       "count": 1
@@ -546,11 +521,6 @@
     },
     "layers/imports": {
       "count": 1
-    }
-  },
-  "src/features/reporting-currency/components/reporting-currency-setup.tsx": {
-    "design/values": {
-      "count": 9
     }
   },
   "src/features/settings/api/use-ai-allowance.ts": {

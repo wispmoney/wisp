@@ -8,6 +8,7 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
+import {usePageContent} from '@/components/shared/page-status';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -21,13 +22,13 @@ import {categoryDrill} from '@/features/banking/utils/drill-links';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {monthDates} from '@/utils/month';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
+import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePeriodSpending} from '../api/use-period-spending';
 import {useInsightsHistory} from '../api/use-trends-history';
@@ -139,6 +140,7 @@ function CategoryReport({
   const waiting = !history || (!!calendar && !counted.spending);
   const read = useInsightsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
+  usePageContent(categories !== null);
   const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): InsightsSearch => ({
     period: insightsPeriod(month),
@@ -296,12 +298,17 @@ function CategoryMerchants({
     TOP,
     category,
   );
-  const accepted = useSettledCurrencyAccepted();
+  const accepted = useFiguresAccepted();
   const page = data?.pages[0];
   const waiting =
     !range ||
     isPlaceholderData ||
-    (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
+    (!!page &&
+      !accepted({
+        hasData: page.merchants.length > 0,
+        currency: page.baseCurrency,
+        hasAmounts: page.merchants.length > 0,
+      }));
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
   const merchantList = () => {
     if (isPending || waiting) {

@@ -5,6 +5,7 @@ import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
+import {usePageContent} from '@/components/shared/page-status';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
@@ -25,7 +26,12 @@ import {useFirstVisit} from '../hooks/use-first-visit';
 import {useFocusOpener} from '../hooks/use-home-opener';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
+import {
+  hasSectionCounts,
+  latestRows,
+  readSectionCounts,
+  rememberSectionCounts,
+} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
 import {BalanceColumn} from './balance-summary';
@@ -55,7 +61,13 @@ export function HomeSections({
   const today = useLocalDate();
   const [layout, setLayout] = useSectionLayout();
   const now = useNow();
-  const [counts] = useState(readSectionCounts);
+  const onScreen = layout.order.filter(
+    (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
+  );
+  const hasBand = band !== undefined;
+  const [earlier, setEarlier] = useState(() => ({hasBand, counts: readSectionCounts()}));
+  if (earlier.hasBand !== hasBand) setEarlier({hasBand, counts: readSectionCounts()});
+  const counts = hasSectionCounts(onScreen) ? readSectionCounts() : earlier.counts;
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
@@ -127,11 +139,13 @@ export function HomeSections({
   const accountNames = useAccountNames();
   const names = (id: string) => accountNames.get(id) ?? 'An account';
   const standsOutCount = standsOut?.items.length;
+  const isRead = connections !== undefined;
   useEffect(() => {
+    if (!isRead) return;
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
     if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
     if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
-  }, [latestCount, standsOutCount, dueRows]);
+  }, [isRead, latestCount, standsOutCount, dueRows]);
 
   const isAnswered: Record<HomeSectionKey, boolean> = {
     needs: Boolean(needs ?? needsFailure),
@@ -139,16 +153,15 @@ export function HomeSections({
     coming: Boolean(due ?? comingFailure),
     latest: Boolean(transactions ?? latestFailure),
   };
-  const onScreen = layout.order.filter(
-    (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
-  );
+  const loaded = {needs, standsOut, coming: due, latest: transactions};
+  usePageContent(!band && Boolean(pace) && onScreen.every((key) => loaded[key] !== undefined));
   const firstVisit = useFirstVisit({
     sections: onScreen,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });
   const rowsLoading: Record<HomeSectionKey, number> = {
-    needs: firstVisit.isFirst ? Math.max(1, counts.needs) : counts.needs,
+    needs: hasSectionCounts(['needs']) ? counts.needs : 1,
     standsOut: counts.standsOut,
     coming: counts.due,
     latest: Math.min(rows, counts.latest),
@@ -230,7 +243,9 @@ export function HomeSections({
             />
           )}
           {firstVisit.isTogether ? (
-            <LoadingTogether counts={onScreen.map((key) => rowsLoading[key])} />
+            <LoadingTogether
+              counts={onScreen.map((key) => rowsLoading[key]).filter((count) => count > 0)}
+            />
           ) : (
             onScreen.map((key) => <Fragment key={key}>{sections[key]}</Fragment>)
           )}

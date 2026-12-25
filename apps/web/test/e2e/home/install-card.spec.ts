@@ -2,13 +2,17 @@ import type {Page} from '@playwright/test';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+const STEPS = 'Add Wisp to your Home Screen';
 
 const needRows = (page: Page) =>
   page
@@ -28,7 +32,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once, last under Needs you, with the browser's steps, Close hides it for good, and Appearance still offers it", async ({
+  test("Home offers it once, last under Needs you, with the browser's steps, and Close hides it for good", async ({
     page,
   }) => {
     await page.goto('/');
@@ -38,13 +42,18 @@ test.describe('Installing Wisp on an iPhone', () => {
     const card = rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
     await card.getByRole('button', {name: 'Add'}).click();
-    const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
+    const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
       /^1Tap Share in the browser's toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
       /^3Tap Add\.$/,
     ]);
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
+    await expect(steps).toBeHidden();
+    await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(steps).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(steps).toBeHidden();
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
@@ -55,10 +64,61 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.reload();
     await expect(rows.first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+  });
 
+  test('Appearance opens the steps over Settings, and closing them any way leaves Settings open', async ({
+    page,
+  }) => {
     await page.goto('/settings/appearance');
-    await page.getByRole('button', {name: 'Install Wisp'}).click();
-    await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
+    const install = page.getByRole('button', {name: 'Install Wisp'});
+    const steps = page.getByRole('dialog', {name: STEPS});
+    for (const close of [
+      () => steps.getByRole('button', {name: 'Close', exact: true}).click(),
+      () => page.keyboard.press('Escape'),
+    ]) {
+      await install.click();
+      await expect(steps.getByRole('listitem')).toHaveCount(3);
+      await expect(steps.getByRole('heading')).toBeFocused();
+      await close();
+      await expect(steps).toBeHidden();
+      await expect(install).toBeFocused();
+      await expect(settingsDialog(page).root).toBeVisible();
+    }
+
+    await page.setViewportSize({width: 820, height: 1180});
+    await install.click();
+    await expect(steps).toHaveAttribute('data-layer', 'sheet');
+    await steps.evaluate((sheet) => {
+      const clear = document.createElement('button');
+      clear.textContent = 'Clear search';
+      clear.addEventListener('click', () => clear.remove());
+      sheet.append(clear);
+    });
+    const clear = steps.getByRole('button', {name: 'Clear search'});
+    await clear.click();
+    await expect(clear).toHaveCount(0);
+    await nextFrames(page);
+    await animationsSettled(steps);
+    await expect(steps).toBeVisible();
+    await page.mouse.click(410, 8);
+    await expect(steps).toBeHidden();
+    await expect(settingsDialog(page).root).toBeVisible();
+
+    await page.setViewportSize({width: 1180, height: 820});
+    // Base UI: hides the page behind an open layer from assistive technology.
+    const behind = (role: 'navigation' | 'button', name: string) =>
+      settingsDialog(page).root.getByRole(role, {name, includeHidden: true});
+    const places = async () => ({
+      sections: await boxOf(behind('navigation', 'Settings sections')),
+      install: await boxOf(behind('button', 'Install Wisp')),
+    });
+    const before = await places();
+    await install.click();
+    await expect(steps).toBeVisible();
+    expect(layoutShifts(before, await places())).toEqual([]);
+    await page.mouse.click(590, 8);
+    await expect(steps).toBeHidden();
+    await expect(settingsDialog(page).root).toBeVisible();
   });
 
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
