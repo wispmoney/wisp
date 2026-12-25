@@ -89,6 +89,7 @@ function Demo({
 }
 
 const NO_PAYMENTS = new Map<string, PaymentDay>();
+const TODAY_DUE = new Map([[TODAY, due(1, [{text: '€9.99'}])]]);
 const nothing = () => undefined;
 
 export function CalendarParts() {
@@ -129,6 +130,24 @@ export function CalendarParts() {
             />
           </ForcedWithin>
         </Specimen>
+        {(
+          [
+            ['plain', NO_PAYMENTS, undefined],
+            ['due', TODAY_DUE, undefined],
+            ['chosen', TODAY_DUE, TODAY],
+          ] as const
+        ).map(([name, payments, chosen]) => (
+          <Specimen key={name} state={`Today on a phone without room for its word, ${name}`}>
+            <div data-sample={`payment-calendar-today-${name}`} className='max-wide:max-w-72'>
+              <PaymentCalendar
+                {...TWO_WEEKS}
+                payments={payments}
+                chosen={chosen}
+                onChoose={nothing}
+              />
+            </div>
+          </Specimen>
+        ))}
         <Specimen state='A day marked from its payment in the list'>
           <div data-sample='payment-calendar-lit'>
             <PaymentCalendar

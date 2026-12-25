@@ -2,6 +2,7 @@ import {expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
 import {atLargeText, atUsualText} from '../utils/layout';
+import {themeColour} from '../utils/panel-chart';
 
 for (const theme of ['light', 'dark'] as const)
   for (const width of [320, 390, 1000, 1440])
@@ -63,3 +64,36 @@ for (const theme of ['light', 'dark'] as const)
           ).toEqual([]);
         });
     });
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme, today has an outline only where its word has no room, and keeps the size of every day`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 900});
+    await openCatalogue(page, {sections: ['payment-calendar'], theme});
+    const outlineIn = (sample: string) =>
+      page
+        .locator(`[data-sample="${sample}"] [data-day="2026-06-18"]`)
+        .evaluate((day: HTMLElement) => {
+          const {content, borderTopStyle, borderTopWidth, borderTopColor} = getComputedStyle(
+            day,
+            '::after',
+          );
+          const next = day.nextElementSibling!.getBoundingClientRect();
+          const box = day.getBoundingClientRect();
+          return {
+            hasLine:
+              content !== 'none' && borderTopStyle === 'solid' && parseFloat(borderTopWidth) >= 1,
+            colour: content === 'none' ? null : borderTopColor,
+            isLikeTheNext:
+              Math.abs(box.width - next.width) < 0.2 && Math.abs(box.height - next.height) < 0.2,
+          };
+        });
+    const accent = await themeColour(page, 'action');
+    const paper = await themeColour(page, 'on-action');
+    const drawn = (colour: string) => ({colour, hasLine: true, isLikeTheNext: true});
+    await expect.poll(() => outlineIn('payment-calendar-today-plain')).toEqual(drawn(accent));
+    expect(await outlineIn('payment-calendar-today-due')).toEqual(drawn(accent));
+    expect(await outlineIn('payment-calendar-today-chosen')).toEqual(drawn(paper));
+    expect(await outlineIn('payment-calendar')).toMatchObject({hasLine: false});
+  });

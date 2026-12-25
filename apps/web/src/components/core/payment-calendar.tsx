@@ -161,7 +161,12 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
       onBlur: () => onLight?.(undefined),
       onMouseEnter: () => onLight?.(payment && day),
       onMouseLeave: () => onLight?.(undefined),
-      className: cn(DAY, LOOKS[look], FILLS[fill]),
+      className: cn(
+        DAY,
+        LOOKS[look],
+        FILLS[fill],
+        isToday && look === 'compact' && !waits && 'today-outline',
+      ),
     } as const;
     const marks = <Marks marks={payment?.marks ?? []} most={MOST_MARKS[look]} />;
     const month = format(date, 'MMM');

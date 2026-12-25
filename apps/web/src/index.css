@@ -1507,6 +1507,22 @@
   }
 }
 
+@utility today-outline {
+  &:has([data-shortened])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--color-action);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  &[aria-pressed='true']:has([data-shortened])::after {
+    inset: 2px;
+    border-color: var(--color-on-action);
+    border-radius: calc(var(--radius-row) - 2px);
+  }
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: var(--focus-width) solid var(--color-action);
