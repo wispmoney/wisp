@@ -1356,6 +1356,9 @@
   box-shadow:
     calc(var(--lid-past, 0px) * -1) var(--lid-drop) var(--lid-on),
     var(--lid-past, 0px) var(--lid-drop) var(--lid-on);
+  &:has(:focus-visible) {
+    z-index: 31;
+  }
   @media (forced-colors: active) {
     &::after {
       content: '';
