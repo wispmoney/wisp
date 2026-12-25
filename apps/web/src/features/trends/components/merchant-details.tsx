@@ -1,4 +1,6 @@
-import {DetailsRail} from '@/components/shared/details-rail';
+import {useEffect, useRef} from 'react';
+
+import {useWide} from '@/components/core/use-wide';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -6,23 +8,34 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
-import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
-export function MerchantDetails({id, onClose}: {id: string | undefined; onClose: () => void}) {
-  const hasRail = useHasRail();
+type MerchantDetailsProps = {id: string; onClose: () => void};
+
+export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!document.querySelector(':focus')) column.current?.focus({preventScroll: true});
+  }, [id]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+  return (
+    <div ref={column} tabIndex={-1} className='max-h-side-height overflow-y-auto outline-none'>
+      <MerchantPanel id={id} onClose={onClose} />
+    </div>
+  );
+}
+
+export function MerchantSheet({id, onClose}: {id: string | undefined; onClose: () => void}) {
+  const wide = useWide();
   const phone = useIsMobile();
+  if (wide) return null;
   const panel = id && <MerchantPanel id={id} onClose={onClose} />;
-  if (hasRail)
-    return (
-      panel && (
-        <DetailsRail label='Merchant' onClose={onClose}>
-          <ScrollArea className='min-h-0 flex-1'>
-            <div className='p-4'>{panel}</div>
-          </ScrollArea>
-        </DetailsRail>
-      )
-    );
   return (
     <ResponsiveDialog
       side

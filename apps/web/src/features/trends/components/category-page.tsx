@@ -35,8 +35,8 @@ import {useTrendsHistory} from '../api/use-trends-history';
 import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {noData} from '../utils/no-data';
-import {spendingPeriod, trendsPeriod} from '../utils/spending-period';
-import {periodSearch, trendsSearch} from '../utils/trends-links';
+import {spendingPeriod} from '../utils/spending-period';
+import {calendarSearch, subPagePeriod, trendsSearch} from '../utils/trends-links';
 import {
   calendarPeriod,
   formatPeriodSpan,
@@ -135,9 +135,9 @@ function CategoryReport({
   const read = useTrendsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
   usePageContent(categories !== null);
-  const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
+  const kept = {...subPagePeriod(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): TrendsSearch => ({
-    period: trendsPeriod(month),
+    ...calendarSearch(month),
     compare: search.compare,
   });
   const oneMonth = calendar?.interval === 'month';
@@ -150,7 +150,7 @@ function CategoryReport({
           router.buildLocation({
             to: '/trends/categories/$category',
             params: {category},
-            search: {...kept, ...periodSearch(year)},
+            search: {...kept, ...subPagePeriod(year)},
           }).href,
       })
     : null;
@@ -161,14 +161,14 @@ function CategoryReport({
         : {
             to: '/trends/categories/$category',
             params: {category},
-            search: {...kept, ...periodSearch(bar.key)},
+            search: {...kept, ...subPagePeriod(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
       to: '/trends/categories/$category',
       params: {category},
-      search: {...periodSearch(next), compare: search.compare, tab: search.tab},
+      search: {...subPagePeriod(next), compare: search.compare, tab: search.tab},
     });
   const span = waiting ? null : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
@@ -200,7 +200,7 @@ function CategoryReport({
     counted.spending &&
     noData(
       counted.spending,
-      spendingPeriod(trendsPeriod(calendar.interval === 'year' ? period : from), today),
+      spendingPeriod(calendar.interval === 'year' ? Number(period) : from, today),
     );
   const header = (
     <div className='grid gap-3'>

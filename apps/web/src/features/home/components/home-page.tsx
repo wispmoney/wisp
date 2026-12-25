@@ -26,9 +26,9 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
+import {useOpenerLinks} from '@/hooks/use-opener';
 
 import {useLatestTransactions} from '../api/use-home-reads';
-import {useHomeLinks} from '../hooks/use-home-opener';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {LoadingSection} from './home-section';
@@ -40,7 +40,7 @@ const route = getRouteApi('/');
 
 export function HomePage() {
   const now = useNow();
-  const profile = useHomeLinks('title')('settings', {to: '/settings'});
+  const profile = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   return (
     <PageFrame
@@ -50,7 +50,7 @@ export function HomePage() {
           <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
           <AddDataButton className='ml-auto' />
           <ProfileButton
-            data-home-part='title'
+            data-opener-part='title'
             data-report-opener={profile['data-report-opener']}
             onClick={profile.onClick}
             className='wide:hidden'

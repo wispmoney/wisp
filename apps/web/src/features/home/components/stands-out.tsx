@@ -1,16 +1,15 @@
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
 import {ArrowUpRight, Receipt, Repeat, TrendingDown, TrendingUp} from 'lucide-react';
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {CategoryMark, MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
+import {PriceChange} from '@/features/banking/components/price-change';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
-import type {PriceChangeWords} from '@/features/banking/utils/recurring-format';
-import {cn} from '@/utils/cn';
+import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 
-import {type HomeLink, useHomeLinks} from '../hooks/use-home-opener';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
@@ -25,7 +24,7 @@ const END = {
 
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
   const {items, baseCurrency} = standsOut;
-  const linkFrom = useHomeLinks('standsOut');
+  const linkFrom = useOpenerLinks('standsOut');
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     rememberSectionCounts({standsOutRoom: roomOf(list.current)});
@@ -63,7 +62,7 @@ function keyOf(item: StandsOutItem) {
   return item.kind === 'ONE_OFF' ? item.transaction.id : `${item.kind}-${item.series.key}`;
 }
 
-function linkOf(item: StandsOutItem): HomeLink {
+function linkOf(item: StandsOutItem): PageLink {
   if ('series' in item) return {to: '/upcoming', search: {series: item.series.key}};
   if ('transaction' in item)
     return {to: '/transactions', search: {transactionId: item.transaction.id}};
@@ -78,32 +77,6 @@ function Title({kind, words}: {kind: StandsOutItem['kind']; words: StandsOutWord
   if (typeof words !== 'string') return <PriceChange {...words} />;
   if (kind === 'NEW_SERIES' || kind === 'ONE_OFF') return words;
   return <MoneyWords size='amount'>{words}</MoneyWords>;
-}
-
-function PriceChange({name, change}: PriceChangeWords) {
-  const changeLine = useRef<HTMLSpanElement>(null);
-  const [isChangeWrapped, setIsChangeWrapped] = useState(false);
-  useLayoutEffect(() => {
-    const element = changeLine.current!;
-    const measure = () => {
-      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
-      setIsChangeWrapped(element.getBoundingClientRect().height > lineHeight * 1.5);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <span className='flex flex-wrap gap-x-1'>
-      <span className={cn('min-w-0', isChangeWrapped ? 'line-clamp-1' : 'line-clamp-2')}>
-        {name}
-      </span>{' '}
-      <span ref={changeLine}>
-        <MoneyWords size='amount'>{change}</MoneyWords>
-      </span>
-    </span>
-  );
 }
 
 function OneOffCategory({item}: {item: StandsOutItem}) {

@@ -9,38 +9,36 @@ import {type MouseEvent, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import type {HomeSearch} from '../utils/home-search';
-import type {HomeSectionKey} from '../utils/section-layout';
-
-type HomeOpener = {part: HomeSectionKey | 'spending' | 'balance' | 'title'; name: string};
+type Opener = {part: string; name: string};
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    homeOpener?: HomeOpener;
+    opener?: Opener;
   }
 }
 
-export type HomeLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
+export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
 
-export type OpenerLink = HomeLink & {
+export type OpenerLink = PageLink & {
   'data-report-opener': string;
   onClick: (event: MouseEvent) => void;
 };
 
-export function useLeaveHome() {
-  const navigate = useNavigate({from: '/'});
-  return (homeOpener: HomeOpener, next: NavigateOptions, day?: string) =>
+export function useLeavePage() {
+  const navigate = useNavigate();
+  return (opener: Opener, next: NavigateOptions, day?: string) =>
     void navigate({
+      to: '.',
       search: (previous) => (day ? {...previous, day} : previous),
-      state: (previous) => ({...previous, homeOpener}),
+      state: (previous) => ({...previous, opener}),
       replace: true,
       resetScroll: false,
     }).then(() => navigate(next));
 }
 
-export function useHomeLinks(part: HomeOpener['part']) {
-  const leave = useLeaveHome();
-  return (name: string, link: HomeLink, day?: string): OpenerLink => ({
+export function useOpenerLinks(part: string) {
+  const leave = useLeavePage();
+  return (name: string, link: PageLink, day?: string): OpenerLink => ({
     ...link,
     'data-report-opener': name,
     onClick: (event) => {
@@ -51,24 +49,25 @@ export function useHomeLinks(part: HomeOpener['part']) {
   });
 }
 
-const scopeOf = ({period, accounts}: HomeSearch) => JSON.stringify([period, accounts]);
-
 const shownIn = (part: string, selector: string) =>
   [
     ...document.querySelectorAll<HTMLElement>(
-      `[data-home-part='${part}'] ${selector}, [data-home-part='${part}']${selector}`,
+      `[data-opener-part='${part}'] ${selector}, [data-opener-part='${part}']${selector}`,
     ),
   ].find(isShown);
 
-export function useFocusOpener(search: HomeSearch) {
+export function useFocusOpener<Search extends object>(
+  search: Search,
+  scopeOf: (search: Partial<Search>) => unknown,
+) {
   const {key, opener, entry} = useLocation({
     select: (location) => ({
       key: location.state.__TSR_key,
-      opener: location.state.homeOpener,
-      entry: scopeOf(location.search as HomeSearch),
+      opener: location.state.opener,
+      entry: JSON.stringify(scopeOf(location.search as Partial<Search>)),
     }),
   });
-  const shows = scopeOf(search);
+  const shows = JSON.stringify(scopeOf(search));
   const restored = useRef<string | undefined>(undefined);
   useEffect(() => {
     const movedOn = () => (restored.current = key);

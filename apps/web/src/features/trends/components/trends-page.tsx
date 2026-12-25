@@ -1,110 +1,114 @@
-import type {SpendingComparison} from '@wisp/contracts';
+import {useNavigate, useRouter} from '@tanstack/react-router';
 
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
-import {PageHeader} from '@/components/shared/layout/page-header';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
+import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useFocusOpener} from '@/hooks/use-opener';
 
+import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
-import {usePrefetchSpending} from '../api/use-prefetch-spending';
+import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {TrendsSearch} from '../types/trends-search';
-import {spendingComparison, spendingPeriod, trendsPeriod} from '../utils/spending-period';
-import {CashFlowTab} from './cash-flow-tab';
-import {MerchantDetails} from './merchant-details';
-import {PeriodStepper} from './period-controls';
-import {SpendingTab} from './spending-tab';
+import {periodSearch, shownPeriod} from '../utils/shown-period';
+import {CashFlowReport} from './cash-flow-report';
+import {MerchantSheet} from './merchant-details';
+import {SpendingReport} from './spending-report';
 import {TrendsGate} from './trends-gate';
+import {TrendsHeader, TrendsTitle} from './trends-header';
 
-type PageProps = {
-  search: TrendsSearch;
-  onChange: (next: Partial<TrendsSearch>) => void;
-  onMerchantClose: () => void;
-};
-
-export function TrendsPage({search, onChange, onMerchantClose}: PageProps) {
+export function TrendsPage({search}: {search: TrendsSearch}) {
+  const navigate = useNavigate({from: '/trends/'});
+  const router = useRouter();
+  const closeMerchant = () => {
+    if (router.history.location.state.merchantOpened) return router.history.back();
+    void navigate({
+      replace: true,
+      resetScroll: false,
+      search: (previous) => ({...previous, merchant: undefined}),
+    });
+  };
   return (
-    <>
-      {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
-      <TooltipProvider delayDuration={300}>
-        <AppBodyLayout>
-          <TrendsGate
-            title={
-              <PageHeader>
-                <h1 className='text-page-title'>Trends</h1>
-              </PageHeader>
-            }
-          >
-            <TrendsReport search={search} onChange={onChange} />
-          </TrendsGate>
-        </AppBodyLayout>
-      </TooltipProvider>
-      <MerchantDetails id={search.merchant} onClose={onMerchantClose} />
-    </>
+    <PageFrame className='mb-6'>
+      <TrendsGate title={<TrendsTitle />}>
+        <TrendsReport
+          search={search}
+          onChange={(next) =>
+            void navigate({resetScroll: false, search: (previous) => ({...previous, ...next})})
+          }
+          onMerchantClose={closeMerchant}
+        />
+      </TrendsGate>
+      <MerchantSheet
+        id={search.tab === 'cash' ? undefined : search.merchant}
+        onClose={closeMerchant}
+      />
+    </PageFrame>
   );
 }
 
-function TrendsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange'>) {
+function TrendsReport({
+  search,
+  onChange,
+  onMerchantClose,
+}: {
+  search: TrendsSearch;
+  onChange: (next: Partial<TrendsSearch>) => void;
+  onMerchantClose: () => void;
+}) {
   const today = useLocalDate();
+  const startDay = useCurrentAccount({skipFetch: true}).currentAccount?.monthStartDay ?? 1;
+  const period = shownPeriod(search, {today, startDay});
+  const {accounts} = search;
+  const choice: ReportChoice = {accounts, period: period.query};
+  const isCash = search.tab === 'cash';
+  const categories = useCategories(today, choice, !isCash);
   const {history} = useHistoryMonths(today);
-  const period = spendingPeriod(search.period, today);
-  const comparison = spendingComparison(search.compare, period);
-  const prefetch = usePrefetchSpending(today);
-  const setPeriod = (at: string) => onChange({period: trendsPeriod(at)});
-  const cash = search.tab === 'cash';
-  const setComparison = (next: SpendingComparison) =>
-    onChange({compare: next === 'usual' ? undefined : next});
+  const firstMonth = history?.months[0];
+  const prefetch = usePrefetchReport(today);
+  useFocusOpener(search, ({interval, period, to, accounts, merchant, tab}) => [
+    interval,
+    period,
+    to,
+    accounts,
+    merchant,
+    tab,
+  ]);
+
+  const header = (
+    <TrendsHeader
+      period={period}
+      today={today}
+      startDay={startDay}
+      firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
+      accounts={accounts}
+      tab={search.tab}
+      onPeriod={(next) => onChange({...periodSearch(next), day: undefined})}
+      onAccounts={(next) => onChange({accounts: next, day: undefined})}
+      onTab={(tab) => onChange({tab})}
+      onAboutToOpen={(next) => {
+        if (!isCash) prefetch.report({accounts, period: next.query}, search.by);
+      }}
+    />
+  );
+  if (isCash)
+    return (
+      // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
+      <TooltipProvider delayDuration={300}>
+        {header}
+        <CashFlowReport
+          period={period}
+          today={today}
+          accounts={accounts}
+          compare={search.compare}
+          onChange={onChange}
+        />
+      </TooltipProvider>
+    );
   return (
-    <>
-      <PageHeader pinned wrap>
-        <h1 className='min-w-0 truncate text-page-title'>Trends</h1>
-        <div className='@container max-sm:-mr-3 max-sm:min-w-0 max-sm:grow max-sm:basis-44 sm:ml-2 sm:w-72'>
-          <PeriodStepper
-            period={period}
-            firstMonth={history?.months[0]}
-            today={today}
-            onChange={setPeriod}
-            onAboutToChange={(at) => {
-              if (!cash) prefetch.period(spendingPeriod(trendsPeriod(at), today), search.by);
-            }}
-          />
-        </div>
-        <ToggleGroup
-          type='single'
-          variant='segment'
-          size='segment'
-          value={cash ? 'cash' : 'spending'}
-          onValueChange={(next) => {
-            if (next) onChange({tab: next === 'cash' ? 'cash' : undefined});
-          }}
-          aria-label='Show'
-          className='shrink-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-auto'
-        >
-          <ToggleGroupItem value='spending'>Spending</ToggleGroupItem>
-          <ToggleGroupItem value='cash'>Cash flow</ToggleGroupItem>
-        </ToggleGroup>
-      </PageHeader>
-      <div className='mt-4 grid grid-cols-1 gap-6'>
-        {cash ? (
-          <CashFlowTab
-            period={period}
-            comparison={comparison}
-            compare={search.compare}
-            onCompare={setComparison}
-            today={today}
-          />
-        ) : (
-          <SpendingTab
-            key={period.at}
-            period={period}
-            comparison={comparison}
-            onCompare={setComparison}
-            search={search}
-            today={today}
-            onChange={onChange}
-          />
-        )}
-      </div>
-    </>
+    <SpendingReport
+      {...{header, today, startDay, period, choice, search, categories, onChange, onMerchantClose}}
+    />
   );
 }

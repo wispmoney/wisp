@@ -40,8 +40,8 @@ export function MoneyFlowSection({
       return `${month ? formatMonth(period.at, 'MMMM') : period.at} appears once it ends`;
     if (drawn === undefined || drawn?.at === period.at) return null;
     return covered
-      ? `Your data covers only part of ${period.label}`
-      : `You have no data for ${period.label}`;
+      ? `Your data covers only part of ${period.name}`
+      : `You have no data for ${period.name}`;
   };
   const text = why();
   if (drawn === null)
@@ -53,7 +53,7 @@ export function MoneyFlowSection({
   const before = period.running ? shiftPeriod(period, -1) : period.at;
   return (
     <PageSection
-      title={titled(drawn?.label ?? (month ? formatMonth(before) : before))}
+      title={titled(drawn?.name ?? (month ? formatMonth(before) : before))}
       aside={text ?? undefined}
       wrap
     >

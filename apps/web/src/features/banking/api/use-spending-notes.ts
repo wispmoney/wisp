@@ -2,16 +2,15 @@ import {type Query, type QueryClient, useQuery, useQueryClient} from '@tanstack/
 import type {DataCoverage, ScopedSpendingPace} from '@wisp/contracts';
 import {useEffect, useMemo, useState} from 'react';
 
-import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
-import {dataCoverageQueryOptions, lastCoverage} from '@/features/banking/api/data-coverage';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
-import {noteLines, reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
+import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
 
-import {TOGETHER_FOR_MS, useIsInTime} from '../hooks/use-is-in-time';
-import {rememberSectionCounts} from '../utils/section-counts';
-import {FRESHNESS} from './use-home-reads';
-import {type HomeScope, lastSpending, type useSpendingReading} from './use-spending-reading';
+import {noteLines, reachableNotes, startedInWindow} from '../utils/scope-notes';
+import {dashboardQueryKeys} from './aggregate-query-keys';
+import {dataCoverageQueryOptions, lastCoverage} from './data-coverage';
+import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
+import type {ReportChoice} from './report-scope';
+import {useAccountNames} from './use-account-names';
+import {lastSpending, type useSpendingReading} from './use-spending-reading';
 
 type Reading = ReturnType<typeof useSpendingReading>;
 type Names = ReadonlyMap<string, string>;
@@ -27,7 +26,7 @@ type SpendingSet = {
 
 function savedSet(
   queryClient: QueryClient,
-  {accounts, period}: HomeScope,
+  {accounts, period}: ReportChoice,
   opened: Pick<SpendingSet, 'scopeKey' | 'pace' | 'names'>,
 ): SpendingSet {
   const saved = {
@@ -55,7 +54,7 @@ const isDueWithRound = ({state}: Query) =>
   HOME_REFRESH_INTERVAL_MS - TOGETHER_FOR_MS;
 
 function readRest(queryClient: QueryClient) {
-  for (const queryKey of [dashboardQueryKeys.homeSpendingRoot, dashboardQueryKeys.coverageRoot])
+  for (const queryKey of [dashboardQueryKeys.spendingPaceRoot, dashboardQueryKeys.coverageRoot])
     void queryClient.refetchQueries({
       queryKey,
       type: 'active',
@@ -79,7 +78,7 @@ export function useSpendingNotes({
   isInTime,
 }: {
   today: string;
-  scope: HomeScope;
+  scope: ReportChoice;
   reading: Reading;
   all: Reading;
   isCurrencyKnown: boolean;
@@ -102,8 +101,11 @@ export function useSpendingNotes({
     isDrawn: true,
     coverage: coverage.data ?? held.coverage,
     pace: reading.pace,
-    all: all.pace ?? lastSpending(queryClient, {accounts: undefined, period}),
-    names,
+    all:
+      all.pace ??
+      lastSpending(queryClient, {accounts: undefined, period}) ??
+      (all.isError ? undefined : held.all),
+    names: reading.isError && held.names.size > 0 ? held.names : names,
   };
   const needsNames = accounts !== undefined || mayHaveNotes(next);
   const isReading =
@@ -120,7 +122,8 @@ export function useSpendingNotes({
     if (isUsable && isRoundOver) return next;
     if (isUsable && held.scopeKey !== scopeKey)
       return {...next, coverage: held.coverage ?? coverage.data, all: held.all};
-    if (!held.pace && !isInTime && expectsNotes) return {...held, coverage: next.coverage, names};
+    if (!held.pace && !isInTime && expectsNotes)
+      return {...held, coverage: next.coverage, names: next.names};
     return held;
   };
   const found = latest();
@@ -135,15 +138,12 @@ export function useSpendingNotes({
   );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 
-  const remembers =
-    set.isDrawn && !period && set.all && set.coverage ? mayHaveNotes(set) : undefined;
-  useEffect(() => {
-    if (remembers !== undefined) rememberSectionCounts({hasNotes: Number(remembers)});
-  }, [remembers]);
-
+  const hasNotes =
+    set.isDrawn && all.pace && set.all && set.coverage ? mayHaveNotes(set) : undefined;
   const hasFigures = set.isDrawn && set.scopeKey === scopeKey && isUsable;
   return {
     coverage,
+    hasNotes,
     isRoomKnown,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,

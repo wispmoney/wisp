@@ -1,0 +1,109 @@
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
+import {type ReactNode, type SyntheticEvent, useState} from 'react';
+
+import {FailedLoad} from '@/components/core/failed-load';
+import {SectionHeading} from '@/components/core/section-heading';
+import {Tabs} from '@/components/core/tabs';
+import {LoadingRows} from '@/components/shared/list-section';
+import type {ReportChoice} from '@/features/banking/api/report-scope';
+import type {Failure} from '@/hooks/use-held-failure';
+
+import type {useMerchants, useTagTotals} from '../api/report-reads';
+import {usePrefetchReport} from '../api/use-prefetch-report';
+import type {TrendsSearch} from '../types/trends-search';
+import {trendsRows} from '../utils/remembered-rows';
+import type {ShownPeriod} from '../utils/shown-period';
+import type {Grouping, useGrouping} from '../utils/use-grouping';
+import {type ShowsAll, TOP_ROWS} from '../utils/use-show-all';
+import {BreakdownText, CategoryRows, MerchantRows, TagRows} from './breakdown-rows';
+
+const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};
+const THINGS = {category: 'categories', merchant: 'merchants', tag: 'tags'} as const;
+const ROWS = {category: 'categories', merchant: 'merchants', tag: 'tagRows'} as const;
+
+type BreakdownProps = {
+  today: string;
+  period: ShownPeriod;
+  choice: ReportChoice;
+  comparison: SpendingComparison;
+  grouping: ReturnType<typeof useGrouping>;
+  spending: ScopedPeriodSpending | undefined;
+  merchants: ReturnType<typeof useMerchants>['data'];
+  tags: ReturnType<typeof useTagTotals>['data'];
+  failure: Failure | undefined;
+  hasTotalFailed: boolean;
+  isShown: boolean;
+  search: TrendsSearch;
+  showsAll: ShowsAll;
+  onGroup: (by: TrendsSearch['by']) => void;
+};
+
+export function Breakdown({
+  today,
+  period,
+  choice,
+  comparison,
+  grouping: {by, offersTags},
+  spending,
+  merchants,
+  tags,
+  failure,
+  hasTotalFailed,
+  isShown,
+  search,
+  showsAll,
+  onGroup,
+}: BreakdownProps) {
+  const prefetch = usePrefetchReport(today);
+  const [remembered] = useState(trendsRows);
+  const readAhead = ({target}: SyntheticEvent) => {
+    const tab = (target as HTMLElement).closest<HTMLElement>('[data-grouping]');
+    const next = tab?.dataset.grouping;
+    if (next === 'merchant' || next === 'tag') prefetch.grouping(choice, next);
+  };
+  const shared = {period, comparison};
+  const {accounts} = choice;
+  const rows: Record<Grouping, ReactNode> = {
+    category: spending && <CategoryRows answer={spending} accounts={accounts} {...shared} />,
+    merchant: merchants && (
+      <MerchantRows answer={merchants} search={search} {...{spending, showsAll}} {...shared} />
+    ),
+    tag: tags && (
+      <TagRows answer={tags} accounts={accounts} {...{spending, showsAll}} {...shared} />
+    ),
+  };
+  const count = remembered[ROWS[by]];
+  const content = () => {
+    if (isShown && rows[by]) return rows[by];
+    if (isShown && failure) {
+      if (by === 'category' && hasTotalFailed)
+        return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
+      return <FailedLoad showsCode title={`Couldn't load your ${THINGS[by]}`} failure={failure} />;
+    }
+    return (
+      <LoadingRows
+        label={`Loading spending by ${by}`}
+        count={by === 'category' ? count : Math.min(count, TOP_ROWS)}
+      />
+    );
+  };
+  const offered: Grouping[] = offersTags
+    ? ['category', 'merchant', 'tag']
+    : ['category', 'merchant'];
+  return (
+    <section aria-label={`By ${by}`} data-opener-part='breakdown'>
+      <SectionHeading title={`By ${by}`} />
+      <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
+        <Tabs
+          label='Group by'
+          value={by}
+          onValueChange={(next) =>
+            onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'))
+          }
+          items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}
+        />
+      </div>
+      {content()}
+    </section>
+  );
+}

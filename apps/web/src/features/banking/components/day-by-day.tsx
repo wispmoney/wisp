@@ -16,6 +16,7 @@ type DayByDayProps = {
   pace: ScopedSpendingPace;
   chosen: string[] | undefined;
   days: SpendingDay[];
+  against: string;
   currency: string;
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
 };
@@ -27,14 +28,15 @@ export function DayByDay({
   pace,
   chosen,
   days,
+  against,
   currency,
   onOpen,
 }: DayByDayProps) {
-  const compared = days.some(({usual}) => usual !== null);
+  const isCompared = days.some(({compared}) => compared !== null);
   const money = (cents: number) => centsMoney(cents, currency);
   const longest = longestOf(
-    days.flatMap(({through, usual, only}) =>
-      [through, usual, only].map((cents) => ({text: money(cents ?? 0)})),
+    days.flatMap(({through, compared, only}) =>
+      [through, compared, only].map((cents) => ({text: money(cents ?? 0)})),
     ),
   );
   const linked = (date: string, cents: number, search: TransactionsSearch) => ({
@@ -51,12 +53,12 @@ export function DayByDay({
         data-testid='day-by-day'
         caption='Spending by day, with links to its transactions'
         names={{label: 'Day', room: 'day'}}
-        columns={['Spent', 'Total so far', ...(compared ? ['Usual by then'] : [])]}
+        columns={['Spent', 'Total so far', ...(isCompared ? [`${against} by then`] : [])]}
         longest={longest}
-        rows={[...days].reverse().map(({date, through, only, usual}) => {
+        rows={[...days].reverse().map(({date, through, only, compared}) => {
           const links = spendingLinks(pace, date, chosen);
           const isUnknown = through === null || only === null;
-          const usualCell = usual === null ? null : {text: money(usual)};
+          const comparedCell = compared === null ? null : {text: money(compared)};
           return {
             key: date,
             name: dayLabel(date),
@@ -66,7 +68,7 @@ export function DayByDay({
               : [
                   linked(date, only, links.only),
                   linked(date, through, links.through),
-                  ...(compared ? [usualCell] : []),
+                  ...(isCompared ? [comparedCell] : []),
                 ],
           };
         })}

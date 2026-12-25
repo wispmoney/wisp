@@ -11,7 +11,7 @@ import {comparedLeftOver, hasData, leftOverIn} from '../utils/cash-flow-months';
 import {noData} from '../utils/no-data';
 import {notableChange} from '../utils/spending-changes';
 import {type SpendingPeriod, countedDay} from '../utils/spending-period';
-import {ComparisonMenu} from './period-controls';
+import {ComparisonMenu} from './comparison-menu';
 import {FigureComparison, PeriodFigure} from './period-figure';
 import {SpendingFigure} from './spending-figure';
 
@@ -34,7 +34,7 @@ export function CashFlowHeadline({
     return (
       <LoadErrorState
         size='section'
-        title={`Couldn't load ${period.label}`}
+        title={`Couldn't load ${period.name}`}
         error={read.error}
         onRetry={read.refetch}
       />
@@ -44,7 +44,7 @@ export function CashFlowHeadline({
   if (period.running) return <SpendingFigure {...{period, spending, comparison, onCompare}} />;
 
   const counted = spending && countedDay(spending, period);
-  const name = `Left over in ${period.label}${counted ? ' so far' : ''}`;
+  const name = `Left over in ${period.name}${counted ? ' so far' : ''}`;
   if (!spending || !history)
     return (
       <PeriodFigure
@@ -57,7 +57,7 @@ export function CashFlowHeadline({
     );
   if (!hasData(history, period))
     return (
-      <BandMessage title={`No cash flow for ${period.label}`}>
+      <BandMessage title={`No cash flow for ${period.name}`}>
         Cash flow starts in {historyFrom(today).slice(0, 4)}.
       </BandMessage>
     );

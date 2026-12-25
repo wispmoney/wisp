@@ -9,7 +9,8 @@ import {shiftMonth} from '@/utils/month';
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
 import type {TrendsSearch} from '../types/trends-search';
 import {MONTHS_SHOWN, shownMonths, usualLeftOver} from '../utils/cash-flow-months';
-import {type SpendingPeriod, trendsPeriod} from '../utils/spending-period';
+import type {SpendingPeriod} from '../utils/spending-period';
+import {calendarSearch} from '../utils/trends-links';
 import {LeftOverBars, MonthLabel, PLOT} from './left-over-bars';
 
 const TITLE = 'Left over each month';
@@ -49,7 +50,7 @@ export function LeftOverMonths({
         usual={usual}
         currency={currency}
         isChosen={(month) => month.startsWith(period.at)}
-        searchOf={(month) => ({tab: 'cash', period: trendsPeriod(month), compare})}
+        searchOf={(month) => ({tab: 'cash', ...calendarSearch(month), compare})}
       />
     </PageSection>
   );

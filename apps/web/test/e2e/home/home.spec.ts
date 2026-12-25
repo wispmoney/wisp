@@ -76,7 +76,7 @@ test.describe('Home', () => {
     await expect(home(page).figure).toHaveText('€965.00');
     await expect
       .poll(() =>
-        page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('home-spending')),
+        page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('spending-pace')),
       )
       .toBe(true);
     await sidebar(page)

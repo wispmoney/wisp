@@ -4,8 +4,8 @@ import {cn} from '@/utils/cn';
 import {wholeCents} from '@/utils/format';
 
 import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
-import {nodeColor, opens} from '../utils/money-flow-nodes';
-import {NEUTRAL_SLICE_COLOR, shareLabel} from '../utils/spending-slices';
+import {NEUTRAL_COLOR, nodeColor, opens} from '../utils/money-flow-nodes';
+import {shareLabel} from '../utils/spending-shares';
 import {type FlowLinks, NodeLink} from './money-flow-node';
 
 export const FLOW_COLUMNS =
@@ -89,7 +89,7 @@ export function MoneyFlowDiagram({
       <div aria-hidden='true'>
         <div
           className='rounded-xs'
-          style={{height: sixteenthsToRem(middle), background: NEUTRAL_SLICE_COLOR}}
+          style={{height: sixteenthsToRem(middle), background: NEUTRAL_COLOR}}
         />
       </div>
       <Bands

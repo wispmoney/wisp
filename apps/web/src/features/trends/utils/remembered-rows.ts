@@ -1,7 +1,8 @@
-import {readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
+import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
 
 const PAGE = 'trends';
 const FIRST = {
+  hasNotes: 1,
   categories: 8,
   merchants: 10,
   tags: 0,
@@ -13,9 +14,9 @@ const FIRST = {
   moneyFlow: 320,
 };
 
-export type RowsShown = 'oneOffs' | 'changes';
-
 export const trendsRows = () => readRowCounts(PAGE, FIRST);
 
 export const rememberTrendsRows = (counts: Partial<typeof FIRST>) =>
   rememberRowCounts(PAGE, counts);
+
+export const hasTrendsRows = () => hasRowCounts(PAGE, ['hasNotes', 'categories']);

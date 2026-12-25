@@ -16,10 +16,9 @@ import {accountBalance, groupAccounts} from '@/features/banking/utils/account-gr
 import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
+import {useOpenerLinks} from '@/hooks/use-opener';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
-
-import {useHomeLinks} from '../hooks/use-home-opener';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -46,7 +45,7 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
 }
 
 export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
-  const linkFrom = useHomeLinks('balance');
+  const linkFrom = useOpenerLinks('balance');
   const balance = useBalance(connections, now);
   const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
@@ -55,7 +54,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
     <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
       <Link
         {...linkFrom('total', {to: '/accounts'})}
-        data-home-part='balance'
+        data-opener-part='balance'
         data-testid='balance'
         className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
       >
@@ -88,7 +87,7 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
   return (
     <section
       aria-label='Total balance'
-      data-home-part='balance'
+      data-opener-part='balance'
       data-testid='balance'
       className='font-text'
     >
@@ -105,7 +104,7 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
 }
 
 function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
-  const linkFrom = useHomeLinks('balance');
+  const linkFrom = useOpenerLinks('balance');
   const names = useAccountNames();
   const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
   return (

@@ -7,21 +7,21 @@ import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
+import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
+import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {useFocusOpener} from '@/hooks/use-opener';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
-import {useSpendingNotes} from '../api/use-spending-notes';
-import {useSpendingReading} from '../api/use-spending-reading';
 import {useFirstVisit} from '../hooks/use-first-visit';
-import {useFocusOpener} from '../hooks/use-home-opener';
-import {useIsInTime} from '../hooks/use-is-in-time';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {
@@ -71,13 +71,16 @@ export function HomeSections({
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
-  const isInTime = useIsInTime('visit');
+  const isVisitInTime = useIsInTime('visit');
 
-  const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
+  const period = search.period ? {interval: 'month' as const, period: search.period} : undefined;
+  const scope = {accounts: search.accounts, period};
+  const reading = useSpendingReading(today, scope);
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
   const latest = useLatestTransactions();
   const isEmptyKnown = !mayBeEmpty || Boolean(latest.data?.total);
+  const isBelieved = (hasData: boolean) => hasData || isEmptyKnown;
   const {
     needs,
     failure: needsFailure,
@@ -89,21 +92,21 @@ export function HomeSections({
     now,
   });
 
-  useFocusOpener(search);
+  useFocusOpener(search, ({period, accounts}) => [period, accounts]);
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
-  const all = useSpendingReading(today, {accounts: undefined, period: search.period});
-  const {coverage, pace, isRoomKnown, ...notes} = useSpendingNotes({
+  const all = useSpendingReading(today, {accounts: undefined, period});
+  const {coverage, pace, hasNotes, isRoomKnown, ...notes} = useSpendingNotes({
     today,
-    scope: {accounts: search.accounts, period: search.period},
+    scope,
     reading,
     all,
     isCurrencyKnown: known,
     isAccepted: ({lastCoveredDay, baseCurrency}) =>
-      (lastCoveredDay !== null || isEmptyKnown) && accepted(baseCurrency),
+      isBelieved(lastCoveredDay !== null) && accepted(baseCurrency),
     hadNotes: counts.hasNotes > 0,
     areNamesRead: connectionsRead.fetchStatus !== 'fetching',
-    isInTime,
+    isInTime: isVisitInTime,
   });
   const awaited = useAwaitedBanks({
     today,
@@ -118,7 +121,7 @@ export function HomeSections({
   const standsOut =
     known &&
     standsOutRead.data &&
-    (standsOutRead.data.items.length > 0 || isEmptyKnown) &&
+    isBelieved(standsOutRead.data.items.length > 0) &&
     accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
@@ -129,7 +132,7 @@ export function HomeSections({
     ? 0
     : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
   const dueRead = recurring.data && dueSoon(recurring.data, today);
-  const due = dueRead && (dueRowCount(dueRead) > 0 || isEmptyKnown) ? dueRead : undefined;
+  const due = dueRead && isBelieved(dueRowCount(dueRead) > 0) ? dueRead : undefined;
   const dueRows = due && dueRowCount(due);
   const rows = latestRows({
     standsOut: standsOutRows,
@@ -137,6 +140,10 @@ export function HomeSections({
   });
   const transactions = isEmptyKnown ? latest.data?.transactions.slice(0, rows) : undefined;
 
+  useEffect(() => {
+    if (hasNotes !== undefined && !search.period)
+      rememberSectionCounts({hasNotes: Number(hasNotes)});
+  }, [hasNotes, search.period]);
   const latestCount = transactions?.length;
   const wide = useWide();
   const balanceFailed = !wide && failure !== undefined && !connections;
@@ -160,7 +167,7 @@ export function HomeSections({
   const firstVisit = useFirstVisit({
     sections: onScreen,
     isRoomKnown: isRoomKnown || band !== undefined,
-    isInTime,
+    isInTime: isVisitInTime,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });
