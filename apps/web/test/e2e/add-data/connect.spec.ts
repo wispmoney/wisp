@@ -242,7 +242,7 @@ test.describe('Connect a bank from Add data', () => {
       freshAccount: _account,
     }) => {
       test.setTimeout(40_000);
-      await page.setViewportSize({width, height: 900});
+      await page.setViewportSize({width, height: 844});
       const accountsWith = (balance: string | null) =>
         [0, 1, 2].map((index) => ({
           ...MOCK_CONNECTION.bankAccounts[0],
@@ -262,6 +262,7 @@ test.describe('Connect a bank from Add data', () => {
       const title = root.getByRole('heading', {level: 1});
       const stages = root.getByRole('listitem').filter({hasText: 'Access approved'});
       const leave = root.getByRole('button', {name: 'Go to Home'});
+      const yourData = root.getByRole('button', {name: 'What happens with your data'});
       const places = async () => {
         await animationsSettled(root);
         const boxes = await Promise.all([title, stages, leave].map(boxOf));
@@ -275,6 +276,7 @@ test.describe('Connect a bank from Add data', () => {
         await expect(heading('Reading your accounts')).toBeVisible();
         await animationsSettled(root);
         await expect(root.getByRole('listitem')).toHaveCount(0);
+        await expect(yourData).toBeInViewport({ratio: 1});
         await leave.click({trial: true});
         held = await Promise.all([title, leave].map(boxOf));
       } finally {
@@ -295,6 +297,7 @@ test.describe('Connect a bank from Add data', () => {
       };
       await expect(heading(`${name} connected`)).toBeVisible({timeout: 20_000});
       expect(await places()).toEqual(before);
+      await expect(yourData).toBeInViewport({ratio: 1});
       await leave.click();
       await expect(page).toHaveURL('/');
     });
