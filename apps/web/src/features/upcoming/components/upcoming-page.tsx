@@ -95,7 +95,7 @@ function Gate(props: PageProps) {
 
 function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const {change, openSeries, closeSeries, returnFocus, show, openAll, leaveAll, isAll} = address;
-  const {lateFrom, leadToLate} = address;
+  const {lateFrom, leadToLate, giveUpLate} = address;
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
@@ -140,6 +140,10 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   }, [dropsDay, change]);
   const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
   usePageContent(isRead);
+  const hasNoLate = failure !== undefined && lateFrom !== undefined;
+  useEffect(() => {
+    if (hasNoLate) giveUpLate();
+  }, [hasNoLate, giveUpLate]);
 
   if (failure)
     return (

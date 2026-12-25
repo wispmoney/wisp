@@ -96,6 +96,11 @@ export function useUpcomingAddress(search: RecurringSearch) {
     (button ?? document.querySelector<HTMLElement>('h1'))?.focus({preventScroll: true});
   }, [isAll, lateFrom]);
 
+  const giveUpLate = useCallback(() => {
+    setLateFrom(undefined);
+    document.querySelector<HTMLElement>('h1')?.focus({preventScroll: true});
+  }, []);
+
   const openSeries = (key: string, button: HTMLElement) => {
     opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
     keepInPlace(button);
@@ -159,5 +164,6 @@ export function useUpcomingAddress(search: RecurringSearch) {
     isAll,
     lateFrom: hasArrived ? lateFrom : undefined,
     leadToLate: setLateFrom,
+    giveUpLate,
   };
 }
