@@ -187,7 +187,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await start.click();
       await expect(back).toHaveAttribute('aria-disabled', 'true');
       expect(await places()).toEqual(before);
-      await back.click({force: true});
+      await back.press('Enter');
       await expect(title(page)).toHaveText('Connect Example Savings');
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);

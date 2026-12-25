@@ -381,11 +381,6 @@
       "count": 7
     }
   },
-  "src/features/file-import/components/import-failure.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/file-import/components/import-summary.tsx": {
     "design/values": {
       "count": 17

@@ -18,7 +18,7 @@ import {closeOlderDialogOver} from '@/hooks/use-escape-to-topmost';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
-import {LayerSteps, useLayerSteps} from './layer-step';
+import {LayerSteps, useLayerSteps} from './layer-steps';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen, topmostOlderDialog, wasPressForOlderDialog} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';

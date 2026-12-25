@@ -39,7 +39,7 @@ export function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetr
       <AlertDescription>
         {cause.description}
         {cause.code && (
-          <span className='mt-1 block font-mono text-label break-all'>
+          <span className='mt-1 block font-mono text-detail break-all'>
             {cause.code} · <FailedAt key={failureKey(failure)} />
           </span>
         )}

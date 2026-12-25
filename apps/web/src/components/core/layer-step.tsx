@@ -1,36 +1,7 @@
-import {
-  type ReactNode,
-  type RefObject,
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import {type ReactNode, useContext, useLayoutEffect} from 'react';
 import {createPortal} from 'react-dom';
 
-type ShownStep = {title: string; hasBack: boolean; backLocked: boolean; hasFooter: boolean};
-
-type Steps = {
-  show: (step: ShownStep | null) => void;
-  backRef: RefObject<(() => void) | undefined>;
-  footer: HTMLElement;
-};
-
-export const LayerSteps = createContext<Steps | null>(null);
-
-export function useLayerSteps() {
-  const [step, show] = useState<ShownStep | null>(null);
-  const backRef = useRef<() => void>(undefined);
-  const [footer] = useState(() => {
-    const element = document.createElement('div');
-    element.className = 'contents';
-    return element;
-  });
-  const steps = useMemo<Steps>(() => ({show, backRef, footer}), [footer]);
-  return {step, steps};
-}
+import {LayerSteps} from './layer-steps';
 
 type LayerStepProps = {
   title: string;
