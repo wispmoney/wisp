@@ -2054,6 +2054,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'payment-calendar',
+      part: '[data-day="2026-07-01"] .ring-2:first-child',
+      both: {borderRadius: '3.35544e+07px'},
+      wide: {borderRadius: '3.35544e+07px'},
+    },
+    {
+      sample: 'payment-calendar',
       part: '[data-day="2026-07-01"] .ring-2:last-child',
       both: {height: 23, borderRadius: '3.35544e+07px'},
       wide: {borderRadius: '3.35544e+07px'},
