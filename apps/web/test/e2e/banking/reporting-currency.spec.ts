@@ -376,11 +376,12 @@ test.describe('choosing the main currency', () => {
     await expect(announced).toHaveText(QUESTION);
   });
 
-  test('after saving on Home, sections known to be empty stay away while the figures are read again', async ({
+  test('after saving on Home, sections already read keep their names while the figures are read again, and empty ones stay away', async ({
     page,
     bankData,
   }) => {
     await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
+    const standsOut = await holdRequests(page, '**/bank-transactions/stands-out?**');
     await page.goto('/');
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toBeVisible();
@@ -393,8 +394,21 @@ test.describe('choosing the main currency', () => {
       await expect.poll(() => reads.held.length).toBeGreaterThan(0);
       await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
       await expect(home(page).section('Coming up')).toHaveCount(0);
+      reads();
+      await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
+      const nameless = page.getByText('Loading the rest of Home');
+      const firstShown = await Promise.race([
+        home(page)
+          .section('Stands out this month')
+          .waitFor()
+          .then(() => 'named'),
+        nameless.waitFor({state: 'attached'}).then(() => 'nameless'),
+      ]);
+      expect(firstShown).toBe('named');
+      await expect(home(page).section('Latest transactions')).toBeVisible();
     } finally {
       reads();
+      standsOut();
     }
   });
 

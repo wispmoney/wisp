@@ -1,5 +1,5 @@
 import {getRouteApi} from '@tanstack/react-router';
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
@@ -86,7 +86,8 @@ function HomeBody() {
   if (isEmpty && !isEmptyHeld) return <NoDataHome />;
 
   const {data: settings} = reporting;
-  const sections = (band?: ReactNode) => (
+  const band = bandOf(known ? settings : undefined);
+  const sections = (
     <HomeSections
       connections={connections}
       connectionsRead={connectionsRead}
@@ -96,18 +97,20 @@ function HomeBody() {
       search={search}
     />
   );
-  if (known && settings?.setupRequired && settings.currency === null)
-    return sections(<ReportingCurrencySetup />);
-  if (known && settings?.recalculating)
-    return sections(<RecalculatingTotals currency={settings.currency} />);
-  if (connections && onFirstFetch(connections))
-    return <FirstFetch connections={connections}>{sections()}</FirstFetch>;
+  if (!band && connections && onFirstFetch(connections))
+    return <FirstFetch connections={connections}>{sections}</FirstFetch>;
   return (
-    <HomeStack startsWithText={settings?.setupRequired}>
-      <ReportingCurrencySetup />
-      {sections()}
+    <HomeStack startsWithText={!band && settings?.setupRequired}>
+      {!band && <ReportingCurrencySetup />}
+      {sections}
     </HomeStack>
   );
+}
+
+function bandOf(settings: ReportingCurrency | undefined) {
+  if (settings?.setupRequired && settings.currency === null) return <ReportingCurrencySetup />;
+  if (settings?.recalculating) return <RecalculatingTotals currency={settings.currency} />;
+  return undefined;
 }
 
 function FirstFetch({connections, children}: {connections: BankConnection[]; children: ReactNode}) {

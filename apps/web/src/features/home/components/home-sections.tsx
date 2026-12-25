@@ -64,8 +64,10 @@ export function HomeSections({
   const onScreen = layout.order.filter(
     (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
   );
-  const [countsAtStart] = useState(readSectionCounts);
-  const counts = hasSectionCounts(onScreen) ? readSectionCounts() : countsAtStart;
+  const hasBand = band !== undefined;
+  const [earlier, setEarlier] = useState(() => ({hasBand, counts: readSectionCounts()}));
+  if (earlier.hasBand !== hasBand) setEarlier({hasBand, counts: readSectionCounts()});
+  const counts = hasSectionCounts(onScreen) ? readSectionCounts() : earlier.counts;
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
