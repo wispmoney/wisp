@@ -27,7 +27,7 @@ import {entryKey} from '@/utils/page-scroller';
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
-import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
+import {type AddDataSearch, isImportAddress, placeName, stepPlace} from '../utils/add-data-address';
 import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
@@ -243,7 +243,7 @@ export function AddDataSteps({
     <StepFrame
       label='Add data'
       step={addressKey(search)}
-      place={index}
+      place={stepPlace(index, search.step)}
       leave={
         before === null
           ? {label: place, onLeave: close}

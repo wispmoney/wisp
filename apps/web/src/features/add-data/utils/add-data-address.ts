@@ -25,6 +25,19 @@ export type AddDataSearch = z.infer<typeof addDataSearchSchema>;
 export const isImportAddress = (search: AddDataSearch): search is AddDataSearch & ImportAddress =>
   (IMPORT_ADDRESS_STEPS as readonly unknown[]).includes(search.step);
 
+const ORDER: readonly AddDataSearch['step'][] = [
+  undefined,
+  'history',
+  'unavailable',
+  'find',
+  'connect',
+  'returned',
+  ...IMPORT_ADDRESS_STEPS,
+];
+
+export const stepPlace = (entry: number, step: AddDataSearch['step']) =>
+  entry * ORDER.length + ORDER.indexOf(step);
+
 const GIVES_WAY: readonly AddDataSearch['step'][] = [
   'country',
   'tell',

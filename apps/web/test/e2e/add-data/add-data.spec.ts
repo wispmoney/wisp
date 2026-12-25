@@ -329,7 +329,7 @@ test.describe('Add data', () => {
     });
 
   for (const width of [390, 1440])
-    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back and with the browser's own buttons`, async ({
+    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back, with the browser's own buttons and after a failed import`, async ({
       page,
       freshAccount: _account,
     }) => {
@@ -361,6 +361,14 @@ test.describe('Add data', () => {
       await moved(heading('Check before you import'));
       await back.click();
       await moved(heading('Import a file'));
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('example-statement.xml', STATEMENT),
+      ]);
+      await moved(heading('Check before you import'));
+      await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
+      await root.getByRole('button', {name: /^Import /}).click();
+      await expect(root.getByRole('button', {name: 'Try again'})).toBeVisible();
+      await animationsSettled(root);
       expect(await seen()).toEqual({
         from: ['right', 'right', 'left', 'left', 'right', 'right', 'right', 'left'],
         most: 1,
