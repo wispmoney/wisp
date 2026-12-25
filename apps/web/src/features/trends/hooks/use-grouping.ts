@@ -9,7 +9,9 @@ export type Grouping = 'category' | 'merchant' | 'tag';
 
 export function useGrouping(asked: TrendsSearch['by'], isVisitInTime: boolean) {
   const {tags, isError} = useGetTags();
-  const [remembered] = useState(() => (hasTrendsRows(['tags']) ? trendsRows().tags > 0 : undefined));
+  const [remembered] = useState(() =>
+    hasTrendsRows(['tags']) ? trendsRows().tags > 0 : undefined,
+  );
   const count = tags?.length;
   useEffect(() => {
     if (count !== undefined) rememberTrendsRows({tags: count});

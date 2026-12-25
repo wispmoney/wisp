@@ -106,14 +106,18 @@ export function Breakdown({
     <section aria-label={`By ${by}`} data-opener-part='breakdown'>
       <SectionHeading title={`By ${by}`} />
       <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
-        {isKnown ? (<Tabs
-          label='Group by'
-          value={by}
-          onValueChange={(next) =>
-            onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'))
-          }
-          items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}
-        />) : <TabsBone />}
+        {isKnown ? (
+          <Tabs
+            label='Group by'
+            value={by}
+            onValueChange={(next) =>
+              onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'))
+            }
+            items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}
+          />
+        ) : (
+          <TabsBone />
+        )}
       </div>
       {content()}
     </section>

@@ -175,7 +175,7 @@ export function LineChart({
             strokeDasharray='4 4'
             strokeWidth='1.6'
             vectorEffect='non-scaling-stroke'
-            data-testid='compared-line'
+            data-testid='usual-line'
           />
         ))}
       </svg>
