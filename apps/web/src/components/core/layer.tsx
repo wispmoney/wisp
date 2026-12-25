@@ -262,7 +262,7 @@ export function Layer({
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
-            <Drawer.Portal container={container}>
+            <Drawer.Portal container={container} className={container && 'absolute'}>
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
@@ -290,7 +290,7 @@ export function Layer({
       )}
       {presentation === 'popover' && (
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
-          <Popover.Portal container={container}>
+          <Popover.Portal container={container} className={container && 'absolute'}>
             <Popover.Positioner
               anchor={above ? anchor : openerOf(opener)}
               side={side}

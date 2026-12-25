@@ -4,6 +4,7 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
+import {boxOf, layoutShifts} from '../../utils/layout';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -75,6 +76,17 @@ test.describe('Installing Wisp on an iPhone', () => {
       await expect(install).toBeFocused();
       await expect(settingsDialog(page).root).toBeVisible();
     }
+
+    await page.setViewportSize({width: 1180, height: 820});
+    const parts = settingsDialog(page).root.locator(':scope > *');
+    const places = () => Promise.all([0, 1].map((part) => boxOf(parts.nth(part))));
+    const before = await places();
+    await install.click();
+    await expect(steps).toBeVisible();
+    expect(layoutShifts(before, await places())).toEqual([]);
+    await page.mouse.click(590, 8);
+    await expect(steps).toBeHidden();
+    await expect(settingsDialog(page).root).toBeVisible();
   });
 
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
