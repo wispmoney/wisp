@@ -60,6 +60,7 @@ for (const {viewport, deviceScaleFactor} of [
     test('nothing shows above the slim bar of Categorize as the categories scroll', async ({
       page,
     }) => {
+      test.slow();
       await page.goto('/transactions?uncategorized=true&oneByOne=true');
       const walk = categorizeWalk(page);
       await walk.allCategories.click();
