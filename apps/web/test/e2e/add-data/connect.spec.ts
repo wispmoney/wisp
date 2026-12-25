@@ -321,52 +321,66 @@ test.describe('Connect a bank from Add data', () => {
     expect(await boxOf(retry)).toEqual(before);
   });
 
-  test('a new bank missing from the saved list counts as still being read, and is asked for until it is there', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    test.setTimeout(40_000);
-    const old: BankConnection = {
-      ...MOCK_CONNECTION,
-      aspspName: 'Example Old Bank',
-      lastSyncedAt: '2026-11-12T09:00:00.000Z',
-    };
-    const added: BankConnection = {
-      ...MOCK_CONNECTION,
-      id: '00000000-0000-4000-8000-000000000095',
-      aspspName: BANK.name,
-      aspspCountry: BANK.country,
-      lastSyncedAt: '2026-11-12T10:00:00.000Z',
-    };
-    let connections = [old];
-    await mockBankConnections(page, () => connections);
-    await page.goto('/accounts');
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
-      .toContain('Example Old Bank');
+  for (const [saved, aspspName] of [
+    ['only another bank', 'Example Old Bank'],
+    ['this bank as it was before', BANK.name],
+  ])
+    test(`with ${saved} in the saved list, the new connection counts as still being read until Wisp answers and has read it`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      test.setTimeout(50_000);
+      const old: BankConnection = {
+        ...MOCK_CONNECTION,
+        aspspName,
+        aspspCountry: BANK.country,
+        lastSyncedAt: '2026-11-12T09:00:00.000Z',
+      };
+      const added: BankConnection = {
+        ...old,
+        id: aspspName === BANK.name ? old.id : '00000000-0000-4000-8000-000000000095',
+        aspspName: BANK.name,
+        syncStatus: 'QUEUED',
+      };
+      let connections = [old];
+      let refuses = false;
+      const refusals: string[] = [];
+      await mockBankConnections(page, () => connections);
+      await errorReply(page, `${API_URL}/bank-connections`, {
+        status: 500,
+        body: {statusCode: 500, message: 'Unavailable'},
+        when: () => {
+          if (refuses) refusals.push('refused');
+          return refuses;
+        },
+      });
+      await page.goto('/accounts');
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+        .toContain(aspspName);
 
-    const refusals: string[] = [];
-    await errorReply(page, `${API_URL}/bank-connections`, {
-      status: 500,
-      body: {statusCode: 500, message: 'Unavailable'},
-      when: () => {
-        const refuses = connections.length === 1;
-        if (refuses) refusals.push('refused');
-        return refuses;
-      },
+      refuses = true;
+      await page.goto(
+        `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`,
+      );
+      const {root, heading} = addDataPage(page);
+      const accounts = root.getByRole('list', {name: 'Accounts'}).getByRole('listitem');
+      await expect.poll(() => refusals.length).toBeGreaterThan(0);
+      await expect(heading('Reading your accounts')).toBeVisible();
+      await expect(root.getByRole('status')).toContainText('Getting your balances');
+      await expect(root.getByRole('status')).not.toContainText('received');
+      await expect(accounts).toHaveCount(0);
+
+      connections = [added];
+      refuses = false;
+      await expect(accounts).toHaveCount(2, {timeout: 20_000});
+      await expect(heading('Reading your accounts')).toBeVisible();
+      await expect(root.getByRole('status')).toContainText('Getting your transactions');
+
+      connections = [{...added, syncStatus: 'SUCCEEDED'}];
+      await expect(heading(`${BANK.name} connected`)).toBeVisible({timeout: 20_000});
+      await expect(root.getByRole('status')).toContainText('Transactions received');
     });
-    await page.goto(
-      `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`,
-    );
-    const {root, heading} = addDataPage(page);
-    await expect.poll(() => refusals.length).toBeGreaterThan(0);
-    await expect(heading('Reading your accounts')).toBeVisible();
-    await expect(root.getByRole('status')).toContainText('Getting your balances');
-    await expect(root.getByRole('status')).not.toContainText('received');
-    connections = [old, added];
-    await expect(heading(`${BANK.name} connected`)).toBeVisible({timeout: 20_000});
-    await expect(root.getByRole('list', {name: 'Accounts'}).getByRole('listitem')).toHaveCount(2);
-  });
 
   test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
     page,

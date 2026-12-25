@@ -3,6 +3,7 @@ import {BankConnection} from '@wisp/contracts';
 
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {api} from '@/utils/api';
+import {loadedThisPage} from '@/utils/saved-data';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
@@ -36,9 +37,14 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
+export const useConnectionsLoadedThisPage = () =>
+  loadedThisPage(useQuery({...bankConnectionsQueryOptions, enabled: false}).dataUpdatedAt);
+
 export const useGetAllBankConnections = ({
   isIncomplete,
-}: {isIncomplete?: (connections: BankConnection[]) => boolean} = {}) => {
+}: {
+  isIncomplete?: (connections: BankConnection[], loadedThisPage: boolean) => boolean;
+} = {}) => {
   const {
     data: bankConnections,
     isPending,
@@ -48,9 +54,9 @@ export const useGetAllBankConnections = ({
     refetch,
   } = useQuery({
     ...bankConnectionsQueryOptions,
-    refetchInterval: ({state: {data}}) =>
+    refetchInterval: ({state: {data, dataUpdatedAt}}) =>
       data &&
-      (isIncomplete?.(data) ||
+      (isIncomplete?.(data, loadedThisPage(dataUpdatedAt)) ||
         data.some(
           (connection) =>
             isSyncInProgress(connection) ||
