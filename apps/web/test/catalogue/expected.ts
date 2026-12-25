@@ -766,7 +766,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'profile-focus',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '3.35544e+07px'},
+      both: {...FOCUS_INSIDE.both, borderRadius: '3.35544e+07px'},
     },
     {sample: 'profile-press', ...PRESS},
     {
