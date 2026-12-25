@@ -26,7 +26,7 @@
   },
   "src/components/shared/bank-connection-line.tsx": {
     "design/values": {
-      "count": 5
+      "count": 2
     }
   },
   "src/components/shared/currency-amount.tsx": {
@@ -646,31 +646,6 @@
   "src/features/settings/components/two-factor/two-factor-setup-form.tsx": {
     "design/values": {
       "count": 10
-    }
-  },
-  "src/features/support/api/use-support-banner.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/support/components/document-layout.tsx": {
-    "design/values": {
-      "count": 24
-    }
-  },
-  "src/features/support/components/help-page.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/support/components/official-addresses.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/support/components/page-section.tsx": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/transactions/api/use-bulk-category-preview.ts": {
