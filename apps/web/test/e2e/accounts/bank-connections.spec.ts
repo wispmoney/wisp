@@ -12,15 +12,7 @@ import type {
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  accountsPage,
-  addDataPage,
-  expect,
-  sidebar,
-  test,
-} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {
   bankProvider,
   bankSync,
