@@ -1,4 +1,5 @@
-import Logo from '@/assets/logo';
+import {Leaf} from 'lucide-react';
+
 import {PropertyRow} from '@/components/shared/property-list';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
@@ -11,18 +12,17 @@ const OPTIONS: {value: MerchantLogoStyle; label: string}[] = [
 ];
 
 function SampleLogo({style}: {style: MerchantLogoStyle}) {
-  const brand = style === 'brand';
   return (
     <span
       aria-hidden='true'
       className={cn(
         'flex size-5 shrink-0 items-center justify-center rounded-full border',
-        brand
-          ? 'border-border bg-(--swatch-midnight) bg-clip-padding'
+        style === 'brand'
+          ? 'border-rule bg-sample-brand bg-clip-padding text-paper'
           : BANK_TRANSACTION_CATEGORY_META.GROCERIES.colorClassName,
       )}
     >
-      <Logo colours={brand ? 'reversed' : 'single'} className='size-3.5!' />
+      <Leaf className='size-3!' />
     </span>
   );
 }

@@ -49,7 +49,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2750
+      "words": 2500
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -57,7 +57,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 3500
+      "words": 3250
     },
     {
       "pattern": "apps/web/docs/file-import.md",

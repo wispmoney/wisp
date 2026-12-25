@@ -22,6 +22,7 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
+import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
@@ -109,7 +110,12 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 };
 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
-  if (isAccountQuery(query)) noteTabAccount(data as Account);
+  if (!isAccountQuery(query)) return;
+  const account = data as Account;
+  noteTabAccount(account);
+  if (router.options.context.isAuthenticated !== false) return;
+  router.update({context: {isAuthenticated: true, isEmailVerified: account.isEmailVerified}});
+  void router.invalidate();
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
@@ -139,8 +145,11 @@ class WispQueryClient extends QueryClient {
   }
 }
 
+const queryCache = new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess});
+trackRefreshes(queryCache);
+
 export const queryClient = new WispQueryClient({
-  queryCache: new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess}),
+  queryCache,
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
     queries: {

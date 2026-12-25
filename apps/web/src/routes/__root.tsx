@@ -2,7 +2,7 @@ import {HeadContent, Outlet, createRootRouteWithContext} from '@tanstack/react-r
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense} from 'react';
 
-import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
+import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
 import {TooltipProvider} from '@/components/ui/tooltip';
@@ -21,6 +21,7 @@ export const Route = createRootRouteWithContext<{
   isEmailVerified: boolean;
 }>()({
   component: Root,
+  errorComponent: BrokenApp,
   head: appHead,
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => {
@@ -57,7 +58,6 @@ function Root() {
   return (
     <TooltipProvider delayDuration={0}>
       <HeadContent />
-      <ContentThemeColor />
       <AddDataProvider>
         <PhoneFrameProvider>
           <AppShell>

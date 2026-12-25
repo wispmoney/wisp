@@ -1,5 +1,6 @@
 import {createRouter} from '@tanstack/react-router';
 
+import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
 import {trackSettingsBackground} from './features/settings/utils/settings-address';
 import {routeTree} from './routeTree.gen';
@@ -14,6 +15,7 @@ export const router = createRouter({
   },
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
+  defaultErrorComponent: BrokenPage,
   scrollToTopSelectors: [PAGE_SCROLLER],
   unmaskOnReload: true,
 });

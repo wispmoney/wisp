@@ -1,14 +1,12 @@
-import Logo from '@/assets/logo';
+import {FullPageMessage} from '@/components/core/full-page-message';
 
 export function SecureConnectionRequired() {
   return (
-    <div className='flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center'>
-      <Logo split className='h-16 w-16 text-primary' />
-      <h1 className='text-page-title'>Wisp needs a secure connection</h1>
-      <p className='max-w-sm text-body-small text-muted-foreground'>
-        On this connection, this browser can&apos;t log out all your Wisp tabs at once. Open Wisp
-        over HTTPS.
-      </p>
-    </div>
+    <main>
+      <FullPageMessage
+        title='Wisp needs a secure connection'
+        detail="On this connection, this browser can't log out all your Wisp tabs at once. Open Wisp over HTTPS."
+      />
+    </main>
   );
 }

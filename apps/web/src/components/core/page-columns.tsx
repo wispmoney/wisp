@@ -19,8 +19,8 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
   return (
     <div
       className={cn(
-        'mx-auto w-full max-w-page px-edge pt-page-top',
-        phoneRow && 'has-data-framed-title:pt-0 short:has-data-framed-title:pt-3.5',
+        'mx-auto w-full max-w-page px-edge wide:pt-page-top',
+        phoneRow && 'short:has-data-framed-title:pt-3.5',
         className,
       )}
       {...props}
@@ -43,8 +43,9 @@ function PhoneRow({children}: {children: ReactNode}) {
       <PhoneFrameTop>
         <div
           data-testid='page-title-row'
+          data-frame-row=''
           data-stuck={stuck || undefined}
-          className='flex items-center gap-2 bg-paper px-edge max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-md:pt-page-top max-sm:gap-1 wide:hidden md:-mx-edge'
+          className='flex items-center gap-2 bg-paper px-edge max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-1 wide:hidden md:-mx-edge'
         >
           {children}
         </div>

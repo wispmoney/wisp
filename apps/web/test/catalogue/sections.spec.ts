@@ -6,7 +6,7 @@ const headings = 'section > h2';
 
 test('the catalogue shows only the sections its address asks for', async ({page}) => {
   await openCatalogue(page, {sections: ['wordmark', 'tabs']});
-  await expect(page.locator(headings)).toHaveText(['Wordmark', 'Tabs']);
+  await expect(page.locator(headings)).toHaveText(['Logo', 'Tabs']);
 });
 
 for (const [asked, unknown] of [

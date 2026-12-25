@@ -5,7 +5,6 @@ import type {
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
-import {readFileSync} from 'node:fs';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {createOperatorStats} from '../../data/operator.data';
@@ -25,6 +24,7 @@ import {mockApi} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
+import {routerPaths} from '../../utils/router-paths';
 
 type Visit = {url: string; ready: Locator[]};
 
@@ -219,13 +219,6 @@ const NOT_SCANNED: Record<string, string> = {
 };
 
 const withoutTrailingSlash = (path: string) => path.replace(/(.)\/$/, '$1');
-
-function routerPaths() {
-  const tree = readFileSync(`${import.meta.dirname}/../../../src/routeTree.gen.ts`, 'utf8');
-  const block = /export interface FileRoutesByFullPath \{([^}]*)\}/.exec(tree);
-  expect(block, 'FileRoutesByFullPath in src/routeTree.gen.ts').not.toBeNull();
-  return [...block![1].matchAll(/^\s*'([^']+)':/gm)].map(([, path]) => path);
-}
 
 test('every route is scanned or has a reason not to be', () => {
   const listed = new Set([...PAGES.map(({route}) => route), ...Object.keys(NOT_SCANNED)]);
