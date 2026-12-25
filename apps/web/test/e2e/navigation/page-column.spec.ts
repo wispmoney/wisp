@@ -126,7 +126,7 @@ for (const width of [320, 390]) {
       await expectLoaded(page);
       places.push(await titleMiddle(page));
     }
-    expect(Math.abs(places[1] - places[0])).toBeLessThanOrEqual(1);
+    expect(places[1]).toBe(places[0]);
   });
 
   test(`the title of Accounts keeps its height beside the banks that need attention on a ${width}px phone`, async ({
