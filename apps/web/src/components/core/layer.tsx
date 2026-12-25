@@ -1,3 +1,4 @@
+import {Dialog} from '@base-ui/react/dialog';
 import {Drawer} from '@base-ui/react/drawer';
 import {Popover} from '@base-ui/react/popover';
 import {ArrowLeft, X} from 'lucide-react';
@@ -13,35 +14,38 @@ import {
 } from 'react';
 import {createPortal} from 'react-dom';
 
+import {closeOlderDialogOver} from '@/hooks/use-escape-to-topmost';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
+import {LayerSteps, useLayerSteps} from './layer-step';
 import {ignoresNotices, isInNotices} from './notice';
-import {marksLayerOpen} from './page-marks';
+import {marksLayerOpen, topmostOlderDialog, wasPressForOlderDialog} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
-type Presentation = 'sheet' | 'popover' | 'panel';
+type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
 
 type Opener = HTMLElement | null;
 
 export type LayerProps = {
   open: boolean;
   alreadyOpen?: boolean;
-  title: string;
   onClose: () => void;
-  onBack?: () => void;
   opener: Opener | (() => Opener);
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
+  roomy?: 'side' | 'middle';
   action?: ReactNode;
-  footer?: ReactNode;
   children: ReactNode;
-};
+} & (
+  | {steps: true; title?: undefined; onBack?: undefined; footer?: undefined}
+  | {steps?: false; title: string; onBack?: () => void; footer?: ReactNode}
+);
 
 const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
@@ -58,13 +62,21 @@ const HEADER: Record<Presentation, string> = {
   sheet: 'min-h-sheet-header justify-center mb-1.25',
   popover: 'min-h-popover-header justify-center mb-1.5',
   panel: 'min-h-panel-header gap-3 mb-2.5',
+  dialog: 'min-h-sheet-header gap-3 mb-2.5',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
   sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
   popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
   panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
+  dialog: {area: '-mx-6', content: 'px-6', whole: 'whole:-mx-6 whole:px-6'},
 };
+
+const ROOMY = {
+  side: 'inset-y-2 right-2 motion-safe:data-starting-style:translate-x-full motion-safe:data-ending-style:translate-x-full',
+  middle:
+    'top-1/2 left-1/2 max-h-middle-layer -translate-1/2 [--spacing-popover-max:var(--spacing-middle-content)]',
+} as const;
 
 function Body({
   title,
@@ -102,6 +114,7 @@ type HeaderProps = {
   titleId?: string;
   decorative?: boolean;
   onBack?: () => void;
+  backLocked?: boolean;
   onClose: () => void;
   action?: ReactNode;
 };
@@ -113,10 +126,11 @@ export function LayerHeader({
   titleId,
   decorative = false,
   onBack,
+  backLocked,
   onClose,
   action,
 }: HeaderProps) {
-  const centred = presentation !== 'panel';
+  const centred = presentation === 'sheet' || presentation === 'popover';
   const close = (
     <IconButton
       variant='soft'
@@ -136,6 +150,7 @@ export function LayerHeader({
           variant='soft'
           label='Back'
           icon={<ArrowLeft />}
+          locked={backLocked}
           onClick={onBack}
           className={cn(centred && 'absolute left-0')}
         />
@@ -146,7 +161,7 @@ export function LayerHeader({
         tabIndex={-1}
         className={cn(
           'min-w-0 font-text text-balance wrap-anywhere text-ink outline-none',
-          presentation === 'panel'
+          !centred
             ? 'flex-1 text-panel-title'
             : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-center text-sheet-title',
         )}
@@ -175,20 +190,40 @@ function Footer({children}: {children: ReactNode}) {
   );
 }
 
+function StepFooter({content}: {content: HTMLElement}) {
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    host.current!.append(content);
+    return () => content.remove();
+  }, [content]);
+  return (
+    <Footer>
+      <div ref={host} className='contents' />
+    </Footer>
+  );
+}
+
 export function Layer({
   open,
   alreadyOpen = false,
-  title,
   onClose,
-  onBack,
   opener,
   returnTo,
   panel,
   above = false,
+  roomy,
   action,
-  footer,
   children,
+  ...named
 }: LayerProps) {
+  const {step, steps} = useLayerSteps();
+  const title = named.steps ? (step?.title ?? '') : named.title;
+  const stepBack = step?.hasBack ? () => steps.backRef.current?.() : undefined;
+  const onBack = named.steps ? stepBack : named.onBack;
+  const backLocked = step?.backLocked ?? false;
+  const goBack = backLocked ? undefined : onBack;
+  const stepFooter = step?.hasFooter && <StepFooter content={steps.footer} />;
+  const footer = named.steps ? stepFooter : named.footer && <Footer>{named.footer}</Footer>;
   const wide = useWide();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [bodyNode] = useState(() => {
@@ -201,17 +236,24 @@ export function Layer({
   const [canOpen, setCanOpen] = useState(alreadyOpen);
   const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
-  useStepFocus(open, title, titleRef, bodyNode);
+  useStepFocus(open && title !== '', title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide) presentation = panel === undefined ? 'popover' : 'panel';
+  if (wide && roomy) presentation = 'dialog';
+  else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
-  const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
+  const [beneath, setBeneath] = useState<HTMLElement>();
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setBeneath(openerOf(opener) ? undefined : topmostOlderDialog());
+  }
+  const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? beneath;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
     getBoundingClientRect: () => {
@@ -220,14 +262,20 @@ export function Layer({
       return openerBox.current ?? new DOMRect();
     },
   };
+  const isForOlderDialog = ({reason, event}: ChangeDetails) => {
+    if (reason === 'outside-press') return wasPressForOlderDialog();
+    if (reason !== 'escape-key') return false;
+    return (!container && event.defaultPrevented) || closeOlderDialogOver(bodyNode);
+  };
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
-    if (onBack && details.reason !== 'close-press') {
+    if (isForOlderDialog(details)) details.cancel();
+    else if (goBack && details.reason !== 'close-press') {
       details.cancel();
-      onBack();
+      goBack();
     } else onClose();
   });
-  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
+  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, goBack ?? onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
     openerOf(opener),
@@ -243,6 +291,7 @@ export function Layer({
       title={title}
       titleRef={titleRef}
       onBack={onBack}
+      backLocked={backLocked}
       onClose={onClose}
       action={action}
     />
@@ -255,14 +304,14 @@ export function Layer({
     >
       {header}
       <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
-      {footer && <Footer>{footer}</Footer>}
+      {footer}
     </PopupContent>
   );
 
   return (
     <>
       <ClosedFirst onRendered={allowOpening} />
-      {attached && createPortal(children, bodyNode)}
+      {attached && createPortal(<LayerSteps value={steps}>{children}</LayerSteps>, bodyNode)}
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
@@ -291,6 +340,27 @@ export function Layer({
             </Drawer.Portal>
           </Drawer.VirtualKeyboardProvider>
         </Drawer.Root>
+      )}
+      {presentation === 'dialog' && roomy && (
+        <Dialog.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
+          <Dialog.Portal container={container} className={container && 'absolute'}>
+            <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
+            <Dialog.Popup
+              initialFocus={titleRef}
+              finalFocus={returnFocus}
+              aria-label={title}
+              ref={marksLayerOpen}
+              data-layer='dialog'
+              className={cn(
+                'fixed z-40 flex w-wide-layer flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-3 pb-4 font-text text-ink shadow-lift outline-none',
+                'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
+                ROOMY[roomy],
+              )}
+            >
+              {content}
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
       {presentation === 'popover' && (
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
@@ -327,7 +397,7 @@ export function Layer({
           titleRef={titleRef}
           host={panel}
           returnTo={opener}
-          onEscape={() => (onBack ?? onClose)()}
+          onEscape={() => (goBack ?? onClose)()}
           onClosed={detach}
         >
           {content}

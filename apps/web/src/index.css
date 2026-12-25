@@ -650,6 +650,13 @@
   --spacing-popover: 370px;
   --spacing-popover-max: 560px;
   --spacing-dialog: 400px;
+  --spacing-wide-layer: 512px;
+  --spacing-bank-plate: 112px;
+  --spacing-bank-plate-height: 36px;
+  --spacing-bank-plate-large: 192px;
+  --spacing-bank-plate-large-height: 56px;
+  --spacing-middle-layer: min(90dvh, 720px);
+  --spacing-middle-content: calc(var(--spacing-middle-layer) - 17px);
   --spacing-sheet: 500px;
   --spacing-handle-width: 38px;
   --spacing-scrollbar: 10px;
@@ -797,6 +804,7 @@
 
   --radius-input: 14px;
   --radius-action: 999px;
+  --radius-filled: 24px;
   --radius-round: 999px;
   --radius-pin: 999px;
   --radius-row: 11px;
@@ -2290,6 +2298,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-notice-lift: 22px;
       --radius-input: 8px;
       --radius-action: 8px;
+      --radius-filled: 8px;
       --radius-round: 8px;
       --radius-focus: 6px;
 

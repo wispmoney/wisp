@@ -55,7 +55,7 @@ const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number)
 const DIALOG_OPENERS = ['dialog-open', 'confirm-open'];
 const LAYER_OPENERS = [
   ...['filters-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
-  ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
+  ...['select-field', 'select-field-long', 'side-open', 'middle-open', ...DIALOG_OPENERS],
 ];
 const comes = (opener: string, width: string) =>
   width === 'phone' && !DIALOG_OPENERS.includes(opener) ? 'from below' : 'unseen';
@@ -167,6 +167,38 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(opener).toBeFocused();
+    });
+
+    test('a layer with steps keeps Back in place while a step is busy, and goes back to the row that led there', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const opener = page.locator('[data-sample="side-open"]');
+      await opener.click();
+      await animationsSettled(layer(page));
+      const row = layer(page).getByRole('option', {name: 'Example Savings'});
+      await row.click();
+      await expect(title(page)).toHaveText('Connect Example Savings');
+      await expect(title(page)).toBeFocused();
+      const back = layer(page).getByRole('button', {name: 'Back'});
+      const places = () => Promise.all([back, title(page)].map(boxOf));
+      const before = await places();
+      const start = layer(page).getByRole('button', {name: 'Continue'});
+      await start.click();
+      await expect(back).toHaveAttribute('aria-disabled', 'true');
+      expect(await places()).toEqual(before);
+      await back.click({force: true});
+      await expect(title(page)).toHaveText('Connect Example Savings');
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      await opener.click();
+      await row.click();
+      await expect(title(page)).toHaveText('Connect Example Savings');
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Connect a bank');
+      await expect(row).toBeFocused();
     });
 
     test('a layer open across a reload closes with one press and Back leaves it closed', async ({

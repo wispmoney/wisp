@@ -70,16 +70,24 @@ export function ChoiceBones({
 export function ChoiceLabel({
   mark,
   checked,
+  cut = false,
   children,
 }: {
   mark?: ReactNode;
   checked: boolean;
+  cut?: boolean;
   children: ReactNode;
 }) {
   return (
     <>
       {mark}
-      <span className={cn('min-w-0 flex-1 wrap-anywhere', checked && 'text-action')}>
+      <span
+        className={cn(
+          'min-w-0 flex-1',
+          cut ? 'truncate' : 'wrap-anywhere',
+          checked && 'text-action',
+        )}
+      >
         {children}
       </span>
     </>

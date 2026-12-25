@@ -443,7 +443,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
     {
       sample: 'primary',
-      both: {height: 48, borderRadius: '999px', columnGap: 10, fontFamily: GEIST, fontSize: 15.36},
+      both: {height: 48, borderRadius: '24px', columnGap: 10, fontFamily: GEIST, fontSize: 15.36},
       wide: {height: 40, borderRadius: '8px', fontSize: 14.5},
       ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
     },
@@ -1194,6 +1194,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
       wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
       ...paint('backgroundColor', PAPER),
+    },
+  ],
+  'Roomy layer': [
+    {
+      sample: SHEET,
+      opener: 'side-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 12, paddingLeft: 24, paddingBottom: 16, width: 512},
+      ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'middle-open',
+      wide: {borderRadius: '20px', paddingLeft: 24, width: 512},
+    },
+    {
+      sample: SHEET,
+      opener: 'side-open',
+      part: '[role="option"] > :last-child',
+      both: {width: 16, height: 16},
+      ...paint('color', INK_QUIET),
     },
   ],
   Menu: [
@@ -2154,7 +2175,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'link-button',
-      both: {height: 48, borderRadius: '999px'},
+      both: {height: 48, borderRadius: '24px'},
       wide: {height: 40, borderRadius: '8px'},
       ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
     },

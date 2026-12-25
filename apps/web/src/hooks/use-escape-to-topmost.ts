@@ -1,8 +1,15 @@
 import {useCallback, useEffect, useRef} from 'react';
 
 import {isInNotices} from '@/components/core/notice';
+import {olderDialogOver, topmostOlderDialog} from '@/components/core/page-marks';
 
 const closeByContent = new WeakMap<Element, () => void>();
+
+export function closeOlderDialogOver(layer: Element) {
+  const dialog = olderDialogOver(layer);
+  if (dialog) closeByContent.get(dialog)?.();
+  return dialog !== undefined;
+}
 
 // Radix: hands its Escape listener to a dialog opened over another one a render later.
 export function useEscapeToTopmost(close: () => void) {
@@ -18,8 +25,7 @@ export function useEscapeToTopmost(close: () => void) {
   const onEscapeKeyDown = useCallback((event: KeyboardEvent) => {
     if (isInNotices(event.target)) return event.preventDefault();
     if (contentRef.current?.querySelector('[data-layer]')) return event.preventDefault();
-    const open = document.querySelectorAll('[role="dialog"][data-state="open"]');
-    const topmost = open[open.length - 1];
+    const topmost = topmostOlderDialog();
     if (!topmost || topmost === contentRef.current) return;
     event.preventDefault();
     closeByContent.get(topmost)?.();

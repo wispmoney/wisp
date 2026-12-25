@@ -19,8 +19,27 @@ export const marksSelecting = holds((isSelecting) =>
 let isLayerOpen = false;
 const layerListeners = new Set<() => void>();
 
+const lastOf = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].pop();
+
+const OLDER_DIALOG = '[role="dialog"][data-state="open"]';
+
+export const topmostOlderDialog = () => lastOf(OLDER_DIALOG);
+
+export function olderDialogOver(layer: Element) {
+  const dialog = lastOf(`${OLDER_DIALOG}, [role="listbox"][data-state="open"]`);
+  const isOver = dialog && layer.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return isOver ? dialog : undefined;
+}
+
 const pressesOverLayer = new WeakSet<Event>();
-const notePress = (event: Event) => void pressesOverLayer.add(event);
+let isPressForOlderDialog = false;
+const notePress = (event: Event) => {
+  const layer = lastOf('[data-layer]');
+  isPressForOlderDialog = layer !== undefined && olderDialogOver(layer) !== undefined;
+  if (!isPressForOlderDialog) pressesOverLayer.add(event);
+};
+
+export const wasPressForOlderDialog = () => isPressForOlderDialog;
 
 export const wasPressedOverLayer = (press: Event) => pressesOverLayer.has(press);
 

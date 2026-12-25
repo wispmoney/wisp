@@ -1,4 +1,5 @@
 import {Combobox} from '@base-ui/react/combobox';
+import {ChevronRight} from 'lucide-react';
 import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -12,6 +13,7 @@ export type SearchItem = {
   label: string;
   keywords?: string;
   mark?: ReactNode;
+  note?: string;
   group?: string;
 };
 type ItemGroup = {value: string; items: SearchItem[]};
@@ -34,6 +36,7 @@ type Shared = {
   instead?: ReactNode;
   onQueryChange?: (query: string) => void;
   clearable?: boolean;
+  leadsOn?: boolean;
 };
 
 type SearchListProps = Shared &
@@ -44,7 +47,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, items, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
-  const {clearable = false} = props;
+  const {clearable = false, leadsOn = false} = props;
   const [query, setQuery] = useState(defaultQuery ?? '');
   const groups = groupsOf(items);
   const single = props.multiple || props.value === null ? [] : [props.value];
@@ -76,6 +79,10 @@ export function SearchList(props: SearchListProps) {
     event.stopPropagation();
     clear();
   };
+  const end = (item: SearchItem, checked: boolean) => {
+    if (multiple) return <Tick checked={checked} />;
+    return (checked || item.note !== undefined) && <ChosenCheck shown={checked} />;
+  };
   const option = (item: SearchItem) => {
     const checked = chosen.has(item.value);
     return (
@@ -86,10 +93,16 @@ export function SearchList(props: SearchListProps) {
         nativeButton
         className={cn(CHOICE, 'scroll-mt-search-room whole:scroll-mt-0')}
       >
-        <ChoiceLabel mark={item.mark} checked={checked}>
+        <ChoiceLabel mark={item.mark} checked={checked} cut={leadsOn || item.note !== undefined}>
           {item.label}
         </ChoiceLabel>
-        {multiple ? <Tick checked={checked} /> : checked && <ChosenCheck />}
+        {item.note !== undefined && (
+          <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>{item.note}</span>
+        )}
+        {leadsOn && (
+          <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
+        )}
+        {!leadsOn && end(item, checked)}
       </Combobox.Item>
     );
   };

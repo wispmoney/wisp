@@ -103,7 +103,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         }}
         className={cn(
           withPage && 'data-[state=open]:animate-none',
-          'grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 outline-none max-md:grid-cols-1',
+          'inset-0 m-auto grid h-176 max-w-4xl translate-none grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 outline-none max-md:grid-cols-1',
         )}
         data-testid='settings-dialog'
       >

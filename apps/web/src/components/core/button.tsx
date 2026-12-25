@@ -17,7 +17,7 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-on-action',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-filled px-4 py-button-room text-center text-button text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 

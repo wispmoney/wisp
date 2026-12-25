@@ -8,6 +8,7 @@ import {
   HeartPulse,
   House,
   Inbox,
+  Landmark,
   Plane,
   RotateCcw,
   ShoppingBag,
@@ -29,6 +30,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
+import {LayerStep} from '@/components/core/layer-step';
 import {Mark} from '@/components/core/mark';
 import {Menu, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
@@ -202,6 +204,60 @@ function AboveDemo() {
         <p className='text-copy text-ink-soft'>3 selected transactions</p>
       </Layer>
     </div>
+  );
+}
+
+function RoomyDemo({roomy, named}: {roomy: 'side' | 'middle'; named: boolean}) {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [bank, setBank] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample={`${roomy}-open`}
+        variant='soft'
+        onClick={(event) => {
+          setOpener(named ? event.currentTarget : null);
+          setBank(null);
+          setStarting(false);
+          setOpen(true);
+        }}
+      >
+        {roomy === 'side' ? 'Along the right edge' : 'In the middle, opened by no button'}
+      </Button>
+      <Layer steps open={open} roomy={roomy} opener={opener} onClose={() => setOpen(false)}>
+        {bank === null ? (
+          <LayerStep title='Connect a bank'>
+            <SearchList
+              leadsOn
+              label='Search 3 banks'
+              items={['Example Bank', 'Example Savings', LONG_NAME].map((name) => ({
+                value: name,
+                label: name,
+                mark: <Mark size='choice' icon={<Landmark />} />,
+              }))}
+              empty='No matches'
+              value={null}
+              onValueChange={setBank}
+            />
+          </LayerStep>
+        ) : (
+          <LayerStep
+            title={`Connect ${bank}`}
+            onBack={() => setBank(null)}
+            backLocked={starting}
+            footer={
+              <Button busy={starting} busyLabel='Starting…' onClick={() => setStarting(true)}>
+                Continue
+              </Button>
+            }
+          >
+            <p className='text-copy text-ink-soft'>You approve access at the bank.</p>
+          </LayerStep>
+        )}
+      </Layer>
+    </>
   );
 }
 
@@ -1085,6 +1141,10 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Named by the link that opened the page'>
             <AlreadyOpenDemo />
+          </Specimen>
+          <Specimen state='Roomy on a wide screen, with steps'>
+            <RoomyDemo roomy='side' named />
+            <RoomyDemo roomy='middle' named={false} />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

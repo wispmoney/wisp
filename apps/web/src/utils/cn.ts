@@ -5,7 +5,7 @@ import {extendTailwindMerge} from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      radius: ['check'],
+      radius: ['check', 'filled'],
       spacing: [
         'mark',
         'access-top',
@@ -21,6 +21,10 @@ const twMerge = extendTailwindMerge({
         'title-room-pending',
         'pending-name',
         'bank-mark',
+        'bank-plate',
+        'bank-plate-height',
+        'bank-plate-large',
+        'bank-plate-large-height',
         'field',
         'touch',
         'property-room',
