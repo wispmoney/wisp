@@ -705,8 +705,8 @@ function PageStates() {
 }
 
 const STATE_LINE_PLACES = [
-  {place: 'bar', where: 'in the top bar', narrow: 'w-52'},
-  {place: 'strip', where: "above a phone's title", narrow: 'w-44'},
+  {place: 'bar', where: 'in the top bar', narrow: 'w-56'},
+  {place: 'strip', where: "above a phone's title", narrow: 'w-72'},
 ] as const;
 
 function StateLines() {
