@@ -306,7 +306,7 @@ test.describe('notes and tags', () => {
         'Example Railways': [ITALY],
         'Example Museum': [ITALY],
       });
-      await page.goto('/trends?period=2026-10&by=tag');
+      await page.goto('/trends?period=2026-10-01&by=tag');
       const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
       await expect(tagged).toHaveCount(1);
       await expect(tagged).toContainText(/^Italy100%€319/);

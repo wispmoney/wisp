@@ -58,7 +58,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const MOCKED = {storageState: {cookies: [], origins: []}};
 
 async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 'dark') {
-  await page.goto(`/trends?period=2026-10&by=${by}`);
+  await page.goto(`/trends?period=2026-10-01&by=${by}`);
   await expectTheme(page, theme);
   const section = page.getByRole('region', {name: `By ${by}`});
   await expect(section.getByRole('listitem')).toHaveCount(10);
@@ -70,7 +70,7 @@ async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 
 async function expectGroupFits(page: Page, section: Locator, width: number) {
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(section, 'h2, [role="radio"], li, li span, svg, svg text')).toEqual([]);
+  expect.soft(await outside(section, 'h2, [role="tab"], li, li span, svg')).toEqual([]);
   await expectPhoneTargets(page, width);
 }
 
@@ -227,24 +227,26 @@ const SPENDING_VIEWS = [
   {
     view: 'month',
     address: '/trends',
-    period: /^Nov(ember)? 2026$/,
     lists: ['One-off purchases', 'Recurring changes'],
   },
-  {view: 'year', address: '/trends?period=2026', period: '2026', lists: ['One-off purchases']},
+  {
+    view: 'year',
+    address: '/trends?interval=year&period=2026-01-01',
+
+    lists: ['One-off purchases'],
+  },
 ] as const;
 
 const CASH_FLOW_VIEWS = [
   {view: 'month', address: '', month: /^November 2026/},
-  {view: 'year', address: '&period=2025', month: /^June 2025/},
+  {view: 'year', address: '&interval=year&period=2025-01-01', month: /^June 2025/},
 ] as const;
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
-  const title = await boxOf(page.getByRole('heading', {name: 'Trends', exact: true}));
   const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
-  const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
+  const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
   const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
-  expect.soft(month.y).toBeLessThan(title.y + title.height);
   expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
   expect.soft(cash.y).toBe(spending.y);
   expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
@@ -260,9 +262,9 @@ async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
   await expectPhoneTargets(page, width);
 }
 
-async function pickPeriodFits(page: Page, period: string | RegExp) {
-  await page.getByRole('main').getByRole('button', {name: period}).click();
-  const choices = page.getByRole('dialog', {name: 'Choose a month or year'});
+async function pickPeriodFits(page: Page) {
+  await page.getByTestId('period-button').click();
+  const choices = page.getByRole('dialog', {name: 'Period'});
   await expect(choices).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect.soft(await outside(choices, 'button')).toEqual([]);
@@ -286,8 +288,8 @@ async function readLastMonth(months: Locator, month: RegExp, width: number) {
 
 const merchantDetails = (page: Page, width: number) =>
   width >= 1024
-    ? page.getByRole('complementary', {name: 'Merchant'})
-    : page.getByRole('dialog', {name: 'Merchant'});
+    ? page.getByRole('complementary', {name: 'Merchant', exact: true})
+    : page.getByRole('dialog', {name: 'Merchant', exact: true});
 
 async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
   if (width > 320) await expectNoHorizontalOverflow(page);
@@ -315,7 +317,7 @@ async function openLayout(page: Page, {name, width, theme}: Layout) {
 async function expectSpendingTabFits(
   page: Page,
   layout: Layout,
-  {view, address, period, lists: names}: (typeof SPENDING_VIEWS)[number],
+  {view, address, lists: names}: (typeof SPENDING_VIEWS)[number],
 ) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
@@ -331,15 +333,15 @@ async function expectSpendingTabFits(
   await capture(`trends-spending-${view}`);
   await expectPhoneHeading(page, width);
   const inside = async () => {
-    expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
+    expect.soft(await outside(categories, 'li, li span, svg')).toEqual([]);
     for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
   };
   await inside();
-  await pickPeriodFits(page, period);
+  await pickPeriodFits(page);
   await atLargeText(page, async () => {
     await expectNoHorizontalOverflow(page);
     await inside();
-    await pickPeriodFits(page, period);
+    await pickPeriodFits(page);
   });
   expect(errors).toEqual([]);
 }

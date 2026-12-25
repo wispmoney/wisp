@@ -1,5 +1,5 @@
-// apps/web/docs/frontend-conventions.md, "Query caches": Home's figures poll, as categorization and conversion finish
-// unseen.
+// apps/web/docs/frontend-conventions.md, "Query caches": Spending's reads poll, as categorization and conversion
+// finish unseen.
 export const HOME_REFRESH_INTERVAL_MS = 30_000;
 
 export const FRESHNESS = {

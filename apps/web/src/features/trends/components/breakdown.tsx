@@ -1,7 +1,9 @@
 import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {type ReactNode, type SyntheticEvent, useState} from 'react';
 
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
+import {WordBone} from '@/components/core/line-bone';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Tabs} from '@/components/core/tabs';
 import {LoadingRows} from '@/components/shared/list-section';
@@ -73,6 +75,7 @@ export function Breakdown({
     ),
   };
   const count = remembered[ROWS[by]];
+  const hasMore = by !== 'category' && count > TOP_ROWS;
   const content = () => {
     if (isShown && rows[by]) return rows[by];
     if (isShown && failure) {
@@ -81,10 +84,19 @@ export function Breakdown({
       return <FailedLoad showsCode title={`Couldn't load your ${THINGS[by]}`} failure={failure} />;
     }
     return (
-      <LoadingRows
-        label={`Loading spending by ${by}`}
-        count={by === 'category' ? count : Math.min(count, TOP_ROWS)}
-      />
+      <>
+        {by === 'tag' && (
+          <BreakdownText>
+            <WordBone className='w-48' />
+          </BreakdownText>
+        )}
+        <LoadingRows label={`Loading spending by ${by}`} count={hasMore ? TOP_ROWS : count} />
+        {hasMore && (
+          <Button variant='text' disabled className='invisible'>
+            All {THINGS[by]}
+          </Button>
+        )}
+      </>
     );
   };
   const offered: Grouping[] = offersTags

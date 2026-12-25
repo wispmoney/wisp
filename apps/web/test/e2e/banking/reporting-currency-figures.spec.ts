@@ -97,7 +97,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
     const api = recordSaves(page);
-    await page.goto('/trends?period=2026-10');
+    await page.goto('/trends?period=2026-10-01');
 
     const setup = page.getByRole('region', {name: QUESTION});
     const month = spentFigure(page);
@@ -121,7 +121,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
     expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
-    await page.goto('/trends?period=2026-10');
+    await page.goto('/trends?period=2026-10-01');
     const month = spentFigure(page);
     const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
     await expect(recalculating).toBeVisible();
@@ -146,7 +146,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await inEuroAndPound(bankData);
     const release = await holdRequests(page, '**/reporting-currency');
     try {
-      await page.goto('/trends?period=2026-10');
+      await page.goto('/trends?period=2026-10-01');
       const main = page.getByRole('main');
       await expect.poll(() => release.held.length > 0).toBe(true);
       await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
@@ -282,7 +282,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     }
     await expect(home(page).figure).toContainText('$');
 
-    await page.goto('/trends?tab=cash&period=2026-10');
+    await page.goto('/trends?tab=cash&period=2026-10-01');
     await expect(leftOverFigure(page)).toContainText('$');
     const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
@@ -358,7 +358,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
     await expect(page.getByRole('region', {name: /^Left to pay in /})).toBeHidden();
 
-    await open('/trends?period=2026-10&by=merchant', '/merchants/ranking?');
+    await open('/trends?period=2026-10-01&by=merchant', '/merchants/ranking?');
     const ranked = page.getByRole('region', {name: 'By merchant'});
     await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
     await expect(ranked.getByRole('listitem')).toHaveCount(0);

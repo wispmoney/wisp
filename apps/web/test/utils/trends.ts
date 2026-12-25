@@ -1,12 +1,13 @@
-import {type Locator, type Page, expect} from '@playwright/test';
+import {type Page, expect} from '@playwright/test';
 import type {
+  AccountUpdateRequest,
   MerchantGroupsQuery,
   MerchantGroupsResponse,
   TestBankDataRequest,
 } from '@wisp/contracts';
 
 import {HOME_NOW} from '../data/home-bank-data.data';
-import {API_URL} from '../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -23,6 +24,21 @@ export async function openTrends(
 
 export const spentFigure = (page: Page, period?: string) =>
   page.getByRole('region', {name: period ? `Spent in ${period}` : /^Spent in /});
+export function spent(page: Page) {
+  const figure = spentFigure(page);
+  return {
+    label: figure.getByTestId('spent-label'),
+    amount: figure.getByTestId('spending-figure'),
+    delta: figure.getByTestId('spending-delta'),
+    chart: figure.getByRole('slider', {name: 'Spending up to and including the day'}),
+  };
+}
+export async function expectSpent(page: Page, label: string, amount: string, delta: string) {
+  const figure = spent(page);
+  await expect(figure.amount).toHaveText(amount);
+  await expect(figure.label).toHaveText(label);
+  await expect(figure.delta).toHaveText(delta);
+}
 export const leftOverFigure = (page: Page) => page.getByRole('region', {name: /^Left over in /});
 export const categoryFigures = (page: Page) =>
   page.getByRole('region', {name: 'Spending'}).getByRole('term').locator('..');
@@ -38,8 +54,9 @@ export async function merchantIdOf(page: Page, name: string) {
 }
 export const byTag = (page: Page) => page.getByRole('region', {name: 'By tag'});
 export const groupBy = (page: Page, name: string) =>
-  page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio', {name});
-export const centreOf = (section: Locator) => section.locator('div:has(> svg) > div').first();
+  page.getByRole('tablist', {name: 'Group by'}).getByRole('tab', {name});
+export const showTab = (page: Page, name: 'Spending' | 'Cash flow') =>
+  page.getByRole('tablist', {name: 'Show'}).getByRole('tab', {name});
 
 export async function listedDates(page: Page, open: () => Promise<void>) {
   const asked = page.waitForRequest(
@@ -53,12 +70,29 @@ export async function listedDates(page: Page, open: () => Promise<void>) {
 }
 
 export const shownPeriod = (page: Page, name: string) =>
-  page.getByRole('main').getByRole('button', {name, exact: true});
+  page.getByRole('main').getByRole('button', {name: `Period, ${name}`, exact: true});
 
-export async function choosePeriod(page: Page, shown: string, choice: string) {
-  await shownPeriod(page, shown).click();
-  const choices = page.getByRole('dialog', {name: 'Choose a month or year'});
-  await choices.getByRole('radio', {name: choice, exact: true}).click();
+export async function choosePeriod(
+  page: Page,
+  length: 'Week' | 'Month' | 'Quarter' | 'Year',
+  back = 0,
+) {
+  await page.getByTestId('period-button').click();
+  const choices = page.getByRole('dialog', {name: 'Period'});
+  await choices.getByRole('tab', {name: length}).click();
+  for (let step = 0; step < back; step++)
+    await choices.getByRole('button', {name: 'Previous period'}).click();
+  await choices.getByRole('button', {name: /^Show /}).click();
+  await expect(choices).toHaveCount(0);
+}
+
+export async function chooseDays(page: Page, from: string, to: string) {
+  await page.getByTestId('period-button').click();
+  const choices = page.getByRole('dialog', {name: 'Period'});
+  await choices.getByRole('tab', {name: 'Custom'}).click();
+  await choices.getByLabel('From').fill(from);
+  await choices.getByLabel('To', {exact: true}).fill(to);
+  await choices.getByRole('button', {name: /^Show /}).click();
   await expect(choices).toHaveCount(0);
 }
 
@@ -69,3 +103,14 @@ export async function pickComparison(page: Page, name: string) {
   await page.getByRole('menuitemradio', {name}).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
+
+export async function startMonthOn(page: Page, monthStartDay: number) {
+  const saved = await page.request.patch(`${API_URL}/accounts/me`, {
+    data: {monthStartDay} satisfies AccountUpdateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(saved.status()).toBe(200);
+}
+
+export const chosenAddress = (ids: string[]) =>
+  `accounts=${encodeURIComponent(JSON.stringify(ids))}`;

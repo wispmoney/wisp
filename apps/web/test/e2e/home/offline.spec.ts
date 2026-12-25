@@ -87,7 +87,7 @@ async function mockBankLogos(page: Page) {
 }
 
 async function openSavedHome(page: Page) {
-  await page.goto('/trends?period=2026-09');
+  await page.goto('/trends?period=2026-09-01');
   await expect(purchases(page)).toContainText('Example Sofa');
   await page
     .getByRole('navigation', {name: 'Primary'})
@@ -178,14 +178,15 @@ test.describe('saved Home', () => {
 
   test('offline, Trends steps between the saved months', async ({page, context, bankData}) => {
     await openSavedHomeOffline(page, context, bankData);
-    await page.goto('/trends?period=2026-09');
+    await page.goto('/trends?period=2026-09-01');
     await expect(purchases(page)).toContainText('Example Sofa');
     await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL('/trends?period=2026-08');
-    await expect(spentFigure(page, 'August 2026')).toHaveText('Spent');
+    await expect(page).toHaveURL('/trends?period=2026-08-01');
+    await expect(spentFigure(page, 'August 2026')).toBeVisible();
+    await expect(spentFigure(page, 'August 2026')).not.toContainText('€');
     await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
-    await expect(spentFigure(page, 'September 2026')).toContainText('Spent€3,305');
+    await expect(spentFigure(page, 'September 2026')).toContainText('€3,305');
     await expect(purchases(page)).toContainText('Example Sofa');
   });
 
@@ -316,14 +317,14 @@ test.describe('saved Home', () => {
           response,
         );
       });
-    await page.goto('/trends?period=2026-07');
+    await page.goto('/trends?period=2026-07-01');
     await expect(purchases(page)).toContainText('Example Furniture');
     for (const [month, bought] of [
       ['2026-08', 'Example Laptop'],
       ['2026-09', 'Example Sofa'],
     ]) {
       await page.getByRole('button', {name: 'Next month'}).click();
-      await expect(page).toHaveURL(`/trends?period=${month}`);
+      await expect(page).toHaveURL(`/trends?period=${month}-01`);
       await expect(purchases(page)).toContainText(bought);
       await page.clock.runFor(1100);
     }
@@ -632,7 +633,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);
   await context.setOffline(true);
-  await page.goto('/trends?period=2026-09');
+  await page.goto('/trends?period=2026-09-01');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
 });

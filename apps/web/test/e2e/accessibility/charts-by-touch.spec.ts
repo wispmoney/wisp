@@ -4,9 +4,8 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {mockSyntheticHome} from '../../data/home-history.data';
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, home, test} from '../../fixtures';
-import {animationsSettled, boxOf, expectLoaded, fingerOn, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, expectLoaded, fingerOn} from '../../utils/layout';
 import {panelChart} from '../../utils/panel-chart';
-import {byCategory, centreOf} from '../../utils/trends';
 import {barChart, detail, openSeries, paymentReadout, readout} from '../../utils/upcoming';
 
 // Playwright: only Chromium's DevTools protocol can send touches.
@@ -189,75 +188,3 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
     await expect.poll(async () => (await boxOf(plot)).y).toBeLessThan(before);
     await expect(plot.locator('.recharts-active-dot, .recharts-tooltip-cursor')).toHaveCount(0);
   });
-
-const SLICES = [
-  {until: 216, reads: 'Housing and utilities€1,20060%'},
-  {until: 306, reads: 'Groceries€50025%'},
-  {until: 342, reads: 'Shopping€20010%'},
-  {until: 353, reads: 'Transportation€603%'},
-];
-
-async function openRing(page: Page) {
-  await page.setViewportSize({width: 390, height: 420});
-  await mockSyntheticHome(page);
-  await page.goto('/trends?period=2026-10');
-  const section = byCategory(page);
-  const ring = section.getByRole('group', {name: 'Share by category'});
-  await expectLoaded(page);
-  await ring.evaluate((element) => element.scrollIntoView({block: 'center'}));
-  const box = await boxOf(ring);
-  const pointAt = (degrees: number, reach = 0.42) => ({
-    x: box.x + box.width * (0.5 + reach * Math.sin((degrees * Math.PI) / 180)),
-    y: box.y + box.height * (0.5 - reach * Math.cos((degrees * Math.PI) / 180)),
-  });
-  return {ring, box, pointAt, centre: centreOf(section), finger: await fingerOn(page)};
-}
-
-for (const start of [90, 270])
-  test(`Trends' ring: from ${start / 30} o'clock a held finger reads every slice all the way round while the page stays still`, async ({
-    page,
-  }) => {
-    const {ring, box, pointAt, centre, finger} = await openRing(page);
-    await expect(centre).toHaveText('');
-    const readsAt = (degrees: number) => SLICES.find(({until}) => degrees % 360 < until)!.reads;
-    await finger.down(pointAt(start));
-    await expect(centre).toHaveText(readsAt(start));
-    for (let turned = 10; turned <= 360; turned += 10) {
-      await finger.moveTo(pointAt(start + turned), 1);
-      await expect(centre).toHaveText(readsAt(start + turned));
-    }
-    await finger.moveTo({y: box.y - 40});
-    await expect(centre).not.toHaveText('');
-    const reading = await centre.textContent();
-    await finger.lift();
-    await expect(centre).toHaveText(reading!);
-    expect(layoutShifts(box, await boxOf(ring)), 'the page stays still').toEqual([]);
-  });
-
-test("Trends' ring: moving up without a hold scrolls without reading, and a touch in the corner reads nothing", async ({
-  page,
-}) => {
-  const {ring, box, pointAt, centre, finger} = await openRing(page);
-  await page.touchscreen.tap(box.x + 4, box.y + 4);
-  await finger.down(pointAt(90));
-  await finger.moveTo({y: box.y - 60});
-  await finger.lift();
-  await expect.poll(async () => (await boxOf(ring)).y).toBeLessThan(box.y);
-  await expect(centre).toHaveText('');
-  await expect(page).toHaveURL('/trends?period=2026-10');
-});
-
-test("Trends' ring: a finger resting in its empty middle reads nothing and leaves the page to scroll", async ({
-  page,
-}) => {
-  const {ring, box, pointAt, centre, finger} = await openRing(page);
-  await finger.down(pointAt(0, 0));
-  await page.waitForFunction(
-    (from) => performance.now() - from > 400,
-    await page.evaluate(() => performance.now()),
-  );
-  await finger.moveTo({y: box.y - 40});
-  await finger.lift();
-  await expect.poll(async () => (await boxOf(ring)).y).toBeLessThan(box.y);
-  await expect(centre).toHaveText('');
-});

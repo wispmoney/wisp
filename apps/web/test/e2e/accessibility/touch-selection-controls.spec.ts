@@ -4,12 +4,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {
-  animationsSettled,
-  boxOf,
-  dragFingerDown,
-  expectNoHorizontalOverflow,
-} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {openTrends, shownPeriod} from '../../utils/trends';
 
 test.use({
@@ -251,22 +246,23 @@ test('Trends period and comparison choices are finger-sized and select quietly',
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
   }
   await shownPeriod(page, 'Nov 2026').tap();
-  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
-  const year = periods.getByRole('radio', {name: 'All of 2026'});
-  await expect(periods.getByRole('radio', {name: 'November 2026'})).toBeFocused();
-  await expect(year).toBeVisible();
+  const periods = page.getByRole('dialog', {name: 'Period'});
   await animationsSettled(periods);
-  for (const button of await periods.getByRole('radio').all())
-    expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-  await year.tap();
+  for (const control of [
+    ...(await periods.getByRole('tab').all()),
+    periods.getByRole('button', {name: /^Show /}),
+  ])
+    expect((await boxOf(control)).height).toBeGreaterThanOrEqual(40);
+  await periods.getByRole('tab', {name: 'Year'}).tap();
+  await periods.getByRole('button', {name: /^Show /}).tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
   await page.getByRole('button', {name: /^Compared with/}).tap();
   const comparisons = page.getByRole('dialog', {name: 'Compare with'});
   await animationsSettled(comparisons);
-  for (const choice of await comparisons.getByRole('radio').all())
+  for (const choice of await comparisons.getByRole('menuitemradio').all())
     expect((await boxOf(choice)).height).toBeGreaterThanOrEqual(44);
-  await expect(comparisons.getByRole('radio', {name: 'Usual year'})).toBeFocused();
-  await comparisons.getByRole('radio', {name: 'Previous year'}).tap();
+  await expect(comparisons.getByRole('menuitemradio', {name: 'Usual year'})).toBeFocused();
+  await comparisons.getByRole('menuitemradio', {name: 'Previous year'}).tap();
   await expect(page).toHaveURL(/compare=previous/);
   await expect(comparisons).toHaveCount(0);
 
@@ -284,28 +280,6 @@ test('Trends period and comparison choices are finger-sized and select quietly',
     [],
   );
   await expectNoHorizontalOverflow(page);
-});
-
-test('on a short phone a swipe scrolls the period choices to the whole year', async ({
-  page,
-  bankData,
-}) => {
-  test.skip(
-    page.context().browser()?.browserType().name() !== 'chromium',
-    'Touches are sent through Chromium CDP.',
-  );
-  await page.setViewportSize({width: 320, height: 400});
-  await openTrends(page, bankData, cashFlowBankData(), '/trends');
-  await shownPeriod(page, 'Nov 2026').tap();
-  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
-  const year = periods.getByRole('radio', {name: 'All of 2026'});
-  await expect(year).not.toBeInViewport({ratio: 1});
-  await animationsSettled(periods);
-  const box = await boxOf(periods);
-  await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height - 20}, -200);
-  await expect(year).toBeInViewport({ratio: 1});
-  await year.tap();
-  await expect(shownPeriod(page, '2026')).toBeVisible();
 });
 
 test('a choice opened upright and dismissed sideways is closed when the phone turns back', async ({

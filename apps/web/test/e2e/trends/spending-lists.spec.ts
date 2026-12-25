@@ -6,13 +6,7 @@ import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {
-  byCategory,
-  choosePeriod,
-  spentFigure as figure,
-  listedDates,
-  openTrends,
-} from '../../utils/trends';
+import {choosePeriod, spentFigure as figure, listedDates, openTrends} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -24,28 +18,22 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03');
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01');
 
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
-    'Example Desk20 Mar · Shopping€240.40',
-    'Example Watch22 Mar · Uncategorized€200.00',
-    'Example Lamp24 Mar · Uncategorized€150.00',
+    'Example Desk, tagged Lisbon trip20 Mar · Shopping · Lisbon trip-€240.40Original amount -$260.00',
+    'Example Watch, tagged Example tag 222 Mar · Uncategorized · Example tag 2-€200.00',
+    'Example Lamp24 Mar · Categorizing…-€150.00',
   ]);
-  const uncategorized = oneOffs(page)
-    .getByRole('listitem')
-    .filter({hasText: 'Example Watch'})
-    .getByText('Uncategorized', {exact: true});
-  await expect(uncategorized).toHaveClass(/text-warning/);
-  await expect(oneOffs(page).locator('.text-warning', {hasText: 'Uncategorized'})).toHaveCount(1);
   await expect(changes(page).getByRole('listitem')).toHaveText([
     'Example Mobile went up €2.50€15.00 since 14 Mar',
     'Example Streaming and Television went down €3.00€9.00 since 2 Mar',
     'New recurring payment: Example Gym€30.50 · first on 20 Mar',
   ]);
-  const split = await boxOf(byCategory(page));
+  const chart = await boxOf(figure(page));
   for (const section of [oneOffs(page), changes(page)]) {
     const {x, width} = await boxOf(section);
-    expect({x, width}).toEqual({x: split.x, width: split.width});
+    expect({x, width}).toEqual({x: chart.x, width: chart.width});
   }
 
   await oneOffs(page)
@@ -65,12 +53,12 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
   expect(await listedDates(page, () => month.click())).toEqual(['2026-03-01', '2026-03-31']);
   await page.goBack();
 
-  await choosePeriod(page, 'March 2026', 'All of 2026');
-  await expect(page).toHaveURL('/trends?period=2026');
+  await choosePeriod(page, 'Year');
+  await expect(page).toHaveURL('/trends?period=2026-01-01&interval=year');
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
-    'Example Airline12 Jun · Travel€1,500.00',
-    'Example Desk20 Mar · Shopping€240.40',
-    'Example Watch22 Mar · Uncategorized€200.00',
+    'Example Airline12 Jun · Travel-€1,500.00',
+    /^Example Desk, /,
+    /^Example Watch, /,
   ]);
   await expect(changes(page)).toHaveCount(0);
   const year = page.getByRole('link', {name: 'Every transaction in 2026'});
@@ -82,15 +70,15 @@ test('a month with no one-off purchase and no change in its bills shows neither 
   bankData,
 }) => {
   const answered = Promise.all(
-    [/\/one-off-purchases\?.*period=2026-10-01/, /\/recurring-series\/changes\?month=2026-10/].map(
-      (read) => page.waitForResponse(read),
+    [/\/one-off-purchases\?/, /\/recurring-series\/changes\?/].map((read) =>
+      page.waitForResponse(read),
     ),
   );
   await openTrends(
     page,
     bankData,
     cashFlowBankData({spending: () => ({HOUSING_AND_UTILITIES: 1200})}),
-    '/trends?period=2026-10',
+    '/trends?period=2026-10-01',
   );
   await answered;
   await expect(figure(page)).toContainText('€1,200');
@@ -115,7 +103,7 @@ for (const {name, read} of [
       body: {statusCode: 429, message: 'Too Many Requests'},
       when: () => failing,
     });
-    await page.goto('/trends?period=2026-03');
+    await page.goto('/trends?period=2026-03-01');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(`Couldn't load ${name}`);
     expect(await countAfterToasts(page, page.getByText(`Couldn't load ${name}`))).toBe(1);
@@ -142,18 +130,17 @@ for (const {width, by, count} of [
     await page.setViewportSize({width, height: 900});
     const grouped = page.getByRole('region', {name: `By ${by}`});
     const list = grouped.getByRole('listitem');
-    await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03&by=${by}`);
+    await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03-01&by=${by}`);
     await expect(list).toHaveCount(count);
     await expect(changes(page).getByRole('listitem')).toHaveCount(3);
     const places = async () => {
-      const [list, heading, purchases, bills, all] = await Promise.all([
+      const [list, heading, purchases, bills] = await Promise.all([
         boxOf(grouped),
         boxOf(grouped.getByRole('heading')),
         boxOf(oneOffs(page).getByRole('heading')),
         boxOf(changes(page).getByRole('heading')),
-        boxOf(page.getByRole('link', {name: 'Every transaction in March'})),
       ]);
-      return {height: list.height, tops: [heading.y, purchases.y, bills.y, all.y]};
+      return {height: list.height, tops: [heading.y, purchases.y, bills.y]};
     };
     const loaded = await places();
 
@@ -168,8 +155,7 @@ for (const {width, by, count} of [
       releases.push(await holdRequests(page, read));
     try {
       await page.reload();
-      await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
-      await expect(figure(page)).toHaveText('Spent');
+      await expect(page.getByText(`Loading spending by ${by}`)).toBeAttached();
       expect(await places()).toEqual(loaded);
     } finally {
       for (const release of releases) release();

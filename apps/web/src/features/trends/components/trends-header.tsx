@@ -91,7 +91,7 @@ export function TrendsHeader({
             variant='soft'
             trailingIcon={<ChevronDown aria-hidden />}
             aria-haspopup='dialog'
-            aria-label={`Period, ${period.name}`}
+            aria-label={`Period, ${nameOf(period)}`}
             data-testid='period-button'
             onClick={(event) => open('period', event.currentTarget)}
           >
