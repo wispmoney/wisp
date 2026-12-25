@@ -103,7 +103,7 @@ for (const {width, hasTouch} of [
           bulk.sheet
             .getByRole('heading', {name: 'Review changes'})
             .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
-        await bulk.start.click();
+        await bulk.start();
         for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
         await expect(bulk.count).toHaveText(`${ROWS} selected`);
         await page.setViewportSize({width, height: 280});
@@ -137,7 +137,7 @@ for (const {width, hasTouch} of [
           expect(box.x).toBeGreaterThanOrEqual(12);
           expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
           await expectNoHorizontalOverflow(page);
-          await bulk.start.click();
+          await bulk.start();
           await expectBarFits(page, width);
           const [lifted, under] = await Promise.all([boxOf(toast), boxOf(bulk.bar)]);
           expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
@@ -164,7 +164,7 @@ for (const [name, at] of [
     const {rows} = transactionList(page);
     await expect(rows).toHaveCount(ROWS);
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
     await page.setViewportSize({width: 1280, height: 300});
     await at(page, async () => {
@@ -193,7 +193,7 @@ test('on a tablet, Category opened above the bar stands on the touch keyboard wh
   await openWorstDays(page, bankData, 1180, 'light');
   await page.setViewportSize({width: 1180, height: 760});
   const bulk = bulkEditing(page);
-  await bulk.start.click();
+  await bulk.start();
   await rowParts(transactionList(page).rows.first()).open.click();
   await bulk.category.click();
   await animationsSettled(bulk.sheet);

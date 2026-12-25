@@ -3,7 +3,14 @@ import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  settingsDialog,
+  test,
+  transactionsMenu,
+} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {expectAskedAgain} from '../../utils/settings';
 import {filterChip} from '../../utils/transaction-filters';
@@ -44,30 +51,15 @@ async function importPayments(page: Page) {
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-async function exportThisView(page: Page, width: number) {
-  if (width >= 1000)
-    return page
-      .getByRole('region', {name: 'In this view'})
-      .getByRole('button', {name: 'Export this view'})
-      .click();
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page
-    .getByRole('dialog', {name: 'Transactions'})
-    .getByRole('button', {name: 'Export this view'})
-    .click();
-}
-
 test.describe('Your data', () => {
-  test('Export this view downloads a CSV of the rows the filtered list shows, at phone and desktop widths', async ({
+  test('Export this view in the menu downloads a CSV of the rows the filtered list shows, by keyboard at every width', async ({
     page,
     freshAccount: _account,
   }) => {
     await importPayments(page);
-    for (const viewport of [
-      {width: 393, height: 852},
-      {width: 1440, height: 900},
-    ]) {
-      await page.setViewportSize(viewport);
+    const menu = transactionsMenu(page);
+    for (const width of [320, 390, 1000, 1440]) {
+      await page.setViewportSize({width, height: 900});
       await page.goto('/transactions?search=Bakery');
       const rows = page.getByRole('button', {name: /^Example Bakery /});
       await expect(rows).toHaveCount(2);
@@ -75,8 +67,17 @@ test.describe('Your data', () => {
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');
-      await exportThisView(page, viewport.width);
+      await menu.open();
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('button', {name: /^Export/, includeHidden: true})
+          .or(menu.exportView),
+      ).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await menu.chooseByKeyboard(menu.exportView);
       const file = await download;
+      await expect(menu.more).toBeFocused();
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
       const lines = (await readFile(await file.path(), 'utf8')).trim().split(/\r\n/);
       expect(lines[0]).toBe(

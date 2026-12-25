@@ -127,7 +127,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
-  const startButton = useRef<HTMLButtonElement>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
   const endPicking = () => {
     setBulkSheet((sheet) => sheet && {...sheet, open: false});
@@ -359,7 +358,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       data-testid='transactions-toolbar'
       inert={picking || undefined}
       className={cn(
-        'pinned-paper -top-(--under-lid) z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+        'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
         picking && '*:opacity-80',
       )}
     >
@@ -405,7 +404,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           isEmpty={rows.length === 0}
           canSelect={isListCurrent}
           disabled={picking}
-          onSelect={() => requestAnimationFrame(() => pickNone(startButton.current))}
+          onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
           order={sortLabel(sort)}
           onSort={openSorting}
         />
@@ -523,17 +522,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               filters.baseAmount !== 'MISSING' &&
               !wide && <MissingAmounts totals={totals} />}
             {categorize}
-            {rows.length > 0 && (
-              <Button
-                variant='text'
-                className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
-                ref={startButton}
-                disabled={!isListCurrent}
-                onClick={(event) => pickNone(event.currentTarget)}
-              >
-                Select
-              </Button>
-            )}
           </div>
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
             <Card
@@ -682,7 +670,7 @@ function MoreMenu({
   isEmpty: boolean;
   canSelect: boolean;
   disabled: boolean;
-  onSelect: () => void;
+  onSelect: (opener: HTMLElement | null) => void;
   order: string;
   onSort: (opener: HTMLElement | null) => void;
 }) {
@@ -713,7 +701,11 @@ function MoreMenu({
       >
         {SORT_BY}
       </MenuItem>
-      <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>
+      <MenuItem
+        icon={<ListChecks />}
+        disabled={isEmpty || !canSelect}
+        onSelect={() => onSelect(trigger.current)}
+      >
         Select transactions
       </MenuItem>
       <MenuItem

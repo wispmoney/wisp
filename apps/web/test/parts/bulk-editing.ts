@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
 
 import {toasts} from '../utils/toasts';
 
@@ -19,7 +19,12 @@ export function bulkEditing(page: Page) {
     totals: bar.getByRole('button', {name: /^(Leave out|Count again)$/}),
     state: bar.getByRole('button', {name: /^(Saving…|Checking…|Couldn't confirm|Offline)/}),
     checkAgain: bar.getByRole('button', {name: "Couldn't confirm · Check again"}),
-    start: page.getByRole('main').getByRole('button', {name: 'Select', exact: true}),
+    start: async () => {
+      const {open, select} = transactionsMenu(page);
+      await open();
+      await select.click();
+      await bar.waitFor();
+    },
     sheet,
     save,
     closeSheet: async () => {
@@ -44,11 +49,24 @@ export function transactionsMenu(page: Page) {
   const menu = page
     .getByRole('dialog', {name: 'Transactions'})
     .or(page.getByRole('menu', {name: 'Transactions'}));
+  const more = page.getByRole('main').getByRole('button', {name: 'More', exact: true});
   const item = (name: string) =>
     menu.getByRole('button', {name}).or(menu.getByRole('menuitem', {name}));
   return {
     menu,
-    open: () => page.getByRole('main').getByRole('button', {name: 'More', exact: true}).click(),
+    more,
+    open: () => more.click(),
+    chooseByKeyboard: async (choice: Locator) => {
+      await more.focus();
+      await page.keyboard.press('Enter');
+      await menu.waitFor();
+      const key = (await menu.getAttribute('role')) === 'menu' ? 'ArrowDown' : 'Tab';
+      await expect(async () => {
+        await page.keyboard.press(key);
+        await expect(choice).toBeFocused({timeout: 100});
+      }).toPass({intervals: [0]});
+      await page.keyboard.press('Enter');
+    },
     sort: item('Sort by'),
     select: item('Select transactions'),
     exportView: item('Export this view'),

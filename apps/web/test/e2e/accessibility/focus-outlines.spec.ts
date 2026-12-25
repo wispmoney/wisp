@@ -241,7 +241,7 @@ const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void
     least: 8,
     open: async (page) => {
       await listed(page);
-      await bulkEditing(page).start.click();
+      await bulkEditing(page).start();
       await transactionRow(page, 'Example Bookshop').open.click();
       await expect(bulkEditing(page).category).toBeVisible();
     },
@@ -251,7 +251,7 @@ const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void
     open: async (page) => {
       await listed(page);
       const {start, category} = bulkEditing(page);
-      await start.click();
+      await start();
       await transactionRow(page, 'Example Bookshop').open.click();
       await category.click();
       await expect(page.getByRole('combobox', {name: 'Find category'})).toBeVisible();
