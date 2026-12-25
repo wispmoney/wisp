@@ -193,6 +193,20 @@ test('the end says which payments it could not confirm, and names no category fo
   await expect(end).toBeVisible();
 });
 
+test('beside skipped payments, the end counts the one it could not confirm', async ({page}) => {
+  const walk = await openWalk(page);
+  await pressUntil(walk.skip, walk.merchant('City Transit'));
+  await loseReplies(page, SAVE, {times: 2});
+  await walk.onTop(/^Groceries/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+  const end = walk.root.getByRole('heading', {name: '1 payment not confirmed', exact: true});
+  await pressUntil(walk.skip, end);
+  await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
+    /Example Market\s*Uncategorized · 2 payments/,
+    /City Transit\s*Couldn't confirm whether the change was saved/,
+  ]);
+});
+
 test('a save sent again and refused leaves its payments in the category they had', async ({
   page,
 }) => {
