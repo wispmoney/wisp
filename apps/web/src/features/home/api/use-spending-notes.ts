@@ -73,7 +73,7 @@ export function useSpendingNotes({
   reading,
   all,
   isCurrencyKnown,
-  accepted,
+  isAccepted,
   hadNotes,
   areNamesRead,
   isInTime,
@@ -83,7 +83,7 @@ export function useSpendingNotes({
   reading: Reading;
   all: Reading;
   isCurrencyKnown: boolean;
-  accepted: (currency: string | null) => boolean;
+  isAccepted: (pace: ScopedSpendingPace) => boolean;
   hadNotes: boolean;
   areNamesRead: boolean;
   isInTime: boolean;
@@ -114,8 +114,7 @@ export function useSpendingNotes({
     if (isReading) readRest(queryClient);
   }, [isReading, queryClient]);
   const isRoundOver = !isReading || (!isRoundInTime && reading.fetchStatus !== 'fetching');
-  const isUsable =
-    isCurrencyKnown && reading.pace !== undefined && accepted(reading.pace.baseCurrency);
+  const isUsable = isCurrencyKnown && reading.pace !== undefined && isAccepted(reading.pace);
   const expectsNotes = hadNotes || accounts !== undefined;
   const latest = (): SpendingSet => {
     if (isUsable && isRoundOver) return next;
@@ -146,7 +145,7 @@ export function useSpendingNotes({
   return {
     coverage,
     isRoomKnown,
-    pace: hasFigures && set.pace && accepted(set.pace.baseCurrency) ? set.pace : undefined,
+    pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
     room: [set.pace, accounts && set.all].filter((of) => of !== undefined),
     unscoped: accounts && set.all,

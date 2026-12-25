@@ -48,6 +48,7 @@ export function HomeSections({
   known,
   band,
   search,
+  mayBeEmpty,
 }: {
   connections: BankConnection[] | undefined;
   connectionsRead: Read;
@@ -55,6 +56,7 @@ export function HomeSections({
   known: boolean;
   band?: ReactNode;
   search: HomeSearch;
+  mayBeEmpty: boolean;
 }) {
   const today = useLocalDate();
   const [layout, setLayout] = useSectionLayout();
@@ -75,6 +77,7 @@ export function HomeSections({
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
   const latest = useLatestTransactions();
+  const isEmptyKnown = !mayBeEmpty || Boolean(latest.data?.total);
   const {
     needs,
     failure: needsFailure,
@@ -96,7 +99,8 @@ export function HomeSections({
     reading,
     all,
     isCurrencyKnown: known,
-    accepted,
+    isAccepted: ({lastCoveredDay, baseCurrency}) =>
+      (lastCoveredDay !== null || isEmptyKnown) && accepted(baseCurrency),
     hadNotes: counts.hasNotes > 0,
     areNamesRead: connectionsRead.fetchStatus !== 'fetching',
     isInTime,
@@ -112,7 +116,10 @@ export function HomeSections({
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
   const standsOut =
-    known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
+    known &&
+    standsOutRead.data &&
+    (standsOutRead.data.items.length > 0 || isEmptyKnown) &&
+    accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
   const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data, {
@@ -121,13 +128,14 @@ export function HomeSections({
   const standsOutRows = band
     ? 0
     : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
-  const due = recurring.data && dueSoon(recurring.data, today);
+  const dueRead = recurring.data && dueSoon(recurring.data, today);
+  const due = dueRead && (dueRowCount(dueRead) > 0 || isEmptyKnown) ? dueRead : undefined;
   const dueRows = due && dueRowCount(due);
   const rows = latestRows({
     standsOut: standsOutRows,
     due: dueRows ?? (comingFailure ? 1 : counts.due),
   });
-  const transactions = latest.data?.transactions.slice(0, rows);
+  const transactions = isEmptyKnown ? latest.data?.transactions.slice(0, rows) : undefined;
 
   const latestCount = transactions?.length;
   const wide = useWide();
