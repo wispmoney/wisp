@@ -133,13 +133,20 @@ const PERIOD_SPENDING = '**/bank-transactions/period-spending?**';
 const TOTAL = '**/bank-transactions/spending-pace?**';
 const TAG_SPENDING = '**/tags/spending?**';
 
-for (const {width, by, text, last, late} of [
-  {width: 390, by: 'category', text: '100%', last: 'the total', late: TOTAL},
-  {width: 390, by: 'merchant', text: '150%', last: 'the total', late: TOTAL},
-  {width: 1440, by: 'category', text: '100%', last: 'the total', late: TOTAL},
-  {width: 320, by: 'category', text: '150%', last: 'the categories', late: PERIOD_SPENDING},
-  {width: 390, by: 'tag', text: '100%', last: 'the tags', late: '**/tags'},
-  {width: 320, by: 'tag', text: '100%', last: 'their spending', late: TAG_SPENDING},
+for (const {width, by, text, last, late, after} of [
+  {width: 390, by: 'category', text: '100%', last: 'the total', late: TOTAL, after: 900},
+  {width: 390, by: 'merchant', text: '150%', last: 'the total', late: TOTAL, after: 900},
+  {width: 1440, by: 'category', text: '100%', last: 'the total', late: TOTAL, after: 900},
+  {
+    width: 320,
+    by: 'category',
+    text: '150%',
+    last: 'the categories',
+    late: PERIOD_SPENDING,
+    after: 1400,
+  },
+  {width: 390, by: 'tag', text: '100%', last: 'the tags', late: '**/tags', after: 1400},
+  {width: 320, by: 'tag', text: '100%', last: 'their spending', late: TAG_SPENDING, after: 1400},
 ])
   test(`at ${width}px and ${text} text nothing readable by ${by} moves on a first visit or the next one, with ${last} answering last`, async ({
     page,
@@ -152,7 +159,7 @@ for (const {width, by, text, last, late} of [
     await page.clock.install({time: OCTOBER_NOW});
     await recordPlaces(page);
     (
-      await staggerHome(page, [...STAGGER.filter(([read]) => read !== late), [late, 900]])
+      await staggerHome(page, [...STAGGER.filter(([read]) => read !== late), [late, after]])
     ).release();
     const url = `/trends?period=2026-03-01&by=${by}`;
     const visit = async () => {

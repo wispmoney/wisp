@@ -190,6 +190,8 @@ test('on a phone, stepping to another month shows the heading of a list once wha
   });
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-02-01');
   await expect(changes(page).getByRole('listitem')).toHaveCount(1);
+  await page.reload();
+  await expect(changes(page).getByRole('listitem')).toHaveCount(1);
   const releaseSpending = await holdRequests(page, '**/bank-transactions/period-spending?**');
   const releaseOneOffs = await holdRequests(page, '**/bank-transactions/one-off-purchases?**');
   try {

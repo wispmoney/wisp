@@ -246,11 +246,10 @@ test('Escape puts a picked day away before it closes a merchant’s details, and
   await expect(details).toBeVisible();
   await expect(label).toHaveText('Spent, to 30 Oct');
   await chart.focus();
-  await page.keyboard.down('Escape');
+  await page.keyboard.press('Escape');
   await expect(label).toHaveText('Spent');
   await expect(details).toBeVisible();
-  await page.keyboard.down('Escape');
-  await page.keyboard.up('Escape');
+  await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
   await expect(first).toBeFocused();
   await expect(label).toHaveText('Spent');

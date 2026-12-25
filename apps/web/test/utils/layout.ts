@@ -30,7 +30,7 @@ export async function watchRows(list: Locator) {
   const seen = await list.evaluateHandle((root) => {
     const lengths = new Set<string>();
     const look = () => {
-      if (!root.isConnected) return;
+      if (!root.isConnected) return void lengths.add('gone');
       lengths.add(`${root.querySelectorAll('li').length} at ${root.getBoundingClientRect().y}`);
       requestAnimationFrame(look);
     };

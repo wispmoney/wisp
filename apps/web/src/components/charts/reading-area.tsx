@@ -60,8 +60,7 @@ export function ReadingArea({
     if (event.key === 'Escape') {
       if (!isPicked) return;
       event.preventDefault();
-      onPick(null);
-      return onSettle?.();
+      return onPick(null);
     }
     const to = {
       ArrowLeft: at - 1,
