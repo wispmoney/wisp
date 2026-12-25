@@ -703,8 +703,8 @@ export function Catalogue() {
               <QuietAnchor data-sample='link-quiet-hover' data-force='hover' href='#terms'>
                 Terms
               </QuietAnchor>
-              <QuietAnchor data-sample='link-quiet-focus' data-force='focus' href='#help'>
-                Help
+              <QuietAnchor data-sample='link-quiet-focus' data-force='focus' href='#support'>
+                Contact support
               </QuietAnchor>
             </div>
           </Specimen>
