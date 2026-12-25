@@ -2,10 +2,13 @@ import type {Page} from '@playwright/test';
 
 import {
   OCTOBER_NOW,
+  cashFlowBankData,
   lateSavingsHome,
   oldAndNewAccountsHome,
+  paid,
   shortHistoryHome,
 } from '../../data/home-bank-data.data';
+import {withRows} from '../../data/spending-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -343,4 +346,20 @@ test('leaving out an account that spent hundreds of thousands keeps the chart in
   await expect(figure).toHaveText('€1,109.09');
   await expect(largest).toHaveCount(0);
   expect(layoutShifts(before, await boxOf(chart))).toEqual([]);
+});
+
+test('an earlier month is compared with usual whole months, the days it doesn’t have included', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withRows(
+      cashFlowBankData({firstMonth: '2026-01', through: '2026-10-14'}),
+      paid('2026-03-31', '-300.00', 'Example Store', 'SHOPPING'),
+    ),
+  );
+  await page.goto('/?period=2026-04-01');
+  const {delta, figure} = home(page);
+  await expect(figure).toHaveText('€2,000.00');
+  await expect(delta).toHaveText('€600.00 less than usual Usual €2,600.00');
 });

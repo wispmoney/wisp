@@ -86,6 +86,7 @@ export function SpendingPanel({
         <SpendingReading
           key={search.accounts?.join() ?? 'all'}
           part='spending'
+          today={today}
           pace={pace}
           unscoped={unscoped}
           room={room}

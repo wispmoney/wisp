@@ -274,6 +274,7 @@ export function SpendingReport({
             <SpendingReading
               key={round}
               part={PART}
+              today={today}
               pace={isPaceShown ? pace : undefined}
               unscoped={notes.unscoped}
               room={notes.room}

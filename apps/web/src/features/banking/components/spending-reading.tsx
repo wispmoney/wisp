@@ -27,6 +27,7 @@ import {type NewAccounts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
   part: string;
+  today: string;
   pace: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
@@ -43,6 +44,7 @@ type SpendingReadingProps = {
 
 export function SpendingReading({
   part,
+  today,
   pace,
   unscoped,
   room,
@@ -58,9 +60,10 @@ export function SpendingReading({
 }: SpendingReadingProps) {
   const leave = useLeavePage();
   const linkFrom = useOpenerLinks(part);
-  const reading = pace && spendingDays(pace, against.value);
+  const compares = {against: against.value, today};
+  const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
-  const unscopedDays = unscoped ? spendingDays(unscoped, against.value).days : [];
+  const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
   const [pickedDate, setPickedDate] = useState(openDay ?? null);
   const found = days.findIndex(({date}) => date === pickedDate);
   const picked = found >= 0 ? found : null;
@@ -95,6 +98,7 @@ export function SpendingReading({
         }}
       />
       <SpendingDelta
+        today={today}
         pace={pace}
         room={room}
         startedAccounts={startedAccounts}

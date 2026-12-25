@@ -26,6 +26,7 @@ const DELTA =
   '-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
 
 type SpendingDeltaProps = {
+  today: string;
   pace: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
   startedAccounts: NewAccounts;
@@ -38,6 +39,7 @@ type SpendingDeltaProps = {
 };
 
 export function SpendingDelta({
+  today,
   pace,
   room,
   startedAccounts,
@@ -54,7 +56,7 @@ export function SpendingDelta({
   ]);
   const nines = ninesOver(comparedCents(room));
   const counted = room.flatMap((of) => {
-    const {counted, comparison} = spendingDays(of, against.value);
+    const {counted, comparison} = spendingDays(of, {against: against.value, today});
     return counted ? [{comparison, ...counted, missingDays: of.scope.missingDays}] : [];
   });
   const widest: Compared[] = [

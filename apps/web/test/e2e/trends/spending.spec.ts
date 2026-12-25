@@ -211,6 +211,30 @@ test('a day is read on the line and in the table, and Back from its transactions
   await expect(label).toHaveText('Spent');
 });
 
+test('a finished month is compared with the whole of the month before, whichever is longer, and an earlier day with the same day', async ({
+  page,
+  bankData,
+}) => {
+  const data = withRows(
+    cashFlowBankData(),
+    paid('2026-03-31', '-100.00', 'Example Store', 'SHOPPING'),
+    paid('2026-04-30', '-30.00', 'Example Store', 'SHOPPING'),
+  );
+  await openTrends(page, bankData, data, '/trends?period=2026-04-01&compare=previous');
+  const {amount, chart, delta} = spent(page);
+  await expect(amount).toHaveText('€2,030.00');
+  await expect(delta).toHaveText('€1,570.00 less than March March €3,600.00');
+  await expect(rows(page).filter({hasText: 'Shopping'})).toHaveText(/^Shopping.*€230\.00[-−]€70\.00$/);
+  await chart.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(amount).toHaveText('€2,000.00');
+  await expect(delta).toHaveText('€1,500.00 less than March March €3,500.00');
+
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(delta).toHaveText('€1,600.00 more than February February €2,000.00');
+  await expect(amount).toHaveText('€3,600.00');
+});
+
 test('a month whose data stops early counts the same days on a category’s page', async ({
   page,
   bankData,

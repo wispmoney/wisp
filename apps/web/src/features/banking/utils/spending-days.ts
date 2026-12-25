@@ -54,7 +54,10 @@ const SMALLEST_ROOM_CENTS = 999_999_999;
 export const comparedCents = (paces: ScopedSpendingPace[]) =>
   paces.flatMap((pace) => [
     ...pace.daily.map(({cumulative}) => toCents(cumulative)),
-    ...SPENDING_COMPARISONS.flatMap((value) => comparedPace(pace, value)?.daily ?? []),
+    ...SPENDING_COMPARISONS.flatMap((value) => {
+      const other = comparedPace(pace, value);
+      return other ? [...other.daily, other.whole] : [];
+    }),
   ]);
 
 export const ninesOver = (cents: number[]) =>
@@ -67,7 +70,7 @@ export const isNotableAgainst = (cents: number, wholePeriod: number) =>
 
 export function spendingDays(
   pace: ScopedSpendingPace,
-  against: SpendingComparison = 'usual',
+  {against, today}: {against: SpendingComparison; today: string},
 ): SpendingDays {
   const other = comparedPace(pace, against);
   const comparisonOf = (): Comparison => {
@@ -78,6 +81,9 @@ export function spendingDays(
   const comparison = comparisonOf();
   const unknown = (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to);
   const counted = pace.spending === null ? 0 : pace.daily.length;
+  const isComplete = counted === pace.daysInMonth && pace.end < today;
+  const comparedAt = (day: number) =>
+    isComplete && day === counted ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
   const days = Array.from({length: last}, (_, index): SpendingDay => {
     const day = index + 1;
@@ -89,7 +95,7 @@ export function spendingDays(
       known,
       through: known ? toCents(entry.cumulative) : null,
       only: known ? toCents(entry.spending) : null,
-      compared: known && comparison === 'compared' ? (other?.daily[index] ?? null) : null,
+      compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
   return {days, counted: counted > 0 ? days[counted - 1] : null, comparison};
