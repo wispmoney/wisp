@@ -105,7 +105,8 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
     if (!pinned) throw new Error('Nothing around this is pinned');
     const {boxShadow} = getComputedStyle(pinned);
     const past = Array.from(boxShadow.matchAll(/(-?[\d.]+)px 0px 0px 0px/g), ([, x]) => Number(x));
-    if (new Set(past.map(Math.abs)).size !== 1) throw new Error(`The pinned part has no cover beside it: ${boxShadow}`);
+    if (new Set(past.map(Math.abs)).size !== 1)
+      throw new Error(`The pinned part has no cover beside it: ${boxShadow}`);
     const box = pinned.getBoundingClientRect();
     return {left: box.left + Math.min(...past), right: box.right + Math.max(...past)};
   });
