@@ -12,6 +12,7 @@ type Marked = Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowTr
 
 const LOGO_SIZE = {
   row: 'size-mark',
+  cell: 'size-cell-mark',
   preview: 'size-preview-mark',
 } as const;
 
@@ -47,8 +48,15 @@ export function MerchantMark({
 
 export function SeriesMark({
   series: {merchantLogoUrl, category, direction},
+  size,
 }: {
   series: Pick<RecurringSeries, 'merchantLogoUrl' | 'category' | 'direction'>;
+  size?: keyof typeof LOGO_SIZE;
 }) {
-  return <MerchantMark transaction={{merchantLogoUrl, category, cashFlowTreatment: direction}} />;
+  return (
+    <MerchantMark
+      transaction={{merchantLogoUrl, category, cashFlowTreatment: direction}}
+      size={size}
+    />
+  );
 }

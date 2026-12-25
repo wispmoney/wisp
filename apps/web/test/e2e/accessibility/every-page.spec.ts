@@ -96,7 +96,7 @@ const PAGES: PageScan[] = [
   },
   {
     route: '/upcoming/',
-    visit: withHistory('/upcoming', (page) => [page.getByRole('radiogroup', {name: 'Show'})]),
+    visit: withHistory('/upcoming', (page) => [page.getByRole('group', {name: 'Payment days'})]),
   },
   {
     route: '/accounts/',

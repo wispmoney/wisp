@@ -12,6 +12,7 @@ import {
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
@@ -21,7 +22,6 @@ import {useSpendingNotes} from '../api/use-spending-notes';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import {useFocusOpener} from '../hooks/use-home-opener';
-import {useIsInTime} from '../hooks/use-is-in-time';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {

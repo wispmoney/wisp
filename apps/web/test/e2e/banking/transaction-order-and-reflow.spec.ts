@@ -703,6 +703,7 @@ test('an account without transactions says none are here yet once the list has l
     releaseList();
   }
   await expect(empty).toBeVisible();
+  await expect(page.getByRole('complementary')).toHaveCount(0);
   await expect(
     page.getByText('Connect a bank and its transactions appear here after the first sync.'),
   ).toBeVisible();

@@ -26,7 +26,7 @@ const counted = ({expenses, income}: RecurringSeriesLists) =>
 
 const cents = (amount: string | null) => (amount === null ? null : toCents(amount));
 
-const byDate = (a: MonthItem, b: MonthItem) =>
+export const byDate = (a: MonthItem, b: MonthItem) =>
   a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name);
 
 const dueItems = (series: Counted, due: RecurringDuePayment[], prefix: string) =>
@@ -79,14 +79,6 @@ export function pastSeries(lists: RecurringSeriesLists) {
     ended: all.filter((series) => !series.hidden && series.status === 'ENDED'),
     hidden: all.filter((series) => series.hidden),
   };
-}
-
-export function itemTotals(items: readonly MonthItem[]) {
-  const sum = (direction: RecurringSeries['direction']) =>
-    items
-      .filter(({series}) => series.direction === direction)
-      .reduce((total, item) => total + (item.cents ?? 0), 0);
-  return {out: sum('EXPENSE'), in: sum('INCOME')};
 }
 
 function paidAmount(series: RecurringSeries, date: string) {

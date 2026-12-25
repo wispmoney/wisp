@@ -6,6 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {
   LIST_LOOK,
+  NOTE_LOOK,
   PRESSABLE,
   QUIET_LOOK,
   TEXT_LOOK,
@@ -18,6 +19,7 @@ const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
   soft: 'justify-items-start',
+  note: 'justify-items-start',
   text: 'justify-items-start',
   inline: 'justify-items-start',
   header: 'justify-items-center',
@@ -42,6 +44,7 @@ const VARIANTS = {
     'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
   text: TEXT_VARIANT,
+  note: cn('hit-text', NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     TEXT_STATES,
@@ -149,12 +152,19 @@ const INLINE_LINK = {
 } as const;
 
 export function InlineLink({
+  look = 'action',
   className,
   children,
   ...props
-}: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
+}: Omit<LinkComponentProps<'a'>, 'children'> & {look?: 'action' | 'note'; children: ReactNode}) {
+  const own =
+    look === 'action' ? INLINE_LINK.className : cn('hit-area hit-words active:bg-tint', NOTE_LOOK);
   return (
-    <Link {...INLINE_LINK} className={cn(INLINE_LINK.className, className)} {...props}>
+    <Link
+      data-variant={look === 'action' ? 'inline' : undefined}
+      className={cn(own, className)}
+      {...props}
+    >
       <span>{children}</span>
     </Link>
   );

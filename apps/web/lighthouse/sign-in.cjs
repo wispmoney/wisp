@@ -20,7 +20,7 @@ const SIGNED_IN_PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
   '/transactions': {account: HOME_ACCOUNTS, text: 'Example Kiosk'},
   '/trends': {account: HOME, text: 'Housing and utilities'},
-  '/upcoming': {account: RECURRING, text: ' ended'},
+  '/upcoming': {account: RECURRING, text: ' · Next 30 days'},
   '/accounts': {account: HOME, text: 'Example Bank'},
   '/settings': {account: HOME, text: 'Profile'},
 };

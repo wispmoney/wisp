@@ -183,7 +183,7 @@ export function LineChart({
         <span
           aria-hidden
           data-chart-unfinished=''
-          className='pointer-events-none absolute size-chart-end -translate-1/2 rounded-round border-2 border-spending bg-paper'
+          className='pointer-events-none absolute size-chart-end -translate-1/2 rounded-full border-2 border-spending bg-paper'
           style={{
             left: shareFromLeft(x(unfinished)),
             top: shareFromTop(y(points[unfinished].value!)),
@@ -289,7 +289,7 @@ function Marker({
         {point.value !== null && (
           <span
             className={cn(
-              'absolute size-chart-dot -translate-x-[55%] -translate-y-1/2 rounded-round border-2 border-paper bg-spending shadow-chart-dot',
+              'absolute size-chart-dot -translate-x-[55%] -translate-y-1/2 rounded-full border-2 border-paper bg-spending shadow-chart-dot',
               unfinished && 'border-spending bg-paper',
             )}
           />

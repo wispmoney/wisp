@@ -1,37 +1,35 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
+
+import {useMeasured, widthOf} from './use-measured';
 
 type FittingCandidate = {text: string; cutAt?: string};
 export type FittingTexts = readonly [FittingCandidate, ...FittingCandidate[]];
 
-export function FittingText({texts}: {texts: FittingTexts}) {
+export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?: boolean}) {
   const line = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState(0);
   const needed = texts.map(({text, cutAt = text}) => cutAt);
-  const key = needed.join('\n');
-  useLayoutEffect(() => {
-    const element = line.current!;
-    const candidates = [...element.querySelectorAll('[data-text]')];
-    const measure = () => {
-      const room = element.getBoundingClientRect().width;
-      const fits = candidates.findIndex((text) => text.getBoundingClientRect().width <= room);
-      setAt(fits < 0 ? candidates.length - 1 : fits);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    for (const watched of [element, ...candidates]) observer.observe(watched);
-    return () => observer.disconnect();
-  }, [key]);
+  useMeasured(
+    line,
+    [whole, ...needed].join('\n'),
+    (element) => [...element.querySelectorAll('[data-text]')],
+    (element, candidates) => {
+      const room = widthOf(element);
+      const fits = candidates.findIndex((text) => widthOf(text) <= room);
+      setAt(fits < 0 ? candidates.length - Number(!whole) : fits);
+    },
+  );
   const full = texts[0].text;
-  const shown = texts[Math.min(at, texts.length - 1)].text;
+  const shown = texts[whole ? at : Math.min(at, texts.length - 1)]?.text ?? '';
   return (
     <span ref={line} className='relative block overflow-hidden'>
       {shown !== full && <span className='sr-only'>{full}</span>}
       <span aria-hidden={shown !== full || undefined} className='block truncate'>
         {shown}
       </span>
-      {needed.map((text) => (
+      {needed.map((text, index) => (
         <span
-          key={text}
+          key={index}
           aria-hidden
           data-text={text}
           className='invisible absolute top-0 left-0 whitespace-nowrap after:content-[attr(data-text)]'

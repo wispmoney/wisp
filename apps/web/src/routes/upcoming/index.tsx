@@ -1,4 +1,4 @@
-import {createFileRoute, stripSearchParams} from '@tanstack/react-router';
+import {createFileRoute} from '@tanstack/react-router';
 
 import {UpcomingPage} from '@/features/upcoming/components/upcoming-page';
 import {recurringSearchSchema} from '@/features/upcoming/types/recurring-search';
@@ -9,7 +9,6 @@ export const Route = createFileRoute('/upcoming/')({
   head: pageHead('Upcoming'),
   component: Upcoming,
   validateSearch: recurringSearchSchema,
-  search: {middlewares: [stripSearchParams(['view'] as never)]},
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },

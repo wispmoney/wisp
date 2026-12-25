@@ -22,7 +22,7 @@ import {
   openSeries,
   properties,
   row,
-  showView,
+  showAllRecurring,
 } from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
@@ -176,7 +176,7 @@ for (const {kind, name, rows, year, months, more} of histories) {
     const ids = await addSeries(bankData, rows);
     await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
     await page.goto('/upcoming');
-    await showView(page, 'All');
+    await showAllRecurring(page);
 
     await openSeries(page, name);
     await expect(properties(page).filter({hasText: 'Per year'})).toHaveText(
@@ -263,7 +263,7 @@ test('a varying bill from a statement file that gives only value dates charts ev
   ]);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await showView(page, 'All');
+  await showAllRecurring(page);
   await openSeries(page, longHistory);
   await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
   await expect(
@@ -470,7 +470,7 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await showView(page, 'All');
+  await showAllRecurring(page);
   await expect(row(page, name)).toContainText('Weekly');
   await expect(row(page, name)).toContainText('€52.00€12.00 each');
 

@@ -1,15 +1,26 @@
 import type {Page} from '@playwright/test';
 import type {
   Account,
+  BankConnection,
   BankTransactionsResponse,
+  DataCoverage,
+  RecurringExpectedPayments,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
+  ReportingCurrency,
+  ScopedRecurringExpectedPayments,
   ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
+import {
+  SETTLED_REPORTING_CURRENCY,
+  fulfillJson,
+  mockApi,
+  mockBankConnections,
+} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {MOCK_CONNECTION} from './bank-connection.data';
 import {createBankTransaction} from './bank-transaction.data';
 import {reportScope} from './report-scope.data';
 
@@ -97,6 +108,45 @@ export function recurringLists(
     scope: reportScope(`${month}-01`, null),
   };
 }
+
+export function recurringExpected(
+  {expenses, income, scope}: ScopedRecurringSeriesLists,
+  {from, to}: Pick<RecurringExpectedPayments, 'from' | 'to'>,
+): ScopedRecurringExpectedPayments {
+  const payments = [...expenses.series, ...income.series]
+    .flatMap((series) =>
+      [series.thisMonth, series.nextMonth].flatMap((month) =>
+        (month?.due ?? [])
+          .filter(({date, late}) => !late && date >= from && date <= to)
+          .map(({date, amount}) => ({
+            date,
+            amount,
+            series,
+          })),
+      ),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const totalOf = (direction: RecurringSeries['direction']) =>
+    sum(payments.filter(({series}) => series.direction === direction));
+  return {
+    from,
+    to,
+    payments,
+    expenseTotal: totalOf('EXPENSE'),
+    incomeTotal: totalOf('INCOME'),
+    baseCurrency: expenses.baseCurrency,
+    scope,
+  };
+}
+
+const SLOW_BANK_ACCOUNT = '00000000-0000-4000-8000-000000000303';
+export const SLOW_BANK = 'BeispielgenossenschaftsbankOberallgäuNiederbayern';
+const SLOW_CONNECTION: BankConnection = {
+  ...MOCK_CONNECTION,
+  id: '00000000-0000-4000-8000-000000000304',
+  aspspName: SLOW_BANK,
+  bankAccounts: [{...MOCK_CONNECTION.bankAccounts[0], id: SLOW_BANK_ACCOUNT}],
+};
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
 
@@ -263,6 +313,17 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
         thisMonth: {paid: [], due: [{date: '2026-10-31', amount: '1.00', late: false}]},
       }),
       recurringSeries({
+        key: key(18),
+        name: 'ExampleWasserversorgungsZweckverbandOberallgäuNiederbayern',
+        bankAccountId: SLOW_BANK_ACCOUNT,
+        typicalAmount: '1234.56',
+        latestAmount: '1234.56',
+        monthlyEquivalent: '1234.56',
+        nextExpectedDate: '2026-10-13',
+        anchorDay: 13,
+        thisMonth: {paid: [], due: [{date: '2026-10-13', amount: '1234.56', late: false}]},
+      }),
+      recurringSeries({
         key: key(16),
         name: 'Example Discontinued Magazine Subscription Ltd',
         status: 'ENDED',
@@ -309,7 +370,32 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
       email: 'user@example.com',
     }),
   );
-  await mockBankConnections(page, () => []);
+  await mockApi<ReportingCurrency>(page, '**/reporting-currency', {
+    ...SETTLED_REPORTING_CURRENCY,
+    currency: lists.expenses.baseCurrency,
+  });
+  await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
+  await mockBankConnections(page, [MOCK_CONNECTION, SLOW_CONNECTION]);
+  await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
+    from: '2026-01-01',
+    to: '2026-10-14',
+    lastCoveredDay: '2026-10-14',
+    accounts: [
+      {
+        bankAccountId: SLOW_BANK_ACCOUNT,
+        source: 'sync',
+        coveredThrough: '2026-10-12',
+        ranges: [{from: '2026-01-01', to: '2026-10-12'}],
+      },
+    ],
+  });
+  await page.route('**/recurring-series/expected?**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    return fulfillJson<ScopedRecurringExpectedPayments>(
+      route,
+      recurringExpected(lists, {from: query.get('from')!, to: query.get('to')!}),
+    );
+  });
   const all = [...lists.expenses.series, ...lists.income.series];
   const amountOf = (series: RecurringSeries, back: number) => {
     const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
