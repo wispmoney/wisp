@@ -62,7 +62,7 @@ test('grouping by merchant stays in the address and lists the merchants by share
   await expect(list.first()).toContainText(shopName(0));
 });
 
-test('All merchants lists every merchant in place, keeping the first ten where they were and focus on the eleventh', async ({
+test('All merchants lists every merchant in place, keeping the first ten where they were and focus on the eleventh, and stays open for another comparison', async ({
   page,
   bankData,
 }) => {
@@ -79,6 +79,10 @@ test('All merchants lists every merchant in place, keeping the first ten where t
   await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1.00New$/);
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
+
+  await pickComparison(page, 'Previous month');
+  await expect(page).toHaveURL(/compare=previous/);
+  await expect(list).toHaveCount(SHOP_COUNT);
 });
 
 test('each grouping and each period starts with ten rows, and Back returns to the full list that was open', async ({
