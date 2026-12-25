@@ -277,7 +277,8 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   'the account chooser': (page) => button(page, 'Choose accounts').click(),
   'accounts not loaded': (page) => button(page, 'Accounts not loaded').click(),
   'no accounts': (page) => button(page, 'Every account hidden').click(),
-  Figures: (page) => bars(page, 'Every state').getByRole('button', {name: 'Figures'}).click(),
+  'Month by month': (page) =>
+    bars(page, 'Every state').getByRole('button', {name: 'Month by month'}).click(),
 };
 
 for (const [size, viewport] of Object.entries(SIZES)) {

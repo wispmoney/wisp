@@ -509,11 +509,13 @@ for (const [sample, top, side] of [
     await opener.click();
     await animationsSettled(layer(page));
     const button = await boxOf(opener);
-    const near = async () => {
+    // Base UI: puts a popup's top on a whole pixel, up to half a pixel from its exact place.
+    const offPlace = async () => {
       const {y, height} = await boxOf(layer(page));
-      return {below: y - button.y - button.height, above: button.y - y - height}[side];
+      const gap = {below: y - button.y - button.height, above: button.y - y - height}[side];
+      return Math.abs(gap - 10);
     };
-    expect(await near()).toBeCloseTo(10, 0);
+    expect(await offPlace()).toBeLessThanOrEqual(0.5);
     for (const height of [900, 20, 900]) {
       await layer(page).evaluate((popup, height) => {
         const scroller = popup.querySelector('[data-sample-room]') ?? document.createElement('div');
@@ -522,7 +524,7 @@ for (const [sample, top, side] of [
         popup.querySelector('h2')!.closest('header')!.nextElementSibling!.append(scroller);
       }, height);
       await animationsSettled(layer(page));
-      expect(await near(), `with ${height}px more`).toBeCloseTo(10, 0);
+      expect(await offPlace(), `with ${height}px more`).toBeLessThanOrEqual(0.5);
       await expect(layer(page).locator('h2')).toBeInViewport({ratio: 1});
     }
   });

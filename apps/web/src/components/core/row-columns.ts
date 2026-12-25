@@ -1,5 +1,10 @@
 import {cn} from '@/utils/cn';
 
+export const LIST_COLUMNS = {
+  1: 'grid grid-cols-1',
+  2: 'grid grid-cols-1 @xl:grid-cols-2 @xl:gap-x-10',
+} as const;
+
 const PLAIN = 'grid-cols-[minmax(0,1fr)_max-content]';
 const LEAD_PLAIN = 'grid-cols-[max-content_minmax(0,1fr)_max-content]';
 

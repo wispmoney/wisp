@@ -15,7 +15,7 @@ import {useWide} from '@/components/core/use-wide';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {type CategorizeList, transactionsToCategorize} from '../../api/every-transaction';
 import {type Filing, useCategorizeSave} from '../../hooks/use-categorize-save';
@@ -117,14 +117,13 @@ function CategorizeVisit({
     );
   }
   const reading = walk ? last : first;
-  const failure = useHeldFailure(reading, reading.data === undefined, walk ? 'last' : 'first');
-  const isPaused = reading.data === undefined && reading.isPaused;
-  const shownFailure: Failure | undefined =
-    failure ?? (isPaused ? {error: null, retry: reading.refetch} : undefined);
+  const failure = useHeldFailure(reading, reading.data === undefined, {
+    scope: walk ? 'last' : 'first',
+  });
 
   const isFinished = atEnd && (walk.steps.length === 0 || hasLast);
   const [endStands, setEndStands] = useState(false);
-  if (atEnd && shownFailure && !endStands) setEndStands(true);
+  if (atEnd && failure && !endStands) setEndStands(true);
   const isDone = isFinished || (atEnd && endStands);
 
   const left = walk ? paymentsLeft(walk) : 0;
@@ -213,14 +212,14 @@ function CategorizeVisit({
           walk={walk}
           list={list}
           failedRead={
-            shownFailure && <FailedLoad showsCode title={NOT_LOADED} failure={shownFailure} />
+            failure && <FailedLoad showsCode title={NOT_LOADED} failure={failure} />
           }
           onStep={(at) => move({...walk, at})}
         />
       );
-    if (shownFailure)
+    if (failure)
       return (
-        <FailedLoad size='page' titleAs='h3' showsCode title={NOT_LOADED} failure={shownFailure} />
+        <FailedLoad size='page' titleAs='h3' showsCode title={NOT_LOADED} failure={failure} />
       );
     return (
       <>

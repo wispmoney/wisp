@@ -7,6 +7,7 @@ import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
@@ -18,7 +19,6 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
-import {Leading} from '../transaction-row';
 import {IdentityMark} from './details-step';
 
 const PAGE_SIZE = 10;
@@ -78,7 +78,7 @@ export function HistoryStep({
           <li key={row.id}>
             <Row
               selected={row.id === transaction.id}
-              leading={<Leading transaction={row} size='row' />}
+              leading={<MerchantMark transaction={row} size='row' />}
               title={shortDate(row.date, true)}
               detail={[formatBankTransactionCategory(row.category), rowAccount(row)]
                 .filter(Boolean)

@@ -357,12 +357,11 @@ function CategoryTransactions({
   category: BankTransactionCategoryFilterValue;
   range: {from: string; to: string} | null;
 }) {
-  const missingBaseAmounts = useHasMissingBaseAmounts();
   return (
     <Card role='region' aria-label='Transactions' className='min-w-0'>
       {range ? (
         <TransactionPages
-          drill={categoryDrill(category, range.from, range.to, missingBaseAmounts)}
+          drill={categoryDrill(category, range.from, range.to)}
           empty={`No ${categoryLabel(category)} transactions in this period.`}
         />
       ) : (
@@ -408,7 +407,10 @@ function TransactionPages({
   drill: ReturnType<typeof categoryDrill>;
   empty: string;
 }) {
-  const query = useCategoryTransactions(drill);
+  const missingBaseAmounts = useHasMissingBaseAmounts();
+  const query = useCategoryTransactions(
+    missingBaseAmounts ? {...drill, baseAmount: 'PRESENT'} : drill,
+  );
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
   const transactionList = () => {

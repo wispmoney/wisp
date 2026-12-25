@@ -2,8 +2,9 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
 import {openCatalogue as openSections} from '../utils/catalogue';
-import {atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
+import {atLargeText, atUsualText, bandAcross, boxOf, layoutShifts} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
+import {coloursIn} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -448,6 +449,26 @@ test('property rows whose text wraps keep 14 px between them', async ({page}) =>
   expect(lower.top - upper.bottom).toBeGreaterThanOrEqual(13.9);
 });
 
+test('a bill waiting for a bank shows the longest text that fits on its line, and says the whole of it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openCatalogue(page);
+  const bill = (at: number) => sample(page, 'row-awaiting').getByRole('link').nth(at);
+  const [one, two, , longOne, longTwo] = [0, 1, 2, 3, 4].map(bill);
+  await expect(one).toHaveText('Example WaterNo data yet from Example Bank€24.00');
+  await expect(two.getByText('No data yet from Example Bank and Sample Bank')).toBeVisible();
+  await expect(longOne.getByText(/^No data yet from \S/)).toBeVisible();
+  await expect(longTwo.getByText('No data yet from 2 banks', {exact: true})).toBeVisible();
+  await expect(longTwo).toHaveAccessibleName(/No data yet from .+ and .+ 2/);
+
+  await page.setViewportSize({width: 320, height: 900});
+  await atLargeText(page, async () => {
+    await expect(longTwo.getByText('No data yet', {exact: true})).toBeVisible();
+    await expect(longTwo).toHaveAccessibleName(/No data yet from .+ and .+ 2/);
+  });
+});
+
 const SHARED = ['property-rows', 'link-rows', 'task-rows', 'switch-rows', 'failed-loads', 'empty'];
 
 for (const width of [320, 390, 1000, 1440])
@@ -562,3 +583,45 @@ test('a chosen option has a check and coloured text on a clear row in every list
   await page.emulateMedia({forcedColors: 'active'});
   for (const option of chosen) await expect(option.locator('svg').last()).toBeVisible();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in the ${theme} theme a pinned heading's line keeps its colour across the whole text column`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 900});
+    await openSections(page, {sections: ['lists'], theme});
+    const heading = sample(page, 'pinned-heading').locator('[data-group-heading]');
+    await heading.hover();
+    const line = await heading.evaluate((element) => getComputedStyle(element).borderTopColor);
+    const {x, y, width} = await boxOf(heading);
+    const top = await coloursIn(page, {x, y, width, height: 1});
+    expect(new Set(top.map((colour) => `rgb(${colour.join(', ')})`))).toEqual(new Set([line]));
+  });
+
+  for (const state of ['data-highlighted', 'data-picked', 'data-selected', 'focused'])
+    test(`in the ${theme} theme a pinned heading covers the whole tint and outline of a ${state.replace('data-', '')} row under it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 390, height: 900});
+      await openSections(page, {sections: ['lists'], theme});
+      await page.addStyleTag({content: '*, ::before { transition: none !important }'});
+      const pinned = sample(page, 'pinned-heading');
+      const heading = pinned.locator('[data-group-heading]');
+      const row = pinned.getByRole('button');
+      await row.evaluate((element) => element.removeAttribute('data-highlighted'));
+      await heading.hover();
+      const alone = await bandAcross(heading);
+      await page.keyboard.press('Shift');
+      await row.evaluate((element, name) => {
+        element.toggleAttribute(name, true);
+        if (name === 'focused') element.focus({preventScroll: true});
+      }, state);
+      for (const [under, lift] of [
+        ['its lower edge', '0 0'],
+        ['its line', '0 -2rem'],
+      ]) {
+        await row.evaluate((element, by) => (element.style.translate = by), lift);
+        expect((await bandAcross(heading)).equals(alone), `under ${under}`).toBe(true);
+      }
+    });
+}

@@ -16,6 +16,7 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {CategoryMark} from '@/features/banking/components/merchant-mark';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
@@ -40,7 +41,6 @@ import {
   messageText,
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
-import {CategoryMark} from '../transaction-row';
 import type {Step} from './transaction-details';
 
 export function IdentityMark({transaction}: {transaction: BankTransaction}) {
@@ -81,8 +81,8 @@ function PinnedMessage({
   onRetry: () => void;
 }) {
   return (
-    <div className='pointer-events-none absolute -inset-x-1.5 inset-y-0 z-10'>
-      <div className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-message text-ink-soft'>
+    <div className='pointer-events-none absolute inset-0 z-10'>
+      <div className='pointer-events-auto pinned-paper top-0 grid items-center text-center text-message text-ink-soft'>
         <MarkRoom className='invisible col-start-1 row-start-1'>
           <span className={IDENTITY_MARK} />
         </MarkRoom>

@@ -4,18 +4,24 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {
+  type PriceChangeWords,
   formatAmount,
   newSeriesTitle,
-  priceChangeTitle,
+  priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
 import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
+
+export type StandsOutWords = {
+  title: string | PriceChangeWords;
+  detail: string;
+};
 
 export function standsOutWords(
   item: StandsOutItem,
   currency: string | null,
   now: number,
-): {title: string; detail: string} {
+): StandsOutWords {
   switch (item.kind) {
     case 'CATEGORY_ABOVE':
     case 'CATEGORY_BELOW': {
@@ -30,7 +36,7 @@ export function standsOutWords(
     }
     case 'PRICE_RISE': {
       return {
-        title: priceChangeTitle(item.series, item.priceChange),
+        title: priceChangeWords(item.series, item.priceChange),
         detail: `${formatMoney(item.amount, item.series.currency)} since ${shortDate(item.priceChange.since, now)}`,
       };
     }

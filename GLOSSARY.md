@@ -105,7 +105,7 @@ An owner's choice that one of their transactions counts in no total. It stays in
 _Avoid_: exclude, hide, ignore
 
 **Left over**:
-What came in during a period minus what went out, as the income and spending totals count them. It is below zero when more went out.
+What came in during a period minus what went out, as the income and spending totals count them. It is below zero when more went out. Home shows it beside Income, through the newest day counted, as "so far" while the month runs.
 _Avoid_: kept, saved, net, surplus
 
 **Main currency**:

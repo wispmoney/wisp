@@ -3,20 +3,16 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
-import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {
-  reportingCurrencyKnown,
-  useReportingCurrency,
-} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
-import {longestOf} from '@/utils/figure-text';
 
-import {type SecondAmount, dayName, dayTitle, secondAmount, signedAmount} from '../utils/lines';
+import {type ListedTransaction, useListedAmounts} from '../hooks/use-listed-amounts';
+import {dayName, dayTitle, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type TransactionListProps = {
   transactions: BankTransaction[];
   byDay: boolean;
+  withYear: boolean;
   today: string;
   openId?: string;
   dayTotals?: Map<string, BankTransactionDayTotal & {currency: string}>;
@@ -24,45 +20,29 @@ type TransactionListProps = {
   onOpen: (id: string, trigger: HTMLButtonElement) => void;
 };
 
-type Item = {transaction: BankTransaction; second?: SecondAmount};
-
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
 
 export function TransactionList({
   transactions,
   byDay,
+  withYear,
   today,
   openId,
   dayTotals,
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {rowAccount} = useActiveBankAccounts();
-  const settings = useReportingCurrency();
-  const main = reportingCurrencyKnown(settings) ? settings.data : 'loading';
-  const items = transactions.map((transaction) => ({
-    transaction,
-    second: secondAmount(transaction, main),
-  }));
+  const {items, longest} = useListedAmounts(transactions);
   const now = parseISO(today);
   const clearOfBar = cn(
     'bar-room',
     picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
   );
-  const withYear = transactions.some(
-    ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
-  );
-  const longest = longestOf(
-    items.flatMap(({transaction, second}) => [
-      {text: signedAmount(Number(transaction.amount), transaction.currency)},
-      {text: second?.text ?? ''},
-    ]),
-  );
-  const row = ({transaction, second}: Item) => (
+  const row = ({transaction, account, second}: ListedTransaction) => (
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
-      account={rowAccount(transaction)}
+      account={account}
       second={second}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
@@ -90,7 +70,7 @@ export function TransactionList({
       </FigureRoom>
     );
 
-  const days = new Map<string, Item[]>();
+  const days = new Map<string, ListedTransaction[]>();
   for (const item of items) {
     const day = item.transaction.date ?? '';
     days.set(day, [...(days.get(day) ?? []), item]);

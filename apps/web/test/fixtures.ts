@@ -158,6 +158,6 @@ export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';
 export {statementImport} from './parts/statement-import';
 export {transactionDetails} from './parts/transaction-details';
-export {transactionList} from './parts/transaction-list';
+export {sortMenu, transactionList} from './parts/transaction-list';
 export {rowParts, transactionRow} from './parts/transaction-row';
 export {verifyEmailForm} from './parts/verify-email-form';

@@ -20,7 +20,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectNoHorizontalOverflow, visibleText} from '../../utils/layout';
-import {datesButton, filterChip} from '../../utils/transaction-filters';
+import {filterChip} from '../../utils/transaction-filters';
 
 const HOLDER = 'Jane Example';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
@@ -171,9 +171,8 @@ test('a list opened from a spending figure keeps its account, dates and rule, an
   await expectRows(page, ['Example Hardware', 'Example Bakery']);
   await expect(list.summary).toHaveText('2 transactions · Spent €60.40');
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €60.40');
-  await expect(datesButton(page, '1 Oct 2026 – 31 Oct 2026')).toBeVisible();
+  await expect(filterChip(page, '1 Oct 2026 – 31 Oct 2026')).toBeVisible();
   await expect(filterChip(page, 'Spending')).toBeVisible();
-  await expect(filterChip(page, 'Included in EUR totals')).toBeVisible();
   await expect(list.chips).toHaveCount(3);
 });
 
@@ -467,7 +466,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 900});
       const params = new URLSearchParams({
         cashFlows: JSON.stringify(values),
-        baseAmount: 'PRESENT',
+        baseAmount: 'MISSING',
         categoryStatuses: JSON.stringify(['FAILED']),
       });
       await page.goto(`/transactions?${params}`);
@@ -482,7 +481,7 @@ for (const width of [1440, 390]) {
       await filters.close();
       await expect.poll(() => cashFlows(page)).toEqual(['OWN_TRANSFER']);
       const search = new URL(page.url()).searchParams;
-      expect(search.get('baseAmount')).toBe('PRESENT');
+      expect(search.get('baseAmount')).toBe('MISSING');
       expect(JSON.parse(search.get('categoryStatuses')!)).toEqual(['FAILED']);
 
       await filters.open('Type');

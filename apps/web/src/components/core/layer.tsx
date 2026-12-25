@@ -35,7 +35,7 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
-  returnTo?: () => Opener;
+  returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
   tall?: boolean;
@@ -234,7 +234,9 @@ export function Layer({
   if (wide && tall) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
-    const target = returnTo?.() ?? openerOf(opener);
+    const wanted = returnTo?.();
+    if (wanted === false) return false;
+    const target = wanted ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
   const openerBox = useRef<DOMRect | undefined>(undefined);

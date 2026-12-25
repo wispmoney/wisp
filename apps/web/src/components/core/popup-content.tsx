@@ -40,13 +40,20 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
   useEffect(() => {
     const scroller = content.current!;
     if (!whole) return;
-    const keepTypingInView = new ResizeObserver(() => {
+    const keepTypingInView = () => {
       const field = scroller.querySelector('input:focus');
       const top = scroller.getBoundingClientRect().top;
       if (field && field.getBoundingClientRect().top > top) field.scrollIntoView({block: 'start'});
-    });
-    for (const sized of [scroller, ...scroller.children]) keepTypingInView.observe(sized);
-    return () => keepTypingInView.disconnect();
+    };
+    // Base UI: scrolls a searched list back to its top at every letter.
+    const afterLetter = () => requestAnimationFrame(keepTypingInView);
+    const sizes = new ResizeObserver(keepTypingInView);
+    scroller.addEventListener('input', afterLetter);
+    for (const sized of [scroller, ...scroller.children]) sizes.observe(sized);
+    return () => {
+      sizes.disconnect();
+      scroller.removeEventListener('input', afterLetter);
+    };
   }, [whole]);
   return (
     <div

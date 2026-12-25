@@ -5,7 +5,7 @@ import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/h
 import {WIDE_LOGO} from '../../data/home-history.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {expectLoaded, visibleText} from '../../utils/layout';
+import {boxOf, expectLoaded, gapBetween, layoutShifts, visibleText} from '../../utils/layout';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -79,10 +79,10 @@ const STAGGER: [string, number][] = [
   ['**/bank-connections/aspsps', 1800],
 ];
 
-async function staggerHome(page: Page) {
+async function staggerHome(page: Page, answers = STAGGER) {
   const state = {pending: 0};
   const releases: (() => void)[] = [];
-  for (const [url, delay] of STAGGER)
+  for (const [url, delay] of answers)
     releases.push(
       await holdRequests(page, url, {
         then: async (route) => {
@@ -110,8 +110,12 @@ async function settledShifts(page: Page, staggered: {pending: number}) {
   return {shifts, total};
 }
 
-for (const width of [1440, 390]) {
-  test(`at ${width}px, a repeat visit to Home fills each section in without moving its heading`, async ({
+for (const {width, text} of [
+  {width: 1440, text: '100%'},
+  {width: 390, text: '100%'},
+  {width: 390, text: '150%'},
+]) {
+  test(`at ${width}px and ${text} text, a repeat visit to Home fills each section in without moving its heading`, async ({
     page,
     bankData,
   }) => {
@@ -136,6 +140,11 @@ for (const width of [1440, 390]) {
     ]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
+    await page.addInitScript((size) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = size;
+      });
+    }, text);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
@@ -159,6 +168,8 @@ for (const width of [1440, 390]) {
       staggered.release();
     }
     const loading = await headings();
+    const latest = home(page).section('Latest transactions');
+    const {height: loadingHeight} = await boxOf(latest);
     expect(loading.map(([name]) => name)).toEqual([
       'Home',
       'Spending',
@@ -175,13 +186,84 @@ for (const width of [1440, 390]) {
       width >= 1000 ? 1 : 0,
     );
     expect(await headings()).toEqual(loading);
+    expect((await boxOf(latest)).height).toBeCloseTo(loadingHeight, 0);
 
     const {shifts, total} = await settledShifts(page, staggered.state);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.005);
   });
 }
 
-test('Home shows each section as soon as its own data arrives', async ({page}) => {
+type Placed = {what: string; frame: number; places: string[]};
+
+declare global {
+  interface Window {
+    __placed: Map<string, Placed>;
+  }
+}
+
+const recordPlaces = (page: Page) =>
+  page.addInitScript(() => {
+    window.__placed = new Map();
+    let frame = 0;
+    const look = () => {
+      frame++;
+      for (const one of document.querySelectorAll('main :is(h2, a, li, button)')) {
+        const region = one.closest('section[aria-label]')?.getAttribute('aria-label');
+        if (!region || !one.checkVisibility() || one.closest('[aria-hidden="true"]')) continue;
+        const what = `${region}: ${one.localName} ${one.textContent}`;
+        const {x, y} = one.getBoundingClientRect();
+        const place = `${Math.round(x)},${Math.round(y)}`;
+        const known = window.__placed.get(what) ?? {what, frame, places: []};
+        if (!known.places.includes(place)) known.places.push(place);
+        window.__placed.set(what, known);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+
+const LOWER = ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'];
+
+for (const {when, latest, isLate, width} of [
+  {when: 'answers within two seconds', latest: 900, isLate: false, width: 1440},
+  {when: 'answers within two seconds', latest: 900, isLate: false, width: 390},
+  {when: 'has one answer after two seconds', latest: 3500, isLate: true, width: 1440},
+  {when: 'has one answer after two seconds', latest: 3500, isLate: true, width: 390},
+])
+  test(`at ${width}px, a first visit that ${when} shows the lower sections together, and nothing shown moves`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await recordPlaces(page);
+    const staggered = await staggerHome(page, [
+      ['**/recurring-series?**', 200],
+      ['**/bank-transactions/review-counts', 600],
+      ['**/bank-transactions/stands-out?**', 400],
+      ['**/bank-transactions?**', latest],
+    ]);
+    try {
+      await page.goto('/');
+      await expect(page.getByText('Loading the rest of Home')).toBeAttached();
+    } finally {
+      staggered.release();
+    }
+    await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+    await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
+
+    const placed = await page.evaluate(() => [...window.__placed.values()]);
+    const headings = LOWER.map((name) => placed.find(({what}) => what === `${name}: h2 ${name}`));
+    expect(new Set(headings.map((heading) => heading?.frame)).size).toBe(1);
+    const firstRow = placed.find(({what}) => what.startsWith('Latest transactions: li'));
+    expect(firstRow!.frame > headings[3]!.frame).toBe(isLate);
+    expect(placed.filter(({places}) => places.length > 1)).toEqual([]);
+  });
+
+test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectLoaded(page.getByRole('main'));
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
   const held: Awaited<ReturnType<typeof holdRequests>>[] = [];
   for (const url of [
     '**/bank-transactions?**',
@@ -191,7 +273,7 @@ test('Home shows each section as soon as its own data arrives', async ({page}) =
     held.push(await holdRequests(page, url));
 
   try {
-    await page.goto('/');
+    await page.reload();
     await expect(home(page).figure).toHaveText('€1,700.50');
     await expect(home(page).balance).toContainText('€24,300.00');
     for (const [name, loading] of [
@@ -265,7 +347,9 @@ for (const {read, url, section, failed, loaded} of [
 ]) {
   const others = Object.entries(SECTIONS).filter(([name]) => name !== section);
 
-  test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
+  test(`when ${read} fails, the rest of Home stays, and Try again waits in place, fills it in and moves focus on to it`, async ({
+    page,
+  }) => {
     let failing = true;
     await rateLimited(page, url, {
       body: {statusCode: 429, message: 'Too Many Requests'},
@@ -279,8 +363,21 @@ for (const {read, url, section, failed, loaded} of [
     for (const [name, text] of others) await expect(home(page).section(name)).toContainText(text);
 
     failing = false;
-    await failedSection.getByRole('button', {name: 'Try again'}).click();
+    const retry = failedSection.getByRole('button', {name: /^(Try again|Trying again…)$/});
+    await retry.focus();
+    const before = await boxOf(retry);
+    const release = await holdRequests(page, url);
+    try {
+      await retry.press('Enter');
+      await expect(retry).toHaveAccessibleName('Trying again…');
+      await expect(retry).toBeFocused();
+      await expect(failedSection).toContainText(failed);
+      expect(layoutShifts(before, await boxOf(retry))).toEqual([]);
+    } finally {
+      release();
+    }
     await expect(failedSection).toContainText(loaded);
+    await expect(failedSection.locator(':focus')).toHaveCount(1);
     await expect(failedSection).not.toContainText("Couldn't load");
   });
 }
@@ -305,6 +402,7 @@ test('when Spending fails and another month is chosen, Spending loads that month
     await page.getByRole('menuitemradio').nth(1).click();
     await expect(page).toHaveURL(/period=/);
     await expect(spending).not.toContainText("Couldn't load");
+    await expect(spending.getByText('Left over', {exact: true})).toBeVisible();
   } finally {
     release();
   }
@@ -376,6 +474,16 @@ test('a retry that fills in the balance leaves the focus in a message the person
   await expect(failed).toHaveCount(0);
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(close).toBeFocused();
+});
+
+test('on a phone, a balance that fails keeps a section’s room below the header', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await refuse(page, '**/bank-connections', () => true);
+  await page.goto('/');
+  const failed = page.getByRole('alert').getByText("Couldn't load your balance");
+  await expect
+    .poll(() => gapBetween(page.getByTestId('app-phone-header'), failed))
+    .toBeGreaterThan(31);
 });
 
 for (const {device, viewport} of [

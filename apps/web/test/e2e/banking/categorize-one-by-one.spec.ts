@@ -26,6 +26,7 @@ import {
   fingerOn,
   layoutShifts,
   pageScroller,
+  pastTheCover,
   storeTheme,
   swipeDrawerDown,
 } from '../../utils/layout';
@@ -305,6 +306,7 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
   await page.mouse.wheel(0, 900);
   await expect(walk.slimBar).toHaveCSS('opacity', '1');
   await expect(walk.slimBar).toHaveText(`${MARKET}-€34.20`);
+  expect(await pastTheCover(walk.search, walk.categories.getByRole('option'))).toEqual([]);
   const bar = await boxOf(walk.slimBar);
   expect((await boxOf(walk.root.locator('label'))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
   await walk.search.fill('zzz');

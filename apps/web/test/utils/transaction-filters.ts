@@ -14,8 +14,8 @@ export const filterChip = (page: Page, value: string) =>
     .getByRole('group', {name: 'Filters in force'})
     .getByRole('button', {name: new RegExp(`^Remove [a-z ]+, ${escaped(value)}$`)});
 
-export const datesButton = (page: Page, scope: string) =>
-  page.getByRole('button', {name: `Dates: ${scope}`, exact: true});
+export const editChip = (page: Page, value: string, name: string) =>
+  page.getByRole('button', {name: `${value}, edit ${name}`, exact: true});
 
 export const transactionsUncategorized = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`, exact: true}).first();

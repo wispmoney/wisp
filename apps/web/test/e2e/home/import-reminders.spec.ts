@@ -22,7 +22,13 @@ import {
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
-import {expectLoaded, expectNoHorizontalOverflow, watchPlaces} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  watchPlaces,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -67,6 +73,27 @@ const reminderSwitch = (page: Page, name: string) =>
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
+test('with file import switched off, Try again in Needs you reads only what failed', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [toCategorize('2026-08-24', '-12.40', 'Example Shop')]}],
+  });
+  await errorReply(page, '**/bank-imports', {status: 404});
+  await rateLimited(page, '**/bank-transactions/review-counts');
+  await page.goto('/');
+  const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
+  const again = section.getByRole('button', {name: /^Try(ing)? again/});
+  await expect(again).toHaveAccessibleName('Try again');
+  const reads: string[] = [];
+  page.on('request', (request) => reads.push(new URL(request.url()).pathname));
+  await again.click();
+  await expect.poll(() => reads).toContain('/bank-transactions/review-counts');
+  await expect(again).toHaveAccessibleName('Try again');
+  expect(reads).not.toContain('/bank-imports');
+});
+
 test('when the reminders fail to load, Home lists the rest of what needs you and Try again adds the statements', async ({
   page,
   bankData,
@@ -88,7 +115,18 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   await expect(section).toContainText("Couldn't check for new statements");
   expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(1);
   failing = false;
-  await section.getByRole('button', {name: 'Try again'}).click();
+  const release = await holdRequests(page, `${API_URL}/import-reminders`);
+  const retry = section.getByRole('button', {name: /^Try/});
+  await retry.focus();
+  const before = await boxOf(retry);
+  try {
+    await retry.press('Enter');
+    await expect(retry).toHaveAccessibleName('Trying again…');
+    await expect(needs(page)).toHaveText([/uncategorized/]);
+    expect(layoutShifts(before, await boxOf(retry))).toEqual([]);
+  } finally {
+    release();
+  }
   await expect(needs(page).first()).toContainText('Import your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
 });

@@ -27,6 +27,9 @@ export type SearchItem = {
   onlyFound?: boolean;
 };
 
+const PINNED =
+  'pinned-paper top-(--above-search,0px) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))] [--pinned-rise:calc(var(--spacing-hairline)*-1)]';
+
 type Folded = {
   label: string;
   icon: ReactNode;
@@ -157,31 +160,33 @@ export function SearchList(props: SearchListProps) {
   };
   if (folded && !folded.open)
     return (
-      <button
-        type='button'
-        data-folded
-        aria-expanded={false}
-        aria-disabled={folded.off || undefined}
-        onClick={folded.off ? undefined : folded.onOpen}
-        className={cn(
-          CHOICE,
-          'min-h-search-room transition-opacity duration-press',
-          folded.off && 'opacity-50',
-        )}
-      >
-        <Mark size='choice' icon={folded.icon} />
-        <span className='min-w-0 flex-1 wrap-anywhere'>{folded.label}</span>
-        <span className='grid size-key shrink-0 place-items-center text-ink-soft'>
-          {folded.hint}
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'size-field-glyph icon-stroke',
-              folded.hint !== undefined && 'wide:pointer-fine:hidden',
-            )}
-          />
-        </span>
-      </button>
+      <div className={PINNED}>
+        <button
+          type='button'
+          data-folded
+          aria-expanded={false}
+          aria-disabled={folded.off || undefined}
+          onClick={folded.off ? undefined : folded.onOpen}
+          className={cn(
+            CHOICE,
+            'min-h-search-room transition-opacity duration-press',
+            folded.off && 'opacity-50',
+          )}
+        >
+          <Mark size='choice' icon={folded.icon} />
+          <span className='min-w-0 flex-1 wrap-anywhere'>{folded.label}</span>
+          <span className='grid size-key shrink-0 place-items-center text-ink-soft'>
+            {folded.hint}
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-field-glyph icon-stroke',
+                folded.hint !== undefined && 'wide:pointer-fine:hidden',
+              )}
+            />
+          </span>
+        </button>
+      </div>
     );
   return (
     <Combobox.Root
@@ -215,7 +220,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='sticky top-(--above-search,0px) z-10 bg-paper pb-1.5'>
+        <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField
             label={label}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}

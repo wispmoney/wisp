@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query';
+import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {HomeReadQuery, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
@@ -12,17 +12,17 @@ export const FRESHNESS = {
   refetchOnReconnect: 'always',
 } as const;
 
-export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
-  const {data, isError, error, refetch} = useQuery<StandsOut>({
+const standsOutQueryOptions = (asOf: string) =>
+  queryOptions({
     queryKey: dashboardQueryKeys.standsOut(asOf),
     queryFn: () =>
       api.get<StandsOut>(
         `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
       ),
-    enabled,
-    ...FRESHNESS,
   });
-  return {data, isError, error, refetch};
+
+export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
+  return useQuery({...standsOutQueryOptions(asOf), enabled, ...FRESHNESS});
 }
 
 const LATEST_TRANSACTIONS = 20;

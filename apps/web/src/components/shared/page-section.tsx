@@ -1,10 +1,8 @@
-import {Link, type LinkProps} from '@tanstack/react-router';
-import type {ReactNode, Ref} from 'react';
+import type {ReactNode} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
-import {Bone, LoadingLabel, TextBone} from './loading';
+import {Bone, TextBone} from './loading';
 import {SECTION_HEADING} from './section-heading';
 
 export function PageSection({
@@ -31,54 +29,15 @@ export function PageSection({
   );
 }
 
-export function SectionLink({children, ...link}: Pick<LinkProps, 'to'> & {children: ReactNode}) {
-  return (
-    <Button asChild variant='quiet' size='heading'>
-      <Link {...link}>{children}</Link>
-    </Button>
-  );
+export function SectionRows({children}: {children: ReactNode}) {
+  return <ul className='grid grid-cols-1 pt-1 @xl:grid-cols-2 @xl:gap-x-10'>{children}</ul>;
 }
 
-export function SectionRows({
-  children,
-  ref,
-  className,
-}: {
-  children: ReactNode;
-  ref?: Ref<HTMLUListElement>;
-  className?: string;
-}) {
-  return (
-    <ul ref={ref} className={cn('grid grid-cols-1 pt-1 @xl:grid-cols-2 @xl:gap-x-10', className)}>
-      {children}
-    </ul>
-  );
-}
-
-export function SectionSkeleton({
-  title,
-  count,
-  height,
-  still = false,
-  marks = false,
-  aside,
-}: {
-  title: string;
-  count: number;
-  height?: number;
-  still?: boolean;
-  marks?: boolean;
-  aside?: ReactNode;
-}) {
+export function StillSection({title, count}: {title: string; count: number}) {
   if (count === 0) return null;
   return (
-    <PageSection title={title} aside={aside}>
-      <div
-        aria-busy={!still || undefined}
-        style={height ? {height} : undefined}
-        className={cn('overflow-hidden', still && 'opacity-60 [&_*]:animate-none!')}
-      >
-        {!still && <LoadingLabel>{`Loading ${title.toLowerCase()}`}</LoadingLabel>}
+    <PageSection title={title}>
+      <div className='overflow-hidden opacity-60 [&_*]:animate-none!'>
         <SectionRows>
           {Array.from({length: count}, (_, index) => (
             <li
@@ -95,13 +54,9 @@ export function SectionSkeleton({
                   <TextBone className='w-[6em]' />
                 </span>
               </span>
-              {marks ? (
-                <Bone className='size-4' />
-              ) : (
-                <span className='text-body'>
-                  <TextBone className='w-[4em]' />
-                </span>
-              )}
+              <span className='text-body'>
+                <TextBone className='w-[4em]' />
+              </span>
             </li>
           ))}
         </SectionRows>

@@ -9,12 +9,21 @@ import type {
 } from '@wisp/contracts';
 
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
-import {API_URL, expect, filterPanel, test, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  filterPanel,
+  sortMenu,
+  test,
+  transactionList,
+  transactionsMenu,
+} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
   atUsualText,
+  bandAcross,
   boxOf,
   expectNoHorizontalOverflow,
   layoutShifts,
@@ -22,7 +31,7 @@ import {
   outside,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {datesButton, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -69,7 +78,6 @@ const FILTERS = [
   'Type',
   'Tags',
   'Category source',
-  'Sort by',
 ];
 
 const paying = (description: string, amount: string): TestBankTransactionInput =>
@@ -94,7 +102,7 @@ async function fourAccounts(bankData: BankData) {
   });
 }
 
-test('the Filters pop-up lists the filters, with category source and the order under More, and opens Dates in their place with Back returning to its row', async ({
+test('the Filters pop-up lists the filters and opens Dates in their place with Back returning to its row', async ({
   page,
   bankData,
 }) => {
@@ -110,19 +118,15 @@ test('the Filters pop-up lists the filters, with category source and the order u
     'AccountAll',
     'TypeAll',
     'TagsAny',
+    'Category sourceAny',
   ]);
-  await layer.more.click();
-  await expect(layer.more).toHaveCount(0);
-  await expect(layer.facets).toHaveCount(9);
-  await expect(layer.facet('Category source')).toHaveText('Category sourceAny');
-  await expect(layer.facet('Sort by')).toHaveText('Sort byNewest first');
 
   await layer.facet('Dates').click();
   await expect(layer.heading('Dates')).toBeFocused();
   await expect(layer.facets).toHaveCount(0);
   await layer.back.click();
   await expect(layer.heading('Filters')).toBeVisible();
-  await expect(layer.facets).toHaveCount(9);
+  await expect(layer.facets).toHaveCount(8);
   await expect(layer.facet('Dates')).toBeFocused();
 });
 
@@ -146,6 +150,56 @@ test('Category opens in one scroll area under a search that stays put', async ({
   await page.mouse.wheel(0, 2000);
   await expect(last).toBeInViewport();
   expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
+
+  const field = search.locator('xpath=ancestor::label');
+  const under = await boxOf(field);
+  const options = layer.root.getByRole('option');
+  const tops = await options.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().y));
+  const passing = options.nth(tops.findIndex((top) => top > under.y + under.height - 24));
+  await page.mouse.move(0, 0);
+  await animationsSettled(passing);
+  const alone = await bandAcross(field);
+  const box = await boxOf(passing);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
+  await expect.poll(() => rowFill(passing)).not.toBe(CLEAR);
+  await animationsSettled(passing);
+  expect((await bandAcross(field)).equals(alone)).toBe(true);
+});
+
+test('a category marked with the arrow keys shows nothing beside the search it passes under', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  await animationsSettled(layer.root);
+  const search = layer.root.getByRole('combobox', {name: 'Find category'});
+  const field = search.locator('xpath=ancestor::label');
+  await search.focus();
+  await animationsSettled(field);
+  const alone = await bandAcross(field);
+  const under = await boxOf(field);
+  await search.press('ArrowDown');
+  await search.press('ArrowDown');
+  const marked = layer.root.locator('[role=option][data-highlighted]');
+  await marked.evaluate((option, line) => {
+    let area = option.parentElement!;
+    while (area.scrollHeight <= area.clientHeight) area = area.parentElement!;
+    area.scrollTop += option.getBoundingClientRect().bottom - line - 14;
+  }, under.y + under.height);
+  await expect
+    .poll(async () => {
+      const {y, height} = await boxOf(marked);
+      return y + height - under.y - under.height;
+    })
+    .toBeCloseTo(14, 0);
+  await expect
+    .poll(() => marked.evaluate((option) => getComputedStyle(option, '::before').outlineStyle))
+    .toBe('solid');
+  await animationsSettled(marked);
+  expect((await bandAcross(field)).equals(alone)).toBe(true);
 });
 
 test('picked categories show on the Category row until Reset, and reach the list only once shown', async ({
@@ -212,7 +266,6 @@ for (const [width, height] of [
     await openHistory(page, {width, height});
     const button = await edgesOf(filterPanel(page).trigger);
     const layer = await openLayer(page);
-    await layer.more.click();
     await animationsSettled(layer.root);
     const near = (await edgesOf(layer.root)).top;
     expect(near).toBeGreaterThan(button.bottom);
@@ -270,14 +323,13 @@ for (const width of [320, 390, 1000, 1440])
       let empty: number[] = [];
       const heights = (facets: Locator) =>
         facets.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height));
-      const {facets, more} = await rows('');
-      await more.click();
-      await expect(facets).toHaveCount(9);
+      const {facets} = await rows('');
+      await expect(facets).toHaveCount(8);
       await at(page, async () => {
         empty = await heights(facets);
       });
       const {facet} = await rows(`?${chosen}`);
-      await expect(facets).toHaveCount(9);
+      await expect(facets).toHaveCount(8);
       await expect(facet('Merchant')).toHaveText(`Merchant${long}`);
       await expect(facet('Tags')).toHaveText(`Tags${long}`);
       await expect(facet('Category source')).not.toHaveText('Category sourceAny');
@@ -350,7 +402,14 @@ test('with a touch keyboard over the lower part of a tablet, the merchants searc
   }, VISIBLE);
   await search.pressSequentially('Shop 1');
   const merchant = layer.option('Example Shop 1');
-  await expect.poll(async () => (await edgesOf(merchant)).bottom).toBeLessThanOrEqual(VISIBLE);
+  const merchantBottom = async () => (await edgesOf(merchant)).bottom;
+  await expect.poll(merchantBottom).toBeLessThanOrEqual(VISIBLE);
+  await expect(layer.option('Example Shop 2')).toHaveCount(0);
+  await search.press('Space');
+  await expect(search).toHaveValue('Shop 1 ');
+  await expect
+    .poll(merchantBottom, 'after a letter that finds the same')
+    .toBeLessThanOrEqual(VISIBLE);
   await expect(search).toBeFocused();
   await expect(search).toBeInViewport({ratio: 1});
   await expect(merchant).toBeInViewport({ratio: 1});
@@ -385,34 +444,54 @@ test('Escape goes back from an open filter to the row that opened it, then close
   await expect(layer.facet('Category')).toHaveText('CategoryAny');
 });
 
-test('Sort by, opened from the order beside the list, shows every order in its pop-up and applies the one picked', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({accounts: [{transactions: history()}]});
-  await openHistory(page);
-  const layer = filterPanel(page);
-  await transactionList(page).totals.getByRole('button', {name: 'Newest first'}).click();
-  await expect(layer.heading('Sort by')).toBeVisible();
-  await expect(layer.back).toHaveCount(0);
-  await animationsSettled(layer.root);
-  const orders = layer.root.locator('[aria-pressed]');
-  await expect(orders).toHaveText([
-    'Newest first',
-    'Oldest first',
-    'Largest out first',
-    'Largest in first',
-  ]);
-  const pane = await edgesOf(layer.root);
-  for (const order of await orders.all()) {
-    const box = await edgesOf(order);
-    expect(box.top).toBeGreaterThanOrEqual(pane.top);
-    expect(box.bottom).toBeLessThanOrEqual(pane.bottom);
-  }
-  await orders.last().click();
-  await expect(layer.root).toBeHidden();
-  await expect(filterChip(page, 'Largest in first')).toBeVisible();
-});
+for (const width of [1440, 1000, 390, 320])
+  test(`at ${width}px Sort by is in the three-dots menu and on its chip, and Reset in Filters leaves the order alone`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width, height: 844});
+    const {filters, chips} = transactionList(page);
+    const sort = sortMenu(page);
+    await sort.more.focus();
+    await page.keyboard.press('Enter');
+    await expect(sort.item).toHaveAccessibleName('Sort by Newest first');
+    await animationsSettled(transactionsMenu(page).menu);
+    await sort.item.press('Enter');
+    await expect(sort.heading).toBeVisible();
+    await expect(transactionsMenu(page).menu).toHaveCount(0);
+    await animationsSettled(sort.root);
+    await expect(sort.heading).toBeFocused();
+    await expect(sort.orders).toHaveText([
+      'Newest first',
+      'Oldest first',
+      'Largest out first',
+      'Largest in first',
+    ]);
+    const pane = await edgesOf(sort.root);
+    for (const order of await sort.orders.all()) {
+      const box = await edgesOf(order);
+      expect(box.top).toBeGreaterThanOrEqual(pane.top);
+      expect(box.bottom).toBeLessThanOrEqual(pane.bottom);
+    }
+    await sort.orders.last().press('Enter');
+    await expect(sort.root).toBeHidden();
+    await expect(sort.more).toBeFocused();
+    await expect(chips).toHaveText(['Largest in first']);
+
+    const layer = await openLayer(page);
+    await layer.reset.click();
+    await layer.close();
+    await expect(chips).toHaveText(['Largest in first']);
+
+    await editChip(page, 'Largest in first', 'sort by').click();
+    await expect(sort.picked).toHaveText('Largest in first');
+    await sort.order('Newest first').click();
+    await expect(sort.root).toBeHidden();
+    await expect(chips).toHaveCount(0);
+    await expect(filters).toBeFocused();
+  });
 
 test('the pop-up’s layout holds as its filters open: a centred title, even option spacing, a value of ordinary length shown whole, and dates typed in two fields', async ({
   page,
@@ -648,7 +727,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     categoryStatuses: JSON.stringify(['FAILED']),
     categories: JSON.stringify(['GROCERIES', 'SHOPPING', 'HEALTH']),
     date: JSON.stringify({from: '2026-10-03', to: '2026-10-20'}),
-    baseAmount: 'PRESENT',
+    baseAmount: 'MISSING',
     search: 'Example',
     uncategorized: 'true',
   });
@@ -658,38 +737,38 @@ test('shows every filter in force as a removable chip, Home drills included, and
 
   const {chips, clearAll, filters} = transactionList(page);
   await expect(chips).toHaveText([
+    '3 Oct 2026 – 20 Oct 2026',
     'One merchant',
     'Groceries +2',
     'Uncategorized',
     'Categorization failed',
-    'Included in EUR totals',
+    'Not in EUR totals',
     'One recurring payment',
     'Example Employer',
   ]);
-  await expect(datesButton(page, '3 Oct 2026 – 20 Oct 2026')).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Filters · 7', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filters · 8', exact: true})).toBeVisible();
   await expect(chips.getByRole('button', {name: /, edit /})).toHaveText([
+    '3 Oct 2026 – 20 Oct 2026',
     'One merchant',
     'Groceries +2',
   ]);
-  await expect(chips.getByRole('button', {name: /^Remove /})).toHaveCount(7);
+  await expect(chips.getByRole('button', {name: /^Remove /})).toHaveCount(8);
   await expect(filterChip(page, 'Groceries, Shopping, Health and fitness')).toBeVisible();
   await filterChip(page, 'One merchant').click();
   await expect(page).not.toHaveURL(/merchantGroup/);
   await expect.poll(() => list.last()?.has('filter[merchantGroup]')).toBe(false);
   expect(list.last()?.get('filter[incomeSource]')).toBe('Example Employer');
-  await expect(chips).toHaveCount(6);
+  await expect(chips).toHaveCount(7);
   await expect(chips.getByRole('button', {name: 'Groceries +2, edit category'})).toBeFocused();
 
   await page.setViewportSize({width: 390, height: 844});
-  await expect(chips).toHaveCount(6);
+  await expect(chips).toHaveCount(7);
   await expectNoHorizontalOverflow(page);
   await clearAll.click();
   await expect(chips).toHaveCount(0);
   await expect(filters).toBeFocused();
   await expect(page).toHaveURL(/search=Example/);
-  await expect(page).toHaveURL(/[?&]date=/);
-  await expect(page).not.toHaveURL(/[?&](categories|baseAmount|incomeSource|uncategorized)=/);
+  await expect(page).not.toHaveURL(/[?&](date|categories|baseAmount|incomeSource|uncategorized)=/);
   await expect(clearAll).toHaveCount(0);
 
   await page.goto(

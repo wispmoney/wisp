@@ -68,7 +68,7 @@ function everyFilter(bankAccounts: TestBankDataResponse['bankAccounts']) {
     categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
     cashFlows: JSON.stringify(['SPENDING', 'INCOME']),
     categorySources: JSON.stringify(['AI', 'MANUAL']),
-    baseAmount: 'PRESENT',
+    baseAmount: 'MISSING',
     categoryStatuses: JSON.stringify(['FAILED', 'CATEGORIZING']),
     recurringSeriesKey: '0123456789abcdef0123456789abcdef',
     merchantGroup: 'b_0123456789abcdef0123456789abcdef',
@@ -194,7 +194,7 @@ test('in a short window, the pinned search line leaves room for rows under it', 
   const {search, chips, toolbar, rows} = await everyFilterInForce(page, bankData);
   await page.setViewportSize({width: 1440, height: 440});
   await page.goto(`/transactions?${search}`);
-  await expect(chips).toHaveCount(9);
+  await expect(chips).toHaveCount(10);
   await expect(rows).toHaveCount(50);
   await wheelPage(page.getByRole('main'), 600);
   const [card, bar] = [await contentBox(page), await boxOf(toolbar)];
@@ -213,7 +213,7 @@ test('with a larger default font, the search line stays in reach over the scroll
   const {search, chips, toolbar, filters, rows} = await everyFilterInForce(page, bankData);
   await page.setViewportSize({width: 1200, height: 900});
   await page.goto(`/transactions?${search}`);
-  await expect(chips).toHaveCount(9);
+  await expect(chips).toHaveCount(10);
   await expect(rows).toHaveCount(50);
   await atLargeDefaultFont(page, async () => {
     await wheelPage(page.getByRole('main'), 1200);
@@ -281,7 +281,7 @@ for (const width of [1440, 1000]) {
       await everyFilterInForce(page, bankData);
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(10);
     await expect(totalsCount).toHaveText('114 transactions');
     const [field, button] = await Promise.all([boxOf(searchBox), boxOf(filters)]);
     expect(Math.abs(field.y + field.height / 2 - button.y - button.height / 2)).toBeLessThan(1);
@@ -327,7 +327,7 @@ test('worst-case rows with every filter in force fit narrow phones and large tex
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
     await expect(rows).toHaveCount(5);
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(10);
   };
   const cutOff = () =>
     page
@@ -375,7 +375,7 @@ for (const width of [390, 320]) {
     const {search, chips, filters, searchBox, summary} = await everyFilterInForce(page, bankData);
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(10);
     await expect(summary).toHaveText(/^114 transactions · /);
     const [field, button] = await Promise.all([boxOf(searchBox), boxOf(filters)]);
     expect(Math.abs(field.y + field.height / 2 - button.y - button.height / 2)).toBeLessThan(1);
@@ -386,11 +386,10 @@ for (const width of [390, 320]) {
 }
 
 async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = {}) {
-  const {root, trigger, facets, more} = filterPanel(page);
+  const {root, trigger, facets} = filterPanel(page);
   await trigger.click();
   await animationsSettled(root);
-  await expect(more).toHaveCount(0);
-  await expect(facets).toHaveCount(9);
+  await expect(facets).toHaveCount(8);
   const layer = await boxOf(root);
   expect(layer.y).toBeGreaterThanOrEqual(0);
   expect(layer.y + layer.height).toBeLessThanOrEqual(900 + 1);
@@ -448,7 +447,7 @@ for (const width of [1440, 1000]) {
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
     await expectTheme(page, 'light');
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(10);
     await expectFilterRowsFit(page, width);
     await page.keyboard.press('Escape');
     await expect(filterPanel(page).root).toBeHidden();
@@ -469,12 +468,9 @@ for (const {width, theme} of [
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
     await expectTheme(page, theme);
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(10);
     await expectFilterRowsFit(page, width, {minHeight: 44});
     const {open, root} = filterPanel(page);
-    await open('Sort by');
-    for (const order of await root.locator('[aria-pressed]').all())
-      expect((await boxOf(order)).height, `${width}px sort option`).toBeGreaterThanOrEqual(44);
     await open('Category');
     const fillOf = (locator: Locator) =>
       locator.evaluate((element) => getComputedStyle(element).backgroundColor);

@@ -148,7 +148,7 @@ const TEXT_STYLES = [
   ],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
-  ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
+  ['copy', 'font-text text-copy', 'Spending up to and including 18 June, compared with usual.'],
   ['row', 'font-text text-row', 'Example Shop'],
   ['detail', 'font-text text-detail', 'Groceries · 18 Jun'],
   ['message', 'font-text text-message', "Couldn't undo the change."],
@@ -515,7 +515,9 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Long heading'>
-            <SectionHeading title={LONG_NAME} />
+            <div data-sample='section-heading-long'>
+              <SectionHeading title={LONG_NAME} />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>
@@ -1190,6 +1192,19 @@ export function Catalogue() {
               <GroupHeading title='Yesterday' value='−€42.10' />
             </div>
           </Specimen>
+          <Specimen state='Pinned group heading over a hovered row'>
+            <div data-sample='pinned-heading' data-passes-under className='px-3'>
+              <GroupHeading title='Yesterday' value='−€42.10' />
+              <Row
+                data-highlighted
+                className='-mt-6'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
@@ -1550,6 +1565,16 @@ export function Catalogue() {
         <div data-sample='bones' className='wide:w-1/2'>
           <RowBones count={3} />
         </div>
+        <Specimen state='Two columns where there is room'>
+          <div data-sample='bones-columns'>
+            <RowBones count={4} columns={2} />
+          </div>
+        </Specimen>
+        <Specimen state='Still, before anything is asked for'>
+          <div data-sample='bones-still' className='wide:w-1/2'>
+            <RowBones count={2} still />
+          </div>
+        </Specimen>
       </Chapter>
 
       <ReportParts />

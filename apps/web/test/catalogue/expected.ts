@@ -925,6 +925,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
+    {
+      sample: 'section-heading-long',
+      part: ':scope > div',
+      both: {height: 94.7},
+      wide: {height: 73.48},
+    },
   ],
   'Line chart': [
     {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
@@ -1055,6 +1061,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bone-row]:nth-child(2) > span',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
+    {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'bones-columns',
+      part: ':scope > div > div',
+      wide: {columnGap: 40},
+    },
+    {
+      sample: 'bones-still',
+      part: '[data-bone-row]',
+      both: {height: 64},
+      wide: {height: 51},
+    },
   ],
   'Empty state': [
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
@@ -1142,6 +1160,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 53, fontSize: 15.2, fontWeight: '530', columnGap: 16},
       wide: {height: 42, fontSize: 14.4},
       ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option][aria-haspopup] > :last-child',
+      both: {fontSize: 12.8, fontWeight: '420', textAlign: 'right'},
+      ...paint('color', INK_QUIET),
     },
     {
       sample: SHEET,
@@ -2037,6 +2062,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', POSITIVE),
     },
     {sample: 'row-link-list', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-awaiting', part: 'a', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'row-link-selected-rest',
       part: '::before',
@@ -2106,6 +2132,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40},
       ...paint('backgroundColor', ACTION),
     },
+    {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
   ],
   'Rows with a switch': [

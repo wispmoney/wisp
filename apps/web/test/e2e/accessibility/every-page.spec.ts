@@ -153,7 +153,7 @@ const PAGES: PageScan[] = [
   },
   {
     route: '/settings/tags/',
-    visit: withHistory('/settings/tags', (page) => [page.getByText('Example trip')]),
+    visit: withHistory('/settings/tags', (page) => [page.getByText('Example trip', {exact: true})]),
   },
   {
     route: '/settings/data/',

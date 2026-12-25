@@ -84,11 +84,6 @@
       "count": 4
     }
   },
-  "src/components/shared/layout/pinned-list.ts": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/components/shared/layout/secure-connection-required.tsx": {
     "design/values": {
       "count": 4
@@ -156,7 +151,7 @@
   },
   "src/components/shared/section-heading.ts": {
     "design/values": {
-      "count": 5
+      "count": 3
     }
   },
   "src/components/shared/state-message.tsx": {
@@ -423,7 +418,7 @@
   },
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
-      "count": 24
+      "count": 23
     }
   },
   "src/features/file-import/components/file-choice.tsx": {
@@ -482,26 +477,6 @@
   "src/features/file-import/components/tell-us-your-bank.tsx": {
     "design/values": {
       "count": 3
-    }
-  },
-  "src/features/home/api/use-home-reads.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/coming-up.tsx": {
-    "design/values": {
-      "count": 9
-    }
-  },
-  "src/features/home/components/needs-you.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/home/components/stands-out.tsx": {
-    "design/values": {
-      "count": 5
     }
   },
   "src/features/install/components/install-button.tsx": {
@@ -645,7 +620,7 @@
   },
   "src/features/settings/components/category-counts.tsx": {
     "design/values": {
-      "count": 8
+      "count": 7
     }
   },
   "src/features/settings/components/data-export/data-export-settings.tsx": {

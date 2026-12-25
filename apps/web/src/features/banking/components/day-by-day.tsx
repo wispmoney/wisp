@@ -9,25 +9,27 @@ import {centsMoney} from '@/utils/money';
 
 import {type SpendingDay, type TransactionsSearch, spendingLinks} from '../utils/spending-days';
 
-type DailyFiguresProps = {
+type DayByDayProps = {
   open: boolean;
   opener: HTMLElement | null;
   onClose: () => void;
   pace: ScopedSpendingPace;
+  chosen: string[] | undefined;
   days: SpendingDay[];
   currency: string;
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
 };
 
-export function DailyFigures({
+export function DayByDay({
   open,
   opener,
   onClose,
   pace,
+  chosen,
   days,
   currency,
   onOpen,
-}: DailyFiguresProps) {
+}: DayByDayProps) {
   const compared = days.some(({usual}) => usual !== null);
   const money = (cents: number) => centsMoney(cents, currency);
   const longest = longestOf(
@@ -44,15 +46,15 @@ export function DailyFigures({
     },
   });
   return (
-    <Layer open={open} title='Daily figures' onClose={onClose} opener={opener}>
+    <Layer open={open} title='Day by day' onClose={onClose} opener={opener}>
       <ReportTable
-        data-testid='daily-figures'
+        data-testid='day-by-day'
         caption='Spending by day, with links to its transactions'
         names={{label: 'Day', room: 'day'}}
-        columns={['Through the day', ...(compared ? ['Usual'] : []), 'On the day']}
+        columns={['Spent', 'Total so far', ...(compared ? ['Usual by then'] : [])]}
         longest={longest}
-        rows={days.map(({date, through, only, usual}) => {
-          const links = spendingLinks(pace, date);
+        rows={[...days].reverse().map(({date, through, only, usual}) => {
+          const links = spendingLinks(pace, date, chosen);
           const isUnknown = through === null || only === null;
           const usualCell = usual === null ? null : {text: money(usual)};
           return {
@@ -62,9 +64,9 @@ export function DailyFigures({
             cells: isUnknown
               ? 'no-data'
               : [
+                  linked(date, only, links.only),
                   linked(date, through, links.through),
                   ...(compared ? [usualCell] : []),
-                  linked(date, only, links.only),
                 ],
           };
         })}

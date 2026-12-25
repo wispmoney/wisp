@@ -29,7 +29,7 @@ import {
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
-import {datesButton, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip} from '../../utils/transaction-filters';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -236,7 +236,7 @@ test('filters by bank account and by a booking day typed as its first and last d
   await layer.getByLabel('To').fill('2026-08-24');
   await filterPanel(page).close();
 
-  await expect(datesButton(page, '24 Aug 2026')).toBeVisible();
+  await expect(filterChip(page, '24 Aug 2026')).toBeVisible();
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(transactionRow(page, COFFEE).root).toBeVisible();
   await expect(transactionRow(page, 'Provider purchase').root).toBeHidden();
@@ -248,8 +248,9 @@ test.describe('the date range filter', () => {
   const TODAY = new Date('2026-11-18T12:00:00+01:00');
   const dateParam = (from: string, to: string) => encodeURIComponent(JSON.stringify({from, to}));
   const openDates = async (page: Page, scope: string) => {
-    await datesButton(page, scope).click();
     const layer = filterPanel(page);
+    if (scope === 'All time') await layer.open('Dates');
+    else await editChip(page, scope, 'dates').click();
     await layer.heading('Dates').waitFor();
     return {
       ...layer,
@@ -274,10 +275,11 @@ test.describe('the date range filter', () => {
     });
   });
 
-  test('picks a ready-made date range from the date in the header', async ({page}) => {
+  test('picks a ready-made date range in Filters, and its chip names the range, counts on the Filters button and removes it', async ({
+    page,
+  }) => {
     await page.goto('/transactions');
     const dates = await openDates(page, 'All time');
-    await expect(dates.back).toHaveCount(0);
     await expect(dates.ranges).toHaveText([
       'All time',
       'This week',
@@ -303,7 +305,11 @@ test.describe('the date range filter', () => {
       from: '2025-01-01',
       to: '2025-12-31',
     });
-    await expect(datesButton(page, 'Last year')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Filters · 1', exact: true})).toBeVisible();
+    await filterChip(page, 'Last year').click();
+    await expect(page).not.toHaveURL(/[?&]date=/);
+    await expect(transactionList(page).chips).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Filters', exact: true})).toBeFocused();
   });
 
   test('opens on the ready-made range in force, and typing a date leaves it for a range of its own', async ({
@@ -311,13 +317,14 @@ test.describe('the date range filter', () => {
   }) => {
     await page.goto(`/transactions?date=${dateParam('2025-01-01', '2025-12-31')}`);
     const dates = await openDates(page, 'Last year');
+    await expect(dates.back).toHaveCount(0);
     await expect(dates.picked).toHaveText(['Last year']);
 
     await dates.from.fill('2025-03-10');
     await expect(dates.picked).toHaveCount(0);
     await expect(dates.to).toHaveValue('2025-12-31');
     await dates.close();
-    await expect(datesButton(page, '10 Mar 2025 – 31 Dec 2025')).toBeVisible();
+    await expect(filterChip(page, '10 Mar 2025 – 31 Dec 2025')).toBeVisible();
   });
 
   test('a range that cannot be searched says why and holds Show until it is whole again', async ({
@@ -343,7 +350,7 @@ test.describe('the date range filter', () => {
     await dates.from.fill('2026-08-20');
     await expect(dates.root.getByText(error)).toHaveCount(0);
     await dates.close();
-    await expect(datesButton(page, '20 Aug 2026 – 24 Aug 2026')).toBeVisible();
+    await expect(filterChip(page, '20 Aug 2026 – 24 Aug 2026')).toBeVisible();
     await expect(transactionRow(page, COFFEE).root).toBeVisible();
     await expect(transactionRow(page, 'Provider purchase').root).toBeHidden();
   });
@@ -384,7 +391,8 @@ test.describe('the date range filter', () => {
     await dates.reset.click();
     await dates.close();
     await expect(page).not.toHaveURL(/date=/);
-    await expect(datesButton(page, 'All time')).toBeVisible();
+    await expect(dates.trigger).toBeFocused();
+    await expect(transactionList(page).chips).toHaveCount(0);
   });
 });
 
@@ -449,7 +457,6 @@ test('a typed address with a garbled date and a good category opens the list fil
   await expect(transactionList(page).rows).toHaveCount(1);
   await expect(filterChip(page, 'Shopping')).toBeVisible();
   await expect(transactionList(page).chips).toHaveCount(1);
-  await expect(datesButton(page, 'All time')).toBeVisible();
 });
 
 const inScroller = (button: Element) => {
@@ -540,6 +547,7 @@ test.describe('on a phone', () => {
       'AmountAny',
       'TypeAll',
       'TagsAny',
+      'Category sourceAny',
     ]);
     for (const facet of await sheet.facets.all())
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
@@ -651,45 +659,6 @@ test.describe('on a phone', () => {
     expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
     await expect(transactionRow(page, 'Salary').root).toBeVisible();
   });
-});
-
-test('while new rows load, the old ones stay dimmed, and clearing a filter without matches never calls the list empty', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({accounts: [{transactions: CATEGORIZED}]});
-  await page.goto('/transactions?search=Salary');
-  const {rows, search, clearSearchAndFilters} = transactionList(page);
-  await expect(rows).toHaveCount(1);
-  const main = page.getByRole('main');
-  const refresh = main.locator('[aria-busy=true]');
-  const noMatches = page.getByRole('heading', {name: 'No matches'});
-  let release = await holdRequests(page, /\/bank-transactions\?/);
-  try {
-    await search.fill('No such shop');
-    await expect(refresh).toHaveCSS('opacity', '0.5');
-    await expect(rows).toHaveCount(1);
-  } finally {
-    release();
-  }
-  await expect(noMatches).toBeVisible();
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    Object.assign(window, {seen});
-    new MutationObserver(() => {
-      if (document.body.textContent.includes('No transactions yet')) seen.push('empty');
-    }).observe(document.body, {childList: true, subtree: true, characterData: true});
-  });
-  release = await holdRequests(page, /\/bank-transactions\?/);
-  try {
-    await clearSearchAndFilters.click();
-    await expect(main.getByText('Loading transactions')).toBeAttached();
-    await expect(noMatches).toHaveCount(0);
-  } finally {
-    release();
-  }
-  await expect(rows).toHaveCount(4);
-  expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
 });
 
 test('the button that shows the transactions keeps its height inside the sheet as its count loads and changes, at every width and text size', async ({

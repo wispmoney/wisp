@@ -1,4 +1,4 @@
-import type {BrowserContext, Page} from '@playwright/test';
+import type {BrowserContext, Page, Route} from '@playwright/test';
 import type {
   BankConnectionAspsp,
   BankLogo,
@@ -8,7 +8,13 @@ import type {
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  homeBankData,
+  paid,
+  standingOutHome,
+  toCategorize,
+} from '../../data/home-bank-data.data';
 import {
   API_URL,
   accountsPage,
@@ -21,6 +27,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {spentFigure} from '../../utils/trends';
@@ -333,6 +340,17 @@ async function appSaving(page: Page) {
   return page.locator('html[data-saves-app]');
 }
 
+test('a signed-out visitor gets the login form without waiting for a font', async ({page}) => {
+  const release = await holdRequests(page, '**/*.woff2');
+  try {
+    await page.goto('/', {waitUntil: 'commit'});
+    await expect.poll(() => release.held.length).toBeGreaterThan(1);
+    await expect(loginForm(page).email).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test('a signed-out visit loads the serif its title is drawn in, not the figures, and saves the app after the login form has loaded', async ({
   page,
 }) => {
@@ -358,7 +376,7 @@ test('a signed-out visit loads the serif its title is drawn in, not the figures,
   await expect(savesApp).toHaveCount(1);
 });
 
-test('a first visit checks the session once, loads only the figures of the serif, saves the app after Home has loaded, and then opens offline', async ({
+test('a first visit checks the session once, loads only the figures of the serif before Home shows and the rest once, after the first figure, saves the app after Home has loaded, and then opens offline', async ({
   page,
   context,
   bankData,
@@ -377,6 +395,7 @@ test('a first visit checks the session once, loads only the figures of the serif
     await page.goto('/');
     for (const font of [/inter-latin-wght/, /newsreader-figures/])
       await expect.poll(() => requested(font), `${font} starts before Home shows`).toBe(1);
+    expect(requested(/newsreader-latin/), 'the whole serif waits for Home').toBe(0);
     showHome();
     await expect(home(page).figure).toHaveText('€1,200.00');
     await page.clock.runFor(10_000);
@@ -389,12 +408,128 @@ test('a first visit checks the session once, loads only the figures of the serif
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   expect(requested(/\/accounts\/me$/)).toBe(1);
   expect(requested(/newsreader-figures/)).toBe(1);
-  expect(requested(/newsreader-latin/)).toBe(0);
+  expect(requested(/newsreader-latin-opsz/)).toBe(1);
+  expect(requested(/newsreader-(?!figures|latin-opsz)/)).toBe(0);
 
   await context.setOffline(true);
   await page.goto('/trends');
   await expect(sidebar(page).navigation).toBeVisible();
 });
+
+test('when the connection drops while Home first loads, each section that has not loaded says so, and back online the one tried again keeps saying so until it loads', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  let answer = (route: Route) => route.abort();
+  const releases = await Promise.all(
+    [
+      '**/bank-transactions/review-counts',
+      '**/bank-transactions/stands-out?**',
+      '**/recurring-series?**',
+      '**/bank-transactions?**',
+    ].map((url) => holdRequests(page, url, {then: (route) => answer(route)})),
+  );
+  try {
+    await page.goto('/');
+    await expect(home(page).figure).toHaveText('€1,200.00');
+    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(4);
+    await context.setOffline(true);
+  } finally {
+    releases.forEach((release) => release());
+  }
+  for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
+    await expect(home(page).section(name)).toContainText("You're offline");
+
+  const latest = home(page).section('Latest transactions');
+  const standsOut = home(page).section('Stands out this month');
+  const again = latest.getByRole('button', {name: /^Try(ing)? again/});
+  await again.press('Enter');
+  await expect(again).toHaveAccessibleName('Trying again…');
+  answer = (route) => route.fallback();
+  const reads = [
+    await holdRequests(page, '**/bank-transactions?**'),
+    await holdRequests(page, '**/bank-transactions/stands-out?**'),
+  ];
+  try {
+    await context.setOffline(false);
+    await expect.poll(() => reads.every(({held}) => held.length > 0)).toBe(true);
+    await expect(standsOut).not.toContainText("You're offline");
+    await expect(latest.getByRole('alert')).toContainText("You're offline");
+    await expect(again).toHaveAccessibleName('Trying again…');
+    await expect(again).toBeFocused();
+  } finally {
+    reads.forEach((release) => release());
+  }
+  await expect(latest.getByRole('listitem').first()).toBeVisible();
+  await expect(latest.getByRole('link').first()).toBeFocused();
+});
+
+for (const {section, first, later} of [
+  {
+    section: 'Needs you',
+    first: '**/bank-transactions/review-counts',
+    later: ['**/bank-connections', '**/bank-imports', '**/import-reminders'],
+  },
+  {
+    section: 'Stands out this month',
+    first: '**/bank-transactions/stands-out?**',
+    later: ['**/reporting-currency'],
+  },
+  {
+    section: 'Spending',
+    first: '**/bank-transactions/spending-pace?**',
+    later: ['**/bank-connections/coverage?**'],
+  },
+  {
+    section: 'Total balance',
+    first: '**/bank-connections',
+    later: ['**/reporting-currency'],
+  },
+])
+  test(`${section}, tried again offline, keeps its message and focus until everything it needs is back`, async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    let answer = (route: Route) => route.abort();
+    const dropped = await Promise.all(
+      [first, ...later].map((url) =>
+        holdRequests(page, url, {method: 'GET', then: (route) => answer(route)}),
+      ),
+    );
+    try {
+      await page.goto('/');
+      await expect.poll(() => dropped[0].held.length).toBeGreaterThan(0);
+      await context.setOffline(true);
+    } finally {
+      dropped.forEach((release) => release());
+    }
+    const part = home(page).section(section);
+    const again = part.getByRole('button', {name: /^Try(ing)? again/});
+    await expect(part.getByRole('alert').first()).toContainText("You're offline");
+    await again.first().press('Enter');
+    answer = (route) => route.fallback();
+    const held = await Promise.all(later.map((url) => holdRequests(page, url, {method: 'GET'})));
+    try {
+      const firstAnswer = page.waitForResponse(first);
+      await context.setOffline(false);
+      await (await firstAnswer).finished();
+      await expect.poll(() => held.some((one) => one.held.length > 0)).toBe(true);
+      await nextFrames(page);
+      await expect(part.getByRole('alert')).toContainText("You're offline");
+      await expect(again).toHaveAccessibleName('Trying again…');
+      await expect(again).toBeFocused();
+    } finally {
+      held.forEach((release) => release());
+    }
+    await expect(again).toHaveCount(0);
+    await expect(part.locator(':focus')).toBeVisible();
+  });
 
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({
   page,
@@ -413,7 +548,10 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
       ),
     );
   await expect.poll(async () => (await rowCounts()).length).toBeGreaterThan(0);
-  expect((await rowCounts()).every((count) => Number.isSafeInteger(count))).toBe(true);
+  expect(
+    (await rowCounts()).every((count) => Number.isFinite(count)),
+    'row counts and heights',
+  ).toBe(true);
   await expect
     .poll(async () =>
       (await readCache(page))?.clientState.queries.some(
