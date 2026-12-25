@@ -57,7 +57,11 @@ const WAITS_AT = {
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
-export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
+export function TextLink({
+  className,
+  children,
+  ...props
+}: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
   return (
     <Link
       className={cn(
@@ -68,7 +72,9 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
         className,
       )}
       {...props}
-    />
+    >
+      <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
+    </Link>
   );
 }
 

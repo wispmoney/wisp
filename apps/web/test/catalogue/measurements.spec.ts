@@ -429,6 +429,7 @@ type Hit = {
   top: number;
   bottom: number;
   shrunkByPress: boolean;
+  yieldsToWords: boolean;
   clippedBy?: string;
   missedAt: string[];
 };
@@ -511,6 +512,7 @@ async function hitAreas(page: Page) {
             top: hit.top + scrollY,
             bottom: hit.bottom + scrollY,
             shrunkByPress,
+            yieldsToWords: border.isolation === 'auto',
             clippedBy,
             missedAt,
           };
@@ -519,6 +521,7 @@ async function hitAreas(page: Page) {
 }
 
 const overlaps = (a: Hit, b: Hit) =>
+  !(a.yieldsToWords && b.yieldsToWords) &&
   a.index !== b.inside &&
   b.index !== a.inside &&
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
