@@ -63,7 +63,7 @@ type SpendingPanelProps = {
   search: HomeSearch;
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
-  lastPace: ScopedSpendingPace | undefined;
+  room: ScopedSpendingPace[];
   unscoped: ScopedSpendingPace | undefined;
   isRoomKnown: boolean;
   reachable: ScopeNotes[];
@@ -78,7 +78,7 @@ export function SpendingPanel({
   search,
   pace,
   shown,
-  lastPace,
+  room,
   unscoped,
   isRoomKnown,
   reachable,
@@ -118,7 +118,7 @@ export function SpendingPanel({
           today={today}
           pace={pace}
           unscoped={unscoped}
-          room={[pace ?? shown ?? lastPace, unscoped].filter((of) => of !== undefined)}
+          room={room}
           isRoomKnown={isRoomKnown}
           startedAccounts={startedAccounts}
           fallbackCurrency={fallbackCurrency}
@@ -319,7 +319,7 @@ function Reading({
         period={search.period}
         chosen={search.accounts}
         room={room}
-        isPlaced={isRoomKnown}
+        isRoomKnown={isRoomKnown}
         fallbackCurrency={fallbackCurrency}
       />
       {pace && currency && (
@@ -643,7 +643,7 @@ function Stats({
   period,
   chosen,
   room,
-  isPlaced,
+  isRoomKnown,
   fallbackCurrency,
 }: {
   today: string;
@@ -651,7 +651,7 @@ function Stats({
   period: string | undefined;
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
-  isPlaced: boolean;
+  isRoomKnown: boolean;
   fallbackCurrency: string;
 }) {
   const linkFrom = useHomeLinks('spending');
@@ -674,7 +674,7 @@ function Stats({
     <FigureRoom
       as='pair'
       longest={widest}
-      className={cn('mt-1.5 border-b border-rule pt-1.75 pb-4.5', !isPlaced && 'invisible')}
+      className={cn('mt-1.5 border-b border-rule pt-1.75 pb-4.5', !isRoomKnown && 'invisible')}
       data-testid='spending-stats'
     >
       <Stat

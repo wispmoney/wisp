@@ -85,6 +85,13 @@ const STAGGER: [string, number][] = [
   ['**/bank-connections/aspsps', 1800],
 ];
 
+const setTextSize = (page: Page, text: string) =>
+  page.addInitScript((size) => {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.fontSize = size;
+    });
+  }, text);
+
 async function staggerHome(page: Page, answers = STAGGER) {
   const state = {pending: 0};
   const releases: (() => void)[] = [];
@@ -146,11 +153,7 @@ for (const {width, text} of [
     ]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
-    await page.addInitScript((size) => {
-      document.addEventListener('DOMContentLoaded', () => {
-        document.documentElement.style.fontSize = size;
-      });
-    }, text);
+    await setTextSize(page, text);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
@@ -199,7 +202,7 @@ for (const {width, text} of [
   });
 }
 
-type Placed = {what: string; frame: number; places: string[]; moved: number[]};
+type Placed = {what: string; frame: number; until: number; places: string[]; moved: number[]};
 
 declare global {
   interface Window {
@@ -231,7 +234,14 @@ const recordPlaces = (page: Page) =>
         const what = nth === 1 ? name : `${name} (${nth})`;
         const {x, y} = one.getBoundingClientRect();
         const place = `${Math.round(x)},${Math.round(y)}`;
-        const known = window.__placed.get(what) ?? {what, frame, places: [], moved: []};
+        const known = window.__placed.get(what) ?? {
+          what,
+          frame,
+          until: frame,
+          places: [],
+          moved: [],
+        };
+        known.until = frame;
         if (!known.places.includes(place)) {
           if (known.places.length > 0) known.moved.push(frame);
           known.places.push(place);
@@ -299,103 +309,173 @@ const movedPlaces = (page: Page) =>
     }),
   );
 
-const firstFrames = (page: Page) =>
-  page.evaluate(() => {
-    const placed = [...window.__placed.values()];
-    return {
-      heading: placed.find(({what}) => what === 'Needs you: h2 Needs you')!.frame,
-      figure: placed.find(({what}) => /^Spending: a .*€/.test(what))!.frame,
-    };
-  });
+const placedOn = (page: Page) => page.evaluate(() => [...window.__placed.values()]);
 
-const NOTES_STAGGER: [string, number][] = [
-  ['**/bank-connections', 100],
-  ['**/bank-transactions/spending-pace?**', 900],
-  ['**/bank-connections/coverage?**', 600],
-  ['**/recurring-series?**', 200],
-  ['**/bank-transactions/review-counts', 300],
-  ['**/bank-transactions/stands-out?**', 400],
-  ['**/bank-transactions?**', 500],
-];
+const NOTES_STAGGER: Record<string, number> = {
+  '**/bank-connections': 100,
+  '**/bank-transactions/spending-pace?**': 900,
+  '**/bank-connections/coverage?**': 600,
+  '**/recurring-series?**': 200,
+  '**/bank-transactions/review-counts': 300,
+  '**/bank-transactions/stands-out?**': 400,
+  '**/bank-transactions?**': 500,
+};
+const COVERAGE_LAST = {'**/bank-connections/coverage?**': 1500};
 
-async function visitWithNotes(page: Page, {text = '100%'} = {}) {
-  await page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
-  }, text);
+async function visitWithNotes(page: Page, {text = '100%', url = '/'} = {}) {
+  await setTextSize(page, text);
   await page.clock.install({time: HOME_NOW});
-  await page.goto('/');
+  await page.goto(url);
   await expect(home(page).figure).toBeVisible();
-  await expect(home(page).heldBack).toBeVisible();
   await expectLoaded(page.getByRole('main'));
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
     .toContain('"coverage"');
 }
 
-async function openNextMorning(page: Page) {
-  await page.clock.setSystemTime(new Date('2026-11-06T08:00:00.000Z'));
-  await openRecorded(page);
+async function onlyMainAccount(page: Page) {
+  const account = home(page).balance.getByRole('listitem').getByRole('link');
+  const link = new URL((await account.getAttribute('href'))!, page.url());
+  return `/?accounts=${encodeURIComponent(JSON.stringify([link.searchParams.get('accountId')]))}`;
 }
 
-async function openRecorded(page: Page) {
+const LATER_THAT_DAY = new Date('2026-11-05T15:00:00.000Z');
+const NEXT_MORNING = new Date('2026-11-06T08:00:00.000Z');
+
+async function openRecorded(
+  page: Page,
+  {at = HOME_NOW, answers = {}, url = '/'}: {at?: Date; answers?: object; url?: string} = {},
+) {
+  await page.clock.setSystemTime(at);
   await recordPlaces(page);
-  (await staggerHome(page, NOTES_STAGGER)).release();
-  await page.goto('/');
+  (await staggerHome(page, Object.entries({...NOTES_STAGGER, ...answers}))).release();
+  await page.goto(url);
   await expect(home(page).figure).toBeVisible();
   await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
   await expectLoaded(page.getByRole('main'));
 }
 
+const SINCE_AUGUST = {
+  syncedAt: '2026-11-05T11:00:00.000Z',
+  accounts: [
+    {
+      transactionsFetchedThrough: '2026-11-05',
+      alias: 'Example account for the summer house',
+      balance: '300.00',
+      transactions: [paid('2026-08-14', '-12.00', 'Example Kiosk', 'EATING_OUT')],
+    },
+  ],
+};
+
 for (const width of [390, 1440])
   for (const text of ['100%', '150%'])
-    test(`at ${width}px and ${text} text, with two accounts behind, nothing on Home moves the next morning, nor on a visit without saved data`, async ({
+    test(`at ${width}px and ${text} text, with two accounts behind, nothing on Home moves the next morning`, async ({
       page,
       bankData,
     }) => {
-      test.setTimeout(40_000);
+      test.setTimeout(20_000);
       for (const bank of LATE_BANKS) await bankData(bank);
       await page.setViewportSize({width, height: 900});
       await visitWithNotes(page, {text});
-      await openNextMorning(page);
+      await openRecorded(page, {at: NEXT_MORNING});
       await expect(home(page).heldBack).toBeVisible();
       expect(await movedPlaces(page)).toEqual([]);
-      const {heading, figure} = await firstFrames(page);
-      expect(heading, 'the sections stand there before the figures').toBeLessThan(figure);
-
-      await page.evaluate(() => localStorage.clear());
-      await page.reload();
-      await expect(page.getByText('Loading the rest of Home')).toBeAttached();
-      await expect(home(page).heldBack).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
-      await expectLoaded(page.getByRole('main'));
-      expect(await movedPlaces(page)).toEqual([]);
+      const placed = await placedOn(page);
+      const heading = placed.find(({what}) => what === 'Needs you: h2 Needs you')!;
+      const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
+      expect(heading.frame, 'the sections stand there before the figures').toBeLessThan(
+        figure.frame,
+      );
     });
 
-test('when no account is behind any more, the room of the notes closes once, as the figures appear', async ({
+for (const {who, banks, note} of [
+  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave out'},
+  {who: 'an account that counts from August', banks: [SINCE_AUGUST], note: 'counts from 14 Aug'},
+])
+  for (const width of [390, 1440])
+    for (const text of ['100%', '150%'])
+      test(`at ${width}px and ${text} text, with ${who}, nothing shown moves on a first visit`, async ({
+        page,
+        bankData,
+      }) => {
+        test.setTimeout(20_000);
+        for (const bank of banks) await bankData(bank);
+        await page.setViewportSize({width, height: 900});
+        await setTextSize(page, text);
+        await page.clock.install({time: HOME_NOW});
+        await openRecorded(page);
+        await expect(home(page).spending).toContainText(note);
+        await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
+        expect(await movedPlaces(page)).toEqual([]);
+      });
+
+for (const {when, at} of [
+  {when: 'later that day', at: LATER_THAT_DAY},
+  {when: 'the next morning', at: NEXT_MORNING},
+])
+  for (const {last, answers} of [
+    {last: 'the figures', answers: {}},
+    {last: 'the data dates', answers: COVERAGE_LAST},
+  ])
+    test(`when no account is behind any more ${when} and ${last} answer last, the notes, their room and the figures change once, together`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(20_000);
+      await page.setViewportSize({width: 390, height: 900});
+      const imported = new Set<string>();
+      for (const bank of LATE_BANKS) imported.add((await bankData(bank)).connectionId);
+      await visitWithNotes(page);
+      await expect(home(page).heldBack).toBeVisible();
+      for (const id of imported) {
+        const removed = await page.request.delete(`${API_URL}/bank-connections/${id}`, {
+          data: {confirmation: 'DELETE'},
+          headers: APP_ORIGIN_HEADERS,
+        });
+        expect(removed.ok()).toBe(true);
+      }
+      await openRecorded(page, {at, answers});
+      await expect(home(page).heldBack).toHaveCount(0);
+
+      const placed = await placedOn(page);
+      const changed = placed.filter(({what}) => /^Spending: a .*€1,700.50/.test(what))[0].frame;
+      const income = placed.find(({what}) => what === 'Spending: span Income')!;
+      expect(income.places).toHaveLength(2);
+      expect(income.moved).toEqual([changed]);
+      for (const {what, until} of placed.filter(({what}) => /Leave out/.test(what)))
+        expect(until, what).toBe(changed - 1);
+    });
+
+test('with accounts chosen, nothing on Home moves the next morning when a longer note belongs to the others', async ({
   page,
   bankData,
 }) => {
-  test.setTimeout(40_000);
+  test.setTimeout(20_000);
+  await page.goto('/');
+  const url = await onlyMainAccount(page);
+  await bankData(SINCE_AUGUST);
   await page.setViewportSize({width: 390, height: 900});
-  const imported = new Set<string>();
-  for (const bank of LATE_BANKS) imported.add((await bankData(bank)).connectionId);
-  await visitWithNotes(page);
-  for (const id of imported) {
-    const removed = await page.request.delete(`${API_URL}/bank-connections/${id}`, {
-      data: {confirmation: 'DELETE'},
-      headers: APP_ORIGIN_HEADERS,
-    });
-    expect(removed.ok()).toBe(true);
-  }
-  await openNextMorning(page);
-  await expect(home(page).heldBack).toHaveCount(0);
+  await visitWithNotes(page, {text: '150%', url});
+  await expect(home(page).scopeBand).toBeVisible();
+  await openRecorded(page, {at: NEXT_MORNING, answers: COVERAGE_LAST, url});
+  expect(await movedPlaces(page)).toEqual([]);
+});
 
-  const placed = await page.evaluate(() => [...window.__placed.values()]);
-  const income = placed.find(({what}) => what === 'Spending: span Income');
-  expect(income?.places).toHaveLength(2);
-  expect(income?.moved).toEqual([(await firstFrames(page)).figure]);
+test('Spending waits for account names no longer than Home waits for its sections', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of LATE_BANKS) await bankData(bank);
+  const release = await holdRequests(page, '**/bank-connections');
+  try {
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expect(home(page).heldBack).toContainText('An account');
+    expect(release.held.length).toBeGreaterThan(0);
+  } finally {
+    release();
+  }
+  await expect(home(page).heldBack).toContainText('Example savings for the new kitchen');
 });
 
 test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
@@ -556,13 +636,10 @@ test('when Show all accounts leads to a Spending failure, focus moves to its Try
   const forAll = (request: Request) => !paceQuery(request).has('scope[bankAccountIds][]');
   await page.goto('/');
   await expect(home(page).figure).toHaveText('€1,700.50');
-  const id = new URL(
-    (await home(page).balance.getByRole('listitem').getByRole('link').getAttribute('href'))!,
-    page.url(),
-  ).searchParams.get('accountId')!;
+  const url = await onlyMainAccount(page);
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
   await refuse(page, PACE, forAll);
-  await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([id]))}`);
+  await page.goto(url);
 
   const {showAll, spending} = home(page);
   const tryAgain = spending.getByRole('button', {name: 'Try again'});

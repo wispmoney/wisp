@@ -76,13 +76,14 @@ export function HomeSections({
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
-  const {coverage, isIn, isRoomKnown, ...notes} = useSpendingNotes({
+  const {coverage, pace, isRoomKnown, ...notes} = useSpendingNotes({
     today,
     scope: {accounts: search.accounts, period: search.period},
     reading,
     all,
-    known,
-    hadNone: counts.notes === 0,
+    isCurrencyKnown: known,
+    accepted,
+    hadNotes: counts.hasNotes > 0,
     areNamesPending:
       !connections && !connectionsRead.isError && connectionsRead.fetchStatus !== 'paused',
   });
@@ -92,8 +93,6 @@ export function HomeSections({
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
-  const pace =
-    isIn && reading.pace && accepted(reading.pace.baseCurrency) ? reading.pace : undefined;
   const spendingFailure = useHeldFailure(reading, !reading.pace, {
     scope: JSON.stringify([search.period, search.accounts]),
     section: {missing: !pace, reads: [reporting, all, coverage]},
@@ -137,7 +136,7 @@ export function HomeSections({
   );
   const firstVisit = useFirstVisit({
     sections: onScreen,
-    isNotesRoomKnown: isRoomKnown || band !== undefined,
+    isRoomKnown: isRoomKnown || band !== undefined,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });
@@ -214,7 +213,6 @@ export function HomeSections({
               today={today}
               search={search}
               pace={pace}
-              unscoped={search.accounts && all.pace}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
               isRoomKnown={isRoomKnown}
