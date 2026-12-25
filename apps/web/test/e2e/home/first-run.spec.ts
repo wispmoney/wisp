@@ -307,8 +307,7 @@ test.describe('First run', () => {
     await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
     const sheet = addDataSheet(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
+    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeFocused();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
     await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();

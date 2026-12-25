@@ -165,10 +165,10 @@ test.describe('which account a statement is', () => {
     await expect(choose).toBeVisible();
 
     await addDataSheet(page).openConnect();
-    await page.keyboard.press('Escape');
+    await addDataSheet(page).close.click();
     await expect(files.sheet).toBeHidden();
     await files.open();
-    await page.keyboard.press('Escape');
+    await addDataSheet(page).close.click();
     await expect(files.sheet).toBeHidden();
 
     await choose.click();

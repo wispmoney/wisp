@@ -1,5 +1,9 @@
-const scrollAreaViewport = (element: Element) =>
-  element.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+function scrollAreaViewport(element: Element) {
+  const body = element.closest<HTMLElement>('[data-popup-body]');
+  return body?.role === 'group'
+    ? body
+    : body?.querySelector<HTMLElement>(':scope > [role="group"]');
+}
 
 export function scrollEndIntoScrollArea(element: HTMLElement) {
   const viewport = scrollAreaViewport(element);

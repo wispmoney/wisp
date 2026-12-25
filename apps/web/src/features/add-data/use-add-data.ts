@@ -2,7 +2,7 @@ import {createContext, useContext} from 'react';
 
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 
-import type {ConnectingBank, ReturnedResult} from './components/connect-bank-steps';
+import type {ConnectingBank, ReturnedResult} from './components/connect-steps';
 
 export type ConnectResult = 'connected' | ReturnedResult;
 
@@ -10,7 +10,7 @@ export type Opener = {currentTarget: EventTarget | null};
 
 export type AddDataAsk =
   | {kind: 'menu'}
-  | {kind: 'import'; fromAddress?: boolean}
+  | {kind: 'import'}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
@@ -21,7 +21,6 @@ export type SheetState = {open: boolean; busy: boolean};
 export type AddData = {
   openMenu: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
-  openImportFromAddress: () => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;

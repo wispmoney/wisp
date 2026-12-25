@@ -17,7 +17,13 @@ export function BankWordmark({
     <BankLogo
       bank={bank}
       testId='bank-wordmark'
-      className={cn(size === 'lg' ? 'h-14 w-48 text-lg' : 'h-9 w-28 text-body-small', className)}
+      className={cn(
+        'font-text',
+        size === 'lg'
+          ? 'h-bank-plate-large-height w-bank-plate-large text-subheading'
+          : 'h-bank-plate-height w-bank-plate text-detail',
+        className,
+      )}
       imageClassName={cn(
         'w-auto max-w-full object-center',
         size === 'lg' ? 'px-3 py-2.5' : 'px-2 py-1.5',

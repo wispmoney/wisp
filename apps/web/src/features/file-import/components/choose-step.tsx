@@ -47,7 +47,6 @@ export function ChooseStep({
     <ImportFrame
       title='Import a file'
       onBack={onBack}
-      backLabel={bankId ? 'Back to the banks' : 'Back to Add data'}
       body={
         <div className='grid grid-cols-1 gap-4'>
           {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}

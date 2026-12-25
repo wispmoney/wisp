@@ -27,7 +27,6 @@ export function FoundStep({
     <ImportFrame
       title={FOUND_TITLE}
       onBack={onBack}
-      backLabel='Back to the files'
       body={
         <div className='grid grid-cols-1 gap-4'>
           <FoundAccounts

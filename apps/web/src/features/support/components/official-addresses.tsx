@@ -28,7 +28,9 @@ export function OfficialAddresses() {
           </InlineAnchor>,
         ])}
       />
-      <BankConnectionLine look='new' />
+      <BankConnectionLine>
+        Wisp can only read your accounts. It can&apos;t move money.
+      </BankConnectionLine>
     </>
   );
 }

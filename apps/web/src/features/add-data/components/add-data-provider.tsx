@@ -26,7 +26,7 @@ import {
   useAddData,
 } from '../use-add-data';
 import type {SheetHandle} from './add-data-sheet';
-import type {ConnectingBank} from './connect-bank-steps';
+import type {ConnectingBank} from './connect-steps';
 
 const AddDataSheet = lazy(() =>
   import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),
@@ -74,7 +74,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
-      openImportFromAddress: () => ask({kind: 'import', fromAddress: true}),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult) => {

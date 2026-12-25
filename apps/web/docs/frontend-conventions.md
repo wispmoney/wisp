@@ -54,7 +54,7 @@ Code imports only from its own folder and from lower layers.
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
-- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet stays mounted after first use.
+- In a `steps` `Layer`, `LayerStep` sets title, Back and footer. Add data's stays mounted.
 
 ## Merchant logo tiles
 

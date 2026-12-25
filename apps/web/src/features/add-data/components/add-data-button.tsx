@@ -6,5 +6,13 @@ import {useAddData} from '../use-add-data';
 
 export function AddDataButton({className}: {className?: string}) {
   const {openMenu} = useAddData();
-  return <IconButton label='Add data' icon={<Plus />} onClick={openMenu} className={className} />;
+  return (
+    <IconButton
+      label='Add data'
+      icon={<Plus />}
+      onClick={openMenu}
+      data-add-data
+      className={className}
+    />
+  );
 }

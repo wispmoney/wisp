@@ -58,18 +58,15 @@ const importStart = (page: Page) =>
   addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'});
 
 async function expectImportFromAddress(page: Page) {
-  const sheet = page.getByRole('dialog', {name: 'Which bank is the file from?'});
-  await expect(sheet).toBeFocused();
-  await expect(sheet).toHaveCSS('outline-style', 'none');
+  await expect(importStart(page)).toBeFocused();
   await expect(page).toHaveURL('/');
-  await page.keyboard.press('Tab');
-  await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
 }
 
 async function closeImport(page: Page) {
   const {root: sheet} = addDataSheet(page);
   await sheet.getByRole('button', {name: 'Close'}).click();
   await expect(sheet).toBeHidden();
+  await expect(sidebar(page).addData).toBeFocused();
 }
 
 async function goToAccountsWithNothingOpen(page: Page) {
@@ -185,7 +182,7 @@ test.describe('The import address', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', viewport: {width: 1440, height: 900}});
 
-  test('opens the import over Home on a phone, with the sheet itself focused', async ({
+  test('opens the import over Home on a phone, with its title focused', async ({
     page,
     bankData,
   }) => {

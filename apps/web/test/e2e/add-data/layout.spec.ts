@@ -7,10 +7,10 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
-  expectOnCard,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 
 const LONG_BANK = {
   name: 'Example Raiffeisenlandesbank Niederösterreich-Wien-Burgenland Genossenschaft',
@@ -26,7 +26,7 @@ async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   );
   await page.goto(`/accounts?result=${result}`);
   const sheet = addDataSheet(page).root;
-  await expect(sheet.getByRole('alert')).toBeVisible();
+  await expect(sheet.getByText(LONG_BANK.name).first()).toBeVisible();
   await animationsSettled(sheet);
   return sheet;
 }
@@ -38,16 +38,14 @@ async function expectInside(page: Page, sheet: Locator) {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(viewport.width);
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  for (const scroller of await sheet.locator('[data-radix-scroll-area-viewport]').all()) {
-    const own = await boxOf(scroller);
-    expect(own.y + own.height).toBeLessThanOrEqual(viewport.height + 0.5);
-  }
+  const scroller = await boxOf(addDataSheet(page).scroller);
+  expect(scroller.y + scroller.height).toBeLessThanOrEqual(viewport.height + 0.5);
   const outside = await sheet.evaluate(
     (element, {sheetBox, height}) =>
       [...element.querySelectorAll<HTMLElement>('button, [role="button"]')]
         .filter((button) => button.checkVisibility() && button.getBoundingClientRect().width > 0)
         .filter((button) => {
-          const scroller = button.closest('[data-radix-scroll-area-viewport]');
+          const scroller = button.closest('[data-popup-body]');
           if (!scroller) return true;
           const [own, view] = [button.getBoundingClientRect(), scroller.getBoundingClientRect()];
           return own.bottom <= view.bottom + 0.5 && own.top >= view.top - 0.5;
@@ -68,6 +66,9 @@ async function expectInside(page: Page, sheet: Locator) {
   const title = await boxOf(sheet.getByRole('heading').first());
   expect(title.x + title.width).toBeLessThanOrEqual(box.x + box.width);
 }
+
+const expectOnPaper = async (sheet: Locator) =>
+  expect(sheet).toHaveCSS('background-color', await themeColour(sheet.page(), 'paper'));
 
 async function openAddData(page: Page, theme: 'light' | 'dark') {
   await page.goto('/accounts');
@@ -104,7 +105,7 @@ test.describe('Add data sheet layout', () => {
           page,
         }) => {
           const sheet = await openAddData(page, theme);
-          await expectOnCard(sheet);
+          await expectOnPaper(sheet);
           const box = await boxOf(sheet);
           expect({
             left: Math.round(box.x),
@@ -133,8 +134,8 @@ test.describe('Add data sheet layout', () => {
           await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
           await expectInside(page, sheet);
 
-          await sheet.getByRole('button', {name: 'Back to the banks'}).click();
-          await sheet.getByRole('button', {name: 'Back to Add data'}).click();
+          await sheet.getByRole('button', {name: 'Back'}).click();
+          await sheet.getByRole('button', {name: 'Back'}).click();
           await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
         });
 
@@ -143,12 +144,12 @@ test.describe('Add data sheet layout', () => {
         }) => {
           const sheet = await openAddData(page, theme);
           await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-          await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
+          await sheet.getByRole('option', {name: LONG_BANK.name}).click();
           await expect(
             sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
           ).toBeVisible();
           await expectInside(page, sheet);
-          await expectOnCard(sheet);
+          await expectOnPaper(sheet);
         });
 
         for (const [result, outcome] of [

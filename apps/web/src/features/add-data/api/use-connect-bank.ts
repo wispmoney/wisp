@@ -2,10 +2,10 @@ import type {BankConnection} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
-import {wasToasted} from '@/utils/api';
+import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {readStorage, writeStorage} from '@/utils/storage';
 
-import type {ConnectingBank as Bank} from '../components/connect-bank-steps';
+import type {ConnectingBank as Bank} from '../components/connect-steps';
 
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
@@ -53,7 +53,7 @@ export function useConnectBank() {
     try {
       await connect({name: connection.aspspName, country: connection.aspspCountry});
     } catch (error) {
-      if (wasToasted(error)) return;
+      if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
       notice.failure(CONNECT_START_FAILED_TOAST.title, {
         description: CONNECT_START_FAILED_TOAST.description,
         id: 'bank-connection-start-failed',

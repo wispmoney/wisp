@@ -56,11 +56,11 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
+A phone sheet and a desktop panel or popover share one content and unfinished input, so crossing 1000 px loses nothing.
 
-- A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- A task with steps changes the content of its one sheet. A sheet never opens another.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
+- A sheet follows the finger, stays clear of keyboard and phone edges, and closes step by step.
+- A task with steps changes the content of its one sheet, along desktop's right edge. A sheet never opens another.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster; reduced motion skips the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page itself can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.

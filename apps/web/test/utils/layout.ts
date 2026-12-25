@@ -543,17 +543,20 @@ export const isRound = (locator: Locator) =>
     );
   });
 
+const SCROLLER =
+  '[data-radix-scroll-area-viewport], [data-popup-body][role="group"], [data-popup-body] > [role="group"]';
+
 export async function wheelIntoView(page: Page, locator: Locator) {
   const inView = () =>
-    locator.evaluate((element) => {
+    locator.evaluate((element, scroller) => {
       const box = element.getBoundingClientRect();
-      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      const area = element.closest(scroller)!.getBoundingClientRect();
       return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
-    });
+    }, SCROLLER);
   await expect(async () => {
     if (!(await inView())) {
-      const area = await locator.evaluate((element) => {
-        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      const area = await locator.evaluate((element, scroller) => {
+        const box = element.closest(scroller)!.getBoundingClientRect();
         const target = element.getBoundingClientRect();
         return {
           x: box.x + box.width / 2,
@@ -563,16 +566,17 @@ export async function wheelIntoView(page: Page, locator: Locator) {
               ? target.bottom - box.bottom + 8
               : target.top - box.top - 8,
         };
-      });
+      }, SCROLLER);
       // WebKit: eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
-      const scrolled = await locator.evaluateHandle((element) => ({
-        ended: new Promise((resolve) => {
-          element
-            .closest('[data-radix-scroll-area-viewport]')!
-            .addEventListener('scrollend', resolve, {once: true});
-          setTimeout(resolve, 2000);
+      const scrolled = await locator.evaluateHandle(
+        (element, scroller) => ({
+          ended: new Promise((resolve) => {
+            element.closest(scroller)!.addEventListener('scrollend', resolve, {once: true});
+            setTimeout(resolve, 2000);
+          }),
         }),
-      }));
+        SCROLLER,
+      );
       await page.mouse.move(area.x, area.y);
       await page.mouse.wheel(0, area.by);
       await scrolled.evaluate(({ended}) => ended);

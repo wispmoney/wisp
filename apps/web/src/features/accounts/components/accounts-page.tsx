@@ -6,7 +6,7 @@ import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {ConnectBankButton} from '@/features/add-data/components/connect-bank-steps';
+import {ConnectBankButton} from '@/features/add-data/components/connect-bank-button';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {

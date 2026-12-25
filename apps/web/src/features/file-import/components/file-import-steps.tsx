@@ -64,8 +64,6 @@ export function FileImportSteps({
       <ImportFrame
         title='Which bank is the file from?'
         onBack={onBack}
-        backLabel='Back to Add data'
-        scroll={false}
         body={
           <BankPicker
             country={pickerCountry}
@@ -80,7 +78,6 @@ export function FileImportSteps({
       <ImportFrame
         title='Choose a country'
         onBack={toPicker}
-        scroll={false}
         body={
           <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
             <CountryStep

@@ -14,7 +14,7 @@ export function useAskedImport({isHomeSettled}: {isHomeSettled: boolean}) {
   const href = useLocation({select: (location) => location.href});
   const askedAt = useRef(isAsked ? href : null);
   const navigate = useNavigate();
-  const {importOn, importSettled, sheetOpen, openImportFromAddress} = useAddData();
+  const {importOn, importSettled, sheetOpen, openImport} = useAddData();
 
   useEffect(() => {
     if (!isAsked) return;
@@ -31,6 +31,6 @@ export function useAskedImport({isHomeSettled}: {isHomeSettled: boolean}) {
     const hasMovedPast = askedAt.current !== href || sheetOpen;
     if (!hasMovedPast && !(importSettled && isHomeSettled)) return;
     askedAt.current = null;
-    if (!hasMovedPast && importOn) openImportFromAddress();
-  }, [href, importOn, importSettled, isHomeSettled, openImportFromAddress, sheetOpen]);
+    if (!hasMovedPast && importOn) openImport();
+  }, [href, importOn, importSettled, isHomeSettled, openImport, sheetOpen]);
 }

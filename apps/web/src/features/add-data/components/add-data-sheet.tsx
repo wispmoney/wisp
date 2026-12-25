@@ -1,4 +1,4 @@
-import {ChevronRight, FileUp, Landmark} from 'lucide-react';
+import {FileUp, Landmark} from 'lucide-react';
 import {
   type Ref,
   type RefObject,
@@ -9,25 +9,26 @@ import {
   useState,
 } from 'react';
 
-import {StepFrame} from '@/components/shared/step-frame';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogCornerClose,
-} from '@/components/ui/responsive-dialog';
+import {Layer} from '@/components/core/layer';
+import {LayerStep} from '@/components/core/layer-step';
+import {Mark} from '@/components/core/mark';
+import {Row} from '@/components/core/row';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {BUSY, isUnsettled, useFileImport} from '@/features/file-import/components/use-file-import';
-import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {cn} from '@/utils/cn';
+import {isShown} from '@/utils/is-shown';
 
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import type {AddDataAsk, SheetState} from '../use-add-data';
-import {ConnectBankSteps, type ConnectStep, type ConnectingBank} from './connect-bank-steps';
+import {ConnectBankSteps} from './connect-bank-steps';
+import type {ConnectStep, ConnectingBank} from './connect-steps';
 
 type View = 'menu' | 'import' | 'connect';
 
 const BANK_LIST: ConnectStep = {kind: 'bank'};
+
+const shownAddDataButton = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-add-data]')].find(isShown) ?? null;
 
 export type SheetHandle = {answer: (ask: AddDataAsk) => void};
 
@@ -52,7 +53,6 @@ export function AddDataSheet({
 }) {
   const [view, setView] = useState<View>('import');
   const [fromMenu, setFromMenu] = useState(false);
-  const fromAddressRef = useRef(false);
   const showImportSteps = useCallback(() => {
     setView('import');
     setFromMenu(false);
@@ -66,6 +66,7 @@ export function AddDataSheet({
   const {open, setOpen, openNew, show, step, importDropped, firstRun} = fileImport;
   const [connectStep, setConnectStep] = useState<ConnectStep>(BANK_LIST);
   const [countryCode, setCountryCode] = useState<string>();
+  const [bankSearch, setBankSearch] = useState('');
 
   const busy = BUSY.includes(step.kind);
   useEffect(() => onState({open, busy}), [busy, onState, open]);
@@ -107,6 +108,7 @@ export function AddDataSheet({
       const openConnect = (next: ConnectStep = BANK_LIST) => {
         setView('connect');
         setFromMenu(false);
+        setBankSearch('');
         changeConnectStep(next);
         setOpen(true);
       };
@@ -120,7 +122,6 @@ export function AddDataSheet({
           setOpen(true);
           return;
         case 'import':
-          fromAddressRef.current = ask.fromAddress === true;
           return openImport();
         case 'connect':
           return openConnect();
@@ -163,6 +164,7 @@ export function AddDataSheet({
           onImport={startImport}
           onConnect={() => {
             changeConnectStep(BANK_LIST);
+            setBankSearch('');
             setView('connect');
           }}
         />
@@ -181,10 +183,12 @@ export function AddDataSheet({
         onStep={changeConnectStep}
         countryCode={countryCode}
         onCountryCode={setCountryCode}
+        search={bankSearch}
+        onSearch={setBankSearch}
         onBack={fromMenu ? () => setView('menu') : undefined}
-        onConnect={connect}
+        onConnect={(bank) => void connect(bank)}
         isStarting={isStarting}
-        startFailure={startFailure.failed ? CONNECT_START_FAILED : null}
+        startFailure={startFailure.inPlace}
         onImportInstead={
           importOn
             ? () => {
@@ -198,74 +202,42 @@ export function AddDataSheet({
   };
 
   return (
-    <ResponsiveDialog side={!firstRun} open={open} onOpenChange={setOpen}>
-      <ResponsiveDialogContent
-        dismiss='own'
-        ownScroll
-        data-testid='add-data-sheet'
-        className={cn(
-          'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 outline-none md:w-full md:max-w-lg',
-          firstRun ? 'md:max-h-[min(90dvh,--spacing(180))]' : 'md:max-h-none',
-        )}
-        onOpenAutoFocus={(event) => {
-          if (!fromAddressRef.current) return;
-          fromAddressRef.current = false;
-          event.preventDefault();
-          (event.currentTarget as HTMLElement).focus();
-        }}
-        onCloseAutoFocus={(event) => {
-          if (!openerRef.current?.isConnected) return;
-          event.preventDefault();
-          openerRef.current.focus();
-        }}
-      >
-        <ResponsiveDialogCornerClose label='Close' className='max-md:top-9' />
-        {viewBody()}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <Layer
+      open={open}
+      steps
+      roomy={firstRun ? 'middle' : 'side'}
+      opener={() => openerRef.current}
+      returnTo={() => (openerRef.current?.isConnected ? openerRef.current : shownAddDataButton())}
+      onClose={() => setOpen(false)}
+    >
+      {viewBody()}
+    </Layer>
   );
 }
 
-const OPTION =
-  'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
-
 function AddDataMenu({onImport, onConnect}: {onImport: () => void; onConnect: () => void}) {
-  const options = [
-    {
-      icon: FileUp,
-      title: 'Import a statement file',
-      line: "A file you download from your bank's website",
-      onClick: onImport,
-    },
-    {
-      icon: Landmark,
-      title: 'Connect a bank',
-      line: 'Its new transactions arrive by themselves',
-      onClick: onConnect,
-    },
-  ];
   return (
-    <StepFrame
-      title='Add data'
-      srDescription='Import a statement file or connect a bank.'
-      body={
-        <ul className='divide-y rounded-lg border'>
-          {options.map((option) => (
-            <li key={option.title}>
-              <button type='button' className={OPTION} onClick={option.onClick}>
-                <span aria-hidden='true' className={IMPORT_TILE}>
-                  <option.icon strokeWidth={2} />
-                </span>
-                <span className='min-w-0'>
-                  <span className='block text-body font-medium wrap-anywhere'>{option.title}</span>
-                  <span className='block text-body-small text-muted-foreground'>{option.line}</span>
-                </span>
-                <ChevronRight aria-hidden='true' className='size-4 text-muted-foreground' />
-              </button>
-            </li>
-          ))}
-        </ul>
-      }
-    />
+    <LayerStep title='Add data'>
+      <ul className='divide-y divide-rule'>
+        <li>
+          <Row
+            look='wrapped'
+            leading={<Mark icon={<FileUp />} />}
+            title='Import a statement file'
+            detail="A file you download from your bank's website"
+            onClick={onImport}
+          />
+        </li>
+        <li>
+          <Row
+            look='wrapped'
+            leading={<Mark icon={<Landmark />} />}
+            title='Connect a bank'
+            detail='Its new transactions arrive by themselves'
+            onClick={onConnect}
+          />
+        </li>
+      </ul>
+    </LayerStep>
   );
 }

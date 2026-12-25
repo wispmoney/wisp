@@ -46,11 +46,6 @@ async function mockConnect(
   return authorizations;
 }
 
-const confirmStep = (page: Page) =>
-  addDataSheet(page)
-    .root.locator('[data-radix-scroll-area-viewport]')
-    .filter({has: page.getByRole('button', {name: 'Continue to Example Bank'})});
-
 const overflows = (viewport: Locator) =>
   viewport.evaluate((element) => element.scrollHeight > element.clientHeight);
 
@@ -70,7 +65,7 @@ async function connectFromAddData(page: Page) {
   await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
   await sheet.getByRole('button', {name: /^Connect a bank/}).click();
   await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
-  await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+  await sheet.getByRole('option', {name: 'Example Bank', exact: true}).click();
   await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
   await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();
   return sheet;
@@ -123,7 +118,7 @@ test.describe('Connect a bank from Add data', () => {
     await expect(
       sheet.getByRole('heading', {name: "You didn't finish at Example Bank"}),
     ).toBeVisible();
-    await expect(sheet.getByRole('alert')).toHaveText(
+    await expect(sheet.getByRole('status')).toHaveText(
       "Nothing was connectedYou left Example Bank's site before approving access.",
     );
     await expect(accountsPage(page).accounts).toHaveCount(0);
@@ -134,17 +129,15 @@ test.describe('Connect a bank from Add data', () => {
     });
     await sheet.getByRole('button', {name: 'Try again'}).click();
     const startFailed = "Couldn't add the bank connection. Try again in a moment.";
-    await expect(sheet.getByRole('alert')).toHaveText([
-      startFailed,
-      "Nothing was connectedYou left Example Bank's site before approving access.",
-    ]);
-    expect(await countAfterToasts(page, page.getByText(startFailed))).toBe(1);
+    await expect(sheet.getByRole('alert')).toHaveText(startFailed);
+    await expect(sheet.getByRole('status')).toBeEmpty();
+    await expect(sheet.getByRole('button', {name: 'Try again'})).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
-    expect(await countAfterToasts(page, page.getByText("Couldn't finish the connection"))).toBe(1);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
   });
@@ -162,16 +155,14 @@ test.describe('Connect a bank from Add data', () => {
     await expect(
       sheet.getByRole('heading', {name: "Example Bank didn't share any accounts"}),
     ).toBeVisible();
-    await expect(sheet.getByRole('alert')).toHaveText(
+    await expect(sheet.getByRole('status')).toHaveText(
       'Nothing was connectedTry again and choose at least one account to share.',
     );
-    expect(
-      await countAfterToasts(page, page.getByText('choose at least one account to share')),
-    ).toBe(1);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(accountsPage(page).accounts).toHaveCount(0);
     await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
-    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    await sheet.getByRole('option', {name: 'Example Bank', exact: true}).click();
     await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();
 
     await expect(page.getByText('Bank connection added')).toBeVisible();
@@ -222,7 +213,7 @@ test.describe('Connect a bank from Add data', () => {
     await sidebar(page).addData.click();
     const sheet = addDataSheet(page).root;
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    await sheet.getByRole('option', {name: 'Example Bank', exact: true}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
     await errorReply(page, '**/bank-connections/aspsps', {
@@ -239,24 +230,24 @@ test.describe('Connect a bank from Add data', () => {
 
     const failure = "Couldn't add the bank connection. Try again in a moment.";
     await expect(sheet.getByRole('alert')).toHaveText(failure);
-    await expect(continueButton).toBeEnabled();
-    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    const tryAgain = sheet.getByRole('button', {name: 'Try again'});
+    await expect(tryAgain).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
     await page.setViewportSize({width: 1440, height: 320});
-    const viewport = confirmStep(page);
+    const viewport = addDataSheet(page).scroller;
     await expect.poll(() => overflows(viewport)).toBe(true);
     await viewport.hover();
     await page.mouse.wheel(0, 1000);
     await expect.poll(() => scrolledToEnd(viewport)).toBe(true);
-    expect(await shownIn(viewport, continueButton)).toBe(true);
+    expect(await shownIn(viewport, tryAgain)).toBe(true);
     await page.setViewportSize({width: 1440, height: 900});
 
     const release = await holdRequests(page, `${API_URL}/bank-connections/authorize`);
     try {
-      await continueButton.click();
-      await expect(sheet.getByRole('alert')).toHaveCount(0);
+      await tryAgain.click();
+      await expect(sheet.getByRole('alert')).toBeEmpty();
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
     } finally {
@@ -280,8 +271,8 @@ test.describe('Connect a bank from Add data', () => {
     await sidebar(page).addData.click();
     const sheet = addDataSheet(page).root;
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
-    const viewport = confirmStep(page);
+    await sheet.getByRole('option', {name: 'Example Bank', exact: true}).click();
+    const viewport = addDataSheet(page).scroller;
     await expect.poll(() => overflows(viewport)).toBe(true);
 
     const touch = await page.context().newCDPSession(page);

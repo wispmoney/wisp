@@ -10,7 +10,6 @@ import {useId, useState} from 'react';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {StateMessage} from '@/components/shared/state-message';
-import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -27,6 +26,7 @@ import {
   isPickerCountry,
   pickedBank,
 } from '../utils/picked-bank';
+import {ImportFrame} from './import-frame';
 
 export const TELL_US_TITLE = 'Tell us your bank';
 
@@ -69,12 +69,10 @@ export function TellUsYourBankStep({
   };
 
   return (
-    <StepFrame
-      testId='bank-import-dialog-body'
+    <ImportFrame
       title={TELL_US_TITLE}
       description="Can't read this bank's files yet. Tell us which bank it is. We use this to decide which banks to add next."
       onBack={isPending ? undefined : onBack}
-      backLabel='Back to the file'
       body={
         <form
           id={formId}
@@ -174,10 +172,8 @@ export function TellUsYourBankStep({
 
 export function BankRequestSentStep({onDone}: {onDone: () => void}) {
   return (
-    <StepFrame
-      testId='bank-import-dialog-body'
+    <ImportFrame
       title={TELL_US_TITLE}
-      srDescription='Your request was sent.'
       body={
         <div role='status'>
           <StateMessage

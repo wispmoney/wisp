@@ -374,11 +374,11 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(check).toBeVisible();
 
     await addDataSheet(page).openConnect();
-    await page.keyboard.press('Escape');
+    await addDataSheet(page).close.click();
     await expect(files.sheet).toBeHidden();
     await expect(check).toBeVisible();
     await files.open();
-    await page.keyboard.press('Escape');
+    await addDataSheet(page).close.click();
     await expect(files.sheet).toBeHidden();
 
     await check.click();
