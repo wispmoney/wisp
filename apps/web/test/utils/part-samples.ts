@@ -48,7 +48,12 @@ const isFixed = (type: ts.Type) => type.isStringLiteral() || type.isNumberLitera
 const isSwitch = ({flags}: ts.Type) =>
   (flags & (ts.TypeFlags.BooleanLiteral | ts.TypeFlags.Undefined)) !== 0;
 
-function propsOf(checker: ts.TypeChecker, given: ts.Symbol, unseen: string[]) {
+const textOfLiteral = (value: ts.Expression) => {
+  if (value.kind === ts.SyntaxKind.TrueKeyword) return 'true';
+  return ts.isLiteralExpression(value) ? value.text : undefined;
+};
+
+function propsOf(checker: ts.TypeChecker, given: ts.Symbol) {
   const members = membersOf(checker.getTypeOfSymbol(given));
   const declared = given.valueDeclaration;
   const bindings =
@@ -64,8 +69,7 @@ function propsOf(checker: ts.TypeChecker, given: ts.Symbol, unseen: string[]) {
     const isInherited = all.every((one) =>
       one?.declarations?.every((at) => at.getSourceFile().fileName.includes('/node_modules/')),
     );
-    if (unseen.includes(name) || (isInherited && name !== 'disabled')) continue;
-    if (types.some((type) => type.getCallSignatures().length > 0)) continue;
+    if (isInherited && name !== 'disabled') continue;
     const isOptional = all.some((one) => !one || one.flags & ts.SymbolFlags.Optional);
     if (!isOptional && !types.some(isFixed) && !types.every(isSwitch)) continue;
     const initializer = bindings.find(
@@ -73,13 +77,13 @@ function propsOf(checker: ts.TypeChecker, given: ts.Symbol, unseen: string[]) {
     )?.initializer;
     props.set(name, {
       isFixed: types.some(isFixed),
-      default: initializer && ts.isLiteralExpression(initializer) ? initializer.text : undefined,
+      default: initializer && textOfLiteral(initializer),
     });
   }
   return props;
 }
 
-function partsOf(program: ts.Program, unseen: string[]) {
+function partsOf(program: ts.Program) {
   const checker = program.getTypeChecker();
   const parts = new Map<ts.Symbol, Part>();
   for (const source of program.getSourceFiles()) {
@@ -90,7 +94,7 @@ function partsOf(program: ts.Program, unseen: string[]) {
       const [signature] = checker.getTypeOfSymbol(symbol).getCallSignatures();
       if (!signature) continue;
       const [given] = signature.parameters;
-      const props = given ? propsOf(checker, given, unseen) : new Map<string, Prop>();
+      const props = given ? propsOf(checker, given) : new Map<string, Prop>();
       parts.set(symbol, {name: symbol.name, file, props});
     }
   }
@@ -126,8 +130,9 @@ function textsOf(checker: ts.TypeChecker, value: ts.Expression): string[] {
 function outcomesOf(checker: ts.TypeChecker, {name, props}: Part, element: Element) {
   const outcomes = new Map<string, Set<string | undefined>>();
   const omitted = (prop: string) => {
-    const standard = props.get(prop)?.default;
-    return standard === undefined ? undefined : `${name} ${prop}=${standard}`;
+    const {default: standard, isFixed} = props.get(prop)!;
+    if (standard === undefined) return undefined;
+    return isFixed ? `${name} ${prop}=${standard}` : `${name} ${prop}`;
   };
   const set = (prop: string, types: (ts.Type | string)[]) => {
     const known = props.get(prop);
@@ -135,8 +140,9 @@ function outcomesOf(checker: ts.TypeChecker, {name, props}: Part, element: Eleme
       if (typeof type === 'string')
         return known?.isFixed ? `${name} ${prop}=${type}` : `${name} ${prop}`;
       if (type.flags & ts.TypeFlags.Undefined) return omitted(prop);
-      if (type.flags & ts.TypeFlags.Null || checker.typeToString(type) === 'false')
-        return undefined;
+      if (type.flags & ts.TypeFlags.Null) return undefined;
+      if (checker.typeToString(type) === 'false')
+        return known?.default === 'true' ? `${name} ${prop}=false` : undefined;
       return type.isStringLiteral() || type.isNumberLiteral()
         ? outcome(String(type.value))
         : `${name} ${prop}`;
@@ -174,33 +180,29 @@ function sampleOf(checker: ts.TypeChecker, element: Element, tests: Expectation[
     const isMeasured = all.every((name) => tests.some((test) => test.sample === name));
     return {isMeasured, isOnePerName: all.length > 1};
   }
-  const openers: string[] = [];
+  const openers: string[][] = [];
   const walk = (node: ts.Node) => {
     const around = elementOf(node);
     const sample = around && attributeOf(around, 'data-sample');
-    if (sample) openers.push(...names(sample));
+    const all = sample ? names(sample) : [];
+    if (sample && !tests.some((test) => test.opener && all.includes(test.sample)))
+      openers.push(all);
     ts.forEachChild(node, walk);
   };
   if (isOpened) walk(outermost);
-  const isMeasured = tests.some(({opener}) => opener !== undefined && openers.includes(opener));
+  const isMeasured =
+    openers.length > 0 &&
+    openers.every((all) => tests.some(({opener}) => opener !== undefined && all.includes(opener)));
   return {isMeasured, isOnePerName: false};
 }
 
 export function missingSamples(sources: Sources, tests: Expectation[], exceptions: Exceptions) {
   const program = programOf(sources);
   const checker = program.getTypeChecker();
-  const parts = partsOf(program, Object.values(exceptions.unseen).flat());
-  const notAsked = Object.values(exceptions.notAsked).flat();
-  const shownBy = Object.values(exceptions.shownBy).flat();
+  const parts = partsOf(program);
   const shown = new Set<string>();
-  const used = new Map<string, string>();
-  const usage = ({name}: Part, state: string, at: string) => {
-    const isListed =
-      notAsked.includes(name) ||
-      (at.startsWith(CORE) && (shownBy.includes(name) || shownBy.includes(state)));
-    if (!isListed && !used.has(state)) used.set(state, at);
-  };
-  for (const part of parts.values()) usage(part, part.name, part.file);
+  const uses: {state: string; at: string}[] = [];
+  for (const {name, file} of parts.values()) uses.push({state: name, at: file});
   for (const file of Object.keys(sources)) {
     const source = program.getSourceFile(path.join(ROOT, file))!;
     const walk = (node: ts.Node) => {
@@ -214,7 +216,7 @@ export function missingSamples(sources: Sources, tests: Expectation[], exception
       const at = `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
       if (!file.startsWith(CATALOGUE)) {
         for (const state of outcomes.flatMap((states) => [...states]))
-          if (state) usage(part, state, at);
+          if (state) uses.push({state, at});
         return;
       }
       const {isMeasured, isOnePerName} = sampleOf(checker, node, tests);
@@ -224,9 +226,26 @@ export function missingSamples(sources: Sources, tests: Expectation[], exception
     };
     walk(source);
   }
-  const holders = Object.keys(exceptions.shownBy).filter((holder) => !shown.has(holder));
+  const {unseen, notAsked, shownBy} = exceptions;
+  const listed = [unseen, notAsked, shownBy].flatMap((list) => Object.values(list).flat());
+  const excusing = new Set<string>();
+  const missing = new Map<string, string>();
+  for (const {state, at} of uses.filter((use) => !shown.has(use.state))) {
+    const [part, prop = ''] = state.split(/[ =]/);
+    const isIn = (list: Record<string, string[]>, names: string[]) =>
+      names.find((name) => Object.values(list).flat().includes(name));
+    const excuse =
+      isIn(unseen, [prop, `${part} ${prop}`]) ??
+      isIn(notAsked, [part]) ??
+      (at.startsWith(CORE) ? isIn(shownBy, [part, state]) : undefined);
+    if (excuse) excusing.add(excuse);
+    else if (!missing.has(state)) missing.set(state, at);
+  }
   return [
-    ...holders.map((holder) => `${holder} (shows other parts)`),
-    ...[...used].filter(([state]) => !shown.has(state)).map(([state, at]) => `${state} (${at})`),
+    ...Object.keys(shownBy)
+      .filter((holder) => !shown.has(holder))
+      .map((holder) => `${holder} (shows other parts)`),
+    ...[...missing].map(([state, at]) => `${state} (${at})`),
+    ...listed.filter((name) => !excusing.has(name)).map((name) => `${name} (excuses nothing)`),
   ];
 }

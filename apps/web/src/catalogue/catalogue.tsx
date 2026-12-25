@@ -86,6 +86,30 @@ const BAR = {
 
 const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
 
+function FloatingBarDemo() {
+  const [isShown, setIsShown] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='bar-floating-open'
+        variant='soft'
+        onClick={() => setIsShown(true)}
+        onKeyDown={({key}) => key === 'Escape' && setIsShown(false)}
+      >
+        Choose rows
+      </Button>
+      {isShown && (
+        <div data-sample='bar-floating'>
+          <span className='font-text text-detail text-ink-quiet'>3 rows chosen</span>
+          <SelectionBar {...BAR} isFloating selected={3} onCancel={() => setIsShown(false)}>
+            {BAR_ACTION}
+          </SelectionBar>
+        </div>
+      )}
+    </>
+  );
+}
+
 const BANK_LOGO =
   'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
 
@@ -1676,6 +1700,9 @@ export function Catalogue() {
                 {BAR_ACTION}
               </SelectionBar>
             </div>
+          </Specimen>
+          <Specimen state='At the foot of the page, until Cancel or Escape'>
+            <FloatingBarDemo />
           </Specimen>
           <Specimen state='Nothing picked yet'>
             <div data-sample='bar-none'>

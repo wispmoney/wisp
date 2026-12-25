@@ -390,6 +390,29 @@ function AlreadyOpenDemo() {
   );
 }
 
+function BackDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        data-sample='back-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Open a second step
+      </Button>
+      <Layer open={open} title='Category' opener={opener} onBack={close} onClose={close}>
+        <p className='text-copy text-ink-soft'>Back leads to the first step</p>
+      </Layer>
+    </>
+  );
+}
+
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
@@ -1177,6 +1200,15 @@ function FieldStates() {
           <SearchField label='Search transactions' data-force='focus' />
         </div>
       </Specimen>
+      <Specimen state='Search with text to clear'>
+        <div data-sample='search-clear'>
+          <SearchField
+            label='Search transactions'
+            defaultValue='Example Shop'
+            onClear={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Search, disabled'>
         <div data-sample='search-disabled'>
           <SearchField label='Search transactions' disabled />
@@ -1375,6 +1407,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Named by the link that opened the page'>
             <AlreadyOpenDemo />
+          </Specimen>
+          <Specimen state='A step with Back'>
+            <BackDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

@@ -1266,6 +1266,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Sheet and popover': [
+    {
+      sample: SHEET,
+      opener: 'back-open',
+      part: 'header > button:first-child',
+      both: {width: 36, height: 36},
+      wide: {borderRadius: '8px'},
+      ...paint('backgroundColor', SURFACE),
+    },
     {sample: 'unfold-open', both: {height: 51}, wide: {height: 44}},
     {
       sample: SHEET,
@@ -2042,6 +2050,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Selection bar': [
+    {
+      sample: 'bar-floating',
+      opener: 'bar-floating-open',
+      part: '.selection-bar',
+      both: {height: 107, position: 'fixed'},
+      wide: {height: 60},
+    },
     {sample: 'bar-all', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
     {
       sample: 'bar',
@@ -2631,6 +2646,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'date-disabled', part: ':has(> input)', both: {opacity: '0.5'}},
   ],
   'Standalone search field': [
+    {
+      sample: 'search-clear',
+      part: 'button',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', INK_SOFT),
+    },
     {
       sample: 'search',
       part: 'label',
