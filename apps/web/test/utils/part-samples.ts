@@ -180,20 +180,18 @@ function sampleOf(checker: ts.TypeChecker, element: Element, tests: Expectation[
     const isMeasured = all.every((name) => tests.some((test) => test.sample === name));
     return {isMeasured, isOnePerName: all.length > 1};
   }
-  const openers: string[][] = [];
+  const openers: boolean[] = [];
   const walk = (node: ts.Node) => {
     const around = elementOf(node);
     const sample = around && attributeOf(around, 'data-sample');
-    const all = sample ? names(sample) : [];
-    if (sample && !tests.some((test) => test.opener && all.includes(test.sample)))
-      openers.push(all);
+    if (sample) {
+      const isMeasured = names(sample).some((name) => tests.some(({opener}) => opener === name));
+      if (isMeasured || attributeOf(around, 'onClick')) openers.push(isMeasured);
+    }
     ts.forEachChild(node, walk);
   };
   if (isOpened) walk(outermost);
-  const isMeasured =
-    openers.length > 0 &&
-    openers.every((all) => tests.some(({opener}) => opener !== undefined && all.includes(opener)));
-  return {isMeasured, isOnePerName: false};
+  return {isMeasured: openers.length > 0 && openers.every(Boolean), isOnePerName: false};
 }
 
 export function missingSamples(sources: Sources, tests: Expectation[], exceptions: Exceptions) {
@@ -246,6 +244,8 @@ export function missingSamples(sources: Sources, tests: Expectation[], exception
       .filter((holder) => !shown.has(holder))
       .map((holder) => `${holder} (shows other parts)`),
     ...[...missing].map(([state, at]) => `${state} (${at})`),
-    ...listed.filter((name) => !excusing.has(name)).map((name) => `${name} (excuses nothing)`),
+    ...listed
+      .filter((name) => !excusing.has(name))
+      .map((name) => `${name} (excuses nothing: delete it)`),
   ];
 }

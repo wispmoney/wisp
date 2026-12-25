@@ -132,7 +132,8 @@ test('what a button opens counts by the name of that button', PROGRAM, () => {
     export function Sheet({opener, tall}: {opener: Element | null; tall?: boolean}) {
       return <div hidden={!opener}>{tall}</div>;
     }`;
-  const demo = `<button data-sample='tall-open' /><Sheet tall opener={null} />`;
+  const demo = `<button data-sample='tall-open' onClick={() => undefined} />
+    <p data-sample='sent'>Sent 2 times</p><Sheet tall opener={null} />`;
   const core = "import {Sheet} from '@/components/core/example';";
   const all = (demo: string, measured: string[]) =>
     found('<Sheet tall opener={null} />', PLAIN, [...plain, ...measured], {
@@ -146,7 +147,10 @@ test('what a button opens counts by the name of that button', PROGRAM, () => {
   ];
   expect(all(demo, ['tall-open'])).toEqual([]);
   expect(all(demo, ['other-open'])).toEqual(missing);
-  const two = demo.replace('<Sheet', "<button data-sample='low-open' /><Sheet");
+  const two = demo.replace(
+    '<Sheet',
+    "<button data-sample='low-open' onClick={() => undefined} /><Sheet",
+  );
   expect(all(two, ['tall-open'])).toEqual(missing);
   expect(all(two, ['tall-open', 'low-open'])).toEqual([]);
 });
@@ -178,7 +182,7 @@ test(
     expect(listed('wraps', 'Example hint')).toEqual([]);
     expect(listed('wraps', 'Press hint')).toEqual([
       `Example hint ${AT}`,
-      'Press hint (excuses nothing)',
+      'Press hint (excuses nothing: delete it)',
     ]);
   },
 );
