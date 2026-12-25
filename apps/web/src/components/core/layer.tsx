@@ -56,10 +56,10 @@ const STEP_OPENER = 'button, a, input, [role="option"]';
 const openPanels: HTMLElement[] = [];
 
 const HEADER: Record<Presentation, string> = {
-  sheet: 'min-h-sheet-header justify-center mb-1.25 [--lid-gap:--spacing(1.25)]',
-  popover: 'min-h-popover-header justify-center mb-1.5 [--lid-gap:--spacing(1.5)]',
-  panel: 'min-h-panel-header gap-3 mb-2.5 [--lid-gap:--spacing(2.5)]',
-  dialog: 'min-h-sheet-header justify-center mb-1.25 [--lid-gap:--spacing(1.25)]',
+  sheet: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
+  popover: 'min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
+  panel: 'min-h-panel-header gap-3 [--lid-gap:--spacing(2.5)]',
+  dialog: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
@@ -93,11 +93,11 @@ function Body({
       data-popup-body
       label={title}
       className={cn(
-        'min-h-0 flex-1 rounded-focus whole:flex-none',
+        'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
         tall && 'layer-view',
         BLEED[presentation].area,
       )}
-      viewportClassName='scroll-py-focus-room whole:overscroll-auto'
+      viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>

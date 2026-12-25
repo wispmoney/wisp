@@ -358,7 +358,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       ref={groupTop}
       data-testid='transactions-toolbar'
       inert={picking || undefined}
-      className={cn('pinned-paper top-0 z-20 pt-2 pb-1 short:top-auto', picking && '*:opacity-80')}
+      className={cn(
+        'pinned-paper top-0 z-20 mt-hairline pt-[calc(--spacing(2)-var(--spacing-hairline))] pb-1 short:top-auto',
+        picking && '*:opacity-80',
+      )}
     >
       <div className='flex items-center gap-2.25'>
         <LedgerSearch search={filters.search} />

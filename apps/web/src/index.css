@@ -1324,31 +1324,49 @@
 
 @utility scroll-lid-* {
   --lid-on: --value(--color-*);
-  --lid-drop: calc(var(--lid-gap, 0px) + var(--spacing-hairline));
   position: relative;
   z-index: 30;
+  margin-bottom: var(--lid-gap, 0px);
   background-color: var(--lid-on);
   box-shadow:
-    calc(var(--lid-past, 0px) * -1) var(--lid-drop) var(--lid-on),
-    var(--lid-past, 0px) var(--lid-drop) var(--lid-on);
+    calc(var(--lid-past, 0px) * -1) var(--lid-gap, 0px) var(--lid-on),
+    var(--lid-past, 0px) var(--lid-gap, 0px) var(--lid-on);
+  @media (forced-colors: active) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 100% calc(var(--lid-past, 0px) * -1) calc(var(--lid-gap, 0px) * -1);
+      background-color: inherit;
+    }
+  }
+}
+
+@utility under-lid {
+  --under-lid: var(--spacing-hairline);
+  margin-top: calc(var(--under-lid) * -1);
+}
+
+@utility lid-room {
+  padding-top: var(--under-lid);
 }
 
 @utility pinned-* {
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
+  --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
     calc(var(--pinned-cover) * -1) 0 var(--pinned-on),
     var(--pinned-cover) 0 var(--pinned-on),
-    calc(var(--pinned-cover) * -1) var(--pinned-rise, 0px) var(--pinned-on),
-    var(--pinned-cover) var(--pinned-rise, 0px) var(--pinned-on);
+    calc(var(--pinned-cover) * -1) var(--pinned-by) var(--pinned-on),
+    var(--pinned-cover) var(--pinned-by) var(--pinned-on);
   @media (forced-colors: active) {
     &::before,
     &::after {
       content: '';
       position: absolute;
-      inset-block: var(--pinned-rise, 0px) 0;
+      inset-block: var(--pinned-by) 0;
       width: var(--pinned-cover);
       z-index: -1;
       background-color: inherit;
@@ -1409,8 +1427,8 @@
   &:has(> :focus-visible)::after {
     content: '';
     position: absolute;
-    inset: 0;
-    z-index: 31;
+    inset: var(--under-lid, 0px) 0 0;
+    z-index: 20;
     border-radius: inherit;
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);

@@ -169,11 +169,11 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             </div>
           </header>
           <ScrollArea
-            className='min-h-0 flex-1'
+            className='under-lid min-h-0 flex-1'
             viewportProps={{
               ref: setBody,
               className: cn(
-                'overscroll-contain',
+                'lid-room scroll-pt-(--under-lid) overscroll-contain',
                 roomy
                   ? 'overflow-hidden! [&>div]:flex! [&>div]:h-full [&>div]:flex-col'
                   : '[&>div]:block!',
@@ -186,8 +186,8 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             </div>
             <ScrollArea
               key={section?.key}
-              className={cn(roomy && 'min-h-0 flex-1')}
-              viewportProps={{className: '[&>div]:block!'}}
+              className={cn('under-lid', roomy && 'min-h-0 flex-1')}
+              viewportProps={{className: 'lid-room scroll-pt-(--under-lid) [&>div]:block!'}}
             >
               <div className='relative flex flex-col px-6 pt-2 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'>
                 {section ? (
