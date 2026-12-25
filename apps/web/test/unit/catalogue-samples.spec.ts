@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {COMPONENTS, TEXT_STYLES} from '../catalogue/expected';
+import {COMPONENTS, type Expectation, TEXT_STYLES} from '../catalogue/expected';
 import {type Exceptions, missingSamples, sourcesOfToday} from '../utils/part-samples';
 
 const EXCEPTIONS = {
@@ -65,7 +65,7 @@ type Extra = {parts?: string; demo?: string; imports?: string; exceptions?: Part
 const found = (
   screen: string,
   catalogue: string,
-  measured: string[],
+  measured: (string | Expectation)[],
   {parts = '', demo = '', imports = '', exceptions}: Extra = {},
 ) =>
   missingSamples(
@@ -78,9 +78,7 @@ const found = (
         export function Samples() { const [on, setOn] = useState(false); return <>${catalogue}</>; }
         export const Demo = () => <>${demo}</>;`,
     },
-    measured.map((sample) =>
-      sample.endsWith('-open') ? {sample: '[data-layer]', opener: sample} : {sample},
-    ),
+    measured.map((one) => (typeof one === 'string' ? {sample: one} : one)),
     {unseen: {}, notAsked: {}, shownBy: {}, ...exceptions},
   );
 const AT = '(src/features/example-page.tsx:2)';
@@ -127,33 +125,63 @@ test('a sample counts only by a measured name and for what it surely draws', PRO
   );
 });
 
-test('what a button opens counts by the name of that button', PROGRAM, () => {
-  const sheet = `
-    export function Sheet({opener, tall}: {opener: Element | null; tall?: boolean}) {
-      return <div hidden={!opener}>{tall}</div>;
-    }`;
-  const demo = `<button data-sample='tall-open' onClick={() => undefined} />
-    <p data-sample='sent'>Sent 2 times</p><Sheet tall opener={null} />`;
-  const core = "import {Sheet} from '@/components/core/example';";
-  const all = (demo: string, measured: string[]) =>
-    found('<Sheet tall opener={null} />', PLAIN, [...plain, ...measured], {
-      parts: sheet,
-      demo,
-      imports: core,
-    });
-  const missing = [
-    'Sheet (src/components/core/example.tsx)',
-    'Sheet tall (src/features/example-page.tsx:2)',
-  ];
-  expect(all(demo, ['tall-open'])).toEqual([]);
-  expect(all(demo, ['other-open'])).toEqual(missing);
-  const two = demo.replace(
-    '<Sheet',
-    "<button data-sample='low-open' onClick={() => undefined} /><Sheet",
-  );
-  expect(all(two, ['tall-open'])).toEqual(missing);
-  expect(all(two, ['tall-open', 'low-open'])).toEqual([]);
-});
+const pressed = (name: string) => `<button data-sample='${name}' onClick={() => undefined} />`;
+const SHEET = `<Sheet tall opener={null} />`;
+const TALL = {sample: '[data-layer]', opener: 'tall-open'};
+
+for (const {what, demo, measured, isShown} of [
+  {
+    what: 'one opener, measured',
+    demo: `${pressed('tall-open')}${SHEET}`,
+    measured: [TALL],
+    isShown: true,
+  },
+  {
+    what: 'one opener, not measured',
+    demo: `${pressed('tall-open')}${SHEET}`,
+    measured: [],
+    isShown: false,
+  },
+  {
+    what: 'two openers, one of them measured',
+    demo: `${pressed('tall-open')}${pressed('low-open')}${SHEET}`,
+    measured: [TALL],
+    isShown: false,
+  },
+  {
+    what: 'a named line beside its opener',
+    demo: `${pressed('tall-open')}<p data-sample='sent'>Sent 2 times</p>${SHEET}`,
+    measured: [TALL],
+    isShown: true,
+  },
+  {
+    what: 'a button measured in place beside its opener',
+    demo: `${pressed('tall-open')}${pressed('beside')}${SHEET}`,
+    measured: [TALL, {sample: 'beside'}],
+    isShown: true,
+  },
+  {
+    what: 'a button measured inside it',
+    demo: `${pressed('tall-open')}<Sheet tall opener={null} action={${pressed('undo')}} />`,
+    measured: [TALL, {sample: 'undo', opener: 'tall-open'}],
+    isShown: true,
+  },
+])
+  test(`a sheet with ${what} counts as ${isShown ? 'shown' : 'missing'}`, PROGRAM, () => {
+    const parts = `
+      export function Sheet({opener, tall, action}: {
+        opener: Element | null; tall?: boolean; action?: ReactNode;
+      }) { return <div hidden={!opener}>{tall}{action}</div>; }`;
+    const imports = "import {Sheet} from '@/components/core/example';";
+    expect(found(SHEET, PLAIN, [...plain, ...measured], {parts, demo, imports})).toEqual(
+      isShown
+        ? []
+        : [
+            'Sheet (src/components/core/example.tsx)',
+            'Sheet tall (src/features/example-page.tsx:2)',
+          ],
+    );
+  });
 
 test('use inside core is no sample, and a listed piece is excused there only', PROGRAM, () => {
   const inside = `

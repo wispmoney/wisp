@@ -185,8 +185,11 @@ function sampleOf(checker: ts.TypeChecker, element: Element, tests: Expectation[
     const around = elementOf(node);
     const sample = around && attributeOf(around, 'data-sample');
     if (sample) {
-      const isMeasured = names(sample).some((name) => tests.some(({opener}) => opener === name));
-      if (isMeasured || attributeOf(around, 'onClick')) openers.push(isMeasured);
+      const isNamedAs = (use: 'opener' | 'sample') =>
+        names(sample).some((name) => tests.some((test) => test[use] === name));
+      const isMeasured = isNamedAs('opener');
+      if (isMeasured || (attributeOf(around, 'onClick') && !isNamedAs('sample')))
+        openers.push(isMeasured);
     }
     ts.forEachChild(node, walk);
   };
