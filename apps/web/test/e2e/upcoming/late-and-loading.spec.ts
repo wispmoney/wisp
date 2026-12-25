@@ -130,14 +130,20 @@ for (const {width, height, today, weeks} of [
       await boxOf(page.getByRole('navigation').filter({visible: true})),
     ];
     expect(first.y + first.height).toBeLessThanOrEqual(dock.y);
-
-    await page.goto('/upcoming?day=2026-09-24');
-    const chosen = section(page, 'Thursday 24 September');
-    await expect(row(chosen, 'Example Energy')).toBeVisible();
-    await chosen.getByRole('button', {name: 'All dates'}).click();
-    await expect(late).toBeVisible();
-    await expect(calendarDay(page, '2026-10-20')).toBeFocused();
   });
+
+test('on a phone, All dates after a late day of an earlier week brings Late back and focuses the next payment day', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await page.goto('/upcoming?day=2026-09-24');
+  const chosen = section(page, 'Thursday 24 September');
+  await expect(row(chosen, 'Example Energy')).toBeVisible();
+  await chosen.getByRole('button', {name: 'All dates'}).click();
+  await expect(section(page, 'Late')).toBeVisible();
+  await expect(calendarDay(page, '2026-10-20')).toBeFocused();
+});
 
 const recordReadable = (page: Page) =>
   page.addInitScript(() => {
