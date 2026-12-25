@@ -1365,7 +1365,7 @@ export function Catalogue() {
                   ['row-whole-detail-under', 'w-72', 'Higher than usual'],
                 ] as const
               ).map(([sample, width, secondValue]) => (
-                <div key={sample} className={cn('@container/rows', width)}>
+                <div key={sample} className={cn('@container/rows max-w-full', width)}>
                   <Row
                     data-sample={sample}
                     leading={<Mark icon={<ShoppingBasket />} />}

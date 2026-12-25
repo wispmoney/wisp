@@ -2100,6 +2100,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'payment-calendar-waits',
+      part: '[data-day="2026-06-15"] > span:last-child > span:first-child',
+      wide: {paddingLeft: 8.5, paddingRight: 8.5},
+    },
+    {
+      sample: 'payment-calendar-waits',
       part: '[data-day="2026-06-22"]',
       both: {height: 89},
       wide: {height: 87.3},

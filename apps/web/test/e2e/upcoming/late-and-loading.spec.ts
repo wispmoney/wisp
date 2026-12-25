@@ -139,20 +139,33 @@ const movedTexts = (page: Page) =>
       .map(([name, places]) => `${name}: ${places.join(' ')}`),
   );
 
-for (const width of [1440, 390])
-  test(`no words move while Upcoming loads at ${width}px: first with a bill 3 weeks late, then once it is paid`, async ({
+for (const {width, visits, wait, title} of [
+  {width: 1440, visits: [[ENERGY, PHONE], [PHONE]], wait: 0, title: 'a late bill, then paid'},
+  {width: 390, visits: [[ENERGY, PHONE], [PHONE]], wait: 0, title: 'a late bill, then paid'},
+  {
+    width: 1440,
+    visits: [[PHONE], [ENERGY, PHONE]],
+    wait: 3000,
+    title: 'after 3 seconds each, nothing late, then an older late bill',
+  },
+])
+  test(`the calendar waits for the payments and no words move at ${width}px: ${title}`, async ({
     page,
   }) => {
+    test.slow();
     await page.setViewportSize({width, height: 900});
     await recordReadable(page);
-    for (const bills of [[ENERGY, PHONE], [PHONE]]) {
+    for (const bills of visits) {
       await mockRecurringPage(page, recurringLists(bills));
       const release = await holdRequests(page, EXPECTED, {times: 1});
       const today = calendarDay(page, TODAY).getByText('15', {exact: true});
       try {
         await page.goto('/upcoming');
         await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(async (ms) => {
+          await document.fonts.ready;
+          await new Promise((resolve) => setTimeout(resolve, ms));
+        }, wait);
         await expect(today).toBeHidden();
       } finally {
         release();
@@ -163,31 +176,6 @@ for (const width of [1440, 390])
       expect(await movedTexts(page)).toEqual([]);
     }
   });
-
-test('the calendar waits as long as the payments do, and no readable day moves when they bring an older late bill', async ({
-  page,
-}) => {
-  test.slow();
-  await page.setViewportSize({width: 1440, height: 900});
-  await recordReadable(page);
-  for (const bills of [[PHONE], [ENERGY, PHONE]]) {
-    await mockRecurringPage(page, recurringLists(bills));
-    const release = await holdRequests(page, EXPECTED, {times: 1});
-    const today = calendarDay(page, TODAY).getByText('15', {exact: true});
-    try {
-      await page.goto('/upcoming');
-      await expect(today).toBeAttached();
-      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));
-      await expect(today).toBeHidden();
-    } finally {
-      release();
-    }
-    await expect(section(page, 'Late')).toHaveCount(bills.length - 1);
-    await expect(section(page, 'Tuesday 20 October')).toBeVisible();
-    await expect(today).toBeVisible();
-    expect(await movedTexts(page)).toEqual([]);
-  }
-});
 
 test('the late count in All recurring ends at the title when the next 30 days then fail to load, and nothing scrolls once they load', async ({
   page,
@@ -440,7 +428,7 @@ test('a failed read of the lists alone says so in All recurring too', async ({pa
   await expect(page.getByRole('button', {name: 'Back', exact: true})).toBeVisible();
 });
 
-async function amountHeight(line: Locator, amount: string) {
+async function amountTop(line: Locator, amount: string) {
   const [figure, whole] = [await boxOf(line.getByText(amount)), await boxOf(line)];
   return Math.round(figure.y - whole.y);
 }
@@ -454,10 +442,10 @@ for (const width of [390, 1440])
     const hinted = bill(8, 'Example Gym', '2026-10-04', {flags: ['LATE', 'HIGHER_THAN_USUAL']});
     await mockRecurringPage(page, recurringLists([plain, hinted, PHONE]));
     await page.goto('/upcoming');
-    const heightIn = (name: string) => amountHeight(row(page, name), '€30.00');
+    const topIn = (name: string) => amountTop(row(page, name), '€30.00');
     await expect(row(page, 'Example Gym').getByText('Higher than usual')).toBeVisible();
-    expect(await heightIn('Example Rent')).toBe(await heightIn('Example Phone'));
-    expect(await heightIn('Example Gym')).toBeLessThan(await heightIn('Example Phone'));
+    expect(await topIn('Example Rent')).toBe(await topIn('Example Phone'));
+    expect(await topIn('Example Gym')).toBeLessThan(await topIn('Example Phone'));
   });
 
 for (const {width, isUnder} of [
@@ -484,6 +472,23 @@ for (const {width, isUnder} of [
     const [amount, words] = [await boxOf(late.getByText('about €46')), await boxOf(line)];
     expect(amount.y + amount.height <= words.y + 1).toBe(isUnder);
   });
+
+test('a price hint that gets short enough in a refresh shows', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  const ranged = (low: string, high: string) =>
+    recurringLists([{...ENERGY, amountRange: {low, high}}, PHONE]);
+  await mockRecurringPage(page, ranged('19870000.00', '125340000.00'));
+  await page.goto('/upcoming');
+  const late = row(section(page, 'Late'), 'Example Energy');
+  const tooLong = late.getByText('€19,870,000–€125,340,000');
+  await expect(tooLong).toBeAttached();
+  await expect(tooLong).not.toBeInViewport({ratio: 0.1});
+
+  await mockRecurringPage(page, ranged('20.00', '40.00'));
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
+});
 
 for (const at of [atUsualText, atLargeText])
   for (const width of [320, 390])
