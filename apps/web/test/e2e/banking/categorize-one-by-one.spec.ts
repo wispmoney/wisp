@@ -178,23 +178,19 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
   });
 
 for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}))
-  test(`on a ${screen}, Previous shows the chosen category and another one files the same payments anew, and the end lists what went where`, async ({
+  test(`on a ${screen}, Previous shows the chosen category and another one files the same payments anew`, async ({
     page,
     bankData,
   }) => {
-    test.slow();
     const {bankAccounts} = await bankData(market());
     const ids = bankAccounts[0].transactionIds;
     const filings = recordFilings(page);
     const walk = await openFromList(page, viewport);
-    const dialog = await boxOf(walk.root);
     const isWide = viewport === DESKTOP;
     await expect(walk.allCategories.locator('svg.lucide-chevron-down')).toBeVisible({
       visible: !isWide,
     });
     await expect(walk.allCategories.getByText('/')).toBeVisible({visible: isWide});
-    await walk.payments.click();
-    await walk.payment(/3 Nov · Joint savings/).click();
     await walk.onTop(/^Shopping/).click();
     await walk.category('Travel').click();
     await expect(walk.merchant('Example Employer')).toBeVisible();
@@ -207,6 +203,21 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await walk.category('Transportation').click();
     await expect(walk.merchant('Example Employer')).toBeVisible();
     expect(filings[2]).toEqual({ids: [ids[3], ids[4]].sort(), category: 'TRANSPORTATION'});
+  });
+
+for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}))
+  test(`on a ${screen}, the end lists what went where and leads back into a step, and once closed browser Back does not reopen it`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(market());
+    const walk = await openFromList(page, viewport);
+    const dialog = await boxOf(walk.root);
+    await walk.payments.click();
+    await walk.payment(/3 Nov · Joint savings/).click();
+    await walk.onTop(/^Shopping/).click();
+    await walk.category('Travel').click();
+    await expect(walk.merchant('Example Employer')).toBeVisible();
 
     const end = walk.root.getByRole('heading', {name: '2 payments skipped'});
     await pressUntil(walk.skip, end);
@@ -214,12 +225,12 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
       /Example Employer\s*Uncategorized/,
       new RegExp(`${MARKET}\\s*Shopping · 2 payments, Uncategorized · 1 payment`),
-      /City Transit\s*Transportation · 2 payments/,
+      /City Transit\s*Travel · 2 payments/,
     ]);
     await animationsSettled(walk.root);
     expect(await boxOf(walk.root), 'the dialog keeps its size').toEqual(dialog);
     await walk.whereItWent.getByRole('button', {name: /City Transit/}).click();
-    await expect(walk.onTop(/^Transportation/)).toHaveAttribute('aria-pressed', 'true');
+    await expect(walk.onTop(/^Travel/)).toHaveAttribute('aria-pressed', 'true');
     await pressUntil(walk.next, end);
     await walk.finish.click();
     await expect(walk.root).toHaveCount(0);
