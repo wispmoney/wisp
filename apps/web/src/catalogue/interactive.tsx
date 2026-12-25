@@ -196,7 +196,7 @@ function StepDemo() {
           <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
         </StepMovement>
       </div>
-      <div className='flex gap-x-5'>
+      <div className='flex gap-x-6'>
         <Button variant='text' disabled={step === 0} onClick={() => setStep(step - 1)}>
           Previous step
         </Button>
@@ -221,7 +221,7 @@ function StepsUnderDemo() {
           <p className='font-display text-identity text-ink'>{under ?? 'Filters'}</p>
         </StepMovement>
       </div>
-      <div className='flex gap-x-5'>
+      <div className='flex gap-x-6'>
         {under ? (
           <Button variant='text' onClick={() => setUnder(null)}>
             Back to Filters
