@@ -35,7 +35,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines do, and lines before boxes. A box means one thing you can act on. Boxes never sit inside boxes.
 - Corners are rounder on phones and tighter on desktop.
-- A pinned part covers everything that passes under it, also past its sides: `pinned` in `src/index.css`.
+- A pinned part covers everything that passes under it, also past its sides: `pinned-*` (such as `pinned-paper`) in `src/index.css`.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, and a page adds none of its own.

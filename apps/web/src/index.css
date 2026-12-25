@@ -1260,7 +1260,7 @@
     &::after {
       content: '';
       position: absolute;
-      inset-block: 0;
+      inset-block: var(--pinned-rise, 0px) 0;
       width: var(--pinned-cover);
       z-index: -1;
       background-color: inherit;
