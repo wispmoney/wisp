@@ -87,6 +87,16 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.setViewportSize({width: 820, height: 1180});
     await install.click();
     await expect(steps).toHaveAttribute('data-layer', 'sheet');
+    await steps.evaluate((sheet) => {
+      const clear = document.createElement('button');
+      clear.textContent = 'Clear search';
+      clear.addEventListener('click', () => clear.remove());
+      sheet.append(clear);
+    });
+    const clear = steps.getByRole('button', {name: 'Clear search'});
+    await clear.click();
+    await expect(clear).toHaveCount(0);
+    await expect(steps).toBeVisible();
     await page.mouse.click(410, 8);
     await expect(steps).toBeHidden();
     await expect(settingsDialog(page).root).toBeVisible();

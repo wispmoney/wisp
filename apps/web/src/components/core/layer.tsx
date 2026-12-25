@@ -435,8 +435,8 @@ function usePressBeside(box: HTMLElement | undefined, onPress: () => void) {
   const press = useEffectEvent(onPress);
   useEffect(() => {
     if (!box) return;
-    const look = ({target}: MouseEvent) => {
-      if (!box.contains(target as Node) && !isInNotices(target)) press();
+    const look = (event: MouseEvent) => {
+      if (!event.composedPath().includes(box) && !isInNotices(event.target)) press();
     };
     document.addEventListener('click', look);
     return () => document.removeEventListener('click', look);
