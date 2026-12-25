@@ -61,13 +61,13 @@ Code imports only from its own folder and from lower layers.
 - Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
 - The tile shows the merchant's original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile and the merchant donut on Trends read the choice live.
 - A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
-- Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
+- Missing or failed images show the fallback glyph. Failure is keyed to the full source URL, so a new version recovers. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
 ## Fonts
 
-- `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins that list once nothing on it is drawn in Inter, or its text would change font after it appears.
-- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is a family of its own, because letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
-- Start-up with a session waits for Geist, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, which would move buttons at the right edge. The login page waits for none.
+- `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
+- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
+- Start-up with a session waits for Geist, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, moving buttons at the right edge. The login page never waits; Help, the Privacy notice and Terms wait for both typefaces, Help also for its banner.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
 
