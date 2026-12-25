@@ -122,7 +122,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together. Icon files: `config/app-icons.ts`.
-- Interface icons are Lucide, all at one stroke width, with the open page's icon slightly heavier. An icon that means something has a text equivalent.
+- Interface icons are Lucide at one stroke width, slightly heavier for the open page and smallest marks. Icons that mean something have a text equivalent.
 
 ## Enforcement
 
