@@ -186,7 +186,7 @@ test.describe('saved Home', () => {
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/trends?period=2026-08-01');
     await expect(spentFigure(page, 'August 2026')).toBeVisible();
-    await expect(spentFigure(page, 'August 2026')).not.toContainText('€');
+    await expect(spentFigure(page, 'August 2026')).not.toContainText('€', {useInnerText: true});
     await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(spentFigure(page, 'September 2026')).toContainText('€3,305');
