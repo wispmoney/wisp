@@ -680,6 +680,16 @@ function FailedLoads() {
           />
         </div>
       </Specimen>
+      <Specimen state='One line in a row'>
+        <div data-sample='failed-line-in-row'>
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't load the totals"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
+      </Specimen>
       <Specimen state='In a section'>
         <div data-sample='failed-section'>
           <FailedLoad

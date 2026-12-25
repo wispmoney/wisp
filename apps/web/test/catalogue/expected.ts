@@ -471,6 +471,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1', filter: 'none'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
+    {
+      sample: 'primary-long',
+      both: {height: 48, paddingLeft: 8, fontSize: 14.57},
+      wide: {height: 40, fontSize: 14.5},
+    },
+    {
+      sample: 'primary-count',
+      both: {height: 48, paddingLeft: 8, fontSize: 15.36},
+      wide: {height: 40, fontSize: 14.5},
+    },
+    {
+      sample: 'primary-why-off',
+      both: {height: 48, paddingLeft: 8, fontSize: 14.57, opacity: '1'},
+      wide: {height: 40, fontSize: 14.5},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {sample: 'primary-failed', both: {height: 48}, wide: {height: 40}},
   ],
   'Soft button': [
     {
@@ -949,6 +966,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       lightWide: {backgroundColor: '#e1ecea', color: '#026956'},
       darkWide: {backgroundColor: '#1e2927', color: '#77d9bd'},
     },
+    {sample: 'row-wrapped', both: {height: 69.19}, wide: {height: 51}},
   ],
   'Totals and headings': [
     {
@@ -1025,6 +1043,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {sample: 'message-heading', part: 'h2', both: {fontSize: 22.8}, wide: {fontSize: 24.8}},
   ],
   'Line chart': [
     {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
@@ -1412,6 +1431,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 256, height: 51},
       wide: {height: 44},
     })),
+    {sample: 'choice-part', both: {height: 51, paddingLeft: 32}, wide: {height: 44}},
   ],
   'Search field': [
     {
@@ -1832,6 +1852,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
     },
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
+    {sample: 'switch-hover', both: {height: 54}},
   ],
   Tabs: [
     {
@@ -2248,6 +2269,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'steady', part: 'button', both: {height: 24}},
+    {sample: 'property-busy', both: {height: 46}, wide: {height: 39}},
+    {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
@@ -2339,6 +2362,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-hover', ...paint('textDecorationColor', ACTION)},
     {sample: 'link-inline-focus', ...FOCUS_INSIDE},
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
+    {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
+    {sample: 'row-ruled-loading', both: {height: 67.81}},
+    {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
   ],
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
@@ -2352,6 +2378,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
+    {sample: 'task-close', both: {height: 75.58}, wide: {height: 53.88}},
+    {sample: 'task-long', both: {height: 162.5}, wide: {height: 88.75}},
   ],
   'Rows with a switch': [
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
@@ -2385,6 +2413,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
+    {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
@@ -2564,6 +2593,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', COLOURS.negative),
     },
     {
+      sample: 'date-range-wrong-from',
+      part: ':has(~ * input) [aria-invalid=true]',
+      both: {height: 46},
+      wide: {height: 40},
+    },
+    {
       sample: 'date-range',
       part: '[aria-pressed="true"] > span',
       ...paint('color', ACTION),
@@ -2694,6 +2729,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
+    {sample: 'bank-mark-unnamed', both: {width: 31, height: 31}},
   ],
   'Filter chip and filter button': [
     {
@@ -2745,6 +2781,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {sample: 'list-end-cells', both: {height: 129}, wide: {height: 103}},
   ],
 };
 

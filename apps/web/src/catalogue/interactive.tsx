@@ -138,7 +138,6 @@ function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) 
       <div hidden={step === 2} className='flex flex-col gap-3'>
         <DateRange presets={PERIODS} value={dates} onChange={setDates} />
         <TextField
-          data-sample='filters-note'
           label='Note contains'
           value={note}
           onChange={(event) => setNote(event.target.value)}
@@ -403,12 +402,7 @@ function TransactionBody() {
   const [others, setOthers] = useState(false);
   return (
     <div className='flex flex-col gap-3'>
-      <TextField
-        data-sample='panel-note'
-        label='Note'
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      <TextField label='Note' value={note} onChange={(event) => setNote(event.target.value)} />
       <Switch
         label='Include other visits'
         detail='4 more at Example Shop'
@@ -444,7 +438,7 @@ function PanelDemo() {
           />
         ))}
       </div>
-      <div ref={setHost} data-sample='panel-host' className='min-h-0' />
+      <div ref={setHost} className='min-h-0' />
       <Layer
         open={depth > 0}
         title='Transaction'
@@ -806,6 +800,11 @@ function ChoiceStates() {
       <Specimen state='Several, not ticked'>
         <Choice data-sample='choice-many-off' many checked={false}>
           Eating out
+        </Choice>
+      </Specimen>
+      <Specimen state='Part of the one above'>
+        <Choice data-sample='choice-part' many isPartOfAbove checked={false}>
+          Own transfers
         </Choice>
       </Specimen>
       <Specimen state='Long text'>
@@ -1229,6 +1228,17 @@ function DateRangeStates() {
               text: wrong.from && wrong.to && wrong.from > wrong.to ? WRONG_DATES : undefined,
               room: [WRONG_DATES],
             }}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='The first date is wrong'>
+        <div data-sample='date-range-wrong-from'>
+          <DateRange
+            presets={[]}
+            value={wrong}
+            onChange={setWrong}
+            wrong='from'
+            failure={{text: WRONG_DATES, room: [WRONG_DATES]}}
           />
         </div>
       </Specimen>

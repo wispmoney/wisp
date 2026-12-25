@@ -886,7 +886,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
   return (
     <div className='flex flex-col gap-4'>
       <Switch
-        data-sample='fails-switch'
         label='Hide from lists'
         detail='And from every total'
         failure={hide.inPlace}
@@ -918,7 +917,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
         />
       </div>
       <TextField
-        data-sample='fails-name'
         label='Name'
         hint='Your bank does not see this name.'
         value={name}
@@ -942,7 +940,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
         </Button>
       </div>
       <TextField
-        data-sample='fails-place'
         label='Place'
         value={place}
         onChange={(event) => {

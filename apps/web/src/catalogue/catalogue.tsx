@@ -43,7 +43,7 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
-import {SectionHeading} from '@/components/core/section-heading';
+import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
@@ -432,11 +432,7 @@ export function Catalogue() {
 
       <Chapter id='values' title='Space, corners, depth and motion'>
         <ValueList names={VALUES} />
-        <div
-          data-sample='shadow-float'
-          className='mt-6 h-16 rounded-input bg-paper shadow-float'
-          aria-hidden
-        />
+        <div className='mt-6 h-16 rounded-input bg-paper shadow-float' aria-hidden />
       </Chapter>
 
       <Chapter id='total' title='Totals and headings'>
@@ -528,6 +524,11 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Heading of a message'>
+            <div data-sample='message-heading'>
+              <MessageHeading title='Your data is on its way' />
+            </div>
+          </Specimen>
           <Specimen state='Long heading'>
             <div data-sample='section-heading-long'>
               <SectionHeading title={LONG_NAME} />
@@ -561,6 +562,19 @@ export function Catalogue() {
             <Button data-sample='primary-disabled' disabled>
               Show 6 transactions
             </Button>
+          </Specimen>
+          <Specimen state='Long label in a narrow place, a count, and why it is off'>
+            <div className='@container flex w-60 flex-col gap-2'>
+              <Button data-sample='primary-long' label='long'>
+                Change 6 transactions
+              </Button>
+              <Button data-sample='primary-count' label='count'>
+                Show 6 transactions
+              </Button>
+              <Button data-sample='primary-why-off' label='why-off' disabled>
+                Connect to save
+              </Button>
+            </div>
           </Specimen>
           <Specimen state='Waiting'>
             <form>
@@ -1395,6 +1409,15 @@ export function Catalogue() {
               secondValue='−€23.40'
             />
           </Specimen>
+          <Specimen state='Detail on as many lines as it needs'>
+            <Row
+              data-sample='row-wrapped'
+              look='wrapped'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail={LONG_NAME}
+            />
+          </Specimen>
           <Specimen state='Account on two lines from 1211 px'>
             <Row
               data-sample='row-cells-long'
@@ -1587,6 +1610,17 @@ export function Catalogue() {
                 noun='transactions'
                 failure={null}
               />
+              <div data-sample='list-end-cells'>
+                <ListEnd
+                  cells
+                  pages={{...NEXT_PAGES, isFetchingNextPage: true}}
+                  loaded={50}
+                  total={120}
+                  pageSize={50}
+                  noun='transactions'
+                  failure={null}
+                />
+              </div>
               <div data-sample='list-end-failed'>
                 <ListEnd
                   pages={{...NEXT_PAGES, isFetchNextPageError: true}}
