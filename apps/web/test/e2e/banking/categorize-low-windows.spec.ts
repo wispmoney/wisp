@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test} from '../../fixtures';
-import {animationsSettled, atLargeText, atUsualText, boxOf} from '../../utils/layout';
+import {animationsSettled, atLargeText, atUsualText, boxOf, layoutShifts} from '../../utils/layout';
 import {pressUntil} from '../../utils/transaction-category';
 
 test.beforeEach(async ({page, bankData}) => {
@@ -74,12 +74,12 @@ for (const viewport of [
     await page.mouse.wheel(0, 2000);
     await expect(walk.allCategories).toBeInViewport({ratio: 0.9});
     await expect(walk.skip).toBeInViewport({ratio: 0.9});
-    const left = (await boxOf(walk.header)).y;
+    const left = await boxOf(walk.header);
     await walk.skip.click();
     await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});
     await pressUntil(walk.previous, walk.merchant('Example Market'));
     await animationsSettled(walk.root);
-    expect((await boxOf(walk.header)).y).toBe(left);
+    expect(layoutShifts(left, await boxOf(walk.header))).toEqual([]);
   });
 
 test('a step starts at its top, also when Skip follows right after All categories', async ({
