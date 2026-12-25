@@ -140,16 +140,12 @@ export function recurringExpected(
 }
 
 const SLOW_BANK_ACCOUNT = '00000000-0000-4000-8000-000000000303';
+export const SLOW_BANK = 'BeispielgenossenschaftsbankOberallgäuNiederbayern';
 const SLOW_CONNECTION: BankConnection = {
   ...MOCK_CONNECTION,
   id: '00000000-0000-4000-8000-000000000304',
-  bankAccounts: [
-    {
-      ...MOCK_CONNECTION.bankAccounts[0],
-      id: SLOW_BANK_ACCOUNT,
-      bankName: 'BeispielgenossenschaftsbankOberallgäuNiederbayern',
-    },
-  ],
+  aspspName: SLOW_BANK,
+  bankAccounts: [{...MOCK_CONNECTION.bankAccounts[0], id: SLOW_BANK_ACCOUNT}],
 };
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');

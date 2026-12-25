@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {everydayRecurring, variableBill, yearlyBillOnly} from '../../data/recurring-bank-data.data';
-import {mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
+import {SLOW_BANK, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
@@ -328,6 +328,7 @@ for (const {name, data, scrolls} of realData) {
     const open = (page: Page) => async () => {
       const lists = seriesLists(page);
       await page.goto('/upcoming');
+      await expect(page.getByText(`No data yet from ${SLOW_BANK}`).first()).toBeAttached();
       return lists;
     };
 
@@ -359,6 +360,7 @@ test.describe('with worst-case data', () => {
       const lists = worstCaseRecurring();
       await mockRecurringPage(page, lists);
       await page.goto('/upcoming');
+      await expect(page.getByText(`No data yet from ${SLOW_BANK}`).first()).toBeAttached();
       return lists;
     };
 
