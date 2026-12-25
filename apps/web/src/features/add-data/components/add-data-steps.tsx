@@ -219,6 +219,7 @@ export function AddDataSteps({
           onRetry={() => bank && void connect(bank)}
           onPickBank={pickBank}
           onImportInstead={importInstead}
+          awaitsImportAnswer={awaitsImportAnswer}
           {...starting}
         />
       );

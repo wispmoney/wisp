@@ -113,6 +113,7 @@ export function NotConnected({
   onRetry,
   onPickBank,
   onImportInstead,
+  awaitsImportAnswer,
   isStarting,
   failure,
 }: StartProps & {
@@ -121,6 +122,7 @@ export function NotConnected({
   onRetry: () => void;
   onPickBank: () => void;
   onImportInstead?: () => void;
+  awaitsImportAnswer: boolean;
 }) {
   const {title, text} = returnedWords(result, bank);
   return (
@@ -147,8 +149,13 @@ export function NotConnected({
           ) : (
             <Button onClick={onPickBank}>Choose a bank</Button>
           )}
-          {onImportInstead && (
-            <Button variant='text' locked={isStarting} onClick={onImportInstead}>
+          {(onImportInstead || awaitsImportAnswer) && (
+            <Button
+              variant='text'
+              locked={isStarting}
+              onClick={onImportInstead}
+              className={onImportInstead ? undefined : 'invisible'}
+            >
               Import a statement instead
             </Button>
           )}

@@ -296,6 +296,31 @@ test.describe('Connect a bank from Add data', () => {
       expect(await places()).toEqual(before);
     });
 
+  test('on a phone, the buttons after an unfinished connection stand still while Wisp checks whether importing is on', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const release = await holdRequests(page, `${API_URL}/bank-imports`);
+    const {root, heading} = addDataPage(page);
+    const retry = root.getByRole('button', {name: 'Try again'});
+    const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+    let before!: Awaited<ReturnType<typeof boxOf>>;
+    try {
+      await page.goto(
+        `/add-data?step=returned&result=cancelled&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`,
+      );
+      await expect(heading(`You didn't finish at ${BANK.name}`)).toBeVisible();
+      await animationsSettled(root);
+      await expect(importInstead).toHaveCount(0);
+      before = await boxOf(retry);
+    } finally {
+      release();
+    }
+    await expect(importInstead).toBeVisible();
+    expect(await boxOf(retry)).toEqual(before);
+  });
+
   test('a new bank missing from the saved list counts as still being read, and is asked for until it is there', async ({
     page,
     freshAccount: _account,
