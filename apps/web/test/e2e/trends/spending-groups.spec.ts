@@ -227,7 +227,7 @@ for (const {width, height} of [
 const merchantDetails = (page: Page) =>
   page.getByRole('complementary', {name: 'Merchant', exact: true});
 
-test('Escape puts a picked day away before it closes a merchant’s details, and the day stays away', async ({
+test('Escape puts a picked day away before a second press closes a merchant’s details, and the day stays away', async ({
   page,
   bankData,
 }) => {
@@ -246,9 +246,11 @@ test('Escape puts a picked day away before it closes a merchant’s details, and
   await expect(details).toBeVisible();
   await expect(label).toHaveText('Spent, to 30 Oct');
   await chart.focus();
-  await page.keyboard.press('Escape');
+  for (let repeat = 0; repeat < 6; repeat++) await page.keyboard.down('Escape');
+  await nextFrames(page);
   await expect(label).toHaveText('Spent');
   await expect(details).toBeVisible();
+  await page.keyboard.up('Escape');
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
   await expect(first).toBeFocused();
