@@ -64,7 +64,7 @@ export function DocumentLayout({
         <header
           className={cn(
             'flex flex-wrap items-center justify-between gap-x-6',
-            !isInApp && 'min-h-access-top',
+            !isInApp && 'pt-2.5',
           )}
         >
           {!isInApp && <Wordmark />}
