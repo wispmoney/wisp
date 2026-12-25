@@ -53,7 +53,7 @@ export function AppPhoneHeader() {
   return (
     <header
       data-testid='app-phone-header'
-      className='scroll-lid-paper flex min-h-12 shrink-0 items-center border-b border-transparent transition-colors duration-200 [--page-inset:--spacing(4)] has-data-frame-row:min-h-0 has-data-stuck:border-border has-data-sub-page-bar:border-border has-data-sub-page-bar:px-1 has-[[data-frame-slot]:empty]:hidden motion-reduce:transition-none md:hidden'
+      className='scroll-lid-paper flex min-h-12 shrink-0 items-center border-b border-transparent transition-colors duration-200 [--page-inset:--spacing(4)] group-data-scrolled/shell:[--lid-over:var(--spacing-hairline)] has-data-frame-row:min-h-0 has-data-stuck:border-border has-data-sub-page-bar:border-border has-data-sub-page-bar:px-1 has-[[data-frame-slot]:empty]:hidden motion-reduce:transition-none md:hidden'
     >
       <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
     </header>

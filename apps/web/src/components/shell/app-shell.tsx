@@ -6,6 +6,7 @@ import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsWide} from '@/hooks/use-is-wide';
+import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
@@ -15,11 +16,16 @@ import {useNavInPage} from './use-nav-in-page';
 
 export function AppShell({children}: {children: ReactNode}) {
   const [pageTop, setPageTop] = useState<HTMLElement | null>(null);
+  const [pageStart, isScrolled] = useScrolledAbove();
   const isNavInPage = useNavInPage();
   const isNavOverPage = !useIsWide() && !isNavInPage;
   return (
-    <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
-      <header className='max-wide:contents wide:scroll-lid-paper wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:px-edge'>
+    <div
+      data-app-shell=''
+      data-scrolled={isScrolled || undefined}
+      className='group/shell flex h-dvh flex-col bg-paper'
+    >
+      <header className='group-data-scrolled/shell:[--lid-over:var(--spacing-hairline)] max-wide:contents wide:scroll-lid-paper wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:px-edge'>
         <div className='flex shrink-0 max-wide:hidden'>
           <Wordmark {...PAGE_LINK} />
         </div>
@@ -34,19 +40,20 @@ export function AppShell({children}: {children: ReactNode}) {
       <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
         <AppStateLine
           place='strip'
-          className='scroll-lid-paper mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6'
+          className='scroll-lid-paper mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 group-data-scrolled/shell:[--lid-over:var(--spacing-hairline)] wide:hidden md:group-has-data-old-column/main:px-6'
         />
         <AppPhoneHeader />
         <ScrollArea
           type='auto'
-          className='under-lid min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:block! max-wide:[&>[data-radix-scroll-area-viewport]>div]:pb-dock-band'
+          className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:block! max-wide:[&>[data-radix-scroll-area-viewport]>div]:pb-dock-band'
           viewportProps={{
             'data-page-scroller': '',
-            className: 'lid-room relative overscroll-contain max-md:overscroll-auto',
+            className: 'relative overscroll-contain max-md:overscroll-auto',
             onKeyUp: isNavOverPage ? keepFocusClearOfNav : undefined,
           }}
           scrollbarProps={{className: 'z-30'}}
         >
+          <div ref={pageStart} aria-hidden className='-mb-px h-px' />
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>

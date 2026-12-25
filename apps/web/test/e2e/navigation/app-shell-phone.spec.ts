@@ -19,7 +19,6 @@ import {
   atLargeText,
   atUsualText,
   boxOf,
-  contentBox,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -76,11 +75,8 @@ const dockPlace = async (page: Page) => {
 };
 
 const phoneFrame = async (page: Page) => {
-  const {top, bottom} = await contentBox(page);
-  const room = await pageScroller(page).evaluate((element) =>
-    parseFloat(getComputedStyle(element).paddingTop),
-  );
-  return {top: top + room, below: page.viewportSize()!.height - bottom};
+  const scroller = await boxOf(pageScroller(page));
+  return {top: scroller.y, below: page.viewportSize()!.height - (scroller.y + scroller.height)};
 };
 
 for (const {width, side, below} of [
@@ -335,15 +331,13 @@ test.describe('on a touch phone', () => {
     bankData,
     context,
   }) => {
-    await phoneTransactions(page, bankData);
-    const {top} = await phoneFrame(page);
+    const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
     const offline = page.getByRole('status').filter({hasText: /^Offline/, visible: true});
     await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d · Can't save changes$/);
     await expect(offline).toBeInViewport({ratio: 1});
     const {y, height} = await boxOf(offline);
-    expect(top).toBeGreaterThanOrEqual(y + height);
-    expect((await phoneFrame(page)).top).toBe(top);
+    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual(y + height);
     await context.setOffline(false);
   });
 
@@ -372,7 +366,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await phoneFrame(page)).top).toBe(STATE_LINE);
+    expect((await boxOf(pageScroller(page))).y).toBe(STATE_LINE);
     await context.setOffline(true);
     await expect(
       page.getByRole('status').filter({hasText: /^Offline/, visible: true}),

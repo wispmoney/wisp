@@ -1329,18 +1329,19 @@
 
 @utility scroll-lid-* {
   --lid-on: --value(--color-*);
+  --lid-drop: calc(var(--lid-gap, 0px) + var(--lid-over, 0px));
   position: relative;
   z-index: 30;
   margin-bottom: var(--lid-gap, 0px);
   background-color: var(--lid-on);
   box-shadow:
-    calc(var(--lid-past, 0px) * -1) var(--lid-gap, 0px) var(--lid-on),
-    var(--lid-past, 0px) var(--lid-gap, 0px) var(--lid-on);
+    calc(var(--lid-past, 0px) * -1) var(--lid-drop) var(--lid-on),
+    var(--lid-past, 0px) var(--lid-drop) var(--lid-on);
   @media (forced-colors: active) {
     &::after {
       content: '';
       position: absolute;
-      inset: 100% calc(var(--lid-past, 0px) * -1) calc(var(--lid-gap, 0px) * -1);
+      inset: 100% calc(var(--lid-past, 0px) * -1) calc(var(--lid-drop) * -1);
       background-color: inherit;
     }
   }
