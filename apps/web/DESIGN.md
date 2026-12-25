@@ -99,16 +99,16 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 ## States
 
-Every component and screen is designed for loading, refreshing, empty, no matches, failed, offline and long content.
+Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home: its lower sections are one shape until they answer, 2 seconds at most, so nothing being read moves. A refresh keeps the old figures until the new ones arrive.
+- **Loading** has the shape of what is coming. Headings and controls are there at once, except on a first visit to Home: its lower sections are one shape until they answer, 2 seconds at most, so nothing moves. Pages without data stay grey until file import is known (1.8 seconds at most). A refresh keeps the old figures until the new ones arrive.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, with the reason in words.
-- **The state line** says that figures are older: offline, or after a refresh that failed. Its place is kept free: above a phone's title, or in the top bar against the profile button.
-- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app, whose top bar has the full name, with an icon.
+- **The state line** says that figures are older: offline, or after a failed refresh. Its place is kept free: above a phone's title, or in the top bar against the profile button.
+- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app with an icon.
 
 ## Motion, vibration and sound
 

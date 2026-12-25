@@ -1,6 +1,7 @@
 import type {SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
+import {usePageContent} from '@/components/shared/page-status';
 
 import {useCashFlowHistory} from '../api/use-cash-flow-history';
 import type {InsightsSearch} from '../types/trends-search';
@@ -26,6 +27,7 @@ export function CashFlowTab({
 }) {
   const cashFlow = useCashFlowHistory(today);
   const {history} = cashFlow;
+  usePageContent(history !== undefined);
   if (history?.size === 0)
     return (
       <BandMessage title='No history yet'>

@@ -28,7 +28,11 @@ export function placeOf(shown: HTMLElement) {
   };
 }
 
-export function useRetry(failed: RefObject<HTMLElement | null>, retry: () => unknown) {
+export function useRetry(
+  failed: RefObject<HTMLElement | null>,
+  retry: () => unknown,
+  successorOf: (shown: HTMLElement) => () => HTMLElement | undefined = placeOf,
+) {
   const [retrying, setRetrying] = useState(false);
   const [tries, setTries] = useState(0);
   const onGone = useRef<(() => void) | null>(null);
@@ -36,7 +40,7 @@ export function useRetry(failed: RefObject<HTMLElement | null>, retry: () => unk
   useEffect(() => () => onGone.current?.(), []);
 
   const followFocus = (shown: HTMLElement) => {
-    const successor = placeOf(shown);
+    const successor = successorOf(shown);
     movedOn.current.abort();
     const moved = (movedOn.current = new AbortController());
     const onPress = ({target}: Event) => {

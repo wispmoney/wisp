@@ -1,10 +1,10 @@
 import {useMemo} from 'react';
 
 import {useGetBankTransactionCashFlow} from '@/features/banking/api/use-get-bank-transaction-cash-flow';
-import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {historyFrom} from '@/utils/history';
 
 import {cashFlowHistory} from '../utils/cash-flow-months';
+import {useFiguresAccepted} from './use-figures-accepted';
 
 export function useCashFlowHistory(today: string) {
   const {cashFlow, isPlaceholderData, isError, error, refetch} = useGetBankTransactionCashFlow(
@@ -13,11 +13,15 @@ export function useCashFlowHistory(today: string) {
     today,
     today,
   );
-  const accepted = useSettledCurrencyAccepted();
+  const accepted = useFiguresAccepted();
   const shown =
     cashFlow &&
     !isPlaceholderData &&
-    (cashFlow.periods.length === 0 || accepted(cashFlow.baseCurrency))
+    accepted({
+      hasData: cashFlow.periods.some(({spending}) => spending !== null),
+      currency: cashFlow.baseCurrency,
+      hasAmounts: cashFlow.periods.length > 0,
+    })
       ? cashFlow
       : undefined;
   const history = useMemo(

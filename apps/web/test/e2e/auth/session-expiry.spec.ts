@@ -306,9 +306,12 @@ test('redirects to login when the session expires before a password change is se
   await page.goto('/settings/security');
   for (const response of initialResponses) await (await response).finished();
 
+  await securitySettings(page).changePassword.click();
+  await securitySettings(page).currentPassword.fill(freshAccount.password);
+  await securitySettings(page).newPassword.fill('newSecurePassword123');
   await page.context().clearCookies();
   const changeResponse = page.waitForResponse(`${API_URL}/auth/change-password`);
-  await securitySettings(page).changePasswordTo(freshAccount.password, 'newSecurePassword123');
+  await securitySettings(page).confirmPassword.click();
   expect((await changeResponse).status()).toBe(401);
 
   await expect(page.getByText('Your session has expired')).toBeVisible();

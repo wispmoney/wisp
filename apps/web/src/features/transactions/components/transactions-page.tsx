@@ -420,7 +420,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <span className='sr-only' role='status'>
             Loading transactions
           </span>
-          <RowBones count={8} />
+          <RowBones count={8} cells />
         </div>
       );
     if (rows.length === 0) return emptyState();
@@ -454,6 +454,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             total={total}
             pageSize={PAGE_SIZE}
             noun={NOUN}
+            cells
             failure={
               pages.isFetchNextPageError && !wasToasted(pages.error)
                 ? `Couldn't load more ${NOUN}.`

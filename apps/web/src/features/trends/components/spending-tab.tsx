@@ -1,6 +1,7 @@
 import type {SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
+import {usePageContent} from '@/components/shared/page-status';
 import {LoadErrorState} from '@/components/shared/state-message';
 
 import {usePeriodSpending} from '../api/use-period-spending';
@@ -33,6 +34,7 @@ export function SpendingTab({
     period.start,
     today,
   );
+  usePageContent(spending !== undefined);
   const missing = spending && noData(spending, period);
   if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
   return (

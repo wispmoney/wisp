@@ -7,6 +7,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +17,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
-import {ignoresNotices} from './notice';
+import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
@@ -45,6 +46,8 @@ export type LayerProps = {
   footer?: ReactNode;
   children: ReactNode;
 };
+
+const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
@@ -245,6 +248,7 @@ export function Layer({
     const target = wanted ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
+  const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
     getBoundingClientRect: () => {
@@ -260,6 +264,7 @@ export function Layer({
       onBack();
     } else onClose();
   });
+  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
     openerOf(opener),
@@ -307,7 +312,7 @@ export function Layer({
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
-            <Drawer.Portal>
+            <Drawer.Portal container={container} className={container && 'absolute'}>
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
@@ -356,7 +361,7 @@ export function Layer({
       )}
       {presentation === 'popover' && (
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
-          <Popover.Portal>
+          <Popover.Portal container={container} className={container && 'absolute'}>
             <Popover.Positioner
               anchor={above ? anchor : openerOf(opener)}
               side={side}
@@ -493,6 +498,18 @@ function Panel({
   );
 }
 
+function usePressBeside(box: HTMLElement | undefined, onPress: () => void) {
+  const press = useEffectEvent(onPress);
+  useEffect(() => {
+    if (!box) return;
+    const look = (event: MouseEvent) => {
+      if (!event.composedPath().includes(box) && !isInNotices(event.target)) press();
+    };
+    document.addEventListener('click', look);
+    return () => document.removeEventListener('click', look);
+  }, [box]);
+}
+
 function useStepFocus(
   open: boolean,
   title: string,
@@ -544,7 +561,12 @@ function useStepFocus(
     shown.current = title;
     const place = target ?? titleRef.current;
     place?.focus({preventScroll: true});
-    place?.scrollIntoView({block: 'nearest'});
+    const showPlace = () => void place?.scrollIntoView({block: 'nearest'});
+    showPlace();
+    // Base UI: scrolls a new list to its ticked option in the next frame.
+    let frame = 0;
+    queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
+    return () => cancelAnimationFrame(frame);
   }, [open, title, titleRef, body]);
 }
 

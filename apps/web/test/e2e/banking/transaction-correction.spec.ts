@@ -14,6 +14,7 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
@@ -21,6 +22,7 @@ import {
   atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
+  isInScroller,
   layoutShifts,
   pastTheCover,
   scrollUnderFinger,
@@ -631,3 +633,32 @@ test('merchant history lists every transaction at the merchant, loads more under
   await expect(details.step).toHaveText('Transaction');
   await expect(details.amount).toHaveText('-€1.00');
 });
+
+for (const viewport of [
+  {width: 1440, height: 280},
+  {width: 390, height: 250},
+])
+  test(`in a window of ${viewport.width} by ${viewport.height} a payment's categories open at their title and search`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-12-10',
+          transactions: [{...payment('2026-12-02', '-12.40'), category: 'TRAVEL'}],
+        },
+      ],
+    });
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions');
+    await row(page, '-€12.40').open.click();
+    const details = transactionDetails(page);
+    await details.category.click();
+    await expect(details.option('Travel')).toHaveAttribute('aria-selected', 'true');
+    await nextFrames(page);
+    await animationsSettled(details.root);
+    await expect(details.heading('Category')).toBeFocused();
+    for (const part of [details.heading('Category'), details.findCategory])
+      expect(await isInScroller(part)).toBe(true);
+  });

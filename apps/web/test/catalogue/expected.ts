@@ -525,6 +525,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
     {
+      sample: 'link-quiet',
+      both: {height: 44, fontSize: 14.8, textDecorationLine: 'none'},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'link-quiet-hover', ...paint('color', ACTION)},
+    {sample: 'link-quiet-focus', part: '::after', ...FOCUS_INSIDE},
+    {
+      sample: 'link-quiet-current',
+      ...paints(paint('color', INK), paint('textDecorationColor', ACTION)),
+      both: {textDecorationLine: 'underline'},
+    },
+    {
+      sample: 'link-list',
+      both: {height: 44, paddingTop: 4, fontFamily: GEIST},
+      wide: {height: 34},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'link-list-hover', ...paint('color', ACTION)},
+    {sample: 'link-list-focus', part: '::after', ...FOCUS_INSIDE},
+    {
       sample: 'link-text-focus',
       part: '::after',
       ...FOCUS_INSIDE,
@@ -1071,12 +1092,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
-      part: '[data-bone-row] > span',
-      both: {height: 42, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
+      part: '.row-bones',
+      both: {height: 39.94, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
+      wide: {height: 38},
     },
     {
       sample: 'bones',
-      part: '[data-bone-row]:nth-child(2) > span',
+      part: '[data-bone-row]:nth-child(2) .row-bones',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
@@ -1093,6 +1115,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Empty state': [
+    {
+      sample: 'page-message',
+      part: 'h2',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'page-message',
+      part: 'p',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'fills-in', part: 'li > div', both: {columnGap: 12}, wide: {columnGap: 11}},
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
@@ -1557,6 +1593,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
+    {
+      sample: 'select-field-action',
+      part: 'button[data-variant=primary]',
+      both: {height: 48, width: 350, paddingLeft: 16, paddingRight: 16},
+      wide: {height: 40, width: 107.19, paddingLeft: 24, paddingRight: 24},
+    },
     {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
     {sample: 'select-field-press', part: 'button', ...PRESS},
     {sample: 'select-field-disabled', part: 'button', both: {opacity: '0.5'}},
@@ -1624,6 +1666,25 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=alert]',
       both: {fontSize: 12.64, height: 18.95},
       ...paint('color', COLOURS.negative),
+    },
+  ],
+  'Support banner': [
+    {
+      sample: 'support-banner',
+      part: '[role=status]',
+      both: {paddingTop: 16, paddingLeft: 16, columnGap: 12},
+    },
+    {
+      sample: 'support-banner',
+      part: 'p',
+      both: {fontFamily: GEIST},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'support-banner',
+      part: 'svg',
+      both: {width: 18, height: 18},
+      ...paint('color', ATTENTION),
     },
   ],
   'Message in a form': [
@@ -2123,6 +2184,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'link-inline',
+      both: {textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-inline-address',
       both: {textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
