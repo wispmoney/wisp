@@ -78,12 +78,17 @@ for (const viewport of [
   });
 
 test('a step starts at its top, also when the last one was still scrolling', async ({page}) => {
-  const walk = await openWalk(page, {width: 320, height: 568});
+  const walk = await openWalk(page, {width: 390, height: 640});
+  await expect(walk.allCategories).toBeInViewport({ratio: 1});
   const start = await boxOf(walk.header);
   const skip = await walk.skip.elementHandle();
   await walk.root.evaluate((root, button) => {
-    const press = () => (button as HTMLElement).click();
-    root.addEventListener('scroll', press, {capture: true, once: true});
+    const press = ({target}: Event) => {
+      if ((target as Element).scrollTop < 20) return;
+      root.removeEventListener('scroll', press, true);
+      (button as HTMLElement).click();
+    };
+    root.addEventListener('scroll', press, true);
   }, skip);
   await walk.allCategories.click();
   await expect(walk.merchant('City Transit')).toBeVisible();
