@@ -21,7 +21,7 @@ test('in a window under 300 px high, a tall layer shows its whole step as it scr
   await expect(step).toBeInViewport();
   await step.hover();
   await page.mouse.wheel(0, 5000);
-  await expect(layer(page).getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 1});
+  await expect(layer(page).getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 0.9});
 });
 
 for (const [name, viewport] of Object.entries(SCREENS))

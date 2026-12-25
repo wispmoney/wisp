@@ -358,10 +358,10 @@ test.describe('on a touch phone', () => {
     await finger.moveTo({y: 360}, 12);
     await finger.lift();
     await expect.poll(scrolled).toBeGreaterThan(0);
+    await animationsSettled(pageScroller(page));
+    const before = await scrolled();
     await transactionList(page).categorize.tap();
     await expect(walk.merchant('Example Market')).toBeVisible();
-    const before = await scrolled();
-    expect(before).toBeGreaterThan(0);
     await swipeDrawerDown(page, walk.root);
     expect(await scrolled()).toBe(before);
   });

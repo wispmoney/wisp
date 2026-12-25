@@ -77,16 +77,16 @@ for (const viewport of [
     await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});
   });
 
-test('a step starts at its top, also when All categories was pressed just before', async ({
-  page,
-}) => {
-  const walk = await openWalk(page, {width: 390, height: 844});
-  await atLargeText(page, async () => {
-    const start = await boxOf(walk.header);
-    await walk.allCategories.click();
-    await walk.skip.click();
-    await expect(walk.merchant('City Transit')).toBeVisible();
-    await animationsSettled(walk.root);
-    expect((await boxOf(walk.header)).y).toBe(start.y);
-  });
+test('a step starts at its top, also when the last one was still scrolling', async ({page}) => {
+  const walk = await openWalk(page, {width: 320, height: 568});
+  const start = await boxOf(walk.header);
+  const skip = await walk.skip.elementHandle();
+  await walk.root.evaluate((root, button) => {
+    const press = () => (button as HTMLElement).click();
+    root.addEventListener('scroll', press, {capture: true, once: true});
+  }, skip);
+  await walk.allCategories.click();
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await animationsSettled(walk.root);
+  expect((await boxOf(walk.header)).y).toBe(start.y);
 });
