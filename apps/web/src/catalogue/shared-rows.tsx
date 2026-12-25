@@ -735,7 +735,7 @@ function PageStates() {
         <div data-sample='fills-in'>
           <FillsInList
             items={[
-              {icon: Shapes, title: 'Spending by category', detail: 'For any month or year'},
+              {icon: Shapes, title: 'Spending by category', detail: 'For any period you choose'},
               {icon: Receipt, title: LONG_NAME, detail: LONG_NAME},
             ]}
           />

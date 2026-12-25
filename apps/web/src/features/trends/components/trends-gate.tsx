@@ -27,7 +27,7 @@ const FILLS_IN: readonly FillsIn[] = [
   {
     icon: Shapes,
     title: 'Spending by category',
-    detail: 'For any month or year',
+    detail: 'For any period you choose',
   },
   {
     icon: ChartNoAxesColumn,
