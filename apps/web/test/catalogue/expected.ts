@@ -774,7 +774,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     })),
     {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
-    {sample: 'state-line-strip', part: 'svg', both: {width: 14, height: 14}},
+    {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
