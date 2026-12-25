@@ -6,12 +6,19 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant short (@media (height < 300px));
-@custom-variant low (@container layer (height < 20rem));
 @custom-variant whole {
   @media (height < 300px) {
     @slot;
   }
   &:is([data-whole], [data-whole] *) {
+    @slot;
+  }
+}
+@custom-variant low {
+  @container layer (height < 20rem) {
+    @slot;
+  }
+  @variant whole {
     @slot;
   }
 }
@@ -1197,6 +1204,9 @@
 
 @utility layer-view {
   container: layer / size;
+  @variant whole {
+    container-type: normal;
+  }
 }
 
 @utility from-row {

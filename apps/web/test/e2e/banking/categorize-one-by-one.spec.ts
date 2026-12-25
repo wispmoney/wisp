@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {
   BankTransactionBulkCategoryUpdate,
   BankTransactionCategory,
@@ -18,16 +18,17 @@ import {errorReply, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   brokenAmounts,
   expectOnPaper,
   expectPressableAcross44px,
   expectTheme,
+  fingerOn,
   layoutShifts,
   pageScroller,
   storeTheme,
   swipeDrawerDown,
-  wheelPage,
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {refocus} from '../../utils/saved-data';
@@ -186,6 +187,11 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     const filings = recordFilings(page);
     const walk = await openFromList(page, viewport);
     const dialog = await boxOf(walk.root);
+    const isWide = viewport === DESKTOP;
+    await expect(walk.allCategories.locator('svg.lucide-chevron-down')).toBeVisible({
+      visible: !isWide,
+    });
+    await expect(walk.allCategories.getByText('/')).toBeVisible({visible: isWide});
     await walk.payments.click();
     await walk.payment(/3 Nov · Joint savings/).click();
     await walk.onTop(/^Shopping/).click();
@@ -309,7 +315,7 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
 test.describe('on a touch phone', () => {
   test.use({viewport: {width: 320, height: 568}, hasTouch: true, isMobile: true});
 
-  test('every control of a step takes a press across 44 px, and a swipe down closes to the list as it was scrolled', async ({
+  test('every control of a step takes a press across 44 px, and a tap on the search with nothing found is safe', async ({
     page,
     bankData,
   }) => {
@@ -336,14 +342,27 @@ test.describe('on a touch phone', () => {
     await swipeDrawerDown(page, walk.root);
     await expect(walk.root).toHaveCount(0);
     await expect(filterChip(page, 'Uncategorized')).toBeVisible();
+  });
 
-    const {categorize, rows} = transactionList(page);
+  test('a swipe down closes to the list as a finger scrolled it', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A finger is sent through Chromium CDP.');
+    await bankData(market());
+    const walk = await openFromList(page, {width: 320, height: 568});
+    await swipeDrawerDown(page, walk.root);
     const scrolled = () => pageScroller(page).evaluate(({scrollTop}) => scrollTop);
-    await wheelPage(rows.first(), 40);
+    const finger = await fingerOn(page);
+    await finger.down({x: 160, y: 400});
+    await finger.moveTo({y: 340}, 12);
+    await finger.lift();
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    await transactionList(page).categorize.tap();
+    await expect(walk.merchant('Example Market')).toBeVisible();
     const before = await scrolled();
     expect(before).toBeGreaterThan(0);
-    await categorize.tap();
-    await expect(walk.merchant('Example Market')).toBeVisible();
     await swipeDrawerDown(page, walk.root);
     expect(await scrolled()).toBe(before);
   });
@@ -351,11 +370,7 @@ test.describe('on a touch phone', () => {
 
 for (const {viewport, at, text} of [
   {viewport: {width: 320, height: 568}, at: atLargeText, text: '150%'},
-  {
-    viewport: {width: 844, height: 390},
-    at: (_: Page, look: () => Promise<void>) => look(),
-    text: 'usual',
-  },
+  {viewport: {width: 844, height: 390}, at: atUsualText, text: 'usual'},
 ])
   test(`in a window ${viewport.width} by ${viewport.height} px at ${text} text, a step opens with a category in sight, and the slim bar shows the whole reason`, async ({
     page,
@@ -378,6 +393,43 @@ for (const {viewport, at, text} of [
       ).toBe(true);
     });
   });
+
+for (const viewport of [
+  {width: 320, height: 256},
+  {width: 568, height: 290},
+])
+  test(`in a window ${viewport.width} by ${viewport.height} px, a step scrolls whole from its name to its last category, and the next one starts at its top`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(market());
+    const walk = await openFromList(page, viewport);
+    await expect(walk.merchant(MARKET)).toBeInViewport();
+    await walk.header.hover();
+    await page.mouse.wheel(0, 40);
+    await expect(walk.amount).toBeInViewport({ratio: 0.9});
+    await page.mouse.wheel(0, 2000);
+    await expect(walk.allCategories).toBeInViewport({ratio: 0.9});
+    await expect(walk.skip).toBeInViewport({ratio: 0.9});
+    await walk.skip.click();
+    await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});
+  });
+
+test('a step starts at its top, also when All categories was pressed just before', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(market());
+  const walk = await openFromList(page, PHONE);
+  await atLargeText(page, async () => {
+    const start = await boxOf(walk.header);
+    await walk.allCategories.click();
+    await walk.skip.click();
+    await expect(walk.merchant('City Transit')).toBeVisible();
+    await animationsSettled(walk.root);
+    expect((await boxOf(walk.header)).y).toBe(start.y);
+  });
+});
 
 test('Categorize keeps open over a reload with what is left, and closes from its button, Escape, a press outside and Back', async ({
   page,
@@ -519,7 +571,7 @@ test('a merchant paid in two currencies shows its total in the main one, also wh
   await expect(walk.amount).toHaveText('-$22.00', {timeout: 10_000});
 });
 
-test('a save past 500 payments that is refused halfway says how many it saved, and Try again sends the rest', async ({
+test('a save past 500 payments that is refused halfway says how many it left, and pressing again sends only what is not stored there', async ({
   page,
   bankData,
 }) => {
@@ -534,25 +586,41 @@ test('a save past 500 payments that is refused halfway says how many it saved, a
         },
       ],
     });
-  await errorReply(page, '**/bank-transactions/bulk-category', {
-    ...REFUSED,
-    times: 1,
-    when: (request) =>
-      (request.postDataJSON() as BankTransactionBulkCategoryUpdate).transactionIds?.length === 200,
-  });
+  const SAVE = '**/bank-transactions/bulk-category';
+  const when = (request: Request) =>
+    (request.postDataJSON() as BankTransactionBulkCategoryUpdate).transactionIds?.length === 200;
+  await errorReply(page, SAVE, {...REFUSED, times: 1, when});
   const filings = recordFilings(page);
   await page.clock.setFixedTime(TODAY);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
   const groceries = walk.categories.getByRole('option', {name: /^Groceries/});
   await groceries.click();
-  await expect(groceries).toContainText('Saved 500 of 700 payments. Try again for the rest.');
+  await expect(groceries).toContainText("Couldn't categorize 200 of 700 payments. Try again.");
   await walk.skip.click();
   await expect(walk.root.getByRole('heading', {name: '200 payments skipped'})).toBeVisible();
   await expect(walk.whereItWent).toContainText('Groceries · 500 payments');
   await walk.whereItWent.getByRole('button').click();
-  await pressUntil(groceries, walk.root.getByRole('heading', {name: 'All done'}));
+  const allDone = walk.root.getByRole('heading', {name: 'All done'});
+  await pressUntil(groceries, allDone);
   expect(filings.map(({ids}) => ids.length)).toEqual([500, 200]);
+
+  await rateLimited(page, SAVE, {times: 1, when});
+  await walk.whereItWent.getByRole('button').click();
+  await walk.allCategories.click();
+  const shopping = walk.categories.getByRole('option', {name: /^Shopping/});
+  await shopping.click();
+  await expect(shopping).toContainText(
+    "Couldn't categorize 200 of 700 payments. Try again in about 30 seconds.",
+  );
+  await pressUntil(walk.next, allDone);
+  await walk.whereItWent.getByRole('button').click();
+  await pressUntil(walk.onTop(/^Groceries/), allDone);
+  await expect(walk.whereItWent).toContainText('Groceries · 700 payments');
+  expect(filings.slice(2).map(({ids, category}) => [ids.length, category])).toEqual([
+    [500, 'SHOPPING'],
+    [500, 'GROCERIES'],
+  ]);
 });
 
 test('Categorize offers every payment once past the first thousand, each merchant whole', async ({
@@ -715,10 +783,7 @@ for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 
         await expectCountBesideTitle(walk);
         for (const action of [walk.previous, walk.skip.or(walk.next)])
           await expect(action).toBeInViewport({ratio: 1});
-        const [header, amount] = [
-          await boxOf(walk.header),
-          await boxOf(walk.header.locator('p').first()),
-        ];
+        const [header, amount] = [await boxOf(walk.header), await boxOf(walk.amount)];
         return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
       };
       const heights = async () => {

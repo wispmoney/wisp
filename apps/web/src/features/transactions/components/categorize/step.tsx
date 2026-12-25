@@ -20,7 +20,7 @@ import {useOutOfSight} from '@/hooks/use-out-of-sight';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {merchantTransactions} from '../../api/every-transaction';
-import {SAVE_FAILURES, type useCategorizeSave} from '../../hooks/use-categorize-save';
+import {saveFailureRoom, type useCategorizeSave} from '../../hooks/use-categorize-save';
 import {useWhenAndWhere} from '../../hooks/use-when-and-where';
 import {type CategorizeStep, alreadyIn, totalOf, withAmountsIn} from '../../utils/categorize-steps';
 import {offlineReason} from '../../utils/details';
@@ -41,7 +41,7 @@ const INCOME_FIRST = [...MONEY_IN, ...BY_NAME.filter((category) => !MONEY_IN.inc
 
 export function Step({
   step,
-  visit,
+  visitId,
   mainCurrency,
   answer,
   ticked,
@@ -52,7 +52,7 @@ export function Step({
   onChoose,
 }: {
   step: CategorizeStep;
-  visit: string;
+  visitId: string;
   mainCurrency: string | null;
   answer: BankTransactionCategory | undefined;
   ticked: string[];
@@ -75,12 +75,19 @@ export function Step({
   const figure = useOutOfSight<HTMLParagraphElement>();
 
   useLayoutEffect(() => {
-    scrollerOf(titleRef.current!)!.scrollTop = 0;
+    const view = scrollerOf(titleRef.current!)!;
+    const toTop = () => {
+      view.scrollTop = 0;
+    };
+    toTop();
+    // Chromium: adds the rest of a running smooth scroll in the next frame, after a reset.
+    const frame = requestAnimationFrame(toTop);
     if (takesFocus) titleRef.current!.focus({preventScroll: true});
+    return () => cancelAnimationFrame(frame);
   }, [takesFocus]);
 
   const merchant = useQuery({
-    ...merchantTransactions(visit, payment.merchantGroupId ?? ''),
+    ...merchantTransactions(visitId, payment.merchantGroupId ?? ''),
     enabled: isMany && payment.merchantGroupId !== null,
   });
   const failure = useHeldFailure(merchant, merchant.data === undefined);
@@ -115,9 +122,11 @@ export function Step({
     if (save.isSaving || pressed) return 'saving';
     return save.isUnconfirmed && category !== save.category ? 'off' : undefined;
   };
+  const isListOff = reason !== null || save.isUnconfirmed;
+  const failureRoom = saveFailureRoom(payments.length);
   const failureOf = (category: BankTransactionCategory) => ({
     text: save.category === category ? save.failure : undefined,
-    room: SAVE_FAILURES,
+    room: failureRoom,
   });
   const isSaving = (category: BankTransactionCategory) =>
     save.isSaving && save.category === category;
@@ -160,7 +169,7 @@ export function Step({
       if (category && !lockOf(category)) onChoose(category);
       else if (event.key === '/') {
         if (isListOpen) focusSearch();
-        else {
+        else if (!isListOff) {
           wantsSearch.current = true;
           setIsListOpen(true);
         }
@@ -264,7 +273,7 @@ export function Step({
                   label: 'All categories',
                   icon: <LayoutGrid />,
                   hint: <KeyHint>/</KeyHint>,
-                  off: reason !== null || save.isUnconfirmed,
+                  off: isListOff,
                   open: isListOpen,
                   onOpen: () => setIsListOpen(true),
                 }
@@ -280,7 +289,7 @@ export function Step({
           saves={{
             item: save.category,
             saving: save.isSaving,
-            failure: {text: save.failure, room: SAVE_FAILURES},
+            failure: {text: save.failure, room: failureRoom},
             locked: lockOf,
           }}
           onValueChange={(category) => onChoose(category as BankTransactionCategory)}

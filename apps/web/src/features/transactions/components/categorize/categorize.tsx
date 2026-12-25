@@ -26,8 +26,10 @@ import {
   add,
   answer,
   back,
+  doubt,
   file,
   isDecided,
+  notFiledIn,
   pass,
   paymentsIn,
   paymentsLeft,
@@ -79,9 +81,6 @@ export function Categorize(props: CategorizeProps) {
   );
 }
 
-const sameTicks = (one: string[], other: string[]) =>
-  one.length === other.length && one.every((id) => other.includes(id));
-
 function CategorizeVisit({
   open,
   alreadyOpen,
@@ -90,18 +89,18 @@ function CategorizeVisit({
   onClose,
   onClosed,
 }: CategorizeProps & {alreadyOpen: boolean; onClosed: () => void}) {
-  const [visit] = useState(() => crypto.randomUUID());
+  const [visitId] = useState(() => crypto.randomUUID());
   const mainCurrency = useMainCurrency();
   const [walk, setWalk] = useState<Walk | null>(null);
   const first = useQuery({
-    ...transactionsToCategorize(visit, list, 'first'),
+    ...transactionsToCategorize(visitId, list, 'first'),
     enabled: open && !walk,
   });
   if (first.data && !walk) setWalk(startWalk(stepsOf(first.data, mainCurrency)));
   const atEnd = walk !== null && walk.at >= walk.steps.length;
   const [hasLast, setHasLast] = useState(false);
   const last = useQuery({
-    ...transactionsToCategorize(visit, list, 'last'),
+    ...transactionsToCategorize(visitId, list, 'last'),
     enabled: open && atEnd && walk.steps.length > 0 && !hasLast,
   });
   if (last.data && atEnd && !hasLast) {
@@ -141,6 +140,8 @@ function CategorizeVisit({
     onSaved: setHeld,
     onPartSaved: ({category, transactionIds}) =>
       setWalk((current) => current && file(current, category, transactionIds)),
+    onUnconfirmed: (transactionIds) =>
+      setWalk((current) => current && doubt(current, transactionIds)),
   });
   const movedAt = useRef(0);
   const [hasMoved, setHasMoved] = useState(false);
@@ -170,8 +171,7 @@ function CategorizeVisit({
   const choose = (category: BankTransactionCategory) => {
     if (!walk || !ticked?.length || !isReady()) return;
     if (save.isUnconfirmed) return save.sendAgain();
-    if (given?.category === category && sameTicks(given.ticked, ticked)) return move(pass(walk));
-    const unsaved = ticked.filter((id) => walk.filed[id] !== category);
+    const unsaved = notFiledIn(walk, category, ticked);
     if (unsaved.length === 0) return move(answer(walk, category, ticked));
     save.save({category, transactionIds: unsaved});
   };
@@ -196,7 +196,7 @@ function CategorizeVisit({
       return (
         <Step
           step={step}
-          visit={visit}
+          visitId={visitId}
           mainCurrency={mainCurrency}
           answer={given?.category}
           ticked={ticked}

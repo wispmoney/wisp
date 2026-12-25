@@ -104,7 +104,7 @@ test('a save refused for too many requests says how long to wait', async ({page}
   await expect(walk.root.getByRole('alert')).toHaveText('Too many requests. Wait 30 seconds.');
 });
 
-test('an unconfirmed save fixes the ticks and the choice, and a second press sends the same save', async ({
+test('an unconfirmed save fixes the ticks and the choice, a second press sends the same save, and an unconfirmed change can be put back', async ({
   page,
 }) => {
   const walk = await openWalk(page);
@@ -115,9 +115,24 @@ test('an unconfirmed save fixes the ticks and the choice, and a second press sen
   await expect(walk.root.getByRole('checkbox').first()).toBeDisabled();
   await expect(walk.onTop(/^Eating out/)).toHaveAttribute('aria-disabled', 'true');
   await expect(walk.allCategories).toHaveCSS('opacity', '0.5');
+  await expect(walk.allCategories).toBeDisabled();
   const again = page.waitForResponse((response) => response.url().endsWith('/bulk-category'));
   await walk.onTop(/^Groceries/).click();
   expect((await again).request().postDataJSON()).toEqual(lost[0].postDataJSON());
+  await expect(walk.merchant('City Transit')).toBeVisible();
+
+  await loseReplies(page, SAVE, {times: 2});
+  await pressUntil(walk.previous, walk.merchant('Example Market'));
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+  await pressUntil(walk.next, walk.merchant('City Transit'));
+  await pressUntil(walk.previous, walk.merchant('Example Market'));
+  const back = page.waitForResponse((response) => response.url().endsWith('/bulk-category'));
+  await walk.onTop(/^Groceries/).click();
+  expect((await back).request().postDataJSON()).toMatchObject({
+    category: 'GROCERIES',
+    transactionIds: (lost[0].postDataJSON() as {transactionIds: string[]}).transactionIds,
+  });
   await expect(walk.merchant('City Transit')).toBeVisible();
 });
 

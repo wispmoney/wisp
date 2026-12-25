@@ -4,6 +4,7 @@ import {
   type BankTransactionBulkCategoryUpdate,
   type BankTransactionCategory,
   type BankTransactionUndoReference,
+  formatRetryAfter,
 } from '@wisp/contracts';
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 
@@ -19,7 +20,7 @@ import {
   sendCorrection,
   useCorrectionAttempt,
 } from '@/features/banking/api/use-correction-attempt';
-import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
+import {HttpError, getSessionSignal, isReportedElsewhere} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 export type Filing = {category: BankTransactionCategory; transactionIds: string[]};
@@ -27,10 +28,18 @@ export type Filing = {category: BankTransactionCategory; transactionIds: string[
 type Answer = {updated: number} & BankTransactionUndoReference;
 
 const NOT_SAVED = "Couldn't save the transaction category. Try again.";
-const partlySaved = (saved: number, all: number) =>
-  `Saved ${saved.toLocaleString()} of ${all.toLocaleString()} payments. Try again for the rest.`;
+const partNotSaved = (left: number, all: number, again: string) =>
+  `Couldn't categorize ${left.toLocaleString()} of ${all.toLocaleString()} payments. ${again}`;
+const whenToTryAgain = (error: unknown) =>
+  error instanceof HttpError && error.status === 429
+    ? formatRetryAfter(error.retryAfterSeconds)
+    : 'Try again.';
 const NOT_CONFIRMED = `${UNCONFIRMED_SAVE}. Try again.`;
-export const SAVE_FAILURES: [string, ...string[]] = [NOT_CONFIRMED, ...saveFailureTexts(NOT_SAVED)];
+const SAVE_FAILURES: [string, ...string[]] = [NOT_CONFIRMED, ...saveFailureTexts(NOT_SAVED)];
+export const saveFailureRoom = (payments: number): [string, ...string[]] =>
+  payments > BANK_TRANSACTION_BULK_MAX_IDS
+    ? [...SAVE_FAILURES, partNotSaved(payments, payments, formatRetryAfter(59 * 60))]
+    : SAVE_FAILURES;
 
 const PART_DIGITS = 4;
 const saveIdOf = (saveId: string, part: number) =>
@@ -59,10 +68,12 @@ export function useCategorizeSave({
   open,
   onSaved,
   onPartSaved,
+  onUnconfirmed,
 }: {
   open: boolean;
   onSaved: (filing: Filing) => void;
   onPartSaved: (filing: Filing) => void;
+  onUnconfirmed: (transactionIds: string[]) => void;
 }) {
   const queryClient = useQueryClient();
   const arrived = useRef<string[]>([]);
@@ -123,14 +134,15 @@ export function useCategorizeSave({
       if (isReportedElsewhere(error)) return setSent(null);
       const saved = arrived.current;
       if (isOpen.current && saved.length > 0) onPartSaved({...filing, transactionIds: saved});
-      if (error instanceof UnconfirmedSaveError)
+      const left = filing.transactionIds.filter((id) => !saved.includes(id));
+      if (error instanceof UnconfirmedSaveError) {
+        if (isOpen.current) onUnconfirmed(left);
         report(isOpen.current ? NOT_CONFIRMED : error.message);
-      else
+      } else
         report(
-          saveFailureText(
-            error,
-            saved.length > 0 ? partlySaved(saved.length, filing.transactionIds.length) : NOT_SAVED,
-          ),
+          saved.length > 0
+            ? partNotSaved(left.length, filing.transactionIds.length, whenToTryAgain(error))
+            : saveFailureText(error, NOT_SAVED),
         );
     }
   };

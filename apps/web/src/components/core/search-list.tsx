@@ -161,7 +161,8 @@ export function SearchList(props: SearchListProps) {
         type='button'
         data-folded
         aria-expanded={false}
-        onClick={folded.onOpen}
+        aria-disabled={folded.off || undefined}
+        onClick={folded.off ? undefined : folded.onOpen}
         className={cn(
           CHOICE,
           'min-h-search-room transition-opacity duration-press',

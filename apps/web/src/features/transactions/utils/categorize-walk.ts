@@ -10,6 +10,7 @@ export type Walk = {
   answers: Record<string, Answer>;
   skipped: string[];
   filed: Record<string, BankTransactionCategory>;
+  unconfirmed: string[];
 };
 
 export const startWalk = (steps: CategorizeStep[]): Walk => ({
@@ -18,6 +19,7 @@ export const startWalk = (steps: CategorizeStep[]): Walk => ({
   answers: {},
   skipped: [],
   filed: {},
+  unconfirmed: [],
 });
 
 const isOpen = ({answers, skipped}: Walk, {id}: CategorizeStep) =>
@@ -42,7 +44,18 @@ const toNext = (walk: Walk): Walk => ({
 export const file = (walk: Walk, category: BankTransactionCategory, payments: string[]): Walk => ({
   ...walk,
   filed: {...walk.filed, ...Object.fromEntries(payments.map((payment) => [payment, category]))},
+  unconfirmed: walk.unconfirmed.filter((payment) => !payments.includes(payment)),
 });
+
+export const doubt = (walk: Walk, payments: string[]): Walk => ({
+  ...walk,
+  unconfirmed: [...new Set([...walk.unconfirmed, ...payments])],
+});
+
+export const notFiledIn = (walk: Walk, category: BankTransactionCategory, payments: string[]) =>
+  payments.filter(
+    (payment) => walk.filed[payment] !== category || walk.unconfirmed.includes(payment),
+  );
 
 export function answer(walk: Walk, category: BankTransactionCategory, ticked: string[]): Walk {
   const {id} = walk.steps[walk.at];

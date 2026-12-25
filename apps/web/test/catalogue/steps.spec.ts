@@ -11,6 +11,20 @@ async function openCatalogue(page: Page) {
 
 const layer = (page: Page) => page.locator('[data-layer]');
 
+test('in a window under 300 px high, a tall layer shows its whole step as it scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 256});
+  await openCatalogue(page);
+  await page.locator('[data-sample="tall-open"]').click();
+  await animationsSettled(layer(page));
+  const step = layer(page).locator('[data-step]');
+  await expect(step).toBeInViewport();
+  await step.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(layer(page).getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 1});
+});
+
 for (const [name, viewport] of Object.entries(SCREENS))
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
