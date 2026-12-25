@@ -530,8 +530,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'link-quiet-hover', ...paint('color', ACTION)},
-    {sample: 'link-quiet-focus', part: '::after', ...FOCUS_INSIDE},
+    {
+      sample: 'link-quiet-current',
+      ...paints(paint('color', INK), paint('textDecorationColor', ACTION)),
+      both: {textDecorationLine: 'underline'},
+    },
+    {
+      sample: 'link-list',
+      both: {height: 44, paddingTop: 4, fontFamily: GEIST},
+      wide: {height: 34},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'link-list-hover', ...paint('color', ACTION)},
+    {sample: 'link-list-focus', part: '::after', ...FOCUS_INSIDE},
     {
       sample: 'link-text-focus',
       part: '::after',

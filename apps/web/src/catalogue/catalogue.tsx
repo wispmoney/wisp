@@ -27,7 +27,7 @@ import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, LinkEnd, QuietAnchor, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -695,18 +695,26 @@ export function Catalogue() {
               Merchant history
             </TextLink>
           </Specimen>
-          <Specimen state='Quiet, beside or in a list of others'>
+          <Specimen state='Quiet, beside others, and the page you are on'>
             <div className='flex flex-wrap gap-x-6'>
               <TextLink look='quiet' data-sample='link-quiet' to='/'>
                 Privacy notice
               </TextLink>
-              <QuietAnchor data-sample='link-quiet-hover' data-force='hover' href='#terms'>
-                Terms
-              </QuietAnchor>
-              <QuietAnchor data-sample='link-quiet-focus' data-force='focus' href='#support'>
+              <TextLink look='quiet' data-sample='link-quiet-current' aria-current='page' to='/'>
                 Contact support
-              </QuietAnchor>
+              </TextLink>
             </div>
+          </Specimen>
+          <Specimen state='In a list of sections: default, hover, focus'>
+            <ListAnchor data-sample='link-list' href='#stores'>
+              What Wisp stores
+            </ListAnchor>
+            <ListAnchor data-sample='link-list-hover' data-force='hover' href='#uses'>
+              Why Wisp uses your data
+            </ListAnchor>
+            <ListAnchor data-sample='link-list-focus' data-force='focus' href='#stays'>
+              How long data stays
+            </ListAnchor>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>

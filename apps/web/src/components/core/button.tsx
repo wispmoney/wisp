@@ -4,7 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PRESSABLE, QUIET_LOOK, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
+import {LIST_LOOK, PRESSABLE, QUIET_LOOK, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -71,8 +71,10 @@ export function TextLink({
   return <Link className={cn(TEXT_LINK, LINK_LOOKS[look], className)} {...props} />;
 }
 
-export function QuietAnchor({className, ...props}: ComponentProps<'a'> & {href: string}) {
-  return <a className={cn(TEXT_LINK, QUIET_LOOK, className)} {...props} />;
+export function ListAnchor(
+  props: Omit<ComponentProps<'a'>, 'href' | 'className'> & {href: string},
+) {
+  return <a className={cn(TEXT_LINK, LIST_LOOK, 'flex')} {...props} />;
 }
 
 export function ButtonLink({
