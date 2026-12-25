@@ -1,4 +1,6 @@
-import {type ReactNode, useEffect} from 'react';
+import type {ReactNode} from 'react';
+
+import {useEscape} from '@/hooks/use-escape';
 
 export function DetailsRail({
   label,
@@ -9,13 +11,7 @@ export function DetailsRail({
   onClose: () => void;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <aside
       aria-label={label}

@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea as SheetScrollArea} from '@/components/ui/scroll-area';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
+import {useEscape} from '@/hooks/use-escape';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
 type MerchantDetailsProps = {id: string; onClose: () => void};
@@ -18,19 +19,9 @@ export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
   useEffect(() => {
     if (!document.querySelector(':focus')) column.current?.focus({preventScroll: true});
   }, [id]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscape(onClose);
   return (
-    <div
-      ref={column}
-      tabIndex={-1}
-      className='-ml-3 flex max-h-side-height flex-col outline-none'
-    >
+    <div ref={column} tabIndex={-1} className='-ml-3 flex max-h-side-height flex-col outline-none'>
       <ScrollArea label='Merchant details' className='min-h-0 flex-1' viewportClassName='px-3'>
         <MerchantPanel id={id} onClose={onClose} />
       </ScrollArea>

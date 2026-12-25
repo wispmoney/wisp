@@ -118,6 +118,7 @@ export function SpendingReading({
           roomFor={unscoped && unscopedDays.map(linePoint)}
           pageStep={7}
           at={at}
+          isPicked={picked !== null}
           currency={currency}
           label='Spending up to and including the day'
           valueText={valueText(day, currency, against.name)}

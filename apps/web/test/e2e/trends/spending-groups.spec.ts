@@ -22,6 +22,7 @@ import {
   groupBy,
   openTrends,
   pickComparison,
+  spent,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -128,6 +129,33 @@ test('a merchant takes the panel, says when it could not load, and closing retur
   await expect(details).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list.nth(1).getByRole('link')).toBeFocused();
+});
+
+test('a merchant’s details scroll in the panel while the chart beside them stays, and Escape puts a picked day away before it closes them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
+  const transactions = details.getByRole('region', {name: 'Transactions'});
+  await expect(transactions).toBeVisible();
+  const {chart, label} = spent(page);
+  const chartBefore = await boxOf(chart);
+  await details.getByRole('group', {name: 'Merchant details'}).hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(transactions).toBeInViewport({ratio: 0.5});
+  expect(await boxOf(chart)).toEqual(chartBefore);
+
+  await chart.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(label).toHaveText('Spent, to 30 Oct');
+  await page.keyboard.press('Escape');
+  await expect(label).toHaveText('Spent');
+  await expect(details).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
 });
 
 test('grouping by tag shows how much of the period is tagged and each tag’s share and change, and opens a tag’s transactions in the period', async ({

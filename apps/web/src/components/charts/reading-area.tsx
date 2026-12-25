@@ -14,6 +14,7 @@ export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & 
   label: string;
   valueText: string;
   at: number;
+  isPicked: boolean;
   onPick: (index: number | null) => void;
   onOpen?: () => void;
 };
@@ -30,6 +31,7 @@ export function ReadingArea({
   label,
   valueText,
   at,
+  isPicked,
   count,
   indexAt,
   pageStep,
@@ -53,7 +55,11 @@ export function ReadingArea({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter') return onOpen?.();
-    if (event.key === 'Escape') return onPick(null);
+    if (event.key === 'Escape') {
+      if (!isPicked) return;
+      event.preventDefault();
+      return onPick(null);
+    }
     const to = {
       ArrowLeft: at - 1,
       ArrowDown: at - 1,

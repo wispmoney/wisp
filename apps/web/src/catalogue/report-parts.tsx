@@ -116,6 +116,7 @@ function LineSpecimen({
     <LineChart
       points={points}
       at={at}
+      isPicked={read !== null}
       currency='EUR'
       pageStep={7}
       label='Amount on day'
@@ -218,6 +219,7 @@ function BarsSpecimen({
       series={series}
       usual={usual}
       at={read ?? (bars?.length ?? 1) - 1}
+      isPicked={read !== null}
       onPick={setRead}
       currency='EUR'
       label='Spending by period'
