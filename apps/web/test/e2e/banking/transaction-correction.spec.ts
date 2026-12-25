@@ -151,6 +151,39 @@ test('from scrolled details, the categories open with the chosen one in sight', 
   await expect(chosen).toBeInViewport({ratio: 0.9});
 });
 
+for (const viewport of [
+  {width: 390, height: 844},
+  {width: 1440, height: 700},
+])
+  test(`at ${viewport.width}px, Back from the review returns to the last category, in sight and focused`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize(viewport);
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            payment('2026-12-08', '-12.40', {category: 'TRAVEL', categoryStatus: 'COMPLETED'}),
+          ],
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    await transactionList(page).rows.first().click();
+    const details = transactionDetails(page);
+    await animationsSettled(details.root);
+    await details.category.click();
+    await expect(details.step).toHaveText('Category');
+    const last = details.root.getByRole('option').last();
+    await last.click();
+    await expect(details.step).toHaveText('Review changes');
+    await details.back.click();
+    await expect(last).toBeFocused();
+    await animationsSettled(details.root);
+    await expect(last).toBeInViewport({ratio: 0.9});
+  });
+
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({
   page,
   bankData,

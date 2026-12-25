@@ -192,6 +192,25 @@ export async function dragFingerDown(page: Page, from: {x: number; y: number}, d
   await finger.lift();
 }
 
+const FLICK_MS = 8;
+
+/** Playwright: only Chromium's DevTools protocol can send touches, and their times give the speed. */
+export async function flick(page: Page, from: FingerAt, distance: number) {
+  const touch = await page.context().newCDPSession(page);
+  const start = Date.now();
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', step: number) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      timestamp: (start + step * FLICK_MS) / 1000,
+      touchPoints: type === 'touchEnd' ? [] : [{x: from.x, y: from.y + (distance * step) / 6}],
+    });
+  await Promise.all([
+    send('touchStart', 0),
+    ...[1, 2, 3, 4, 5, 6].map((step) => send('touchMove', step)),
+    send('touchEnd', 7),
+  ]);
+}
+
 type FingerAt = {x: number; y: number};
 
 /** Playwright: only Chromium's DevTools protocol can send touches. */

@@ -3,9 +3,29 @@ import {type ReactNode, useCallback, useLayoutEffect, useRef, useState} from 're
 import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
 
-type StepMovementProps = {step: string; home?: string; className?: string; children: ReactNode};
+type StepMovementProps = {
+  step: string;
+  home?: string;
+  placesItself?: boolean;
+  className?: string;
+  children: ReactNode;
+};
 
-export function StepMovement({step, home, className, children}: StepMovementProps) {
+// Chromium: carries a running scroll on into new content, unless its box was gone for a moment.
+function endRunningScroll(scroller: HTMLElement) {
+  const {display} = scroller.style;
+  scroller.style.display = 'none';
+  void scroller.offsetHeight;
+  scroller.style.display = display;
+}
+
+export function StepMovement({
+  step,
+  home,
+  placesItself = false,
+  className,
+  children,
+}: StepMovementProps) {
   const [first, setFirst] = useState<string | null>(step);
   if (first !== null && first !== step) setFirst(null);
   const hasMoved = first === null;
@@ -24,19 +44,9 @@ export function StepMovement({step, home, className, children}: StepMovementProp
   useLayoutEffect(() => {
     const scroller = view.current;
     if (!hasMoved || !scroller) return;
-    const goToStart = () => {
-      scroller.scrollTop = isHome ? homeTop.current : 0;
-    };
-    goToStart();
-    // Chromium: adds the rest of a running smooth scroll in the next frame, after a reset.
-    scroller.addEventListener('scroll', goToStart, {once: true});
-    const stop = () => scroller.removeEventListener('scroll', goToStart);
-    const frame = requestAnimationFrame(stop);
-    return () => {
-      cancelAnimationFrame(frame);
-      stop();
-    };
-  }, [step, hasMoved, isHome]);
+    if (!isHome && !placesItself) endRunningScroll(scroller);
+    scroller.scrollTop = isHome ? homeTop.current : 0;
+  }, [step, hasMoved, isHome, placesItself]);
   return (
     <div
       key={step}
