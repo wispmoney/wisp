@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
@@ -53,6 +53,7 @@ import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/util
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useEscape} from '@/hooks/use-escape';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
@@ -169,18 +170,12 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     }
     if (selection.toggle(id, {range}) > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
   };
-  const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+  useEscape((event) => {
     if (!picking || isLocked || bulkSheet?.open || transactionId) return;
     if (event.target instanceof Element && event.target.closest('[data-layer]')) return;
     showsReturn.current = true;
     endPicking();
   });
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => onEscape(event);
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
   const picks: BulkPicks = {
     selection: selection.allMatching
       ? {filter: toBankTransactionFilter(filters)}
