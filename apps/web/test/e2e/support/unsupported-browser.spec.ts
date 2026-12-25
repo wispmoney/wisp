@@ -9,6 +9,8 @@ test('a browser below the supported minimum shows which browsers Wisp works in i
 }) => {
   await page.addInitScript(() => {
     CSS.supports = () => false;
+    // Browsers: Internet Explorer 11 has no document.currentScript.
+    Object.defineProperty(document, 'currentScript', {value: undefined});
   });
   await page.goto('/login');
 

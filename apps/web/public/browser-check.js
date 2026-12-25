@@ -18,22 +18,12 @@
   document.documentElement.style.background = paper;
 
   var message = document.createElement('div');
-  message.setAttribute(
-    'style',
+  var look =
     'max-width:24rem;margin:0 auto;padding:18vh 1.25rem 2rem;text-align:center;font:16px/1.5 Arial,sans-serif;background:' +
-      paper +
-      ';color:' +
-      (dark ? '#b9adb4' : '#6c6167')
-  );
-
-  var symbol = document.createElement('img');
-  symbol.src = document.currentScript.src.replace(
-    /[^/]*$/,
-    dark ? 'mark-dark.svg' : 'mark-light.svg'
-  );
-  symbol.alt = '';
-  symbol.setAttribute('style', 'width:64px;height:64px');
-  message.appendChild(symbol);
+    paper +
+    ';color:' +
+    (dark ? '#b9adb4' : '#6c6167');
+  message.setAttribute('style', look);
 
   var ink = 'color:' + (dark ? '#faf7f6' : '#211b1f');
   var lines = [
@@ -58,4 +48,12 @@
 
   var root = document.getElementById('root');
   root.parentNode.replaceChild(message, root);
+
+  var script = document.querySelector('script[src$="browser-check.js"]');
+  if (!script) return;
+  var symbol = document.createElement('img');
+  symbol.src = script.src.replace(/[^/]*$/, dark ? 'mark-dark.svg' : 'mark-light.svg');
+  symbol.alt = '';
+  symbol.setAttribute('style', 'width:64px;height:64px');
+  message.insertBefore(symbol, message.firstChild);
 })();
