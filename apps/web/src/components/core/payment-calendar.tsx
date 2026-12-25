@@ -63,7 +63,7 @@ function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
   return (
     <span className='flex min-h-cell-mark items-center justify-center -space-x-1.5'>
       {shown.map((mark, index) => (
-        <span key={index} className='rounded-full ring-2 ring-paper'>
+        <span key={index} data-testid='payment-mark' className='rounded-full ring-2 ring-paper'>
           {mark}
         </span>
       ))}
@@ -190,6 +190,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
             className={cn(
               'flex min-h-lh flex-wrap items-center justify-center gap-x-1 text-chip',
               isToday && 'text-action group-aria-pressed/day:text-on-action',
+              day < today && !payment?.isLate && 'px-day-late-room',
             )}
           >
             {payment?.isLate && <LateIcon />}

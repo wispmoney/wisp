@@ -10,7 +10,6 @@ import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
-import {useIsInTime} from '@/hooks/use-is-in-time';
 import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {longestOf, smallCents} from '@/utils/figure-text';
@@ -142,12 +141,7 @@ export function SchedulePage({
   const day = own && search.day && itemsOn(own, search.day).length > 0 ? search.day : undefined;
   const [lit, setLit] = useState<string>();
   const [remembered] = useState(() => rememberedFirstDay(today));
-  const isInTime = useIsInTime('visit');
   const answered = schedule?.firstDay;
-  const [readFrom, setReadFrom] = useState<string>();
-  const expectedFirst = remembered ?? today;
-  if (!answered && !isInTime && !readFrom) setReadFrom(expectedFirst);
-  const starts = answered ? [answered, readFrom ?? answered].sort() : [expectedFirst];
   useEffect(() => {
     if (answered) rememberFirstDay(answered, today);
   }, [answered, today]);
@@ -259,14 +253,14 @@ export function SchedulePage({
             schedule={schedule}
             direction={direction}
             currency={currency}
-            from={starts[0]}
+            from={answered ?? remembered ?? today}
             to={to}
             today={today}
             chosen={own ? day : search.day}
             onChoose={(next) => show({day: next})}
             lit={lit}
             onLight={setLit}
-            waits={!answered && isInTime}
+            waits={!answered}
           />
         </div>
         <p role='status' className='sr-only'>
