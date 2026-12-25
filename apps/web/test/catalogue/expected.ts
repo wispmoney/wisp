@@ -2816,6 +2816,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 185.8},
       wide: {height: 226.48},
     },
+    {
+      sample: 'step-page',
+      opener: 'step-page-holds-foot-open',
+      part: '.step-holds-foot > .step-foot',
+      both: {width: 350, height: 110.27},
+      wide: {width: 438.66, height: 104.27},
+    },
+    {
+      sample: 'step-page',
+      opener: 'step-page-holds-foot-open',
+      part: '.step-holds-foot > .step-body',
+      both: {width: 350},
+      wide: {width: 514.95},
+    },
   ],
   Ribbon: [
     {sample: 'ribbon-weave', part: 'svg', wide: {height: 74}},

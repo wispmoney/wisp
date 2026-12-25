@@ -16,7 +16,14 @@ const nothing = () => undefined;
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
 
-type Shown = {second?: boolean; roomy?: boolean; busy?: boolean; failed?: boolean; long?: boolean};
+type Shown = {
+  second?: boolean;
+  holdsFoot?: boolean;
+  roomy?: boolean;
+  busy?: boolean;
+  failed?: boolean;
+  long?: boolean;
+};
 
 const FIRST: Shown = {};
 const STATES: readonly [sample: string, words: string, state: Shown][] = [
@@ -24,12 +31,17 @@ const STATES: readonly [sample: string, words: string, state: Shown][] = [
   ['step-page-busy-open', 'On its way: Back and Close wait', {second: true, busy: true}],
   ['step-page-failed-open', 'Failed in place', {second: true, failed: true}],
   ['step-page-roomy-open', 'Room kept for a longer title', {second: true, roomy: true}],
+  [
+    'step-page-holds-foot-open',
+    'The way on stays while content arrives',
+    {second: true, holdsFoot: true},
+  ],
   ['step-page-long-open', 'A long name', {second: true, long: true}],
 ];
 
 function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
   const [{second, busy = false, failed, long}, setShown] = useState(initial);
-  const {roomy} = initial;
+  const {roomy, holdsFoot} = initial;
   const name = long ? `${LONG_NAME} ${UNBROKEN}` : 'Example Bank';
   return (
     <div data-sample='step-page' className='fixed inset-0 z-50'>
@@ -53,6 +65,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
         {second ? (
           <StepPage
             kicker='Bank sync'
+            holdsFoot={holdsFoot}
             title={`Connect ${name}`}
             art={LAND}
             intro='You approve access there, then come back here.'
