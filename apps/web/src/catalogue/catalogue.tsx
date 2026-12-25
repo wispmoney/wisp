@@ -38,6 +38,7 @@ import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -513,6 +514,11 @@ export function Catalogue() {
                 <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
               </ScrollArea>
             </ForcedWithin>
+          </Specimen>
+          <Specimen state='Page title'>
+            <div data-sample='page-title'>
+              <PageTitle>Transactions</PageTitle>
+            </div>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>

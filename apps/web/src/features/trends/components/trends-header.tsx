@@ -4,6 +4,7 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
+import {PageTitle} from '@/components/core/page-title';
 import {Tabs} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {WidestLabel} from '@/components/core/widest-label';
@@ -19,13 +20,7 @@ const TABS = [
   {value: 'cash', label: 'Cash flow'},
 ];
 
-export function TrendsTitle() {
-  return (
-    <h1 className='pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'>
-      Trends
-    </h1>
-  );
-}
+export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
 type TrendsHeaderProps = {
   period: ShownPeriod;

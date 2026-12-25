@@ -960,6 +960,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {
+      sample: 'page-title',
+      part: 'h1',
+      both: {height: 44, fontSize: 31.04, paddingTop: 3.72},
+      wide: {height: 44, fontSize: 31.04, paddingTop: 3.72},
+      ...paint('color', INK),
+    },
+    {
       sample: 'section-heading',
       part: 'h2',
       both: {height: 30.3, fontSize: 22.8, paddingTop: 4.1},

@@ -28,6 +28,7 @@ import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {PageTitle} from '@/components/core/page-title';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
@@ -391,14 +392,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   const header = (
     <header className='flex flex-wrap items-center justify-between gap-x-0.5'>
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        data-details-fallback
-        className='pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
-      >
+      <PageTitle ref={heading} tabIndex={-1} data-details-fallback>
         Transactions
-      </h1>
+      </PageTitle>
       <div className='ml-auto'>
         <MoreMenu
           filters={filters}
