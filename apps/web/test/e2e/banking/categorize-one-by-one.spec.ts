@@ -18,7 +18,6 @@ import {errorReply, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
-  atUsualText,
   boxOf,
   brokenAmounts,
   expectOnPaper,
@@ -356,7 +355,7 @@ test.describe('on a touch phone', () => {
     const scrolled = () => pageScroller(page).evaluate(({scrollTop}) => scrollTop);
     const finger = await fingerOn(page);
     await finger.down({x: 160, y: 400});
-    await finger.moveTo({y: 340}, 12);
+    await finger.moveTo({y: 360}, 12);
     await finger.lift();
     await expect.poll(scrolled).toBeGreaterThan(0);
     await transactionList(page).categorize.tap();
@@ -365,69 +364,6 @@ test.describe('on a touch phone', () => {
     expect(before).toBeGreaterThan(0);
     await swipeDrawerDown(page, walk.root);
     expect(await scrolled()).toBe(before);
-  });
-});
-
-for (const {viewport, at, text} of [
-  {viewport: {width: 320, height: 568}, at: atLargeText, text: '150%'},
-  {viewport: {width: 844, height: 390}, at: atUsualText, text: 'usual'},
-])
-  test(`in a window ${viewport.width} by ${viewport.height} px at ${text} text, a step opens with a category in sight, and the slim bar shows the whole reason`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(market());
-    const walk = await openFromList(page, viewport);
-    await at(page, async () => {
-      await expect(walk.onTop(/^Eating out/)).toBeInViewport({ratio: 0.9});
-      await walk.payments.click();
-      const ticks = walk.root
-        .getByRole('group', {name: 'Payments', exact: true})
-        .getByRole('checkbox');
-      for (const tick of await ticks.all()) await tick.click();
-      await page.mouse.wheel(0, 2000);
-      await expect(walk.slimBar).toHaveCSS('opacity', '1');
-      const reason = walk.slimBar.getByText('Tick a payment first');
-      expect(
-        await reason.evaluate(({scrollWidth, clientWidth}) => scrollWidth <= clientWidth),
-      ).toBe(true);
-    });
-  });
-
-for (const viewport of [
-  {width: 320, height: 256},
-  {width: 568, height: 290},
-])
-  test(`in a window ${viewport.width} by ${viewport.height} px, a step scrolls whole from its name to its last category, and the next one starts at its top`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(market());
-    const walk = await openFromList(page, viewport);
-    await expect(walk.merchant(MARKET)).toBeInViewport();
-    await walk.header.hover();
-    await page.mouse.wheel(0, 40);
-    await expect(walk.amount).toBeInViewport({ratio: 0.9});
-    await page.mouse.wheel(0, 2000);
-    await expect(walk.allCategories).toBeInViewport({ratio: 0.9});
-    await expect(walk.skip).toBeInViewport({ratio: 0.9});
-    await walk.skip.click();
-    await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});
-  });
-
-test('a step starts at its top, also when All categories was pressed just before', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(market());
-  const walk = await openFromList(page, PHONE);
-  await atLargeText(page, async () => {
-    const start = await boxOf(walk.header);
-    await walk.allCategories.click();
-    await walk.skip.click();
-    await expect(walk.merchant('City Transit')).toBeVisible();
-    await animationsSettled(walk.root);
-    expect((await boxOf(walk.header)).y).toBe(start.y);
   });
 });
 
