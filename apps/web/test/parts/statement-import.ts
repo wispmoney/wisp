@@ -6,11 +6,12 @@ import {sidebar} from './sidebar';
 type DroppedFile = {name: string; content: string | number[]};
 
 export function statementImport(page: Page) {
-  const {root: sheet, importStatements, goesOn, leave} = addDataPage(page);
+  const addData = addDataPage(page);
+  const {root: sheet, importStatements, goesOn} = addData;
   const importButton = sheet.getByRole('button', {name: /^Import [\d,]+ transactions?$/});
   return {
     sheet,
-    leave,
+    leave: () => addData.leave(),
     fileInput: sheet.getByTestId('bank-import-file-input'),
     chosenFiles: sheet.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
