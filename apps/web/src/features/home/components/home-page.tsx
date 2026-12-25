@@ -5,7 +5,6 @@ import type {ReactNode} from 'react';
 import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
-import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -28,8 +27,10 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 
 import {useLatestTransactions} from '../api/use-home-reads';
+import {useHomeLinks} from '../hooks/use-home-opener';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
+import {LoadingSection} from './home-section';
 import {HomeSections} from './home-sections';
 import {HomeStack} from './home-stack';
 import {NoDataHome} from './no-data-home';
@@ -38,6 +39,7 @@ const route = getRouteApi('/');
 
 export function HomePage() {
   const now = useNow();
+  const profile = useHomeLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   return (
     <PageFrame
@@ -46,7 +48,12 @@ export function HomePage() {
         <>
           <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
           <AddDataButton className='ml-auto' />
-          <ProfileButton className='wide:hidden' />
+          <ProfileButton
+            data-home-part='title'
+            data-report-opener={profile['data-report-opener']}
+            onClick={profile.onClick}
+            className='wide:hidden'
+          />
         </>
       }
     >
@@ -59,18 +66,20 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isPending, isError, error, fetchStatus, refetch} =
-    useGetAllBankConnections();
+  const {bankConnections, isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
-  const failure = useHeldFailure({isError, error, fetchStatus, refetch}, !connections);
+  const known = reportingCurrencyKnown(reporting);
+  const failure = useHeldFailure(connectionsRead, !connections, {
+    section: {missing: !connections || !known, reads: [reporting]},
+  });
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
-  const known = reportingCurrencyKnown(reporting);
   const {data: settings} = reporting;
   const sections = (band?: ReactNode) => (
     <HomeSections
       connections={connections}
+      connectionsRead={connectionsRead}
       failure={failure}
       known={known}
       band={band}
@@ -97,11 +106,7 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   return awaitingFirstFetch(connections, hasTransactions) ? (
     <HomeStack startsWithText>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
-      <SectionSkeleton
-        title='Latest transactions'
-        count={latestRows({standsOut: 0, due: 1})}
-        still
-      />
+      <LoadingSection part='latest' count={latestRows({standsOut: 0, due: 1})} still />
     </HomeStack>
   ) : (
     children

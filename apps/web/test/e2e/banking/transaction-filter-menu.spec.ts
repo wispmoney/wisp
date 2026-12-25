@@ -727,7 +727,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     categoryStatuses: JSON.stringify(['FAILED']),
     categories: JSON.stringify(['GROCERIES', 'SHOPPING', 'HEALTH']),
     date: JSON.stringify({from: '2026-10-03', to: '2026-10-20'}),
-    baseAmount: 'PRESENT',
+    baseAmount: 'MISSING',
     search: 'Example',
     uncategorized: 'true',
   });
@@ -742,7 +742,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     'Groceries +2',
     'Uncategorized',
     'Categorization failed',
-    'Included in EUR totals',
+    'Not in EUR totals',
     'One recurring payment',
     'Example Employer',
   ]);

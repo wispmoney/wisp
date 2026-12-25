@@ -172,6 +172,7 @@ const BARS: {
   bars: PeriodBar[] | undefined;
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
+  by?: BarsProps['by'];
 }[] = [
   {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
   {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
@@ -201,14 +202,15 @@ const BARS: {
     series: [OUT, IN],
     usual: {label: 'Average month', cents: 214_000},
   },
-  {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000))},
+  {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
 ];
 
 function BarsSpecimen({
   bars,
   series = [OUT],
   usual,
-}: Pick<BarsProps, 'bars' | 'usual'> & {series?: BarsProps['series']}) {
+  by = 'month',
+}: Pick<BarsProps, 'bars' | 'usual'> & Partial<Pick<BarsProps, 'series' | 'by'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
     <PeriodBars
@@ -220,7 +222,7 @@ function BarsSpecimen({
       currency='EUR'
       label='Spending by period'
       linkLabel='Show transactions'
-      figures={{title: 'Figures', periodLabel: 'Period'}}
+      by={by}
     />
   );
 }

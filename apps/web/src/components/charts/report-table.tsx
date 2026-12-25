@@ -36,7 +36,6 @@ const NAME_ROOM = {
   period: {row: 'pl-33', name: 'w-31'},
 } as const;
 const HEAD = 'text-right font-normal';
-const FIRST_HEAD = cn(HEAD, 'w-max max-w-[calc(100%+(--spacing(7)))] justify-self-end');
 const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
 export function ReportTable({
@@ -62,13 +61,8 @@ export function ReportTable({
           <th role='columnheader' scope='col' className={name}>
             {names.label}
           </th>
-          {columns.map((column, index) => (
-            <th
-              key={column}
-              role='columnheader'
-              scope='col'
-              className={index === 0 ? FIRST_HEAD : HEAD}
-            >
+          {columns.map((column) => (
+            <th key={column} role='columnheader' scope='col' className={HEAD}>
               {column}
             </th>
           ))}

@@ -27,7 +27,6 @@ const buttonVariants = cva(
       size: {
         default: 'h-8 px-3',
         sm: 'h-7 px-2.5',
-        heading: 'justify-end -mr-1.5 h-5 px-1.5 max-sm:-my-3 pointer-coarse:-my-3',
         wrapping: 'h-auto min-h-7 px-2 text-left whitespace-normal',
         period: 'h-8 w-[11.5em] min-w-0 gap-1 px-1.5 text-body',
         inline:

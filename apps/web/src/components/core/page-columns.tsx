@@ -1,6 +1,7 @@
 import type {ComponentProps, ReactNode} from 'react';
 
-import {PageHeader} from '@/components/shared/layout/page-header';
+import {PhoneFrameTop} from '@/components/shared/layout/phone-frame';
+import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
 
 type PageColumnsProps = {
@@ -24,9 +25,31 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
       )}
       {...props}
     >
-      {phoneRow && <PageHeader phoneRow>{phoneRow}</PageHeader>}
+      {phoneRow && <PhoneRow>{phoneRow}</PhoneRow>}
       {children}
     </div>
+  );
+}
+
+function PhoneRow({children}: {children: ReactNode}) {
+  const [marker, stuck] = useScrolledAbove();
+  return (
+    <>
+      <div
+        ref={marker}
+        aria-hidden
+        className='relative -top-2.75 flow-root max-md:top-0 max-md:-mb-px max-md:h-px'
+      />
+      <PhoneFrameTop>
+        <div
+          data-testid='page-title-row'
+          data-stuck={stuck || undefined}
+          className='flex items-center gap-2 bg-paper px-edge max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-md:pt-page-top max-sm:gap-1 wide:hidden md:-mx-edge'
+        >
+          {children}
+        </div>
+      </PhoneFrameTop>
+    </>
   );
 }
 

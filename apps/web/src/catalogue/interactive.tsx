@@ -671,7 +671,9 @@ function TabsDemo() {
             ]}
           >
             <TabPanel value='spending'>
-              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>
+                Spending up to and including 18 June.
+              </p>
             </TabPanel>
             <TabPanel value='income'>
               <p className='py-3 font-text text-copy text-ink-soft'>Income through 18 June.</p>
@@ -688,7 +690,9 @@ function TabsDemo() {
             items={[{value: 'spending', label: 'Spending'}]}
           >
             <TabPanel value='spending'>
-              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>
+                Spending up to and including 18 June.
+              </p>
             </TabPanel>
           </Tabs>
         </ForcedWithin>

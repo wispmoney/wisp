@@ -13,20 +13,14 @@ export function periodDrill(from: string, to: string): BankTransactionDrillSearc
   return {date: {from, to}};
 }
 
-function onlyRowsInTotals(hasMissingBaseAmounts: boolean): BankTransactionDrillSearch {
-  return hasMissingBaseAmounts ? {baseAmount: 'PRESENT'} : {};
-}
-
 export function flowDrill(
   flow: 'SPENDING' | 'INCOME',
   from: string,
   to: string,
-  hasMissingBaseAmounts: boolean,
 ): BankTransactionDrillSearch {
   return {
     ...periodDrill(from, to),
     cashFlows: [flow],
-    ...onlyRowsInTotals(hasMissingBaseAmounts),
   };
 }
 
@@ -34,10 +28,9 @@ export function sourceDrill(
   source: Pick<BankTransactionBreakdownPart, 'key' | 'merchantGroupId'>,
   from: string,
   to: string,
-  hasMissingBaseAmounts: boolean,
 ): BankTransactionDrillSearch {
   return {
-    ...flowDrill('INCOME', from, to, hasMissingBaseAmounts),
+    ...flowDrill('INCOME', from, to),
     ...(source.merchantGroupId
       ? {merchantGroup: source.merchantGroupId}
       : {incomeSource: source.key}),
@@ -54,10 +47,9 @@ export function categoryDrill(
   keys: string | string[],
   from: string,
   to: string,
-  hasMissingBaseAmounts: boolean,
 ): BankTransactionDrillSearch {
   return {
-    ...flowDrill('SPENDING', from, to, hasMissingBaseAmounts),
+    ...flowDrill('SPENDING', from, to),
     categories: [...new Set((Array.isArray(keys) ? keys : [keys]).map(toCategoryFilterValue))],
   };
 }

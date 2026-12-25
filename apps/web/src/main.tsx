@@ -22,6 +22,7 @@ import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
+import {startFont, startFontWithin} from './utils/start-font';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -59,6 +60,7 @@ window.addEventListener('pageshow', (event) => {
 
 drawUnderAndroidGestureBar();
 
+const TEXT_FONT_LIMIT_MS = 300;
 const PAGES_WITHOUT_INTER = [
   '/transactions',
   '/login',
@@ -67,7 +69,6 @@ const PAGES_WITHOUT_INTER = [
   '/reset-password',
   '/reminder-off',
 ];
-const startFont = (family: string) => void document.fonts.load(`1em "${family}"`).catch(() => {});
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -96,14 +97,15 @@ if (!('locks' in navigator)) {
     </PersistQueryClientProvider>
   );
   const {pathname} = router.state.location;
-  if (!PAGES_WITHOUT_INTER.includes(pathname)) startFont('Inter Variable');
+  if (!PAGES_WITHOUT_INTER.includes(pathname)) void startFont('Inter Variable');
   const [initialRoutes] = router.getMatchedRoutes(pathname);
   const loadInitialPage = () => {
-    if (pathname === '/') startFont('Newsreader Figures');
+    if (pathname === '/') void startFont('Newsreader Figures');
     // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       preloadSettings(router.state.location),
+      startFontWithin('Geist Variable', TEXT_FONT_LIMIT_MS),
     ]).catch(() => undefined);
   };
   const loadInitialPageAndCheckSessionAgain = async () => {
@@ -120,7 +122,7 @@ if (!('locks' in navigator)) {
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPage, (error: unknown) =>
             isSignedOut(error)
-              ? startFont('Newsreader Variable')
+              ? void startFont('Newsreader Variable')
               : loadInitialPageAndCheckSessionAgain(),
           );
   void ready.then(() => {

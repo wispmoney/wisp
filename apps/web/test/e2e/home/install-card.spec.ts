@@ -49,7 +49,8 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
 
-    await card.getByRole('button', {name: 'Close'}).click();
+    await card.getByRole('button', {name: 'Close'}).press('Enter');
+    await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.reload();
     await expect(rows.first()).toContainText('3 uncategorized');

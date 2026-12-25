@@ -59,14 +59,20 @@ export function keepPageScrollForBack(router: {
   subscribe: AnyRouter['subscribe'];
 }) {
   let traversed = false;
+  const savedWhileLeaving = new Set<string>();
   router.history.subscribe(({action}) => {
     traversed = action.type === 'BACK' || action.type === 'FORWARD' || action.type === 'GO';
   });
   router.subscribe('onBeforeLoad', ({fromLocation}) => {
     const scroller = pageScroller();
-    if (fromLocation && scroller) pageScrollTops.set(entryKey(fromLocation), scroller.scrollTop);
+    if (!fromLocation || !scroller) return;
+    const key = entryKey(fromLocation);
+    if (savedWhileLeaving.has(key)) return;
+    savedWhileLeaving.add(key);
+    pageScrollTops.set(key, scroller.scrollTop);
   });
   router.subscribe('onRendered', ({toLocation, pathChanged}) => {
+    savedWhileLeaving.clear();
     const held = pathChanged ? undefined : heldScrollTop;
     const top = held ?? (traversed ? pageScrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;

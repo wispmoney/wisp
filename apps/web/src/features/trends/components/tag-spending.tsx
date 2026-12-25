@@ -4,7 +4,6 @@ import {Tag as TagIcon} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {flowDrill} from '@/features/banking/utils/drill-links';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {cn} from '@/utils/cn';
@@ -36,7 +35,6 @@ export function TagSpending({
   today: string;
 }) {
   const [remembered] = useState(() => insightsRows().tagRows);
-  const missingBaseAmounts = useHasMissingBaseAmounts();
   const byTag = useTagSpending(period.interval, period.start, today);
   const count = byTag.spending?.tags.length ?? 0;
   const {all, showAll, listRef} = useShowAll();
@@ -103,7 +101,7 @@ export function TagSpending({
                   link: linkOptions({
                     to: '/transactions',
                     search: {
-                      ...flowDrill('SPENDING', start, through ?? end, missingBaseAmounts),
+                      ...flowDrill('SPENDING', start, through ?? end),
                       tagIds: [tag.id],
                     },
                   }),

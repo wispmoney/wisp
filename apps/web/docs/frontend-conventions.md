@@ -1,6 +1,6 @@
 # Frontend conventions
 
-How frontend code is written: rules the code follows but does not state. What screens show is in `PRODUCT.md`, how they look and behave in `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
+Rules the frontend code follows but does not state. What screens show is in `PRODUCT.md`, how they look and behave in `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
 
 ## Layers
 
@@ -18,7 +18,7 @@ Code imports only from its own folder and from lower layers.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
 - Inside a feature: `components`, `api`, `hooks`, `utils` and `types`, each only when it has something to hold. No barrel files: import from the file that defines the thing.
 - A route file holds the address, its search schema and its guards, and renders one feature page.
-- `eslint-suppressions.json` lists the known violations. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves or part of it moves to a new file, move its entry too before running lint. Never add one.
+- `eslint-suppressions.json` lists the known violations: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves or part of it moves to a new file, move its entry too before running lint. Never add one.
 - Copy the structure of `src/features/home`, apart from what the list names in it.
 
 ## Writing code
@@ -41,12 +41,10 @@ Code imports only from its own folder and from lower layers.
 
 ## Feedback: one message per event
 
-Each outcome is reported once: an `Alert`, a notice, or neither.
-
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
 - An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
 - Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
-- A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, which holds it during a retry, and raises no notice.
+- A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given every read its section needs: a retry holds the message until all have settled. No notice.
 - Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
@@ -60,7 +58,7 @@ Each outcome is reported once: an `Alert`, a notice, or neither.
 
 ## Merchant logo tiles
 
-- Use `MerchantLogoTile` for leading transaction and recurring tiles, including category and activity fallbacks.
+- Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
 - The tile shows the merchant's original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile and the merchant donut on Trends read the choice live.
 - A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
 - Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
@@ -68,7 +66,8 @@ Each outcome is reported once: an `Alert`, a notice, or neither.
 ## Fonts
 
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins that list once nothing on it is drawn in Inter, or its text would change font after it appears.
-- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with, so the whole typeface downloads only for other serif text. `src/main.tsx` starts it on Home once the session is known, so a signed-out visitor doesn't download it: the login pages' titles need the whole typeface, which starts instead. It is a family of its own, because letters and punctuation from two files lose their kerning.
+- Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is a family of its own, because letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
+- Start-up with a session waits for Geist, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, which would move buttons at the right edge. The login page waits for none.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
 
@@ -107,7 +106,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - New screens draw with `LineChart` and `PeriodBars` in `src/components/charts/`. Both take amounts in cents and a controlled reading: the screen holds which point is read, and null means the latest.
 - A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys sends no request and adds no history entry; opening the transactions does.
 - Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. Once held on a ring's slice, it reads every way and the page stays still. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
-- A link from a figure carries its accounts, dates and spending rule, and doesn't change after it is shown.
+- A link from a figure sets only filters a person would recognise: its dates, its flow or category, and its accounts only when the person chose accounts on that screen. It never narrows to rows in the totals, and doesn't change after it is shown.
 
 ## Settings
 

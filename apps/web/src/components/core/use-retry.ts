@@ -1,5 +1,7 @@
 import {type RefObject, useEffect, useRef, useState} from 'react';
 
+import {isShown} from '@/utils/is-shown';
+
 const FOCUSABLE =
   ':is(a[href], button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])';
 
@@ -7,16 +9,20 @@ const follows = (from: Element, element: Element) =>
   !from.contains(element) &&
   Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-function placeOf(shown: HTMLElement) {
+export function placeOf(shown: HTMLElement) {
   const around = shown.closest('[data-layer]') ?? document;
-  const focusable = () =>
-    [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) =>
-      element.checkVisibility({visibilityProperty: true}),
-    );
+  const focusable = () => [...around.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isShown);
   const all = focusable();
   const next = all.find((element) => follows(shown, element));
   const before = all.filter((element) => follows(element, shown)).pop();
+  const section = shown.closest('section[aria-label]');
+  const name = section?.getAttribute('aria-label') ?? null;
+  const isInSection = (element: Element) =>
+    name !== null && element.closest('section[aria-label]')?.getAttribute('aria-label') === name;
+  const startsSection = section !== null && !(before && section.contains(before));
   return () => {
+    const first = startsSection && focusable().find(isInSection);
+    if (first) return first;
     if (!before?.isConnected) return next;
     return focusable().find((element) => follows(before, element)) ?? before;
   };

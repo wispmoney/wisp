@@ -86,7 +86,7 @@ export function RowLine({
 }) {
   return (
     <div className={cn(LINE, ONE_LINE)}>
-      <span className='flex min-w-0 items-center gap-3'>
+      <span className='flex min-w-0 items-center gap-row-gap'>
         {leading}
         <span className='min-w-0 truncate'>{title}</span>
       </span>
@@ -141,7 +141,10 @@ function drawList({
           </span>
         )}
         <span
-          className={cn('flex min-w-0 items-center gap-3', detail && [NARROW.text, NARROW.mark])}
+          className={cn(
+            'flex min-w-0 items-center gap-row-gap',
+            detail && [NARROW.text, NARROW.mark],
+          )}
         >
           {leading}
           <span className={cn('min-w-0', detail && NARROW.text)}>
