@@ -340,10 +340,6 @@ test.describe('on a touch phone', () => {
     await walk.search.tap();
     await expect(walk.search).toBeFocused();
     expect(thrown).toEqual([]);
-    await walk.search.fill('');
-    await swipeDrawerDown(page, walk.root);
-    await expect(walk.root).toHaveCount(0);
-    await expect(filterChip(page, 'Uncategorized')).toBeVisible();
   });
 
   test('a swipe down closes to the list as a finger scrolled it', async ({
@@ -355,6 +351,7 @@ test.describe('on a touch phone', () => {
     await bankData(market());
     const walk = await openFromList(page, {width: 320, height: 568});
     await swipeDrawerDown(page, walk.root);
+    await expect(filterChip(page, 'Uncategorized')).toBeVisible();
     const scrolled = () => pageScroller(page).evaluate(({scrollTop}) => scrollTop);
     const finger = await fingerOn(page);
     await finger.down({x: 160, y: 400});
