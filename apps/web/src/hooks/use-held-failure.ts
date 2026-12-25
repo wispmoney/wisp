@@ -15,6 +15,7 @@ type ReadState = {
   fetchStatus: FetchStatus;
 };
 export type Read = ReadState & {refetch: () => unknown};
+export type ReadOfData = Read & {data: unknown; isPlaceholderData: boolean};
 
 type Press = {end: () => void; retried: unknown};
 export type HeldFailure = {error: unknown; press: Press | null; hasAnswer: boolean};
@@ -46,8 +47,7 @@ export function failureOf(
 }
 
 export function useHeldFailure(
-  read: Read,
-  missing: boolean,
+  read: ReadOfData,
   {
     scope = '',
     section = NOTHING_ELSE,
@@ -61,6 +61,7 @@ export function useHeldFailure(
     scope,
   });
   const held = last.scope === scope ? last.failure : null;
+  const missing = read.data === undefined || read.isPlaceholderData;
   const failure =
     missing || section.missing
       ? failureOf(missing ? read : LOADED, section.reads, held, navigator.onLine)

@@ -39,6 +39,7 @@ export const bankConnectionsQueryOptions = queryOptions({
 export const useGetAllBankConnections = () => {
   const {
     data: bankConnections,
+    isPlaceholderData,
     isPending,
     isError,
     error,
@@ -56,5 +57,5 @@ export const useGetAllBankConnections = () => {
         : false,
   });
 
-  return {bankConnections, isPending, isError, error, fetchStatus, refetch};
+  return {bankConnections, isPlaceholderData, isPending, isError, error, fetchStatus, refetch};
 };

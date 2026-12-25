@@ -39,6 +39,7 @@ export function useLatestTransactions() {
   );
   return {
     data: query.data?.pages[0],
+    isPlaceholderData: query.isPlaceholderData,
     isPending: query.isPending,
     isError: query.isError,
     error: query.error,

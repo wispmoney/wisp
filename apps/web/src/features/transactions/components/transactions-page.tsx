@@ -250,15 +250,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const status = savedDataStatus(pages);
   const failure = useHeldFailure(
     {...pages, isError: status.isError},
-    pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(
-    totalsRead,
-    totals === undefined || totalsRead.isPlaceholderData,
-    {scope: JSON.stringify(filters)},
-  );
-  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
+  const totalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const countsFailure = useHeldFailure({...countsRead, data: reviewCounts});
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;

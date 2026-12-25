@@ -21,10 +21,11 @@ type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const status = savedDataStatus({...query, data: bankConnections});
-  const failure = useHeldFailure(
-    {...query, isError: status.isError},
-    bankConnections === undefined || status.isError,
-  );
+  const failure = useHeldFailure({
+    ...query,
+    isError: status.isError,
+    data: status.isError ? undefined : bankConnections,
+  });
   const isPending = status.isPending && !failure;
 
   const names = useAccountNames();

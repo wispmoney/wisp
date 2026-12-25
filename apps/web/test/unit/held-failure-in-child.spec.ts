@@ -27,22 +27,26 @@ const settle = () =>
 type Other = {queryFn: () => Promise<string>; isAfterRead?: boolean};
 const LOADED_AT_ONCE: Other = {queryFn: () => Promise.resolve('Loaded')};
 
-async function readInParent({other = LOADED_AT_ONCE, online = true} = {}) {
+async function readInParent({
+  other = LOADED_AT_ONCE,
+  online = true,
+  placeholder,
+}: {other?: Other; online?: boolean; placeholder?: string} = {}) {
   const answers: Answer[] = [];
   const shown: (Failure | undefined)[] = [];
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const latest = () => shown[shown.length - 1];
   let isBusy = false;
   function Child({read, rest, scope}: {read: Query; rest: Query; scope: string}) {
-    const missing = read.data === undefined;
-    const section = {missing: missing || rest.data === undefined, reads: [rest]};
-    shown.push(useHeldFailure(read, missing, {scope, section}));
+    const missing = read.data === undefined || rest.data === undefined;
+    shown.push(useHeldFailure(read, {scope, section: {missing, reads: [rest]}}));
     return null;
   }
   function Parent({scope}: {scope: string}) {
     const read = useQuery({
       queryKey: KEY,
       queryFn: () => new Promise<string>((resolve, reject) => answers.push({resolve, reject})),
+      placeholderData: placeholder,
     });
     const rest = useQuery({
       queryKey: ['other read'],
@@ -170,6 +174,21 @@ test('a press ends when its read fails at once', async () => {
   await read.answer(({reject}) => reject(NEWER));
   expect(read.says()).toBe(NEWER);
   await expectPressOver(read);
+});
+
+test('a read tried again over an earlier list keeps its message until there is an answer', async () => {
+  const read = await readInParent({placeholder: 'Earlier list'});
+  await read.answer(({reject}) => reject(SERVER));
+  expect(read.says()).toBe(SERVER);
+  const failed = read.renders();
+  await read.press();
+  expect(read.isBusy()).toBe(true);
+  expect(new Set(read.saidSince(failed))).toEqual(new Set([SERVER]));
+  await read.answer(({reject}) => reject(NEWER));
+  expect(read.says()).toBe(NEWER);
+  await read.press();
+  await read.answer(({resolve}) => resolve('Loaded'));
+  expect(read.says()).toBe(undefined);
 });
 
 test('a press ends when its read is cancelled', async () => {

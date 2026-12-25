@@ -66,9 +66,12 @@ export function useNeeds({
     install,
   ]);
   const importReads = imports.state === 'off' ? [] : [imports, reminders];
-  const failure = useHeldFailure(countsRead, !reviewCounts, {
-    section: {missing: !needs, reads: [connectionsRead, ...importReads]},
-  });
+  const failure = useHeldFailure(
+    {...countsRead, data: reviewCounts},
+    {
+      section: {missing: !needs, reads: [connectionsRead, ...importReads]},
+    },
+  );
   return {
     needs,
     failure,
@@ -82,7 +85,10 @@ function useRemindersFailure(
 ): Failure | undefined {
   const isChecked = imports.state === 'off' || (imports.state === 'on' && reminders.isSuccess);
   const isImportsUnknown = imports.state === 'unknown';
-  return useHeldFailure(isImportsUnknown ? imports : reminders, !isChecked, {
+  const {isPlaceholderData, isError, error, fetchStatus, refetch} = reminders;
+  const data = isChecked || undefined;
+  const checked = {data, isPlaceholderData, isError, error, fetchStatus, refetch};
+  return useHeldFailure(isImportsUnknown ? imports : checked, {
     section: {missing: !isChecked, reads: [isImportsUnknown ? reminders : imports]},
   });
 }

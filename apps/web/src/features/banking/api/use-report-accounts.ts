@@ -17,10 +17,11 @@ import {useGetAllBankConnections} from './use-get-all-bank-connections';
 export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Failure} {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const status = savedDataStatus({...query, data: bankConnections});
-  const failure = useHeldFailure(
-    {...query, isError: status.isError},
-    bankConnections === undefined || status.isError,
-  );
+  const failure = useHeldFailure({
+    ...query,
+    isError: status.isError,
+    data: status.isError ? undefined : bankConnections,
+  });
   const {data: coverage} = useQuery(dataCoverageQueryOptions(useLocalDate()));
   const names = useAccountNames();
   const now = useNow();

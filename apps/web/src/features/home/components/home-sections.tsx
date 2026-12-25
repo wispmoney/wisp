@@ -90,8 +90,8 @@ export function HomeSections({
   });
 
   useFocusOpener(search);
-  const comingFailure = useHeldFailure(recurring, !recurring.data);
-  const latestFailure = useHeldFailure(latest, !latest.data);
+  const comingFailure = useHeldFailure(recurring);
+  const latestFailure = useHeldFailure(latest);
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
   const {coverage, pace, isRoomKnown, ...notes} = useSpendingNotes({
     today,
@@ -110,8 +110,8 @@ export function HomeSections({
     coverage: coverage.data,
     scope: recurring.data?.scope,
   });
-  const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
-  const spendingFailure = useHeldFailure(reading, !reading.pace, {
+  const fallbackCurrency = reading.data?.baseCurrency ?? settings?.currency ?? 'EUR';
+  const spendingFailure = useHeldFailure(reading, {
     scope: JSON.stringify([search.period, search.accounts]),
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
@@ -122,7 +122,7 @@ export function HomeSections({
     accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
-  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data, {
+  const standsOutFailure = useHeldFailure(standsOutRead, {
     section: {missing: !standsOut, reads: [reporting]},
   });
   const standsOutRows = band

@@ -12,17 +12,34 @@ export const readRecurringSeries = (asOf: string) =>
   );
 
 export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = true} = {}) => {
-  const {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch} =
-    useQuery<ScopedRecurringSeriesLists>({
-      queryKey: recurringQueryKeys.lists(asOf),
-      queryFn: () => readRecurringSeries(asOf),
-      enabled,
-      ...(refresh && {
-        refetchInterval: HOME_REFRESH_INTERVAL_MS,
-        staleTime: HOME_REFRESH_INTERVAL_MS,
-      }),
-      refetchOnReconnect: 'always',
-    });
+  const {
+    data,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    isFetchedAfterMount,
+    refetch,
+  } = useQuery<ScopedRecurringSeriesLists>({
+    queryKey: recurringQueryKeys.lists(asOf),
+    queryFn: () => readRecurringSeries(asOf),
+    enabled,
+    ...(refresh && {
+      refetchInterval: HOME_REFRESH_INTERVAL_MS,
+      staleTime: HOME_REFRESH_INTERVAL_MS,
+    }),
+    refetchOnReconnect: 'always',
+  });
 
-  return {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch};
+  return {
+    data,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    isFetchedAfterMount,
+    refetch,
+  };
 };

@@ -99,13 +99,13 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, expected, read, isMissing, isSettled} = useUpcomingAnswers(today, {
+  const {lists, expected, read, shown, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
     listsOnly: isAll,
   });
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
-  const failure = useHeldFailure(read, isMissing);
+  const failure = useHeldFailure({...read, data: shown});
 
   const all = useMemo(
     () => (lists ? [...lists.expenses.series, ...lists.income.series] : []),
