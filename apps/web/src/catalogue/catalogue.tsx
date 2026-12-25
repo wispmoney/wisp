@@ -1000,8 +1000,10 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled data-sample='icon-disabled' label='Close' icon={<X />} />
           </Specimen>
-          <Specimen state='On its own fill, and in the ink colour'>
+          <Specimen state='On its own fill'>
             <IconButton data-sample='icon-soft' variant='soft' label='Move up' icon={<ArrowUp />} />
+          </Specimen>
+          <Specimen state='In the ink colour'>
             <IconButton data-sample='icon-inverse' variant='inverse' label='Close' icon={<X />} />
           </Specimen>
           <Specimen state='Locked, keeps the focus'>
