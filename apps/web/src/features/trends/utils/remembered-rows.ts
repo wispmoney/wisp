@@ -18,4 +18,3 @@ export const trendsRows = () => readRowCounts(PAGE, FIRST);
 
 export const rememberTrendsRows = (counts: Partial<typeof FIRST>) =>
   rememberRowCounts(PAGE, counts);
-

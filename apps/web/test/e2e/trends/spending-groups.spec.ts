@@ -4,6 +4,7 @@ import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {
   SHOP_COUNT,
   TRIP,
+  exampleTag,
   shopName,
   shopsBankData,
   tagSpendingBankData,
@@ -78,6 +79,41 @@ test('All merchants lists every merchant in place, keeping the first ten where t
   await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1.00New$/);
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
+});
+
+test('each grouping and each period starts with ten rows, and Back returns to the full list that was open', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  const each = Array.from({length: 12}, (_, index) => index);
+  const data = withRows(
+    shopsBankData(),
+    ...each.flatMap((index) =>
+      ['2026-09-10', '2026-10-10'].map((date) =>
+        tagged(paid(date, '-5.00', `Example Stand ${index}`, 'SHOPPING'), exampleTag(index)),
+      ),
+    ),
+  );
+  await openTrends(page, bankData, data, '/trends?period=2026-10-01&by=merchant');
+  const merchants = byMerchant(page).getByRole('listitem');
+  const tags = byTag(page).getByRole('listitem');
+  await byMerchant(page)
+    .getByRole('button', {name: `All ${SHOP_COUNT + 12} merchants`})
+    .click();
+  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
+
+  await groupBy(page, 'Tag').click();
+  await expect(tags).toHaveCount(10);
+  await expect(byTag(page).getByRole('button', {name: 'All 12 tags'})).toBeVisible();
+  await page.goBack();
+  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
+
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(byMerchant(page).getByRole('button', {name: 'All 14 merchants'})).toBeVisible();
+  await expect(merchants).toHaveCount(10);
+  await page.goBack();
+  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
 });
 
 test('while the merchants load again, their list keeps the room of ten rows and the button for the rest', async ({

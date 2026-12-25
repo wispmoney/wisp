@@ -26,12 +26,12 @@ import {signOf} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
 import {type ShownPeriod, calendarPeriodOf} from '../utils/shown-period';
 import {type SpendingChange, rowChange} from '../utils/spending-changes';
 import {isShare, shareLabel, sharedTotal} from '../utils/spending-shares';
-import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 
 const PART = 'breakdown';
 

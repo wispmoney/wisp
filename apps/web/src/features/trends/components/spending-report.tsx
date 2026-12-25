@@ -35,14 +35,14 @@ import {
   useTagTotals,
 } from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useGrouping} from '../hooks/use-grouping';
+import {useInOrder} from '../hooks/use-in-order';
+import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
 import {noData} from '../utils/no-data';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {type ShownPeriod, comparedName, comparisonOf, comparisonsOf} from '../utils/shown-period';
-import {useGrouping} from '../hooks/use-grouping';
-import {useInOrder} from '../hooks/use-in-order';
-import {useShowAll} from '../hooks/use-show-all';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
 import {MerchantColumn} from './merchant-details';
@@ -138,7 +138,7 @@ export function SpendingReport({
   ]);
   usePageContent(pace !== undefined && spending !== undefined);
 
-  const showsAll = useShowAll();
+  const showsAll = useShowAll(`${by} ${round}`);
   const comparison = comparisonOf(search.compare, period);
   const against = useAgainst({
     period,
