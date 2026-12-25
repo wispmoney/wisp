@@ -514,7 +514,9 @@
   --text-count: 0.66rem;
   --text-count--line-height: 1;
   --text-count--font-weight: 640;
-  --text-day-more: min(var(--text-count), 3.3vw);
+  --text-day-more: min(var(--text-count), var(--spacing-day-mark) / 2);
+  --text-day-more--line-height: 1;
+  --text-day-more--font-weight: 640;
   --text-chip: 0.82rem;
   --text-chip--line-height: 1.5;
   --text-chip--letter-spacing: -0.015em;

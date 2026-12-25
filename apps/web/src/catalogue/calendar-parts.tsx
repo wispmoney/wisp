@@ -57,6 +57,8 @@ const WITH_LOGOS = new Map([
   ['2026-06-22', withLogos(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
   ['2026-06-24', due(1, [{text: '€18.50'}])],
   ['2026-06-26', withLogos(5, [{text: '€980.40'}])],
+  ['2026-06-30', {...due(2, [{text: '€20.00'}]), marks: logoMarks(['wide', 'transparent'])}],
+  ['2026-07-03', {...due(2, [{text: '€24.00'}]), marks: logoMarks(['white', 'small'])}],
   ['2026-07-01', withLogos(12, [{text: '€12,345.67'}, {text: '€12,346'}, {text: '€12.3k'}])],
 ]);
 
@@ -96,7 +98,7 @@ export function CalendarParts() {
         <Specimen state='A late day, today, one payment, several and many'>
           <Demo sample='payment-calendar' />
         </Specimen>
-        <Specimen state='With logos: one, two, three, more, and a day without one'>
+        <Specimen state='With logos: one, two, three, more, a day without one, and wide, transparent, white and small ones'>
           <Demo sample='payment-calendar-logos' payments={WITH_LOGOS} starts='2026-06-26' />
         </Specimen>
         <Specimen state='A chosen day'>

@@ -80,11 +80,11 @@ function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
       {more > 0 && (
         <span
           className={cn(
-            'grid h-cell-mark min-w-cell-mark place-items-center bg-paper text-count text-ink-soft max-wide:text-[length:var(--text-day-more)] wide:px-0.5',
+            'grid size-cell-mark place-items-center bg-paper text-day-more text-ink-soft',
             OVERLAPS,
           )}
         >
-          +{more}
+          {more > 9 ? '9+' : `+${more}`}
         </span>
       )}
     </span>
@@ -174,12 +174,12 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           <span className='sr-only'>{spoken}</span>
           <span aria-hidden className='contents'>
             {payment?.isLate ? (
-              <span className='flex items-center gap-px text-chip'>
+              <span className='flex items-center gap-px text-chip leading-tight'>
                 <LateIcon />
                 {number}
               </span>
             ) : (
-              <span className={cn('w-full text-chip', isToday && TODAY)}>
+              <span className={cn('w-full text-chip leading-tight', isToday && TODAY)}>
                 <FittingText texts={named ? [{text: named}, {text: number}] : [{text: number}]} />
               </span>
             )}
