@@ -73,7 +73,7 @@ const BLEED: Record<Presentation, {area: string; content: string; whole: string}
 };
 
 const ROOMY = {
-  side: 'inset-y-2 right-2 motion-safe:data-starting-style:translate-x-full motion-safe:data-ending-style:translate-x-full',
+  side: 'inset-y-2 right-2 [--spacing-popover-max:var(--spacing-side-content)] motion-safe:data-starting-style:translate-x-full motion-safe:data-ending-style:translate-x-full',
   middle:
     'top-1/2 left-1/2 max-h-middle-layer -translate-1/2 [--spacing-popover-max:var(--spacing-middle-content)]',
 } as const;

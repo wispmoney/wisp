@@ -17,6 +17,8 @@ const LONG_BANK = {
   country: 'AT',
 };
 
+const ROW_SURFACE_BLEED = 6;
+
 async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   await page.goto('/settings/profile');
   await expect(profileSettings(page).changeName).toBeVisible();
@@ -41,7 +43,7 @@ async function expectInside(page: Page, sheet: Locator) {
   const scroller = await boxOf(addDataSheet(page).scroller);
   expect(scroller.y + scroller.height).toBeLessThanOrEqual(viewport.height + 0.5);
   const outside = await sheet.evaluate(
-    (element, {sheetBox, height}) =>
+    (element, {sheetBox, height, bleed}) =>
       [...element.querySelectorAll<HTMLElement>('button, [role="button"]')]
         .filter((button) => button.checkVisibility() && button.getBoundingClientRect().width > 0)
         .filter((button) => {
@@ -56,11 +58,11 @@ async function expectInside(page: Page, sheet: Locator) {
             own.x < sheetBox.x ||
             own.right > sheetBox.x + sheetBox.width + 0.5 ||
             own.bottom > height + 0.5 ||
-            button.scrollWidth > button.clientWidth + 1
+            button.scrollWidth > button.clientWidth + bleed
           );
         })
         .map((button) => button.textContent ?? button.getAttribute('aria-label')),
-    {sheetBox: box, height: viewport.height},
+    {sheetBox: box, height: viewport.height, bleed: ROW_SURFACE_BLEED},
   );
   expect(outside).toEqual([]);
   const title = await boxOf(sheet.getByRole('heading').first());

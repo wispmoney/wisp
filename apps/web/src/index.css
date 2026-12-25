@@ -656,6 +656,7 @@
   --spacing-bank-plate-large: 192px;
   --spacing-bank-plate-large-height: 56px;
   --spacing-middle-layer: min(90dvh, 720px);
+  --spacing-side-content: min(560px, 100dvh - 33px);
   --spacing-middle-content: calc(var(--spacing-middle-layer) - 17px);
   --spacing-sheet: 500px;
   --spacing-handle-width: 38px;

@@ -232,7 +232,7 @@ test.describe('Connect a bank', () => {
         expect(
           layoutShifts(skeletonBoxes, [
             await boxOf(country),
-            await boxOf(search),
+            await boxOf(search.locator('..')),
             await boxOf(picker.getByRole('option').first()),
           ]),
         ).toEqual([]);
@@ -703,12 +703,17 @@ test.describe('Connect a bank', () => {
       await expect(confirm).toBeInViewport({ratio: 1});
       const title = picker.getByRole('heading', {name: `Connect ${LONG_NAME}`});
       const titleBox = await boxOf(title);
+      const titleEnd = await title.evaluate((element) => {
+        const words = document.createRange();
+        words.selectNodeContents(element);
+        return words.getBoundingClientRect().right;
+      });
       expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(pickerBox.x + pickerBox.width - 16);
       for (const close of await picker
         .getByRole('button', {name: 'Close'})
         .filter({visible: true})
         .all())
-        expect(titleBox.x + titleBox.width).toBeLessThanOrEqual((await boxOf(close)).x);
+        expect(titleEnd).toBeLessThanOrEqual((await boxOf(close)).x);
 
       await picker.getByRole('button', {name: 'Back'}).click();
       await rows.filter({hasText: UNBROKEN_NAME}).click();

@@ -213,8 +213,8 @@ test.describe('Connect a bank from Add data', () => {
     await sidebar(page).addData.click();
     const sheet = addDataSheet(page).root;
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-    await sheet.getByRole('option', {name: 'Example Bank', exact: true}).click();
-    await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+    const bank = sheet.getByRole('option', {name: 'Example Bank', exact: true});
+    await expect(bank).toBeVisible();
 
     await errorReply(page, '**/bank-connections/aspsps', {
       body: {statusCode: 500, message: 'Unavailable'},
@@ -225,6 +225,7 @@ test.describe('Connect a bank from Add data', () => {
     expect((await refresh).status()).toBe(500);
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
     await expect(sheet.getByText("Couldn't load banks")).toHaveCount(0);
+    await bank.click();
     const continueButton = sheet.getByRole('button', {name: 'Continue to Example Bank'});
     await continueButton.click();
 
@@ -248,6 +249,7 @@ test.describe('Connect a bank from Add data', () => {
     try {
       await tryAgain.click();
       await expect(sheet.getByRole('alert')).toBeEmpty();
+      await expect(addDataSheet(page).back).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
     } finally {

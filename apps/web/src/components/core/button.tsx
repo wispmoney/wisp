@@ -181,7 +181,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   );
 
 const ignore = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault();
-const STACKED = 'col-start-1 row-start-1';
+const STACKED = 'col-start-1 row-start-1 min-w-0 wrap-anywhere';
 
 export function Button({
   variant = 'primary',
@@ -226,7 +226,7 @@ export function Button({
   const stacked = (
     <>
       {busy && icon ? spinner : icon}
-      <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
+      <span className={cn('relative grid min-w-0 grid-cols-[minmax(0,auto)] items-center', LABEL_ALIGN[variant])}>
         <span
           aria-hidden={(busy && waitingLabel !== undefined) || retries || undefined}
           className={cn(
