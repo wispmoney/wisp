@@ -370,8 +370,8 @@ test.describe('Connect a bank from Add data', () => {
       const accounts = root.getByRole('list', {name: 'Accounts'}).getByRole('listitem');
       await expect.poll(() => refusals.length).toBeGreaterThan(0);
       await expect(heading('Reading your accounts')).toBeVisible();
-      await expect(root.getByRole('status')).toContainText('Getting your balances');
-      await expect(root.getByRole('status')).not.toContainText('received');
+      await expect(root.getByText("Couldn't load your accounts")).toBeVisible();
+      await expect(root.getByRole('button', {name: 'Try again'})).toBeVisible();
       await expect(accounts).toHaveCount(0);
 
       connections = [added];

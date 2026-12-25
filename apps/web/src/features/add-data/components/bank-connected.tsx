@@ -72,7 +72,7 @@ export function BankConnected({
     isIncomplete: (connections, isLoadedThisPage) =>
       !isLoadedThisPage || newestOf(connections, bank) === undefined,
   });
-  const failure = useHeldFailure(read, !bankConnections);
+  const failure = useHeldFailure(read, !isLoadedThisPage);
   const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
   const isReading = !connection || isOnFirstFetch(connection) || isSyncInProgress(connection);
   const isStuck = !isReading && connection.lastSyncedAt === null;
@@ -128,7 +128,7 @@ export function BankConnected({
               </div>
             )}
           </div>
-          {bankConnections ? (
+          {isLoadedThisPage ? (
             <ul role='status' className='mt-5'>
               <StageLine stage='done'>Access approved</StageLine>
               <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
