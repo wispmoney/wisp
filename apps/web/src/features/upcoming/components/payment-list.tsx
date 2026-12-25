@@ -85,7 +85,7 @@ export function PaymentList({
         detail={detail}
         amount={itemAmount(item, currency)}
         hint={cents === null ? NOT_COUNTED : priceHint(series)}
-        hintGivesWay={kind === 'late'}
+        hintGivesWayTo={kind === 'late' ? Object.values(lateDetail(date, today)) : undefined}
         lit={lit === date}
       />
     );

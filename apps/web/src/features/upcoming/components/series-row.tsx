@@ -1,6 +1,6 @@
 import type {RecurringSeries} from '@wisp/contracts';
 import {Check} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
 import {Row} from '@/components/core/row';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
@@ -15,6 +15,39 @@ export type SeriesRows = {
 
 const TONES = {attention: 'text-attention', positive: 'text-positive'} as const;
 
+function RoomFor({texts, onFits}: {texts: string[]; onFits: (fits: boolean) => void}) {
+  const room = useRef<HTMLSpanElement>(null);
+  const key = texts.join('\n');
+  useLayoutEffect(() => {
+    const element = room.current!;
+    const line = element.firstElementChild!;
+    const measure = () =>
+      onFits(line.getBoundingClientRect().width <= element.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const watched of [element, line]) observer.observe(watched);
+    return () => {
+      observer.disconnect();
+      onFits(true);
+    };
+  }, [key, onFits]);
+  return (
+    <span
+      aria-hidden
+      className='invisible absolute inset-x-0 flex h-0 gap-x-row-gap overflow-hidden'
+    >
+      <span className='w-mark shrink-0' />
+      <span ref={room} className='relative flex-1'>
+        <span className='absolute flex gap-x-row-gap font-text text-detail whitespace-nowrap tabular-nums'>
+          {texts.map((text) => (
+            <span key={text} data-text={text} className='after:content-[attr(data-text)]' />
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export function SeriesRow({
   rows,
   series,
@@ -23,7 +56,7 @@ export function SeriesRow({
   hint,
   look = 'usual',
   lit = false,
-  hintGivesWay = false,
+  hintGivesWayTo,
 }: {
   rows: SeriesRows;
   series: RecurringSeries;
@@ -32,11 +65,14 @@ export function SeriesRow({
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';
   lit?: boolean;
-  hintGivesWay?: boolean;
+  hintGivesWayTo?: string[];
 }) {
   const isQuiet = look !== 'usual';
+  const wholeLine = hint && hintGivesWayTo && [hintGivesWayTo.join(' · '), hint.text];
+  const [fits, setFits] = useState(true);
   return (
     <li data-series-key={series.key} className='@container/rows relative min-h-row'>
+      {wholeLine && <RoomFor texts={wholeLine} onFits={setFits} />}
       <Row
         selected={rows.openKey === series.key}
         data-highlighted={lit || undefined}
@@ -55,8 +91,9 @@ export function SeriesRow({
         detail={detail}
         incoming={!isQuiet && series.direction === 'INCOME'}
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}
-        secondValueGivesWay={hintGivesWay}
-        secondValue={hint && <span className={cn(hint.tone && TONES[hint.tone])}>{hint.text}</span>}
+        secondValue={
+          hint && fits && <span className={cn(hint.tone && TONES[hint.tone])}>{hint.text}</span>
+        }
       />
     </li>
   );

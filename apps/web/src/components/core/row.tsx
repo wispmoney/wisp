@@ -11,7 +11,6 @@ type Drawing = {
   title: ReactNode;
   value?: ReactNode;
   secondValue?: ReactNode;
-  secondValueGivesWay?: boolean;
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
@@ -24,7 +23,7 @@ type Drawing = {
 
 type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
-type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue' | 'secondValueGivesWay'>;
+type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
@@ -60,11 +59,19 @@ const NARROW = {
   afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
 };
 
+const SECOND_LINE =
+  'text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft';
+
 export function PendingTitle({children}: {children: ReactNode}) {
   return (
     <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
       <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate'>{children}</span>{' '}
-      <span className='flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft'>
+      <span
+        className={cn(
+          'flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden',
+          SECOND_LINE,
+        )}
+      >
         Pending
         <Clock aria-hidden className='size-3 icon-stroke' />
       </span>
@@ -72,8 +79,6 @@ export function PendingTitle({children}: {children: ReactNode}) {
   );
 }
 
-const SECOND_LINE =
-  'text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft';
 const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
 const ONE_LINE = 'flex flex-wrap content-center';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
@@ -116,7 +121,6 @@ function drawList({
   detail,
   value,
   secondValue,
-  secondValueGivesWay = false,
   incoming = false,
   lead,
   cells,
@@ -127,30 +131,6 @@ function drawList({
       {value}
     </span>
   );
-  if (secondValueGivesWay)
-    return {
-      className: cn(LINE, 'flex py-1'),
-      children: (
-        <>
-          {leading}
-          <span className='min-w-0 flex-1'>
-            <span className='flex flex-wrap items-baseline justify-between gap-x-row-gap'>
-              <span className='relative min-w-0 flex-1 basis-title-room truncate'>{title}</span>
-              {amount}
-            </span>
-            <span
-              className={cn(
-                'mt-0.75 flex h-lh flex-wrap gap-x-row-gap overflow-hidden *:min-w-0',
-                SECOND_LINE,
-              )}
-            >
-              <span>{detail}</span>
-              {secondValue && <span className='ml-auto whitespace-nowrap'>{secondValue}</span>}
-            </span>
-          </span>
-        </>
-      ),
-    };
   return {
     className: cn(
       LINE,
@@ -310,7 +290,6 @@ function draw<Rest>({
   detail,
   value,
   secondValue,
-  secondValueGivesWay,
   incoming,
   lead,
   cells,
@@ -324,7 +303,6 @@ function draw<Rest>({
     title,
     value,
     secondValue,
-    secondValueGivesWay,
     incoming,
     leading,
     detail,
