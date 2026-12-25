@@ -51,7 +51,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {merchantIdOf} from '../../utils/trends';
+import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -244,13 +244,29 @@ const CASH_FLOW_VIEWS = [
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
-  const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
+  const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year|period)$/}));
   const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
   const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
   expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
   expect.soft(cash.y).toBe(spending.y);
   expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
   expect.soft(spending.width).toBeGreaterThan(width / 3);
+}
+
+async function expectPeriodControlsFit(page: Page, width: number) {
+  const controls = page
+    .getByRole('main')
+    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
+  await expect(controls).toHaveCount(4);
+  const boxes = await Promise.all((await controls.all()).map(boxOf));
+  const ends = boxes.map((box) => box.x + box.width);
+  expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
+  expect.soft(ends[3]).toBeLessThanOrEqual(width);
+  for (const [index, box] of boxes.slice(1).entries())
+    expect.soft(box.x).toBeGreaterThanOrEqual(ends[index]);
+  for (const box of boxes)
+    expect.soft(box.y + box.height / 2).toBeCloseTo(boxes[0].y + boxes[0].height / 2, 0);
+  expect.soft(await outside(controls.nth(1), 'span, svg')).toEqual([]);
 }
 
 async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
@@ -317,7 +333,7 @@ async function openLayout(page: Page, {name, width, theme}: Layout) {
 async function expectSpendingTabFits(
   page: Page,
   layout: Layout,
-  {view, address, lists: names}: (typeof SPENDING_VIEWS)[number],
+  {view, address, lists: names}: {view: string; address: string; lists: readonly string[]},
 ) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
@@ -331,6 +347,7 @@ async function expectSpendingTabFits(
   await expectFits(page, theme, width);
   await capture(`trends-spending-${view}`);
   await expectPhoneHeading(page, width);
+  await expectPeriodControlsFit(page, width);
   const inside = async () => {
     expect.soft(await outside(categories, 'li, li span, svg')).toEqual([]);
     for (const list of lists)
@@ -340,6 +357,7 @@ async function expectSpendingTabFits(
   await pickPeriodFits(page);
   await atLargeText(page, async () => {
     await expectNoHorizontalOverflow(page);
+    await expectPeriodControlsFit(page, width);
     await inside();
     await pickPeriodFits(page);
   });
@@ -468,6 +486,29 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
     for (const cashFlow of CASH_FLOW_VIEWS)
       test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
         expectCashFlowTabFits(page, layout, cashFlow));
+
+    test('on the spending tab for the days with the longest name, of chosen accounts with long names', async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData({
+        accounts: ['Joint Household', 'Long-Term Savings'].map((name) => ({
+          alias: `Example ${name} Current Account for Shared Everyday Expenses`,
+          transactionsFetchedThrough: '2026-11-05',
+          transactions: [
+            paid('2025-12-01', '-900.00', 'Example Sofas', 'SHOPPING'),
+            paid('2026-08-14', '-1234567.89', 'Example Shipyard', 'SHOPPING'),
+          ],
+        })),
+      });
+      const chosen = chosenAddress(bankAccounts.map(({id}) => id));
+      await expectSpendingTabFits(page, layout, {
+        view: 'custom',
+        address: `/trends?interval=custom&period=2025-09-28&to=2026-09-28&${chosen}`,
+        lists: ['One-off purchases'],
+      });
+      await expect(shownPeriod(page, '28 Sep 2025 – 28 Sep 2026')).toBeVisible();
+    });
 
     test('in a merchant’s details', async ({page}) => {
       const market = await merchantIdOf(page, 'Example Market');
