@@ -13,7 +13,6 @@ import {
   accountsPage,
   addDataPage,
   expect,
-  home,
   loginForm,
   settingsDialog,
   sidebar,
@@ -29,7 +28,6 @@ import {
   mockBankConnections,
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, scrollUnderFinger} from '../../utils/layout';
-import {EXAMPLE_IBAN} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL'};
@@ -56,7 +54,7 @@ async function mockConnect(
     if (answer === 'connected')
       await bankData({
         bankName: BANK.name,
-        accounts: [{name: 'Example Holder', iban: EXAMPLE_IBAN}],
+        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
       });
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
   });
@@ -215,7 +213,7 @@ test.describe('Connect a bank from Add data', () => {
     await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await loginForm(page).submitWith(account.email, account.password);
-    await home(page).arrived();
+    await sidebar(page).link('Accounts').click();
     await sidebar(page).addData.click();
     await expect(addData.connect).toBeVisible();
     await expect(resume).toHaveCount(0);

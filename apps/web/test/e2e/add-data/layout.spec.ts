@@ -326,6 +326,7 @@ test.describe('Add data', () => {
       await expect(heading('Import history')).toBeVisible();
       await expect(root.getByRole('button', {name: /1,234,567 new/})).toBeVisible();
       await expectWhole(page);
+      await page.goto('/accounts');
       await openImport(page);
       await choose();
       await root.getByRole('button', {name: 'Tell us your bank'}).click();
@@ -333,6 +334,28 @@ test.describe('Add data', () => {
       await expectWhole(page);
     });
   }
+
+  test("the ribbon runs off the window's left edge from 1000 to 1600px, and a focused way keeps its whole outline", async ({
+    page,
+  }) => {
+    await page.goto('/add-data');
+    const {root, connect, importStatements} = addDataPage(page);
+    const ribbon = root.locator('.ribbon-weave');
+    for (const width of [1000, 1040, 1075, 1200, 1600]) {
+      await page.setViewportSize({width, height: 800});
+      await animationsSettled(root);
+      expect((await boxOf(ribbon)).x).toBeLessThanOrEqual(-24);
+      await expectNoHorizontalOverflow(page);
+    }
+    const divider = () =>
+      importStatements.evaluate((way) => getComputedStyle(way, '::after').borderTopColor);
+    await expect(importStatements).toBeVisible();
+    expect(await divider()).not.toBe('rgba(0, 0, 0, 0)');
+    await connect.focus();
+    await page.keyboard.press('Tab');
+    await expect(importStatements).toBeFocused();
+    expect(await divider()).toBe('rgba(0, 0, 0, 0)');
+  });
 
   test('at 1440px the title keeps its height from step to step, and the step stays when the window narrows', async ({
     page,

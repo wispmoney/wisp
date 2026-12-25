@@ -99,26 +99,28 @@ export function BankConnected({
       {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}
       {!failure && (
         <>
-          {!connection && <RowBones count={LIKELY_ROWS} />}
-          {connection && (
-            <ul aria-label='Accounts' className='divide-y divide-rule'>
-              {rows.map(({id, title, digits, balance}) => (
-                <li key={id}>
-                  <RowLine
-                    leading={<BankMarkOf bank={shownBank} />}
-                    title={title}
-                    detail={digits}
-                    value={balance ?? (isRead ? '' : <WordBone className='w-18' />)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-          {roomLeft > 0 && (
-            <div className='invisible'>
-              <RowBones still count={roomLeft} />
-            </div>
-          )}
+          <div className='divide-y divide-transparent'>
+            {rows.length > 0 && (
+              <ul aria-label='Accounts' className='divide-y divide-rule'>
+                {rows.map(({id, title, digits, balance}) => (
+                  <li key={id}>
+                    <RowLine
+                      leading={<BankMarkOf bank={shownBank} />}
+                      title={title}
+                      detail={digits}
+                      value={balance ?? (isRead ? '' : <WordBone className='w-18' />)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!connection && <RowRoom count={LIKELY_ROWS} />}
+            {roomLeft > 0 && (
+              <div className='invisible'>
+                <RowRoom count={roomLeft} />
+              </div>
+            )}
+          </div>
           <ul role='status' className='mt-5'>
             <StageLine stage='done'>Access approved</StageLine>
             <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
@@ -126,6 +128,16 @@ export function BankConnected({
         </>
       )}
     </StepPage>
+  );
+}
+
+function RowRoom({count}: {count: number}) {
+  return (
+    <div className='divide-y divide-transparent'>
+      {Array.from({length: count}, (_, index) => (
+        <RowBones key={index} count={1} />
+      ))}
+    </div>
   );
 }
 

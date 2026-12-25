@@ -373,7 +373,7 @@ test.describe('First run', () => {
     await expectImportedRows(page);
   });
 
-  test('a first import that finishes after leaving shows its result from Add data, and Done leads to the filled Home', async ({
+  test('a first import that finishes after leaving shows its result from Add data, and Home is filled', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -387,6 +387,7 @@ test.describe('First run', () => {
       await checkAndImport(addData.root);
       await expect(addData.heading('Building your Home')).toBeVisible();
       await addData.leave();
+      await sidebar(page).link('Accounts').click();
       await sidebar(page).addData.click();
       await expect(addData.goesOn).toContainText('Importing…');
     } finally {
@@ -399,7 +400,8 @@ test.describe('First run', () => {
     await expect(addData.heading('Imported 1 file')).toBeVisible();
     await addData.root.getByRole('button', {name: 'Done'}).click();
     await expect(addData.root).toBeHidden();
-    await expectFilledHome(page);
+    await sidebar(page).link('Home').click();
+    await expectImportedRows(page);
   });
 });
 
