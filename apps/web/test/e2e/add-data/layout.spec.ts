@@ -84,6 +84,10 @@ test.describe('Add data', () => {
       await root.getByRole('button', {name: LONGEST.name}).click();
       await expect(heading('Import a file')).toBeFocused();
       await expectWhole(page);
+
+      await page.goto('/add-data?step=file&bank=ing-nl');
+      await expect(root.getByText('Netherlands', {exact: true})).toBeVisible();
+      await expectWhole(page);
     });
 
   test('at 1440px the title keeps its height from step to step, and the step stays when the window narrows', async ({

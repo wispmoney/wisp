@@ -231,7 +231,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(sent.uploads).toHaveLength(0);
   });
 
-  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after Add data was left is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
     bankData,
   }) => {
@@ -314,7 +314,7 @@ test.describe('statement file uploads on Accounts', () => {
     ).toBeVisible();
   });
 
-  test('a rename that fails once the sheet has closed is told after the summary', async ({
+  test('a rename that fails once Add data was left is told after the summary', async ({
     page,
     bankData,
   }) => {
@@ -350,7 +350,7 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
   });
 
-  test('Check brings back a file read with the sheet closed, also after Add data was opened for something else', async ({
+  test('Check brings back a file read after Add data was left, also after Add data was opened for something else', async ({
     page,
     freshAccount: _account,
   }) => {
