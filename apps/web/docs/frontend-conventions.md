@@ -82,16 +82,16 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would then also run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
 - Phones cannot hover: no information only in a `title` tooltip.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Only `no-scrollbar` does, for Safari before 18.2.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
-- A long list asks for its next rows before its end comes into view, where a failed later page offers another try. A failed first page shows the list's own error state. Lists not rebuilt yet end in `LoadMore` (`src/components/shared/load-more.tsx`).
+- A long list asks for its next rows before its end comes into view, where a failed later page offers another try. A failed first page shows the list's own error state. Older lists end in `LoadMore` (`src/components/shared/load-more.tsx`).
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
 - Optional columns keep their grid track, so the next column has the same x in every row.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
@@ -99,7 +99,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `place` is where a step stands in their order; `placesItself` is for a step that opens at its chosen row.
+- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `place` is a step's position; `placesItself` is for one that opens at its chosen row.
 
 ## Charts
 

@@ -24,6 +24,19 @@ export function formatWholeMoney(value: string | number, currency: string | null
   }).format(Number(value));
 }
 
+export const formatCompactMoney = (
+  amount: number,
+  currency: string | null,
+  maximumFractionDigits = 1,
+) =>
+  getFormatter(`compact:${currency ?? ''}:${maximumFractionDigits}`, {
+    notation: 'compact',
+    maximumFractionDigits,
+    ...(currency ? {style: 'currency', currency} : {}),
+  })
+    .format(amount)
+    .replace(/K$/, 'k');
+
 export function formatMoney(value: string | number, currency: string | null) {
   const amount = typeof value === 'number' ? value : Number(value);
   return currency

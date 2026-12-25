@@ -1,7 +1,12 @@
-import {addDays, format, isToday, parseISO} from 'date-fns';
+import {addDays, eachDayOfInterval, format, isToday, parseISO} from 'date-fns';
 
 export const daysAfter = (date: string, days: number) =>
   format(addDays(parseISO(date), days), 'yyyy-MM-dd');
+
+export const daysBetween = (from: string, to: string) =>
+  eachDayOfInterval({start: parseISO(from), end: parseISO(to)}).map((day) =>
+    format(day, 'yyyy-MM-dd'),
+  );
 
 export const FOUR_DIGIT_YEAR = 'Enter a year with 4 digits.';
 export const hasFourDigitYear = (date: string) => /^\d{4}-/.test(date);

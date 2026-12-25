@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleQuestionMark,
   CircleSlash2,
   House,
   Inbox,
@@ -37,7 +38,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {PageColumns, PageFrame, TitleRow} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -56,6 +57,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
+import {CalendarParts} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {
@@ -826,6 +828,30 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
+        <h3 className='pt-8 pb-3 font-text text-row'>Note</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='note' variant='note' trailingIcon={<CircleQuestionMark />}>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='note-hover' data-force='hover' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='note-focus' data-force='focus' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-sample='note-press' data-force='press' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+        </Specimens>
+
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
           <Specimen state='Default'>
@@ -1330,6 +1356,28 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='A detail that stays whole: with room for the second value, without, and under the value'>
+            <div className='flex flex-col'>
+              {(
+                [
+                  ['row-whole-detail', 'w-80', '+€2.50'],
+                  ['row-whole-detail-alone', 'w-80', 'Higher than usual'],
+                  ['row-whole-detail-under', 'w-72', 'Higher than usual'],
+                ] as const
+              ).map(([sample, width, secondValue]) => (
+                <div key={sample} className={cn('@container/rows max-w-full', width)}>
+                  <Row
+                    data-sample={sample}
+                    leading={<Mark icon={<ShoppingBasket />} />}
+                    title='Example Shop'
+                    wholeDetail={[{text: 'Expected 13 Oct · 22 days late'}, {text: '22 days late'}]}
+                    value='−€123.40'
+                    secondValue={secondValue}
+                  />
+                </div>
+              ))}
+            </div>
+          </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>
             <Row
               data-sample='row-cells'
@@ -1374,11 +1422,30 @@ export function Catalogue() {
             <div data-sample='page-columns'>
               <PageFrame>
                 <PageColumns
-                  main={<GroupHeading title='Main column' value='−€42.10' />}
+                  main={
+                    <>
+                      <GroupHeading title='Main column' value='−€42.10' />
+                      <GroupHeading title='Longer than the side' value='−€8.40' />
+                    </>
+                  }
                   side={<GroupHeading title='Side column' value='+€12.00' />}
                   sideLabel='Side column'
                 />
               </PageFrame>
+            </div>
+          </Specimen>
+          <Specimen state='Page title row, at rest and with the page scrolled under it'>
+            <div className='flex flex-col gap-3'>
+              <div data-sample='page-title-row'>
+                <TitleRow>
+                  <GroupHeading title='Title' />
+                </TitleRow>
+              </div>
+              <div data-sample='page-title-row-stuck' className='*:first:fixed *:first:-top-4'>
+                <TitleRow>
+                  <GroupHeading title='Title' />
+                </TitleRow>
+              </div>
             </div>
           </Specimen>
           <Specimen state="Page columns: the phone's row, up to 1000 px">
@@ -1637,6 +1704,8 @@ export function Catalogue() {
       </Chapter>
 
       <ReportParts />
+
+      <CalendarParts />
 
       <SharedRows />
 

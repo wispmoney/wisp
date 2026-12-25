@@ -13,6 +13,9 @@ export const QUIET_LOOK = cn(
   'aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-action aria-[current=page]:decoration-2',
 );
 
+export const NOTE_LOOK =
+  'focus-inside rounded-focus hit-side text-ink-quiet underline-offset-3 hover:text-ink hover:underline active:text-ink';
+
 export const LIST_LOOK = cn(QUIET, 'py-1 text-copy text-pretty wrap-anywhere text-ink-soft');
 
 export const TEXT_STATES =

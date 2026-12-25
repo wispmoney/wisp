@@ -16,6 +16,7 @@ export type Measured = Partial<{
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
+  borderBottomWidth: number;
   strokeWidth: number;
   outlineStyle: string;
   outlineWidth: number;
@@ -35,6 +36,7 @@ export type Painted = Partial<{
   color: string;
   backgroundColor: string;
   borderTopColor: string;
+  borderBottomColor: string;
   outlineColor: string;
   textDecorationColor: string;
 }>;
@@ -64,6 +66,8 @@ const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', dark
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
+const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
+const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 
@@ -118,7 +122,7 @@ export const COLOURS: Record<string, Themed> = {
   'ink-quiet': INK_QUIET,
   paper: PAPER,
   surface: SURFACE,
-  rule: {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'},
+  rule: RULE,
   action: ACTION,
   'on-action': PAPER,
   tint: TINT,
@@ -600,6 +604,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-busy-middle', part: ':scope > span:last-child', both: {position: 'absolute'}},
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
+  'Note button': [
+    {
+      sample: 'note',
+      both: {
+        height: 44,
+        columnGap: 6,
+        paddingLeft: 0,
+        fontSize: 13.44,
+        textDecorationLine: 'none',
+      },
+      wide: {height: 34},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'note', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'note-hover', both: {textDecorationLine: 'underline'}, ...paint('color', INK)},
+    {sample: 'note-focus', part: '::after', both: {outlineStyle: 'solid'}},
+    {sample: 'note-press', ...paint('color', INK)},
+  ],
   'Button inside a sentence': [
     {
       sample: 'inline',
@@ -883,6 +905,36 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-whole-detail',
+      both: {height: 64, paddingLeft: 0},
+      wide: {height: 51},
+    },
+    {
+      sample: 'row-whole-detail',
+      part: '[data-value] + span',
+      both: {position: 'static', width: 42.2},
+    },
+    {
+      sample: 'row-whole-detail-alone',
+      both: {height: 64, paddingLeft: 0},
+      wide: {height: 51},
+    },
+    {
+      sample: 'row-whole-detail-alone',
+      part: '[data-value] + span',
+      both: {position: 'absolute', width: 1},
+    },
+    {
+      sample: 'row-whole-detail-under',
+      both: {height: 64, paddingLeft: 51},
+      wide: {height: 51, paddingLeft: 43},
+    },
+    {
+      sample: 'row-whole-detail-under',
+      part: '[data-value] + span',
+      both: {position: 'absolute', width: 1},
+    },
     {
       sample: 'mark-target',
       both: {width: 37, height: 37},
@@ -1996,6 +2048,69 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
+  'Payment calendar': [
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-06-22"]',
+      both: {height: 89, borderRadius: '26px', fontFamily: GEIST},
+      wide: {height: 87.3, borderRadius: '11px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-06-16"]',
+      both: {height: 89},
+      wide: {height: 87.3},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_QUIET)),
+    },
+    {
+      sample: 'payment-calendar-chosen',
+      part: '[data-day="2026-06-22"]',
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {
+      sample: 'payment-calendar-focus',
+      part: '[data-day="2026-06-22"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: -2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-chosen-focus',
+      part: '[data-day="2026-06-22"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-lit',
+      part: '[data-day="2026-06-22"]',
+      ...paint('backgroundColor', DAY_LIT),
+    },
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-07-01"] .ring-2:first-child',
+      both: {borderRadius: '3.35544e+07px'},
+      wide: {borderRadius: '3.35544e+07px'},
+    },
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-07-01"] .ring-2:last-child',
+      both: {height: 23, borderRadius: '3.35544e+07px'},
+      wide: {borderRadius: '3.35544e+07px'},
+    },
+    {
+      sample: 'payment-calendar-waits',
+      part: '[data-day="2026-06-15"] > span:last-child > span:first-child',
+      wide: {paddingLeft: 8.5, paddingRight: 8.5},
+    },
+    {
+      sample: 'payment-calendar-waits',
+      part: '[data-day="2026-06-22"]',
+      both: {height: 89},
+      wide: {height: 87.3},
+      ...paint('backgroundColor', SURFACE),
+    },
+  ],
   'Facts and settings': [
     {
       sample: 'property-group',
@@ -2059,6 +2174,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
       ...paint('color', INK_SOFT),
+    },
+    {
+      sample: 'fold-value',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
@@ -2189,6 +2309,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'link-inline',
       both: {textDecorationLine: 'underline'},
       ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-inline-note',
+      both: {textDecorationLine: 'none'},
+      ...paint('color', INK_QUIET),
     },
     {
       sample: 'link-inline-address',
@@ -2519,6 +2644,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
     {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {
+      sample: 'page-columns',
+      part: ':scope > div > div > :last-child',
+      wide: {height: 154.4},
+    },
+    {
+      sample: 'page-title-row',
+      part: 'header',
+      both: {position: 'sticky', borderBottomWidth: 1},
+      ...paint('borderBottomColor', TRANSPARENT),
+    },
+    {
+      sample: 'page-title-row-stuck',
+      part: 'header',
+      both: {borderBottomWidth: 1},
+      ...paint('borderBottomColor', RULE),
+    },
     {
       sample: 'page-phone-row',
       part: ':has(> [data-phone-row])',

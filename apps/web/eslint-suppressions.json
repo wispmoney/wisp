@@ -773,16 +773,6 @@
       "count": 2
     }
   },
-  "src/features/upcoming/components/recurring-bar.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/upcoming/components/recurring-page.tsx": {
-    "design/values": {
-      "count": 34
-    }
-  },
   "src/features/upcoming/components/recurring-series-detail.tsx": {
     "design/values": {
       "count": 17

@@ -39,7 +39,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
-- Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack.
+- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
 - On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, property rows that can be changed and fields grow.
@@ -48,8 +48,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. Distances: `src/components/shell/use-shrink-while-scrolling.ts`; sizes: `src/index.css`.
-- **The highlight slides** to the open page's tab, from where it is if pressed midway; with reduced motion, or from a page without a tab, at once.
+- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, coming near the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
+- **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
 - **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills it and leaves the list where it was.
 - The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
@@ -61,7 +61,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A task's steps change its sheet's content; the next fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
@@ -96,12 +96,13 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
+- A payment calendar is a month grid from 1000 px, a date strip below. Only days with payments can be pressed, which narrows only the list.
 
 ## States
 
 Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls come at once, except on a visit to Home with nothing saved that may have notes on missing data: its lower sections are one shape until they answer, 2 seconds at most, and Income and Left over come with the figures, so nothing moves. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
+- **Loading** has the shape of what is coming. Headings and controls come at once; only grey shapes may move. With nothing saved, Upcoming's days stay grey until its payments arrive. Home's lower sections do while notes on missing data may come, 2 seconds at most; Income and Left over come with the figures. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
@@ -125,7 +126,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; others are in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason.
 - Browser tests check measurements, sideways overflow, contrast and accessibility.
 - A change updates value, component, catalogue and expected measurement together.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark, `?logged-out` for a message's place without the dock, `?section=buttons,tabs` for those sections alone). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

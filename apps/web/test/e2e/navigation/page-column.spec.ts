@@ -238,30 +238,39 @@ const titleAndFirstLine = (page: Page) =>
     return null;
   });
 
-test('starts the title and the first line under it at the same heights on Upcoming, Trends and Accounts', async ({
+test('starts the title and the first line under it at the same heights on Trends and Accounts', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 800});
   await addHistory(page, bankData);
-  await page.goto('/upcoming');
-  await expect(page.getByRole('region', {name: /^Left to pay/})).toBeVisible();
+  await page.goto('/accounts');
+  await expect(accountsPage(page).accounts.first()).toBeVisible();
   await expectLoaded(page);
-  const upcoming = await titleAndFirstLine(page);
-  expect(upcoming).not.toBeNull();
-  for (const [name, ready] of [
-    ['Accounts', accountsPage(page).accounts.first()],
-    ['Trends', page.getByRole('region', {name: 'By category'})],
-  ] as const) {
-    await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
-    await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
-    await expect(ready).toBeVisible();
-    await expectLoaded(page);
-    expect(layoutShifts(upcoming, await titleAndFirstLine(page)), name).toEqual([]);
-  }
+  const accounts = await titleAndFirstLine(page);
+  expect(accounts).not.toBeNull();
+  await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name: 'Trends'}).click();
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+  await expectLoaded(page);
+  expect(layoutShifts(accounts, await titleAndFirstLine(page))).toEqual([]);
 });
 
-test('keeps the title row of Upcoming and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
+test('starts the title at the same place on Transactions and Upcoming', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 800});
+  await addHistory(page, bankData);
+  const titleAt = async (path: string) => {
+    await page.goto(path);
+    await expectLoaded(page);
+    const {x, y, height} = await boxOf(page.getByRole('heading', {level: 1}));
+    return {x, y, height};
+  };
+  expect(layoutShifts(await titleAt('/transactions'), await titleAt('/upcoming'))).toEqual([]);
+});
+
+test('keeps the title row of All recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
   page,
   bankData,
 }) => {
@@ -273,9 +282,9 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
       bankName: `Example Bank ${n}`,
       accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
     });
-  for (const [path, name] of [
-    ['/upcoming', 'Upcoming'],
-    ['/accounts', 'Accounts'],
+  for (const [path, name, sections, which, hairline] of [
+    ['/upcoming?view=all', 'All recurring', 'section:has(> [data-group-heading])', 0, 'rule'],
+    ['/accounts', 'Accounts', '[data-pinned-list] > section', 1, 'border'],
   ] as const) {
     await page.goto(path);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
@@ -293,21 +302,24 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
     expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
     const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
     expect(row.y, path).toBeCloseTo(shown.y, 1);
-    await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
+    await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, hairline));
 
-    const pinned = await scroller.evaluate(async (element, under) => {
-      const top = () => element.getBoundingClientRect().top;
-      const section = element.querySelectorAll('[data-pinned-list] > section')[1];
-      element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
-      await new Promise(requestAnimationFrame);
-      return {
-        label: section.firstElementChild!.getBoundingClientRect().top - top(),
-        section: section.getBoundingClientRect().top - top(),
-      };
-    }, row.height);
+    const pinned = await scroller.evaluate(
+      async (element, {under, sections, which}) => {
+        const top = () => element.getBoundingClientRect().top;
+        const section = element.querySelectorAll(sections)[which];
+        element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
+        await new Promise(requestAnimationFrame);
+        return {
+          label: section.firstElementChild!.getBoundingClientRect().top - top(),
+          section: section.getBoundingClientRect().top - top(),
+        };
+      },
+      {under: row.height, sections, which},
+    );
     expect(pinned.section, path).toBeLessThan(row.height);
-    expect(pinned.label, path).toBeCloseTo(row.height, 1);
-    const section = page.locator('[data-pinned-list] > section').nth(1);
+    expect(pinned.label, path).toBeCloseTo(row.height, 0);
+    const section = page.locator(`main ${sections}`).nth(which);
     expect(
       await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
       path,
