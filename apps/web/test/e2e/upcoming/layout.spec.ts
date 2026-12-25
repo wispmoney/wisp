@@ -355,7 +355,7 @@ test.describe('with worst-case data', () => {
 test.describe('on a touch screen with worst-case data', () => {
   test.use({...MOCKED, hasTouch: true});
 
-  test('the date strip opens at today, scrolls sideways to every day, and a tapped day stays where it is', async ({
+  test('the date strip opens at today or at the day in the address, scrolls sideways to every day, and a tapped day stays where it is', async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
@@ -365,9 +365,11 @@ test.describe('on a touch screen with worst-case data', () => {
     await expect(figureOf(page)).toBeVisible();
     const strip = calendar(page);
     await expect(calendarDay(page, '2026-10-15')).toBeInViewport();
-    await page.reload();
-    await expect(figureOf(page)).toBeVisible();
-    await expect(calendarDay(page, '2026-10-15')).toBeInViewport({ratio: 1});
+    const lastDue = await strip.locator('button:enabled').last().getAttribute('data-day');
+    await page.goto(`/upcoming?day=${lastDue}`);
+    await expect(calendarDay(page, lastDue!)).toHaveAttribute('aria-pressed', 'true');
+    await expect(calendarDay(page, lastDue!)).toBeInViewport({ratio: 1});
+    await page.goto('/upcoming');
     await atLargeText(page, async () => {
       const first = strip.locator('button:enabled').first();
       const last = strip.locator('button:enabled').last();
