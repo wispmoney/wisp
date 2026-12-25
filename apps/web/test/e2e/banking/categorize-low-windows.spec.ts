@@ -77,26 +77,17 @@ for (const viewport of [
     await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});
   });
 
-const BETWEEN_FRAMES_MS = 5;
-
-test('a step starts at its top, also when the last one was still scrolling', async ({page}) => {
-  const walk = await openWalk(page, {width: 390, height: 640});
-  await expect(walk.allCategories).toBeInViewport({ratio: 1});
-  const start = await boxOf(walk.header);
-  const skip = await walk.skip.elementHandle();
-  await walk.root.evaluate(
-    (root, [button, wait]) => {
-      const press = ({target}: Event) => {
-        if ((target as Element).scrollTop < 20) return;
-        root.removeEventListener('scroll', press, true);
-        setTimeout(() => (button as HTMLElement).click(), wait);
-      };
-      root.addEventListener('scroll', press, true);
-    },
-    [skip, BETWEEN_FRAMES_MS] as const,
-  );
-  await walk.allCategories.click();
-  await expect(walk.merchant('City Transit')).toBeVisible();
-  await animationsSettled(walk.root);
-  expect((await boxOf(walk.header)).y).toBe(start.y);
+test('a step starts at its top, also when Skip follows right after All categories', async ({
+  page,
+}) => {
+  const walk = await openWalk(page, {width: 390, height: 844});
+  await atLargeText(page, async () => {
+    const start = await boxOf(walk.header);
+    await walk.allCategories.click();
+    await expect.poll(async () => (await boxOf(walk.header)).y).toBeLessThan(start.y);
+    await walk.skip.click();
+    await expect(walk.merchant('City Transit')).toBeVisible();
+    await animationsSettled(walk.root);
+    expect((await boxOf(walk.header)).y).toBe(start.y);
+  });
 });

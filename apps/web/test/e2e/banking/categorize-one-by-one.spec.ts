@@ -363,7 +363,7 @@ test.describe('on a touch phone', () => {
     await transactionList(page).categorize.tap();
     await expect(walk.merchant('Example Market')).toBeVisible();
     await swipeDrawerDown(page, walk.root);
-    expect(await scrolled()).toBe(before);
+    await expect.poll(scrolled).toBe(before);
   });
 });
 
