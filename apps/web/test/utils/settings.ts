@@ -4,7 +4,9 @@ import {expect} from '../fixtures';
 import {countAfterToasts} from './toasts';
 
 export const overSettings = (page: Page) =>
-  page.getByRole('dialog').filter({hasNot: page.getByRole('button', {name: 'Close Settings'})});
+  page.getByRole('dialog').filter({
+    hasNot: page.getByRole('button', {name: 'Close Settings', includeHidden: true}),
+  });
 
 export async function clickSwitchRowCorner(row: Locator) {
   const box = (await row.boundingBox())!;

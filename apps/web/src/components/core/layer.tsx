@@ -351,6 +351,7 @@ export function Layer({
               aria-label={title}
               ref={marksLayerOpen}
               data-layer='dialog'
+              data-roomy={roomy}
               className={cn(
                 'fixed z-40 flex w-wide-layer flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-3 pb-4 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',

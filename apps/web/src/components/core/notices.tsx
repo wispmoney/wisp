@@ -40,7 +40,7 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
         <Toast.Viewport
           onPointerDownCapture={rememberPress}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
-          className='pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit max-w-notice rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
+          className='pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit max-w-notice rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0 wide:in-[:root:has([data-roomy=side])]:mr-wide-layer'
           style={
             spaceBelow === null
               ? undefined

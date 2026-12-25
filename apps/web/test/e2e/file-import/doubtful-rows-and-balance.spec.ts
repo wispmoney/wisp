@@ -24,7 +24,7 @@ import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../
 import {
   animationsSettled,
   boxOf,
-  expectOnCard,
+  expectOnPaper,
   expectTheme,
   pastTheCover,
   storeTheme,
@@ -178,7 +178,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(blocks).toHaveCount(2);
     const first = blocks.nth(0);
     await animationsSettled(dialog);
-    await expectOnCard(dialog);
+    await expectOnPaper(dialog);
     await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
     await expect(dialog.getByText(/^Some are in Wisp twice/)).toHaveCount(0);
     await expect(first).toContainText('Example Grocer');
@@ -265,7 +265,7 @@ test.describe('possible duplicates and balances', () => {
     const [grocer, refund, bakery] = [0, 1, 2].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
     await animationsSettled(dialog);
-    await expectOnCard(dialog);
+    await expectOnPaper(dialog);
     await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
     await expect(refund).toContainText('Nothing already in Wisp matches it now');
     await expect(refund.getByRole('radio')).toHaveCount(1);

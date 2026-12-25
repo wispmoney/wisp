@@ -165,6 +165,8 @@ test.describe('which account a statement is', () => {
     await expect(choose).toBeVisible();
 
     await addDataSheet(page).openConnect();
+    const [message, sheet] = await Promise.all([boxOf(toasts(page)), boxOf(files.sheet)]);
+    expect(message.x + message.width).toBeLessThanOrEqual(sheet.x);
     await addDataSheet(page).close.click();
     await expect(files.sheet).toBeHidden();
     await files.open();
