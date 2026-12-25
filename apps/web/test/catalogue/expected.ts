@@ -2651,7 +2651,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {width: 44, height: 44},
       wide: {width: 36, height: 36},
-      ...paint('color', INK_SOFT),
+      ...paint('color', INK_QUIET),
     },
     {
       sample: 'search',
