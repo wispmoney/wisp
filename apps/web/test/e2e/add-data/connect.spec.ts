@@ -559,7 +559,7 @@ test.describe('Connect a bank from Add data', () => {
     });
   });
 
-  test('on a phone with a home indicator, Continue stands above its area', async ({
+  test('on a phone with a home indicator, Continue and the line under it stand above its area', async ({
     page,
     baseURL,
     browserName,
@@ -572,13 +572,14 @@ test.describe('Connect a bank from Add data', () => {
     await page.goto('/accounts');
     const {root} = await openConfirm(page);
     await animationsSettled(root);
-    const line = root
-      .getByText('Enable Banking Oy')
-      .locator('xpath=ancestor::p | ancestor::div[1]')
-      .last();
-    await expect(line).toBeInViewport({ratio: 1});
-    const {y, height} = await boxOf(line);
-    expect(y + height).toBeLessThanOrEqual(640 - HOME_INDICATOR);
+    for (const part of [
+      root.getByRole('button', {name: 'Continue to Example Bank'}),
+      root.getByRole('paragraph').filter({hasText: 'Enable Banking Oy'}),
+    ]) {
+      await expect(part).toBeInViewport({ratio: 1});
+      const {y, height} = await boxOf(part);
+      expect(y + height).toBeLessThanOrEqual(640 - HOME_INDICATOR);
+    }
   });
 
   test('a hand-off that fails to start after the person left says so in a notice', async ({
