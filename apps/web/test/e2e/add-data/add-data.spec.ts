@@ -155,7 +155,6 @@ test.describe('Add data', () => {
     page,
     freshAccount: _account,
   }) => {
-    test.setTimeout(20_000);
     await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
