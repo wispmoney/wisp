@@ -64,6 +64,7 @@ const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => 
 
 const LOST = "Choose your file again. The page reloaded, and chosen files aren't kept.";
 const PHONES = [
+  {width: 320, height: 568},
   {width: 390, height: 844},
   {width: 320, height: 700},
 ];
@@ -270,7 +271,9 @@ test.describe('Add data', () => {
         boxOf(said),
         boxOf(root.getByRole('button', {name: 'Done'})),
       ]);
-      expect(box.y + box.height).toBeLessThanOrEqual(button.y);
+      const gap = button.y - (box.y + box.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(40);
     }
     expect(release.held).toHaveLength(1);
   });
@@ -370,7 +373,19 @@ test.describe('Add data', () => {
       await expect(root.getByRole('button', {name: 'Try again'})).toBeVisible();
       await animationsSettled(root);
       expect(await seen()).toEqual({
-        from: ['right', 'right', 'left', 'left', 'right', 'right', 'right', 'left'],
+        from: [
+          'right',
+          'right',
+          'left',
+          'left',
+          'right',
+          'right',
+          'right',
+          'left',
+          'right',
+          'right',
+          'left',
+        ],
         most: 1,
       });
     });
