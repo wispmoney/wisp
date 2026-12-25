@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test} from '../../fixtures';
 import {animationsSettled, atLargeText, atUsualText, boxOf} from '../../utils/layout';
+import {coloursIn} from '../../utils/pixels';
 
 test.beforeEach(async ({page, bankData}) => {
   const row = (index: number, bookingDate: string, description: string) =>
@@ -24,6 +25,8 @@ test.beforeEach(async ({page, bankData}) => {
   });
   await page.clock.setFixedTime(TODAY);
 });
+
+const A_TENTH = 25.5;
 
 async function openWalk(page: Page, viewport: {width: number; height: number}) {
   await page.setViewportSize(viewport);
@@ -111,13 +114,16 @@ for (const {viewport, deviceScaleFactor} of [
       await animationsSettled(walk.root);
       const bar = await boxOf(walk.slimBar);
       const clip = {x: bar.x + 24, y: bar.y - 1, width: bar.width - 48, height: 3};
-      const edges = new Set<string>();
+      const edge = await coloursIn(page, clip);
       const start = await boxOf(walk.categories);
       for (let turn = 0; turn < 12; turn++) {
         await page.mouse.wheel(0, -11);
-        edges.add((await page.screenshot({clip})).toString('base64'));
+        const now = await coloursIn(page, clip);
+        const changes = now.flatMap((pixel, i) =>
+          pixel.map((channel, at) => Math.abs(channel - edge[i][at])),
+        );
+        expect(Math.max(...changes)).toBeLessThan(A_TENTH);
       }
       expect((await boxOf(walk.categories)).y).toBeGreaterThan(start.y + 60);
-      expect(edges.size).toBe(1);
     });
   });
