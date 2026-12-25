@@ -140,6 +140,7 @@ export function SchedulePage({
       awaited={awaited}
       rows={rows}
       lit={lit}
+      onLight={setLit}
     />
   ) : (
     <ListBones />

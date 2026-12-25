@@ -1919,13 +1919,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-22"]',
       both: {height: 89, borderRadius: '26px', fontFamily: GEIST},
-      wide: {borderRadius: '10px'},
+      wide: {height: 87.3, borderRadius: '11px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-16"]',
       both: {height: 89},
+      wide: {height: 87.3},
       ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_QUIET)),
     },
     {
@@ -1943,6 +1944,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'payment-calendar-loading',
       part: '[data-day="2026-06-22"]',
       both: {height: 89},
+      wide: {height: 87.3},
       ...paint('backgroundColor', TRANSPARENT),
     },
   ],

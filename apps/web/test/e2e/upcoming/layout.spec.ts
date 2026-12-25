@@ -79,12 +79,12 @@ const cutProperties = (page: Page) =>
 
 const cutDays = (page: Page) =>
   calendar(page)
-    .getByRole('button')
+    .locator('button')
     .evaluateAll((days) =>
       days
         .filter((day) => {
           const box = day.getBoundingClientRect();
-          return [...day.querySelectorAll('span')].some((part) => {
+          return [...day.querySelectorAll('[aria-hidden] span:not([data-text])')].some((part) => {
             const {left, right, top, bottom, width} = part.getBoundingClientRect();
             return (
               width > 0 &&
@@ -95,7 +95,7 @@ const cutDays = (page: Page) =>
             );
           });
         })
-        .map((day) => day.getAttribute('aria-label')),
+        .map((day) => day.getAttribute('data-day')),
     );
 
 const seriesRows = (page: Page) => page.locator('main [data-series-key]');
@@ -103,8 +103,7 @@ const seriesRow = (page: Page, series: RecurringSeries) =>
   page.locator(`main [data-series-key="${series.key}"]`).first();
 
 async function openFolds(page: Page, name: RegExp) {
-  for (const fold of await page.getByRole('button', {name, expanded: false}).all())
-    await fold.click();
+  for (const fold of await page.getByRole('button', {name}).all()) await fold.click();
   await expect(page.getByRole('button', {name, expanded: false})).toHaveCount(0);
 }
 

@@ -32,7 +32,7 @@ const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MOST_MARKS = {grid: 3, strip: 2} as const;
 
 const DAY =
-  'group/day flex min-w-0 flex-col items-center font-text tabular-nums transition-colors duration-press focus-outside focus-ring disabled:cursor-default';
+  'group/day relative flex min-w-0 flex-col items-center font-text tabular-nums transition-colors duration-press focus-outside focus-ring disabled:cursor-default';
 
 const FILLS = {
   empty: 'text-ink-quiet',
@@ -93,7 +93,8 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     const day = strip.querySelector<HTMLElement>(`[data-day="${opensAt.current}"]`);
     if (!day) return;
     const inset = parseFloat(getComputedStyle(strip).paddingLeft);
-    strip.scrollLeft = day.offsetLeft - inset;
+    strip.scrollLeft +=
+      day.getBoundingClientRect().left - strip.getBoundingClientRect().left - inset;
   }, [look, from]);
 
   const move = (event: KeyboardEvent, day: string) => {
@@ -118,7 +119,11 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     const isToday = day === today;
     const isFirst = day.endsWith('-01');
     const number = format(date, 'd');
-    const spoken = [isToday && 'Today', format(date, 'EEEE d MMMM'), payment?.spoken]
+    const spoken = [
+      isToday && 'Today',
+      format(date, 'EEEE d MMMM'),
+      payment?.spoken ?? 'no payments',
+    ]
       .filter(Boolean)
       .join(', ');
     let fill: keyof typeof FILLS = 'empty';
@@ -127,7 +132,6 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
       type: 'button',
       'data-day': day,
       'data-lit': (payment && lit === day) || undefined,
-      'aria-label': payment ? spoken : `${spoken}, no payments`,
       'aria-pressed': payment ? day === chosen : undefined,
       disabled: !payment,
       tabIndex: day === tabStop ? 0 : -1,
@@ -146,24 +150,27 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     if (look === 'strip')
       return (
         <button key={day} {...button}>
-          <span
-            className={cn(
-              'flex items-center gap-0.5 text-tick',
-              isToday && 'text-action group-aria-pressed/day:text-on-action',
-            )}
-          >
-            {payment?.isLate && <LateIcon />}
-            {isToday ? 'Today' : format(date, 'EEE')}
+          <span className='sr-only'>{spoken}</span>
+          <span aria-hidden className='contents'>
+            <span
+              className={cn(
+                'flex items-center gap-0.5 text-tick',
+                isToday && 'text-action group-aria-pressed/day:text-on-action',
+              )}
+            >
+              {payment?.isLate && <LateIcon />}
+              {isToday ? 'Today' : format(date, 'EEE')}
+            </span>
+            <span
+              className={cn(
+                'flex h-lh items-center text-context whitespace-nowrap',
+                isFirst && 'text-chip leading-none',
+              )}
+            >
+              {isFirst ? format(date, 'd MMM') : number}
+            </span>
+            {marks}
           </span>
-          <span
-            className={cn(
-              'flex h-lh items-center text-context whitespace-nowrap',
-              isFirst && 'text-chip leading-none',
-            )}
-          >
-            {isFirst ? format(date, 'd MMM') : number}
-          </span>
-          {marks}
         </button>
       );
     return (
@@ -172,19 +179,22 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         {...button}
         style={index === 0 ? {gridColumnStart: ((date.getDay() + 6) % 7) + 1} : undefined}
       >
-        <span
-          className={cn(
-            'flex items-center gap-1 text-chip whitespace-nowrap',
-            isToday && 'text-action group-aria-pressed/day:text-on-action',
-          )}
-        >
-          {payment?.isLate && <LateIcon />}
-          {isToday && 'Today '}
-          {isFirst || (index === 0 && !isToday) ? format(date, 'd MMM') : number}
-        </span>
-        {marks}
-        <span className='min-h-lh w-full text-pin'>
-          {payment?.amount && <FittingText texts={payment.amount} />}
+        <span className='sr-only'>{spoken}</span>
+        <span aria-hidden className='contents'>
+          <span
+            className={cn(
+              'flex items-center gap-1 text-chip whitespace-nowrap',
+              isToday && 'text-action group-aria-pressed/day:text-on-action',
+            )}
+          >
+            {payment?.isLate && <LateIcon />}
+            {isToday && 'Today '}
+            {isFirst || (index === 0 && !isToday) ? format(date, 'd MMM') : number}
+          </span>
+          {marks}
+          <span className='min-h-lh w-full text-pin'>
+            {payment?.amount && <FittingText texts={payment.amount} />}
+          </span>
         </span>
       </button>
     );

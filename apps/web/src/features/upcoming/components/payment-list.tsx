@@ -44,6 +44,7 @@ type PaymentListProps = {
   awaited: (item: MonthItem) => string[];
   rows: SeriesRows;
   lit: string | undefined;
+  onLight: (date: string | undefined) => void;
 };
 
 function Group({
@@ -51,16 +52,24 @@ function Group({
   heading = title,
   value,
   id,
+  onLight,
   children,
 }: {
   title: string;
   heading?: ReactNode;
   value?: string | false;
   id?: string;
+  onLight?: (isLit: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-label={title} className='scroll-mt-focus-room'>
+    <section
+      id={id}
+      aria-label={title}
+      className='scroll-mt-focus-room'
+      onMouseEnter={() => onLight?.(true)}
+      onMouseLeave={() => onLight?.(false)}
+    >
       <GroupHeading title={heading} value={value} />
       <ul className='flex flex-col [&_button]:scroll-below-group'>{children}</ul>
     </section>
@@ -77,6 +86,7 @@ export function PaymentList({
   awaited,
   rows,
   lit,
+  onLight,
 }: PaymentListProps) {
   const {waiting, coming, later, paid, unconverted} = schedule;
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
@@ -137,7 +147,12 @@ export function PaymentList({
       ) : (
         <>
           {[...groupBy([...waiting, ...coming], ({date}) => date)].map(([date, items]) => (
-            <Group key={date} title={dayName(date, today)} value={items.length > 1 && total(items)}>
+            <Group
+              key={date}
+              title={dayName(date, today)}
+              value={items.length > 1 && total(items)}
+              onLight={(isLit) => onLight(isLit ? date : undefined)}
+            >
               {items.map(itemRow)}
             </Group>
           ))}

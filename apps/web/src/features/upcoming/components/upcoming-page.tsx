@@ -108,8 +108,10 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const lists = listsRead.data;
   const expected = expectedRead.data;
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
-  const failure = useHeldFailure(listsRead, !lists, {
-    section: {missing: !lists || !expected, reads: [expectedRead]},
+  const [missingRead, others] = lists ? [expectedRead, []] : [listsRead, [expectedRead]];
+  const isMissing = !lists || !expected;
+  const failure = useHeldFailure(missingRead, isMissing, {
+    section: {missing: isMissing, reads: others},
   });
 
   const all = useMemo(
