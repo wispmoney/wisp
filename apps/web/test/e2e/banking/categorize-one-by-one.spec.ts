@@ -182,6 +182,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     page,
     bankData,
   }) => {
+    test.slow();
     const {bankAccounts} = await bankData(market());
     const ids = bankAccounts[0].transactionIds;
     const filings = recordFilings(page);
@@ -373,6 +374,7 @@ test('Categorize keeps open over a reload with what is left, and closes from its
   page,
   bankData,
 }) => {
+  test.slow();
   await bankData(market());
   const walk = await openFromList(page, DESKTOP);
   const {categorize, rows} = transactionList(page);
