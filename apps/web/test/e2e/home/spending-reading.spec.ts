@@ -128,7 +128,11 @@ for (const {device, viewport} of [
       await page.keyboard.press('Home');
       await expect(delta).toHaveText('Same as usual Usual €950.00');
       await monthButton.click();
-      await page.getByRole('menuitemradio').nth(1).click();
+      const september = {name: 'September', exact: true};
+      await page
+        .getByRole('menuitemradio', september)
+        .or(page.getByRole('button', september))
+        .click();
       await expect(page).toHaveURL(/[?&]period=/);
       await expect(chart).not.toHaveAttribute('aria-valuetext', /^1 October/);
       await page.goBack();

@@ -232,6 +232,9 @@ for (const width of [390, 1000, 1440])
     try {
       release();
       await visit();
+      await page.goto('/trends?by=tag');
+      await expect(groupBy(page, 'Category')).toBeVisible();
+      expect(state.pending, 'the tags have not answered').toBeGreaterThan(0);
       await visit();
     } finally {
       release();
