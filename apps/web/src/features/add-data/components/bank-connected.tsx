@@ -8,10 +8,7 @@ import {LineBone, WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
-import {
-  useConnectionsLoadedThisPage,
-  useGetAllBankConnections,
-} from '@/features/banking/api/use-get-all-bank-connections';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountNames, besideName, lastDigits} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection, isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {isOnFirstFetch} from '@/features/banking/utils/first-fetch';
@@ -71,13 +68,12 @@ export function BankConnected({
   place: string;
   onDone: () => void;
 }) {
-  const {bankConnections, ...read} = useGetAllBankConnections({
-    isIncomplete: (connections, isLoadedNow) =>
-      !isLoadedNow || newestOf(connections, bank) === undefined,
+  const {bankConnections, isLoadedThisPage, ...read} = useGetAllBankConnections({
+    isIncomplete: (connections, isLoadedThisPage) =>
+      !isLoadedThisPage || newestOf(connections, bank) === undefined,
   });
-  const isNew = useConnectionsLoadedThisPage();
   const failure = useHeldFailure(read, !bankConnections);
-  const connection = isNew && bankConnections ? newestOf(bankConnections, bank) : undefined;
+  const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
   const isReading = !connection || isOnFirstFetch(connection) || isSyncInProgress(connection);
   const isStuck = !isReading && connection.lastSyncedAt === null;
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';

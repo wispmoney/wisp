@@ -37,19 +37,17 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
-export const useConnectionsLoadedThisPage = () =>
-  loadedThisPage(useQuery({...bankConnectionsQueryOptions, enabled: false}).dataUpdatedAt);
-
 export const useGetAllBankConnections = ({
   isIncomplete,
 }: {
-  isIncomplete?: (connections: BankConnection[], loadedThisPage: boolean) => boolean;
+  isIncomplete?: (connections: BankConnection[], isLoadedThisPage: boolean) => boolean;
 } = {}) => {
   const {
     data: bankConnections,
     isPending,
     isError,
     error,
+    dataUpdatedAt,
     fetchStatus,
     refetch,
   } = useQuery({
@@ -66,5 +64,13 @@ export const useGetAllBankConnections = ({
         : false,
   });
 
-  return {bankConnections, isPending, isError, error, fetchStatus, refetch};
+  return {
+    bankConnections,
+    isLoadedThisPage: loadedThisPage(dataUpdatedAt),
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 };
