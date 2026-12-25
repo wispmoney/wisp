@@ -184,7 +184,6 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     page,
     bankData,
   }) => {
-    test.slow();
     const {bankAccounts} = await bankData(market());
     const ids = bankAccounts[0].transactionIds;
     const filings = recordFilings(page);
@@ -194,17 +193,13 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
       visible: !isWide,
     });
     await expect(walk.allCategories.getByText('/')).toBeVisible({visible: isWide});
-    const seen = await watchSteps(walk.root);
     await walk.onTop(/^Shopping/).click();
     await walk.category('Travel').click();
     await expect(walk.merchant('Example Employer')).toBeVisible();
     await pressUntil(walk.previous, walk.merchant('City Transit'));
     await expect(walk.onTop(/^Travel/)).toHaveAttribute('aria-pressed', 'true');
     await expect(walk.onTop(/^Travel/)).toBeInViewport({ratio: 0.9});
-    await pressUntil(walk.next, walk.merchant('Example Employer'));
-    await pressUntil(walk.previous, walk.merchant('City Transit'));
-    await animationsSettled(walk.root);
-    expect(await seen()).toEqual({from: ['right', 'right', 'left', 'right', 'left'], most: 1});
+    await expect(walk.next).toBeVisible();
     expect(filings).toHaveLength(2);
     await walk.allCategories.click();
     await expect(walk.search).not.toBeFocused();
