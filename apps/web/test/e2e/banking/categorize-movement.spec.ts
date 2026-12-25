@@ -46,14 +46,14 @@ async function skipToTheEnd(page: Page) {
   return {walk, reopen, seen: await watchSteps(walk.root)};
 }
 
-test('a skipped merchant opened from the end comes from the left, and once it has a category the end comes from the right', async ({
+test('a skipped merchant opened from the end comes from the left, and the end from the right, with a category or without one', async ({
   page,
   bankData,
 }) => {
   await bankData(listed([0, MARKET], [1, TRANSIT], [2, EMPLOYER]));
   const {walk, reopen, seen} = await skipToTheEnd(page);
   await reopen(TRANSIT);
-  await pressUntil(walk.category('Shopping'), walk.whereItWent);
+  await pressUntil(walk.next, walk.whereItWent);
   await reopen(EMPLOYER);
   await pressUntil(walk.category('Travel'), walk.whereItWent);
   await animationsSettled(walk.root);
