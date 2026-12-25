@@ -13,5 +13,6 @@ export const bankQueryKeys = {
     ['bank-transactions', 'ledger', filters, sort] as const,
   transactionsRoot: ['bank-transactions'] as const,
   bulkCategoryPreview: ['bulk-category-preview'] as const,
+  categorizeRoot: ['categorize'] as const,
   reportingCurrency: ['reporting-currency'] as const,
 };

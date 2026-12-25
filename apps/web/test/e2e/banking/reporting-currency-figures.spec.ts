@@ -3,7 +3,6 @@ import type {
   BankTransactionsResponse,
   MerchantGroupsResponse,
   ReportingCurrency,
-  ReportingCurrencyUpdateRequest,
   ScopedMerchantRanking,
   ScopedRecurringSeriesLists,
   TestBankDataRequest,
@@ -16,11 +15,12 @@ import {
   standingOutHome,
 } from '../../data/home-bank-data.data';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, home, test, transactionRow} from '../../fixtures';
+import {expect, home, test, transactionRow} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {boxOf, layoutShifts} from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {leftOverFigure, spentFigure} from '../../utils/trends';
 
 const QUESTION = 'Which currency should totals use?';
@@ -63,13 +63,6 @@ async function rowsInOneCurrency(bankData: BankData, currency: string) {
 
 const laterSync = (bankData: BankData) =>
   bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
-
-function chooseElsewhere(page: Page, currency: string) {
-  return page.request.put(`${API_URL}/reporting-currency`, {
-    data: {currency} satisfies ReportingCurrencyUpdateRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-}
 
 function recordSaves(page: Page) {
   const saved: string[] = [];
@@ -120,7 +113,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
-    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
     await page.goto('/trends?period=2026-10');
     const month = spentFigure(page);
     const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
@@ -253,12 +246,12 @@ test.describe('Home and Trends figures while the main currency changes', () => {
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await rowsInOneCurrency(bankData, 'USD');
-    expect((await chooseElsewhere(page, 'EUR')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
     const api = recordSaves(page);
     await page.goto('/');
     await expect(home(page).figure).toContainText('€');
 
-    expect((await chooseElsewhere(page, 'USD')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'USD')).status()).toBe(200);
     const releaseTrend = await holdRequests(page, '**/bank-transactions/balance-trend?**', {
       when: monthOnly,
     });
@@ -300,7 +293,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     const standsOut = home(page).section('Stands out this month');
     await expect(standsOut).toContainText('Example Furniture');
 
-    const changed = await chooseElsewhere(page, 'USD');
+    const changed = await chooseCurrencyElsewhere(page, 'USD');
     expect(((await changed.json()) as ReportingCurrency).recalculating).toBe(true);
     await skipClock(page, 5 * 60_000 + 1_000);
 
@@ -424,7 +417,7 @@ test.describe('second amounts in the transactions list while the main currency c
     bankData,
   }) => {
     const {abroad, pounds} = await abroadAndPounds(page, bankData);
-    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
     await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
       const list = (await (await route.fetch()).json()) as BankTransactionsResponse;
       return fulfillJson<BankTransactionsResponse>(route, {

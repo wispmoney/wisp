@@ -1,9 +1,10 @@
-import {Check, ChevronRight} from 'lucide-react';
+import {Check, ChevronRight, LoaderCircle} from 'lucide-react';
 import {type ComponentProps, type ReactNode, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
+import {type FailureInPlace, GivesWay} from './gives-way';
 import {LineBone} from './line-bone';
 
 export const CHOICE =
@@ -70,20 +71,49 @@ export function ChoiceBones({
 export function ChoiceLabel({
   mark,
   checked,
+  failure,
   children,
 }: {
   mark?: ReactNode;
   checked: boolean;
+  failure?: FailureInPlace;
   children: ReactNode;
 }) {
   return (
     <>
       {mark}
       <span className={cn('min-w-0 flex-1 wrap-anywhere', checked && 'text-action')}>
-        {children}
+        {failure ? (
+          <GivesWay announced={false} failure={failure} className='text-message'>
+            <span className='text-choice'>{children}</span>
+          </GivesWay>
+        ) : (
+          children
+        )}
       </span>
     </>
   );
+}
+
+export type ChoiceSaving = {saving: boolean; failure: FailureInPlace; hint?: ReactNode};
+
+export function ChoiceEnd({
+  checked,
+  saving,
+  hint,
+}: Omit<ChoiceSaving, 'failure'> & {checked: boolean}) {
+  const end = () => {
+    if (saving)
+      return (
+        <LoaderCircle
+          aria-hidden
+          data-saving
+          className='size-check icon-stroke text-ink-quiet motion-safe:animate-spin'
+        />
+      );
+    return checked ? <ChosenCheck /> : hint;
+  };
+  return <span className='ml-auto grid size-key shrink-0 place-items-center'>{end()}</span>;
 }
 
 type Outcome = 'saving' | 'failed';
@@ -115,7 +145,8 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &
     checked: boolean;
     mark?: ReactNode;
     many?: boolean;
-    locked?: 'saving' | 'offline';
+    locked?: 'saving' | 'off';
+    saves?: ChoiceSaving;
     children: ReactNode;
   };
 
@@ -126,6 +157,7 @@ export function Choice({
   detail,
   outcome,
   locked,
+  saves,
   className,
   children,
   onClick,
@@ -142,7 +174,7 @@ export function Choice({
       className={cn(
         CHOICE,
         detail && 'min-h-choice-lines',
-        locked === 'offline' && 'opacity-50',
+        locked === 'off' && 'opacity-50',
         className,
       )}
       onPointerDown={(event) => {
@@ -160,7 +192,7 @@ export function Choice({
       }}
       {...props}
     >
-      <ChoiceLabel mark={mark} checked={checked}>
+      <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure}>
         {detail ? (
           <>
             <span className='block'>{children}</span>
@@ -170,7 +202,9 @@ export function Choice({
           children
         )}
       </ChoiceLabel>
-      {many ? <Tick checked={checked} /> : checked && <ChosenCheck />}
+      {saves && <ChoiceEnd checked={checked} saving={saves.saving} hint={saves.hint} />}
+      {many && <Tick checked={checked} />}
+      {!saves && !many && checked && <ChosenCheck />}
     </button>
   );
 }

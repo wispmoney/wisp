@@ -582,6 +582,30 @@ test.describe('on a phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('a filter opens at its top from a scrolled sheet, and Back returns to where the sheet was', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 310});
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto('/transactions');
+    const sheet = filterPanel(page);
+    await sheet.trigger.click();
+    await animationsSettled(sheet.root);
+    const start = await boxOf(sheet.facet('Category'));
+    await sheet.facets.first().hover();
+    await page.mouse.wheel(0, 70);
+    const place = async () => (await boxOf(sheet.facet('Category'))).y;
+    await expect.poll(place).toBe(start.y - 70);
+    await sheet.facet('Category').click();
+    await expect(sheet.option('Groceries')).toBeAttached();
+    await animationsSettled(sheet.root);
+    await expect(sheet.root.getByRole('option').first()).toBeInViewport({ratio: 0.9});
+    await sheet.back.click();
+    await animationsSettled(sheet.root);
+    expect(await place()).toBe(start.y - 70);
+  });
+
   test('Reset in Category source, outside the scrolling options, clears it and keeps the picked categories', async ({
     page,
     bankData,
@@ -745,6 +769,7 @@ test('at 320px, a booking date range typed in Dates stays within the screen', as
   }
   const places = () =>
     Promise.all([root, root.getByLabel('From'), root.getByLabel('To')].map((part) => boxOf(part)));
+  await animationsSettled(root);
   const before = await places();
   const to = root.getByLabel('To');
   await to.fill('2026-07-01');

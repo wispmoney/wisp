@@ -28,7 +28,7 @@ export function ScrollArea({
         aria-label={label}
         {...props}
         className={cn(
-          'overflow-auto overscroll-contain focus-ring focus-inside',
+          'overflow-auto overscroll-contain focus-ring focus-inside focus-visible:z-31',
           className,
           viewportClassName,
         )}
