@@ -17,10 +17,12 @@ export const dashboardQueryKeys = {
   oneOffPurchases: (interval: string, period: string, asOf: string) =>
     ['bank-dashboard', 'one-off-purchases', interval, period, asOf] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
+  homeSpendingRoot: ['bank-dashboard', 'home-spending'] as const,
   homeSpending: (asOf: string, accounts: string[] | null, period: string | null) =>
     ['bank-dashboard', 'home-spending', asOf, accounts, period] as const,
   standsOutRoot: ['bank-dashboard', 'stands-out'] as const,
   standsOut: (asOf: string) => ['bank-dashboard', 'stands-out', asOf] as const,
+  coverageRoot: ['bank-dashboard', 'coverage'] as const,
   coverage: (asOf: string) => ['bank-dashboard', 'coverage', asOf] as const,
   recentTransactions: ['bank-dashboard', 'recent-transactions'] as const,
   categoryTransactions: (filters: BankTransactionFilterParams) =>

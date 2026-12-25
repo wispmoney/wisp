@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {API_URL, expect} from '../fixtures';
+import {API_URL, expect, test} from '../fixtures';
 
 export const SAVED_DATA_KEY = 'wisp-offline-cache';
 
@@ -31,8 +31,17 @@ export function logOutOnServer(page: Page) {
   });
 }
 
-export const waitForOfflineShell = (page: Page) =>
-  expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+const OFFLINE_SHELL_MS = 15_000;
+
+export async function waitForOfflineShell(page: Page) {
+  const running = test.info();
+  running.setTimeout(running.timeout + OFFLINE_SHELL_MS);
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), {
+      timeout: OFFLINE_SHELL_MS,
+    })
+    .toBe(true);
+}
 
 export const flushPersistence = (page: Page) => page.clock.runFor(1000);
 

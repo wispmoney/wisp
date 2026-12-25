@@ -63,10 +63,11 @@ async function readInParent({other = LOADED_AT_ONCE, online = true} = {}) {
     isBusy: () => isBusy,
     saidSince: (from: number) => shown.slice(from).map((failure) => failure?.error),
     renders: () => shown.length,
-    press: async () => {
+    press: async ({thenOnline = false} = {}) => {
       await act(() => {
         isBusy = true;
         void Promise.resolve(latest()!.retry()).then(() => (isBusy = false));
+        if (thenOnline) setOnline(true);
         return Promise.resolve();
       });
       await settle();
@@ -121,6 +122,18 @@ test('a read tried again offline says so until it has loaded, back online too', 
   await read.answer(({resolve}) => resolve('Loaded'));
   expect(read.says()).toBe(undefined);
   expect(new Set(read.saidSince(waiting))).toEqual(new Set([DEVICE_OFFLINE, undefined]));
+});
+
+test('a read tried again offline says so until it has loaded, also when the connection returns at once', async () => {
+  const read = await readInParent();
+  await read.answer(({reject}) => reject(SERVER));
+  await read.connect(false);
+  const before = read.renders();
+  await read.press({thenOnline: true});
+  expect(read.says()).toBe(DEVICE_OFFLINE);
+  await read.answer(({resolve}) => resolve('Loaded'));
+  expect(read.says()).toBe(undefined);
+  expect(new Set(read.saidSince(before))).toEqual(new Set([DEVICE_OFFLINE, undefined]));
 });
 
 test('a press on a read that already waits keeps its message once it loads', async () => {

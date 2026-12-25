@@ -6,6 +6,7 @@ import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
+  errorReply,
   fulfillJson,
   holdRequests,
   stackSetting,
@@ -20,6 +21,7 @@ import {
   gapBetween,
   layoutShifts,
 } from '../../utils/layout';
+import {refocus} from '../../utils/saved-data';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -234,10 +236,11 @@ test.describe('First run', () => {
       await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
     });
 
-  for (const {name, path} of [
-    {name: 'Spending', path: '/trends'},
-    {name: 'Cash flow', path: '/trends?tab=cash'},
-    {name: 'a category', path: '/trends/categories/GROCERIES'},
+  for (const {name, path, shown} of [
+    {name: 'Home', path: '/', shown: 'Needs you'},
+    {name: 'Spending', path: '/trends', shown: 'Trends'},
+    {name: 'Cash flow', path: '/trends?tab=cash', shown: 'Trends'},
+    {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},
   ])
     test(`${name} without data stays grey and unannounced while its figures answer before the bank connections`, async ({
       page,
@@ -252,6 +255,7 @@ test.describe('First run', () => {
       const connections = await holdRequests(page, `${API_URL}/bank-connections`);
       try {
         await page.goto(path);
+        await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
         const before = await shape();
         const reads = [...figures.held];
@@ -264,8 +268,30 @@ test.describe('First run', () => {
         connections();
       }
       await expect(main.getByRole('heading', {name: /^See where your money goes/})).toBeVisible();
-      await expect(main.getByText('Trends has loaded')).toHaveCount(0);
+      await expect(main.getByText(/has loaded$/)).toHaveCount(0);
     });
+
+  test('while the bank connections keep failing, Trends keeps saying it has no data as they are read again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const main = page.getByRole('main');
+    await errorReply(page, `${API_URL}/bank-connections`);
+    await page.goto('/trends');
+    const loading = main.locator('[aria-busy="true"]');
+    await expect(main.getByText(/^No data for/)).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    const again = await holdRequests(page, `${API_URL}/bank-connections`);
+    try {
+      await refocus(page);
+      await expect.poll(() => again.held.length).toBeGreaterThan(0);
+      await nextFrames(page);
+      await expect(main.getByText(/^No data for/)).toBeVisible();
+      await expect(loading).toHaveCount(0);
+    } finally {
+      again();
+    }
+  });
 
   test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
     page,

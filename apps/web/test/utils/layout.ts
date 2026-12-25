@@ -721,3 +721,10 @@ export async function expectPressableAcross44px(scope: Locator) {
   );
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }
+
+export const setTextSize = (page: Page, text: string) =>
+  page.addInitScript((size) => {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.fontSize = size;
+    });
+  }, text);
