@@ -15,6 +15,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Totals and headings': ['total'],
   'Line chart': ['line-chart'],
   'Period bars': ['period-bars'],
+  'Payment calendar': ['payment-calendar'],
   'Report table': ['period-bars'],
   'Period and account choosers': ['report-scope'],
   'Report notes': ['report-scope'],

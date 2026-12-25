@@ -91,45 +91,19 @@ function Gate(props: PageProps) {
         <RecalculatingTotals currency={settings.currency} />
       </Message>
     );
-  if (!moneyFiguresReady(reporting)) return <Loading {...props} />;
-  return <Recurring {...props} />;
+  return <Recurring isReady={moneyFiguresReady(reporting)} {...props} />;
 }
 
-const NO_ROWS = {openKey: null, onOpen: () => undefined};
-const noBanks = () => [];
-
-function Loading({search, address}: PageProps) {
-  const today = useLocalDate();
-  if (address.isAll)
-    return (
-      <UpcomingFrame title={{onBack: address.leaveAll}}>
-        <AllRecurringBones />
-      </UpcomingFrame>
-    );
-  return (
-    <SchedulePage
-      schedule={undefined}
-      currency={null}
-      today={today}
-      search={search}
-      onShow={address.show}
-      title={{onAll: address.openAll, waits: true}}
-      lateFrom={undefined}
-      onLateShown={() => undefined}
-      awaited={noBanks}
-      rows={NO_ROWS}
-      hidesList={false}
-    />
-  );
-}
-
-function Recurring({search, address}: PageProps) {
+function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const {change, openSeries, closeSeries, returnFocus, show, openAll, leaveAll, isAll} = address;
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
-  const listsRead = useGetRecurringSeries(today);
-  const expectedRead = useQuery(expectedPaymentsQueryOptions({asOf: today, ...windowOf(today)}));
+  const listsRead = useGetRecurringSeries(today, {enabled: isReady});
+  const expectedRead = useQuery({
+    ...expectedPaymentsQueryOptions({asOf: today, ...windowOf(today)}),
+    enabled: isReady,
+  });
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
   const lists = listsRead.data;
   const expected = expectedRead.data;
@@ -187,15 +161,15 @@ function Recurring({search, address}: PageProps) {
         />
       </UpcomingFrame>
     );
-  if (!lists || !schedule || (all.length === 0 && mayBeEmpty))
-    return <Loading search={search} address={address} />;
-  if (all.length === 0 && connections && awaitingFirstFetch(connections, undefined))
+  const isFound = all.length > 0;
+  const shown = isReady && (isFound || !mayBeEmpty) ? schedule : undefined;
+  if (shown && !isFound && connections && awaitingFirstFetch(connections, undefined))
     return (
       <Message>
         <DataOnItsWay page='Upcoming' connections={connections.filter(isOnFirstFetch)} />
       </Message>
     );
-  if (all.length === 0)
+  if (shown && !isFound)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -206,11 +180,11 @@ function Recurring({search, address}: PageProps) {
       </UpcomingFrame>
     );
 
-  const {baseCurrency} = lists.expenses;
+  const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const late = schedule.EXPENSE.late.length + schedule.INCOME.late.length;
+  const late = shown ? shown.EXPENSE.late.length + shown.INCOME.late.length : 0;
   const onLate = () => {
-    const from = schedule[direction].late.length > 0 ? direction : otherOf(direction);
+    const from = shown?.[direction].late.length ? direction : otherOf(direction);
     if (isAll || from !== direction || opened)
       show({
         view: undefined,
@@ -235,19 +209,23 @@ function Recurring({search, address}: PageProps) {
     return (
       <>
         <UpcomingFrame title={{late, onLate, onBack: leaveAll}}>
-          <AllRecurring lists={lists} today={today} rows={rows} />
+          {lists && shown ? (
+            <AllRecurring lists={lists} today={today} rows={rows} />
+          ) : (
+            <AllRecurringBones />
+          )}
         </UpcomingFrame>
         {panel}
       </>
     );
   return (
     <SchedulePage
-      schedule={schedule}
+      schedule={shown}
       currency={baseCurrency}
       today={today}
       search={search}
       onShow={show}
-      title={{late, onLate, onAll: openAll}}
+      title={{late, onLate, onAll: openAll, waits: !shown}}
       lateFrom={lateFrom}
       onLateShown={clearLate}
       awaited={awaited}

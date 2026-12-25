@@ -95,6 +95,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
+- A payment calendar is a month grid from 1000 px and a sideways date strip below. Days with payments have a fill and can be pressed; the others can't. Pressing one narrows the list and leaves the calendar and the figures above it as they are. Today is said in words, a late day has the attention icon.
 
 ## States
 

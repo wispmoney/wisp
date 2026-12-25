@@ -184,12 +184,14 @@ export function SchedulePage({
                 items={KINDS}
               />
             </div>
-            <div className='@container min-h-total min-w-0 flex-1 content-center max-wide:pt-6 max-wide:text-center wide:pt-4'>
-              <Total
-                amount={own ? own.totalCents / 100 : null}
-                currency={currency ?? 'EUR'}
-                longest={longest}
-              />
+            <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
+              <div className='@container min-h-total content-center'>
+                <Total
+                  amount={own ? own.totalCents / 100 : null}
+                  currency={currency ?? 'EUR'}
+                  longest={longest}
+                />
+              </div>
             </div>
           </div>
           <div className='flex min-h-link items-center max-wide:justify-center'>
@@ -218,7 +220,7 @@ export function SchedulePage({
             from={firstDay}
             to={to}
             today={today}
-            chosen={day}
+            chosen={own ? day : search.day}
             onChoose={(next) => show({day: next})}
             lit={lit}
             onLight={setLit}

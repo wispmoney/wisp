@@ -134,7 +134,7 @@ for (const viewport of [
     }) => {
       await page.goto('/upcoming');
       const day = calendarDay(page, '2026-11-03');
-      await expect(day).toBeVisible();
+      await expect(day).toBeEnabled();
       await calendar(page).evaluate((strip) => {
         strip.scrollLeft = strip.scrollWidth / 2;
       });
@@ -188,6 +188,7 @@ for (const viewport of [
       page,
     }) => {
       await page.goto('/upcoming');
+      await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
       await calendarDay(page, '2026-10-20').focus();
       await page.keyboard.press('ArrowRight');
       await expect(calendarDay(page, '2026-11-03')).toBeFocused();
@@ -208,8 +209,6 @@ for (const viewport of [
     }) => {
       await page.goto('/upcoming');
       const opened = row(section(page, 'Thursday 12 November'), ENERGY).getByRole('button');
-      await opened.focus();
-      const at = await boxOf(opened);
       await opened.click();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
@@ -222,7 +221,15 @@ for (const viewport of [
       await page.goBack();
       await expect(detail(page)).toBeHidden();
       await expect(page).not.toHaveURL(/series=/);
+    });
 
+    test('closing a payment leaves the page where it was with focus on its row, and Forward opens it again', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      const opened = row(section(page, 'Thursday 12 November'), ENERGY).getByRole('button');
+      await opened.focus();
+      const at = await boxOf(opened);
       await opened.click();
       await closeDetails(page);
       await expect(opened).toBeFocused();

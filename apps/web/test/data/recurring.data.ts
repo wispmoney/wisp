@@ -343,6 +343,7 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
       email: 'user@example.com',
     }),
   );
+  await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
   await mockBankConnections(page, [MOCK_CONNECTION]);
   await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
     from: '2026-01-01',

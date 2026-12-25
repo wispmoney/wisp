@@ -1914,6 +1914,38 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
+  'Payment calendar': [
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-06-22"]',
+      both: {height: 89, borderRadius: '26px', fontFamily: GEIST},
+      wide: {borderRadius: '10px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-06-16"]',
+      both: {height: 89},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_QUIET)),
+    },
+    {
+      sample: 'payment-calendar-chosen',
+      part: '[data-day="2026-06-22"]',
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {
+      sample: 'payment-calendar-focus',
+      part: '[data-day="2026-06-22"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-loading',
+      part: '[data-day="2026-06-22"]',
+      both: {height: 89},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+  ],
   'Facts and settings': [
     {
       sample: 'property-group',
@@ -1977,6 +2009,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
       ...paint('color', INK_SOFT),
+    },
+    {
+      sample: 'fold-value',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
