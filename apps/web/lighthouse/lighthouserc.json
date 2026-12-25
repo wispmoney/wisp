@@ -6,7 +6,7 @@
         "http://localhost:5173/signup",
         "http://localhost:5173/",
         "http://localhost:5173/transactions",
-        "http://localhost:5173/trends?period=2026",
+        "http://localhost:5173/trends?interval=year&period=2026-01-01",
         "http://localhost:5173/upcoming",
         "http://localhost:5173/accounts",
         "http://localhost:5173/settings"
@@ -95,7 +95,7 @@
           }
         },
         {
-          "matchingUrlPattern": "/trends\\?period=2026$",
+          "matchingUrlPattern": "/trends\\?interval=year&period=2026-01-01$",
           "assertions": {
             "largest-contentful-paint": [
               "error",
