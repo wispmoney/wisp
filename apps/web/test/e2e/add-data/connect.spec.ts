@@ -455,15 +455,16 @@ test.describe('Connect a bank from Add data', () => {
     bankData,
   }) => {
     const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
-    let isExpired = true;
+    let isExpired = false;
+    let whileValid: BankConnection['syncStatus'] = 'RUNNING';
     await mockBankConnections(page, () => [
       {
         ...MOCK_CONNECTION,
         aspspName: BANK.name,
         aspspCountry: BANK.country,
-        lastSyncedAt: isExpired ? null : SYNCED,
+        lastSyncedAt: whileValid === 'SUCCEEDED' ? SYNCED : null,
         status: isExpired ? 'EXPIRED' : 'AUTHORIZED',
-        syncStatus: isExpired ? 'EXPIRED' : 'SUCCEEDED',
+        syncStatus: isExpired ? 'EXPIRED' : whileValid,
       },
     ]);
     let refuses = true;
@@ -473,7 +474,16 @@ test.describe('Connect a bank from Add data', () => {
     });
     await page.goto(RETURNED);
     const {root, heading} = addDataPage(page);
+    const leave = root.getByRole('button', {name: 'Go to Home'});
+    await expect(heading('Reading your accounts')).toBeVisible();
+    await animationsSettled(root);
+    const place = await boxOf(leave);
+
+    isExpired = true;
+    await page.reload();
     await expect(heading(`Reconnect ${BANK.name}`)).toBeVisible();
+    await animationsSettled(root);
+    expect(await boxOf(leave)).toEqual(place);
     await expect(root.getByRole('status')).toHaveText('Its access ended, so it no longer syncs');
     const reconnect = root.getByRole('button', {name: 'Reconnect'});
     const before = await boxOf(reconnect);
@@ -483,10 +493,11 @@ test.describe('Connect a bank from Add data', () => {
 
     refuses = false;
     isExpired = false;
+    whileValid = 'SUCCEEDED';
     await reconnect.click();
     await expect(heading(`${BANK.name} connected`)).toBeVisible();
     expect(authorizations).toEqual([{aspspName: BANK.name, aspspCountry: BANK.country}]);
-    await root.getByRole('button', {name: 'Go to Home'}).click();
+    await leave.click();
     await expect(page).toHaveURL('/');
   });
 

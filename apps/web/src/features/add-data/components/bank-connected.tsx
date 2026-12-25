@@ -131,7 +131,7 @@ export function BankConnected({
       kicker='Bank sync'
       art={<Joined bank={shownBank} />}
       {...(isReading ? reading : outcome)}
-      room={isReading ? done : reading}
+      room={[reading, done]}
       holdsFoot
       foot={
         <Button locked={isStarting} onClick={onDone}>

@@ -82,7 +82,7 @@ type StepPageProps = {
   kicker?: string;
   art?: ReactNode;
   intro?: ReactNode;
-  room?: {title: string; intro: ReactNode};
+  room?: readonly {title: string; intro: ReactNode}[];
   opens?: boolean;
   holdsFoot?: boolean;
   foot?: ReactNode;
@@ -95,7 +95,7 @@ export function StepPage({
   kicker,
   art,
   intro,
-  room,
+  room = [],
   opens = false,
   holdsFoot = false,
   foot,
@@ -118,16 +118,12 @@ export function StepPage({
         {art && <div className='step-art'>{art}</div>}
         {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
         <HoldRoom
-          room={
-            room
-              ? [
-                  <>
-                    <div className={TITLE}>{room.title}</div>
-                    <div className={INTRO}>{room.intro}</div>
-                  </>,
-                ]
-              : []
-          }
+          room={room.map((words) => (
+            <>
+              <div className={TITLE}>{words.title}</div>
+              <div className={INTRO}>{words.intro}</div>
+            </>
+          ))}
         >
           <h1 ref={heading} tabIndex={-1} className={TITLE}>
             {title}

@@ -71,7 +71,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
             intro='You approve access there, then come back here.'
             room={
               roomy
-                ? {title: LONG_NAME, intro: 'New transactions arrive by themselves.'}
+                ? [{title: LONG_NAME, intro: 'New transactions arrive by themselves.'}]
                 : undefined
             }
             foot={
