@@ -30,9 +30,10 @@ export function dayName(date: string, today: string) {
   return format(parseCalendarDate(date), 'EEEE d MMMM');
 }
 
-export function lateDetail(date: string, today: string) {
+export function lateDetail(date: string, today: string): FittingTexts {
   const days = differenceInCalendarDays(parseCalendarDate(today), parseCalendarDate(date));
-  return {expected: `Expected ${shortDay(date, today)}`, late: `${countLabel(days, 'day')} late`};
+  const late = `${countLabel(days, 'day')} late`;
+  return [{text: `Expected ${shortDay(date, today)} · ${late}`}, {text: late}];
 }
 
 const MONTH_LINE = {

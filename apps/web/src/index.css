@@ -31,6 +31,14 @@
     @slot;
   }
 }
+@custom-variant folded-row {
+  @container rows (width < 17.5rem) {
+    @slot;
+  }
+  &:is([data-folded], [data-folded] *) {
+    @slot;
+  }
+}
 @custom-variant typing {
   @media (pointer: coarse) {
     [data-typing] & {
@@ -789,6 +797,7 @@
   --spacing-day-pill: max(clamp(44px, 12.5vw, 51px), 2.75rem);
   --spacing-day-pill-height: 89px;
   --spacing-day-late: 13px;
+  --spacing-day-late-room: calc((var(--spacing-day-late) + var(--spacing)) / 2);
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);

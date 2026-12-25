@@ -846,7 +846,7 @@ export function Catalogue() {
             </Button>
           </Specimen>
           <Specimen state='Pressed'>
-            <Button data-force='press' variant='note'>
+            <Button data-sample='note-press' data-force='press' variant='note'>
               5 payments · Next 30 days
             </Button>
           </Specimen>
@@ -1354,6 +1354,28 @@ export function Catalogue() {
                 value='−£1,234,567.89'
                 secondValue='−€1,444,444.43'
               />
+            </div>
+          </Specimen>
+          <Specimen state='A detail that stays whole: with room for the second value, without, and under the value'>
+            <div className='flex flex-col'>
+              {(
+                [
+                  ['row-whole-detail', 'w-80', '+€2.50'],
+                  ['row-whole-detail-alone', 'w-80', 'Higher than usual'],
+                  ['row-whole-detail-under', 'w-72', 'Higher than usual'],
+                ] as const
+              ).map(([sample, width, secondValue]) => (
+                <div key={sample} className={cn('@container/rows', width)}>
+                  <Row
+                    data-sample={sample}
+                    leading={<Mark icon={<ShoppingBasket />} />}
+                    title='Example Shop'
+                    wholeDetail={[{text: 'Expected 13 Oct · 22 days late'}, {text: '22 days late'}]}
+                    value='−€123.40'
+                    secondValue={secondValue}
+                  />
+                </div>
+              ))}
             </div>
           </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>

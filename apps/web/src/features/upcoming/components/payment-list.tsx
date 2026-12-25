@@ -34,16 +34,6 @@ const NOTHING_DUE = {
 } as const;
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
-function LateDetail({date, today}: {date: string; today: string}) {
-  const {expected, late} = lateDetail(date, today);
-  return (
-    <span className='flex h-lh flex-wrap content-end overflow-hidden whitespace-pre'>
-      <span>{expected} · </span>
-      <span>{late}</span>
-    </span>
-  );
-}
-
 type PaymentListProps = {
   direction: RecurringSeriesDirection;
   schedule: KindSchedule;
@@ -75,17 +65,16 @@ export function PaymentList({
     const banks = awaited(item);
     const {series, date, kind, cents} = item;
     let detail: ReactNode = RECURRING_CADENCE_LABELS[series.cadence];
-    if (kind === 'late') detail = <LateDetail date={date} today={today} />;
-    else if (banks.length > 0) detail = <FittingText texts={noDataYet(banks)} />;
+    if (banks.length > 0) detail = <FittingText texts={noDataYet(banks)} />;
     return (
       <SeriesRow
         key={item.id}
         rows={rows}
         series={series}
         detail={detail}
+        wholeDetail={kind === 'late' ? lateDetail(date, today) : undefined}
         amount={itemAmount(item, currency)}
         hint={cents === null ? NOT_COUNTED : priceHint(series)}
-        hintGivesWayTo={kind === 'late' ? Object.values(lateDetail(date, today)) : undefined}
         lit={lit === date}
       />
     );

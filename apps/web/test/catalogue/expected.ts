@@ -620,6 +620,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'note', part: 'svg', both: {width: 16, height: 16}},
     {sample: 'note-hover', both: {textDecorationLine: 'underline'}, ...paint('color', INK)},
     {sample: 'note-focus', part: '::after', both: {outlineStyle: 'solid'}},
+    {sample: 'note-press', ...paint('color', INK)},
   ],
   'Button inside a sentence': [
     {
@@ -904,6 +905,36 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-whole-detail',
+      both: {height: 64, paddingLeft: 0},
+      wide: {height: 51},
+    },
+    {
+      sample: 'row-whole-detail',
+      part: '[data-value] + span',
+      both: {position: 'static', width: 42.2},
+    },
+    {
+      sample: 'row-whole-detail-alone',
+      both: {height: 64, paddingLeft: 0},
+      wide: {height: 51},
+    },
+    {
+      sample: 'row-whole-detail-alone',
+      part: '[data-value] + span',
+      both: {position: 'absolute', width: 1},
+    },
+    {
+      sample: 'row-whole-detail-under',
+      both: {height: 64, paddingLeft: 51},
+      wide: {height: 51, paddingLeft: 43},
+    },
+    {
+      sample: 'row-whole-detail-under',
+      part: '[data-value] + span',
+      both: {position: 'absolute', width: 1},
+    },
     {
       sample: 'mark-target',
       both: {width: 37, height: 37},

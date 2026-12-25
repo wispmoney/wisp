@@ -1,11 +1,13 @@
 import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {ChevronRight, Clock} from 'lucide-react';
-import type {ComponentProps, ReactNode} from 'react';
+import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {FittingText, type FittingTexts} from './fitting-text';
 import {WordBone} from './line-bone';
 import {COLUMNS, LEAD_COLUMNS} from './row-columns';
+import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
   title: ReactNode;
@@ -19,14 +21,18 @@ type Drawing = {
   icon?: ReactNode;
   iconTone?: keyof typeof ICON_TONES;
   attention?: boolean;
+  titleRef?: Ref<HTMLSpanElement>;
+  hidesSecondValue?: boolean;
 };
 
-type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
+type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue'>;
+type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
-type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue'>;
+type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
-    ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
+    | ({look?: 'list'; wholeDetail?: FittingTexts} & ListLook)
+    | ({look: 'wrapped' | 'ruled'; wholeDetail?: undefined; secondValue?: undefined} & FreeLook)
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
@@ -42,21 +48,21 @@ const ICON_TONES = {
 const NARROW = {
   row: cn(
     '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
-    '@max-phone/rows:flex @max-phone/rows:flex-wrap @max-phone/rows:content-center @max-phone/rows:items-baseline @max-phone/rows:gap-y-0 @max-phone/rows:py-1 @max-phone/rows:pl-(--row-inset)',
-    '@max-phone/rows:after:order-2 @max-phone/rows:after:basis-full',
+    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:py-1 folded-row:pl-(--row-inset)',
+    'folded-row:after:order-2 folded-row:after:basis-full',
   ),
-  text: '@max-phone/rows:contents',
-  mark: '@max-phone/rows:*:first:absolute @max-phone/rows:*:first:top-1/2 @max-phone/rows:*:first:left-0 @max-phone/rows:*:first:grid @max-phone/rows:*:first:-translate-y-1/2',
+  text: 'folded-row:contents',
+  mark: 'folded-row:*:first:absolute folded-row:*:first:top-1/2 folded-row:*:first:left-0 folded-row:*:first:grid folded-row:*:first:-translate-y-1/2',
   title:
-    '@max-phone/rows:flex-1 @max-phone/rows:basis-title-room @max-phone/rows:has-data-pending:basis-title-room-pending',
-  value: '@max-phone/rows:order-1 @max-phone/rows:ml-auto',
-  values: '@max-phone/rows:contents',
-  secondValue: '@max-phone/rows:order-5 @max-phone/rows:mt-0 @max-phone/rows:ml-auto',
+    'folded-row:flex-1 folded-row:basis-title-room folded-row:has-data-pending:basis-title-room-pending',
+  value: 'folded-row:order-1 folded-row:ml-auto',
+  values: 'folded-row:contents',
+  secondValue: 'folded-row:order-5 folded-row:mt-0 folded-row:ml-auto',
   secondValueUnderValue:
-    '@max-phone/rows:order-1 @max-phone/rows:mt-0 @max-phone/rows:basis-full @max-phone/rows:text-right',
-  lead: '@max-phone/rows:order-3',
-  detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
-  afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
+    'folded-row:order-1 folded-row:mt-0 folded-row:basis-full folded-row:text-right',
+  lead: 'folded-row:order-3',
+  detail: 'folded-row:order-4 folded-row:min-w-0 folded-row:flex-1',
+  afterLead: 'folded-row:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
 };
 
 const SECOND_LINE =
@@ -124,10 +130,15 @@ function drawList({
   incoming = false,
   lead,
   cells,
+  titleRef,
+  hidesSecondValue = false,
 }: Drawing): Drawn {
   const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
   const amount = value !== undefined && (
-    <span className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}>
+    <span
+      data-value
+      className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}
+    >
       {value}
     </span>
   );
@@ -155,8 +166,10 @@ function drawList({
           )}
         >
           {leading}
-          <span className={cn('min-w-0', detail && NARROW.text)}>
-            <span className={cn('relative block truncate', detail && NARROW.title)}>{title}</span>
+          <span className={cn('min-w-0', detail && ['flex-1', NARROW.text])}>
+            <span ref={titleRef} className={cn('relative block truncate', detail && NARROW.title)}>
+              {title}
+            </span>
             {detail && (
               <span
                 className={cn(
@@ -190,13 +203,18 @@ function drawList({
             {amount}
             <span
               className={cn(
-                'mt-0.75 whitespace-nowrap',
                 SECOND_LINE,
-                detail && (lead === undefined ? NARROW.secondValue : NARROW.secondValueUnderValue),
-                cells && 'wide:-mt-px wide:leading-none',
+                hidesSecondValue
+                  ? 'sr-only'
+                  : [
+                      'mt-0.75 whitespace-nowrap',
+                      detail &&
+                        (lead === undefined ? NARROW.secondValue : NARROW.secondValueUnderValue),
+                      cells && 'wide:-mt-px wide:leading-none',
+                    ],
               )}
             >
-              {secondValue}
+              <span data-second-value>{secondValue}</span>
             </span>
           </span>
         ) : (
@@ -296,6 +314,8 @@ function draw<Rest>({
   icon,
   iconTone,
   attention,
+  titleRef,
+  hidesSecondValue,
   className,
   ...rest
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
@@ -311,6 +331,8 @@ function draw<Rest>({
     icon,
     iconTone,
     attention,
+    titleRef,
+    hidesSecondValue,
   };
   const drawn = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return {
@@ -324,8 +346,50 @@ function draw<Rest>({
   };
 }
 
-export function Row({look = 'list', selected = false, type = 'button', ...props}: RowProps) {
-  const {className, children, rest} = draw({look, ...props});
+function useDetailRoom(texts: FittingTexts | undefined, hasSecondValue: boolean) {
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const [isFolded, setFolded] = useState(false);
+  const [hidesSecondValue, setHidesSecondValue] = useState(false);
+  useMeasured(
+    titleRef,
+    texts ? [hasSecondValue, texts[0].text].join('\n') : null,
+    (title) => {
+      const row = title.closest('button')!;
+      return [row, ...row.querySelectorAll('[data-text], [data-value], [data-second-value]')];
+    },
+    (title, [row, ...parts]) => {
+      const widthIn = (part: string) => {
+        const found = parts.find((one) => one.matches(part));
+        return found ? widthOf(found) : 0;
+      };
+      const gap = parseFloat(getComputedStyle(row).columnGap);
+      const room = row.getBoundingClientRect().right - title.getBoundingClientRect().left - gap;
+      const detail = widthIn('[data-text]');
+      const second = widthIn('[data-second-value]');
+      const hides = detail + second > room;
+      setHidesSecondValue(hides);
+      setFolded(detail + Math.max(widthIn('[data-value]'), hides ? 0 : second) > room);
+    },
+  );
+  return texts
+    ? {
+        titleRef,
+        hidesSecondValue,
+        detail: <FittingText texts={texts} />,
+        'data-folded': isFolded || undefined,
+      }
+    : undefined;
+}
+
+export function Row({
+  look = 'list',
+  selected = false,
+  type = 'button',
+  wholeDetail,
+  ...props
+}: RowProps) {
+  const kept = useDetailRoom(wholeDetail, Boolean(props.secondValue));
+  const {className, children, rest} = draw({look, ...props, ...kept});
   return (
     <button
       type={type}
