@@ -20,8 +20,8 @@ import {
   sendCorrection,
   useCorrectionAttempt,
 } from '@/features/banking/api/use-correction-attempt';
-import {HttpError, getSessionSignal, isReportedElsewhere} from '@/utils/api';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
+import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
+import {saveFailureText, saveFailureTexts, whenToTryAgain} from '@/utils/save-failure';
 
 export type Filing = {category: BankTransactionCategory; transactionIds: string[]};
 
@@ -30,10 +30,6 @@ type Answer = {updated: number} & BankTransactionUndoReference;
 const NOT_SAVED = "Couldn't save the transaction category. Try again.";
 const partNotSaved = (left: number, all: number, again: string) =>
   `Couldn't categorize ${left.toLocaleString()} of ${all.toLocaleString()} payments. ${again}`;
-const whenToTryAgain = (error: unknown) =>
-  error instanceof HttpError && error.status === 429
-    ? formatRetryAfter(error.retryAfterSeconds)
-    : 'Try again.';
 const NOT_CONFIRMED = `${UNCONFIRMED_SAVE}. Try again.`;
 const SAVE_FAILURES: [string, ...string[]] = [NOT_CONFIRMED, ...saveFailureTexts(NOT_SAVED)];
 export const saveFailureRoom = (payments: number): [string, ...string[]] =>

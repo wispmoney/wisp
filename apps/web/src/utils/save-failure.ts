@@ -1,14 +1,19 @@
-import {tooManyRequestsLine} from '@wisp/contracts';
+import {formatRetryAfter, tooManyRequestsLine} from '@wisp/contracts';
 
 import {HttpError, NetworkError} from './api';
 
 const UNREACHABLE = "Can't reach Wisp. Try again later.";
 const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
 
+const isRateLimited = (error: unknown): error is HttpError =>
+  error instanceof HttpError && error.status === 429;
+
+export const whenToTryAgain = (error: unknown) =>
+  isRateLimited(error) ? formatRetryAfter(error.retryAfterSeconds) : 'Try again.';
+
 export function saveFailureText(error: unknown, message: string) {
   if (error instanceof NetworkError) return error.sent ? UNCONFIRMED : UNREACHABLE;
-  if (error instanceof HttpError && error.status === 429)
-    return tooManyRequestsLine(error.retryAfterSeconds);
+  if (isRateLimited(error)) return tooManyRequestsLine(error.retryAfterSeconds);
   return message;
 }
 

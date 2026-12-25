@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 
 import {HttpError, NetworkError} from '@/utils/api';
-import {saveFailureText} from '@/utils/save-failure';
+import {saveFailureText, whenToTryAgain} from '@/utils/save-failure';
 
 const OWN = "Couldn't save the name. Try again.";
 
@@ -21,4 +21,11 @@ it.each([
   ],
 ])('%s has one short text', (_, error, text) => {
   expect(saveFailureText(error, OWN)).toBe(text);
+});
+
+it.each([
+  ['a refusal', new HttpError(500, 'Internal Server Error'), 'Try again.'],
+  ['too many requests', new HttpError(429, '', 45), 'Try again in about 45 seconds.'],
+])('%s says when to try again', (_, error, text) => {
+  expect(whenToTryAgain(error)).toBe(text);
 });
