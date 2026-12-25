@@ -384,10 +384,10 @@ for (const theme of ['light', 'dark'] as const) {
       for (const {tile, fits, amountWhole} of await rowSizes(page))
         expect({tile, fits, amountWhole}).toEqual({tile: 39, fits: true, amountWhole: true});
       for (const [title, day] of [
-        [STUDIO, '10 Nov'],
-        [PAYROLL_REFERENCE, '10 Nov'],
-        [UNCONVERTED, '9 Nov'],
-        [CAFE, '9 Nov'],
+        [STUDIO, '10 Nov 2026'],
+        [PAYROLL_REFERENCE, '10 Nov 2026'],
+        [UNCONVERTED, '9 Nov 2026'],
+        [CAFE, '9 Nov 2026'],
       ]) {
         const {open, line} = transactionRow(page, title);
         await expect(open.getByText(day, {exact: true})).toBeVisible();
@@ -395,6 +395,12 @@ for (const theme of ['light', 'dark'] as const) {
       }
       expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
       await expectNoHorizontalOverflow(page);
+      await atLargeText(page, async () => {
+        for (const {fits, amountWhole} of await rowSizes(page))
+          expect({fits, amountWhole}, '150% text').toEqual({fits: true, amountWhole: true});
+        expect(await brokenAmounts(page.getByRole('main')), '150% text').toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
     });
   }
 }

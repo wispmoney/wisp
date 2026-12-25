@@ -3,6 +3,7 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {expect, settingsDialog, test} from '../../fixtures';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {coloursIn} from '../../utils/pixels';
 import {
   barChart,
   closeDetails,
@@ -146,6 +147,11 @@ for (const viewport of [
     await expect(row(november, 'Example Insurer')).toContainText('Quarterly · 25 Nov');
     await expectNoHorizontalOverflow(page);
 
+    const edge = await boxOf(paidFold);
+    const corner = {x: edge.x + 2, y: edge.y + 2, width: 1, height: 1};
+    const resting = await coloursIn(page, corner);
+    await paidFold.hover();
+    await expect.poll(() => coloursIn(page, corner), 'the hover tint').not.toEqual(resting);
     await paidFold.click();
     await expect(paidFold).toHaveAttribute('aria-expanded', 'true');
     await expect(row(section(page, 'Paid in October'), GYM)).toContainText('Paid 3 Oct');

@@ -34,7 +34,7 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
-  returnTo?: () => Opener;
+  returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
   action?: ReactNode;
@@ -205,7 +205,9 @@ export function Layer({
   let presentation: Presentation = 'sheet';
   if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
-    const target = returnTo?.() ?? openerOf(opener);
+    const wanted = returnTo?.();
+    if (wanted === false) return false;
+    const target = wanted ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;

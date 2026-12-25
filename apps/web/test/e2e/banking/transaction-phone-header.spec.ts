@@ -11,9 +11,14 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {datesButton, uncategorizedChip} from '../../utils/transaction-filters';
+import {uncategorizedChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 390, height: 844}, hasTouch: true});
 
@@ -98,34 +103,29 @@ test('a row held while the search box has focus starts picking, and Cancel selec
   expect(lists.last()?.get('filter[search]')).toBe('Shop');
 });
 
-test('the header holds the title, the dates and More on one line, with the search and Filters on the line under it, all in reach of a thumb', async ({
+test('the header holds the title and More on one line, with the search and Filters on the line under it, all in reach of a thumb', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
   const list = transactionList(page);
-  const [titleBox, dates, more, search, filters, count] = await Promise.all(
+  const [titleBox, more, search, filters, count] = await Promise.all(
     [
       list.title,
-      datesButton(page, 'All time'),
       list.more,
       list.search.locator('xpath=ancestor::label'),
       list.filters,
       uncategorizedChip(page),
     ].map(boxOf),
   );
-  for (const target of [dates, more, search, filters])
+  for (const target of [more, search, filters])
     expect(target.height, 'a touch target').toBeGreaterThanOrEqual(44);
-  expect(dates.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
-  expect(more.x).toBeGreaterThanOrEqual(dates.x + dates.width);
-  for (const target of [dates, more])
-    expect(Math.abs(target.y + target.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(
-      titleBox.height / 2,
-    );
-  expect(more.x + more.width).toBeLessThanOrEqual(390);
-  expect(search.y).toBeGreaterThanOrEqual(
-    Math.max(dates.y + dates.height, more.y + more.height) - 1,
+  expect(more.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(Math.abs(more.y + more.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(
+    titleBox.height / 2,
   );
+  expect(more.x + more.width).toBeLessThanOrEqual(390);
+  expect(search.y).toBeGreaterThanOrEqual(more.y + more.height - 1);
   expect(Math.abs(search.y + search.height / 2 - filters.y - filters.height / 2)).toBeLessThan(1);
   expect(filters.x).toBeGreaterThanOrEqual(search.x + search.width);
   expect(filters.x + filters.width).toBeLessThanOrEqual(390);
@@ -133,6 +133,15 @@ test('the header holds the title, the dates and More on one line, with the searc
     true,
   );
   expect(count.y).toBeGreaterThanOrEqual(search.y + search.height);
+
+  await page.setViewportSize({width: 320, height: 844});
+  await atLargeText(page, async () => {
+    const [narrowTitle, narrowMore] = await Promise.all([list.title, list.more].map(boxOf));
+    expect(narrowMore.x, 'at 320px and 150% text').toBeGreaterThanOrEqual(
+      narrowTitle.x + narrowTitle.width,
+    );
+    expect(narrowMore.y).toBeLessThan(narrowTitle.y + narrowTitle.height / 2);
+  });
 });
 
 test('a typed search stays in force and in its box once the box loses focus, and emptying the box clears it', async ({
@@ -216,7 +225,7 @@ test('on a touch phone, Filters opens over a typed search even when the tap leav
   await expect(page).toHaveURL(/search=Shop/);
 });
 
-test('More lists Select transactions and Export this view as 44px items', async ({
+test('More lists Sort by with the order in force, Select transactions and Export this view as 44px items', async ({
   page,
   bankData,
 }) => {
@@ -224,7 +233,11 @@ test('More lists Select transactions and Export this view as 44px items', async 
   await transactionList(page).more.tap();
   const {menu, select} = transactionsMenu(page);
   const items = menu.locator('[data-option]');
-  await expect(items).toHaveText(['Select transactions', 'Export this view']);
+  await expect(items).toHaveText([
+    'Sort byNewest first',
+    'Select transactions',
+    'Export this view',
+  ]);
   await animationsSettled(menu);
   for (const item of await items.all())
     expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
