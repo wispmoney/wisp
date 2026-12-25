@@ -1,17 +1,26 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {atLargeText, atUsualText, bandAcross, boxOf, layoutShifts} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
 import {coloursIn} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
-async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(sample(page, 'property-group')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
+const SECTIONS = [
+  'buttons',
+  'rows',
+  'property-rows',
+  'link-rows',
+  'task-rows',
+  'switch-rows',
+  'failed-loads',
+  'empty',
+  'choices',
+];
+const openCatalogue = (page: Page, theme?: 'light' | 'dark') =>
+  openSections(page, {sections: SECTIONS, theme});
 
 const placesIn = (part: Locator) =>
   part.evaluate((element) =>
@@ -560,7 +569,7 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 900});
-    await openCatalogue(page, theme);
+    await openSections(page, {sections: ['lists'], theme});
     const heading = sample(page, 'pinned-heading').locator('[data-group-heading]');
     await heading.hover();
     const line = await heading.evaluate((element) => getComputedStyle(element).borderTopColor);
@@ -574,7 +583,7 @@ for (const theme of ['light', 'dark'] as const) {
       page,
     }) => {
       await page.setViewportSize({width: 390, height: 900});
-      await openCatalogue(page, theme);
+      await openSections(page, {sections: ['lists'], theme});
       await page.addStyleTag({content: '*, ::before { transition: none !important }'});
       const pinned = sample(page, 'pinned-heading');
       const heading = pinned.locator('[data-group-heading]');

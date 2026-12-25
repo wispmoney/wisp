@@ -1,6 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {openCatalogue} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
@@ -10,6 +11,7 @@ import {
   roomAroundLetters,
 } from '../utils/layout';
 import {toasts} from '../utils/toasts';
+import {COMPONENT_SECTIONS} from './component-sections';
 import {
   COLOURS,
   COMPONENTS,
@@ -165,12 +167,8 @@ for (const theme of THEMES) {
     test.describe(`catalogue, ${theme} theme at ${pixels}px`, () => {
       test.use({viewport: {width: pixels, height: 900}});
 
-      test.beforeEach(async ({page}) => {
-        await page.goto(`/catalogue.html?theme=${theme}`);
-        await page.evaluate(() => document.fonts.ready);
-      });
-
       test('every colour value', async ({page}) => {
+        await openCatalogue(page, {sections: ['colour'], theme});
         for (const [name, value] of Object.entries(COLOURS)) {
           const colour = colourAt(value, width, theme);
           await expectDrawn(
@@ -183,11 +181,13 @@ for (const theme of THEMES) {
       });
 
       test('every text style', async ({page}) => {
+        await openCatalogue(page, {sections: ['type'], theme});
         for (const expected of TEXT_STYLES) await expectDrawn(page, expected, width, theme);
       });
 
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
+          await openCatalogue(page, {sections: COMPONENT_SECTIONS[component], theme});
           for (const expected of expectations) {
             await openSample(page, expected);
             await expectDrawn(page, expected, width, theme);
@@ -197,6 +197,7 @@ for (const theme of THEMES) {
       }
 
       test('every focus ring traces the area its hover or press fills', async ({page}) => {
+        await openCatalogue(page, {theme});
         expect(await paintedArea(page, 'row-hover', 'fill')).toEqual(ROW_FILL);
         for (const [fill, ring] of RING_TRACES_FILL) {
           const filled = await paintedArea(page, fill, 'fill');
@@ -207,6 +208,7 @@ for (const theme of THEMES) {
       });
 
       test('meets WCAG 2.2 AA', async ({page}) => {
+        await openCatalogue(page, {theme});
         await expectAccessible(page);
       });
     });
@@ -215,7 +217,7 @@ for (const theme of THEMES) {
   for (const width of [320, 390, 999, 1000, 1440])
     test(`catalogue, ${theme} theme: nothing scrolls sideways at ${width}px`, async ({page}) => {
       await page.setViewportSize({width, height: 900});
-      await page.goto(`/catalogue.html?theme=${theme}`);
+      await openCatalogue(page, {theme});
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
         `scroll width at ${width}px`,
@@ -229,7 +231,7 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
       page,
     }) => {
       await page.setViewportSize({width: Number(width), height: 900});
-      await openCatalogue(page);
+      await openCatalogue(page, {sections: ['lists']});
       const parts = await page.locator(located(sample)).evaluate((row) => {
         const left = row.getBoundingClientRect().left;
         const [date, main, amounts] = row.children;
@@ -252,7 +254,7 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
 test('a total drawn from the figures file looks the same as from the whole typeface', async ({
   page,
 }) => {
-  await page.goto('/catalogue.html');
+  await openCatalogue(page, {sections: ['total']});
   for (const sample of ['total', 'figure-pair']) {
     const figures = page.locator(located(sample));
     await expect(figures).toBeVisible();
@@ -272,7 +274,7 @@ test('a total drawn from the figures file looks the same as from the whole typef
 
 for (const sample of ['text-row', 'text-identity'])
   test(`${sample}: Greek text is drawn with letters that load once it appears`, async ({page}) => {
-    await page.goto('/catalogue.html');
+    await openCatalogue(page, {sections: ['type']});
     const name = page.locator(located(sample));
     const greek = () =>
       page.evaluate(async () => {
@@ -288,7 +290,7 @@ for (const sample of ['text-row', 'text-identity'])
   });
 
 test('an amount that does not fit beside its label goes whole on the next line', async ({page}) => {
-  await openCatalogue(page);
+  await openCatalogue(page, {sections: ['lists']});
   for (const sample of ['row-line-wrapped', 'group-heading-wrapped']) {
     const [label, amount] = await page.locator(located(sample)).evaluate((line) =>
       [...line.firstElementChild!.children].map((part) => {
@@ -305,7 +307,7 @@ test('an amount that does not fit beside its label goes whole on the next line',
 test("a bank's widest initials stay inside its round mark at usual and at 150% text", async ({
   page,
 }) => {
-  await openCatalogue(page);
+  await openCatalogue(page, {sections: ['lists']});
   const mark = (state: string) => page.locator(`[data-sample="bank-mark-${state}"] > span`);
   for (const [atSize, size] of [
     [atUsualText, 31],
@@ -324,7 +326,7 @@ for (const text of [atUsualText, atLargeText])
   }) => {
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await page.setViewportSize({width: 390, height: 900});
-    await openCatalogue(page);
+    await openCatalogue(page, {sections: ['navigation']});
     await text(page, async () => {
       const dock = page.locator('[data-sample="nav-small"]');
       await animationsSettled(dock);
@@ -372,7 +374,7 @@ for (const width of [320, 390])
   });
 
 test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
-  await page.goto('/catalogue.html');
+  await openCatalogue(page, {sections: ['buttons']});
   await page.evaluate(() => {
     document.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -392,7 +394,7 @@ test('a waiting button keeps focus, says it is busy and ignores presses', async 
 });
 
 test('a button keeps its place and size while it waits', async ({page}) => {
-  await page.goto('/catalogue.html');
+  await openCatalogue(page, {sections: ['buttons']});
   const save = page.locator('[data-sample="soft-demo"]');
   const size = async () => {
     const box = (await save.boundingBox())!;
@@ -411,7 +413,7 @@ test.describe('a total where the currency follows the number', () => {
   test.use({locale: 'de-DE'});
 
   test('shrinks only the cents', async ({page}) => {
-    await page.goto('/catalogue.html');
+    await openCatalogue(page, {sections: ['total']});
     const total = page.locator('[data-sample="total"] > span');
     await expect(total).toHaveText('1.879,13\u00a0€');
     await expect(total.locator('span')).toHaveText(',13');
@@ -514,12 +516,6 @@ async function hitAreas(page: Page) {
           };
         }),
     );
-}
-
-async function openCatalogue(page: Page, theme: Theme = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(page.locator('[data-sample="row-long"]')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
 }
 
 const overlaps = (a: Hit, b: Hit) =>
@@ -626,7 +622,7 @@ for (const [input, device] of Object.entries(INPUTS)) {
         test('every control draws its press apart from rest and hover; a disabled or waiting one draws none', async ({
           page,
         }) => {
-          await openCatalogue(page, theme);
+          await openCatalogue(page, {theme});
           const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
             const own = controls.map((control) => control.getAttribute('data-force'));
             const looks = (force: string) => {
@@ -673,7 +669,7 @@ test('with forced colours, an unticked box, a switch, a field, the chosen tab an
   page,
 }) => {
   await page.emulateMedia({forcedColors: 'active'});
-  await page.goto('/catalogue.html');
+  await openCatalogue(page, {sections: ['notices', 'choices', 'switches', 'fields', 'tabs']});
   await page.locator('[data-sample="notice-failure-open"]').click();
   for (const control of [
     toasts(page),
@@ -704,7 +700,7 @@ for (const {width, withMotion, reduced} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await openCatalogue(page);
+    await openCatalogue(page, {sections: ['buttons', 'wordmark']});
     const pressed = {'no-preference': withMotion, reduce: reduced};
     for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await page.emulateMedia({reducedMotion});
