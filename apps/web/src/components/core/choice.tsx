@@ -37,10 +37,12 @@ export function ChoiceBones({
   label,
   count,
   detailed = false,
+  leadsOn = false,
 }: {
   label: string;
   count: number;
   detailed?: boolean;
+  leadsOn?: boolean;
 }) {
   return (
     <div role='status'>
@@ -60,7 +62,16 @@ export function ChoiceBones({
               <LineBone className='size-check rounded-check' />
             </>
           ) : (
-            <LineBone className='h-3 w-28' />
+            <>
+              {leadsOn && <LineBone className='size-bank-mark' />}
+              <LineBone className='h-3 w-28' />
+              {leadsOn && (
+                <ChevronRight
+                  aria-hidden
+                  className='ml-auto size-4 shrink-0 icon-stroke text-ink-quiet'
+                />
+              )}
+            </>
           )}
         </span>
       ))}

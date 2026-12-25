@@ -62,7 +62,7 @@ type Shared = {
   label: string;
   defaultQuery?: string;
   items: SearchItem[];
-  empty: string;
+  empty: string | ((query: string) => string);
   instead?: ReactNode;
   onQueryChange?: (query: string) => void;
   clearable?: boolean;
@@ -243,7 +243,7 @@ export function SearchList(props: SearchListProps) {
             data-no-matches
             className='py-4 font-text text-copy text-ink-quiet empty:hidden'
           >
-            {empty}
+            {typeof empty === 'string' ? empty : empty(query.trim())}
           </Combobox.Empty>
         )}
         <Combobox.List

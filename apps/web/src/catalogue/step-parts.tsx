@@ -42,7 +42,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
         onClose={onClose}
         locked={busy}
         quiet={
-          <Button variant='text' className='text-ink-quiet'>
+          <Button variant='text' tone='quiet'>
             What happens with your data
           </Button>
         }
@@ -74,8 +74,9 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
             <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
               Your bank sets the date.
             </StepPoint>
-            <StepPoint icon={<LogIn />} title='You log in at your bank'>
-              Wisp never asks for your bank password.
+            <StepPoint icon={<LogIn />} title='You approve it with your bank'>
+              Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for
+              your bank password.
             </StepPoint>
           </StepPage>
         ) : (

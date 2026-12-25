@@ -67,6 +67,11 @@ const WAITS_AT = {
   ),
 } as const;
 const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
+const TONES = {
+  action: undefined,
+  quiet: 'text-ink-quiet',
+  ink: 'text-ink aria-disabled:text-ink aria-disabled:opacity-50',
+} as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -183,6 +188,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   busy?: boolean;
   busyLabel?: string;
   failed?: boolean;
+  locked?: boolean;
   children: ReactNode;
 } & (
     | ({
@@ -190,6 +196,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
+        tone?: undefined;
       } & FilledWidth)
     | {
         variant: 'text';
@@ -197,6 +204,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
         height?: 'row' | 'line';
+        tone?: keyof typeof TONES;
       }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
@@ -204,6 +212,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
+        tone?: undefined;
       }
   );
 
@@ -217,9 +226,11 @@ export function Button({
   busy = false,
   busyLabel,
   failed,
+  locked = false,
   waitsAt,
   bleeds = 'both',
   height = 'row',
+  tone = 'action',
   width = 'full',
   className,
   children,
@@ -296,14 +307,14 @@ export function Button({
       type={type}
       aria-busy={busy || undefined}
       data-variant={variant}
-      aria-disabled={busy || undefined}
-      onClick={busy ? ignore : onClick}
+      aria-disabled={busy || locked || undefined}
+      onClick={busy || locked ? ignore : onClick}
       className={cn(
         'inline-flex items-center font-text',
         'transition-[background-color,color,scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS[variant],
-        variant === 'text' && TEXT_HEIGHTS[height],
+        variant === 'text' && [TEXT_HEIGHTS[height], TONES[tone]],
         WIDTHS[width],
         BLEEDS[bleeds],
         className,

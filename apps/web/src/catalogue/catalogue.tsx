@@ -1377,6 +1377,14 @@ export function Catalogue() {
               <RowLine leading={<Mark icon={<Scale />} />} title='Left over' value='−€1,234.56' />
             </div>
           </Specimen>
+          <Specimen state='Line without an action, with a detail'>
+            <RowLine
+              leading={<Mark icon={<Scale />} />}
+              title={LONG_NAME}
+              detail='••4300'
+              value='−€1,234.56'
+            />
+          </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>
             <div data-sample='page-columns'>
               <PageFrame>

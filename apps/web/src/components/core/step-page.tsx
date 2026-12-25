@@ -39,10 +39,10 @@ export function StepFrame({
           <header className='step-top'>
             <Button
               variant='text'
+              tone='ink'
               icon={<ArrowLeft aria-hidden />}
-              aria-disabled={locked || undefined}
-              onClick={locked ? undefined : leave.onLeave}
-              className='text-ink aria-disabled:opacity-50'
+              locked={locked}
+              onClick={leave.onLeave}
             >
               {leave.label}
             </Button>
@@ -66,11 +66,15 @@ export function StepFrame({
   );
 }
 
+const TITLE = 'font-display text-step-title text-balance wrap-anywhere outline-none';
+const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
+
 type StepPageProps = {
   title: string;
   kicker?: string;
   art?: ReactNode;
   intro?: ReactNode;
+  room?: {title: string; intro: ReactNode};
   opens?: boolean;
   foot?: ReactNode;
   children?: ReactNode;
@@ -82,6 +86,7 @@ export function StepPage({
   kicker,
   art,
   intro,
+  room,
   opens = false,
   foot,
   children,
@@ -94,18 +99,20 @@ export function StepPage({
       <div className='step-lead'>
         {art && <div className='step-art'>{art}</div>}
         {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className='font-display text-step-title text-balance wrap-anywhere outline-none'
-        >
-          {title}
-        </h1>
-        {intro && (
-          <div className='mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet'>
-            {intro}
+        <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
+          <div>
+            <h1 ref={heading} tabIndex={-1} className={TITLE}>
+              {title}
+            </h1>
+            {intro && <div className={INTRO}>{intro}</div>}
           </div>
-        )}
+          {room && (
+            <div aria-hidden className='invisible'>
+              <div className={TITLE}>{room.title}</div>
+              <div className={INTRO}>{room.intro}</div>
+            </div>
+          )}
+        </div>
       </div>
       <div className='step-body'>
         {children}

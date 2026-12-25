@@ -78,17 +78,24 @@ const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 export function RowLine({
   leading,
   title,
+  detail,
   value,
 }: {
   leading?: ReactNode;
   title: ReactNode;
+  detail?: ReactNode;
   value: ReactNode;
 }) {
   return (
     <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-row-gap'>
         {leading}
-        <span className='min-w-0 truncate'>{title}</span>
+        <span className='min-w-0'>
+          <span className='block truncate'>{title}</span>
+          {detail && (
+            <span className='mt-0.75 block truncate text-detail text-ink-quiet'>{detail}</span>
+          )}
+        </span>
       </span>
       <span className={VALUE}>{value}</span>
     </div>
