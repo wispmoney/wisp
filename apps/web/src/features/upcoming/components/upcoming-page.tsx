@@ -140,10 +140,10 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   }, [dropsDay, change]);
   const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
   usePageContent(isRead);
-  const hasNoLate = failure !== undefined && lateFrom !== undefined;
+  const failedOnWayToLate = failure !== undefined && lateFrom !== undefined;
   useEffect(() => {
-    if (hasNoLate) giveUpLate();
-  }, [hasNoLate, giveUpLate]);
+    if (failedOnWayToLate) giveUpLate();
+  }, [failedOnWayToLate, giveUpLate]);
 
   if (failure)
     return (

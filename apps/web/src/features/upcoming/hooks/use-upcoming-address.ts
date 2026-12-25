@@ -16,6 +16,8 @@ declare module '@tanstack/react-router' {
 const OPEN_ALL = '[data-open-all]:enabled';
 const ROWS = 'main [data-series-key]';
 
+const pageTitle = () => document.querySelector<HTMLElement>('h1');
+const focusTitle = () => pageTitle()?.focus({preventScroll: true});
 const rows = () => [...document.querySelectorAll<HTMLElement>(ROWS)];
 const rowButton = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>('button');
 
@@ -71,10 +73,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     if (button?.isConnected) return button;
     const listed = rows();
     const own = listed.find((row) => row.dataset.seriesKey === key);
-    return (
-      rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ??
-      document.querySelector<HTMLElement>('h1')
-    );
+    return rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ?? pageTitle();
   }, []);
 
   const returnFocus = useCallback(() => {
@@ -93,12 +92,13 @@ export function useUpcomingAddress(search: RecurringSearch) {
     wasAll.current = isAll;
     if (lateFrom) return;
     const button = isAll ? null : document.querySelector<HTMLElement>(OPEN_ALL);
-    (button ?? document.querySelector<HTMLElement>('h1'))?.focus({preventScroll: true});
+    if (button) button.focus({preventScroll: true});
+    else focusTitle();
   }, [isAll, lateFrom]);
 
   const giveUpLate = useCallback(() => {
     setLateFrom(undefined);
-    document.querySelector<HTMLElement>('h1')?.focus({preventScroll: true});
+    focusTitle();
   }, []);
 
   const openSeries = (key: string, button: HTMLElement) => {
