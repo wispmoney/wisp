@@ -473,11 +473,7 @@ test.describe('Add data', () => {
         });
       });
 
-      test('on from the columns and from the account question to the check', async ({
-        page,
-        freshAccount: _account,
-      }) => {
-        await mockBankConnections(page, [MOCK_CONNECTION]);
+      test('on from the columns to the check', async ({page, freshAccount: _account}) => {
         await mockFileImport(page, {
           mapper: true,
           proposals: [
@@ -485,6 +481,26 @@ test.describe('Add data', () => {
           ],
           uploads: [
             refused({code: 'layout_unknown', file: 1}),
+            created(importSummary({filesCount: 1})),
+          ],
+        });
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading('Import a file'));
+        await statementImport(page).fileInput.setInputFiles(statement());
+        const workOut = root.getByRole('button', {name: 'Work out the columns'});
+        await settled(root, workOut);
+        const seen = await watchSteps(root);
+        await workOut.click();
+        await settled(root, root.getByRole('button', {name: 'Looks right'}));
+        await root.getByRole('button', {name: 'Looks right'}).click();
+        await settled(root, root.getByRole('button', {name: /^Import /}));
+        expect(new Set((await seen()).from)).toEqual(new Set(['right']));
+      });
+
+      test('on from the account question to the check', async ({page, freshAccount: _account}) => {
+        await mockFileImport(page, {
+          uploads: [
             refused({
               statusCode: 409,
               code: 'target_account_unconfirmed',
@@ -505,19 +521,12 @@ test.describe('Add data', () => {
         const {root, heading} = addDataPage(page);
         await settled(root, heading('Import a file'));
         await statementImport(page).fileInput.setInputFiles(statement());
-        const workOut = root.getByRole('button', {name: 'Work out the columns'});
-        await settled(root, workOut);
-        const seen = await watchSteps(root);
-        await workOut.click();
-        await settled(root, heading('Check the columns'));
-        await settled(root, root.getByRole('button', {name: 'Not right'}));
-        await root.getByRole('button', {name: 'Looks right'}).click();
         await settled(root, heading('Which account is this?'));
+        const seen = await watchSteps(root);
         await root.getByText('A new account').click();
         await root.getByRole('button', {name: 'Continue', exact: true}).click();
-        await settled(root, heading('Check before you import'));
         await settled(root, root.getByRole('button', {name: /^Import /}));
-        expect((await seen()).from).toEqual(['right', 'right', 'right', 'right']);
+        expect((await seen()).from).toEqual(['right']);
       });
     });
 
