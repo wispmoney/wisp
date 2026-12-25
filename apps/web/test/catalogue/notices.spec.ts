@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {runClock} from '../utils/clock';
 import {animationsSettled, atLargeText, atUsualText, boxOf} from '../utils/layout';
 import {countAfterToasts, setToastsPaused, toasts} from '../utils/toasts';
@@ -23,10 +24,9 @@ const raiseWithoutPress = (page: Page, kind: 'plain' | 'failure', title: string)
 const layer = (page: Page) => page.locator('[data-layer]');
 const close = (page: Page) => toasts(page).getByRole('button', {name: 'Close'});
 
-async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
-  await page.goto(`/catalogue.html?theme=${theme}`);
-  await expect(page.locator('[data-sample="notice-open"]')).toBeVisible();
-}
+const SECTIONS = ['layers', 'menus', 'dialogs', 'notices'];
+const openCatalogue = (page: Page, theme?: 'light' | 'dark') =>
+  openSections(page, {sections: SECTIONS, theme});
 
 const FAILURE = "Couldn't save the note. Try again.";
 const PLAIN = 'Export ready';
@@ -400,7 +400,7 @@ test('a message sits above the dock, at the edge when logged out, and above the 
     window.visualViewport!.dispatchEvent(new Event('scroll'));
   });
   await expect.poll(room).toBe(844 - 120 - 500 + 12);
-  await page.goto('/catalogue.html?logged-out');
+  await page.goto('/catalogue.html?logged-out&section=notices');
   await expect.poll(room).toBe(12);
 });
 

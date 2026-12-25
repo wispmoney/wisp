@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {openCatalogue as openSections} from '../utils/catalogue';
 import {recordCopies} from '../utils/clipboard';
 import {tabTo} from '../utils/keyboard';
 import {animationsSettled, atLargeText, atUsualText, boxOf, layoutShifts} from '../utils/layout';
@@ -12,11 +13,17 @@ const WIDE = {width: 1280, height: 900};
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 const layer = (page: Page) => page.locator('[data-layer]:not([data-layer="tooltip"])');
 
-async function openCatalogue(page: Page) {
-  await page.goto('/catalogue.html?theme=light');
-  await expect(sample(page, 'refused-form')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
+const SECTIONS = [
+  'form-fields',
+  'refused',
+  'refused-choices',
+  'select-fields',
+  'choice-rows',
+  'form-messages',
+  'failures',
+  'date-ranges',
+];
+const openCatalogue = (page: Page) => openSections(page, {sections: SECTIONS});
 
 const places = (part: Locator) =>
   part.evaluate((element) =>
