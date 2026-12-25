@@ -20,7 +20,7 @@ A phone is the first design, not a small desktop. It is held in one hand, often 
 - **Mulberry** means "you can act on this" or "this is where you are". It is never decoration, so people learn to trust it.
 - **Both themes are finished designs.** Each is tuned on its own; dark is not light inverted.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
-- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. Where Settings shows that choice, a made-up merchant stands for every brand, in a colour used for nothing else.
+- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. The made-up merchant in Settings has its own colour.
 
 Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
 
@@ -104,7 +104,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The room of the longer text is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer came, it is a message instead.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does that first; where it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, with the reason in words.
-- **The state line** says that figures are older: offline, or after a refresh that failed. It has one place on every page, kept free when there is nothing to say: above a phone's title, and in the top bar from 1000 px.
+- **The state line** says that figures are older: offline, or after a refresh that failed. Its place is always kept free: above a phone's title, and in the top bar from 1000 px.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone in the window it starts with the symbol; inside the app, whose top bar has the full name, with an icon.
 
 ## Motion, vibration and sound
