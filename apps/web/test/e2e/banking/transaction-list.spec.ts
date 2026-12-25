@@ -6,6 +6,7 @@ import {
   expect,
   filterPanel,
   rowParts,
+  sortMenu,
   test,
   transactionDetails,
   transactionList,
@@ -16,13 +17,13 @@ import {boxOf, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
-import {datesButton, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip} from '../../utils/transaction-filters';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 const HISTORY_TOTALS =
-  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions';
 const SHOPPING_TOTALS =
-  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;
 const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
@@ -147,9 +148,7 @@ test('groups the first fifty rows by day, newest first, each under its day’s t
   expect(requests.dayTotals.last()?.get('filter[date][to]')).toBe('2026-11-10');
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(
-      'In this view Spending €1,180.00 Income €25.00 Left over -€1,155.00 120 transactions Newest first',
-    );
+    .toBe('In this view Spending €1,180.00 Income €25.00 Left over -€1,155.00 120 transactions');
   const colorOf = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).color);
   const income = await colorOf(list.totals.getByText('€25.00', {exact: true}));
@@ -243,9 +242,9 @@ test('Largest in first sorts a fully loaded list without day headings, from its 
   const {list} = await groupedHistory(page, bankData);
   await list.loadRows(120);
   await expect(list.rows).toHaveCount(120);
-  await filterPanel(page).open('Sort by');
-  await filterPanel(page).choice('Largest in first').click();
-  await filterPanel(page).close();
+  const sort = sortMenu(page);
+  await sort.open();
+  await sort.order('Largest in first').click();
   await expect(list.dayHeadings).toHaveCount(0);
   await expect(list.sorted).toBeVisible();
   await expect(list.rows.first()).toContainText('Example Shop 6');
@@ -384,8 +383,8 @@ test.describe('west of UTC', () => {
     } finally {
       release();
     }
-    await expect.poll(() => visibleText(totals)).toMatch(/ 6 transactions /);
-    await expect(datesButton(page, 'This month')).toBeVisible();
+    await expect.poll(() => visibleText(totals)).toMatch(/ 6 transactions$/);
+    await expect(filterChip(page, 'This month')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
   });
@@ -395,8 +394,8 @@ test.describe('west of UTC', () => {
     const requests = recordLedger(page);
     await openWithDate(page, {to: '2026-11-09'});
     const {totals, rows} = transactionList(page);
-    await expect.poll(() => visibleText(totals)).toMatch(/ 118 transactions /);
-    await expect(datesButton(page, 'Until 9 Nov 2026')).toBeVisible();
+    await expect.poll(() => visibleText(totals)).toMatch(/ 118 transactions$/);
+    await expect(filterChip(page, 'Until 9 Nov 2026')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
     expect(requests.totals.last()?.has('filter[date][from]')).toBe(false);
     expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
@@ -407,7 +406,7 @@ test.describe('west of UTC', () => {
       );
   });
 
-  test('a one-day date link, as a day or a time, sums that day and names it in the header', async ({
+  test('a one-day date link, as a day or a time, sums that day and names it in a chip', async ({
     page,
     bankData,
   }) => {
@@ -423,8 +422,8 @@ test.describe('west of UTC', () => {
       requests.list.clear();
       requests.totals.clear();
       await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
-      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions /);
-      await expect(datesButton(page, '9 Nov 2026')).toBeVisible();
+      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions$/);
+      await expect(filterChip(page, '9 Nov 2026')).toBeVisible();
       await expect.poll(() => requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-09');
       expect(requests.list.last()?.get('filter[date][from]')).toBe('2026-11-09');
       expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
@@ -444,10 +443,10 @@ test.describe('west of UTC', () => {
     const {totals} = transactionList(page);
     await expect.poll(() => visibleText(totals)).toBe(HISTORY_TOTALS);
     const sameFigures = await totals.elementHandle();
-    await datesButton(page, 'Until 10 Nov 2026').click();
+    await editChip(page, 'Until 10 Nov 2026', 'dates').click();
     await filterPanel(page).choice('All time').click();
     await filterPanel(page).close();
-    await expect(datesButton(page, 'All time')).toBeVisible();
+    await expect(transactionList(page).chips).toHaveCount(0);
     await expect.poll(() => visibleText(totals)).toBe(HISTORY_TOTALS);
     expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
   });
@@ -489,7 +488,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(`${allDates} · 3 transactions aren't included in EUR totals Newest first`);
+    .toBe(`${allDates} · 3 transactions aren't included in EUR totals`);
   await expect(list.missingAmounts).toHaveAccessibleName(
     "3 transactions aren't included in EUR totals",
   );
@@ -504,7 +503,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
     expect(requests.list.last()?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
     await expect(list.rows).toHaveCount(2);
     await expect(list.rows).toContainText(['Example Shop 1', 'Example Shop 4']);
-    await expect.poll(() => visibleText(list.totals)).toBe(`${allDates} Newest first`);
+    await expect.poll(() => visibleText(list.totals)).toBe(`${allDates}`);
     await expect(list.missingAmounts).toHaveCount(0);
   } finally {
     release();
@@ -512,7 +511,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => visibleText(list.totals))
     .toBe(
-      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals Newest first",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals",
     );
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -606,6 +605,11 @@ test('a filter whose list fails after another list loaded keeps its failure and 
   const main = page.getByRole('main');
   const alert = main.getByRole('alert').filter({hasText: "Couldn't load transactions"});
   await expect(alert).toBeVisible();
+  const sort = sortMenu(page);
+  await sort.more.click();
+  await expect(sort.item).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(sort.item).toBeHidden();
 
   failing = false;
   const release = await holdRequests(page, LIST);

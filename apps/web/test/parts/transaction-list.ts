@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 
+import {transactionsMenu} from './bulk-editing';
 import {rowParts} from './transaction-row';
 
 export function transactionList(page: Page) {
@@ -17,7 +18,6 @@ export function transactionList(page: Page) {
     title,
     header: title.locator('xpath=..'),
     toolbar: filters.locator('xpath=../..'),
-    dates: main.getByRole('button', {name: /^Dates: /}),
     more: main.getByRole('button', {name: 'More', exact: true}),
     filters,
     rows,
@@ -47,6 +47,26 @@ export function transactionList(page: Page) {
         await rowParts(rows.nth(shown - 1)).open.focus();
         await rows.nth(shown).waitFor({state: 'attached'});
       }
+    },
+  };
+}
+
+export function sortMenu(page: Page) {
+  const {more} = transactionList(page);
+  const item = transactionsMenu(page).sort;
+  const root = page.getByRole('dialog', {name: 'Sort by', exact: true});
+  return {
+    more,
+    item,
+    root,
+    heading: root.getByRole('heading', {name: 'Sort by', exact: true, level: 2}),
+    orders: root.locator('[aria-pressed]'),
+    picked: root.getByRole('button', {pressed: true}),
+    order: (name: string) => root.getByRole('button', {name, exact: true}),
+    open: async () => {
+      await more.click();
+      await item.click();
+      await root.waitFor();
     },
   };
 }

@@ -21,7 +21,14 @@ import {
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectOnCard,
+  expectTheme,
+  pastTheCover,
+  storeTheme,
+} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {
   EXAMPLE_IBAN,
@@ -194,6 +201,8 @@ test.describe('possible duplicates and balances', () => {
       }),
     );
     expect(new Set(rights).size).toBe(1);
+    const save = dialog.getByRole('button', {name: /^Save/});
+    expect(await pastTheCover(save, blocks)).toEqual([]);
   });
 
   test('changes a choice, saves every answer and returns to the summary', async ({

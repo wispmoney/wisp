@@ -49,6 +49,7 @@ export function transactionsMenu(page: Page) {
   return {
     menu,
     open: () => page.getByRole('main').getByRole('button', {name: 'More', exact: true}).click(),
+    sort: item('Sort by'),
     select: item('Select transactions'),
     exportView: item('Export this view'),
     undo: item('Undo last bulk edit'),

@@ -101,6 +101,7 @@ async function readListAgain(page: Page) {
 
 async function retryInPlace(page: Page, layer: Locator, url: string) {
   const again = layer.getByRole('button', {name: /^Try(ing)? again/});
+  await animationsSettled(layer);
   const before = await boxOf(again);
   const release = await holdRequests(page, url);
   try {
@@ -286,6 +287,7 @@ test.describe('failures', () => {
   }) => {
     const bulk = await chooseForTwo(page, bankData, CATEGORY);
     await errorReply(page, CATEGORY.url, {...REFUSED, times: 1});
+    await animationsSettled(bulk.sheet);
     const before = await boxOf(bulk.save);
     await bulk.save.click();
     await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
@@ -439,6 +441,7 @@ test.describe('failures', () => {
     await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
     expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.save).toBeEnabled();
+    await animationsSettled(bulk.sheet);
     const before = await boxOf(bulk.sheet);
     await retryInPlace(page, bulk.sheet, '**/bulk-category/preview');
     await expect(bulk.similar).toBeEnabled();

@@ -7,7 +7,7 @@ import {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, pastTheCover} from '../../utils/layout';
 
 test.use({deviceScaleFactor: 1.25});
 
@@ -69,6 +69,8 @@ test('Categories lists every category under its group with the transactions the 
   const group = (name: string) => list.getByRole('list', {name, exact: true}).getByRole('listitem');
   await expect(group('Categories').first()).toHaveText(/^Housing and utilities/);
   await expect(group('Categories').last()).toHaveText(/^Cash withdrawal/);
+  const label = list.locator('p[aria-hidden]').filter({hasText: /^Money in$/});
+  expect(await pastTheCover(label, list.getByRole('listitem'))).toEqual([]);
   await expect(group('Money in')).toHaveText([/^Income/, /^Refund/]);
   await expect(group('Transfers')).toHaveText([/^Transfer in/, /^Transfer out/]);
   await expect(group('Other')).toHaveText([/^Uncategorized/]);

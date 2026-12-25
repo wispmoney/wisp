@@ -34,9 +34,9 @@ import {
 } from '../../utils/transaction-filters';
 
 const HISTORY_TOTALS =
-  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions';
 const SHOPPING_TOTALS =
-  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
