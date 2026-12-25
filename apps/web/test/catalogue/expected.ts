@@ -530,6 +530,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'link-quiet-hover', ...paint('color', ACTION)},
+    {sample: 'link-quiet-focus', part: '::after', ...FOCUS_INSIDE},
     {
       sample: 'link-quiet-current',
       ...paints(paint('color', INK), paint('textDecorationColor', ACTION)),

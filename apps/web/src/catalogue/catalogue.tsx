@@ -695,10 +695,26 @@ export function Catalogue() {
               Merchant history
             </TextLink>
           </Specimen>
-          <Specimen state='Quiet, beside others, and the page you are on'>
-            <div className='flex flex-wrap gap-x-6'>
+          <Specimen state='Quiet, beside others: default, hover, focus, and the page you are on'>
+            <div className='flex flex-wrap gap-x-6 gap-y-3'>
               <TextLink look='quiet' data-sample='link-quiet' to='/privacy'>
                 Privacy notice
+              </TextLink>
+              <TextLink
+                look='quiet'
+                data-sample='link-quiet-hover'
+                data-force='hover'
+                to='/privacy'
+              >
+                What it costs
+              </TextLink>
+              <TextLink
+                look='quiet'
+                data-sample='link-quiet-focus'
+                data-force='focus'
+                to='/privacy'
+              >
+                Official addresses
               </TextLink>
               <TextLink look='quiet' data-sample='link-quiet-current' aria-current='page' to='/'>
                 Contact support
