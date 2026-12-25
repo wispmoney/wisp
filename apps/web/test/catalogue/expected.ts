@@ -1790,6 +1790,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Tabs: [
     {
+      sample: 'tabs-bone',
+      part: ':scope > div',
+      both: {height: 50, borderRadius: '16px'},
+      wide: {height: 42, borderRadius: '9px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',
       both: {width: 240, height: 94, borderRadius: '16px'},

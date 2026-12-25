@@ -1,0 +1,29 @@
+import {expect, test} from '@playwright/test';
+
+import {openCatalogue} from '../utils/catalogue';
+import {atLargeText, atUsualText, boxOf} from '../utils/layout';
+
+for (const width of [320, 340, 390, 1440])
+  test(`three choices keep their names inside their tabs at ${width}px, at usual and 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page, {sections: ['tabs']});
+    const tabs = page.locator('[data-sample="tabs-three"]').getByRole('tab');
+    const list = page.locator('[data-sample="tabs-three"]').getByRole('tablist');
+    await expect(tabs).toHaveCount(3);
+    for (const at of [atUsualText, atLargeText])
+      await at(page, async () => {
+        const within = await tabs.evaluateAll((all) =>
+          all.map((tab) => {
+            const range = document.createRange();
+            range.selectNodeContents(tab);
+            const [name, box] = [range.getBoundingClientRect(), tab.getBoundingClientRect()];
+            return name.left >= box.left && name.right <= box.right;
+          }),
+        );
+        expect(within).toEqual([true, true, true]);
+        const [box, last] = [await boxOf(list), await boxOf(tabs.last())];
+        expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width);
+      });
+  });

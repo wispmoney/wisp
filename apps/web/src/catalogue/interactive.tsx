@@ -38,7 +38,7 @@ import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
 import {Switch} from '@/components/core/switch';
-import {TabPanel, Tabs} from '@/components/core/tabs';
+import {TabPanel, Tabs, TabsBone} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {HttpError} from '@/utils/api';
@@ -857,6 +857,7 @@ function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
   const [span, setSpan] = useState('month');
+  const [grouping, setGrouping] = useState('category');
   return (
     <Specimens>
       <Specimen state='Two, with panels'>
@@ -909,6 +910,25 @@ function TabsDemo() {
             {value: 'custom', label: 'Custom dates'},
           ]}
         />
+      </Specimen>
+      <Specimen state='Three, one name shorter'>
+        <div data-sample='tabs-three'>
+          <Tabs
+            label='Group by'
+            value={grouping}
+            onValueChange={setGrouping}
+            items={[
+              {value: 'category', label: 'Category'},
+              {value: 'merchant', label: 'Merchant'},
+              {value: 'tag', label: 'Tag'},
+            ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='While its choices are not known'>
+        <div data-sample='tabs-bone'>
+          <TabsBone />
+        </div>
       </Specimen>
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>

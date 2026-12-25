@@ -21,7 +21,7 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
           'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
           wraps
             ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
-            : 'auto-cols-fr grid-flow-col',
+            : 'auto-cols-[1fr] grid-flow-col',
         )}
       >
         {items.map(({value: tab, label: name, ...data}) => (
@@ -29,10 +29,7 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
             key={tab}
             value={tab}
             {...data}
-            className={cn(
-              'hit-area min-h-control press rounded-segment text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink',
-              wraps ? 'px-0.5' : 'px-2',
-            )}
+            className='hit-area min-h-control press rounded-segment px-0.5 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             {name}
           </BaseTabs.Tab>
@@ -43,6 +40,12 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
     </BaseTabs.Root>
   );
 }
+
+export const TabsBone = () => (
+  <div aria-hidden className='rounded-tabs bg-surface p-0.75'>
+    <div className='min-h-control' />
+  </div>
+);
 
 export function TabPanel({
   value,
