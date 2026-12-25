@@ -56,11 +56,11 @@ function newestOf(connections: readonly BankConnection[], bank: ConnectingBank |
 
 export function BankConnected({
   bank,
-  place,
+  originName,
   onDone,
 }: {
   bank: ConnectingBank | null;
-  place: string;
+  originName: string;
   onDone: () => void;
 }) {
   const {bankConnections, isLoadedThisPage, ...read} = useGetAllBankConnections({
@@ -96,7 +96,9 @@ export function BankConnected({
       room={isReading ? done : reading}
       holdsFoot
       foot={
-        <Button onClick={onDone}>{place === 'Home' ? 'Go to Home' : `Back to ${place}`}</Button>
+        <Button onClick={onDone}>
+          {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
+        </Button>
       }
     >
       {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}

@@ -75,7 +75,7 @@ export function AddDataSteps({
   const imports = useBankImports();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
-  const {search, place, before, from, go, close, startedAsFirstRun, moves} =
+  const {search, position, before, from, go, close, startedAsFirstRun, moves} =
     useStepsAddress(firstRunRef);
 
   const importPlace = useMemo<ImportPlace>(
@@ -162,7 +162,7 @@ export function AddDataSteps({
 
   if (!search) return null;
 
-  const origin = from ? placeName(from.href) : 'Home';
+  const originName = from ? placeName(from.href) : 'Home';
   const importInstead = importOn ? () => openNew({keepsFailure: false}) : undefined;
   const pickBank = () => go({step: 'find', country: search.country});
   const starting = {
@@ -210,7 +210,7 @@ export function AddDataSteps({
         />
       );
     if (search.result === 'connected' && search.step === 'returned')
-      return <BankConnected bank={bank} place={origin} onDone={close} />;
+      return <BankConnected bank={bank} originName={originName} onDone={close} />;
     if (search.step === 'returned' && search.result && search.result !== 'connected')
       return (
         <NotConnected
@@ -243,10 +243,10 @@ export function AddDataSteps({
     <StepFrame
       label='Add data'
       step={addressKey(search)}
-      place={place}
+      place={position}
       leave={
         before === null
-          ? {label: origin, onLeave: close}
+          ? {label: originName, onLeave: close}
           : {label: 'Back', onLeave: () => window.history.back()}
       }
       onClose={before === null ? undefined : close}

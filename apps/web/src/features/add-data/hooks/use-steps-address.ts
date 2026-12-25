@@ -26,7 +26,9 @@ type Place = {
   turn: number;
 };
 
-const TURNS_PER_ENTRY = 1000;
+const MOST_TURNS_IN_ENTRY = 1000;
+
+const positionOf = (entryIndex: number, turns: number) => entryIndex + turns / MOST_TURNS_IN_ENTRY;
 
 const isAddData = ({pathname}: ParsedLocation) => pathname === ADD_DATA_PATH;
 
@@ -124,8 +126,8 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
     return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
   }, [isFirstRun]);
   const moves = {shown, search, placeRef, expectedRef, leavingRef};
-  const place = (shown?.state.__TSR_index ?? 0) + turn / TURNS_PER_ENTRY;
-  return {search, place, before, from, go, close, startedAsFirstRun, moves};
+  const position = positionOf(shown?.state.__TSR_index ?? 0, turn);
+  return {search, position, before, from, go, close, startedAsFirstRun, moves};
 }
 
 export function useFollowedAddress(
