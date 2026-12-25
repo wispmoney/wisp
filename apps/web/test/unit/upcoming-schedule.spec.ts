@@ -102,7 +102,7 @@ const shown = ({late, waiting, coming, later, paid}: KindSchedule) => ({
 });
 
 test('on the 5th, the 30 days cross into next month and the rest of next month is later', () => {
-  const {EXPENSE, firstDay, lastDay} = answersOn('2026-10-05', [
+  const {EXPENSE, firstDay} = answersOn('2026-10-05', [
     {name: 'Rent', price: '650.00', paid: ['2026-10-01'], next: ['2026-11-01']},
     {name: 'Phone', late: ['2026-09-28'], due: ['2026-10-28'], next: ['2026-11-28']},
     {name: 'Water', due: ['2026-10-04'], next: ['2026-11-04']},
@@ -117,7 +117,7 @@ test('on the 5th, the 30 days cross into next month and the rest of next month i
   });
   expect(EXPENSE).toMatchObject({totalCents: 67_000, leftCents: 4_000, paidCents: 65_000});
   expect(EXPENSE.later[0].cents).toBe(3_000);
-  expect([firstDay, lastDay]).toEqual(['2026-09-28', '2026-11-03']);
+  expect(firstDay).toBe('2026-09-28');
 });
 
 test('on the first of a month with 31 days, a bill due on the 31st is later and still left to pay', () => {
@@ -136,11 +136,10 @@ test('on the first of a month with 31 days, a bill due on the 31st is later and 
 });
 
 test('on the last day of January, the 30 days reach the first of March', () => {
-  const {EXPENSE, lastDay} = answersOn('2027-01-31', [
+  const {EXPENSE} = answersOn('2027-01-31', [
     {name: 'Rent', paid: ['2027-01-01'], next: ['2027-02-01'], after: ['2027-03-01']},
     {name: 'Loan', due: ['2027-01-31'], next: ['2027-02-28']},
   ]);
-  expect(lastDay).toBe('2027-03-01');
   expect(shown(EXPENSE)).toMatchObject({
     coming: ['2027-01-31 Loan', '2027-02-01 Rent', '2027-02-28 Loan', '2027-03-01 Rent'],
     later: {},

@@ -12,6 +12,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
+const OPEN_ALL = '[data-open-all]:enabled';
 const ROWS = 'main [data-series-key]';
 
 const rows = () => [...document.querySelectorAll<HTMLElement>(ROWS)];
@@ -22,7 +23,9 @@ const sameEntry = ({seriesOpenedAt, allRecurringOpenedAt}: HistoryState) => ({
   allRecurringOpenedAt,
 });
 
-export function useUpcomingAddress({series, view}: RecurringSearch) {
+export function useUpcomingAddress(search: RecurringSearch) {
+  const {series, view} = search;
+  const isAll = view === 'all';
   const navigate = useNavigate({from: '/upcoming/'});
   const router = useRouter();
   const opener = useRef<{button: HTMLElement | null; place: number} | null>(null);
@@ -39,10 +42,21 @@ export function useUpcomingAddress({series, view}: RecurringSearch) {
     [navigate],
   );
 
-  const goBackTo = (openedAt: number | undefined, otherwise: Partial<RecurringSearch>) => {
+  const goBackTo = (openedAt: number | undefined, next: Partial<RecurringSearch>, sets = false) => {
     const index = router.history.location.state.__TSR_index;
-    if (openedAt === undefined || openedAt > index) change(otherwise);
-    else router.history.go(openedAt - 1 - index);
+    if (openedAt === undefined || openedAt > index) return change(next);
+    if (sets) {
+      const stop = router.history.subscribe(() => {
+        stop();
+        void navigate({
+          replace: true,
+          resetScroll: false,
+          search: {...search, ...next},
+          state: sameEntry(router.history.location.state),
+        });
+      });
+    }
+    router.history.go(openedAt - 1 - index);
   };
 
   const openerNow = useCallback((key: string | undefined) => {
@@ -65,6 +79,14 @@ export function useUpcomingAddress({series, view}: RecurringSearch) {
     if (shown.current && !series && opener.current) returnFocus();
     shown.current = series;
   }, [series, returnFocus]);
+
+  const wasAll = useRef(isAll);
+  useEffect(() => {
+    if (wasAll.current === isAll) return;
+    wasAll.current = isAll;
+    const button = isAll ? null : document.querySelector<HTMLElement>(OPEN_ALL);
+    (button ?? document.querySelector<HTMLElement>('h1'))?.focus({preventScroll: true});
+  }, [isAll]);
 
   const openSeries = (key: string, button: HTMLElement) => {
     opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
@@ -93,7 +115,11 @@ export function useUpcomingAddress({series, view}: RecurringSearch) {
 
   const show = (next: Pick<RecurringSearch, 'kind' | 'day' | 'view'>) => {
     opener.current = null;
-    change({series: undefined, payment: undefined, ...next});
+    const {seriesOpenedAt, allRecurringOpenedAt} = router.history.location.state;
+    const leavesAll = isAll && 'view' in next;
+    const openedAt = (leavesAll ? allRecurringOpenedAt : undefined) ?? seriesOpenedAt;
+    if (series && !leavesAll) holdPageScroll();
+    goBackTo(openedAt, {series: undefined, payment: undefined, ...next}, true);
   };
 
   const openAll = () => {
@@ -122,6 +148,6 @@ export function useUpcomingAddress({series, view}: RecurringSearch) {
     show,
     openAll,
     leaveAll,
-    isAll: view === 'all',
+    isAll,
   };
 }

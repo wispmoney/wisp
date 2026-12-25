@@ -37,6 +37,8 @@ const layouts = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
   {width: 1024, theme: 'light'},
+  {width: 1000, theme: 'light'},
+  {width: 1000, theme: 'dark'},
   {width: 390, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'dark'},
@@ -97,6 +99,29 @@ const cutDays = (page: Page) =>
         })
         .map((day) => day.getAttribute('data-day')),
     );
+
+const cutStatuses = (page: Page) =>
+  page.locator('main [data-series-key]').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const all = [...row.querySelectorAll<HTMLElement>('span')].filter(
+        (one) =>
+          one.childElementCount === 0 &&
+          !one.closest('.sr-only') &&
+          /days late$|^No data yet/.test(one.textContent),
+      );
+      const status = all.find((one) => one.checkVisibility());
+      if (!status) return [];
+      const {bottom, right} = status.getBoundingClientRect();
+      const edge = status.closest('.overflow-hidden')!.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(status);
+      const isLate = status.textContent.endsWith('late');
+      const isWhole =
+        bottom <= edge.bottom + 1 &&
+        (!isLate || words.getBoundingClientRect().right <= edge.right + 1);
+      return isWhole && right <= innerWidth ? [] : [status.textContent];
+    }),
+  );
 
 const seriesRows = (page: Page) => page.locator('main [data-series-key]');
 const seriesRow = (page: Page, series: RecurringSeries) =>
@@ -212,9 +237,12 @@ async function expectListFits(
   await expectFits(page);
   await openFolds(page, /^(Later|Paid in )/);
   await expectFits(page);
+  expect.soft(await cutDays(page)).toEqual([]);
+  expect.soft(await cutStatuses(page)).toEqual([]);
   await atLargeText(page, async () => {
     await expectNoHorizontalOverflow(page);
     expect.soft(await cutDays(page)).toEqual([]);
+    expect.soft(await cutStatuses(page)).toEqual([]);
   });
 
   const days = calendar(page).locator('button:enabled');
@@ -352,6 +380,25 @@ test.describe('with worst-case data', () => {
   }
 });
 
+for (const {width, isSheet} of [
+  {width: 1000, isSheet: true},
+  {width: 1023, isSheet: true},
+  {width: 1024, isSheet: false},
+])
+  test(`at ${width}px a payment opens in ${isSheet ? 'a sheet' : 'the panel'} alone`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.setFixedTime(NOW);
+    await bankData(everydayRecurring());
+    await page.goto('/upcoming');
+    await seriesRows(page).first().getByRole('button').click();
+    await expect(page.getByRole('region', {name: 'Recurring payment details'})).toHaveCount(1);
+    await expect(page.getByRole('dialog')).toHaveCount(Number(isSheet));
+    await expect(page.locator('[data-details-rail]')).toHaveCount(Number(!isSheet));
+  });
+
 test.describe('on a touch screen with worst-case data', () => {
   test.use({...MOCKED, hasTouch: true});
 
@@ -383,6 +430,7 @@ test.describe('on a touch screen with worst-case data', () => {
         expect(Math.min(before.width, before.height)).toBeGreaterThanOrEqual(44);
         await day.tap();
         await expect(day).toHaveAttribute('aria-pressed', 'true');
+        await animationsSettled(day);
         expect(await boxOf(day)).toEqual(before);
         await expectNoHorizontalOverflow(page);
       }

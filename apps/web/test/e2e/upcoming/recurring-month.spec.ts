@@ -238,6 +238,42 @@ for (const viewport of [
       await expect(detail(page)).toContainText(ENERGY);
     });
 
+    test('All recurring takes focus at its title, and Back, on the page or in the browser, returns it to its button', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      const all = page.getByRole('button', {name: 'All recurring', exact: true});
+      await expect(all).toBeEnabled();
+      const ways = [
+        () => page.getByRole('button', {name: 'Back', exact: true}).press('Enter'),
+        () => page.goBack(),
+      ];
+      for (const goBack of ways) {
+        await all.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeFocused();
+        await goBack();
+        await expect(all).toBeFocused();
+      }
+    });
+
+    test('a payment opened by keyboard takes focus, and Escape returns it to its row', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      const opened = row(section(page, 'Thursday 12 November'), ENERGY).getByRole('button');
+      await opened.focus();
+      await page.keyboard.press('Enter');
+      const frame = page.locator('[data-details-rail], [role="dialog"]');
+      await expect(frame).toContainText(ENERGY);
+      await expect
+        .poll(() => frame.evaluate((one) => one.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(detail(page)).toBeHidden();
+      await expect(opened).toBeFocused();
+    });
+
     test('hiding a late bill takes it out of the figures, and Undo puts it back', async ({
       page,
     }) => {

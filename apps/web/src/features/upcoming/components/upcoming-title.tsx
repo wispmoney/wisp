@@ -40,6 +40,7 @@ export function UpcomingTitle({late = 0, onLate, onAll, onBack, waits = false}: 
         <Button
           variant='header'
           disabled={waits}
+          data-open-all
           icon={<Repeat className='max-sm:hidden' />}
           onClick={onAll}
           className='ml-auto'

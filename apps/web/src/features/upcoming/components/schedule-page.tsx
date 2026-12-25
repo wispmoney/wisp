@@ -1,5 +1,4 @@
 import type {RecurringSeriesDirection} from '@wisp/contracts';
-import {differenceInCalendarDays} from 'date-fns';
 import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
 
 import {FittingText} from '@/components/core/fitting-text';
@@ -11,16 +10,16 @@ import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {cn} from '@/utils/cn';
-import {daysAfter, rangeLabel} from '@/utils/day-labels';
+import {rangeLabel} from '@/utils/day-labels';
 import {longestOf, smallCents} from '@/utils/figure-text';
-import {parseCalendarDate} from '@/utils/month';
 import {pageScroller} from '@/utils/page-scroller';
 
 import type {RecurringSearch} from '../types/recurring-search';
-import {daysBeforeToday, rememberDaysBefore} from '../utils/days-before';
-import {LATE_SECTION, type Schedule, itemsOn, windowOf} from '../utils/schedule';
-import {dayName, monthLine, paymentsLabel, signedTotal} from '../utils/words';
+import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
+import {type KindSchedule, LATE_SECTION, type Schedule, itemsOn, windowOf} from '../utils/schedule';
+import {dayName, dayTotal, monthLine, monthName} from '../utils/words';
 import {EstimatesNote} from './estimates-note';
 import {PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
@@ -69,10 +68,57 @@ function ListBones() {
 }
 
 function scrollToLate(wide: boolean) {
-  document.getElementById(LATE_SECTION)?.scrollIntoView({
+  const late = document.getElementById(LATE_SECTION);
+  late?.focus({preventScroll: true});
+  late?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     block: wide ? 'nearest' : 'start',
   });
+}
+
+function MonthLine({
+  own,
+  direction,
+  today,
+  currency,
+}: {
+  own: KindSchedule | undefined;
+  direction: RecurringSeriesDirection;
+  today: string;
+  currency: string | null;
+}) {
+  const {whole, halves} = own
+    ? monthLine(own, direction, today, currency)
+    : {whole: undefined, halves: [0, 1]};
+  const isNothingDue = own && !own.hasMonth;
+  return (
+    <div className='@container font-text text-meta text-ink-quiet tabular-nums max-wide:text-center'>
+      <div className='min-h-lh @max-month-line:min-h-[2lh]'>
+        {isNothingDue ? (
+          <p className='text-pretty'>Nothing recurring is due in {monthName(today)}.</p>
+        ) : (
+          <>
+            <div className='@max-month-line:hidden'>
+              {whole ? (
+                <FittingText texts={whole} />
+              ) : (
+                <WordBone className='w-64 max-wide:mx-auto' />
+              )}
+            </div>
+            <div className='@month-line:hidden'>
+              {halves.map((half, index) =>
+                typeof half === 'number' ? (
+                  <WordBone key={index} className='w-40 max-wide:mx-auto' />
+                ) : (
+                  <FittingText key={index} texts={half} />
+                ),
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function SchedulePage({
@@ -95,21 +141,21 @@ export function SchedulePage({
   const {from, to} = windowOf(today);
   const day = own && search.day && itemsOn(own, search.day).length > 0 ? search.day : undefined;
   const [lit, setLit] = useState<string>();
-  const [daysBefore] = useState(daysBeforeToday);
-  const firstDay = schedule?.firstDay ?? daysAfter(today, -daysBefore);
-
-  const before = schedule
-    ? differenceInCalendarDays(parseCalendarDate(today), parseCalendarDate(schedule.firstDay))
-    : undefined;
+  const [remembered] = useState(() => rememberedFirstDay(today));
+  const isInTime = useIsInTime('visit');
+  const answered = schedule?.firstDay;
+  const firstDay = answered ?? remembered ?? today;
+  const waitingDays = remembered ? 'past-days' : 'every-day';
+  const waits = !answered && isInTime ? waitingDays : undefined;
   useEffect(() => {
-    if (before !== undefined) rememberDaysBefore(before);
-  }, [before]);
+    if (answered) rememberFirstDay(answered, today);
+  }, [answered, today]);
 
   const showLate = useEffectEvent(() => {
     scrollToLate(wide);
     onLateShown();
   });
-  const isLateShown = lateFrom === direction && own !== undefined;
+  const isLateShown = lateFrom === direction && own !== undefined && rows.openKey === null;
   useEffect(() => {
     if (isLateShown) showLate();
   }, [isLateShown]);
@@ -202,13 +248,7 @@ export function SchedulePage({
               <WordBone className='w-44 text-meta' />
             )}
           </div>
-          <div className='font-text text-meta text-ink-quiet tabular-nums max-wide:text-center'>
-            {own ? (
-              <FittingText texts={monthLine(own, direction, today, currency)} />
-            ) : (
-              <WordBone className='w-64 max-wide:mx-auto' />
-            )}
-          </div>
+          <MonthLine own={own} direction={direction} today={today} currency={currency} />
         </section>
         <h2 className='pt-6 font-display text-heading text-ink max-wide:sr-only'>
           {rangeLabel(from, to)}
@@ -225,11 +265,11 @@ export function SchedulePage({
             onChoose={(next) => show({day: next})}
             lit={lit}
             onLight={setLit}
+            waits={waits}
           />
         </div>
         <p role='status' className='sr-only'>
-          {day &&
-            `${dayName(day, today)}: ${paymentsLabel(onDay.length)}, ${signedTotal(onDay, direction, currency)}`}
+          {day && `${dayName(day, today)}: ${dayTotal(onDay, direction, currency)}`}
         </p>
         {!wide && (
           <div

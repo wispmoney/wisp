@@ -32,7 +32,7 @@ export function dayName(date: string, today: string) {
 
 export function lateDetail(date: string, today: string) {
   const days = differenceInCalendarDays(parseCalendarDate(today), parseCalendarDate(date));
-  return `Expected ${shortDay(date, today)} · ${countLabel(days, 'day')} late`;
+  return {expected: `Expected ${shortDay(date, today)}`, late: `${countLabel(days, 'day')} late`};
 }
 
 const MONTH_LINE = {
@@ -41,28 +41,43 @@ const MONTH_LINE = {
 } as const;
 
 export function monthLine(
-  {hasMonth, leftCents, paidCents}: KindSchedule,
+  {leftCents, paidCents}: KindSchedule,
   direction: RecurringSeriesDirection,
   today: string,
   currency: string | null,
-): FittingTexts {
+): {whole: FittingTexts; halves: [FittingTexts, FittingTexts]} {
   const month = monthName(today);
-  if (!hasMonth) return [{text: `Nothing recurring is due in ${month}.`}];
   const {left, done} = MONTH_LINE[direction];
   const exact = (cents: number) => formatMoney(cents / 100, currency);
   const whole = (cents: number) => formatWholeMoney(cents / 100, currency);
-  return [
-    {text: `${exact(leftCents)} ${left} in ${month} · ${exact(paidCents)} ${done}`},
-    {text: `${whole(leftCents)} ${left} in ${month} · ${whole(paidCents)} ${done}`},
-    {text: `${whole(leftCents)} ${left} · ${whole(paidCents)} ${done}`},
-  ];
+  return {
+    whole: [
+      {text: `${exact(leftCents)} ${left} in ${month} · ${exact(paidCents)} ${done}`},
+      {text: `${whole(leftCents)} ${left} in ${month} · ${whole(paidCents)} ${done}`},
+      {text: `${whole(leftCents)} ${left} · ${whole(paidCents)} ${done}`},
+    ],
+    halves: [
+      [
+        {text: `${exact(leftCents)} ${left} in ${month}`},
+        {text: `${whole(leftCents)} ${left} in ${month}`},
+        {text: `${whole(leftCents)} ${left}`},
+      ],
+      [{text: `${exact(paidCents)} ${done}`}, {text: `${whole(paidCents)} ${done}`}],
+    ],
+  };
 }
 
-export const signedTotal = (
+export function signedTotal(
   items: readonly MonthItem[],
   direction: RecurringSeriesDirection,
   currency: string | null,
-) => `${direction === 'INCOME' ? '+' : ''}${formatMoney(sumCents(items) / 100, currency)}`;
+) {
+  if (items.every(({cents}) => cents === null)) return null;
+  return `${direction === 'INCOME' ? '+' : ''}${formatMoney(sumCents(items) / 100, currency)}`;
+}
+
+export const dayTotal = (...[items, ...rest]: Parameters<typeof signedTotal>) =>
+  [paymentsLabel(items.length), signedTotal(items, ...rest)].filter(Boolean).join(' · ');
 
 export function leftOutLine(count: number) {
   return `${count} more ${count === 1 ? 'is' : 'are'} left out of the figures until their payments are converted.`;

@@ -13,7 +13,6 @@ import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
-import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {
   moneyFiguresReady,
@@ -28,11 +27,11 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 
-import {expectedPaymentsQueryOptions} from '../api/expected-payments';
+import {useUpcomingAnswers} from '../api/upcoming-answers';
 import {useOpenSeries} from '../hooks/use-open-series';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
-import {itemsOn, scheduleOf, windowOf} from '../utils/schedule';
+import {itemsOn, lateItems, scheduleOf} from '../utils/schedule';
 import {AllRecurring, AllRecurringBones} from './all-recurring';
 import {SchedulePage} from './schedule-page';
 import {SeriesPanel} from './series-panel';
@@ -99,42 +98,34 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
-  const listsRead = useGetRecurringSeries(today, {enabled: isReady});
-  const expectedRead = useQuery({
-    ...expectedPaymentsQueryOptions({asOf: today, ...windowOf(today)}),
+  const {lists, expected, read, isMissing, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
+    listsOnly: isAll,
   });
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
-  const lists = listsRead.data;
-  const expected = expectedRead.data;
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
-  const [missingRead, others] = lists ? [expectedRead, []] : [listsRead, [expectedRead]];
-  const isMissing = !lists || !expected;
-  const failure = useHeldFailure(missingRead, isMissing, {
-    section: {missing: isMissing, reads: others},
-  });
+  const failure = useHeldFailure(read, isMissing);
 
   const all = useMemo(
     () => (lists ? [...lists.expenses.series, ...lists.income.series] : []),
     [lists],
   );
-  const listsSettled = !!lists && listsRead.isFetchedAfterMount && listsRead.fetchStatus === 'idle';
   const onMoved = useCallback(
     (key: string | undefined) =>
       change(key ? {series: key} : {series: undefined, payment: undefined}),
     [change],
   );
-  const opened = useOpenSeries({all, settled: listsSettled, asked: search.series, onMoved});
+  const opened = useOpenSeries({all, settled: isSettled, asked: search.series, onMoved});
 
   const accepted = useFiguresCurrencyAccepted();
   const isOldCurrency =
     all.length > 0 &&
-    [lists?.expenses, lists?.income, expected].some(
+    [lists?.expenses, lists?.income, isAll ? undefined : expected].some(
       (figures) => figures && !accepted(figures.baseCurrency),
     );
   const schedule = useMemo(
-    () => (lists && expected && !isOldCurrency ? scheduleOf(lists, expected) : undefined),
-    [lists, expected, isOldCurrency],
+    () => (!isAll && lists && expected && !isOldCurrency ? scheduleOf(lists, expected) : undefined),
+    [isAll, lists, expected, isOldCurrency],
   );
   const [lateFrom, setLateFrom] = useState<RecurringSeriesDirection>();
   const clearLate = useCallback(() => setLateFrom(undefined), []);
@@ -144,13 +135,12 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     schedule !== undefined &&
     search.day !== undefined &&
     itemsOn(schedule[direction], search.day).length === 0;
-  const isSettled =
-    listsSettled && expectedRead.isFetchedAfterMount && expectedRead.fetchStatus === 'idle';
   const dropsDay = isSettled && isDayGone;
   useEffect(() => {
     if (dropsDay) change({day: undefined});
   }, [dropsDay, change]);
-  usePageContent(schedule !== undefined);
+  const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
+  usePageContent(isRead);
 
   if (failure)
     return (
@@ -164,14 +154,14 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       </UpcomingFrame>
     );
   const isFound = all.length > 0;
-  const shown = isReady && (isFound || !mayBeEmpty) ? schedule : undefined;
-  if (shown && !isFound && connections && awaitingFirstFetch(connections, undefined))
+  const isShown = isReady && isRead && (isFound || !mayBeEmpty);
+  if (isShown && !isFound && connections && awaitingFirstFetch(connections, undefined))
     return (
       <Message>
         <DataOnItsWay page='Upcoming' connections={connections.filter(isOnFirstFetch)} />
       </Message>
     );
-  if (shown && !isFound)
+  if (isShown && !isFound)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -184,14 +174,15 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const late = shown ? shown.EXPENSE.late.length + shown.INCOME.late.length : 0;
+  const late = isShown && lists ? lateItems(lists) : [];
   const onLate = () => {
-    const from = shown?.[direction].late.length ? direction : otherOf(direction);
-    if (isAll || from !== direction || opened)
+    const isHere = late.some(({series}) => series.direction === direction);
+    const from = isHere ? direction : otherOf(direction);
+    if (isAll || !isHere || opened)
       show({
         view: undefined,
         kind: from === 'INCOME' ? 'income' : undefined,
-        ...((isAll || from !== direction) && {day: undefined}),
+        ...((isAll || !isHere) && {day: undefined}),
       });
     setLateFrom(from);
   };
@@ -210,8 +201,8 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   if (isAll)
     return (
       <>
-        <UpcomingFrame title={{late, onLate, onBack: leaveAll}}>
-          {lists && shown ? (
+        <UpcomingFrame title={{late: late.length, onLate, onBack: leaveAll}}>
+          {lists && isShown ? (
             <AllRecurring lists={lists} today={today} rows={rows} />
           ) : (
             <AllRecurringBones />
@@ -222,12 +213,12 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     );
   return (
     <SchedulePage
-      schedule={shown}
+      schedule={isShown ? schedule : undefined}
       currency={baseCurrency}
       today={today}
       search={search}
       onShow={show}
-      title={{late, onLate, onAll: openAll, waits: !shown}}
+      title={{late: late.length, onLate, onAll: openAll, waits: !isShown}}
       lateFrom={lateFrom}
       onLateShown={clearLate}
       awaited={awaited}

@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {calendarDay, detail, figureOf, row, section} from '../../utils/upcoming';
+import {calendarDay, detail, figureOf, row, section, showAllRecurring} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -117,6 +117,73 @@ test('a payment opened by its link closes without a Back step that opens it agai
   await expect(detail(page)).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/help$/);
+});
+
+for (const {press, address, shown} of [
+  {press: 'a day', address: /upcoming\?day=2026-11-20$/, shown: 'Friday 20 November'},
+  {press: 'a kind', address: /upcoming\?kind=income$/, shown: 'Income in the next 30 days'},
+  {press: 'the late count', address: /upcoming$/, shown: 'Late'},
+])
+  test(`a press on ${press} closes an open payment, and Back leaves Upcoming`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1280, height: 800});
+    await bankData(phoneBill('2026-10-22'));
+    await at(page, '2026-10-22');
+    const day = calendarDay(page, '2026-11-20');
+    const kind = page.getByRole('tab', {name: 'Income'});
+    const lateCount = page.getByRole('button', {name: '1 late', exact: true});
+    const [target, focused] = {
+      'a day': [day, day],
+      'a kind': [kind, kind],
+      'the late count': [lateCount, section(page, 'Late')],
+    }[press]!;
+    const pressAndLeave = async () => {
+      await expect(detail(page)).toContainText(PHONE);
+      await target.click();
+      await expect(detail(page)).toBeHidden();
+      await expect(page).toHaveURL(address);
+      await expect(section(page, shown)).toBeInViewport();
+      await expect(focused).toBeFocused();
+      await page.goBack();
+      await expect(page).toHaveURL(/:\d+\/$/);
+    };
+
+    await page.goto('/');
+    await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
+    await row(section(page, 'Late'), PHONE).getByRole('button').click();
+    await expect(page).toHaveURL(/series=/);
+    const link = page.url();
+    await pressAndLeave();
+    await page.goto(link);
+    await pressAndLeave();
+  });
+
+test('the late count in All recurring leaves no Back step behind', async ({page, bankData}) => {
+  await bankData(phoneBill('2026-10-22'));
+  await at(page, '2026-10-22');
+  await page.goto('/help');
+  await page.goto('/upcoming');
+  await showAllRecurring(page);
+  await row(page, PHONE).first().getByRole('button').click();
+  await expect(detail(page)).toContainText(PHONE);
+  await page.keyboard.press('Escape');
+  await expect(detail(page)).toBeHidden();
+  await page.getByRole('button', {name: '1 late', exact: true}).click();
+  await expect(section(page, 'Late')).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/help$/);
+});
+
+test('All recurring opens when only the next 30 days fail', async ({page, bankData}) => {
+  await bankData(phoneBill('2026-10-15'));
+  await at(page, '2026-10-15');
+  await rateLimited(page, '**/recurring-series/expected?**');
+  await page.goto('/upcoming?view=all');
+  await expect(row(page, PHONE).first()).toBeVisible();
+  await expect(figureOf(page)).toContainText('€30.00');
+  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
 });
 
 for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?**'])

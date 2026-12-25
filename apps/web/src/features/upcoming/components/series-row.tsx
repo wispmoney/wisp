@@ -23,6 +23,7 @@ export function SeriesRow({
   hint,
   look = 'usual',
   lit = false,
+  hintGivesWay = false,
 }: {
   rows: SeriesRows;
   series: RecurringSeries;
@@ -31,6 +32,7 @@ export function SeriesRow({
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';
   lit?: boolean;
+  hintGivesWay?: boolean;
 }) {
   const isQuiet = look !== 'usual';
   return (
@@ -43,7 +45,7 @@ export function SeriesRow({
           <span className='relative flex'>
             <SeriesMark series={series} />
             {look === 'paid' && (
-              <span className='absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-round bg-paper text-positive'>
+              <span className='absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-paper text-positive'>
                 <Check aria-hidden className='size-3 icon-stroke-current' />
               </span>
             )}
@@ -53,6 +55,7 @@ export function SeriesRow({
         detail={detail}
         incoming={!isQuiet && series.direction === 'INCOME'}
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}
+        secondValueGivesWay={hintGivesWay}
         secondValue={hint && <span className={cn(hint.tone && TONES[hint.tone])}>{hint.text}</span>}
       />
     </li>

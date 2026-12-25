@@ -5,7 +5,6 @@ import type {ReactNode} from 'react';
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
-import {GroupHeading} from '@/components/core/group-heading';
 import {SectionHeading} from '@/components/core/section-heading';
 import {StateBlock} from '@/components/core/state-block';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
@@ -18,14 +17,15 @@ import {type Hint, priceHint} from '../utils/price-hint';
 import {type KindSchedule, LATE_SECTION, groupBy, itemsOn} from '../utils/schedule';
 import {
   dayName,
+  dayTotal,
   lateDetail,
   leftOutLine,
   monthName,
   monthTitle,
-  paymentsLabel,
   shortDay,
   signedTotal,
 } from '../utils/words';
+import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
 
 const NOTHING_DUE = {
@@ -33,6 +33,16 @@ const NOTHING_DUE = {
   INCOME: 'No income expected in the next 30 days',
 } as const;
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
+
+function LateDetail({date, today}: {date: string; today: string}) {
+  const {expected, late} = lateDetail(date, today);
+  return (
+    <span className='flex h-lh flex-wrap content-end overflow-hidden whitespace-pre'>
+      <span>{expected} · </span>
+      <span>{late}</span>
+    </span>
+  );
+}
 
 type PaymentListProps = {
   direction: RecurringSeriesDirection;
@@ -47,35 +57,6 @@ type PaymentListProps = {
   onLight: (date: string | undefined) => void;
 };
 
-function Group({
-  title,
-  heading = title,
-  value,
-  id,
-  onLight,
-  children,
-}: {
-  title: string;
-  heading?: ReactNode;
-  value?: string | false;
-  id?: string;
-  onLight?: (isLit: boolean) => void;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      aria-label={title}
-      className='scroll-mt-focus-room'
-      onMouseEnter={() => onLight?.(true)}
-      onMouseLeave={() => onLight?.(false)}
-    >
-      <GroupHeading title={heading} value={value} />
-      <ul className='flex flex-col [&_button]:scroll-below-group'>{children}</ul>
-    </section>
-  );
-}
-
 export function PaymentList({
   direction,
   schedule,
@@ -88,14 +69,13 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {waiting, coming, later, paid, unconverted} = schedule;
+  const {late, waiting, coming, later, paid, unconverted} = schedule;
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
-  const late = schedule.late.filter(({date}) => date !== day);
   const itemRow = (item: MonthItem) => {
     const banks = awaited(item);
     const {series, date, kind, cents} = item;
     let detail: ReactNode = RECURRING_CADENCE_LABELS[series.cadence];
-    if (kind === 'late') detail = lateDetail(date, today);
+    if (kind === 'late') detail = <LateDetail date={date} today={today} />;
     else if (banks.length > 0) detail = <FittingText texts={noDataYet(banks)} />;
     return (
       <SeriesRow
@@ -105,6 +85,7 @@ export function PaymentList({
         detail={detail}
         amount={itemAmount(item, currency)}
         hint={cents === null ? NOT_COUNTED : priceHint(series)}
+        hintGivesWay={kind === 'late'}
         lit={lit === date}
       />
     );
@@ -115,7 +96,7 @@ export function PaymentList({
   return (
     <div className='flex flex-col gap-2.75'>
       {late.length > 0 && (
-        <Group
+        <PaymentGroup
           id={LATE_SECTION}
           title='Late'
           heading={
@@ -127,7 +108,7 @@ export function PaymentList({
           value={total(late)}
         >
           {late.map(itemRow)}
-        </Group>
+        </PaymentGroup>
       )}
       {day ? (
         <section aria-label={dayName(day, today)}>
@@ -140,21 +121,21 @@ export function PaymentList({
             }
           />
           <p className='pb-1 font-text text-detail text-ink-quiet tabular-nums'>
-            {paymentsLabel(onDay.length)} · {total(onDay)}
+            {dayTotal(onDay, direction, currency)}
           </p>
           <ul className='flex flex-col'>{onDay.map(itemRow)}</ul>
         </section>
       ) : (
         <>
           {[...groupBy([...waiting, ...coming], ({date}) => date)].map(([date, items]) => (
-            <Group
+            <PaymentGroup
               key={date}
               title={dayName(date, today)}
               value={items.length > 1 && total(items)}
               onLight={(isLit) => onLight(isLit ? date : undefined)}
             >
               {items.map(itemRow)}
-            </Group>
+            </PaymentGroup>
           ))}
           {coming.length === 0 && (
             <StateBlock size='section' icon={<CalendarDays />} title={NOTHING_DUE[direction]} />
@@ -169,7 +150,7 @@ export function PaymentList({
               <Fold title='Later'>
                 <div className='flex flex-col gap-2.75 pb-4'>
                   {later.map(({month, items, cents}) => (
-                    <Group
+                    <PaymentGroup
                       key={month}
                       title={monthTitle(month, today)}
                       value={cents !== null && total(items)}
@@ -196,7 +177,7 @@ export function PaymentList({
                           />
                         );
                       })}
-                    </Group>
+                    </PaymentGroup>
                   ))}
                 </div>
               </Fold>

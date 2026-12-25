@@ -1,6 +1,7 @@
 import {CircleQuestionMark} from 'lucide-react';
 import {useRef, useState} from 'react';
 
+import {Button} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
 import {rangeLabel} from '@/utils/day-labels';
 
@@ -13,19 +14,17 @@ export function EstimatesNote({count, from, to}: {count: number; from: string; t
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button
+      <Button
         ref={button}
-        type='button'
+        variant='note'
         aria-haspopup='dialog'
         onClick={() => setOpen(true)}
-        className='hit-area flex min-h-link press items-center gap-1.5 rounded-focus font-text text-meta text-ink-quiet tabular-nums underline-offset-3 focus-inside hit-side hover:underline'
+        trailingIcon={<CircleQuestionMark aria-hidden />}
+        className='tabular-nums'
       >
-        <span>
-          {paymentsLabel(count)} · Next 30 days
-          <span className='sr-only'>. {TITLE}</span>
-        </span>
-        <CircleQuestionMark aria-hidden className='size-4 shrink-0 icon-stroke' />
-      </button>
+        {paymentsLabel(count)} · Next 30 days
+        <span className='sr-only'>. {TITLE}</span>
+      </Button>
       <Layer open={open} title={TITLE} onClose={() => setOpen(false)} opener={() => button.current}>
         <div className='flex flex-col gap-3 text-copy text-pretty text-ink-soft'>
           <p>

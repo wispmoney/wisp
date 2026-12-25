@@ -15,8 +15,9 @@ import {formatMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
 import {type Hint, priceHint} from '../utils/price-hint';
-import {groupBy} from '../utils/schedule';
+import {groupBy, isRare} from '../utils/schedule';
 import {leftOutLine, shortDay} from '../utils/words';
+import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
 
 const UNCATEGORIZED = 'UNCATEGORIZED';
@@ -38,24 +39,15 @@ function comingUp(bills: RecurringSeries[], today: string) {
   const end = format(addMonths(parseCalendarDate(`${today.slice(0, 7)}-01`), 12), 'yyyy-MM');
   return bills
     .filter(
-      ({cadence, nextExpectedDate}) =>
-        (cadence === 'QUARTERLY' || cadence === 'YEARLY') &&
-        nextExpectedDate >= today &&
-        nextExpectedDate.slice(0, 7) < end,
+      (series) =>
+        isRare(series) &&
+        series.nextExpectedDate >= today &&
+        series.nextExpectedDate.slice(0, 7) < end,
     )
     .sort(
       (a, b) =>
         a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.name.localeCompare(b.name),
     );
-}
-
-function Group({title, value, children}: {title: string; value?: string; children: ReactNode}) {
-  return (
-    <section aria-label={title}>
-      <GroupHeading title={title} value={value} />
-      <ul className='flex flex-col [&_button]:scroll-below-group'>{children}</ul>
-    </section>
-  );
 }
 
 function Costs({total, children}: {total: ReactNode; children: ReactNode}) {
@@ -147,7 +139,7 @@ export function AllRecurring({
         {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {soon.length > 0 && (
-        <Group title='Coming up'>
+        <PaymentGroup title='Coming up'>
           {soon.map((series) => (
             <SeriesRow
               key={series.key}
@@ -157,17 +149,17 @@ export function AllRecurring({
               amount={signed(series, formatAmount(series))}
             />
           ))}
-        </Group>
+        </PaymentGroup>
       )}
       {categories.map(([key, series]) => (
-        <Group key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>
+        <PaymentGroup key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>
           {byCost(series).map(row)}
-        </Group>
+        </PaymentGroup>
       ))}
       {incomes.length > 0 && (
-        <Group title='Income' value={`+${money(sum(incomes))} a month`}>
+        <PaymentGroup title='Income' value={`+${money(sum(incomes))} a month`}>
           {byCost(incomes).map(row)}
-        </Group>
+        </PaymentGroup>
       )}
       {ended.length + hidden.length > 0 && (
         <div>
@@ -183,7 +175,7 @@ export function AllRecurring({
               {past.map(
                 ([title, series]) =>
                   series.length > 0 && (
-                    <Group key={title} title={title}>
+                    <PaymentGroup key={title} title={title}>
                       {series.map((one) => (
                         <SeriesRow
                           key={one.key}
@@ -194,7 +186,7 @@ export function AllRecurring({
                           look='past'
                         />
                       ))}
-                    </Group>
+                    </PaymentGroup>
                   ),
               )}
             </div>

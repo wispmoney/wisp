@@ -5,28 +5,21 @@ import type {FittingTexts} from '@/components/core/fitting-text';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
-import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {formatCompactMoney, formatMoney, formatWholeMoney} from '@/utils/money';
 
 import {type Schedule, groupBy, sumCents} from '../utils/schedule';
 import {paymentsLabel} from '../utils/words';
-
-const compactMoney = (cents: number, currency: string) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(cents / 100);
 
 function dayAmount(items: MonthItem[], currency: string | null): FittingTexts | undefined {
   const counted = items.filter(({cents}) => cents !== null);
   if (counted.length === 0)
     return items.length === 1 ? [{text: itemAmount(items[0], currency)}] : undefined;
-  const cents = sumCents(counted);
+  const amount = sumCents(counted) / 100;
   return [
-    {text: formatMoney(cents / 100, currency)},
-    {text: formatWholeMoney(cents / 100, currency)},
-    ...(currency ? [{text: compactMoney(cents, currency)}] : []),
+    {text: formatMoney(amount, currency)},
+    {text: formatWholeMoney(amount, currency)},
+    {text: formatCompactMoney(amount, currency)},
+    {text: formatCompactMoney(amount, null)},
   ];
 }
 

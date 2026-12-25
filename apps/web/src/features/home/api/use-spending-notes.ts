@@ -7,8 +7,8 @@ import {dataCoverageQueryOptions, lastCoverage} from '@/features/banking/api/dat
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {noteLines, reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
+import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
 
-import {TOGETHER_FOR_MS, useIsInTime} from '../hooks/use-is-in-time';
 import {rememberSectionCounts} from '../utils/section-counts';
 import {FRESHNESS} from './use-home-reads';
 import {type HomeScope, lastSpending, type useSpendingReading} from './use-spending-reading';

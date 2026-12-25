@@ -9,6 +9,7 @@ import type {
 import {isCounted} from '@/features/banking/utils/recurring-format';
 import {
   type MonthItem,
+  byDate,
   laterSeries,
   monthItems,
   nextMonthItems,
@@ -42,14 +43,10 @@ export type KindSchedule = {
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule> & {
   firstDay: string;
-  lastDay: string;
 };
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);
-
-const byDate = (a: MonthItem, b: MonthItem) =>
-  a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name);
 
 export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string) {
   const groups = new Map<string, T[]>();
@@ -81,12 +78,15 @@ const nextPayment = (series: RecurringSeries): MonthItem => ({
   cents: null,
 });
 
+export const isRare = ({cadence}: RecurringSeries) =>
+  cadence === 'QUARTERLY' || cadence === 'YEARLY';
+
 function laterItems(lists: RecurringSeriesLists, thisMonth: MonthItem[], after: string) {
   const {month} = lists.expenses.thisMonth;
   const rare = [...lists.expenses.series, ...lists.income.series].filter(
     (series) =>
       isCounted(series) &&
-      (series.cadence === 'QUARTERLY' || series.cadence === 'YEARLY') &&
+      isRare(series) &&
       series.nextExpectedDate.slice(0, 7) < shiftMonth(month, MONTHS_AHEAD),
   );
   const items = new Map<string, MonthItem>();
@@ -100,6 +100,9 @@ function laterItems(lists: RecurringSeriesLists, thisMonth: MonthItem[], after: 
   }
   return [...items.values()].sort(byDate);
 }
+
+export const lateItems = (lists: RecurringSeriesLists) =>
+  monthItems(lists).filter(({kind}) => kind === 'late');
 
 export function scheduleOf(
   lists: RecurringSeriesLists,
@@ -141,7 +144,7 @@ export function scheduleOf(
   const firstDay = [EXPENSE, INCOME]
     .flatMap(({late, waiting}) => [...late, ...waiting])
     .reduce((first, {date}) => (date < first ? date : first), today);
-  return {EXPENSE, INCOME, firstDay, lastDay};
+  return {EXPENSE, INCOME, firstDay};
 }
 
 export const LATE_SECTION = 'upcoming-late';
