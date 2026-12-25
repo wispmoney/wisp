@@ -1,11 +1,19 @@
 import type {Page, Request} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
-import {API_URL, expect, home, sidebar, test, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  home,
+  sidebar,
+  test,
+  transactionDetails,
+  transactionList,
+} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
 import {boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
-import {refocus} from '../../utils/saved-data';
+import {offlineStatus, readSavedData, refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
 
@@ -140,6 +148,11 @@ const readsPage = (first: boolean) => (request: Request) => {
   return index !== null && (index === '0') === first;
 };
 
+const savedListTimes = async (page: Page) =>
+  (await readSavedData(page))?.clientState.queries
+    .filter(({queryKey}) => queryKey[0] === 'bank-transactions')
+    .map(({state}) => state.dataUpdatedAt);
+
 async function openLongList(page: Page) {
   await page.setViewportSize({width: 1440, height: 900});
   await page.clock.install({time: HOME_NOW});
@@ -150,14 +163,17 @@ async function openLongList(page: Page) {
   return rows;
 }
 
-test('after a failed refresh, loading more rows leaves the line and its time, until all of the list is read again', async ({
+test('after a failed refresh, loading more rows leaves the line and its time, offline too, until all of the list is read again', async ({
   page,
+  context,
 }) => {
   let isFailing = false;
   await rateLimited(page, `${API_URL}/bank-transactions?**`, {
     when: (request) => isFailing && readsPage(true)(request),
   });
   const rows = await openLongList(page);
+  await page.clock.runFor(1_000);
+  const [read] = (await savedListTimes(page))!;
   isFailing = true;
   await runClock(page, 61_000);
   await refocus(page);
@@ -168,11 +184,43 @@ test('after a failed refresh, loading more rows leaves the line and its time, un
     await expect(rows).toHaveCount(100, {timeout: 1000});
   }).toPass();
   await expect(staleLine(page)).toHaveCount(1);
+  await page.clock.runFor(1_000);
+  await expect.poll(() => savedListTimes(page)).toEqual([read]);
+
+  await context.setOffline(true);
+  await expect(offlineStatus(page)).toHaveText("Offline · updated 13:00 · Can't save changes");
 
   isFailing = false;
+  await context.setOffline(false);
   await runClock(page, 31_000);
   await refocus(page);
+  await expect(offlineStatus(page)).toHaveCount(0);
   await expect(staleLine(page)).toHaveCount(0);
+});
+
+test('a saved change brings a fresh copy of the open transaction, so the line for its failed refresh goes', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.clock.install({time: HOME_NOW});
+  let isFailing = false;
+  await rateLimited(page, new RegExp(`^${API_URL}/bank-transactions/[0-9a-f-]{36}$`), {
+    when: (request) => isFailing && request.method() === 'GET',
+  });
+  await page.goto('/transactions');
+  await transactionList(page).rows.first().getByRole('button').first().click();
+  const {inTotals, totalsChoice} = transactionDetails(page);
+  await expect(inTotals).toBeVisible();
+  await expectLoaded(page);
+  isFailing = true;
+  await runClock(page, 31_000);
+  await refocus(page);
+  await expect(staleLine(page)).toHaveCount(1);
+
+  await inTotals.click();
+  await totalsChoice('Left out').click();
+  await expect(inTotals).toContainText('Left out');
+  await expect(anyStaleLine(page)).toHaveCount(0);
 });
 
 test('rows that fail to load further down say nothing about the figures, also while the list refreshes', async ({

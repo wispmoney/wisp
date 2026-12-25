@@ -2,33 +2,28 @@ import {type QueryCache, notifyManager, useQueryClient} from '@tanstack/react-qu
 import {useCallback, useSyncExternalStore} from 'react';
 
 import {StateLine} from '@/components/core/state-line';
-import {momentLabel} from '@/components/shared/load-failure';
 import {isBankData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {momentLabel} from '@/utils/day-labels';
 import {lastRefreshOf} from '@/utils/last-refresh';
 import {isSavedBankData} from '@/utils/offline-storage';
-
-const oldest = (times: number[]) => (times.length ? Math.min(...times) : 0);
 
 const shownWithFigures = (cache: QueryCache) =>
   cache.getAll().filter((query) => query.getObserversCount() > 0 && query.state.data !== undefined);
 
-const oldestSaved = (cache: QueryCache) =>
-  oldest(
-    shownWithFigures(cache)
-      .filter(isSavedBankData)
-      .map((query) => query.state.dataUpdatedAt),
-  );
+const readsBehind = (cache: QueryCache, isOnline: boolean) =>
+  isOnline
+    ? shownWithFigures(cache)
+        .filter(isBankData)
+        .map(lastRefreshOf)
+        .filter(({hasFailed}) => hasFailed)
+    : shownWithFigures(cache).filter(isSavedBankData).map(lastRefreshOf);
 
-const oldestNotRefreshed = (cache: QueryCache) =>
-  oldest(
-    shownWithFigures(cache)
-      .filter(isBankData)
-      .map(lastRefreshOf)
-      .filter(({hasFailed}) => hasFailed)
-      .map(({readAt}) => readAt),
-  );
+const oldestRead = (cache: QueryCache, isOnline: boolean) => {
+  const times = readsBehind(cache, isOnline).map(({readAt}) => readAt);
+  return times.length ? Math.min(...times) : 0;
+};
 
 export function AppStateLine({place, className}: {place: 'bar' | 'strip'; className?: string}) {
   const isOnline = useIsOnline();
@@ -37,9 +32,7 @@ export function AppStateLine({place, className}: {place: 'bar' | 'strip'; classN
     (listener: () => void) => cache.subscribe(notifyManager.batchCalls(listener)),
     [cache],
   );
-  const updatedAt = useSyncExternalStore(subscribe, () =>
-    isOnline ? oldestNotRefreshed(cache) : oldestSaved(cache),
-  );
+  const updatedAt = useSyncExternalStore(subscribe, () => oldestRead(cache, isOnline));
   useLocalDate();
   const time = updatedAt > 0 && momentLabel(updatedAt);
   return (

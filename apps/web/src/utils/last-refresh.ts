@@ -1,4 +1,4 @@
-import type {QueryState} from '@tanstack/react-query';
+import type {QueryClient, QueryKey, QueryState} from '@tanstack/react-query';
 
 import {HttpError} from '@/utils/api';
 
@@ -14,12 +14,20 @@ const isGone = (error: Error) => error instanceof HttpError && error.status === 
 export const lastRefreshOf = (read: Read): LastRefresh =>
   lastRefreshes.get(read) ?? {readAt: read.state.dataUpdatedAt, hasFailed: false};
 
-export function noteGoodRefresh(read: Read) {
-  if (loadsAnotherPage(read)) return;
+const noteWholeAnswer = (read: Read) =>
   lastRefreshes.set(read, {readAt: read.state.dataUpdatedAt, hasFailed: false});
+
+export function noteGoodRefresh(read: Read) {
+  if (!loadsAnotherPage(read)) noteWholeAnswer(read);
 }
 
 export function noteFailedRefresh(read: Read, error: Error) {
   if (loadsAnotherPage(read)) return;
   lastRefreshes.set(read, {...lastRefreshOf(read), hasFailed: !isGone(error)});
+}
+
+export function storeAnswer(queryClient: QueryClient, queryKey: QueryKey, answer: unknown) {
+  queryClient.setQueryData(queryKey, answer);
+  const read = queryClient.getQueryCache().find({queryKey, exact: true});
+  if (read) noteWholeAnswer(read);
 }

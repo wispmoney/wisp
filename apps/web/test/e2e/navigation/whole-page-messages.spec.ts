@@ -13,6 +13,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {routerPaths} from '../../utils/router-paths';
 
 const LONG_ADDRESS = `/${'an-address-nobody-made-'.repeat(12)}`;
 
@@ -130,23 +131,59 @@ const brandImages = (page: Page) =>
         }),
     );
 
-const SIGNED_OUT = [
-  '/login',
-  '/signup',
-  '/verify-email?email=user@example.com',
-  '/reset-password',
-  '/reminder-off',
-];
-const EITHER_WAY = ['/help', '/privacy', '/terms', LONG_ADDRESS];
-const SIGNED_IN = [
-  '/',
-  '/transactions',
-  '/trends',
-  '/trends/categories/GROCERIES',
-  '/upcoming',
-  '/accounts',
-  '/settings/profile',
-];
+const MOVES_ON_ONCE_SIGNED_IN = {
+  '/login': '/login',
+  '/signup': '/signup',
+  '/verify-email': '/verify-email?email=user@example.com',
+  '/reset-password': '/reset-password',
+};
+const ASKS_TO_LOG_IN = {
+  '/': '/',
+  '/transactions/': '/transactions',
+  '/trends/': '/trends',
+  '/trends/categories/$category': '/trends/categories/GROCERIES',
+  '/upcoming/': '/upcoming',
+  '/accounts/': '/accounts',
+  '/stats/': '/stats',
+  '/settings/profile/': '/settings/profile',
+};
+const OPENS_EITHER_WAY = {
+  '/help': '/help',
+  '/privacy': '/privacy',
+  '/terms': '/terms',
+  '/reminder-off': '/reminder-off#example-code',
+};
+const OVER_HOME = 'opens Settings over Home, as /settings/profile does';
+const NOT_OPENED: Record<string, string> = {
+  '/settings': 'the parent of every Settings address',
+  '/settings/': OVER_HOME,
+  '/settings/appearance/': OVER_HOME,
+  '/settings/categories/': OVER_HOME,
+  '/settings/data/': OVER_HOME,
+  '/settings/integrations/': OVER_HOME,
+  '/settings/notifications/': OVER_HOME,
+  '/settings/security/': OVER_HOME,
+  '/settings/tags/': OVER_HOME,
+  '/settings/account/': 'moves to Settings › Profile',
+  '/accounts/$accountId': 'moves to Accounts',
+  '/bank-connections/': 'moves to Accounts',
+  '/bank-transactions/': 'moves to Transactions',
+  '/import': 'moves to Home and opens the import',
+  '/verify-email-change': "sends the link's code and moves to Settings › Profile",
+};
+const EITHER_WAY = [...Object.values(OPENS_EITHER_WAY), LONG_ADDRESS];
+const SIGNED_OUT = [...Object.values(MOVES_ON_ONCE_SIGNED_IN), ...EITHER_WAY];
+const SIGNED_IN = [...Object.values(ASKS_TO_LOG_IN), ...EITHER_WAY];
+
+test('every route is checked for its logo or has a reason not to be', () => {
+  const listed = Object.keys({
+    ...MOVES_ON_ONCE_SIGNED_IN,
+    ...ASKS_TO_LOG_IN,
+    ...OPENS_EITHER_WAY,
+    ...NOT_OPENED,
+  });
+  expect(listed.sort()).toEqual(routerPaths().sort());
+});
 
 async function brandImagesOn(page: Page, paths: string[], signedIn: boolean) {
   const shown: Record<string, number> = {};
@@ -162,12 +199,14 @@ async function brandImagesOn(page: Page, paths: string[], signedIn: boolean) {
 const each = (paths: string[], count: number) =>
   Object.fromEntries(paths.map((path) => [path, count]));
 
-for (const width of [390, 1440]) {
+for (const {width, inTopBar} of [
+  {width: 390, inTopBar: 0},
+  {width: 1440, inTopBar: 1},
+]) {
   test(`at ${width}px, every page signed out shows the logo once`, async ({page}) => {
     test.setTimeout(30_000);
     await page.setViewportSize({width, height: 900});
-    const paths = [...SIGNED_OUT, ...EITHER_WAY];
-    expect(await brandImagesOn(page, paths, false)).toEqual(each(paths, 1));
+    expect(await brandImagesOn(page, SIGNED_OUT, false)).toEqual(each(SIGNED_OUT, 1));
   });
 
   test(`at ${width}px, no page in the app adds a logo to the top bar's`, async ({
@@ -176,8 +215,7 @@ for (const width of [390, 1440]) {
   }) => {
     test.setTimeout(30_000);
     await page.setViewportSize({width, height: 900});
-    const paths = [...SIGNED_IN, ...EITHER_WAY];
-    expect(await brandImagesOn(page, paths, true)).toEqual(each(paths, width === 1440 ? 1 : 0));
+    expect(await brandImagesOn(page, SIGNED_IN, true)).toEqual(each(SIGNED_IN, inTopBar));
   });
 }
 
@@ -186,7 +224,7 @@ test('at 320px with 150% text, the logo keeps its size on every page signed out'
 }) => {
   test.setTimeout(30_000);
   await page.setViewportSize({width: 320, height: 800});
-  for (const path of [...SIGNED_OUT, ...EITHER_WAY]) {
+  for (const path of SIGNED_OUT) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
     await atLargeText(page, async () => {
