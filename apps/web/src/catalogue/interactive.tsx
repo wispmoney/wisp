@@ -196,12 +196,18 @@ function StepDemo() {
           <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
         </StepMovement>
       </div>
-      <Button variant='text' disabled={step === 0} onClick={() => setStep(step - 1)}>
-        Previous step
-      </Button>
-      <Button variant='text' disabled={step === STEPS.length - 1} onClick={() => setStep(step + 1)}>
-        Next step
-      </Button>
+      <div className='flex gap-x-5'>
+        <Button variant='text' disabled={step === 0} onClick={() => setStep(step - 1)}>
+          Previous step
+        </Button>
+        <Button
+          variant='text'
+          disabled={step === STEPS.length - 1}
+          onClick={() => setStep(step + 1)}
+        >
+          Next step
+        </Button>
+      </div>
     </div>
   );
 }
@@ -209,9 +215,13 @@ function StepDemo() {
 function StepsUnderDemo() {
   const [under, setUnder] = useState<string | null>(null);
   return (
-    <div data-sample='steps-under' className='overflow-x-clip'>
-      <StepMovement step={under ?? 'filters'} place={under ? 1 : 0}>
-        <p className='font-display text-identity text-ink'>{under ?? 'Filters'}</p>
+    <div data-sample='steps-under'>
+      <div className='overflow-x-clip'>
+        <StepMovement step={under ?? 'filters'} place={under ? 1 : 0}>
+          <p className='font-display text-identity text-ink'>{under ?? 'Filters'}</p>
+        </StepMovement>
+      </div>
+      <div className='flex gap-x-5'>
         {under ? (
           <Button variant='text' onClick={() => setUnder(null)}>
             Back to Filters
@@ -223,7 +233,7 @@ function StepsUnderDemo() {
             </Button>
           ))
         )}
-      </StepMovement>
+      </div>
     </div>
   );
 }
