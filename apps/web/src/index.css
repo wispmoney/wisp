@@ -734,7 +734,7 @@
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
-  --spacing-side-height: calc(var(--spacing-below-chrome) - 48px);
+  --spacing-side-height: calc(var(--spacing-below-chrome) - 3rem);
   --spacing-side-lead: 1.25rem;
   --spacing-side-scroll: calc(var(--spacing-side-height) + var(--spacing-side-lead));
   --spacing-page: 680px;

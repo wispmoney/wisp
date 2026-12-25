@@ -288,7 +288,10 @@ test('Close keeps the day picked beside a merchant’s details, and Back brings 
   await expect(label).toHaveText('Spent, to 30 Oct');
 });
 
-test('a merchant’s details end at the same height with larger text', async ({page, bankData}) => {
+test('a merchant’s details leave as much room below as above, also with larger text', async ({
+  page,
+  bankData,
+}) => {
   await page.setViewportSize({width: 1440, height: 500});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
@@ -299,7 +302,8 @@ test('a merchant’s details end at the same height with larger text', async ({p
       await boxOf(details),
       await boxOf(details.getByRole('group', {name: 'Merchant details'})),
     ];
-    return panel.y + panel.height - around.y;
+    const above = await details.evaluate((aside) => parseFloat(getComputedStyle(aside).top));
+    return panel.y + panel.height - around.y + 2 * above;
   };
   const usual = await room();
   await atLargeText(page, async () => expect(await room()).toBeCloseTo(usual, 0));
@@ -422,20 +426,22 @@ test('a merchant opened while a slow next page loads closes onto the full list i
   }
 });
 
-for (const [width, height] of [
-  [1440, 720],
-  [1000, 700],
-])
-  test(`at ${width} x ${height} the tabs stay where they are on a scrolled page while the groupings change, and the last row can be reached beside them`, async ({
+for (const [width, height, text] of [
+  [1440, 720, '100%'],
+  [1000, 700, '100%'],
+  [1000, 700, '150%'],
+] as const)
+  test(`at ${width} x ${height} and ${text} text the tabs stay where they are on a scrolled page while the groupings change, and the last row can be reached beside them`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height});
+    await setTextSize(page, text);
     await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
     await expect(categoryRows(page).first()).toBeVisible();
     await expectLoaded(page);
     await spent(page).label.hover();
-    await page.mouse.wheel(0, 60);
+    await page.mouse.wheel(0, 4000);
     await pageScrollSettled(page);
     const pageTop = await scrollTop(pageScroller(page));
     const tabs = page.getByRole('tablist', {name: 'Group by'});
@@ -457,10 +463,19 @@ for (const [width, height] of [
       await expect(categoryRows(page).first()).toBeInViewport({ratio: 1});
       expect((await boxOf(tabs)).y, `Category after ${name}`).toBeCloseTo(y, 0);
     }
-    await categoryRows(page).first().hover();
-    await page.mouse.wheel(0, -60);
-    await expect.poll(() => scrollTop(pageScroller(page)), 'over rows that all fit').toBe(0);
   });
+
+test('the wheel over a side panel whose rows all fit scrolls the page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 720});
+  await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
+  await expectLoaded(page);
+  await categoryRows(page).first().hover();
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
+});
 
 test('Settings over the page leaves the full list open behind it and after it closes', async ({
   page,
