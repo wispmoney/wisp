@@ -91,3 +91,33 @@ test('a step starts at its top, also when Skip follows right after All categorie
     expect((await boxOf(walk.header)).y).toBe(start.y);
   });
 });
+
+for (const {viewport, deviceScaleFactor} of [
+  {viewport: {width: 412, height: 915}, deviceScaleFactor: 2.625},
+  {viewport: {width: 1440, height: 900}, deviceScaleFactor: 1.25},
+])
+  test.describe(`on a ${viewport.width}px screen with ${deviceScaleFactor} dots per pixel`, () => {
+    test.use({viewport, deviceScaleFactor});
+
+    test('no category shows between the slim bar and the line above it as the list scrolls', async ({
+      page,
+    }) => {
+      const walk = await openWalk(page, viewport);
+      await walk.allCategories.click();
+      await expect(walk.search).toBeVisible();
+      await walk.categories.hover();
+      await page.mouse.wheel(0, 2000);
+      await expect(walk.slimBar).toHaveCSS('opacity', '1');
+      await animationsSettled(walk.root);
+      const bar = await boxOf(walk.slimBar);
+      const clip = {x: bar.x + 24, y: bar.y - 1, width: bar.width - 48, height: 3};
+      const edges = new Set<string>();
+      const start = await boxOf(walk.categories);
+      for (let turn = 0; turn < 12; turn++) {
+        await page.mouse.wheel(0, -11);
+        edges.add((await page.screenshot({clip})).toString('base64'));
+      }
+      expect((await boxOf(walk.categories)).y).toBeGreaterThan(start.y + 60);
+      expect(edges.size).toBe(1);
+    });
+  });

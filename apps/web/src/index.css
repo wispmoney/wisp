@@ -1325,19 +1325,20 @@
 @utility pinned-* {
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
+  --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
     calc(var(--pinned-cover) * -1) 0 var(--pinned-on),
     var(--pinned-cover) 0 var(--pinned-on),
-    calc(var(--pinned-cover) * -1) var(--pinned-rise, 0px) var(--pinned-on),
-    var(--pinned-cover) var(--pinned-rise, 0px) var(--pinned-on);
+    calc(var(--pinned-cover) * -1) var(--pinned-by) var(--pinned-on),
+    var(--pinned-cover) var(--pinned-by) var(--pinned-on);
   @media (forced-colors: active) {
     &::before,
     &::after {
       content: '';
       position: absolute;
-      inset-block: var(--pinned-rise, 0px) 0;
+      inset-block: var(--pinned-by) 0;
       width: var(--pinned-cover);
       z-index: -1;
       background-color: inherit;
