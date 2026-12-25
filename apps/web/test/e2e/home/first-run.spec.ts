@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -373,7 +373,7 @@ test.describe('First run', () => {
     await expectImportedRows(page);
   });
 
-  test('a first import that finishes after leaving shows its result from Add data, and Home is filled', async ({
+  test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -387,9 +387,8 @@ test.describe('First run', () => {
       await checkAndImport(addData.root);
       await expect(addData.heading('Building your Home')).toBeVisible();
       await addData.leave();
-      await sidebar(page).link('Accounts').click();
-      await sidebar(page).addData.click();
-      await expect(addData.goesOn).toContainText('Importing…');
+      await page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}).click();
+      await expect(addData.heading('Find your bank')).toBeVisible();
     } finally {
       release();
     }
@@ -400,7 +399,6 @@ test.describe('First run', () => {
     await expect(addData.heading('Imported 1 file')).toBeVisible();
     await addData.root.getByRole('button', {name: 'Done'}).click();
     await expect(addData.root).toBeHidden();
-    await sidebar(page).link('Home').click();
     await expectImportedRows(page);
   });
 });
