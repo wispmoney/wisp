@@ -122,7 +122,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           </ScrollArea>
         )}
         <div className='relative flex min-h-0 min-w-0 flex-col'>
-          <header className='flex h-14 shrink-0 items-center gap-1 pl-4 max-md:h-12 max-md:pl-1'>
+          <header className='scroll-lid-card flex h-14 shrink-0 items-center gap-1 pl-4 max-md:h-12 max-md:pl-1'>
             {section && (isMobile || form) && (
               <Button
                 variant='ghost'
@@ -169,25 +169,25 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             </div>
           </header>
           <ScrollArea
-            className='min-h-0 flex-1'
+            className='under-lid min-h-0 flex-1'
             viewportProps={{
               ref: setBody,
               className: cn(
-                'overscroll-contain',
+                'lid-room scroll-pt-(--under-lid) overscroll-contain',
                 roomy
                   ? 'overflow-hidden! [&>div]:flex! [&>div]:h-full [&>div]:flex-col'
                   : '[&>div]:block!',
               ),
             }}
           >
-            <div ref={setHead} className='shrink-0'>
+            <div ref={setHead} className='scroll-lid-card shrink-0'>
               {section && <SupportBanner className='mx-6 mt-2 mb-4 w-auto max-md:mx-4' />}
               <div ref={setTop} hidden={!!form} className='px-6 not-empty:pt-2 max-md:px-4' />
             </div>
             <ScrollArea
               key={section?.key}
-              className={cn(roomy && 'min-h-0 flex-1')}
-              viewportProps={{className: '[&>div]:block!'}}
+              className={cn('under-lid', roomy && 'min-h-0 flex-1')}
+              viewportProps={{className: 'lid-room scroll-pt-(--under-lid) [&>div]:block!'}}
             >
               <div className='relative flex flex-col px-6 pt-2 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'>
                 {section ? (

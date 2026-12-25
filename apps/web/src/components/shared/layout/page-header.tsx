@@ -9,7 +9,7 @@ const PAGE_HEADER =
   'flex h-12 items-center gap-2 bg-background px-(--page-inset) max-md:min-w-0 max-md:flex-1 max-sm:gap-1 md:-mx-(--page-inset) md:-mt-2.75 md:border-b md:border-transparent md:pt-px';
 
 const PINNED_PAGE_HEADER =
-  'transition-colors duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static';
+  'transition-colors duration-200 motion-reduce:transition-none lg:pinned-background lg:-top-(--under-lid) lg:[--pinned-past:0px] lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static';
 
 const WRAPPING_PAGE_HEADER = 'h-auto min-h-12 max-md:flex-wrap max-md:pt-px max-md:[&>h1]:my-2.5';
 

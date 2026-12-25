@@ -15,10 +15,12 @@ import {outlineFaults} from '../../utils/focus';
 import {
   animationsSettled,
   atLargeText,
+  boxOf,
   expectLoaded,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {coloursIn, isLike, tokenOf} from '../../utils/pixels';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -91,6 +93,108 @@ const detailsOf = async (page: Page) => {
   await transactionRow(page, 'Example Bookshop').open.click();
   return transactionDetails(page);
 };
+
+const findCategoryInFilters = async (page: Page) => {
+  await listed(page);
+  const filter = await filterPanel(page).open('Category');
+  return filter.getByRole('combobox', {name: 'Find category'});
+};
+const findCategoryInDetails = async (page: Page) => {
+  const {category, findCategory} = await detailsOf(page);
+  await category.click();
+  return findCategory;
+};
+
+const RINGS_AT_AN_EDGE: Record<string, {width: number; open: (page: Page) => Promise<Locator>}> = {
+  'Find category in Filters on a phone': {width: 390, open: findCategoryInFilters},
+  'Find category in Filters on a desktop': {width: 1440, open: findCategoryInFilters},
+  'Find category in the details on a phone': {width: 390, open: findCategoryInDetails},
+  'Find category in the details on a desktop': {width: 1440, open: findCategoryInDetails},
+  'More on Transactions on a phone': {
+    width: 390,
+    open: async (page) => {
+      await listed(page);
+      return transactionList(page).more;
+    },
+  },
+  'Settings on Home on a tablet': {
+    width: 834,
+    open: async (page) => {
+      await page.goto('/');
+      await expect(home(page).figure).toBeVisible();
+      return page.getByRole('main').getByRole('link', {name: 'Settings', exact: true});
+    },
+  },
+};
+
+const HEADER_OF_SETTINGS: Record<string, string> = {
+  'Back to Settings': '/settings/data',
+  'Close Settings': '/settings/categories',
+};
+
+const A_CSS_PIXEL = 2;
+const WHOLE_EDGE = 2 * A_CSS_PIXEL * A_CSS_PIXEL;
+
+async function ringThickness(page: Page, control: Locator, colour = 'action') {
+  const field = control.locator('xpath=ancestor::*[@data-field][1]');
+  const {x, y, width, height} = await boxOf((await field.count()) > 0 ? field : control);
+  const ring = await tokenOf(page, colour);
+  const drawnFrom = async (top: number) =>
+    (
+      await coloursIn(page, {
+        x: Math.round(x + width / 2),
+        y: Math.round(top),
+        width: 1,
+        height: 12,
+      })
+    ).filter((pixel) => isLike(pixel, ring)).length;
+  return {top: await drawnFrom(Math.max(0, y - 6)), bottom: await drawnFrom(y + height - 6)};
+}
+
+test.describe('where a scroll area begins', () => {
+  test.use({deviceScaleFactor: A_CSS_PIXEL});
+
+  for (const [name, {width, open}] of Object.entries(RINGS_AT_AN_EDGE))
+    for (const theme of ['light', 'dark'] as const)
+      test(`${name} has an outline as thick above as below in ${theme}`, async ({
+        page,
+        bankData,
+      }) => {
+        await storeTheme(page, theme);
+        await page.setViewportSize({width, height: 700});
+        await page.clock.setFixedTime(OCTOBER_NOW);
+        for (const bank of lateSavingsHome()) await bankData(bank);
+        const control = await open(page);
+        // Browsers: show focus on an element reached by keyboard.
+        await page.keyboard.press('Shift');
+        await control.focus();
+        await animationsSettled(page.locator('body'));
+        const {top, bottom} = await ringThickness(page, control);
+        expect(top).toBeGreaterThanOrEqual(4);
+        expect(Math.abs(top - bottom)).toBeLessThan(A_CSS_PIXEL);
+      });
+
+  for (const [name, path] of Object.entries(HEADER_OF_SETTINGS))
+    for (const theme of ['light', 'dark'] as const)
+      test(`${name} on a phone has the lower edge of its outline over the section in ${theme}`, async ({
+        page,
+        bankData,
+      }) => {
+        await storeTheme(page, theme);
+        await page.setViewportSize({width: 390, height: 844});
+        await page.clock.setFixedTime(OCTOBER_NOW);
+        for (const bank of lateSavingsHome()) await bankData(bank);
+        await page.goto(path);
+        const control = page.getByRole('button', {name, exact: true});
+        await expectLoaded(page);
+        // Browsers: show focus on an element reached by keyboard.
+        await page.keyboard.press('Shift');
+        await control.focus();
+        await animationsSettled(page.locator('body'));
+        const {bottom} = await ringThickness(page, control, 'ring');
+        expect(bottom).toBe(WHOLE_EDGE);
+      });
+});
 
 const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void>}> = {
   Home: {

@@ -9,20 +9,19 @@ import {
   test,
   transactionDetails,
 } from '../../fixtures';
-import {errorReply, holdRequests, loseConnection, loseReplies} from '../../utils/api-mocks';
+import {holdRequests, loseConnection, loseReplies} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {pressUntil} from '../../utils/transaction-category';
 import {
   FOLLOWED,
   MANUAL,
-  REFUSED,
   UNCATEGORIZED,
   UNDO_URL,
   bakery,
   correctionUrl,
   dropConnectionAfter,
-  impactUrl,
   openFirst,
   places,
   reviewWithSecondTicked,
@@ -255,61 +254,47 @@ test('on a device whose clock is wrong, Undo stays for an hour', async ({page, b
   await expect(details.undo).toHaveCount(0);
 });
 
-test('in Categorize, picking the category of an unconfirmed save again sends the same save, unless another was picked in between', async ({
+const CATEGORIZE_URL = '**/bank-transactions/bulk-category';
+
+test('in Categorize, leaving an unconfirmed save says so, and the merchant can be filed anew', async ({
   page,
   bankData,
 }) => {
-  const [, , , alone] = await bakery(page, bankData, {});
-  const url = correctionUrl(alone);
-  const lost = await loseReplies(page, url, {times: 4});
+  await bakery(page, bankData, {});
+  const lost = await loseReplies(page, CATEGORIZE_URL, {times: 2});
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions?uncategorized=true&oneByOne=true');
   const walk = categorizeWalk(page);
-  const pick = async (name: string) => {
-    await walk.categories.getByRole('button', {name}).click();
-    await expect(walk.categories.getByRole('button', {name})).toBeEnabled();
-  };
-  await pick('Groceries');
-  await expect(toasts(page)).toHaveText(
+  await expect(walk.merchant('Example Bakery')).toBeVisible();
+  await walk.category('Groceries').click();
+  await expect(walk.root.getByRole('alert')).toHaveText(
     "Couldn't confirm whether the change was saved. Try again.",
   );
-  expect(await countAfterToasts(page, toasts(page))).toBe(1);
-  await expect(walk.progress).toHaveText(/^\d of 4$/);
-  const [groceries] = lost.map((request) => request.postDataJSON() as unknown);
-  await errorReply(page, impactUrl(alone), {...REFUSED, times: 1});
-  await pick('Eating out');
-  await pick('Groceries');
-  await expect.poll(() => lost.length).toBe(4);
-  expect(lost[2].postDataJSON()).not.toEqual(groceries);
-
-  await errorReply(page, impactUrl(alone), REFUSED);
-  const again = page.waitForRequest(url);
-  await walk.categories.getByRole('button', {name: 'Groceries'}).click();
-  expect((await again).postDataJSON()).toEqual(lost[2].postDataJSON());
-  await expect(walk.progress).toHaveText(/^2 of 4$/);
+  await walk.skip.click();
+  await expect(walk.merchant('Example Hardware')).toBeVisible();
+  await expect(toasts(page)).toHaveText(/Couldn't confirm/);
+  await pressUntil(walk.previous, walk.merchant('Example Bakery'));
+  const again = page.waitForResponse((response) => response.url().endsWith('/bulk-category'));
+  await walk.category('Eating out').click();
+  expect((await again).request().postDataJSON()).not.toEqual(lost[0].postDataJSON());
+  await expect(walk.merchant('Example Hardware')).toBeVisible();
 });
 
-test('in Categorize, a save made as the connection dropped keeps its row when it returns, and the next try finds it', async ({
+test('in Categorize, a save made as the connection dropped is sent again as the same save when tried again', async ({
   page,
   bankData,
 }) => {
-  const [, , , alone] = await bakery(page, bankData, {});
-  const url = correctionUrl(alone);
+  await bakery(page, bankData, {});
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions?uncategorized=true&oneByOne=true');
   const walk = categorizeWalk(page);
-  const groceries = walk.categories.getByRole('button', {name: 'Groceries'});
-  const {lost, reconnect} = await dropConnectionAfter(page, url);
-  await groceries.click();
-  await expect(page.getByText(UNCONFIRMED_IN_CATEGORIZE)).toBeVisible();
-  await setToastsPaused(page, true);
-  const listRead = page.waitForResponse(/\/bank-transactions\?/);
+  const {lost, reconnect} = await dropConnectionAfter(page, CATEGORIZE_URL);
+  await walk.category('Groceries').click();
+  await expect(walk.root.getByRole('alert')).toContainText(UNCONFIRMED_IN_CATEGORIZE);
   await reconnect();
-  await listRead;
-  await expect(walk.progress).toHaveText(/^1 of 4$/);
-  const again = page.waitForRequest(url);
-  await groceries.click();
+  await expect(walk.header).toContainText('Example Bakery');
+  const again = page.waitForRequest(CATEGORIZE_URL);
+  await walk.categories.getByRole('option', {name: /^Groceries/}).click();
   expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
-  await expect(walk.progress).toHaveText(/^2 of 4$/);
-  await expect(page.getByText(UNCONFIRMED_IN_CATEGORIZE)).toHaveCount(0);
+  await expect(walk.merchant('Example Hardware')).toBeVisible();
 });

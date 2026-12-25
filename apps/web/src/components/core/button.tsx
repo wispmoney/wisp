@@ -4,7 +4,15 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {LIST_LOOK, PRESSABLE, QUIET_LOOK, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
+import {
+  LIST_LOOK,
+  PRESSABLE,
+  QUIET_LOOK,
+  TEXT_LOOK,
+  TEXT_ROOM,
+  TEXT_STATES,
+  TEXT_VARIANT,
+} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -58,6 +66,7 @@ const WAITS_AT = {
     'after:w-ring-gap after:min-w-ring-room after:grow',
   ),
 } as const;
+const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -65,7 +74,10 @@ const TEXT_LINK = cn(
   'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
   PRESSABLE,
 );
-const LINK_LOOKS = {action: cn(TEXT_LOOK, 'hover:underline'), quiet: QUIET_LOOK} as const;
+const LINK_LOOKS = {
+  action: cn(TEXT_LOOK, TEXT_ROOM, 'hover:underline'),
+  quiet: QUIET_LOOK,
+} as const;
 
 export function TextLink({
   look = 'action',
@@ -177,18 +189,21 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         variant?: 'primary' | 'negative';
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       } & FilledWidth)
     | {
         variant: 'text';
         width?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
+        height?: 'row' | 'line';
       }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
         width?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       }
   );
 
@@ -204,6 +219,7 @@ export function Button({
   failed,
   waitsAt,
   bleeds = 'both',
+  height = 'row',
   width = 'full',
   className,
   children,
@@ -281,6 +297,7 @@ export function Button({
         'transition-[background-color,color,scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS[variant],
+        variant === 'text' && TEXT_HEIGHTS[height],
         WIDTHS[width],
         BLEEDS[bleeds],
         className,

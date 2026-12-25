@@ -68,6 +68,9 @@ const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 const bankLogo = (page: Page) => page.getByRole('main').locator(`img[src="${LOGO_URL}"]`).first();
 
+const savedPeriod = (queryKey: readonly unknown[]) =>
+  /"period":"(\d{4}-\d{2})/.exec(JSON.stringify(queryKey))?.[1];
+
 const withPurchases = () => {
   const data = homeBankData();
   data.accounts[0].transactions!.push(
@@ -111,7 +114,7 @@ test.describe('saved Home', () => {
         await page.clock.runFor(1100);
         return (await readCache(page))?.clientState.queries.some(
           ({queryKey}) =>
-            queryKey[1] === 'period-spending' && String(queryKey[3]).startsWith('2026-09'),
+            queryKey[1] === 'scoped-period-spending' && savedPeriod(queryKey) === '2026-09',
         );
       })
       .toBe(true);
@@ -331,7 +334,7 @@ test.describe('saved Home', () => {
     const savedMonths = async () =>
       (await readCache(page))?.clientState.queries
         .filter((query) => query.queryKey[1] === 'one-off-purchases')
-        .map((query) => String(query.queryKey[3]).slice(0, 7))
+        .map(({queryKey}) => savedPeriod(queryKey))
         .sort();
     await expect.poll(savedMonths).toEqual(['2026-07', '2026-08', '2026-09']);
     await page

@@ -33,6 +33,7 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
     data: transaction,
     isPending,
     isFetching,
+    fetchStatus,
     isError,
     error,
     refetch,
@@ -44,7 +45,7 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
     retry: false,
   });
 
-  return {transaction, isPending, isFetching, isError, error, refetch};
+  return {transaction, isPending, isFetching, fetchStatus, isError, error, refetch};
 };
 
 export const useReadStoredTransaction = () => {

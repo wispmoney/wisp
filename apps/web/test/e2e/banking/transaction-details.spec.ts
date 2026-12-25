@@ -23,6 +23,7 @@ import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
   layoutShifts,
@@ -648,24 +649,29 @@ for (const [layer, width] of Object.entries({sheet: 390, 'side panel': 1440}))
     expect(new Set(frames.map(({opacity}) => opacity))).toEqual(new Set([1]));
   });
 
-test('a transaction that fails to load shows a retryable error in its details', async ({
-  page,
-  bankData,
-}) => {
-  const coffeeId = await createDailySpending(bankData);
-  await errorReply(page, `**/bank-transactions/${coffeeId}`, {
-    body: {statusCode: 500, message: 'Internal server error'},
+for (const width of [320, 390, 1440])
+  test(`at ${width}px, a transaction that fails to load says so with its code, and opens on Try again`, async ({
+    page,
+    bankData,
+  }) => {
+    const coffeeId = await createDailySpending(bankData);
+    let failing = true;
+    await errorReply(page, `**/bank-transactions/${coffeeId}`, {when: () => failing});
+    await page.setViewportSize({width, height: 844});
+    await page.goto(`/transactions?transactionId=${coffeeId}`);
+    const details = transactionDetails(page);
+    await expect(
+      details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
+    ).toBeVisible();
+    await expect(details.root).toContainText('500');
+    await expect(details.close).toBeVisible();
+    await atLargeText(page, () => expect(details.button('Try again')).toBeInViewport({ratio: 1}));
+    failing = false;
+    await details.button('Try again').click();
+    await expect(details.heading(COFFEE)).toBeVisible();
   });
-  await page.goto('/transactions');
-  await transactionRow(page, COFFEE).open.click();
-  const details = transactionDetails(page);
-  await expect(
-    details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
-  ).toBeVisible();
-  await expect(details.root.getByRole('button', {name: 'Try again'})).toBeVisible();
-});
 
-test('a shared address of a transaction that no longer exists says so', async ({
+test('a shared address of a transaction that no longer exists says so and offers no second try', async ({
   page,
   bankData,
 }) => {
@@ -675,7 +681,9 @@ test('a shared address of a transaction that no longer exists says so', async ({
   await expect(
     details.root.getByRole('heading', {name: "Couldn't find this transaction"}),
   ).toBeVisible();
-  await expect(details.close).toBeVisible();
+  await expect(details.button('Try again')).toHaveCount(0);
+  await details.close.click();
+  await expect(details.root).toHaveCount(0);
 });
 
 test('categorizes a transaction from its details, and the list shows the new category', async ({
