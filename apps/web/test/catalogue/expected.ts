@@ -1172,6 +1172,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'menu-open',
+      part: '[data-option][aria-haspopup] > :last-child',
+      both: {fontSize: 12.8, fontWeight: '420', textAlign: 'right'},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
       part: '[data-option]:is([aria-pressed="true"], [aria-checked="true"])',
       ...paint('color', ACTION),
     },

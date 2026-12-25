@@ -1204,6 +1204,19 @@ export function Catalogue() {
               <GroupHeading title='Yesterday' value='−€42.10' />
             </div>
           </Specimen>
+          <Specimen state='Pinned group heading over a hovered row'>
+            <div data-sample='pinned-heading' data-passes-under className='px-3'>
+              <GroupHeading title='Yesterday' value='−€42.10' />
+              <Row
+                data-highlighted
+                className='-mt-6'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>

@@ -1,25 +1,25 @@
 # Design
 
-Why Wisp looks and behaves as it does: reasons and rules, not numbers.
+Why Wisp looks and behaves as it does: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
 
-If a value or component named here isn't in code yet, add it with the first change that needs it. Screens keep their old components until they are rebuilt.
+A value or component named here but missing in code comes with the first change that needs it. Screens keep old components until rebuilt.
 
 ## The idea
 
-Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one colour used sparingly, never from effects.
+Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects.
 
-A phone is the first design, not a small desktop: held in one hand, often for ten seconds. The desktop version keeps a list and its details side by side.
+The phone comes first, not as a small desktop: held in one hand, often for ten seconds. The desktop version keeps a list and its details side by side.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth. Depth comes from small steps between page, surface and overlay.
-- **Mulberry** means "you can act on this" or "this is where you are". It is never decoration.
-- **Both themes are finished designs.** Dark is not light inverted.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Neutrals** are near-white and near-black with a trace of warmth. Small steps between page, surface and overlay give depth.
+- **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
+- **Both themes are finished designs**; dark isn't light inverted.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. The made-up merchant in Settings has its own colour.
 
 Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
@@ -28,18 +28,19 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are slightly heavier than body text, to read as pressable.
-- Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
+- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
 
 ## Space and shape
 
-- Space separates before lines do, and lines before boxes. A box means one thing you can act on. Boxes never sit inside boxes.
+- Space separates before lines do, and lines before boxes. A box means one thing you can act on, never inside another box.
 - Corners are rounder on phones and tighter on desktop.
+- A pinned part covers everything that passes under it, also past its sides: `pinned-*` (such as `pinned-paper`) in `src/index.css`.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none of its own.
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
-- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
+- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and stays readable on screen; small flaws are fine.
 - In a window under 300 px high, as at 400% zoom, only notices float over the page: the dock, the selection bar, the search line and the day headings scroll with it, and in a sheet its header, search and buttons scroll with the content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title in place.
 - On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A link inside a sentence is the exception: its press area grows only as far as a neighbouring link's words allow. Only option rows, property rows that can be changed and fields grow.
 
@@ -48,29 +49,30 @@ Components use the named roles only. A missing role is added there first, for bo
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
 - **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. The distances are set in `src/components/shell/use-shrink-while-scrolling.ts`, the sizes in `src/index.css`.
-- **The highlight slides** to the open page's tab, from where it is if pressed midway. With reduced motion, or from a page without a tab, it is there at once.
+- **The highlight slides** to the open page's tab, from where it is if pressed midway; with reduced motion, or from a page without a tab, at once.
 - **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills the panel and leaves the list where it was.
-- Settings opens from the profile button.
+- The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
 ## Sheets, panels and menus
 
 A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
 
-- A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
-- A task with steps stays in one sheet and changes its content. A sheet never opens another sheet.
+- A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
+- A task with steps changes the content of its one sheet. A sheet never opens another.
 - A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
-- A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
+- A dialog is for a decision that must come first, such as deleting. If the page itself can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, apart from hover.
+- A control has one place on a screen. What it set may show as a chip that opens it.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, unlike hover.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
-- Pressing, hovering, focusing or loading moves and resizes nothing. The dock changes only inside its own place.
+- Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 
 ## Transactions
@@ -78,8 +80,8 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there the second amount has its own line under the first, and only that row can grow.
-- Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date.
-- Each active filter shows as its own chip that can be edited or removed.
+- Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
+- Dates are a filter like the others, and sorting is in the three-dots menu. Each active filter, and any order but newest first, shows as its own chip that can be edited or removed.
 - Picking has a visible button, and a long press on touch. While picking, a press picks instead of opening.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows the effect before it is saved. Similar transactions are a separate choice.
@@ -92,7 +94,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
-- If a chart needs a sentence to explain it, the chart is wrong.
+- A chart that needs a sentence to explain it is wrong.
 
 ## States
 
@@ -124,5 +126,5 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`.
 - Browser tests check measurements, sideways overflow, contrast and accessibility.
-- A deliberate change updates value, component, catalogue and expected measurement together.
+- A change updates value, component, catalogue and expected measurement together.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark, `?logged-out` for a message's place without the dock, `?section=buttons,tabs` for those sections alone). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

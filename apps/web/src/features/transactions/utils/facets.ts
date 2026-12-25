@@ -1,5 +1,4 @@
 import {
-  ArrowDownUp,
   ArrowLeftRight,
   Banknote,
   CalendarDays,
@@ -20,7 +19,6 @@ export const FACETS = {
   cashFlows: {title: 'Type', icon: ArrowLeftRight, empty: 'All'},
   tagIds: {title: 'Tags', icon: Tag, empty: 'Any'},
   categorySources: {title: 'Category source', icon: Sparkles, empty: 'Any'},
-  sort: {title: 'Sort by', icon: ArrowDownUp, empty: ''},
 } as const satisfies Record<string, {title: string; icon: LucideIcon; empty: string}>;
 
 export type Facet = keyof typeof FACETS;

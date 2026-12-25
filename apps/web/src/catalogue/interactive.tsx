@@ -1,4 +1,5 @@
 import {
+  ArrowDownUp,
   Bus,
   Copy,
   Download,
@@ -314,6 +315,9 @@ function MenuDemo() {
     >
       <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
         Select transactions
+      </MenuItem>
+      <MenuItem icon={<ArrowDownUp />} value='Newest first' opensDialog onSelect={() => undefined}>
+        Order
       </MenuItem>
       <MenuItem icon={<Download />} onSelect={() => undefined} disabled>
         Export 1,769 transactions

@@ -92,18 +92,58 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** WebKit: scrolls to what took focus in the next frame. */
+/** WebKit: blends the next pixels into a picture that starts or ends between two device pixels. */
+export async function bandAcross(bar: Locator, past = 12) {
+  const {x, y, width, height} = await boxOf(bar);
+  const scale = await bar.evaluate(() => devicePixelRatio);
+  const wholePixel = (at: number) => Math.floor(at * scale) / scale;
+  const [left, top] = [wholePixel(Math.max(0, x - past)), wholePixel(y)];
+  const [right, bottom] = [wholePixel(x + width + past), wholePixel(y + height)];
+  return bar
+    .page()
+    .screenshot({clip: {x: left, y: top, width: right - left, height: bottom - top}});
+}
+
+export async function pastTheCover(inside: Locator, rows: Locator) {
+  const cover = await inside.evaluate((element) => {
+    let pinned: Element | null = element;
+    while (pinned && getComputedStyle(pinned).position !== 'sticky') pinned = pinned.parentElement;
+    if (!pinned) throw new Error('Nothing around this is pinned');
+    const {boxShadow} = getComputedStyle(pinned);
+    const past = Array.from(boxShadow.matchAll(/(-?[\d.]+)px 0px 0px 0px/g), ([, x]) => Number(x));
+    if (new Set(past.map(Math.abs)).size !== 1)
+      throw new Error(`The pinned part has no cover beside it: ${boxShadow}`);
+    const box = pinned.getBoundingClientRect();
+    return {left: box.left + Math.min(...past), right: box.right + Math.max(...past)};
+  });
+  await expect(rows).not.toHaveCount(0);
+  return rows.evaluateAll(
+    (all, {left, right}) =>
+      all.flatMap((row) => {
+        const box = row.getBoundingClientRect();
+        const fill = getComputedStyle(row, '::before');
+        const past = (side: string) =>
+          fill.position === 'absolute' ? Math.min(0, parseFloat(side) || 0) : 0;
+        const beside = [left - box.left - past(fill.left), box.right - past(fill.right) - right];
+        return Math.max(...beside) > 0.5 ? [{row: row.textContent, beside}] : [];
+      }),
+    cover,
+  );
+}
+
+/** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {
-    const frame = () => new Promise(requestAnimationFrame);
+    const inReach = (control: Element) => {
+      const {x, y, width, height} = control.getBoundingClientRect();
+      return control.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    };
     const missed: (string | null)[] = [];
     for (const control of all) {
       (control as HTMLElement).focus();
-      await frame();
-      await frame();
-      const {x, y, width, height} = control.getBoundingClientRect();
-      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-      if (!hit || !control.contains(hit)) missed.push(control.ariaLabel ?? control.textContent);
+      for (let frames = 0; frames < 2 || (frames < 30 && !inReach(control)); frames += 1)
+        await new Promise(requestAnimationFrame);
+      if (!inReach(control)) missed.push(control.ariaLabel ?? control.textContent);
     }
     return missed;
   });

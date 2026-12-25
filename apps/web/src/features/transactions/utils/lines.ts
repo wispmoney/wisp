@@ -1,6 +1,7 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
+import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {
   formatBankTransactionActivity,
   formatBankTransactionCategory,
@@ -23,6 +24,11 @@ export function dayName(day: string, today: Date) {
   if (!day) return 'No date';
   const date = parseISO(day);
   return format(date, isSameYear(date, today) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy');
+}
+
+export function isWithinYear(range: BankTransactionFilterParams['date'], today: string) {
+  if (!range?.from || !range.to) return false;
+  return [range.from, range.to].every((day) => isSameYear(parseISO(day), parseISO(today)));
 }
 
 export function shortDate(day: string | null, withYear: boolean) {

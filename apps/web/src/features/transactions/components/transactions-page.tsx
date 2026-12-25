@@ -1,7 +1,7 @@
 import {Link, useNavigate, useRouter} from '@tanstack/react-router';
 import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
 import {
-  ChevronDown,
+  ArrowDownUp,
   CircleCheck,
   Download,
   Ellipsis,
@@ -23,6 +23,7 @@ import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
+import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
@@ -61,22 +62,21 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {savedDataStatus} from '@/utils/query-status';
 
-import {
-  dateLabel,
-  useBankTransactionFilterLabels,
-} from '../hooks/use-bank-transaction-filter-labels';
+import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
-import {type Chip, chipsOf} from '../utils/chips';
+import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import {offlineReason} from '../utils/details';
+import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel} from '../utils/lines';
+import {countLabel, isWithinYear} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {CategorizeOneByOne} from './categorize-one-by-one';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
+import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, MissingAmounts, ViewTotals} from './view-summary';
@@ -93,7 +93,7 @@ const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 
-type Layer = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
+type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
 export function TransactionsPage({searchParams}: {searchParams: BankTransactionSearchParams}) {
   const navigate = useNavigate({from: '/transactions/'});
@@ -193,7 +193,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     rows: rows.filter(({id}) => selection.isSelected(id)),
   };
 
-  const [layer, setLayer] = useState<Layer>({open: false, run: 0, opener: null});
+  const [layer, setLayer] = useState<FiltersState>({open: false, run: 0, opener: null});
   const filtersButton = useRef<HTMLButtonElement>(null);
   const openLayer = (opener: HTMLElement | null, direct?: Facet) =>
     setLayer((current) => ({open: true, run: current.run + 1, direct, opener}));
@@ -206,20 +206,31 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         ...Object.fromEntries(keys.map((key) => [key, undefined])),
       }),
     });
+  const [sorting, setSorting] = useState<{open: boolean; opener: HTMLElement | null}>({
+    open: false,
+    opener: null,
+  });
+  const openSorting = (opener: HTMLElement | null) => setSorting({open: true, opener});
+
   const removeChip = (key: Chip['key']) => clearKeys([key]);
-  const chipKeys = BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search' && key !== 'date');
+  const chipKeys = BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search');
   const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
   const focusFilters = () => filtersButton.current?.focus({preventScroll: true});
+  const chipOrFilters = (opener: HTMLElement | null) =>
+    opener?.isConnected ? opener : filtersButton.current;
+  const applySort = (order: Sort) => {
+    setSorting((current) => ({...current, open: false}));
+    void navigate({
+      search: (prev) => ({...prev, sort: isDefaultSort(order) ? undefined : order}),
+    });
+  };
   const clearAndFocusFilters = (keys: readonly string[]) =>
     void clearKeys(keys).then(() => requestAnimationFrame(focusFilters));
   const clearChips = () => clearAndFocusFilters([...chipKeys, 'sort']);
   const clearEverything = () => clearAndFocusFilters([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
   const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
-  const chips = chipsOf(
-    labels.filter(({key}) => key !== 'date'),
-    isDefaultSort(sort) ? null : sortLabel(sort),
-  );
-  const applyLayer: Parameters<typeof FiltersLayer>[0]['onApply'] = (next, order) => {
+  const chips = chipsOf(labels, isDefaultSort(sort) ? null : sortLabel(sort));
+  const applyLayer: Parameters<typeof FiltersLayer>[0]['onApply'] = (next) => {
     closeLayer();
     void navigate({
       search: (prev) => ({
@@ -227,7 +238,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         ...Object.fromEntries(BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, undefined])),
         ...next,
         search: prev.search,
-        sort: isDefaultSort(order) ? undefined : order,
       }),
     });
   };
@@ -270,8 +280,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (isEmptied && !document.querySelector(':focus'))
       heading.current?.focus({preventScroll: true});
   }, [isEmptied]);
-  const scope =
-    filters.date?.from || filters.date?.to ? dateLabel(filters.date, today) : 'All time';
 
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
@@ -350,10 +358,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       ref={groupTop}
       data-testid='transactions-toolbar'
       inert={picking || undefined}
-      className={cn(
-        'sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0 short:static',
-        picking && '*:opacity-80',
-      )}
+      className={cn('pinned-paper top-0 z-20 pt-2 pb-1 short:top-auto', picking && '*:opacity-80')}
     >
       <div className='flex items-center gap-2.25'>
         <LedgerSearch search={filters.search} />
@@ -361,7 +366,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           ref={filtersButton}
           variant='field'
           aria-haspopup='dialog'
-          data-active={chips.length > 0 || filters.date ? '' : undefined}
+          data-active={filterCount > 0 ? '' : undefined}
           icon={<SlidersHorizontal />}
           onClick={(event) => openLayer(event.currentTarget)}
         >
@@ -373,6 +378,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <FilterChips
         chips={chips}
         onEdit={(facet, opener) => openLayer(opener, facet)}
+        onSort={openSorting}
         onRemove={removeChip}
         onClear={clearChips}
         fallbackFocus={focusFilters}
@@ -381,7 +387,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const header = (
-    <header className='flex flex-wrap items-center justify-between gap-x-3'>
+    <header className='flex flex-wrap items-center justify-between gap-x-0.5'>
       <h1
         ref={heading}
         tabIndex={-1}
@@ -390,24 +396,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       >
         Transactions
       </h1>
-      <div className='ml-auto flex items-center gap-1'>
-        <button
-          type='button'
-          aria-haspopup='dialog'
-          aria-label={`Dates: ${scope}`}
-          disabled={picking}
-          onClick={(event) => openLayer(event.currentTarget, 'date')}
-          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft focus-inside enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
-        >
-          {scope}
-          <ChevronDown aria-hidden className='size-4 icon-stroke' />
-        </button>
+      <div className='ml-auto'>
         <MoreMenu
           filters={filters}
           isEmpty={rows.length === 0}
           canSelect={isListCurrent}
           disabled={picking}
           onSelect={() => requestAnimationFrame(() => pickNone(startButton.current))}
+          order={sortLabel(sort)}
+          onSort={openSorting}
         />
       </div>
     </header>
@@ -435,6 +432,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         <TransactionList
           transactions={rows}
           byDay={sort.by === 'date'}
+          withYear={!isWithinYear(filters.date, today)}
           today={today}
           openId={transactionId}
           dayTotals={dayTotals}
@@ -577,8 +575,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       totals={totalsFailed ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
-      sortLabel={sortLabel(sort)}
-      onSort={(opener) => openLayer(opener, 'sort')}
       onFlow={showFlow}
     />
   );
@@ -611,12 +607,21 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         open={layer.open}
         direct={layer.direct}
         opener={layer.opener}
+        returnTo={() => chipOrFilters(layer.opener)}
         filters={filters}
-        sort={sort}
         today={today}
         onApply={applyLayer}
         onClose={closeLayer}
       />
+      <Layer
+        open={sorting.open}
+        title={SORT_BY}
+        opener={sorting.opener}
+        returnTo={() => chipOrFilters(sorting.opener)}
+        onClose={() => setSorting((current) => ({...current, open: false}))}
+      >
+        <SortPane sort={sort} onChange={applySort} />
+      </Layer>
       <TransactionDetails
         transactionId={transactionId}
         panel={detailsHost}
@@ -669,20 +674,25 @@ function MoreMenu({
   canSelect,
   disabled,
   onSelect,
+  order,
+  onSort,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
   canSelect: boolean;
   disabled: boolean;
   onSelect: () => void;
+  order: string;
+  onSort: (opener: HTMLElement | null) => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
   const lastBulkEdit = useMenuUndo();
   const online = useIsOnline();
   return (
     <Menu
       title='Transactions'
-      trigger={<IconButton label='More' icon={<Ellipsis />} disabled={disabled} />}
+      trigger={<IconButton ref={trigger} label='More' icon={<Ellipsis />} disabled={disabled} />}
     >
       {lastBulkEdit && (
         <MenuItem
@@ -694,6 +704,14 @@ function MoreMenu({
           {UNDO_LAST_BULK_EDIT}
         </MenuItem>
       )}
+      <MenuItem
+        icon={<ArrowDownUp />}
+        value={order}
+        opensDialog
+        onSelect={() => requestAnimationFrame(() => onSort(trigger.current))}
+      >
+        {SORT_BY}
+      </MenuItem>
       <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>
         Select transactions
       </MenuItem>

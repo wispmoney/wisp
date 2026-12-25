@@ -79,11 +79,6 @@
       "count": 4
     }
   },
-  "src/components/shared/layout/pinned-list.ts": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/components/shared/layout/sub-page-back-link.tsx": {
     "design/values": {
       "count": 5
@@ -408,7 +403,7 @@
   },
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
-      "count": 24
+      "count": 23
     }
   },
   "src/features/file-import/components/file-choice.tsx": {
@@ -610,7 +605,7 @@
   },
   "src/features/settings/components/category-counts.tsx": {
     "design/values": {
-      "count": 8
+      "count": 7
     }
   },
   "src/features/settings/components/data-export/data-export-settings.tsx": {
