@@ -9,7 +9,7 @@ import {
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
-  addDataSheet,
+  addDataPage,
   expect,
   sidebar,
   statementImport,
@@ -41,8 +41,8 @@ const LOGO =
 async function openPicker(page: Page) {
   await page.goto('/accounts');
   await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+  const sheet = addDataPage(page).root;
+  await sheet.getByRole('button', {name: /^Import statements/}).click();
   await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;

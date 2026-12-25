@@ -12,7 +12,6 @@ import {type ImportStep} from './use-file-import';
 export function ChooseStep({
   step,
   bankId,
-  onBack,
   onChangeBank,
   onFiles,
   onMapColumns,
@@ -20,7 +19,6 @@ export function ChooseStep({
 }: {
   step: Extract<ImportStep, {kind: 'choose'}>;
   bankId: PickedBankId;
-  onBack?: () => void;
   onChangeBank?: () => void;
   onFiles: (files: File[]) => void;
   onMapColumns: (
@@ -46,12 +44,15 @@ export function ChooseStep({
   return (
     <ImportFrame
       title='Import a file'
-      onBack={onBack}
-      backLabel={bankId ? 'Back to the banks' : 'Back to Add data'}
       body={
         <div className='grid grid-cols-1 gap-4'>
           {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
           {files.length > 0 && <FileList files={files} />}
+          {step.lost && (
+            <p role='status' className='text-copy text-pretty text-ink-soft'>
+              Choose your file again. The page reloaded, and chosen files aren&apos;t kept.
+            </p>
+          )}
           <FileChoice onFiles={onFiles} />
           {files.length === 0 && <FirstImportAiNotice />}
           {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}

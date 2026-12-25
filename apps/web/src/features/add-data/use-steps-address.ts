@@ -1,0 +1,138 @@
+import {
+  type AnyRouter,
+  type ParsedLocation,
+  useMatch,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router';
+import {type RefObject, useCallback, useLayoutEffect, useRef} from 'react';
+
+import {addressKey} from '@/features/file-import/utils/step-address';
+
+import type {Origin} from './use-add-data';
+import {ADD_DATA_PATH, type AddDataSearch, givesWay} from './utils/add-data-address';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    addData?: {from: Origin | null; before: string | null};
+  }
+}
+
+type Place = {key: string; before: string | null; from: Origin | null};
+
+const isAddData = ({pathname}: ParsedLocation) => pathname === ADD_DATA_PATH;
+
+// TanStack Router: a location it finishes loading cancels a step back that has only just begun.
+function whenLoaded(router: AnyRouter, act: () => void) {
+  if (!router.state.isLoading) return act();
+  const stop = router.subscribe('onResolved', () => {
+    stop();
+    act();
+  });
+}
+
+export function useStepsAddress({
+  isFirstRun,
+  onTraversed,
+  onLeft,
+}: {
+  isFirstRun: RefObject<boolean>;
+  onTraversed: (search: AddDataSearch) => void;
+  onLeft: () => void;
+}) {
+  const router = useRouter();
+  const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
+  const location = useRouterState({
+    select: ({location, resolvedLocation}) =>
+      [location, resolvedLocation].find((one) => one !== undefined && isAddData(one)),
+  });
+  const shown = isShown ? location : undefined;
+  const search = shown?.search;
+  const placeRef = useRef<Place | null>(null);
+  const expected = useRef<string | null>(null);
+
+  const go = useCallback(
+    (to: AddDataSearch, {replace, from}: {replace?: boolean; from?: Origin | null} = {}) => {
+      const place = placeRef.current;
+      const key = addressKey(to);
+      const entry = router.state.location;
+      if (place && place.key === key) return;
+      expected.current = key;
+      if (place && place.before === key && !replace) {
+        placeRef.current = {...place, key, before: null};
+        return whenLoaded(router, () => router.history.back());
+      }
+      const replaces = replace ?? (place !== null && givesWay(place.key));
+      const ends = to.step === 'importing';
+      const under = replaces ? (place?.before ?? null) : (place?.key ?? null);
+      const next = {
+        key,
+        before: ends ? null : under,
+        from:
+          place?.from ??
+          (from === undefined && !place
+            ? {
+                index: entry.state.__TSR_index,
+                href: entry.href,
+                firstRun: isFirstRun.current,
+              }
+            : (from ?? null)),
+      };
+      placeRef.current = next;
+      void router
+        .navigate({
+          to: ADD_DATA_PATH,
+          search: to,
+          state: (previous) => ({
+            ...previous,
+            addData: {from: next.from, before: next.before},
+          }),
+          replace: replaces,
+        })
+        .finally(() => {
+          if (expected.current === key) expected.current = null;
+          if (!isAddData(router.state.location)) placeRef.current = null;
+        });
+    },
+    [isFirstRun, router],
+  );
+
+  const close = useCallback(() => {
+    const from = placeRef.current?.from;
+    const {__TSR_index: index} = router.history.location.state;
+    if (from && from.index !== null && from.index < index)
+      return router.history.go(from.index - index);
+    void router.navigate({href: from?.href ?? '/', replace: true});
+  }, [router]);
+
+  const latest = useRef({onTraversed, onLeft});
+  useLayoutEffect(() => {
+    latest.current = {onTraversed, onLeft};
+  });
+  useLayoutEffect(() => {
+    if (!shown || !search) {
+      if (placeRef.current && expected.current === null) {
+        placeRef.current = null;
+        latest.current.onLeft();
+      }
+      return;
+    }
+    const key = addressKey(search);
+    if (expected.current !== null && expected.current !== key) return;
+    const isOwn = expected.current === key;
+    expected.current = null;
+    placeRef.current = {
+      key,
+      before: shown.state.addData?.before ?? null,
+      from: shown.state.addData?.from ?? null,
+    };
+    if (!isOwn) latest.current.onTraversed(search);
+  }, [shown, search]);
+
+  const {before = null, from = null} = shown?.state.addData ?? {};
+  const startedAsFirstRun = useCallback(() => {
+    const place = placeRef.current;
+    return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
+  }, [isFirstRun]);
+  return {search, before, from, go, close, startedAsFirstRun};
+}

@@ -177,6 +177,12 @@ const PAGES: PageScan[] = [
     },
   },
   {
+    route: '/add-data',
+    visit: withHistory('/add-data', (page) => [
+      page.getByRole('button', {name: /^Connect a bank/}),
+    ]),
+  },
+  {
     route: '/stats/',
     visit: async (page) => {
       await signUp(page);
@@ -212,7 +218,7 @@ const NOT_SCANNED: Record<string, string> = {
   '/settings':
     'the parent of every Settings address, which opens Settings over a page; scanned with each section',
   '/settings/account/': 'moves to Settings › Profile',
-  '/import': 'moves to Home and opens the import',
+  '/import': 'moves to Add data, at the bank picker',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",

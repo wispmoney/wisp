@@ -15,7 +15,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   accountsPage,
-  addDataSheet,
+  addDataPage,
   expect,
   sidebar,
   test,
@@ -479,9 +479,9 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(accounts.attention).toHaveCount(0);
 
   await ing.getByRole('button', {name: 'Import a newer file'}).click();
-  await expect(addDataSheet(page).root).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(addDataSheet(page).root).toBeHidden();
+  await expect(addDataPage(page).heading('Which bank is the file from?')).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
+  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeFocused();
 });
 
 test('changes an imported account’s bank from its panel, which moves it under that bank', async ({

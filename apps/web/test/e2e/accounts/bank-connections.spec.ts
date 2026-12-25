@@ -12,14 +12,7 @@ import type {
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  accountsPage,
-  addDataSheet,
-  expect,
-  test,
-} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {
   bankProvider,
   bankSync,
@@ -502,7 +495,7 @@ test.describe('an account without bank sync', () => {
     await page.setViewportSize({width: 320, height: 700});
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     const whichBank = sheet.getByRole('heading', {name: 'Which bank is the file from?'});
     try {
       await page.goto('/accounts');

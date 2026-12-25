@@ -1,30 +1,38 @@
 import type {BankConnection} from '@wisp/contracts';
+import {z} from 'zod';
 
 import {notice} from '@/components/core/notice';
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
-import {wasToasted} from '@/utils/api';
+import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {readStorage, writeStorage} from '@/utils/storage';
 
-import type {ConnectingBank as Bank} from '../components/connect-bank-steps';
+import type {Connecting, ConnectingBank, Origin} from '../use-add-data';
 
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
-export function takeConnectingBank(): Bank | null {
+const connectingSchema = z.object({
+  name: z.string(),
+  country: z.string(),
+  from: z
+    .object({href: z.string().startsWith('/'), firstRun: z.boolean()})
+    .nullish()
+    .catch(null),
+});
+
+export function connectingBank(): Connecting | null {
   const saved = readStorage('session', CONNECTING_KEY);
-  if (!writeStorage('session', CONNECTING_KEY, null)) return null;
+  if (!saved) return null;
   try {
-    const bank: unknown = saved && JSON.parse(saved);
-    return bank &&
-      typeof bank === 'object' &&
-      'name' in bank &&
-      'country' in bank &&
-      typeof bank.name === 'string' &&
-      typeof bank.country === 'string'
-      ? {name: bank.name, country: bank.country}
-      : null;
+    const {name, country, from} = connectingSchema.parse(JSON.parse(saved));
+    return {bank: {name, country}, from: from ? {...from, index: null} : null};
   } catch {
     return null;
   }
+}
+
+export function takeConnectingBank(): Connecting | null {
+  const connecting = connectingBank();
+  return writeStorage('session', CONNECTING_KEY, null) ? connecting : null;
 }
 
 export const CONNECT_START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
@@ -36,7 +44,7 @@ export const CONNECT_START_FAILED_TOAST = {
 export function useConnectBank() {
   const {startBankConnection, isPending} = useStartBankConnection();
 
-  const connect = async (bank: Bank) => {
+  const connect = async (bank: ConnectingBank, from: Origin | null = null) => {
     const {authorizationUrl} = await startBankConnection({
       aspspName: bank.name,
       aspspCountry: bank.country,
@@ -44,7 +52,11 @@ export function useConnectBank() {
     writeStorage(
       'session',
       CONNECTING_KEY,
-      JSON.stringify({name: bank.name, country: bank.country}),
+      JSON.stringify({
+        name: bank.name,
+        country: bank.country,
+        from: from && {href: from.href, firstRun: from.firstRun},
+      }),
     );
     window.location.assign(authorizationUrl);
   };
@@ -53,7 +65,7 @@ export function useConnectBank() {
     try {
       await connect({name: connection.aspspName, country: connection.aspspCountry});
     } catch (error) {
-      if (wasToasted(error)) return;
+      if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
       notice.failure(CONNECT_START_FAILED_TOAST.title, {
         description: CONNECT_START_FAILED_TOAST.description,
         id: 'bank-connection-start-failed',

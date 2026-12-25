@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -196,7 +196,7 @@ test.describe('First run', () => {
       await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
       await expect(page.getByText(dropHint)).toHaveCount(0);
       expect(await dropIsHandled(page)).toBe(true);
-      await expect(addDataSheet(page).root).toHaveCount(0);
+      await expect(addDataPage(page).root).toHaveCount(0);
     });
 
   for (const {tab, path, answers} of [
@@ -322,28 +322,24 @@ test.describe('First run', () => {
     await expect(page.getByText(dropHint)).toHaveCount(0);
     await addData.click();
     await expect(
-      addDataSheet(page).root.getByRole('button', {name: /^Import a statement file/}),
+      addDataPage(page).root.getByRole('button', {name: /^Import statements/}),
     ).toBeVisible();
   });
 
-  test("Choose your bank on the empty Home opens Add data, which shows the picked bank's steps in the middle of the page", async ({
+  test("Choose your bank on the empty Home opens Add data, which shows the picked bank's steps", async ({
     page,
     freshAccount: _account,
   }) => {
     await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
+    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeFocused();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
     await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();
     await animationsSettled(sheet);
     await expectAccessible(page);
-    const box = await boxOf(sheet);
-    expect(box.x).toBeGreaterThan(400);
-    expect(1440 - box.x - box.width).toBeGreaterThan(400);
-    expect(box.height).toBeLessThan(900);
   });
 
   test("a file dropped after picking the bank goes through Check before you import, imports with the bank's id and fills Home", async ({
@@ -353,7 +349,7 @@ test.describe('First run', () => {
     const release = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
 
     try {
@@ -392,7 +388,7 @@ test.describe('First run on an iPhone', () => {
     await expect(page.getByText(dropHint)).toHaveCount(0);
 
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
     await expect(sheet).toContainText(
       "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.",

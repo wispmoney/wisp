@@ -1,13 +1,14 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import {BANK_LIST, type BankConnectionAspsp} from '@wisp/contracts';
 
-import {addDataSheet, expect, profileSettings, sidebar, test} from '../../fixtures';
+import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
-  expectOnCard,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -16,71 +17,29 @@ const LONG_BANK = {
   name: 'Example Raiffeisenlandesbank Niederösterreich-Wien-Burgenland Genossenschaft',
   country: 'AT',
 };
+const LONGEST = [...BANK_LIST].sort((left, right) => right.name.length - left.name.length)[0];
 
-async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
-  await page.goto('/settings/profile');
-  await expect(profileSettings(page).changeName).toBeVisible();
-  await page.evaluate(
-    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
-    LONG_BANK,
-  );
-  await page.goto(`/accounts?result=${result}`);
-  const sheet = addDataSheet(page).root;
-  await expect(sheet.getByRole('alert')).toBeVisible();
-  await animationsSettled(sheet);
-  return sheet;
-}
-
-async function expectInside(page: Page, sheet: Locator) {
-  await expectNoHorizontalOverflow(page);
-  const viewport = page.viewportSize()!;
-  const box = await boxOf(sheet);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(viewport.width);
-  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  for (const scroller of await sheet.locator('[data-radix-scroll-area-viewport]').all()) {
-    const own = await boxOf(scroller);
-    expect(own.y + own.height).toBeLessThanOrEqual(viewport.height + 0.5);
-  }
-  const outside = await sheet.evaluate(
-    (element, {sheetBox, height}) =>
-      [...element.querySelectorAll<HTMLElement>('button, [role="button"]')]
-        .filter((button) => button.checkVisibility() && button.getBoundingClientRect().width > 0)
-        .filter((button) => {
-          const scroller = button.closest('[data-radix-scroll-area-viewport]');
-          if (!scroller) return true;
-          const [own, view] = [button.getBoundingClientRect(), scroller.getBoundingClientRect()];
-          return own.bottom <= view.bottom + 0.5 && own.top >= view.top - 0.5;
+async function expectWhole(page: Page) {
+  const {root} = addDataPage(page);
+  await animationsSettled(root);
+  const check = async () => {
+    await expectNoHorizontalOverflow(page);
+    const cut = await root.evaluate((element) =>
+      [...element.querySelectorAll<HTMLElement>('h1, p, [data-variant="primary"]')]
+        .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 0)
+        .filter((part) => {
+          const {left, right} = part.getBoundingClientRect();
+          return left < 0 || right > window.innerWidth || part.scrollWidth > part.clientWidth + 1;
         })
-        .filter((button) => {
-          const own = button.getBoundingClientRect();
-          return (
-            own.x < sheetBox.x ||
-            own.right > sheetBox.x + sheetBox.width + 0.5 ||
-            own.bottom > height + 0.5 ||
-            button.scrollWidth > button.clientWidth + 1
-          );
-        })
-        .map((button) => button.textContent ?? button.getAttribute('aria-label')),
-    {sheetBox: box, height: viewport.height},
-  );
-  expect(outside).toEqual([]);
-  const title = await boxOf(sheet.getByRole('heading').first());
-  expect(title.x + title.width).toBeLessThanOrEqual(box.x + box.width);
+        .map((part) => part.textContent),
+    );
+    expect(cut).toEqual([]);
+  };
+  await check();
+  await atLargeText(page, check);
 }
 
-async function openAddData(page: Page, theme: 'light' | 'dark') {
-  await page.goto('/accounts');
-  await expectTheme(page, theme);
-  await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-  await animationsSettled(sheet);
-  await expectInside(page, sheet);
-  return sheet;
-}
-
-test.describe('Add data sheet layout', () => {
+test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
@@ -88,82 +47,89 @@ test.describe('Add data sheet layout', () => {
     await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [LONG_BANK]);
   });
 
-  for (const {width, height, edges} of [
-    {width: 320, height: 568, edges: {left: 0, right: 320, bottom: 568}},
-    {width: 390, height: 844, edges: {left: 0, right: 390, bottom: 844}},
-    {width: 1440, height: 900, edges: {right: 1440 - 8, top: 8, bottom: 900 - 8}},
-  ])
-    for (const theme of ['light', 'dark'] as const)
-      test.describe(`at ${width}px in ${theme}`, () => {
-        test.beforeEach(async ({page}) => {
-          await page.setViewportSize({width, height});
-          await storeTheme(page, theme);
-        });
+  for (const {width, theme} of [
+    {width: 320, theme: 'dark'},
+    {width: 390, theme: 'light'},
+    {width: 1000, theme: 'dark'},
+    {width: 1440, theme: 'light'},
+  ] as const)
+    test(`shows every step whole with long bank names at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(45_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      await page.goto('/accounts');
+      await expectTheme(page, theme);
+      await sidebar(page).addData.click();
+      const {root, start, heading, connect, importStatements, back} = addDataPage(page);
+      await expect(start).toBeFocused();
+      await expectWhole(page);
+      await expectAccessible(page);
 
-        test('keeps Add data and every file import step inside the sheet with a long bank name', async ({
-          page,
-        }) => {
-          const sheet = await openAddData(page, theme);
-          await expectOnCard(sheet);
-          const box = await boxOf(sheet);
-          expect({
-            left: Math.round(box.x),
-            right: Math.round(box.x + box.width),
-            top: Math.round(box.y),
-            bottom: Math.round(box.y + box.height),
-          }).toMatchObject(edges);
-          await sheet.getByRole('button', {name: /^Import a statement file/}).click();
-          await expect(
-            sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
-          ).toBeVisible();
-          await expectInside(page, sheet);
-          const longest = [...BANK_LIST].sort(
-            (left, right) =>
-              right.name.length - left.name.length ||
-              right.exportSteps.steps.join('').length - left.exportSteps.steps.join('').length,
-          )[0];
-          await sheet.getByRole('button', {name: /Change$/}).click();
-          await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
-          await expectInside(page, sheet);
-          await sheet.getByRole('button', {name: 'Back'}).click();
-          await sheet
-            .getByRole('searchbox', {name: 'Search banks in every country'})
-            .fill(longest.name.slice(0, 12));
-          await sheet.getByRole('button', {name: longest.name}).click();
-          await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-          await expectInside(page, sheet);
+      await connect.click();
+      await expect(heading('Find your bank')).toBeFocused();
+      await root.getByRole('option', {name: LONG_BANK.name}).click();
+      await expect(heading(`Connect ${LONG_BANK.name}`)).toBeFocused();
+      await expectWhole(page);
+      await expectAccessible(page);
+      await back.click();
+      await back.click();
 
-          await sheet.getByRole('button', {name: 'Back to the banks'}).click();
-          await sheet.getByRole('button', {name: 'Back to Add data'}).click();
-          await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-        });
+      await importStatements.click();
+      await expect(heading('Which bank is the file from?')).toBeFocused();
+      await expectWhole(page);
+      await root.getByRole('searchbox').fill(LONGEST.name.slice(0, 12));
+      await root.getByRole('button', {name: LONGEST.name}).click();
+      await expect(heading('Import a file')).toBeFocused();
+      await expectWhole(page);
+    });
 
-        test('keeps the bank connect step inside the sheet with a long bank name', async ({
-          page,
-        }) => {
-          const sheet = await openAddData(page, theme);
-          await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-          await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
-          await expect(
-            sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
-          ).toBeVisible();
-          await expectInside(page, sheet);
-          await expectOnCard(sheet);
-        });
+  test('at 1440px the title keeps its height from step to step, and the step stays when the window narrows', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/add-data?step=bank');
+    const {root, heading} = addDataPage(page);
+    const top = async (name: string) => {
+      await animationsSettled(root);
+      return (await boxOf(heading(name))).y;
+    };
+    await expect(heading('Which bank is the file from?')).toBeVisible();
+    const titleAt = await top('Which bank is the file from?');
+    await page.goto(`/add-data?step=connect&country=AT&bank=${encodeURIComponent('Example Bank')}`);
+    await expect(heading('Connect Example Bank')).toBeVisible();
+    expect(await top('Connect Example Bank')).toBe(titleAt);
 
-        for (const [result, outcome] of [
-          ['cancelled', 'unfinished'],
-          ['error', 'failed'],
-        ] as const)
-          test(`keeps the ${outcome} step back from the bank inside the sheet with a long bank name`, async ({
-            page,
-          }) => {
-            const returned = await returnFromBank(page, result);
-            await expectTheme(page, theme);
-            await expect(returned.getByRole('heading').first()).toContainText(LONG_BANK.name);
-            await expectInside(page, returned);
-            await page.keyboard.press('Escape');
-            await expect(returned).toBeHidden();
-          });
-      });
+    await page.goto('/add-data?step=find');
+    await expect(heading('Find your bank')).toBeVisible();
+    expect(await top('Find your bank')).toBe(titleAt);
+    const search = root.getByRole('combobox', {name: 'Search all banks'});
+    await search.fill('Example Raif');
+    await page.setViewportSize({width: 999, height: 900});
+    await expect(search).toHaveValue('Example Raif');
+    await expect(root.getByRole('option')).toHaveCount(1);
+  });
+
+  test('"What happens with your data" opens over a step and gives it back as it was', async ({
+    page,
+  }) => {
+    await page.goto('/add-data?step=find');
+    const {root} = addDataPage(page);
+    const search = root.getByRole('combobox', {name: 'Search all banks'});
+    await search.fill('Example');
+    const opener = root.getByRole('button', {name: 'What happens with your data'});
+    await opener.click();
+    const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
+    await expect(sheet.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect(search).toHaveValue('Example');
+  });
 });

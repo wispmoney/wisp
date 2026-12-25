@@ -24,11 +24,6 @@
       "count": 2
     }
   },
-  "src/components/shared/bank-connection-line.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/components/shared/currency-amount.tsx": {
     "design/values": {
       "count": 1
@@ -194,16 +189,6 @@
       "count": 2
     }
   },
-  "src/features/add-data/components/add-data-sheet.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/add-data/components/connect-bank-steps.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
   "src/features/banking/api/use-bank-logos.ts": {
     "queries/shared-options": {
       "count": 1
@@ -328,7 +313,7 @@
   },
   "src/features/banking/components/picker-parts.tsx": {
     "design/values": {
-      "count": 18
+      "count": 12
     }
   },
   "src/features/banking/components/tag-picker.tsx": {

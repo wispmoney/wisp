@@ -1,8 +1,11 @@
+import type {BankConnectionAspsp} from '@wisp/contracts';
 import {createContext, useContext} from 'react';
 
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 
-import type {ConnectingBank, ReturnedResult} from './components/connect-bank-steps';
+export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
+
+export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
 
 export type ConnectResult = 'connected' | ReturnedResult;
 
@@ -10,18 +13,21 @@ export type Opener = {currentTarget: EventTarget | null};
 
 export type AddDataAsk =
   | {kind: 'menu'}
-  | {kind: 'import'; fromAddress?: boolean}
+  | {kind: 'import'}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
-  | {kind: 'returned'; result: ReturnedResult; bank: ConnectingBank | null};
+  | {kind: 'returned'; result: ConnectResult; connecting: Connecting | null};
 
-export type SheetState = {open: boolean; busy: boolean};
+export type Origin = {index: number | null; href: string; firstRun: boolean};
+
+export type Connecting = {bank: ConnectingBank; from: Origin | null};
+
+export type StepsState = {open: boolean; busy: boolean};
 
 export type AddData = {
   openMenu: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
-  openImportFromAddress: () => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;
@@ -30,7 +36,6 @@ export type AddData = {
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   isStarting: boolean;
-  sheetOpen: boolean;
   dropEnabled: boolean;
   importDropped: (files: File[]) => void;
   setFirstRun: (shown: boolean) => void;

@@ -1,7 +1,7 @@
 import type {Account, ReportingCurrency, TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
-import {addDataSheet, expect, test} from '../../fixtures';
+import {addDataPage, expect, test} from '../../fixtures';
 import {
   fulfillJson,
   holdRequests,
@@ -34,7 +34,7 @@ test('Trends asks for a statement file before there is any data, at 320px', asyn
   await expectNoHorizontalOverflow(page);
   await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
   await expect(
-    addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+    addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
   ).toBeVisible();
 });
 

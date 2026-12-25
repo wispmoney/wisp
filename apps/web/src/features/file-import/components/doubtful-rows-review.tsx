@@ -23,7 +23,6 @@ import {
 } from '../api/use-bank-import-doubtful-rows';
 import {formatCount, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
-import {scrollToTopOfScrollArea} from '../utils/scroll-area-scroll';
 import {useKnownAccounts} from './use-known-accounts';
 
 const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
@@ -77,7 +76,7 @@ export function DoubtfulRowsReview({
     const choice = block?.querySelector<HTMLInputElement>('input:not(:disabled)');
     if (!block || !choice) return;
     choice.focus({preventScroll: true});
-    scrollToTopOfScrollArea(block);
+    block.scrollIntoView({block: 'start'});
   }, [shown]);
 
   if (isPending)

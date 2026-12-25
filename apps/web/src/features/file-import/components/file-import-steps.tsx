@@ -15,23 +15,27 @@ import {DoubtfulRowsReview} from './doubtful-rows-review';
 import {FileList} from './file-choice';
 import {FoundStep} from './found-step';
 import {ImportFrame} from './import-frame';
+import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
 import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
 import {type FileImportController} from './use-file-import';
 
-export function FileImportSteps({
-  controller,
-  onBack,
-  firstRun = false,
-}: {
-  controller: FileImportController;
-  onBack?: () => void;
-  firstRun?: boolean;
-}) {
-  const {step, setStep, setOpen, run, propose, bankId, pickBank, pickerCountry, setPickerCountry} =
-    controller;
+export function FileImportSteps({controller}: {controller: FileImportController}) {
+  const {
+    step,
+    setStep,
+    close,
+    firstRun,
+    openImported,
+    run,
+    propose,
+    bankId,
+    pickBank,
+    pickerCountry,
+    setPickerCountry,
+  } = controller;
   const {data: imports} = useQuery({
     ...bankImportsQueryOptions,
     enabled: false,
@@ -44,28 +48,19 @@ export function FileImportSteps({
   const wasListed = useRef<string | null>(null);
   useEffect(() => {
     if (listed) wasListed.current = shownId;
-    else if (shownId !== null && wasListed.current === shownId) setOpen(false);
-  }, [listed, shownId, setOpen]);
+    else if (shownId !== null && wasListed.current === shownId) close();
+  }, [listed, shownId, close]);
 
   const noFiles = step.kind === 'choose' && step.files.length === 0;
-  const fresh = noFiles && step.failure === null;
   const toPicker = () => setStep({kind: 'bank'});
-  const backFromChoose = () => {
-    if (bankId) {
-      if (noFiles) return toPicker;
-      return undefined;
-    }
-    if (fresh) return onBack;
-    return undefined;
-  };
-
+  if (step.kind === 'opening')
+    return (
+      <OpeningImport error={step.error} onRetry={() => void openImported(step.to, step.importId)} />
+    );
   if (step.kind === 'bank')
     return (
       <ImportFrame
         title='Which bank is the file from?'
-        onBack={onBack}
-        backLabel='Back to Add data'
-        scroll={false}
         body={
           <BankPicker
             country={pickerCountry}
@@ -79,10 +74,8 @@ export function FileImportSteps({
     return (
       <ImportFrame
         title='Choose a country'
-        onBack={toPicker}
-        scroll={false}
         body={
-          <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
+          <div className='flex min-h-0 flex-col'>
             <CountryStep
               countries={PICKER_COUNTRY_OPTIONS}
               selected={pickerCountry}
@@ -100,7 +93,6 @@ export function FileImportSteps({
       <ChooseStep
         step={step}
         bankId={bankId}
-        onBack={backFromChoose()}
         onChangeBank={noFiles ? toPicker : undefined}
         onFiles={(files) => void run(files)}
         onMapColumns={(failure) => void propose(step.files, failure)}
@@ -115,7 +107,7 @@ export function FileImportSteps({
         onSent={() => setStep({kind: 'told'})}
       />
     );
-  if (step.kind === 'told') return <BankRequestSentStep onDone={() => setOpen(false)} />;
+  if (step.kind === 'told') return <BankRequestSentStep onDone={() => close()} />;
   if (step.kind === 'reading')
     return (
       <ImportFrame
@@ -135,11 +127,10 @@ export function FileImportSteps({
       <FoundStep
         key={step.preview.accounts.map(({id, name}) => id ?? name).join('|')}
         step={step}
-        onBack={() => setStep({kind: 'choose', files: step.files, failure: null})}
         onImport={(names) => void controller.importFound(step, names)}
       />
     );
-  if (step.kind === 'importing' && firstRun)
+  if (firstRun && (step.kind === 'importing' || step.kind === 'summary'))
     return (
       <ImportFrame
         title='Building your Home'
@@ -200,12 +191,11 @@ export function FileImportSteps({
       />
     );
   if (step.kind === 'summary')
-    return <SummaryStep summary={shown!} onStep={setStep} onClose={() => setOpen(false)} />;
+    return <SummaryStep summary={shown!} onStep={setStep} onClose={() => close()} />;
   if (step.kind === 'review')
     return (
       <ImportFrame
         title={`Review ${possibleDuplicates(step.count)}`}
-        onBack={() => setStep({kind: 'summary', summary: shown!})}
         body={
           <DoubtfulRowsReview
             summary={shown!}
@@ -219,7 +209,7 @@ export function FileImportSteps({
     <RemoveStep
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
-      onRemoved={() => setOpen(false)}
+      onRemoved={() => close()}
     />
   );
 }

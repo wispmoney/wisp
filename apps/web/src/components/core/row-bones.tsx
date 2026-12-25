@@ -29,3 +29,12 @@ export function RowBones({count, columns = 1, cells = false, still = false}: Row
     </div>
   );
 }
+
+export function WayBone() {
+  return (
+    <div aria-hidden className='flex min-h-way items-center gap-3.5 motion-safe:animate-breathe'>
+      <span className='size-way-mark shrink-0 rounded-full bg-surface' />
+      <span className='h-3.5 w-40 rounded-full bg-surface' />
+    </div>
+  );
+}

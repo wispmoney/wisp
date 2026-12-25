@@ -6,7 +6,6 @@ import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/
 import {Button} from '@/components/ui/button';
 
 import {type ImportFailure} from '../utils/refusal-copy';
-import {scrollEndIntoScrollArea} from '../utils/scroll-area-scroll';
 import {IMPORT_FAILED_TITLE} from './use-file-import';
 
 const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
@@ -15,7 +14,7 @@ const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
 export function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (ref.current) scrollEndIntoScrollArea(ref.current);
+    ref.current?.scrollIntoView({block: 'nearest'});
   }, [failure]);
 
   if (failure.kind === 'refused') {

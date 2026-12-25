@@ -71,18 +71,26 @@ export function ChoiceBones({
 export function ChoiceLabel({
   mark,
   checked,
+  cut = false,
   failure,
   children,
 }: {
   mark?: ReactNode;
   checked: boolean;
+  cut?: boolean;
   failure?: FailureInPlace;
   children: ReactNode;
 }) {
   return (
     <>
       {mark}
-      <span className={cn('min-w-0 flex-1 wrap-anywhere', checked && 'text-action')}>
+      <span
+        className={cn(
+          'min-w-0 flex-1',
+          cut ? 'truncate' : 'wrap-anywhere',
+          checked && 'text-action',
+        )}
+      >
         {failure ? (
           <GivesWay announced={false} failure={failure} className='text-message'>
             <span className='text-choice'>{children}</span>

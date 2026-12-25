@@ -1,4 +1,4 @@
-export const SUPPORT_EMAIL = 'support@wispmoney.com';
+export {SUPPORT_EMAIL} from '@/utils/support-email';
 
 export const CONTROLLER_KVK_NUMBER = '42233518';
 export const CONTROLLER_VAT_NUMBER = 'NL005604665B28';

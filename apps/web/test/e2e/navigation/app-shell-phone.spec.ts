@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {
-  addDataSheet,
+  addDataPage,
   bulkEditing,
   expect,
   filterPanel,
@@ -235,15 +235,15 @@ test.describe('on a touch phone', () => {
     await expect(page).toHaveURL(HOME);
   });
 
-  test("Home's title row opens Add data over Home", async ({page, bankData}) => {
+  test("Home's title row opens Add data, whose Home leads back to it", async ({page, bankData}) => {
     await addHistory(page, bankData);
     await page.goto('/');
     await page.getByTestId('app-phone-header').getByRole('button', {name: 'Add data'}).tap();
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-    await expect(page).toHaveURL(HOME);
-    await page.keyboard.press('Escape');
+    await sheet.getByRole('button', {name: 'Home', exact: true}).tap();
     await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(HOME);
   });
 
   test("Home's title row opens Settings with no page marked in the dock", async ({

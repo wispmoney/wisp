@@ -12,11 +12,9 @@ import {FOUND_TITLE, type ImportStep} from './use-file-import';
 
 export function FoundStep({
   step,
-  onBack,
   onImport,
 }: {
   step: Extract<ImportStep, {kind: 'found'}>;
-  onBack: () => void;
   onImport: (names: readonly string[]) => void;
 }) {
   const {preview} = step;
@@ -26,8 +24,6 @@ export function FoundStep({
   return (
     <ImportFrame
       title={FOUND_TITLE}
-      onBack={onBack}
-      backLabel='Back to the files'
       body={
         <div className='grid grid-cols-1 gap-4'>
           <FoundAccounts

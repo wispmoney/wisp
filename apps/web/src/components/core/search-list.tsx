@@ -1,5 +1,5 @@
 import {Combobox} from '@base-ui/react/combobox';
-import {ChevronDown} from 'lucide-react';
+import {ChevronDown, ChevronRight} from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -25,6 +25,7 @@ export type SearchItem = {
   mark?: ReactNode;
   group?: string;
   onlyFound?: boolean;
+  note?: string;
 };
 
 const PINNED =
@@ -66,6 +67,7 @@ type Shared = {
   onQueryChange?: (query: string) => void;
   clearable?: boolean;
   folded?: Folded;
+  leadsOn?: boolean;
 };
 
 type SearchListProps = Shared &
@@ -81,7 +83,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded} = props;
+  const {clearable = false, folded, leadsOn = false} = props;
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
   const [wasFolded] = useState(folded !== undefined && !folded.open);
@@ -146,12 +148,19 @@ export function SearchList(props: SearchListProps) {
         <ChoiceLabel
           mark={item.mark}
           checked={checked}
+          cut={leadsOn}
           failure={
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
         >
           {item.label}
         </ChoiceLabel>
+        {item.note !== undefined && (
+          <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>{item.note}</span>
+        )}
+        {leadsOn && (
+          <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
+        )}
         {saves && <ChoiceEnd checked={checked} saving={saves.saving && isSaved} />}
         {multiple && <Tick checked={checked} />}
         {!saves && !multiple && checked && <ChosenCheck />}

@@ -6,7 +6,7 @@ import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {ConnectBankButton} from '@/features/add-data/components/connect-bank-steps';
+import {ConnectBankButton} from '@/features/add-data/components/connect-bank-button';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {
@@ -62,7 +62,11 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
   useEffect(() => {
     if (!result) return;
 
-    if (bankSync) {
+    void navigate({
+      search: (prev) => ({...prev, result: undefined}),
+      replace: true,
+    }).then(() => {
+      if (!bankSync) return;
       if (result === 'connected')
         void Promise.all([
           queryClient.fetchQuery({...joinCandidatesQueryOptions, staleTime: 0}),
@@ -78,8 +82,7 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
           })
           .catch(() => connectReturned(result));
       else connectReturned(result);
-    }
-    void navigate({search: (prev) => ({...prev, result: undefined}), replace: true});
+    });
   }, [bankSync, connectReturned, navigate, queryClient, result]);
 
   const entries = connections.flatMap((connection) =>

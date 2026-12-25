@@ -54,4 +54,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'List rows and group headings': ['lists'],
   'Filter chip and filter button': ['lists'],
   'List end': ['lists'],
+  'Page of steps': ['step-pages'],
+  Ribbon: ['ribbons'],
+  'Ways to start': ['ways'],
 };

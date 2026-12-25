@@ -254,7 +254,13 @@ export function Button({
   const stacked = (
     <>
       {busy && icon ? spinner : icon}
-      <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
+      <span
+        className={cn(
+          'relative grid min-w-0 items-center',
+          LABEL_ALIGN[variant],
+          (variant === 'primary' || variant === 'negative') && 'wrap-anywhere',
+        )}
+      >
         <span
           aria-hidden={(busy && waitingLabel !== undefined) || retries || undefined}
           className={cn(

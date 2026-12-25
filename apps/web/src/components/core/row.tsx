@@ -26,7 +26,7 @@ type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
 type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
-    ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
+    ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled' | 'way'} & FreeLook)
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
@@ -102,8 +102,9 @@ const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
   wrapped: 'tabular-nums min-h-row py-1.5 text-row',
   ruled: 'border-t border-rule py-3.5 text-nav-title',
+  way: 'way-rule min-h-way py-3.25 text-nav-title',
 };
-const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3'};
+const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3', way: 'gap-x-3.5'};
 
 type Drawn = {className: string; children: ReactNode};
 

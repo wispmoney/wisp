@@ -31,7 +31,7 @@ export function BankPicker({
   const banks = pickerBanks(country, query);
   const label = countryName(country);
   return (
-    <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
+    <div className='flex min-h-0 flex-col'>
       <CountryButton
         code={country}
         label={label}

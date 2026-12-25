@@ -28,7 +28,7 @@ export function OfficialAddresses() {
           </InlineAnchor>,
         ])}
       />
-      <BankConnectionLine look='new' />
+      <BankConnectionLine />
     </>
   );
 }

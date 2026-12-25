@@ -69,6 +69,7 @@ import {
 } from './parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
+import {StepParts} from './step-parts';
 
 function SampleBar({
   sample,
@@ -128,6 +129,11 @@ const COLOURS = [
   'attention',
   'sample-brand',
   'bank-mark-plate',
+  'ribbon-hem',
+  'ribbon-back',
+  'ribbon-turn',
+  'ribbon-rose',
+  'ribbon-glint',
 ];
 
 const NEXT_PAGES: NextPages = {
@@ -148,6 +154,7 @@ const TEXT_STYLES = [
     'font-text text-access-intro',
     'Enter the 6-digit code from the email to user@example.com.',
   ],
+  ['step-title', 'font-display text-step-title', 'Find your bank'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending up to and including 18 June, compared with usual.'],
@@ -1636,6 +1643,8 @@ export function Catalogue() {
       <ReportParts />
 
       <SharedRows />
+
+      <StepParts />
 
       <FormParts />
 

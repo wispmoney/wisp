@@ -13,7 +13,7 @@ import {createAccount} from '../../data/account.data';
 import {TODAY, history} from '../../data/test-bank-data.data';
 import {
   API_URL,
-  addDataSheet,
+  addDataPage,
   expect,
   filterPanel,
   rowParts,
@@ -731,7 +731,7 @@ test.describe('an account without bank sync', () => {
     await expectNoHorizontalOverflow(page);
     await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
     await expect(
-      addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+      addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
     ).toBeVisible();
   });
 });

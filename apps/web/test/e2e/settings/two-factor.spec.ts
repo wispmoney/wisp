@@ -10,7 +10,7 @@ import {readFile} from 'node:fs/promises';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
-  addDataSheet,
+  addDataPage,
   expect,
   home,
   loginForm,
@@ -310,7 +310,7 @@ test.describe('Settings: two-factor authentication', () => {
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();
     await expect(
-      addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+      addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
     ).toBeVisible();
     expect(await historyEntry()).toBe(entry);
   });

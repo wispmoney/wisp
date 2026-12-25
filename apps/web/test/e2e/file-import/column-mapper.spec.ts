@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
-import {API_URL, addDataSheet, expect, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
@@ -103,7 +103,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
     await page.goto('/');
     await page.getByRole('button', {name: 'Choose your bank'}).click();
-    const dialog = addDataSheet(page).root;
+    const dialog = addDataPage(page).root;
     await pickAnotherBank(dialog);
     await dialog
       .getByTestId('bank-import-file-input')
@@ -456,8 +456,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await addDataPage(page).leave();
     dialog = await reopenImport(page);
     await expect(
       dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
