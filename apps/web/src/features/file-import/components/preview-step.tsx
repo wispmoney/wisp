@@ -94,14 +94,14 @@ export function PreviewStep({
             variant='outline'
             onClick={onReject}
             disabled={pending}
-            className='order-2 md:order-1'
+            className='order-2 wide:order-1'
           >
             Not right
           </Button>
           <Button
             disabled={pending || name.length === 0}
             onClick={() => void confirm()}
-            className='order-1 md:order-2'
+            className='order-1 wide:order-2'
           >
             {pending ? <PendingLabel>Importing…</PendingLabel> : 'Looks right'}
           </Button>

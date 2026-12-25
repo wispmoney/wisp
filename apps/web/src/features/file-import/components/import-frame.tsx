@@ -21,7 +21,7 @@ export function ImportFrame({
       data-testid='import-step'
       foot={
         footer && (
-          <div className='flex w-full flex-col gap-2 md:flex-row md:items-center md:justify-end'>
+          <div className='flex w-full flex-col gap-2 wide:flex-row wide:items-center wide:justify-end'>
             {footer}
           </div>
         )

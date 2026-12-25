@@ -31,13 +31,13 @@ export function QuestionStep({
       }
       footer={
         <>
-          <Button variant='outline' onClick={onCancel} className='order-2 md:order-1'>
+          <Button variant='outline' onClick={onCancel} className='order-2 wide:order-1'>
             Cancel
           </Button>
           <Button
             disabled={!complete}
             onClick={() => onImport(answers)}
-            className='order-1 md:order-2'
+            className='order-1 wide:order-2'
           >
             Continue
           </Button>

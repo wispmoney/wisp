@@ -151,7 +151,7 @@ export function TellUsYourBankStep({
             variant='outline'
             onClick={onBack}
             disabled={isPending}
-            className='order-2 md:order-1'
+            className='order-2 wide:order-1'
           >
             Cancel
           </Button>
@@ -159,7 +159,7 @@ export function TellUsYourBankStep({
             type='submit'
             form={formId}
             disabled={isPending || !complete}
-            className='order-1 md:order-2'
+            className='order-1 wide:order-2'
           >
             {isPending ? <PendingLabel>Sending…</PendingLabel> : 'Send'}
           </Button>

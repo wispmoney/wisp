@@ -30,21 +30,21 @@ export function SummaryStep({
           <Button
             variant='destructiveGhost'
             onClick={() => onStep({kind: 'remove', summary})}
-            className='order-3 md:order-1 md:mr-auto md:-ml-4'
+            className='order-3 wide:order-1 wide:mr-auto wide:-ml-4'
           >
             Remove import
           </Button>
           <Button
             variant={review ? 'outline' : 'default'}
             onClick={onClose}
-            className='order-2 md:order-2'
+            className='order-2 wide:order-2'
           >
             Done
           </Button>
           {review && (
             <Button
               onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
-              className='order-1 md:order-3'
+              className='order-1 wide:order-3'
             >
               Review {possibleDuplicates(summary.rowsDoubtful)}
             </Button>
@@ -76,7 +76,7 @@ export function RemoveStep({
             variant='outline'
             onClick={onCancel}
             disabled={isPending}
-            className='order-2 md:order-1'
+            className='order-2 wide:order-1'
           >
             Cancel
           </Button>
@@ -84,7 +84,7 @@ export function RemoveStep({
             variant='destructive'
             disabled={isPending}
             onClick={() => void remove(summary).then((removed) => removed && onRemoved())}
-            className='order-1 md:order-2'
+            className='order-1 wide:order-2'
           >
             {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}
           </Button>
