@@ -447,12 +447,18 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   });
 }
 
-test('the pointer is a hand on every working part, and an arrow on one that is off or busy', async ({
-  page,
-}) => {
+for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
+  test(`${name}: the pointer is a hand on every working part, and an arrow on one that is off or busy`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openSections(page);
+    await expectPointers(page, {working: 100, off: 10});
+  });
+}
+
+test('the pointer is a hand on every working part of an open layer', async ({page}) => {
   await page.setViewportSize(WIDE);
-  await openSections(page);
-  await expectPointers(page, {working: 100, off: 10});
   await openCatalogue(page);
   for (const opener of ['filters-open', 'menu-open', 'select', 'dialog-open']) {
     await page.locator(`[data-sample="${opener}"]`).click();

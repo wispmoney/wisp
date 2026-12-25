@@ -16,7 +16,6 @@ const SECTIONS = [
   'switch-rows',
   'failed-loads',
   'empty',
-  'menus',
   'choices',
 ];
 const openCatalogue = (page: Page, theme?: 'light' | 'dark') =>

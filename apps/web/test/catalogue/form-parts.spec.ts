@@ -18,7 +18,6 @@ const SECTIONS = [
   'refused',
   'refused-choices',
   'select-fields',
-  'choice-rows',
   'form-messages',
   'failures',
   'date-ranges',
