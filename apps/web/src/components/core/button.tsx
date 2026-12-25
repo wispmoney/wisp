@@ -64,6 +64,7 @@ export function TextLink({
 }: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
   return (
     <Link
+      data-variant='text'
       className={cn(
         'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
         PRESSABLE,

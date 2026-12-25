@@ -485,7 +485,7 @@ async function hitAreas(page: Page) {
             )
               clippedBy = parent.tagName;
           }
-          const isTextButton = (one: Element) => getComputedStyle(one).isolation === 'auto';
+          const isTextButton = (one: Element) => one.matches('[data-variant="text"]');
           const inset = (from: number, to: number) => [from + 1, (from + to) / 2, to - 1];
           const keepsOwnBox =
             isTextButton(control) &&

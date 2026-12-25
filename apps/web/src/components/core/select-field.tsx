@@ -97,7 +97,7 @@ export function SelectField(props: SelectFieldProps) {
       aria-labelledby={`${labelId} ${valueId}`}
       aria-describedby={hint !== undefined || failed ? lineId : undefined}
       aria-invalid={failed || undefined}
-      data-variant={look === 'field' ? 'field' : undefined}
+      data-variant={look}
       className={cn(
         'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
