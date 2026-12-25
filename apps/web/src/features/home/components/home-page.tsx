@@ -69,10 +69,12 @@ function HomeBody() {
   const {bankConnections, isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
-  const failure = useHeldFailure(connectionsRead, !connections);
+  const known = reportingCurrencyKnown(reporting);
+  const failure = useHeldFailure(connectionsRead, !connections, {
+    section: {missing: !connections || !known, reads: [reporting]},
+  });
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
-  const known = reportingCurrencyKnown(reporting);
   const {data: settings} = reporting;
   const sections = (band?: ReactNode) => (
     <HomeSections

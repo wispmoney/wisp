@@ -65,8 +65,9 @@ export function useNeeds({
     reminderStep,
     install,
   ]);
+  const importReads = imports.state === 'off' ? [] : [imports, reminders];
   const failure = useHeldFailure(countsRead, !reviewCounts, {
-    section: {missing: !needs, reads: [connectionsRead, imports, reminders]},
+    section: {missing: !needs, reads: [connectionsRead, ...importReads]},
   });
   return {
     needs,

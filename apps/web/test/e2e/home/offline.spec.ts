@@ -483,6 +483,11 @@ for (const {section, first, later} of [
     first: '**/bank-transactions/spending-pace?**',
     later: ['**/bank-connections/coverage?**'],
   },
+  {
+    section: 'Total balance',
+    first: '**/bank-connections',
+    later: ['**/reporting-currency'],
+  },
 ])
   test(`${section}, tried again offline, keeps its message and focus until everything it needs is back`, async ({
     page,

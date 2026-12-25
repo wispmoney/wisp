@@ -73,6 +73,27 @@ const reminderSwitch = (page: Page, name: string) =>
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
+test('with file import switched off, Try again in Needs you reads only what failed', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [toCategorize('2026-08-24', '-12.40', 'Example Shop')]}],
+  });
+  await errorReply(page, '**/bank-imports', {status: 404});
+  await rateLimited(page, '**/bank-transactions/review-counts');
+  await page.goto('/');
+  const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
+  const again = section.getByRole('button', {name: /^Try(ing)? again/});
+  await expect(again).toHaveAccessibleName('Try again');
+  const reads: string[] = [];
+  page.on('request', (request) => reads.push(new URL(request.url()).pathname));
+  await again.click();
+  await expect.poll(() => reads).toContain('/bank-transactions/review-counts');
+  await expect(again).toHaveAccessibleName('Try again');
+  expect(reads).not.toContain('/bank-imports');
+});
+
 test('when the reminders fail to load, Home lists the rest of what needs you and Try again adds the statements', async ({
   page,
   bankData,

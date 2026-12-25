@@ -71,7 +71,7 @@ export function HomeSections({
   } = useNeeds({
     connections,
     connectionsRead,
-    connectionsFailed: failure !== undefined,
+    connectionsFailed: failure !== undefined && !connections,
     now,
   });
 
