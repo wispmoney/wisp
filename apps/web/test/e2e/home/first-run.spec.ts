@@ -22,6 +22,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
+import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -370,6 +371,35 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
+  });
+
+  test('a first import that finishes after leaving shows its result from Add data, and Done leads to the filled Home', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const release = await holdRequests(page, IMPORTS, {method: 'POST'});
+    await openHome(page);
+    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    const addData = addDataPage(page);
+    await pickAbnAmro(addData.root);
+    try {
+      await dropOn(page, dropArea(addData.root));
+      await checkAndImport(addData.root);
+      await expect(addData.heading('Building your Home')).toBeVisible();
+      await addData.leave();
+      await page.getByRole('main').getByRole('button', {name: 'Add data'}).click();
+      await expect(addData.goesOn).toContainText('Importing…');
+    } finally {
+      release();
+    }
+    await toasts(page)
+      .filter({hasText: 'Imported 1 file'})
+      .getByRole('button', {name: 'View'})
+      .click();
+    await expect(addData.heading('Imported 1 file')).toBeVisible();
+    await addData.root.getByRole('button', {name: 'Done'}).click();
+    await expect(addData.root).toBeHidden();
+    await expectFilledHome(page);
   });
 });
 

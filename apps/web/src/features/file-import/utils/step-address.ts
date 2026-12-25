@@ -43,5 +43,7 @@ export function importAddress(step: ImportStep, bankId: PickedBankId): ImportAdd
   return bankId && to !== 'bank' && to !== 'country' ? {step: to, bank: bankId} : {step: to};
 }
 
-export const addressKey = ({step = 'start', import: id}: {step?: string; import?: string}) =>
-  id ? `${step}:${id}` : step;
+type Address = {step?: string; bank?: string; import?: string};
+
+export const addressKey = ({step = 'start', bank, import: id}: Address) =>
+  [step, id ?? bank].filter(Boolean).join(':');

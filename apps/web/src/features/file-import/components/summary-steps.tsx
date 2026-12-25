@@ -12,24 +12,19 @@ import {useRemoveImport} from './use-remove-import';
 export function SummaryStep({
   summary,
   onStep,
+  onImport,
   onClose,
 }: {
   summary: BankImportSummary;
   onStep: (step: ImportStep) => void;
+  onImport: () => void;
   onClose: () => void;
 }) {
   const review = summary.rowsDoubtful > 0;
   return (
     <ImportFrame
       title={summaryTitle(summary)}
-      body={
-        <ImportSummaryBody
-          key={summary.id}
-          summary={summary}
-          onImport={() => onStep({kind: 'choose', files: [], failure: null})}
-          onClose={onClose}
-        />
-      }
+      body={<ImportSummaryBody key={summary.id} summary={summary} onImport={onImport} />}
       footer={
         <>
           <Button

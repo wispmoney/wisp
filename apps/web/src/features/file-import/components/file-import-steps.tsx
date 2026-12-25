@@ -35,6 +35,7 @@ export function FileImportSteps({controller}: {controller: FileImportController}
     pickBank,
     pickerCountry,
     setPickerCountry,
+    importAnother,
   } = controller;
   const {data: imports} = useQuery({
     ...bankImportsQueryOptions,
@@ -130,7 +131,7 @@ export function FileImportSteps({controller}: {controller: FileImportController}
         onImport={(names) => void controller.importFound(step, names)}
       />
     );
-  if (firstRun && (step.kind === 'importing' || step.kind === 'summary'))
+  if (firstRun && step.kind === 'importing' && step.fillsHome)
     return (
       <ImportFrame
         title='Building your Home'
@@ -191,7 +192,14 @@ export function FileImportSteps({controller}: {controller: FileImportController}
       />
     );
   if (step.kind === 'summary')
-    return <SummaryStep summary={shown!} onStep={setStep} onClose={() => close()} />;
+    return (
+      <SummaryStep
+        summary={shown!}
+        onStep={setStep}
+        onImport={() => importAnother(shown!)}
+        onClose={() => close()}
+      />
+    );
   if (step.kind === 'review')
     return (
       <ImportFrame

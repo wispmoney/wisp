@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
-import {API_URL, addDataPage, expect, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
 import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
@@ -15,7 +15,6 @@ import {
   openImport,
   pickAnotherBank,
   refused,
-  reopenImport,
   sentForm,
   statement,
 } from '../../utils/file-import';
@@ -428,20 +427,21 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
   });
 
-  test('Not right discards the proposal and imports nothing; Cancel or closing stops waiting and keeps the files', async ({
+  test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
     page,
   }) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
     const api = await mockFileImport(page, {
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 1})],
       proposals: [
         proposed(layoutProposal(), new Promise<void>(() => undefined)),
-        proposed(layoutProposal(), new Promise<void>(() => undefined)),
-        proposed(layoutProposal()),
+        proposed(layoutProposal(), answered),
       ],
     });
     await page.goto('/accounts');
-    let dialog = await openImport(page);
+    const dialog = await openImport(page);
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
@@ -454,17 +454,21 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
       'transactions.csv',
     );
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
-    await addDataPage(page).leave();
-    dialog = await reopenImport(page);
-    await expect(
-      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
-    ).toBeVisible();
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    try {
+      await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+      await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
+      await addDataPage(page).leave();
+      await sidebar(page).addData.click();
+      await expect(addDataPage(page).goesOn).toHaveText(
+        'Continue: transactions.csvWorking out the columns…',
+      );
+    } finally {
+      answer();
+    }
+    await toasts(page)
+      .filter({hasText: 'Check the columns'})
+      .getByRole('button', {name: 'Check'})
+      .click();
     await dialog.getByRole('button', {name: 'Not right'}).click();
 
     const alert = dialog.getByRole('alert');

@@ -16,6 +16,7 @@ import {
 import {holdRequests, mockFileImportOff} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
+import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -53,6 +54,33 @@ const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => 
 
 const LOST = "Choose your file again. The page reloaded, and chosen files aren't kept.";
 const PICKER = 'Which bank is the file from?';
+
+async function chooseTwoFiles(page: Page) {
+  const files = statementImport(page);
+  await files.open();
+  await files.fileInput.setInputFiles([
+    statementFile('first.xml', STATEMENT),
+    statementFile('second.xml', STATEMENT),
+  ]);
+  await expect(files.checkHeading).toBeFocused();
+  return files;
+}
+
+async function openOldImport(page: Page) {
+  const {root, heading} = addDataPage(page);
+  await sidebar(page).addData.click();
+  await root.getByRole('button', {name: 'Import history'}).click();
+  await root.getByRole('button', {name: /3 new/}).click();
+  await expect(heading('Imported 1 file')).toBeFocused();
+}
+
+async function backToStart(page: Page) {
+  const {heading, start} = addDataPage(page);
+  await page.goBack();
+  await expect(heading('Import history')).toBeFocused();
+  await page.goBack();
+  await expect(start).toBeFocused();
+}
 
 async function goToAccountsWithNothingOpen(page: Page) {
   await home(page).arrived();
@@ -176,6 +204,77 @@ test.describe('Add data', () => {
       release();
     }
     await expect(page.getByText('Imported 1 file')).toBeVisible();
+  });
+
+  test('an old import opened from Import history leaves a file waiting to be checked as it was', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, heading, goesOn} = addDataPage(page);
+    await files.leave();
+    await openOldImport(page);
+    await backToStart(page);
+    await expect(goesOn).toHaveText('Continue: 2 filesCheck before you import');
+    await goesOn.click();
+    await expect(files.checkHeading).toBeFocused();
+    await root.getByRole('button', {name: /^Import /}).click();
+    await expect(heading('Imported 2 files')).toBeFocused();
+  });
+
+  test('an old import opened from Import history stays open while the one uploading runs on, which says when it is done', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, heading, goesOn} = addDataPage(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await root.getByRole('button', {name: /^Import /}).click();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await openOldImport(page);
+      await backToStart(page);
+      await expect(goesOn).toHaveText('Continue: 2 filesImporting…');
+      await page.goForward();
+      await page.goForward();
+      await expect(heading('Imported 1 file')).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect(toasts(page).filter({hasText: 'Imported 2 files'})).toBeVisible();
+    await expect(heading('Imported 1 file')).toBeVisible();
+    expect(release.held).toHaveLength(1);
+  });
+
+  test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/accounts');
+    const files = statementImport(page);
+    const {goesOn} = addDataPage(page);
+    await files.open();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
+    try {
+      await files.fileInput.setInputFiles([statementFile('holiday-photo.heic', 'not a statement')]);
+      await expect.poll(() => release.held.length).toBe(1);
+      await files.leave();
+    } finally {
+      release();
+    }
+    const refused = toasts(page).filter({hasText: "Can't read this file"});
+    await refused.getByRole('button', {name: 'Check'}).click();
+    await expect(files.alert).toContainText('Nothing was imported.');
+    await files.leave();
+    await sidebar(page).addData.click();
+    await expect(goesOn).toHaveText("Continue: holiday-photo.heicCouldn't import");
+    await goesOn.click();
+    await expect(files.alert).toContainText("Can't read this file");
   });
 
   test('a file Wisp cannot read is refused in the step, and nothing is imported', async ({

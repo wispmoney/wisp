@@ -8,11 +8,12 @@ import type {
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {type SetStateAction, useCallback, useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
+import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
 
@@ -38,7 +39,13 @@ type Refused = Extract<ImportFailure, {kind: 'refused'}>;
 export type ImportStep =
   | {kind: 'bank'}
   | {kind: 'bankCountry'}
-  | {kind: 'choose'; files: File[]; failure: ImportFailure | null; lost?: boolean}
+  | {
+      kind: 'choose';
+      files: File[];
+      failure: ImportFailure | null;
+      refused?: readonly string[];
+      lost?: boolean;
+    }
   | {kind: 'reading'; files: File[]}
   | {
       kind: 'found';
@@ -49,7 +56,7 @@ export type ImportStep =
       names?: readonly string[];
       failure?: ImportFailure;
     }
-  | {kind: 'importing'; files: File[]}
+  | {kind: 'importing'; files: File[]; fillsHome: boolean}
   | {
       kind: 'question';
       files: File[];
@@ -73,6 +80,11 @@ export type ImportStep =
 
 type OpenedAt = 'summary' | 'duplicates' | 'remove';
 
+type ImportedStep = Extract<ImportStep, {kind: 'summary' | 'review' | 'remove' | 'opening'}>;
+
+const isImported = (step: ImportStep): step is ImportedStep =>
+  step.kind === 'opening' || 'summary' in step;
+
 export type ImportPlace = {
   show: (address: ImportAddress, options?: {replace: boolean}) => void;
   close: () => void;
@@ -93,12 +105,14 @@ export const isUnsettled = (step: ImportStep) =>
 
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
+export const COLUMNS_TITLE = 'Check the columns';
 export const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 const NOTICE_IDS = {
   failed: 'bank-import-failed',
   question: 'bank-import-question',
   found: 'bank-import-found',
+  columns: 'bank-import-columns',
 };
 
 function toFailure(
@@ -123,26 +137,43 @@ const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'pre
 export function useFileImport(place: ImportPlace) {
   const queryClient = useQueryClient();
   const [open, setOpenState] = useState(false);
-  const [step, setStepState] = useState<ImportStep>(START);
-  const stepRef = useRef<ImportStep>(START);
+  const [current, setCurrentState] = useState<ImportStep>(START);
+  const currentRef = useRef<ImportStep>(START);
+  const [imported, setImportedState] = useState<ImportedStep | null>(null);
+  const importedRef = useRef<ImportedStep | null>(null);
   const kept = useRef(new Map<string, ImportStep>());
   const reading = useRef(0);
   const openRef = useRef(false);
   const bankRef = useRef<PickedBankId>(null);
-  const put = useCallback((next: ImportStep) => {
-    stepRef.current = next;
-    setStepState(next);
+  const showsCurrent = useCallback(() => openRef.current && importedRef.current === null, []);
+  const putCurrent = useCallback((next: ImportStep) => {
+    currentRef.current = next;
+    setCurrentState(next);
   }, []);
-  const setStep = useCallback(
-    (change: SetStateAction<ImportStep>) => {
-      const next = typeof change === 'function' ? change(stepRef.current) : change;
+  const putImported = useCallback((next: ImportedStep | null) => {
+    importedRef.current = next;
+    setImportedState(next);
+  }, []);
+  const advance = useCallback(
+    (next: ImportStep) => {
       if (next.kind === 'choose' && next.files.length === 0) kept.current.clear();
       const address = importAddress(next, bankRef.current);
       if (KEPT.includes(next.kind)) kept.current.set(addressKey(address), next);
-      put(next);
-      if (openRef.current) place.show(address);
+      putCurrent(next);
+      if (showsCurrent()) place.show(address);
     },
-    [place, put],
+    [place, putCurrent, showsCurrent],
+  );
+  const setStep = useCallback(
+    (next: ImportStep) => {
+      if (!isImported(next)) {
+        putImported(null);
+        return advance(next);
+      }
+      putImported(next);
+      if (openRef.current) place.show(importAddress(next, null));
+    },
+    [advance, place, putImported],
   );
   const [firstRun, setFirstRunState] = useState(false);
   const firstRunRef = useRef(false);
@@ -175,17 +206,9 @@ export function useFileImport(place: ImportPlace) {
       }
       openRef.current = next;
       setOpenState(next);
-      if (!next && proposing.current) {
-        proposing.current.abort();
-        proposing.current = null;
-        setStep((current) =>
-          current.kind === 'proposing'
-            ? {kind: 'choose', files: current.files, failure: current.failure}
-            : current,
-        );
-      }
+      if (!next) putImported(null);
     },
-    [place, setStep],
+    [place, putImported],
   );
 
   const show = useCallback(
@@ -198,33 +221,43 @@ export function useFileImport(place: ImportPlace) {
 
   const reopen = useCallback(
     (next: ImportStep) =>
-      BUSY.includes(stepRef.current.kind) ? show(stepRef.current) : show(next),
+      BUSY.includes(currentRef.current.kind) ? show(currentRef.current) : show(next),
     [show],
   );
 
   const showFailure = useCallback(
-    (failure: Exclude<ImportFailure, {kind: 'question'}>, files: File[]) => {
-      const keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null;
-      setStep({kind: 'choose', files: keep ? files : [], failure});
-      if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
+    (
+      failure: Exclude<ImportFailure, {kind: 'question'}>,
+      files: File[],
+      keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null,
+    ) => {
+      const refused: ImportStep = {
+        kind: 'choose',
+        files: keep ? files : [],
+        failure,
+        refused: files.map(({name}) => name),
+      };
+      advance(refused);
+      if (!showsCurrent() && !(failure.kind === 'failed' && failure.toasted))
         notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
           id: NOTICE_IDS.failed,
+          action: {label: 'Check', run: () => reopen(refused)},
         });
     },
-    [setStep],
+    [advance, reopen, showsCurrent],
   );
 
   const showFailed = useCallback(
     (error: unknown, files: File[]) => {
       if (error instanceof SessionChangedError) {
         setBankId(null);
-        return setStep(START);
+        return advance(START);
       }
       const failure = toFailure(error, files, {mapper});
       if (failure.kind === 'question') {
         const question: ImportStep = {...failure, files};
-        setStep(question);
-        if (!openRef.current)
+        advance(question);
+        if (!showsCurrent())
           notice.failure(ACCOUNT_QUESTION_TITLE, {
             id: NOTICE_IDS.question,
             action: {label: 'Choose', run: () => reopen(question)},
@@ -233,12 +266,12 @@ export function useFileImport(place: ImportPlace) {
       }
       showFailure(failure, files);
     },
-    [mapper, reopen, setBankId, setStep, showFailure],
+    [advance, mapper, reopen, setBankId, showFailure, showsCurrent],
   );
 
   const showFound = useCallback(
     (found: Extract<ImportStep, {kind: 'found'}>) => {
-      if (BUSY.includes(stepRef.current.kind)) return show(stepRef.current);
+      if (BUSY.includes(currentRef.current.kind)) return show(currentRef.current);
       setBankId(found.bankId);
       show(found);
     },
@@ -257,8 +290,9 @@ export function useFileImport(place: ImportPlace) {
       }
       const attempt = ++reading.current;
       kept.current.clear();
-      kept.current.set('file', {kind: 'choose', files, failure: null});
-      setStep({kind: 'reading', files});
+      const chosen: ImportStep = {kind: 'choose', files, failure: null};
+      kept.current.set(addressKey(importAddress(chosen, bankRef.current)), chosen);
+      advance({kind: 'reading', files});
       try {
         const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
         if (attempt !== reading.current) return;
@@ -269,8 +303,8 @@ export function useFileImport(place: ImportPlace) {
           bankId: bankRef.current,
           preview,
         } satisfies ImportStep;
-        setStep(found);
-        if (!openRef.current)
+        advance(found);
+        if (!showsCurrent())
           notice(FOUND_TITLE, {
             id: NOTICE_IDS.found,
             action: {label: 'Check', run: () => showFound(found)},
@@ -279,7 +313,7 @@ export function useFileImport(place: ImportPlace) {
         if (attempt === reading.current) showFailed(error, files);
       }
     },
-    [previewFiles, setStep, showFailed, showFailure, showFound],
+    [advance, previewFiles, showFailed, showFailure, showFound, showsCurrent],
   );
 
   const nameAccounts = useCallback(
@@ -324,37 +358,42 @@ export function useFileImport(place: ImportPlace) {
   const importFound = useCallback(
     async (found: Extract<ImportStep, {kind: 'found'}>, names: readonly string[]) => {
       const {files, accountChoices, bankId, preview} = found;
-      setStep({kind: 'importing', files});
+      const connected = queryClient.getQueryData(bankConnectionsQueryOptions.queryKey);
+      const fillsHome = connected !== undefined && hasNoData(connected);
+      advance({kind: 'importing', files, fillsHome});
       try {
         const summary = await importFiles({files, accountChoices, bankId});
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
-        const firstRun = firstRunRef.current;
-        if (firstRun)
+        const fillsShownHome = fillsHome && firstRunRef.current;
+        if (fillsShownHome)
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();
-        if (firstRun && openRef.current) {
+        const isShown = showsCurrent();
+        putCurrent(START);
+        const done: ImportStep = {kind: 'summary', summary};
+        if (isShown && !fillsShownHome) return setStep(done);
+        if (isShown) {
           setOpen(false);
           place.close();
         }
-        setStep({kind: 'summary', summary});
-        if (!openRef.current)
-          notice(summaryTitle(summary), {
-            id: `bank-import-${summary.id}`,
-            action: {label: 'View', run: () => reopen({kind: 'summary', summary})},
-          });
+        notice(summaryTitle(summary), {
+          id: `bank-import-${summary.id}`,
+          action: {label: 'View', run: () => show(done)},
+        });
       } catch (error) {
         const failure =
           error instanceof SessionChangedError ? null : toFailure(error, files, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
           const kept = {...found, names, failure};
-          setStep(kept);
-          if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
+          advance(kept);
+          if (!showsCurrent() && !(failure.kind === 'failed' && failure.toasted))
             notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
               id: NOTICE_IDS.failed,
               action: {
                 label: 'Check',
-                run: () => (stepRef.current === kept ? showFound(kept) : reopen(stepRef.current)),
+                run: () =>
+                  currentRef.current === kept ? showFound(kept) : reopen(currentRef.current),
               },
             });
           return;
@@ -363,16 +402,20 @@ export function useFileImport(place: ImportPlace) {
       }
     },
     [
+      advance,
       importFiles,
       mapper,
       nameAccounts,
       place,
+      putCurrent,
       queryClient,
       reopen,
       setOpen,
       setStep,
+      show,
       showFailed,
       showFound,
+      showsCurrent,
     ],
   );
 
@@ -382,7 +425,7 @@ export function useFileImport(place: ImportPlace) {
       if (file === null) return;
       const controller = new AbortController();
       proposing.current = controller;
-      setStep({kind: 'proposing', files, file, failure});
+      advance({kind: 'proposing', files, file, failure});
       try {
         const proposal = await proposeLayout({
           file: files[file - 1],
@@ -390,28 +433,32 @@ export function useFileImport(place: ImportPlace) {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
-        setStep({kind: 'preview', files, file, failure, proposal});
+        const preview: ImportStep = {kind: 'preview', files, file, failure, proposal};
+        advance(preview);
+        if (!showsCurrent())
+          notice(COLUMNS_TITLE, {
+            id: NOTICE_IDS.columns,
+            action: {label: 'Check', run: () => reopen(preview)},
+          });
       } catch (error) {
-        if (controller.signal.aborted || error instanceof SessionChangedError) return;
+        if (controller.signal.aborted) return;
+        if (error instanceof SessionChangedError) return showFailed(error, files);
         const next = toFailure(error, files, {mapper, file});
         if (next.kind === 'question') return;
-        const keep = next.kind === 'failed' || next.mapFile !== null;
-        setStep({kind: 'choose', files: keep ? files : [], failure: next});
+        showFailure(next, files, next.kind === 'failed' || next.mapFile !== null);
       } finally {
         if (proposing.current === controller) proposing.current = null;
       }
     },
-    [mapper, proposeLayout, setStep],
+    [advance, mapper, proposeLayout, reopen, showFailed, showFailure, showsCurrent],
   );
 
   const cancelProposal = useCallback(() => {
     proposing.current?.abort();
     proposing.current = null;
-    setStep((current) =>
-      current.kind === 'proposing'
-        ? {kind: 'choose', files: current.files, failure: current.failure}
-        : current,
-    );
+    const step = currentRef.current;
+    if (step.kind === 'proposing')
+      setStep({kind: 'choose', files: step.files, failure: step.failure});
   }, [setStep]);
 
   const confirmProposal = useCallback(
@@ -424,12 +471,12 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         const failure = toFailure(error, step.files, {mapper, file: step.file});
         if (failure.kind !== 'refused') throw error;
-        setStep({kind: 'choose', files: failure.mapFile !== null ? step.files : [], failure});
+        showFailure(failure, step.files, failure.mapFile !== null);
         return;
       }
       await run(step.files);
     },
-    [confirmLayout, mapper, run, setStep],
+    [confirmLayout, mapper, run, showFailure],
   );
 
   const rejectProposal = useCallback(
@@ -463,7 +510,7 @@ export function useFileImport(place: ImportPlace) {
     ({keepsFailure = true}: {keepsFailure?: boolean} = {}) => {
       notice.close(NOTICE_IDS.failed);
       setOpen(true);
-      const current = stepRef.current;
+      const current = currentRef.current;
       if (BUSY.includes(current.kind) || (keepsFailure && isUnsettled(current)))
         return setStep(current);
       setBankId(null);
@@ -474,13 +521,22 @@ export function useFileImport(place: ImportPlace) {
 
   const goOn = useCallback(() => {
     Object.values(NOTICE_IDS).forEach((id) => notice.close(id));
-    show(stepRef.current);
+    show(currentRef.current);
   }, [show]);
+
+  const importAnother = useCallback(
+    ({bankId}: BankImportSummary) => {
+      if (BUSY.includes(currentRef.current.kind)) return setStep(currentRef.current);
+      setBankId(bankId !== null && isPickable(bankId) ? bankId : null);
+      setStep(FRESH);
+    },
+    [setBankId, setStep],
+  );
 
   const importDropped = useCallback(
     (files: File[]) => {
       setOpen(true);
-      if (BUSY.includes(stepRef.current.kind)) return setStep(stepRef.current);
+      if (BUSY.includes(currentRef.current.kind)) return setStep(currentRef.current);
       notice.close(NOTICE_IDS.failed);
       setBankId(null);
       void run(files);
@@ -488,49 +544,61 @@ export function useFileImport(place: ImportPlace) {
     [run, setBankId, setOpen, setStep],
   );
 
+  const miss = useCallback(() => {
+    setOpen(false);
+    place.missing();
+  }, [place, setOpen]);
+
   const openImported = useCallback(
     async (to: OpenedAt, importId: string) => {
-      const opening: ImportStep = {kind: 'opening', to, importId};
-      put(opening);
-      const isWaiting = () => stepRef.current === opening;
+      const opening: ImportedStep = {kind: 'opening', to, importId};
+      putImported(opening);
+      const isWaiting = () => importedRef.current === opening;
       try {
         const {imports} = await queryClient.ensureQueryData(bankImportsQueryOptions);
         if (!isWaiting()) return;
         const summary = imports.find(({id}) => id === importId);
-        if (!summary) return place.missing();
-        if (to === 'remove') return put({kind: 'remove', summary});
+        if (!summary) return miss();
+        if (to === 'remove') return putImported({kind: 'remove', summary});
         if (to === 'duplicates' && summary.rowsDoubtful > 0)
-          return put({kind: 'review', summary, count: summary.rowsDoubtful});
+          return putImported({kind: 'review', summary, count: summary.rowsDoubtful});
         setStep({kind: 'summary', summary});
       } catch (error) {
-        if (isWaiting()) put({...opening, error});
+        if (isWaiting()) putImported({...opening, error});
       }
     },
-    [place, put, queryClient, setStep],
+    [miss, putImported, queryClient, setStep],
   );
 
-  const resume = useCallback(
+  const follow = useCallback(
     (address: ImportAddress) => {
-      const current = stepRef.current;
-      if (current.kind === 'importing')
-        return place.show(importAddress(current, bankRef.current), {replace: true});
+      const {step: to, bank, import: importId} = address;
+      const wasShown = showsCurrent();
+      setOpen(true);
+      if (to === 'summary' || to === 'duplicates' || to === 'remove') {
+        if (!importId) return miss();
+        const shown = importedRef.current;
+        if (shown && addressKey(importAddress(shown, null)) === addressKey(address)) return;
+        return void openImported(to, importId);
+      }
+      putImported(null);
+      const current = currentRef.current;
+      const currentAddress = importAddress(current, bankRef.current);
+      if (addressKey(currentAddress) === addressKey(address)) return;
+      if (current.kind === 'importing' || (!wasShown && BUSY.includes(current.kind)))
+        return place.show(currentAddress, {replace: true});
       reading.current += 1;
       proposing.current?.abort();
       proposing.current = null;
-      const {step: to, bank, import: importId} = address;
-      if (to === 'bank') return put(START);
-      if (to === 'country') return put({kind: 'bankCountry'});
-      if (to === 'summary' || to === 'duplicates' || to === 'remove') {
-        if (importId) return void openImported(to, importId);
-        return place.missing();
-      }
+      if (to === 'bank') return putCurrent(START);
+      if (to === 'country') return putCurrent({kind: 'bankCountry'});
       setBankId(bank !== undefined && isPickable(bank) ? bank : null);
       const shown = kept.current.get(addressKey(address));
-      if (shown) return put(shown);
-      if (to === 'file') return put(FRESH);
+      if (shown) return putCurrent(shown);
+      if (to === 'file') return putCurrent(FRESH);
       setStep(to === 'tell' || to === 'told' ? FRESH : LOST);
     },
-    [openImported, place, put, setBankId, setStep],
+    [miss, openImported, place, putCurrent, putImported, setBankId, setOpen, setStep, showsCurrent],
   );
 
   return {
@@ -538,7 +606,8 @@ export function useFileImport(place: ImportPlace) {
     close: place.close,
     firstRun,
     setOpen,
-    step,
+    current,
+    step: imported ?? current,
     setStep,
     bankId,
     pickBank,
@@ -550,7 +619,8 @@ export function useFileImport(place: ImportPlace) {
     openNew,
     goOn,
     importDropped,
-    resume,
+    importAnother,
+    follow,
     openImported,
     propose,
     cancelProposal,

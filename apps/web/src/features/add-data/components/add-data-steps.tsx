@@ -17,7 +17,7 @@ import {
   type ImportPlace,
   useFileImport,
 } from '@/features/file-import/components/use-file-import';
-import {addressKey, importAddress} from '@/features/file-import/utils/step-address';
+import {addressKey} from '@/features/file-import/utils/step-address';
 import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {
@@ -77,7 +77,7 @@ export function AddDataSteps({
     [close, go, startedAsFirstRun],
   );
   const fileImport = useFileImport(importPlace);
-  const {setOpen, openNew, goOn, show, step, importDropped, resume, bankId} = fileImport;
+  const {setOpen, openNew, goOn, show, current, importDropped, follow} = fileImport;
 
   const startFailure = useFailureReport(CONNECT_START_FAILED, {
     toastId: 'bank-connection-start-failed',
@@ -100,9 +100,8 @@ export function AddDataSteps({
 
   useFollowedAddress(moves, {
     onTraversed: (to) => {
-      const showsImport = isImportAddress(to);
-      setOpen(showsImport);
-      if (showsImport && addressKey(to) !== addressKey(importAddress(step, bankId))) resume(to);
+      if (isImportAddress(to)) follow(to);
+      else setOpen(false);
     },
     onLeft: () => setOpen(false),
   });
@@ -114,7 +113,7 @@ export function AddDataSteps({
     if (showsImport && isImportOff) close();
   }, [close, isImportOff, showsImport]);
 
-  const busy = BUSY.includes(step.kind);
+  const busy = BUSY.includes(current.kind);
   useEffect(() => onState({open: isOpen, busy}), [busy, onState, isOpen]);
 
   const answer = useCallback(
@@ -209,7 +208,7 @@ export function AddDataSteps({
     const left = connectingBank()?.bank;
     return (
       <StartPage
-        importStep={step}
+        importStep={current}
         importState={importState()}
         hasImports={(imports.data?.length ?? 0) > 0}
         leftBank={bankSync && left ? left.name : null}
