@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -387,7 +387,7 @@ test.describe('First run', () => {
       await checkAndImport(addData.root);
       await expect(addData.heading('Building your Home')).toBeVisible();
       await addData.leave();
-      await page.getByRole('main').getByRole('button', {name: 'Add data'}).click();
+      await sidebar(page).addData.click();
       await expect(addData.goesOn).toContainText('Importing…');
     } finally {
       release();

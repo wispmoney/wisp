@@ -16,7 +16,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
-import {sentForm} from '../../utils/file-import';
+import {CHECKING, importSummary, mockFileImport, sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
@@ -37,6 +37,8 @@ const UNTESTED =
   "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
+
+const PICKER = 'Which bank is the file from?';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
@@ -114,6 +116,49 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByRole('button', {name: 'Change bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
     await expect(country).toContainText('France');
+  });
+
+  test('after a change of bank for another file of an import, a reload and Back keep the bank picked last', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockFileImport(page, {
+      imports: [
+        importSummary({
+          bankId: RABOBANK.id,
+          filesCount: 1,
+          statementGaps: [
+            {
+              bankAccountId: CHECKING.id,
+              from: '2026-06-01',
+              to: '2026-06-30',
+              amount: '-12.50',
+              currency: 'EUR',
+            },
+          ],
+        }),
+      ],
+    });
+    await page.goto('/add-data?step=history');
+    const sheet = addDataPage(page).root;
+    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
+    const steps = (name: string) =>
+      sheet.getByRole('list', {name: `How to get the file from ${name}`});
+    await sheet.getByRole('button', {name: /212 new/}).click();
+    await sheet.getByRole('button', {name: 'Import a statement'}).click();
+    await expect(steps(RABOBANK.name)).toBeVisible();
+    await sheet.getByRole('button', {name: 'Change bank'}).click();
+    await search.fill('bourso');
+    await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
+    await expect(steps(BOURSOBANK.name)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`bank=${BOURSOBANK.id}`));
+    await page.reload();
+    await expect(steps(BOURSOBANK.name)).toBeVisible();
+    await page.goBack();
+    await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
+    await page.goForward();
+    await expect(steps(BOURSOBANK.name)).toBeVisible();
   });
 
   test("shows a tested bank's export steps and imports its file with the bank's id", async ({

@@ -8,7 +8,8 @@ the browser's Back and a reload do what the address says.
 
 - **Chosen files live in memory.** After a reload, a step that needs them leads to the one before it, which asks for the file again and says why. An import's summary, possible duplicates and removal are read again by the import's id.
 - **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
-- **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload runs on, its outcome arrives as a notice, and Add data offers it first as **Continue**.
+- **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too.
+- **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
 - **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows and its step says it isn't available yet.
 
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
