@@ -324,11 +324,30 @@ test.describe('Connect a bank from Add data', () => {
     expect(await boxOf(retry)).toEqual(before);
   });
 
-  for (const [saved, aspspName, id] of [
-    ['only another bank', 'Example Old Bank', '00000000-0000-4000-8000-000000000095'],
-    ['this bank as it was before', BANK.name, MOCK_CONNECTION.id],
-  ])
-    test(`with ${saved} in the saved list, the new connection counts as still being read until Wisp answers and has read it`, async ({
+  const OLD_BANK = {
+    saved: 'only another bank',
+    aspspName: 'Example Old Bank',
+    id: '00000000-0000-4000-8000-000000000095',
+  };
+  const SAME_BANK = {
+    saved: 'this bank as it was before',
+    aspspName: BANK.name,
+    id: MOCK_CONNECTION.id,
+  };
+  const SUCCEEDS = {
+    ends: 'SUCCEEDED' as const,
+    says: /^Access approvedBalances receivedTransactions received$/,
+  };
+  const FAILS = {
+    ends: 'FAILED' as const,
+    says: /^Access approvedCouldn't get your transactions yet\./,
+  };
+  for (const {saved, aspspName, id, ends, says} of [
+    {...OLD_BANK, ...SUCCEEDS},
+    {...SAME_BANK, ...SUCCEEDS},
+    {...SAME_BANK, ...FAILS},
+  ] as const)
+    test(`with ${saved} in the saved list, nothing of the new connection counts as received until its own sync ends, which here ${ends}`, async ({
       page,
       freshAccount: _account,
     }) => {
@@ -378,11 +397,13 @@ test.describe('Connect a bank from Add data', () => {
       refuses = false;
       await expect(accounts).toHaveCount(2, {timeout: 20_000});
       await expect(heading('Reading your accounts')).toBeVisible();
-      await expect(root.getByRole('status')).toContainText('Getting your transactions');
+      await expect(root.getByRole('status')).toHaveText(
+        'Access approvedGetting your balancesYour transactions come next',
+      );
 
-      connections = [{...added, syncStatus: 'SUCCEEDED'}];
+      connections = [{...added, syncStatus: ends}];
       await expect(heading(`${BANK.name} connected`)).toBeVisible({timeout: 20_000});
-      await expect(root.getByRole('status')).toContainText('Transactions received');
+      await expect(root.getByRole('status')).toHaveText(says);
     });
 
   test('on a short touch screen, a finger scrolls the bank step to Continue', async ({

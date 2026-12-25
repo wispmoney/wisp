@@ -23,11 +23,6 @@ import {BankMarkOf, Joined} from './connect-steps';
 type Stage = 'done' | 'now' | 'next' | 'failed';
 
 const LIKELY_ROWS = 2;
-const TRANSACTIONS = {
-  done: 'Transactions received',
-  now: 'Getting your transactions',
-  next: 'Your transactions come next',
-} as const;
 
 const STAGE_ICONS: Record<Stage, ReactNode> = {
   done: <Check className='text-action' />,
@@ -75,7 +70,8 @@ export function BankConnected({
   const failure = useHeldFailure(read, !isLoadedThisPage);
   const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
   const isReading = !connection || isOnFirstFetch(connection) || isSyncInProgress(connection);
-  const isStuck = !isReading && connection.lastSyncedAt === null;
+  const isStuck =
+    !isReading && (connection.lastSyncedAt === null || connection.syncStatus === 'FAILED');
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';
   const shownBank =
     bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
@@ -131,7 +127,7 @@ export function BankConnected({
           {isLoadedThisPage ? (
             <ul role='status' className='mt-5'>
               <StageLine stage='done'>Access approved</StageLine>
-              <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
+              <Stages isRead={isRead} isStuck={isStuck} />
             </ul>
           ) : (
             <StageBones />
@@ -165,20 +161,7 @@ function StageBones() {
   );
 }
 
-function Stages({
-  connection,
-  isRead,
-  isStuck,
-}: {
-  connection: BankConnection | undefined;
-  isRead: boolean;
-  isStuck: boolean;
-}) {
-  const hasBalances =
-    isRead ||
-    connection?.bankAccounts.some(({currentBalanceAmount}) => currentBalanceAmount !== null) ===
-      true;
-  const stage = transactionStage(isRead, hasBalances);
+function Stages({isRead, isStuck}: {isRead: boolean; isStuck: boolean}) {
   if (isStuck)
     return (
       <StageLine stage='failed'>
@@ -187,17 +170,14 @@ function Stages({
     );
   return (
     <>
-      <StageLine stage={hasBalances ? 'done' : 'now'}>
-        {hasBalances ? 'Balances received' : 'Getting your balances'}
+      <StageLine stage={isRead ? 'done' : 'now'}>
+        {isRead ? 'Balances received' : 'Getting your balances'}
       </StageLine>
-      <StageLine stage={stage}>{TRANSACTIONS[stage]}</StageLine>
+      <StageLine stage={isRead ? 'done' : 'next'}>
+        {isRead ? 'Transactions received' : 'Your transactions come next'}
+      </StageLine>
     </>
   );
-}
-
-function transactionStage(isRead: boolean, hasBalances: boolean) {
-  if (isRead) return 'done';
-  return hasBalances ? 'now' : 'next';
 }
 
 function accountRows({bankAccounts}: BankConnection) {
