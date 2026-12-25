@@ -10,7 +10,9 @@ export function PageMessage({icon, ...message}: PageMessageProps & {icon: ReactN
   if (!useContext(InAppContext)) return <FullPageMessage {...message} />;
   return (
     <PageFrame>
-      <StateBlock announced titleAs='h1' icon={icon} {...message} />
+      <div className='mx-auto max-w-message'>
+        <StateBlock announced titleAs='h1' icon={icon} {...message} />
+      </div>
     </PageFrame>
   );
 }

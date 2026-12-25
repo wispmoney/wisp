@@ -44,15 +44,18 @@ export function DocumentLayout({
   }, []);
 
   return (
-    <div className='min-h-dvh bg-background text-foreground'>
+    <div data-old-column='' className='min-h-dvh bg-background text-foreground'>
       <header className='border-b'>
-        <div className='mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6'>
+        <div className='mx-auto flex min-h-14 max-w-5xl items-center justify-between px-4 md:px-6'>
           {!isInApp && (
-            <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
+            <Link to='/' aria-label='Wisp home' className='flex min-h-11 shrink-0 items-center'>
               <BrandSymbol size='link' />
             </Link>
           )}
-          <nav aria-label='Wisp pages' className={cn('flex gap-1', isInApp && '-ml-2')}>
+          <nav
+            aria-label='Wisp pages'
+            className={cn('flex flex-wrap gap-1', isInApp ? '-ml-2' : 'justify-end')}
+          >
             {DOCUMENTS.map(({to, label}) => (
               <Link
                 key={to}
@@ -70,7 +73,7 @@ export function DocumentLayout({
         </div>
       </header>
 
-      <div className='mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,42.5rem)] lg:gap-12 lg:py-12'>
+      <div className='mx-auto max-w-5xl px-4 py-8 md:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,42.5rem)] lg:gap-12 lg:py-12'>
         <aside className='hidden lg:block'>
           {headings.length > 1 && (
             <nav aria-label='On this page' className='sticky top-8'>

@@ -7,6 +7,7 @@ import {documentRequests} from '../../utils/documents';
 import {
   atLargeText,
   atUsualText,
+  boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -75,8 +76,7 @@ test('a page that breaks says so in the app: other pages open without a reload, 
   bankData,
 }) => {
   await addHistory(page, bankData);
-  let isBroken = true;
-  await pageCodeThrows(page, '**/assets/upcoming-*.js', {when: () => isBroken});
+  const mend = await pageCodeThrows(page, '**/assets/upcoming-*.js');
   await page.goto('/');
   await expectLoaded(page);
   const documents = documentRequests(page);
@@ -94,7 +94,7 @@ test('a page that breaks says so in the app: other pages open without a reload, 
   expect(documents).toEqual([]);
 
   await sidebar(page).item('Upcoming').click();
-  isBroken = false;
+  await mend();
   await reload.click();
   await expect(title).toHaveText('Upcoming');
   expect(documents).toEqual(['/upcoming']);
@@ -104,8 +104,7 @@ test('an error outside every page shows the same message alone, and Back to Home
   page,
   freshAccount: _account,
 }) => {
-  let isBroken = true;
-  await pageCodeThrows(page, '**/assets/settings-dialog-*.js', {when: () => isBroken});
+  const mend = await pageCodeThrows(page, '**/assets/settings-dialog-*.js');
   await page.goto('/settings/profile');
   const {title, symbol, reload} = message(page, 'This page stopped working');
   await expect(title).toHaveText('This page stopped working');
@@ -113,7 +112,7 @@ test('an error outside every page shows the same message alone, and Back to Home
   await expect(reload).toBeVisible();
   await expect(sidebar(page).navigation).toHaveCount(0);
 
-  isBroken = false;
+  await mend();
   await page.getByRole('button', {name: 'Back to Home'}).click();
   await expect(sidebar(page).current).toHaveText(/^Home/);
 });
@@ -122,9 +121,13 @@ const brandImages = (page: Page) =>
   page
     .locator('img')
     .filter({visible: true})
-    .evaluateAll(
-      (images: HTMLImageElement[]) =>
-        images.filter(({src}) => /aria-label=['"]Wisp['"]/.test(decodeURIComponent(src))).length,
+    .evaluateAll((images: HTMLImageElement[]) =>
+      images
+        .filter(({src}) => /aria-label=['"]Wisp['"]/.test(decodeURIComponent(src)))
+        .map((image) => {
+          const {width, height} = image.getBoundingClientRect();
+          return {width, height, shape: image.naturalWidth / image.naturalHeight};
+        }),
     );
 
 const SIGNED_OUT = [
@@ -151,7 +154,7 @@ async function brandImagesOn(page: Page, paths: string[], signedIn: boolean) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(page.getByTestId('page-content')).toHaveCount(signedIn ? 1 : 0);
-    shown[path] = await brandImages(page);
+    shown[path] = (await brandImages(page)).length;
   }
   return shown;
 }
@@ -177,3 +180,33 @@ for (const width of [390, 1440]) {
     expect(await brandImagesOn(page, paths, true)).toEqual(each(paths, width === 1440 ? 1 : 0));
   });
 }
+
+test('at 320px with 150% text, the logo keeps its size on every page signed out', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  await page.setViewportSize({width: 320, height: 800});
+  for (const path of [...SIGNED_OUT, ...EITHER_WAY]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await atLargeText(page, async () => {
+      const [{width, height, shape}] = await brandImages(page);
+      expect(height, path).toBeGreaterThanOrEqual(32);
+      expect(width / height, path).toBeCloseTo(shape, 1);
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+});
+
+test('at 1440px in the app, the message about a long address keeps a narrow column in the middle', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(LONG_ADDRESS);
+  const {announced, address} = message(page, "This page doesn't exist");
+  await expect(announced).toBeVisible();
+  const {x, width} = await boxOf(address);
+  expect(width).toBeLessThanOrEqual(384);
+  expect(Math.abs(x + width / 2 - 720)).toBeLessThan(1);
+});
