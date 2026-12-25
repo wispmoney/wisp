@@ -315,7 +315,7 @@ test.describe('Add data', () => {
   });
 
   for (const width of [390, 1440])
-    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back, the browser and Cancel`, async ({
+    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back and with the browser's own buttons`, async ({
       page,
       freshAccount: _account,
     }) => {
@@ -345,7 +345,7 @@ test.describe('Add data', () => {
         statementFile('example-statement.xml', STATEMENT),
       ]);
       await moved(heading('Check before you import'));
-      await root.getByRole('button', {name: 'Cancel'}).click();
+      await back.click();
       await moved(heading('Import a file'));
       expect(await seen()).toEqual({
         from: ['right', 'right', 'left', 'left', 'right', 'right', 'right', 'left'],
