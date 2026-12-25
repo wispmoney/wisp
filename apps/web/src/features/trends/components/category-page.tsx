@@ -101,9 +101,7 @@ function CategoryTitle({
     <header className='grid justify-items-start gap-1'>
       <InsightsBackLink search={search} title={categoryLabel(category)} />
       <div>
-        <h1 tabIndex={-1} className='text-page-title outline-none max-md:hidden'>
-          {categoryLabel(category)}
-        </h1>
+        <h1 className='text-page-title max-md:hidden'>{categoryLabel(category)}</h1>
         {span !== undefined && (
           <p className='mt-0.5 text-body-small text-muted-foreground'>
             {span ?? <TextBone className='w-[13em]' />}

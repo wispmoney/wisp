@@ -58,9 +58,7 @@ export function HomePage() {
         </>
       }
     >
-      <h1 tabIndex={-1} className='sr-only'>
-        Home
-      </h1>
+      <h1 className='sr-only'>Home</h1>
       <WaitingPage name='Home'>
         <HomeBody />
       </WaitingPage>

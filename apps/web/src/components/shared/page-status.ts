@@ -2,7 +2,11 @@ import {createContext, use, useEffect, useMemo, useRef, useState} from 'react';
 
 import {isShown} from '@/utils/is-shown';
 
-export const pageHeading = () => [...document.querySelectorAll<HTMLElement>('h1')].find(isShown);
+export function pageHeading() {
+  const heading = [...document.querySelectorAll<HTMLElement>('h1')].find(isShown);
+  heading?.setAttribute('tabindex', '-1');
+  return heading;
+}
 
 const QUIET = {text: '', isWaiting: false};
 
