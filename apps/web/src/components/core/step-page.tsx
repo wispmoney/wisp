@@ -34,7 +34,7 @@ export function StepFrame({
       className='h-dvh bg-paper'
       viewportClassName='scroll-pt-step-top scroll-pb-24 overscroll-auto'
     >
-      <div className='overflow-x-clip'>
+      <div className='relative overflow-x-clip'>
         <main className='step-frame font-text text-ink'>
           <header className='step-top'>
             <Button
