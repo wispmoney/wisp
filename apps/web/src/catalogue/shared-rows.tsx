@@ -27,6 +27,7 @@ import {
   IDENTITY_MARK,
   Identity,
   IdentityBones,
+  MarkRoom,
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
@@ -279,11 +280,20 @@ function PropertyRows() {
           <IdentityBones />
         </div>
       </Specimen>
+      <Specimen state='The room its mark takes'>
+        <div data-sample='mark-room'>
+          <MarkRoom>
+            <Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />
+          </MarkRoom>
+        </div>
+      </Specimen>
       <Specimen state='Header that keeps its height from step to step'>
-        {[
-          ['steady', 'Example Market', '−€11.71'],
-          ['steady-long', LONG_NAME, '−IDR 1,234,567,890.12'],
-        ].map(([sample, title, amount]) => (
+        {(
+          [
+            ['steady', 'Example Market', '−€11.71'],
+            ['steady-long', LONG_NAME, '−IDR 1,234,567,890.12'],
+          ] as const
+        ).map(([sample, title, amount]) => (
           <div key={sample} data-sample={sample}>
             <SteadyIdentity
               mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
@@ -364,7 +374,20 @@ function LinkRows() {
           icon={<Check />}
           iconTone='positive'
         />
-        <RowLink to='/' title='Salary' value='+€2,826.01' incoming />
+        <RowLink
+          data-sample='row-link-incoming'
+          to='/'
+          title='Salary'
+          value='+€2,826.01'
+          incoming
+        />
+        <RowLink
+          data-sample='row-link-quiet'
+          to='/'
+          title='Example Shop'
+          icon={<Check />}
+          iconTone='quiet'
+        />
         <RowLink
           data-sample='row-link-list'
           look='list'
@@ -373,6 +396,16 @@ function LinkRows() {
           title='Example Market'
           detail='Daily spending'
           value='−€11.71'
+        />
+        <RowLink
+          data-sample='row-link-second'
+          look='list'
+          to='/'
+          leading={BASKET}
+          title='Example Market'
+          detail='Daily spending'
+          value='−$12.80'
+          secondValue='−€11.71'
         />
       </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
@@ -419,7 +452,13 @@ function LinkRows() {
           title='Recurring payment'
           detail='Monthly · Next expected 18 Jul 2026'
         />
-        <Row look='ruled' title='Merchant history' detail='All accounts' onClick={nothing} />
+        <Row
+          data-sample='row-ruled-press'
+          look='ruled'
+          title='Merchant history'
+          detail='All accounts'
+          onClick={nothing}
+        />
         <div data-sample='row-ruled-loading'>
           <RuledRowBones />
         </div>
@@ -805,6 +844,7 @@ function PageStates() {
             title="Can't reach Wisp"
             detail="You're offline. Connect to the internet, then try again."
             action={<Button width='content'>Try again</Button>}
+            note='Code 503'
           />
         </div>
       </Specimen>

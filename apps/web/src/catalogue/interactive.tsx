@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import {type MouseEvent, useEffect, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, InlineAction} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
@@ -395,7 +395,7 @@ const TRANSACTIONS = [
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
   {id: 'cafe', title: 'Example Café', detail: 'Eating out · 17 Jun', value: '−€4.20'},
   {id: 'long', title: LONG_NAME, detail: `${UNBROKEN} · 16 Jun`, value: '−€1,234,567.89'},
-];
+] as const;
 
 function TransactionBody() {
   const [note, setNote] = useState('');
@@ -439,20 +439,22 @@ function PanelDemo() {
         ))}
       </div>
       <div ref={setHost} className='min-h-0' />
-      <Layer
-        open={depth > 0}
-        title='Transaction'
-        opener={opener}
-        panel={host}
-        onClose={() => pop()}
-        action={
-          <Button variant='header' data-sample='panel-undo'>
-            Undo
-          </Button>
-        }
-      >
-        <TransactionBody key={openId} />
-      </Layer>
+      {host && (
+        <Layer
+          open={depth > 0}
+          title='Transaction'
+          opener={opener}
+          panel={host}
+          onClose={() => pop()}
+          action={
+            <Button variant='header' data-sample='panel-undo'>
+              Undo
+            </Button>
+          }
+        >
+          <TransactionBody key={openId} />
+        </Layer>
+      )}
     </div>
   );
 }
@@ -1149,7 +1151,18 @@ function FieldStates() {
         </div>
       </Specimen>
       <Specimen state='Disabled'>
-        <TextField label='Note' disabled defaultValue='Birthday present' />
+        <div data-sample='text-field-disabled'>
+          <TextField label='Note' disabled defaultValue='Birthday present' />
+        </div>
+      </Specimen>
+      <Specimen state='With an action beside its label'>
+        <div data-sample='text-field-action'>
+          <TextField
+            label='Email'
+            labelAction={<InlineAction>Use another</InlineAction>}
+            defaultValue='user@example.com'
+          />
+        </div>
       </Specimen>
       <Specimen state='Long text'>
         <TextField label={LONG_NAME} defaultValue={UNBROKEN} />
@@ -1347,6 +1360,15 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />
+          </Specimen>
+          <Specimen state='Unfolded'>
+            <div data-sample='unfold-open'>
+              <Unfold open id='unfold-open'>
+                <Choice many checked>
+                  Example Shop
+                </Choice>
+              </Unfold>
+            </div>
           </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />

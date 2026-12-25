@@ -334,6 +334,18 @@ function FieldParts() {
           </FieldPair>
         </div>
       </Specimen>
+      <Specimen state='Two dates'>
+        <div data-sample='dates'>
+          <FieldPair holds='dates' failure={refusal(WRONG_AMOUNTS, false)}>
+            {() => (
+              <>
+                <TextField label='From' defaultValue='1 Jun 2026' />
+                <TextField label='To' defaultValue='18 Jun 2026' />
+              </>
+            )}
+          </FieldPair>
+        </div>
+      </Specimen>
       <Specimen state='One amount in the same place'>
         <div data-sample='amounts-one'>
           <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>

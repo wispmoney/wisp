@@ -576,6 +576,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Text button': [
+    {sample: 'text-busy-start', both: {height: 44}, wide: {height: 34}, ...paint('color', ACTION)},
     {
       sample: 'text',
       both: {
@@ -641,6 +642,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Button inside a sentence': [
     {
+      sample: 'button-inline',
+      both: {height: 22, paddingLeft: 6, fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'inline',
       both: {
         height: 22,
@@ -684,6 +691,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'header-busy', part: ':scope > span > span:first-child', both: {opacity: '0'}},
   ],
   'Icon button': [
+    {
+      sample: 'icon-disabled',
+      both: {width: 44, height: 44, opacity: '0.5'},
+      wide: {width: 36, height: 36},
+    },
+    {sample: 'icon-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
+    {
+      sample: 'icon-inverse',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', PAPER),
+    },
     {
       sample: 'icon-locked',
       both: {width: 44, height: 44, opacity: '0.5'},
@@ -856,6 +875,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
   ],
   Row: [
+    {sample: 'mark-effect', both: {width: 28, height: 28}},
+    {sample: 'mark-effect', part: 'svg', both: {width: 14.27, height: 14.27}},
     {
       sample: 'row',
       both: {height: 64, columnGap: 12, fontSize: 15.36},
@@ -969,6 +990,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-wrapped', both: {height: 69.19}, wide: {height: 51}},
   ],
   'Totals and headings': [
+    {sample: 'small-cents', part: '.text-cents', both: {fontSize: 9.79}},
     {
       sample: 'total',
       part: ':scope > span',
@@ -1001,10 +1023,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     ...statLines,
     {sample: 'figure-line', part: '.figure', both: {width: 148}},
     {sample: 'figure-line-wrapped', part: '.figure', both: {width: 176}},
-    {sample: 'figure-column', part: ':scope > :last-child', both: {width: 88}},
+    {sample: 'figure-column', part: ':scope > div > :last-child', both: {width: 88}},
     {
       sample: 'figure-column-wide',
-      part: ':scope > :last-child',
+      part: ':scope > div > :last-child',
       both: {width: 143.16},
       wide: {width: 128.24},
     },
@@ -1163,6 +1185,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Loading: [
+    {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
+    {
+      sample: 'bones-shape',
+      part: 'span',
+      both: {width: 96, height: 39},
+      wide: {height: 32},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'bones-word',
+      part: 'span > span',
+      both: {width: 96, height: 10.75},
+      wide: {height: 9.63},
+      ...paint('backgroundColor', SURFACE),
+    },
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
@@ -1229,6 +1266,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Sheet and popover': [
+    {sample: 'unfold-open', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: SHEET,
+      opener: 'above-open',
+      both: {borderRadius: '28px 28px 0px 0px', width: 390},
+      wide: {borderRadius: '20px', width: 370},
+    },
     {
       sample: SHEET,
       opener: 'filters-open',
@@ -1470,6 +1514,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Fields: [
     {
+      sample: 'text-field-disabled',
+      part: '[data-field]',
+      both: {height: 46, opacity: '0.5'},
+      wide: {height: 40},
+    },
+    {sample: 'text-field-action', part: 'button', ...paint('color', ACTION)},
+    {sample: 'text-field-action', both: {height: 90}, wide: {height: 74}},
+    {
       sample: 'field',
       part: 'label',
       both: {fontSize: 12.64, height: 18.95},
@@ -1496,6 +1548,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Fields in forms': [
+    {sample: 'dates', both: {height: 100.22}, wide: {height: 94.22}},
+    {sample: 'dates', part: '[data-field]', both: {width: 170.5}, wide: {width: 277.5}},
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
@@ -1988,6 +2042,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Selection bar': [
+    {sample: 'bar-all', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
     {
       sample: 'bar',
       part: '.selection-bar',
@@ -2133,6 +2188,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Facts and settings': [
+    {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
+    ...['steady', 'steady-long', 'steady-loading'].map((sample) => ({
+      sample,
+      both: {height: 254.48},
+      wide: {height: 252.33},
+    })),
+    {sample: 'steady-low', part: ':scope > div', both: {height: 161.28}, wide: {height: 159.13}},
+    ...['steady-line', 'steady-long-line'].map((sample) => ({sample, both: {height: 24}})),
     {
       sample: 'property-group',
       part: 'h3',
@@ -2268,11 +2331,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'steady', part: 'button', both: {height: 24}},
     {sample: 'property-busy', both: {height: 46}, wide: {height: 39}},
     {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
+    {
+      sample: 'row-link-incoming',
+      part: ':scope > span > span:last-child',
+      ...paint('color', COLOURS.positive),
+    },
+    {sample: 'row-link-quiet', part: 'svg', ...paint('color', INK_QUIET)},
+    {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
     {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
@@ -2382,6 +2452,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'task-long', both: {height: 162.5}, wide: {height: 88.75}},
   ],
   'Rows with a switch': [
+    {
+      sample: 'switch-waiting',
+      both: {height: 67.92, opacity: '0.5'},
+      wide: {height: 65.88},
+    },
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
     {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
     {sample: 'switch-saving', both: {opacity: '0.5'}},

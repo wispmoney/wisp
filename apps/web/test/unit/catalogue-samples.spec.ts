@@ -1,107 +1,144 @@
 import {expect, test} from 'vitest';
 
-import {
-  type Sources,
-  catalogueTestsOfToday,
-  missingSamples,
-  sourcesOfToday,
-  unmeasuredSamples,
-} from '../utils/part-samples';
+import {COMPONENTS, TEXT_STYLES} from '../catalogue/expected';
+import {missingSamples, sourcesOfToday} from '../utils/part-samples';
 
 const EXCEPTIONS = {
-  pieces: {
-    'draws nothing: tells the headings below it where to stop': ['GroupTop'],
-    'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
-    'only keeps the room of the longest label': ['WidestLabel'],
-  },
   unseen: {
     'places a part or finds it': ['className', 'viewportClassName', 'style', 'id', 'data-testid'],
-    'only whether the Tab key stops there': ['tabIndex'],
+    'only where the keyboard goes': ['tabIndex', 'refused'],
     'only read aloud': ['announced', 'sideLabel', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
     'only where the next step is scrolled to': ['placesItself'],
   },
-};
-const PROGRAM_TIMEOUT_MS = 60_000;
-
-const DOC = 'apps/web/docs/frontend-conventions.md, "Components"';
-
-test(
-  'every core part, and every variant and state a screen uses, has a sample on the catalogue page',
-  {timeout: PROGRAM_TIMEOUT_MS},
-  () => {
-    expect(
-      missingSamples(sourcesOfToday(), EXCEPTIONS),
-      `Add a sample in src/catalogue for each (${DOC}).`,
-    ).toEqual([]);
+  notAsked: {
+    'draws nothing: tells the headings below it where to stop': ['GroupTop'],
+    'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
+    'only keeps the room of the longest label': ['WidestLabel'],
+    'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },
-);
+  shownBy: {
+    Layer: ['LayerHeader', 'PopupContent', 'ScrollArea data-popup-body'],
+    Dialog: ['FailingLine'],
+    Choice: ['Tick', 'ChoiceLabel', 'ChoiceEnd', 'ChosenCheck'],
+    TextField: ['FieldFrame'],
+    PasswordField: ['IconButton variant=field'],
+    CopyFieldLook: ['CopyFieldLook hint', 'CopyFieldLook copyLabel', 'Button bleeds=start'],
+    SelectField: ['Menu open', 'MenuStartsAtChosen', 'MenuDivider'],
+    FailedLoad: ['InlineAction busyLabel'],
+    SearchList: ['SearchField input', 'SearchField fromRow'],
+    PaymentCalendar: ['FittingText whole'],
+  },
+};
+const PROGRAM = {timeout: 60_000};
 
-test('every named sample on the catalogue page is measured', () => {
+test('every core part, and every variant and state in use, has a measured sample', PROGRAM, () => {
   expect(
-    unmeasuredSamples(sourcesOfToday(), catalogueTestsOfToday()),
-    `Add what each should measure to test/catalogue/expected.ts (${DOC}).`,
+    missingSamples(
+      sourcesOfToday(),
+      [...Object.values(COMPONENTS).flat(), ...TEXT_STYLES],
+      EXCEPTIONS,
+    ),
+    'Add a sample with a data-sample name in src/catalogue that sets the prop outright, and what it should measure in test/catalogue/expected.ts (apps/web/docs/frontend-conventions.md, "Components").',
   ).toEqual([]);
 });
 
-const PART = `import {type ReactNode} from 'react';
-  const SIZES = {small: 'size-4', large: 'size-6'} as const;
-  export function Example({size = 'small', wraps, hint, spoken, children}: {
-    size?: keyof typeof SIZES; wraps?: boolean; hint?: ReactNode; spoken?: string; children: ReactNode;
-  }) { return <p aria-label={spoken} className={SIZES[size]} hidden={wraps}>{children}{hint}</p>; }
-  export function Unused() { return <p />; }
-  export function Piece() { return <p />; }`;
-const example = (screen: string, catalogue: string): Sources => ({
-  'src/components/core/example.tsx': PART,
-  'src/features/home/components/example-page.tsx': `import {Example as Shown} from '@/components/core/example';
-    export const Page = () => <>${screen}</>;`,
-  'src/catalogue/example.tsx': `import {Example, Unused} from '@/components/core/example';
-    export const Samples = () => <>${catalogue}</>;`,
-});
-const exceptions = {
-  pieces: {'part of another': ['Piece']},
-  unseen: {'only read aloud': ['spoken']},
-};
+const PARTS = `import {type ReactNode} from 'react';
+  export function Example({size = 'small', tone, wraps, hint, spoken, children}: {
+    size?: 'small' | 'large'; tone?: 'good' | 'bad'; wraps?: boolean; hint?: ReactNode;
+    spoken?: string; children: ReactNode;
+  }) { return <p aria-label={spoken} className={size + tone} hidden={wraps}>{children}{hint}</p>; }
+  type Filled = {variant?: 'filled'; label?: 'long' | 'count'; width?: 'full' | 'content'};
+  export function Press({variant, label, width}:
+    Filled | {variant: 'text'; label?: undefined; width?: undefined}) {
+    return <p className={[variant, label, width].join()} />;
+  }`;
+const found = (screen: string, catalogue: string, measured: string[], more = '', imports = '') =>
+  missingSamples(
+    {
+      'src/components/core/example.tsx': `${PARTS}${more}`,
+      'src/features/example-page.tsx': `import {Example as Shown, Press} from '@/components/core/example'; ${imports}
+        export const Page = ({tone, on}: {tone?: 'good' | 'bad'; on: boolean}) => <>${screen}</>;`,
+      'src/catalogue/example.tsx': `import {useState} from 'react';
+        import {Example, Press} from '@/components/core/example'; ${imports}
+        export function Samples() { const [on, setOn] = useState(false); return <>${catalogue}</>; }`,
+    },
+    measured.map((sample) =>
+      sample.endsWith('-open') ? {sample: '[data-layer]', opener: sample} : {sample},
+    ),
+    {
+      unseen: {'only read aloud': ['spoken']},
+      notAsked: {},
+      shownBy: {Example: ['Piece', 'Press variant=text']},
+    },
+  );
+const AT = '(src/features/example-page.tsx:2)';
+const PLAIN = `<Example data-sample='plain'>A</Example><p data-sample='press'><Press /></p>`;
+const plain = ['plain', 'press'];
 
 test(
-  'a part, variant or state without a sample is named with the place that uses it',
-  {timeout: PROGRAM_TIMEOUT_MS},
+  'each value code uses needs its own sample, with its place named when there is none',
+  PROGRAM,
   () => {
-    const screen = `<Shown size={location.hash ? 'large' : 'small'} wraps hint='Up to 9' spoken='A'>A</Shown>
-      <Shown size={chosen}>A</Shown>`;
-    const page = 'src/features/home/components/example-page.tsx:2';
-    expect(missingSamples(example(screen, '<Example>A</Example>'), exceptions)).toEqual([
-      'Unused (src/components/core/example.tsx)',
-      `Example size=large (${page})`,
-      `Example wraps (${page})`,
-      `Example hint (${page})`,
-      'Example size (src/features/home/components/example-page.tsx:3)',
+    const screen = `<Shown size={on ? 'large' : 'small'} tone={tone} wraps hint='9' spoken='A'>A</Shown>
+    <Press label='long' width='content' />`;
+    expect(found(screen, PLAIN, plain)).toEqual([
+      `Example size=large ${AT}`,
+      `Example tone=good ${AT}`,
+      `Example tone=bad ${AT}`,
+      `Example wraps ${AT}`,
+      `Example hint ${AT}`,
+      'Press label=long (src/features/example-page.tsx:3)',
+      'Press width=content (src/features/example-page.tsx:3)',
     ]);
+    const samples = `${PLAIN}<Press data-sample='long' label='long' />
+    <Press data-sample='content' {...{width: 'content' as const}} />
+    <Example data-sample='wraps' wraps hint='9'>A</Example>
+    {(['good', 'bad'] as const).map((tone) => <Example data-sample={\`tone-\${tone}\`} tone={tone}>A</Example>)}`;
+    const measured = [...plain, 'long', 'content', 'wraps', 'tone-good', 'tone-bad'];
+    expect(found(screen, samples, measured)).toEqual([`Example size=large ${AT}`]);
   },
 );
 
-test(
-  'a state counts as shown however the sample passes it, and one no screen uses is not asked for',
-  {timeout: PROGRAM_TIMEOUT_MS},
-  () => {
-    const catalogue = `<Unused />
-      {(['small', 'large'] as const).map((size) => <Example key={size} size={size}>A</Example>)}
-      <Example {...{hint: 'Up to 9'}}>A</Example>`;
-    const screen = `<Shown size='large' wraps={false} hint='Up to 9'>A</Shown>`;
-    expect(missingSamples(example(screen, catalogue), exceptions)).toEqual([]);
-  },
-);
+test('a sample counts only by a measured name and for what it surely draws', PROGRAM, () => {
+  const screen = `<Shown wraps>A</Shown>`;
+  const wraps = (sample: string) => `${PLAIN}<Example ${sample}>A</Example>`;
+  const missing = [`Example wraps ${AT}`];
+  expect(found(screen, wraps(`data-sample='wraps' wraps`), [...plain, 'wraps'])).toEqual([]);
+  expect(found(screen, wraps('wraps'), [...plain, 'wraps'])).toEqual(missing);
+  expect(found(screen, wraps(`data-sample='wraps' wraps`), plain)).toEqual(missing);
+  expect(found(screen, wraps(`data-sample='wraps' wraps={on}`), [...plain, 'wraps'])).toEqual(
+    missing,
+  );
+});
 
-test('a sample is measured by its name, also when either name is made from a list', () => {
-  const samples = `<p data-sample='bones-still' /><p data-sample='link-hover' />
-    {['bar'].map((place) => <p data-sample={\`line-\${place}\`} />)}<p data-sample='field-focus' />`;
-  const tests = {
-    'test/catalogue/expected.ts': `const all = [{sample: 'line-bar'}, {sample: 'bones'},
-      ...['field'].map((kind) => ({sample: \`\${kind}-focus\`}))];
-      page.locator('[data-sample="link-hover"]');
-      page.locator(\`\${sample}\${part}\`);`,
-  };
-  expect(unmeasuredSamples({'src/catalogue/example.tsx': samples}, tests)).toEqual([
-    'bones-still (src/catalogue/example.tsx)',
+test('what a button opens counts by the name of that button', PROGRAM, () => {
+  const sheet = `
+    export function Sheet({opener, tall}: {opener: Element | null; tall?: boolean}) {
+      return <div hidden={!opener}>{tall}</div>;
+    }`;
+  const sheets = `${PLAIN}<><button data-sample='tall-open' /><Sheet tall opener={null} /></>`;
+  const core = "import {Sheet} from '@/components/core/example';";
+  const all = (measured: string[]) =>
+    found('<Sheet tall opener={null} />', sheets, measured, sheet, core);
+  expect(all([...plain, 'tall-open'])).toEqual([]);
+  expect(all(plain)).toEqual([
+    'Sheet (src/components/core/example.tsx)',
+    'Sheet tall (src/features/example-page.tsx:2)',
   ]);
+});
+
+test('use inside core is no sample, and a listed piece is excused there only', PROGRAM, () => {
+  const inside = `
+    export function Piece() { return <Example wraps>A</Example>; }
+    export function Whole() { return <><Piece /><Press variant='text' /></>; }`;
+  const core = (state: string, line: number) =>
+    `${state} (src/components/core/example.tsx:${line})`;
+  const line = PARTS.split('\n').length + 1;
+  expect(found(`<Press variant='text' />`, PLAIN, plain, inside)).toEqual([
+    'Whole (src/components/core/example.tsx)',
+    core('Example wraps', line),
+    `Press variant=text ${AT}`,
+  ]);
+  expect(found('', PLAIN, ['press'], inside)).toContain('Example (shows other parts)');
 });
