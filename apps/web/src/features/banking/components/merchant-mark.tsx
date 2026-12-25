@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {categoryMark} from '../utils/bank-transaction-category-meta';
 import {toBankTransactionCategory} from '../utils/formatters';
-import {MerchantLogoTile} from './merchant-logo-tile';
+import {LogoImage, MerchantLogoTile} from './merchant-logo-tile';
 
 type Marked = Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowTreatment'>;
 
@@ -45,6 +45,10 @@ export function MerchantMark({
     );
   return <CategoryMark transaction={transaction} size={size} />;
 }
+
+export const LogoMark = ({src, size = 'row'}: {src: string; size?: keyof typeof LOGO_SIZE}) => (
+  <LogoImage src={src} className={cn(LOGO_SIZE[size], 'border-0')} />
+);
 
 export function SeriesMark({
   series: {merchantLogoUrl, category, direction},

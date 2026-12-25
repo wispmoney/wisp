@@ -130,7 +130,6 @@ const TEST_ID_REASONS = {
     'bank-step-skeleton',
     'bank-wordmark',
     'category-icon',
-    'payment-mark',
     'account-bank-logo',
     'accounts-header-total',
     'merchant-logo-tile',

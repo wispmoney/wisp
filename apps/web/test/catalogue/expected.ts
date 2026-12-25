@@ -62,6 +62,7 @@ const NEWSREADER_FIGURES = 'Newsreader Figures';
 
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
+const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', darkWide: '#887e85'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -120,6 +121,7 @@ export const COLOURS: Record<string, Themed> = {
   ink: INK,
   'ink-soft': {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'},
   'ink-quiet': INK_QUIET,
+  'ink-faint': INK_FAINT,
   paper: PAPER,
   surface: SURFACE,
   rule: RULE,
@@ -1857,6 +1859,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
     {
+      sample: 'tabs-alert',
+      part: '[role="tab"] svg',
+      both: {width: 16, height: 16},
+      ...paint('color', COLOURS.attention),
+    },
+    {
       sample: 'tab-hover',
       both: {scale: 'none'},
       ...paint('color', COLOURS['ink-soft']),
@@ -2052,17 +2060,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-22"]',
-      both: {height: 89, borderRadius: '26px', fontFamily: GEIST},
-      wide: {height: 87.3, borderRadius: '11px'},
+      both: {height: 48, borderRadius: '11px', fontFamily: GEIST},
+      wide: {height: 87.3},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {
       sample: 'payment-calendar',
-      part: '[data-day="2026-06-16"]',
-      both: {height: 89},
+      part: '[data-day="2026-06-23"]',
+      both: {height: 48},
       wide: {height: 87.3},
-      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_QUIET)),
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_SOFT)),
     },
+    ...['2026-06-15', '2026-07-18'].map((day) => ({
+      sample: 'payment-calendar',
+      part: `[data-day="${day}"]`,
+      both: {height: 48},
+      wide: {height: 87.3},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_FAINT)),
+    })),
+    ...['2026-06-22', '2026-07-01'].map((day) => ({
+      sample: 'payment-calendar-logos',
+      part: `[data-day="${day}"] > [aria-hidden] > :nth-child(2) > :first-child > *`,
+      both: {width: 23, height: 23},
+    })),
     {
       sample: 'payment-calendar-chosen',
       part: '[data-day="2026-06-22"]',
@@ -2087,16 +2107,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', DAY_LIT),
     },
     {
-      sample: 'payment-calendar',
-      part: '[data-day="2026-07-01"] .ring-2:first-child',
-      both: {borderRadius: '3.35544e+07px'},
-      wide: {borderRadius: '3.35544e+07px'},
-    },
-    {
-      sample: 'payment-calendar',
-      part: '[data-day="2026-07-01"] .ring-2:last-child',
-      both: {height: 23, borderRadius: '3.35544e+07px'},
-      wide: {borderRadius: '3.35544e+07px'},
+      sample: 'payment-calendar-logos',
+      part: '[data-day="2026-07-01"] > [aria-hidden] > :nth-child(2) > :last-child',
+      both: {height: 23, borderRadius: '3.35544e+07px', fontSize: 11.2},
     },
     {
       sample: 'payment-calendar-waits',
@@ -2106,7 +2119,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar-waits',
       part: '[data-day="2026-06-22"]',
-      both: {height: 89},
+      both: {height: 48},
       wide: {height: 87.3},
       ...paint('backgroundColor', SURFACE),
     },
@@ -2180,6 +2193,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
+    {
+      sample: 'fold-line',
+      part: 'p',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'fold-line-above', part: 'p', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
     {
@@ -2624,6 +2644,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 20.32},
       ...paint('color', INK),
     },
+    {sample: 'group-heading-icon', both: {height: 46}, wide: {height: 42}},
+    {
+      sample: 'group-heading-icon',
+      part: 'h2',
+      both: {fontFamily: NEWSREADER, fontSize: 22.24},
+      wide: {fontSize: 20.32},
+      ...paint('color', COLOURS.attention),
+    },
+    {
+      sample: 'group-heading-icon',
+      part: 'svg',
+      both: {width: 17.79, height: 17.79, strokeWidth: 1.8},
+      wide: {width: 16.26, height: 16.26},
+    },
+    {sample: 'group-heading-action', both: {height: 46}, wide: {height: 42}},
     {sample: 'row-dated', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'row-dated',

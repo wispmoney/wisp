@@ -96,7 +96,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
-- A payment calendar is a month grid from 1000 px, a date strip below. Only days with payments can be pressed, which narrows only the list.
+- A payment calendar shows whole weeks in equal boxes, without amounts below 1000 px. Pressing a payment day narrows only the list.
 
 ## States
 
@@ -122,7 +122,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together. Icon files: `config/app-icons.ts`.
-- Interface icons are Lucide at one stroke width, slightly heavier for the open page and smallest marks. Icons that mean something have a text equivalent.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. Beside serif letters they stand level.
 
 ## Enforcement
 
