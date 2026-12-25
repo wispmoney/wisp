@@ -252,9 +252,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(totalsRead, totals === undefined, {
-    scope: JSON.stringify(filters),
-  });
+  const totalsFailure = useHeldFailure(
+    totalsRead,
+    totals === undefined || totalsRead.isPlaceholderData,
+    {scope: JSON.stringify(filters)},
+  );
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -577,7 +579,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
     <ViewTotals
       inactive={picking}
-      totals={totals}
+      totals={totalsFailure ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
