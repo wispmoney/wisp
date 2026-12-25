@@ -63,6 +63,6 @@
   var symbol = document.createElement('img');
   symbol.src = script.src.replace(/[^/]*$/, dark ? 'mark-dark.svg' : 'mark-light.svg');
   symbol.alt = '';
-  symbol.setAttribute('style', 'width:4rem;height:4rem');
+  symbol.setAttribute('style', 'width:64px;height:64px');
   message.insertBefore(symbol, message.firstChild);
 })();

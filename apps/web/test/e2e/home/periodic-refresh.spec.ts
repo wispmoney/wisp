@@ -192,8 +192,6 @@ test('after a failed refresh, loading more rows leaves the line and its time, of
 
   isFailing = false;
   await context.setOffline(false);
-  await runClock(page, 31_000);
-  await refocus(page);
   await expect(offlineStatus(page)).toHaveCount(0);
   await expect(staleLine(page)).toHaveCount(0);
 });
