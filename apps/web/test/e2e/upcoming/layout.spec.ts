@@ -402,10 +402,11 @@ for (const {width, text} of [
 
     const parts = async () => {
       const calendarBox = await boxOf(calendar(page));
-      const list = page.getByRole('status', {name: 'Loading recurring payments'});
-      const heading = (await list.count())
-        ? list.locator('div > div').first()
-        : page.locator('main section[aria-label]:has(> ul)').first();
+      const heading = page
+        .getByRole('status', {name: 'Loading recurring payments'})
+        .locator('div > div')
+        .or(page.locator('main section[aria-label]:has(> ul)'))
+        .first();
       return {
         title: await boxOf(page.getByRole('heading', {level: 1})),
         all: await boxOf(page.getByRole('button', {name: 'All recurring'})),

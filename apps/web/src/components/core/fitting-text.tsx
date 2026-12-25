@@ -29,9 +29,9 @@ export function FittingText({texts}: {texts: FittingTexts}) {
       <span aria-hidden={shown !== full || undefined} className='block truncate'>
         {shown}
       </span>
-      {needed.map((text) => (
+      {needed.map((text, index) => (
         <span
-          key={text}
+          key={index}
           aria-hidden
           data-text={text}
           className='invisible absolute top-0 left-0 whitespace-nowrap after:content-[attr(data-text)]'

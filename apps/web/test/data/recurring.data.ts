@@ -344,7 +344,7 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
     }),
   );
   await mockBankConnections(page, [MOCK_CONNECTION]);
-  await mockApi<DataCoverage>(page, '**/data-coverage?**', {
+  await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
     from: '2026-01-01',
     to: '2026-10-14',
     lastCoveredDay: '2026-10-14',
