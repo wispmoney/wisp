@@ -4,7 +4,12 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectPressableAcross44px,
+} from '../../utils/layout';
 import {openTrends, shownPeriod} from '../../utils/trends';
 
 test.use({
@@ -248,11 +253,7 @@ test('Trends period and comparison choices are finger-sized and select quietly',
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Period'});
   await animationsSettled(periods);
-  for (const control of [
-    ...(await periods.getByRole('tab').all()),
-    periods.getByRole('button', {name: /^Show /}),
-  ])
-    expect((await boxOf(control)).height).toBeGreaterThanOrEqual(40);
+  await expectPressableAcross44px(periods);
   await periods.getByRole('tab', {name: 'Year'}).tap();
   await periods.getByRole('button', {name: /^Show /}).tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
