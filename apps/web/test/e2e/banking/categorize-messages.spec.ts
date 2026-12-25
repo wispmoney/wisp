@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
-import {categorizeWalk, expect, test} from '../../fixtures';
+import {categorizeWalk, expect, test, transactionList} from '../../fixtures';
 import {errorReply, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -118,6 +118,45 @@ test('an unconfirmed save fixes the ticks and the choice, and a second press sen
   await expect(walk.merchant('City Transit')).toBeVisible();
 });
 
+for (const {outcome, answer, message} of [
+  {
+    outcome: 'is refused',
+    answer: (page: Page) => errorReply(page, SAVE, {...REFUSED, times: 1}),
+    message: NOT_SAVED,
+  },
+  {
+    outcome: 'gets no reply',
+    answer: (page: Page) => loseReplies(page, SAVE, {arrives: false, times: 2}),
+    message: "Couldn't confirm whether the change was saved. Check it before you try again.",
+  },
+])
+  test(`a save that ${outcome} after Categorize was closed says so once, and Categorize opens clean`, async ({
+    page,
+  }) => {
+    await page.goto('/transactions?uncategorized=true');
+    const {categorize} = transactionList(page);
+    await categorize.click();
+    const walk = categorizeWalk(page);
+    await expect(walk.merchant('Example Market')).toBeVisible();
+    await answer(page);
+    const release = await holdRequests(page, SAVE, {times: 1});
+    try {
+      await walk.onTop(/^Groceries/).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await walk.close.click();
+      await expect(walk.root).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText(message);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    await categorize.click();
+    await expect(walk.merchant('Example Market')).toBeVisible();
+    await expect(walk.left).toHaveText('3 payments left');
+    await expect(walk.root.getByRole('alert')).toBeEmpty();
+    await expect(walk.onTop(/^Groceries/)).not.toHaveAttribute('aria-disabled');
+  });
+
 test('a list that fails to load says why with a code and Try again, and one that fails at the end keeps what was done', async ({
   page,
 }) => {
@@ -136,8 +175,12 @@ test('a list that fails to load says why with a code and Try again, and one that
   await walk.onTop(/^Groceries/).click();
   await expect(walk.merchant('City Transit')).toBeVisible();
   await rateLimited(page, EVERY, {times: 1});
-  await pressUntil(walk.skip, failed);
+  const notRead = walk.root.getByText("Couldn't load the transactions to categorize");
+  await pressUntil(walk.skip, notRead);
+  await expect(walk.whereItWent).toContainText('Groceries · 2 payments');
+  await expect(walk.finish).toBeVisible();
   await walk.root.getByRole('button', {name: 'Try again'}).click();
+  await expect(notRead).toHaveCount(0);
   await expect(walk.root.getByRole('heading', {name: '1 payment skipped'})).toBeVisible();
   await expect(walk.whereItWent).toContainText('Groceries · 2 payments');
 });
@@ -153,6 +196,12 @@ test('offline, no category can be pressed and the reason stands in words, while 
   await expect(walk.onTop(/^Groceries/)).toHaveAttribute('aria-disabled', 'true');
   expect(layoutShifts(before, await boxOf(walk.onTop(/^Groceries/)))).toEqual([]);
   await pressUntil(walk.skip, walk.merchant('City Transit'));
+  await pressUntil(walk.previous, walk.merchant('Example Market'));
+  await pressUntil(walk.next, walk.merchant('City Transit'));
+  await pressUntil(walk.skip, walk.root.getByRole('heading', {name: '3 payments skipped'}));
+  await expect(walk.root.getByText("You're offline")).toBeVisible();
+  await expect(walk.whereItWent.getByRole('listitem')).toHaveCount(2);
+  await pressUntil(walk.previous, walk.merchant('City Transit'));
   await pressUntil(walk.previous, walk.merchant('Example Market'));
   await context.setOffline(false);
   await expect(walk.onTop(/^Groceries/)).not.toHaveAttribute('aria-disabled');

@@ -39,14 +39,18 @@ const toNext = (walk: Walk): Walk => ({
   at: hasOpenSteps(walk) ? walk.at + 1 : walk.steps.length,
 });
 
+export const file = (walk: Walk, category: BankTransactionCategory, payments: string[]): Walk => ({
+  ...walk,
+  filed: {...walk.filed, ...Object.fromEntries(payments.map((payment) => [payment, category]))},
+});
+
 export function answer(walk: Walk, category: BankTransactionCategory, ticked: string[]): Walk {
   const {id} = walk.steps[walk.at];
   const wasDecided = !isOpen(walk, walk.steps[walk.at]);
   const answered = {
-    ...walk,
+    ...file(walk, category, ticked),
     answers: {...walk.answers, [id]: {category, ticked}},
     skipped: walk.skipped.filter((other) => other !== id),
-    filed: {...walk.filed, ...Object.fromEntries(ticked.map((payment) => [payment, category]))},
   };
   return wasDecided ? toNext(answered) : moveOn(answered);
 }

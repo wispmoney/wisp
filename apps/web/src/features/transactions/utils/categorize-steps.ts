@@ -17,6 +17,7 @@ type Payment = Pick<
 export type CategorizeStep<Row extends Payment = BankTransaction> = {
   id: string;
   payments: Row[];
+  convertedTo: string | null;
   suggestions: BankTransactionCategory[];
 };
 
@@ -37,7 +38,10 @@ function mostSuggested(payments: Payment[]) {
 
 const newestFirst = (a: Payment, b: Payment) => (b.date ?? '').localeCompare(a.date ?? '');
 
-export function stepsOf<Row extends Payment>(rows: Row[]): CategorizeStep<Row>[] {
+export function stepsOf<Row extends Payment>(
+  rows: Row[],
+  convertedTo: string | null,
+): CategorizeStep<Row>[] {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
     const key = row.merchantGroupId ? `${row.merchantGroupId}:${row.direction}` : row.id;
@@ -51,6 +55,7 @@ export function stepsOf<Row extends Payment>(rows: Row[]): CategorizeStep<Row>[]
     .map((payments) => ({
       id: payments[0].id,
       payments,
+      convertedTo,
       suggestions: mostSuggested(payments),
     }));
 }
@@ -74,6 +79,20 @@ export function totalOf(
     sum(payments.map(({amountInBaseCurrency}) => amountInBaseCurrency)),
     mainCurrency,
   );
+}
+
+export function withAmountsIn(
+  mainCurrency: string | null,
+  {payments, convertedTo}: CategorizeStep,
+  merchantRows: BankTransaction[] = [],
+): BankTransaction[] {
+  const read = new Map(
+    merchantRows.map(({id, amountInBaseCurrency}) => [id, amountInBaseCurrency]),
+  );
+  return payments.map((payment) => {
+    const known = convertedTo === mainCurrency ? payment.amountInBaseCurrency : null;
+    return {...payment, amountInBaseCurrency: read.get(payment.id) ?? known};
+  });
 }
 
 export function alreadyIn(rows: BankTransaction[], step: CategorizeStep) {

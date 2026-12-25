@@ -1,16 +1,16 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {useEffect, useRef} from 'react';
+import {type ReactNode, useEffect, useRef} from 'react';
 
 import {Row} from '@/components/core/row';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 
 import type {CategorizeList} from '../../api/every-transaction';
 import {type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';
 import {CategoryChoiceMark} from '../details/category-step';
-import {paymentsLabel} from './words';
 
 const LEFT_AS: Record<CategorizeList, string> = {
   uncategorized: 'Uncategorized',
@@ -20,10 +20,12 @@ const LEFT_AS: Record<CategorizeList, string> = {
 export function Done({
   walk,
   list,
+  failedRead,
   onStep,
 }: {
   walk: Walk;
   list: CategorizeList;
+  failedRead: ReactNode;
   onStep: (at: number) => void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -47,8 +49,9 @@ export function Done({
         tabIndex={-1}
         className='pb-3 font-display text-heading text-ink outline-none'
       >
-        {skipped > 0 ? `${paymentsLabel(skipped)} skipped` : 'All done'}
+        {skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done'}
       </h3>
+      {failedRead && <div className='pb-3'>{failedRead}</div>}
       <ul aria-label='What went where'>
         {rows.map(({at, step, places}) => (
           <li key={step.id}>
@@ -60,7 +63,7 @@ export function Done({
                 .map(([category, count]) =>
                   step.payments.length === 1 && places.length === 1 && count === 1
                     ? nameOf(category)
-                    : `${nameOf(category)} · ${paymentsLabel(count)}`,
+                    : `${nameOf(category)} · ${countLabel(count, 'payment')}`,
                 )
                 .join(', ')}
               onClick={() => onStep(at)}

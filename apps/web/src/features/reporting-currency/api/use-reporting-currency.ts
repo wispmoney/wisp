@@ -15,6 +15,7 @@ const MONEY_QUERY_ROOTS = [
   recurringQueryKeys.root,
   merchantQueryKeys.root,
   bankQueryKeys.connections,
+  bankQueryKeys.categorizeRoot,
 ];
 
 const RECALCULATING_POLL_INTERVAL_MS = 3_000;

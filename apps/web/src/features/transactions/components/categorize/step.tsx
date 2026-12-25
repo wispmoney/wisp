@@ -13,7 +13,7 @@ import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOutOfSight} from '@/hooks/use-out-of-sight';
@@ -22,12 +22,12 @@ import {cn} from '@/utils/cn';
 import {merchantTransactions} from '../../api/every-transaction';
 import {SAVE_FAILURES, type useCategorizeSave} from '../../hooks/use-categorize-save';
 import {useWhenAndWhere} from '../../hooks/use-when-and-where';
-import {type CategorizeStep, alreadyIn, totalOf} from '../../utils/categorize-steps';
+import {type CategorizeStep, alreadyIn, totalOf, withAmountsIn} from '../../utils/categorize-steps';
 import {offlineReason} from '../../utils/details';
+import {isShortcut} from '../../utils/shortcut';
 import {CategoryChoiceMark} from '../details/category-step';
 import {Payments} from './payments';
 import {PaymentsButton, SlimBar, StepHeader} from './step-header';
-import {paymentsLabel} from './words';
 
 const ROWS_AT_TOP = 3;
 const ROWS_IN_SIGHT = 4;
@@ -48,6 +48,8 @@ const viewOf = (element: HTMLElement) => {
 
 export function Step({
   step,
+  visit,
+  mainCurrency,
   answer,
   ticked,
   pressed,
@@ -57,6 +59,8 @@ export function Step({
   onChoose,
 }: {
   step: CategorizeStep;
+  visit: string;
+  mainCurrency: string | null;
   answer: BankTransactionCategory | undefined;
   ticked: string[];
   pressed: BankTransactionCategory | null;
@@ -74,8 +78,6 @@ export function Step({
   const paymentsId = useId();
   const online = useIsOnline();
   const wide = useWide();
-  const settings = useReportingCurrency();
-  const mainCurrency = settings.data?.recalculating ? null : (settings.data?.currency ?? null);
   const whenAndWhere = useWhenAndWhere();
   const figure = useOutOfSight<HTMLParagraphElement>();
 
@@ -85,7 +87,7 @@ export function Step({
   }, [takesFocus]);
 
   const merchant = useQuery({
-    ...merchantTransactions(payment.merchantGroupId ?? ''),
+    ...merchantTransactions(visit, payment.merchantGroupId ?? ''),
     enabled: isMany && payment.merchantGroupId !== null,
   });
   const failure = useHeldFailure(merchant, merchant.data === undefined);
@@ -96,7 +98,7 @@ export function Step({
 
   const marked = new Set(ticked);
   const changing: BankTransaction[] = [
-    ...payments,
+    ...withAmountsIn(mainCurrency, step, merchant.data),
     ...earlier.flatMap(({payments: rows}) => rows),
   ].filter(({id}) => marked.has(id));
   const incoming = Number(payment.amount) > 0;
@@ -137,9 +139,8 @@ export function Step({
     const slim = parseFloat(
       getComputedStyle(box.querySelector('[data-field]')!.parentElement!).top,
     );
-    const missing =
-      box.querySelector<HTMLElement>('[role=option]')!.offsetHeight * rows -
-      (view.clientHeight - place);
+    const row = box.querySelector<HTMLElement>('[role=option]');
+    const missing = (row?.offsetHeight ?? 0) * rows - (view.clientHeight - place);
     if (missing <= 0) return;
     const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
     view.scrollBy({
@@ -161,9 +162,7 @@ export function Step({
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (!wide || event.defaultPrevented || event.repeat) return;
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if ((event.target as Element | null)?.closest?.('input, textarea, select')) return;
+      if (!wide || !isShortcut(event)) return;
       const category = top[Number(event.key) - 1];
       if (category && !lockOf(category)) onChoose(category);
       else if (event.key === '/') {
@@ -211,7 +210,7 @@ export function Step({
             controls={paymentsId}
             onPress={() => setWantsPayments(!wantsPayments)}
           >
-            {paymentsLabel(count)}
+            {countLabel(count, 'payment')}
           </PaymentsButton>
         ) : (
           <p className='max-w-full truncate'>{whenAndWhere(payment)}</p>

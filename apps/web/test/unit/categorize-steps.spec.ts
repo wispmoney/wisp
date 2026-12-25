@@ -1,11 +1,17 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {expect, it} from 'vitest';
 
-import {alreadyIn, stepsOf, totalOf} from '@/features/transactions/utils/categorize-steps';
+import {
+  alreadyIn,
+  stepsOf as readSteps,
+  totalOf,
+  withAmountsIn,
+} from '@/features/transactions/utils/categorize-steps';
 import {
   add,
   answer,
   back,
+  file,
   pass,
   paymentsLeft,
   paymentsSkipped,
@@ -28,6 +34,8 @@ const payment = (id: string, more: Partial<BankTransaction> = {}) =>
     categoryWaitingUntil: null,
     ...more,
   }) as BankTransaction;
+
+const stepsOf = (rows: BankTransaction[]) => readSteps(rows, 'EUR');
 
 const idsOf = (rows: BankTransaction[]) =>
   stepsOf(rows).map(({payments}) => payments.map(({id}) => id));
@@ -88,6 +96,15 @@ it.each([
   expect(totalOf(payments, 'EUR')?.replace(/\s/g, ' ') ?? null).toBe(total);
 });
 
+it('keeps converted amounts to the currency they were read in, and takes the merchant’s newer ones', () => {
+  const [step] = stepsOf([payment('own', {merchantGroupId: 'a', amountInBaseCurrency: '-10.00'})]);
+  const amounts = (currency: string | null, rows?: BankTransaction[]) =>
+    withAmountsIn(currency, step, rows).map(({amountInBaseCurrency}) => amountInBaseCurrency);
+  expect(amounts('EUR')).toEqual(['-10.00']);
+  expect(amounts('USD')).toEqual([null]);
+  expect(amounts('USD', [payment('own', {amountInBaseCurrency: '-11.00'})])).toEqual(['-11.00']);
+});
+
 it('lists the merchant’s categorized payments of the same direction, one group per category', () => {
   const [step] = stepsOf([payment('own', {merchantGroupId: 'a'})]);
   const done = (id: string, category: BankTransaction['category'], more = {}) =>
@@ -124,6 +141,15 @@ it('counts what is left, and an unticked payment as skipped', () => {
   expect(paymentsLeft(walk)).toBe(4);
   walk = answer(walk, 'GROCERIES', ['a1']);
   expect([at(walk), paymentsLeft(walk), paymentsSkipped(walk)]).toEqual(['b', 2, 3]);
+  expect(whereItWent(walk, walk.steps[0])).toEqual([
+    ['GROCERIES', 1],
+    [null, 1],
+  ]);
+});
+
+it('counts the saved part of a step as done and only the rest as skipped', () => {
+  const walk = pass(file(walkOf(), 'GROCERIES', ['a1']));
+  expect([at(walk), paymentsSkipped(walk)]).toEqual(['b', 3]);
   expect(whereItWent(walk, walk.steps[0])).toEqual([
     ['GROCERIES', 1],
     [null, 1],

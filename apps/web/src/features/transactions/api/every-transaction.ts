@@ -2,6 +2,7 @@ import {queryOptions} from '@tanstack/react-query';
 import type {BankTransaction, BankTransactionsResponse} from '@wisp/contracts';
 
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
+import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {api} from '@/utils/api';
 
@@ -44,17 +45,24 @@ async function readEvery(filters: BankTransactionFilterParams, signal: AbortSign
 
 export type CategorizeList = 'uncategorized' | 'waiting';
 
-export const transactionsToCategorize = (list: CategorizeList, read: 'first' | 'last') =>
+const ofVisit = (visit: string, ...read: string[]) =>
+  [...bankQueryKeys.categorizeRoot, visit, ...read] as const;
+
+export const transactionsToCategorize = (
+  visit: string,
+  list: CategorizeList,
+  read: 'first' | 'last',
+) =>
   queryOptions({
-    queryKey: ['categorize', list, read],
+    queryKey: ofVisit(visit, list, read),
     queryFn: ({signal}) => readEvery({[list]: true}, signal),
     staleTime: Infinity,
     gcTime: 0,
   });
 
-export const merchantTransactions = (merchantGroup: string) =>
+export const merchantTransactions = (visit: string, merchantGroup: string) =>
   queryOptions({
-    queryKey: ['categorize', 'merchant', merchantGroup],
+    queryKey: ofVisit(visit, 'merchant', merchantGroup),
     queryFn: ({signal}) => readEvery({merchantGroup}, signal),
     staleTime: Infinity,
     gcTime: 0,

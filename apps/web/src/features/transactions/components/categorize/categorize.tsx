@@ -12,32 +12,36 @@ import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useWide} from '@/components/core/use-wide';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 
 import {type CategorizeList, transactionsToCategorize} from '../../api/every-transaction';
 import {type Filing, useCategorizeSave} from '../../hooks/use-categorize-save';
+import {useMainCurrency} from '../../hooks/use-main-currency';
 import {stepsOf} from '../../utils/categorize-steps';
 import {
   type Walk,
   add,
   answer,
   back,
+  file,
   isDecided,
   pass,
   paymentsIn,
   paymentsLeft,
   startWalk,
 } from '../../utils/categorize-walk';
+import {isShortcut} from '../../utils/shortcut';
 import {Done} from './done';
 import {Step} from './step';
 import {StepHeaderBones} from './step-header';
-import {paymentsLabel} from './words';
 
 const TICK_SHOWN_MS = 320;
 const DOUBLE_PRESS_MS = 250;
 const BONES = 5;
 const LOADING = 'Loading transactions to categorize';
+const NOT_LOADED = "Couldn't load the transactions to categorize";
 
 type CategorizeProps = {
   open: boolean;
@@ -83,25 +87,43 @@ function CategorizeVisit({
   opener,
   onClose,
 }: CategorizeProps & {alreadyOpen: boolean}) {
-  const first = useQuery({...transactionsToCategorize(list, 'first'), enabled: open});
+  const [visit] = useState(() => crypto.randomUUID());
+  const mainCurrency = useMainCurrency();
   const [walk, setWalk] = useState<Walk | null>(null);
-  if (first.data && !walk) setWalk(startWalk(stepsOf(first.data)));
-  const atEnd = walk !== null && walk.at >= walk.steps.length;
-  const last = useQuery({
-    ...transactionsToCategorize(list, 'last'),
-    enabled: open && atEnd && walk.steps.length > 0,
+  const first = useQuery({
+    ...transactionsToCategorize(visit, list, 'first'),
+    enabled: open && !walk,
   });
+  if (first.data && !walk) setWalk(startWalk(stepsOf(first.data, mainCurrency)));
+  const atEnd = walk !== null && walk.at >= walk.steps.length;
   const [hasLast, setHasLast] = useState(false);
+  const last = useQuery({
+    ...transactionsToCategorize(visit, list, 'last'),
+    enabled: open && atEnd && walk.steps.length > 0 && !hasLast,
+  });
   if (last.data && atEnd && !hasLast) {
     setHasLast(true);
     const known = new Set(walk.steps.flatMap(({payments}) => payments.map(({id}) => id)));
-    setWalk(add(walk, stepsOf(last.data.filter(({id}) => !known.has(id)))));
+    setWalk(
+      add(
+        walk,
+        stepsOf(
+          last.data.filter(({id}) => !known.has(id)),
+          mainCurrency,
+        ),
+      ),
+    );
   }
   const reading = walk ? last : first;
   const failure = useHeldFailure(reading, reading.data === undefined, walk ? 'last' : 'first');
   const isPaused = reading.data === undefined && reading.isPaused;
   const shownFailure: Failure | undefined =
     failure ?? (isPaused ? {error: null, retry: reading.refetch} : undefined);
+
+  const isFinished = atEnd && (walk.steps.length === 0 || hasLast);
+  const [endStands, setEndStands] = useState(false);
+  if (atEnd && shownFailure && !endStands) setEndStands(true);
+  const isDone = isFinished || (atEnd && endStands);
 
   const left = walk ? paymentsLeft(walk) : 0;
   const all = walk ? paymentsIn(walk) : 0;
@@ -111,7 +133,12 @@ function CategorizeVisit({
   const [ticks, setTicks] = useState<Record<string, string[]>>({});
   const ticked = step && (ticks[step.id] ?? given?.ticked ?? step.payments.map(({id}) => id));
   const [held, setHeld] = useState<Filing | null>(null);
-  const save = useCategorizeSave(setHeld);
+  const save = useCategorizeSave({
+    open,
+    onSaved: setHeld,
+    onPartSaved: ({category, transactionIds}) =>
+      setWalk((current) => current && file(current, category, transactionIds)),
+  });
   const movedAt = useRef(0);
   const [hasMoved, setHasMoved] = useState(false);
   const move = (next: Walk) => {
@@ -124,9 +151,7 @@ function CategorizeVisit({
   };
   const isBusy = save.isSaving || held !== null;
   const isReady = () => !isBusy && performance.now() - movedAt.current > DOUBLE_PRESS_MS;
-  const goOn = useEffectEvent(({category, transactionIds}: Filing) =>
-    move(answer(walk!, category, transactionIds)),
-  );
+  const goOn = useEffectEvent(({category}: Filing) => move(answer(walk!, category, ticked!)));
   useEffect(() => {
     if (!held) return;
     const timer = window.setTimeout(() => goOn(held), TICK_SHOWN_MS);
@@ -137,19 +162,20 @@ function CategorizeVisit({
     if (walk && step && isReady()) move(pass(walk));
   };
   const previous = () => {
-    if (walk && step && walk.at > 0 && isReady()) move(back(walk));
+    if (walk && walk.at > 0 && !isFinished && isReady()) move(back(walk));
   };
   const choose = (category: BankTransactionCategory) => {
     if (!walk || !ticked?.length || !isReady()) return;
+    if (save.isUnconfirmed) return save.sendAgain();
     if (given?.category === category && sameTicks(given.ticked, ticked)) return move(pass(walk));
-    save.save({category, transactionIds: ticked});
+    const unsaved = ticked.filter((id) => walk.filed[id] !== category);
+    if (unsaved.length === 0) return move(answer(walk, category, ticked));
+    save.save({category, transactionIds: unsaved});
   };
 
   const wide = useWide();
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.repeat || !step) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if ((event.target as Element | null)?.closest?.('input, textarea, select')) return;
+    if (!isShortcut(event)) return;
     if (event.key === 'ArrowLeft') previous();
     else if (event.key === 'ArrowRight') skip();
     else return;
@@ -162,12 +188,13 @@ function CategorizeVisit({
     return () => window.removeEventListener('keydown', listener);
   }, [open, wide]);
 
-  const isDone = walk !== null && !step && (walk.steps.length === 0 || last.data !== undefined);
   const screen = () => {
     if (walk && step && ticked)
       return (
         <Step
           step={step}
+          visit={visit}
+          mainCurrency={mainCurrency}
           answer={given?.category}
           ticked={ticked}
           pressed={held?.category ?? null}
@@ -177,16 +204,20 @@ function CategorizeVisit({
           onChoose={choose}
         />
       );
-    if (isDone) return <Done walk={walk} list={list} onStep={(at) => move({...walk, at})} />;
+    if (isDone)
+      return (
+        <Done
+          walk={walk}
+          list={list}
+          failedRead={
+            shownFailure && <FailedLoad showsCode title={NOT_LOADED} failure={shownFailure} />
+          }
+          onStep={(at) => move({...walk, at})}
+        />
+      );
     if (shownFailure)
       return (
-        <FailedLoad
-          size='page'
-          titleAs='h3'
-          showsCode
-          title="Couldn't load the transactions to categorize"
-          failure={shownFailure}
-        />
+        <FailedLoad size='page' titleAs='h3' showsCode title={NOT_LOADED} failure={shownFailure} />
       );
     return (
       <>
@@ -200,10 +231,10 @@ function CategorizeVisit({
     if (!step || !ticked) return '';
     const name = resolveBankTransactionDisplayTitle(step.payments[0]);
     const extra = ticked.length > step.payments.length ? ticked.length : step.payments.length;
-    return `${paymentsLabel(left)} left. ${name}, ${ticked.length} of ${paymentsLabel(extra)} ticked.`;
+    return `${countLabel(left, 'payment')} left. ${name}, ${ticked.length} of ${countLabel(extra, 'payment')} ticked.`;
   };
   const footer = () => {
-    if (isDone) return <Button onClick={onClose}>Back to Transactions</Button>;
+    if (isFinished) return <Button onClick={onClose}>Back to Transactions</Button>;
     return (
       <>
         <Button
@@ -211,24 +242,30 @@ function CategorizeVisit({
           icon={<ChevronLeft />}
           trailingIcon={<KeyHint>←</KeyHint>}
           aria-keyshortcuts='ArrowLeft'
-          disabled={!step || walk?.at === 0}
+          disabled={!walk || walk.at === 0}
           aria-disabled={isBusy || undefined}
           onClick={previous}
         >
           Previous
         </Button>
-        <Button
-          variant='text'
-          className='ml-auto'
-          icon={<KeyHint>→</KeyHint>}
-          trailingIcon={<ChevronRight />}
-          aria-keyshortcuts='ArrowRight'
-          disabled={!step}
-          aria-disabled={isBusy || undefined}
-          onClick={skip}
-        >
-          {walk && step && isDecided(walk, step) ? 'Next' : 'Skip for now'}
-        </Button>
+        {isDone ? (
+          <Button variant='text' className='ml-auto' onClick={onClose}>
+            Back to Transactions
+          </Button>
+        ) : (
+          <Button
+            variant='text'
+            className='ml-auto'
+            icon={<KeyHint>→</KeyHint>}
+            trailingIcon={<ChevronRight />}
+            aria-keyshortcuts='ArrowRight'
+            disabled={!step}
+            aria-disabled={isBusy || undefined}
+            onClick={skip}
+          >
+            {walk && step && isDecided(walk, step) ? 'Next' : 'Skip for now'}
+          </Button>
+        )}
       </>
     );
   };

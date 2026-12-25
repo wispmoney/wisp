@@ -14,6 +14,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {errorReply, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -27,7 +28,10 @@ import {
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {refocus} from '../../utils/saved-data';
 import {pressUntil} from '../../utils/transaction-category';
+import {REFUSED} from '../../utils/transaction-correction';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -315,6 +319,14 @@ test.describe('on a touch phone', () => {
     await animationsSettled(walk.root);
     await expectPressableAcross44px(walk.root);
     await expect(walk.search).not.toBeFocused();
+    const thrown: Error[] = [];
+    page.on('pageerror', (error) => thrown.push(error));
+    await walk.search.fill('zzz');
+    await expect(walk.root.getByText('No categories found.')).toBeVisible();
+    await walk.search.blur();
+    await walk.search.tap();
+    await expect(walk.search).toBeFocused();
+    expect(thrown).toEqual([]);
     await swipeDrawerDown(page, walk.root);
     await expect(walk.root).toHaveCount(0);
     await expect(filterChip(page, 'Uncategorized')).toBeVisible();
@@ -399,6 +411,113 @@ function bulkName(index: number) {
   if (index % 3 === 0) return 'Example Bulk';
   return index === 1 ? 'Example Single' : 'Example Later';
 }
+
+test('Categorize opened again after closing starts from what is left', async ({page, bankData}) => {
+  await bankData(market());
+  const walk = await openFromList(page);
+  await walk.onTop(/^Shopping/).click();
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await walk.close.click();
+  await transactionList(page).categorize.click();
+  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await expect(walk.previous).toBeDisabled();
+});
+
+test("a merchant's transactions that fail to load say so in Categorize and in the details, and Try again brings them", async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(market());
+  let failing = true;
+  await rateLimited(page, /\/bank-transactions\?.*merchantGroup/, {when: () => failing});
+  const walk = await openFromList(page);
+  const retry = async (scope: Locator) => {
+    await expect(scope.getByText("Couldn't load this merchant's transactions")).toBeVisible();
+    failing = false;
+    await scope.getByRole('button', {name: 'Try again'}).click();
+  };
+  await walk.payments.click();
+  await retry(walk.root);
+  await expect(walk.alreadyIn('Shopping').getByRole('checkbox')).toHaveCount(1);
+
+  failing = true;
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await details.merchantHistory.click();
+  await retry(details.root);
+  await expect(details.history).toHaveCount(5);
+});
+
+test('a merchant paid in two currencies shows its total in the main one, also when that changes during the step', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  const paid = (amount: string, instructedAmount: string, instructedCurrency: string) =>
+    open(0, '2026-11-10', 'Example Kiosk', {amount, instructedAmount, instructedCurrency});
+  await bankData({
+    accounts: [
+      {name: 'Example Euro Account', transactions: [paid('-10.00', '11.00', 'USD')]},
+      {
+        name: 'Example Dollar Account',
+        currency: 'USD',
+        transactions: [paid('-11.00', '10.00', 'EUR')],
+      },
+    ],
+  });
+  const laterSync = () => bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
+  await chooseCurrencyElsewhere(page, 'EUR');
+  await laterSync();
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(LINK);
+  const walk = categorizeWalk(page);
+  await expect(walk.payments).toHaveText('2 payments');
+  await expect(walk.amount).toHaveText('-€20.00');
+
+  await chooseCurrencyElsewhere(page, 'USD');
+  await refocus(page);
+  await expect(walk.amount).toHaveCount(0);
+  await expect(walk.payments).toHaveText('2 payments');
+  await laterSync();
+  await expect(walk.amount).toHaveText('-$22.00', {timeout: 10_000});
+});
+
+test('a save past 500 payments that is refused halfway says how many it saved, and Try again sends the rest', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  for (let from = 0; from < 700; from += 350)
+    await bankData({
+      accounts: [
+        {
+          transactions: Array.from({length: 350}, (_, index) =>
+            open(from + index, '2026-11-08', 'Example Bulk'),
+          ),
+        },
+      ],
+    });
+  await errorReply(page, '**/bank-transactions/bulk-category', {
+    ...REFUSED,
+    times: 1,
+    when: (request) =>
+      (request.postDataJSON() as BankTransactionBulkCategoryUpdate).transactionIds?.length === 200,
+  });
+  const filings = recordFilings(page);
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(LINK);
+  const walk = categorizeWalk(page);
+  const groceries = walk.categories.getByRole('option', {name: /^Groceries/});
+  await groceries.click();
+  await expect(groceries).toContainText('Saved 500 of 700 payments. Try again for the rest.');
+  await walk.skip.click();
+  await expect(walk.root.getByRole('heading', {name: '200 payments skipped'})).toBeVisible();
+  await expect(walk.whereItWent).toContainText('Groceries · 500 payments');
+  await walk.whereItWent.getByRole('button').click();
+  await pressUntil(groceries, walk.root.getByRole('heading', {name: 'All done'}));
+  expect(filings.map(({ids}) => ids.length)).toEqual([500, 200]);
+});
 
 test('Categorize offers every payment once past the first thousand, each merchant whole', async ({
   page,
