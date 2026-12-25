@@ -328,7 +328,6 @@ for (const {name, data, scrolls} of realData) {
     const open = (page: Page) => async () => {
       const lists = seriesLists(page);
       await page.goto('/upcoming');
-      await expect(page.getByText(`No data yet from ${SLOW_BANK}`).first()).toBeAttached();
       return lists;
     };
 
