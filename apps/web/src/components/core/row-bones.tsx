@@ -1,6 +1,7 @@
 import {cn} from '@/utils/cn';
 
-import {LIST_COLUMNS} from './row-columns';
+import {LineBone, WordBone} from './line-bone';
+import {LIST_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
 
 type RowBonesProps = {
   count: number;
@@ -15,12 +16,7 @@ export function RowBones({count, columns = 1, cells = false, still = false}: Row
       <div className={LIST_COLUMNS[columns]}>
         {Array.from({length: count}, (_, index) => (
           <div key={index} data-bone-row className='@container/rows'>
-            <div
-              className={cn(
-                'flex min-h-row items-center @max-phone/rows:py-1',
-                cells && 'wide:h-row',
-              )}
-            >
+            <div className={cn('flex min-h-row items-center', ROW_ROOM, cells && 'wide:h-row')}>
               <span className='row-bones max-h-full w-full' />
             </div>
           </div>
@@ -32,9 +28,12 @@ export function RowBones({count, columns = 1, cells = false, still = false}: Row
 
 export function WayBone() {
   return (
-    <div aria-hidden className='flex min-h-way items-center gap-3.5 motion-safe:animate-breathe'>
-      <span className='size-way-mark shrink-0 rounded-full bg-surface' />
-      <span className='h-3.5 w-40 rounded-full bg-surface' />
+    <div aria-hidden className={cn('flex items-center gap-3.5', WAY_ROOM)}>
+      <LineBone className='size-way-mark' />
+      <span>
+        <WordBone className='w-28 text-nav-title' />
+        <WordBone className='mt-0.75 w-40 text-detail' />
+      </span>
     </div>
   );
 }

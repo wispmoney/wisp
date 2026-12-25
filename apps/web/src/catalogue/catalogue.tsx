@@ -1417,6 +1417,22 @@ export function Catalogue() {
               secondValue='−€23.40'
             />
           </Specimen>
+          <Specimen state='The same without a second amount'>
+            <Row
+              data-sample='row-cells-usual'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · Savings'
+              cells={[
+                <Fragment key='category'>
+                  <Mark size='cell' icon={<ShoppingBasket />} />
+                  <span>Groceries</span>
+                </Fragment>,
+                <span key='account'>Savings</span>,
+              ]}
+              value='−€11.71'
+            />
+          </Specimen>
           <Specimen state='Account on two lines from 1211 px'>
             <Row
               data-sample='row-cells-long'
@@ -1444,7 +1460,7 @@ export function Catalogue() {
             <div data-sample='row-line-detail'>
               <RowLine
                 leading={<Mark icon={<Scale />} />}
-                title='Everyday account'
+                title='Savings'
                 detail='••4300'
                 value='€1,234.56'
               />

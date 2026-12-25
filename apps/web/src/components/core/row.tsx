@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {FittingText, type FittingTexts} from './fitting-text';
 import {WordBone} from './line-bone';
-import {COLUMNS, LEAD_COLUMNS} from './row-columns';
+import {COLUMNS, LEAD_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
@@ -54,7 +54,7 @@ const ICON_TONES = {
 const NARROW = {
   row: cn(
     '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
-    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:py-1 folded-row:pl-(--row-inset)',
+    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:pl-(--row-inset)',
     'folded-row:after:order-2 folded-row:after:basis-full',
   ),
   text: 'folded-row:contents',
@@ -91,8 +91,11 @@ export function PendingTitle({children}: {children: ReactNode}) {
   );
 }
 
-const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
-const ONE_LINE = 'flex flex-wrap content-center py-1.5';
+const LINE = cn(
+  'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums',
+  ROW_ROOM,
+);
+const ONE_LINE = 'flex flex-wrap content-center';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 
 export function RowLine({
@@ -129,7 +132,7 @@ const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
   wrapped: 'tabular-nums min-h-row py-1.5 text-row',
   ruled: 'border-t border-rule py-3.5 text-nav-title',
-  way: 'way-rule min-h-way py-3.25 text-nav-title',
+  way: cn('way-rule text-nav-title', WAY_ROOM),
 };
 const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3', way: 'gap-x-3.5'};
 

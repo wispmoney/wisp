@@ -322,12 +322,19 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
 });
 
 for (const {width, alike} of [
-  {width: 390, alike: [['bones', 'row-dated']]},
+  {
+    width: 390,
+    alike: [
+      ['bones', 'row-dated'],
+      ['bones', 'row-line-detail'],
+    ],
+  },
   {
     width: 1280,
     alike: [
       ['bones', 'row-dated'],
-      ['bones-cells', 'row-cells'],
+      ['bones', 'row-line-detail'],
+      ['bones-cells', 'row-cells-usual'],
     ],
   },
 ])
@@ -336,14 +343,18 @@ for (const {width, alike} of [
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, {sections: ['lists', 'loading']});
+      await openCatalogue(page, {sections: ['lists', 'loading', 'ways']});
       const heightOf = async (place: string) => (await boxOf(page.locator(place).first())).height;
       await atTextSize(page, percent, async () => {
         for (const [grey, real] of alike) {
           const row = await heightOf(`[data-sample="${grey}"] [data-bone-row]`);
-          expect(row).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
+          expect(row, real).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
           expect(await heightOf(`[data-sample="${grey}"] .row-bones`)).toBeLessThanOrEqual(row);
         }
+        expect(await heightOf('[data-sample="way-bone"]')).toBeCloseTo(
+          await heightOf('[data-sample="row-way"] > *'),
+          0,
+        );
       });
     });
 

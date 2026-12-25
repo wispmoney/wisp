@@ -183,7 +183,9 @@ function Ways() {
             detail={LONG_NAME}
             onClick={nothing}
           />
-          <WayBone />
+          <div data-sample='way-bone'>
+            <WayBone />
+          </div>
         </div>
       </Specimen>
       <Specimen state='A list whose choices lead on, with a note at the end'>

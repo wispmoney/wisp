@@ -321,6 +321,29 @@ test('a line without an action keeps its height on one line, and room above and 
   }
 });
 
+test('from 1000 px, a row on two lines keeps its height, and room above and below at 150% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await openSections(page, {sections: ['lists']});
+  for (const name of ['row-dated', 'row-cells'])
+    expect((await boxOf(sample(page, name))).height, name).toBe(51);
+  await atLargeText(page, async () => {
+    for (const name of ['row-dated', 'row-cells']) {
+      const room = await sample(page, name).evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        return Math.min(
+          ...[...row.querySelectorAll('span')]
+            .map((part) => part.getBoundingClientRect())
+            .filter(({width}) => width > 1)
+            .map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+        );
+      });
+      expect(room, name).toBeGreaterThanOrEqual(6);
+    }
+  });
+});
+
 test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
   page,
 }) => {
