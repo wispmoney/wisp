@@ -14,11 +14,19 @@ import {ADD_DATA_PATH, type AddDataSearch, givesWay} from '../utils/add-data-add
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    addData?: {from: Origin | null; before: string | null};
+    addData?: {from: Origin | null; before: string | null; turn: number};
   }
 }
 
-type Place = {key: string; step: AddDataSearch['step']; before: string | null; from: Origin | null};
+type Place = {
+  key: string;
+  step: AddDataSearch['step'];
+  before: string | null;
+  from: Origin | null;
+  turn: number;
+};
+
+const TURNS_PER_ENTRY = 1000;
 
 const isAddData = ({pathname}: ParsedLocation) => pathname === ADD_DATA_PATH;
 
@@ -45,7 +53,14 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
   const leavingRef = useRef(false);
 
   const go = useCallback(
-    (to: AddDataSearch, {replace, from}: {replace?: boolean; from?: Origin | null} = {}) => {
+    (
+      to: AddDataSearch,
+      {
+        replace,
+        returns = false,
+        from,
+      }: {replace?: boolean; returns?: boolean; from?: Origin | null} = {},
+    ) => {
       const place = placeRef.current;
       const key = addressKey(to);
       const entry = router.state.location;
@@ -63,6 +78,7 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
         key,
         step: to.step,
         before: ends ? null : under,
+        turn: replaces ? (place?.turn ?? 0) + (returns ? -1 : 1) : 0,
         from:
           place?.from ??
           (from === undefined && !place
@@ -80,7 +96,7 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
           search: to,
           state: (previous) => ({
             ...previous,
-            addData: {from: next.from, before: next.before},
+            addData: {from: next.from, before: next.before, turn: next.turn},
           }),
           replace: replaces,
         })
@@ -102,14 +118,14 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
     void router.navigate({href: from?.href ?? '/', replace: true});
   }, [router]);
 
-  const {before = null, from = null} = shown?.state.addData ?? {};
+  const {before = null, from = null, turn = 0} = shown?.state.addData ?? {};
   const startedAsFirstRun = useCallback(() => {
     const place = placeRef.current;
     return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
   }, [isFirstRun]);
   const moves = {shown, search, placeRef, expectedRef, leavingRef};
-  const index = shown?.state.__TSR_index ?? 0;
-  return {search, index, before, from, go, close, startedAsFirstRun, moves};
+  const place = (shown?.state.__TSR_index ?? 0) + turn / TURNS_PER_ENTRY;
+  return {search, place, before, from, go, close, startedAsFirstRun, moves};
 }
 
 export function useFollowedAddress(
@@ -138,6 +154,7 @@ export function useFollowedAddress(
       step: search.step,
       before: shown.state.addData?.before ?? null,
       from: shown.state.addData?.from ?? null,
+      turn: shown.state.addData?.turn ?? 0,
     };
     if (!isOwn) latest.current.onTraversed(search);
   }, [shown, search, placeRef, expectedRef, leavingRef]);

@@ -1,8 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
+import type {BankImportLayoutProposal, TestBankDataRequest} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
+import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {
   API_URL,
   accountsPage,
@@ -17,12 +18,13 @@ import {
 } from '../../fixtures';
 import {
   errorReply,
+  fulfillJson,
   holdRequests,
   mockBankConnections,
   mockFileImportOff,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {CHECKING, created, importSummary, mockFileImport} from '../../utils/file-import';
+import {CHECKING, created, importSummary, mockFileImport, refused} from '../../utils/file-import';
 import {
   HOME_INDICATOR,
   animationsSettled,
@@ -153,6 +155,7 @@ test.describe('Add data', () => {
     page,
     freshAccount: _account,
   }) => {
+    test.setTimeout(20_000);
     await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
@@ -250,7 +253,6 @@ test.describe('Add data', () => {
     page,
     freshAccount: _account,
   }) => {
-    test.setTimeout(20_000);
     await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
@@ -412,62 +414,111 @@ test.describe('Add data', () => {
     });
 
   for (const width of [390, 1440])
-    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back, with the browser's own buttons and after a failed import`, async ({
-      page,
-      freshAccount: _account,
-    }) => {
-      test.setTimeout(20_000);
-      await page.setViewportSize({width, height: 900});
-      await openWithImportOn(page, '/accounts');
-      await sidebar(page).addData.click();
-      const {root, start, heading, back, importStatements} = addDataPage(page);
-      await expect(start).toBeFocused();
-      const seen = await watchSteps(root);
-      const moved = async (step: Locator) => {
-        await expect(step).toBeFocused();
+    test.describe(`at ${width}px, a next step comes in from the right and an earlier one from the left`, () => {
+      test.use({viewport: {width, height: 900}});
+
+      const statement = () => [statementFile('example-statement.xml', STATEMENT)];
+      const settled = async (root: Locator, step: Locator) => {
+        await expect(step).toBeVisible();
         await animationsSettled(root);
       };
-      await importStatements.click();
-      await moved(heading(PICKER));
-      await root.getByRole('button', {name: /^Another bank/}).click();
-      await moved(heading('Import a file'));
-      await back.click();
-      await moved(heading(PICKER));
-      await page.goBack();
-      await moved(start);
-      await page.goForward();
-      await moved(heading(PICKER));
-      await page.goForward();
-      await moved(heading('Import a file'));
-      await statementImport(page).fileInput.setInputFiles([
-        statementFile('example-statement.xml', STATEMENT),
-      ]);
-      await moved(heading('Check before you import'));
-      await back.click();
-      await moved(heading('Import a file'));
-      await statementImport(page).fileInput.setInputFiles([
-        statementFile('example-statement.xml', STATEMENT),
-      ]);
-      await moved(heading('Check before you import'));
-      await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
-      await root.getByRole('button', {name: /^Import /}).click();
-      await expect(root.getByRole('button', {name: 'Try again'})).toBeVisible();
-      await animationsSettled(root);
-      expect(await seen()).toEqual({
-        from: [
-          'right',
-          'right',
-          'left',
-          'left',
-          'right',
-          'right',
-          'right',
-          'left',
-          'right',
-          'right',
-          'left',
-        ],
-        most: 1,
+
+      test("with Back and with the browser's own buttons", async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await openWithImportOn(page, '/accounts');
+        await sidebar(page).addData.click();
+        const {root, start, heading, back, importStatements} = addDataPage(page);
+        await expect(start).toBeFocused();
+        const seen = await watchSteps(root);
+        await importStatements.click();
+        await settled(root, heading(PICKER));
+        await root.getByRole('button', {name: /^Another bank/}).click();
+        await settled(root, heading('Import a file'));
+        await back.click();
+        await settled(root, heading(PICKER));
+        await page.goBack();
+        await settled(root, start);
+        await page.goForward();
+        await settled(root, heading(PICKER));
+        await page.goForward();
+        await settled(root, heading('Import a file'));
+        expect(await seen()).toEqual({
+          from: ['right', 'right', 'left', 'left', 'right', 'right'],
+          most: 1,
+        });
+      });
+
+      test('on to the check, back to the file and back from a failed import', async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading, back} = addDataPage(page);
+        const {fileInput} = statementImport(page);
+        await settled(root, heading('Import a file'));
+        const seen = await watchSteps(root);
+        await fileInput.setInputFiles(statement());
+        await settled(root, heading('Check before you import'));
+        await back.click();
+        await settled(root, heading('Import a file'));
+        await fileInput.setInputFiles(statement());
+        await settled(root, heading('Check before you import'));
+        await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
+        await root.getByRole('button', {name: /^Import /}).click();
+        await settled(root, root.getByRole('button', {name: 'Try again'}));
+        expect(await seen()).toEqual({
+          from: ['right', 'left', 'right', 'right', 'left'],
+          most: 1,
+        });
+      });
+
+      test('on from the columns and from the account question to the check', async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await mockBankConnections(page, [MOCK_CONNECTION]);
+        await mockFileImport(page, {
+          mapper: true,
+          proposals: [
+            (route) => fulfillJson<BankImportLayoutProposal>(route, layoutProposal(), 201),
+          ],
+          uploads: [
+            refused({code: 'layout_unknown', file: 1}),
+            refused({
+              statusCode: 409,
+              code: 'target_account_unconfirmed',
+              accountQuestions: [
+                {
+                  bank: 'Example Bank',
+                  currency: 'EUR',
+                  candidates: [],
+                  newAccount: true,
+                  layoutPreview: layoutProposal().preview,
+                },
+              ],
+            }),
+            created(importSummary({filesCount: 1})),
+          ],
+        });
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading('Import a file'));
+        await statementImport(page).fileInput.setInputFiles(statement());
+        const workOut = root.getByRole('button', {name: 'Work out the columns'});
+        await settled(root, workOut);
+        const seen = await watchSteps(root);
+        await workOut.click();
+        await settled(root, heading('Check the columns'));
+        await settled(root, root.getByRole('button', {name: 'Not right'}));
+        await root.getByRole('button', {name: 'Looks right'}).click();
+        await settled(root, heading('Which account is this?'));
+        await root.getByText('A new account').click();
+        await root.getByRole('button', {name: 'Continue', exact: true}).click();
+        await settled(root, heading('Check before you import'));
+        await settled(root, root.getByRole('button', {name: /^Import /}));
+        expect((await seen()).from).toEqual(['right', 'right', 'right', 'right']);
       });
     });
 

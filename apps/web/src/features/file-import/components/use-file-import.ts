@@ -86,7 +86,7 @@ const isImported = (step: ImportStep): step is ImportedStep =>
   step.kind === 'opening' || 'summary' in step;
 
 export type ImportPlace = {
-  show: (address: ImportAddress, options?: {replace: boolean}) => void;
+  show: (address: ImportAddress, options?: {replace?: boolean; returns?: boolean}) => void;
   close: () => void;
   missing: () => void;
   isFirstRun: () => boolean;
@@ -132,6 +132,9 @@ function toFailure(
   return {kind: 'failed', error, toasted: error instanceof HttpError && error.toasted};
 }
 
+const isReturn = (step: ImportStep) =>
+  step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
+
 const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview'];
 
 export function useFileImport(place: ImportPlace) {
@@ -160,7 +163,7 @@ export function useFileImport(place: ImportPlace) {
       const address = importAddress(next, bankRef.current);
       if (KEPT.includes(next.kind)) kept.current.set(addressKey(address), next);
       putCurrent(next);
-      if (showsCurrent()) place.show(address);
+      if (showsCurrent()) place.show(address, {returns: isReturn(next)});
     },
     [place, putCurrent, showsCurrent],
   );

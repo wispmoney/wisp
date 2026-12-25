@@ -27,7 +27,7 @@ import {entryKey} from '@/utils/page-scroller';
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
-import {type AddDataSearch, isImportAddress, placeName, stepPlace} from '../utils/add-data-address';
+import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
 import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
@@ -75,14 +75,14 @@ export function AddDataSteps({
   const imports = useBankImports();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
-  const {search, index, before, from, go, close, startedAsFirstRun, moves} =
+  const {search, place, before, from, go, close, startedAsFirstRun, moves} =
     useStepsAddress(firstRunRef);
 
   const importPlace = useMemo<ImportPlace>(
     () => ({
       show: go,
       close,
-      missing: () => go(START, {replace: true}),
+      missing: () => go(START, {replace: true, returns: true}),
       isFirstRun: startedAsFirstRun,
     }),
     [close, go, startedAsFirstRun],
@@ -162,7 +162,7 @@ export function AddDataSteps({
 
   if (!search) return null;
 
-  const place = from ? placeName(from.href) : 'Home';
+  const origin = from ? placeName(from.href) : 'Home';
   const importInstead = importOn ? () => openNew({keepsFailure: false}) : undefined;
   const pickBank = () => go({step: 'find', country: search.country});
   const starting = {
@@ -210,7 +210,7 @@ export function AddDataSteps({
         />
       );
     if (search.result === 'connected' && search.step === 'returned')
-      return <BankConnected bank={bank} place={place} onDone={close} />;
+      return <BankConnected bank={bank} place={origin} onDone={close} />;
     if (search.step === 'returned' && search.result && search.result !== 'connected')
       return (
         <NotConnected
@@ -243,10 +243,10 @@ export function AddDataSteps({
     <StepFrame
       label='Add data'
       step={addressKey(search)}
-      place={stepPlace(index, search.step)}
+      place={place}
       leave={
         before === null
-          ? {label: place, onLeave: close}
+          ? {label: origin, onLeave: close}
           : {label: 'Back', onLeave: () => window.history.back()}
       }
       onClose={before === null ? undefined : close}
