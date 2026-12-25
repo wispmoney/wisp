@@ -2,6 +2,7 @@ import {expect, test, transactionDetails, transactionRow} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {atLargeText} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {REFUSED} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -14,6 +15,17 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
   test.use({viewport: {width: 320, height: 640}, hasTouch: true, isMobile: true});
 
   for (const {step, open, save, retry, failure, saved} of [
+    {
+      step: 'category',
+      open: async ({category, option}: Details) => {
+        await category.tap();
+        await option('Groceries').tap();
+      },
+      save: 'Update 1 transaction',
+      retry: "Couldn't save · Try again",
+      failure: "Couldn't save the change. Nothing was changed.",
+      saved: ({category}: Details) => expect(category).toContainText('Groceries'),
+    },
     {
       step: 'note',
       open: async ({note, noteText}: Details) => {
@@ -58,6 +70,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
       });
       let failing = true;
       await errorReply(page, '**/bank-transactions/*/*', {
+        ...REFUSED,
         when: (request) => failing && ['PATCH', 'PUT'].includes(request.method()),
       });
       await page.goto('/transactions');
@@ -66,12 +79,13 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
         const details = transactionDetails(page);
         await open(details);
         await details.button(save).tap();
-        const shown = details.root.getByText(failure).filter({visible: true});
-        await expect(shown.first()).toBeInViewport({ratio: 1});
-        await expect(shown).toHaveCount(1);
+        const again = details.button(retry);
+        await expect(again).toContainText("Couldn't save");
+        await expect(again).toBeInViewport({ratio: 1});
+        await expect(details.root.getByText(failure)).toHaveCount(1);
         expect(await countAfterToasts(page, toasts(page))).toBe(0);
         failing = false;
-        await details.button(retry).tap();
+        await again.tap();
         await saved(details);
       });
     });

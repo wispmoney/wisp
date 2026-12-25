@@ -141,7 +141,6 @@ function CategorizeVisit({
   };
   const choose = (category: BankTransactionCategory) => {
     if (!walk || !ticked?.length || !isReady()) return;
-    if (save.isUnconfirmed) return save.sendAgain();
     if (given?.category === category && sameTicks(given.ticked, ticked)) return move(pass(walk));
     save.save({category, transactionIds: ticked});
   };
@@ -244,7 +243,7 @@ function CategorizeVisit({
       progress={all > 0 ? 1 - left / all : 0}
       action={
         left > 0 && (
-          <span className='max-w-count-room text-detail text-ink-quiet tabular-nums'>
+          <span className='text-detail text-ink-quiet tabular-nums'>
             {left.toLocaleString()}
             <span className='sr-only'> {left === 1 ? 'payment' : 'payments'}</span> left
           </span>

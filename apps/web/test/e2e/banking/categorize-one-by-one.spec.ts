@@ -22,8 +22,10 @@ import {
   expectOnPaper,
   expectPressableAcross44px,
   expectTheme,
+  pageScroller,
   storeTheme,
   swipeDrawerDown,
+  wheelPage,
 } from '../../utils/layout';
 import {pressUntil} from '../../utils/transaction-category';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
@@ -258,7 +260,7 @@ test('on a desktop, the keys pick, search and step, and are letters while typing
   await expect(walk.search).toHaveValue('');
   await page.keyboard.type('2');
   await expect(walk.search).toHaveValue('2');
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
   await expect(walk.merchant(MARKET)).toBeVisible();
   expect(filings).toEqual([]);
   await walk.merchant(MARKET).click();
@@ -298,7 +300,7 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
 test.describe('on a touch phone', () => {
   test.use({viewport: {width: 320, height: 568}, hasTouch: true, isMobile: true});
 
-  test('every control of a step takes a press across 44 px, and a swipe down closes', async ({
+  test('every control of a step takes a press across 44 px, and a swipe down closes to the list as it was scrolled', async ({
     page,
     bankData,
   }) => {
@@ -316,6 +318,16 @@ test.describe('on a touch phone', () => {
     await swipeDrawerDown(page, walk.root);
     await expect(walk.root).toHaveCount(0);
     await expect(filterChip(page, 'Uncategorized')).toBeVisible();
+
+    const {categorize, rows} = transactionList(page);
+    const scrolled = () => pageScroller(page).evaluate(({scrollTop}) => scrollTop);
+    await wheelPage(rows.first(), 40);
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(0);
+    await categorize.tap();
+    await expect(walk.merchant('Example Market')).toBeVisible();
+    await swipeDrawerDown(page, walk.root);
+    expect(await scrolled()).toBe(before);
   });
 });
 
@@ -373,42 +385,55 @@ test('a link straight to Categorize closes to the uncategorized rows, leaving no
   await expect(list.rows).toHaveCount(50);
 });
 
+async function expectCountBesideTitle({root, left}: ReturnType<typeof categorizeWalk>) {
+  const title = await root.getByRole('heading', {level: 2}).evaluate((heading) => {
+    const text = document.createRange();
+    text.selectNodeContents(heading);
+    return text.getBoundingClientRect().x;
+  });
+  const count = await boxOf(left);
+  expect(count.x + count.width).toBeLessThanOrEqual(title);
+}
+
 function bulkName(index: number) {
   if (index % 3 === 0) return 'Example Bulk';
   return index === 1 ? 'Example Single' : 'Example Later';
 }
 
-test('Categorize offers every payment once past the first hundred, each merchant whole', async ({
+test('Categorize offers every payment once past the first thousand, each merchant whole', async ({
   page,
   bankData,
 }) => {
   test.slow();
-  await bankData({
-    accounts: [
-      {
-        transactions: Array.from({length: 150}, (_, index) =>
-          open(index, '2026-11-08', bulkName(index)),
-        ),
-      },
-    ],
-  });
+  for (let from = 0; from < 1050; from += 350)
+    await bankData({
+      accounts: [
+        {
+          transactions: Array.from({length: 350}, (_, index) =>
+            open(from + index, '2026-11-08', bulkName(from + index)),
+          ),
+        },
+      ],
+    });
   const filings = recordFilings(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize(PHONE);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
-  await expect(walk.left).toHaveText('150 payments left');
+  await expect(walk.left).toHaveText('1,050 payments left');
   await expect(walk.merchant('Example Later')).toBeVisible();
-  await expect(walk.payments).toHaveText('99 payments');
+  await expect(walk.payments).toHaveText('699 payments');
+  await page.setViewportSize({width: 320, height: 568});
+  await atLargeText(page, () => expectCountBesideTitle(walk));
   await walk.category('Groceries').click();
   await expect(walk.merchant('Example Bulk')).toBeVisible();
-  await expect(walk.payments).toHaveText('50 payments');
+  await expect(walk.payments).toHaveText('350 payments');
   await walk.category('Shopping').click();
   await expect(walk.merchant('Example Single')).toBeVisible();
   await walk.category('Travel').click();
   await expect(walk.root.getByRole('heading', {name: 'All done'})).toBeVisible();
-  expect(new Set(filings.flatMap(({ids}) => ids)).size).toBe(150);
-  expect(filings.map(({ids}) => ids.length)).toEqual([99, 50, 1]);
+  expect(new Set(filings.flatMap(({ids}) => ids)).size).toBe(1050);
+  expect(filings.map(({ids}) => ids.length)).toEqual([500, 199, 350, 1]);
 });
 
 const WORST_PAYEE = 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio';
@@ -532,15 +557,7 @@ for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 
         await animationsSettled(walk.root);
         expect(await runsPast(walk.root)).toEqual([]);
         expect(await brokenAmounts(walk.root)).toEqual([]);
-        const [left, title] = await Promise.all([
-          boxOf(walk.left),
-          walk.root.getByRole('heading', {level: 2}).evaluate((heading) => {
-            const text = document.createRange();
-            text.selectNodeContents(heading);
-            return text.getBoundingClientRect().x;
-          }),
-        ]);
-        expect(left.x + left.width).toBeLessThanOrEqual(title);
+        await expectCountBesideTitle(walk);
         for (const action of [walk.previous, walk.skip.or(walk.next)])
           await expect(action).toBeInViewport({ratio: 1});
         return (await boxOf(walk.header)).height;

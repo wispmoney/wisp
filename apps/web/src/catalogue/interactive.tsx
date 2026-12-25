@@ -189,10 +189,12 @@ const STEPS = ['Example Shop', 'City Transit', 'Example Café'];
 function StepDemo() {
   const [step, setStep] = useState(0);
   return (
-    <div data-sample='step-movement' className='overflow-x-clip'>
-      <StepMovement step={STEPS[step]}>
-        <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
-      </StepMovement>
+    <div data-sample='step-movement'>
+      <div className='overflow-x-clip'>
+        <StepMovement step={STEPS[step]}>
+          <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
+        </StepMovement>
+      </div>
       <Button variant='text' onClick={() => setStep((step + 1) % STEPS.length)}>
         Next step
       </Button>

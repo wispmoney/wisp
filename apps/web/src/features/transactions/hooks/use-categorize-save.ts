@@ -70,7 +70,7 @@ export function useCategorizeSave(onSaved: (filing: Filing) => void) {
         refresh: () => invalidateBankDerivedData(queryClient),
       }),
   });
-  const {unconfirmed, save, repeat, end} = useCorrectionAttempt<Filing, Answer>(mutateAsync);
+  const {unconfirmed, save, end} = useCorrectionAttempt<Filing, Answer>(mutateAsync);
   const [sent, setSent] = useState<Filing | null>(null);
   const [failure, setFailure] = useState<string>();
 
@@ -112,17 +112,12 @@ export function useCategorizeSave(onSaved: (filing: Filing) => void) {
       else notice.failure(NOT_SAVED);
     }
   };
-  const sendAgain = () => {
-    if (unconfirmed && !isPending) void settle(unconfirmed, repeat(unconfirmed));
-  };
-
   return {
     category: sent?.category ?? null,
     isSaving: isPending,
     isUnconfirmed: unconfirmed !== null,
     failure,
     save: (filing: Filing) => void settle(filing, save(filing)),
-    sendAgain,
     forgetFailure: () => setFailure(undefined),
     leave: () => {
       leaveUnconfirmed();

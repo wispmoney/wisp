@@ -51,7 +51,7 @@ const placesOf = (walk: ReturnType<typeof categorizeWalk>) =>
       walk.onTop(/^Eating out/),
       walk.allCategories,
       walk.previous,
-      walk.skip,
+      walk.skip.or(walk.next),
     ].map(boxOf),
   );
 
@@ -84,7 +84,13 @@ for (const width of [320, 390, 1440])
     await expect(groceries).toContainText(NOT_SAVED);
     expect(layoutShifts(before, await placesOf(walk))).toEqual([]);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await atLargeText(page, failing);
+    await atLargeText(page, async () => {
+      await pressUntil(walk.skip, walk.merchant('City Transit'));
+      await pressUntil(walk.previous, walk.merchant('Example Market'));
+      await animationsSettled(walk.root);
+      await expect(groceries).toHaveText(/^Groceries1?$/);
+      await failing();
+    });
     await groceries.click();
     await expect(walk.merchant('City Transit')).toBeVisible();
   });
