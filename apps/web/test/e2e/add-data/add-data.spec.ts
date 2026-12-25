@@ -279,7 +279,7 @@ test.describe('Add data', () => {
     expect(release.held).toHaveLength(1);
   });
 
-  for (const answers of ['before', 'after'])
+  for (const answers of ['before', 'after'] as const)
     test(`a file dropped on another page opens and stays, with answers about duplicates saved ${answers} the drop`, async ({
       page,
       freshAccount: _account,
@@ -309,25 +309,27 @@ test.describe('Add data', () => {
       await root.getByText("It's a new transaction").click();
       const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`);
       const answered = page.waitForResponse((response) => response.url().endsWith('/resolve'));
+      const reply = async () => {
+        release();
+        await (await answered).finished();
+        await nextFrames(page);
+      };
+      const drop = async () => {
+        await statementImport(page).drop(page.getByRole('main'), [
+          {name: 'example-statement.xml', content: STATEMENT},
+        ]);
+        await expect(heading('Check before you import')).toBeVisible();
+      };
       try {
         await root.getByRole('button', {name: 'Save answer'}).click();
         await expect.poll(() => release.held.length).toBe(1);
         await addDataPage(page).leave();
         await expect(page).toHaveURL(/\/accounts$/);
         await expectLoaded(page);
-        if (answers === 'before') {
-          release();
-          await (await answered).finished();
-        }
-        await statementImport(page).drop(page.getByRole('main'), [
-          {name: 'example-statement.xml', content: STATEMENT},
-        ]);
-        await expect(heading('Check before you import')).toBeVisible();
+        for (const act of {before: [reply, drop], after: [drop, reply]}[answers]) await act();
       } finally {
         release();
       }
-      await (await answered).finished();
-      await nextFrames(page);
       await expect(heading('Check before you import')).toBeVisible();
       await expect(page).toHaveURL(/step=check/);
     });

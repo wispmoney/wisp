@@ -324,9 +324,9 @@ test.describe('Connect a bank from Add data', () => {
     expect(await boxOf(retry)).toEqual(before);
   });
 
-  for (const [saved, aspspName] of [
-    ['only another bank', 'Example Old Bank'],
-    ['this bank as it was before', BANK.name],
+  for (const [saved, aspspName, id] of [
+    ['only another bank', 'Example Old Bank', '00000000-0000-4000-8000-000000000095'],
+    ['this bank as it was before', BANK.name, MOCK_CONNECTION.id],
   ])
     test(`with ${saved} in the saved list, the new connection counts as still being read until Wisp answers and has read it`, async ({
       page,
@@ -341,7 +341,7 @@ test.describe('Connect a bank from Add data', () => {
       };
       const added: BankConnection = {
         ...old,
-        id: aspspName === BANK.name ? old.id : '00000000-0000-4000-8000-000000000095',
+        id,
         aspspName: BANK.name,
         syncStatus: 'QUEUED',
       };
