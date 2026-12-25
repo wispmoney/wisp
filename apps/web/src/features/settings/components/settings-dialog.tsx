@@ -127,7 +127,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               <Button
                 variant='ghost'
                 size='corner'
-                className='max-md:focus-visible:-outline-offset-2'
                 aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
                 disabled={held}
                 onClick={() => (form ? closeForm(form) : show('index'))}
@@ -161,7 +160,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               <Button
                 variant='ghost'
                 size='corner'
-                className='max-md:focus-visible:-outline-offset-2'
                 aria-label='Close Settings'
                 disabled={held}
                 onClick={close}
