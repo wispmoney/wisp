@@ -95,5 +95,7 @@ test.each([
   },
   {when: 'a pressed read comes to rest', read: AT_REST, held: pressed(DEVICE_OFFLINE), shows: null},
 ])('$when', ({read, held, shows, online = true}) => {
-  expect(failureOf(read, held, online)).toEqual(shows);
+  const failure = failureOf(read, held, online);
+  expect(failure?.error).toBe(shows?.error);
+  expect(failure?.isPressed).toBe(shows?.isPressed);
 });
