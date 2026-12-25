@@ -261,7 +261,7 @@ for (const viewport of [
     });
 
     test('a salary that rose states its amount and lists its amount history', async ({page}) => {
-      await page.goto('/upcoming');
+      await page.goto('/upcoming?kind=income');
       await openSeries(page, 'Example Employer');
       await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
         'Amount€2,500.00',

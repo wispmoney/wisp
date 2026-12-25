@@ -36,7 +36,8 @@ export const monthLabels = (page: Page) => detail(page).locator('.recharts-xAxis
 
 export async function openSeries(page: Page, name: string) {
   const paid = page.getByRole('button', {name: /^Paid in /, expanded: false});
-  if ((await row(page, name).count()) === 0 && (await paid.count()) > 0) await paid.click();
+  await expect(row(page, name).or(paid).first()).toBeVisible();
+  if ((await row(page, name).count()) === 0) await paid.click();
   await row(page, name).first().getByRole('button').click();
   await expect(detail(page)).toContainText(name);
   await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
