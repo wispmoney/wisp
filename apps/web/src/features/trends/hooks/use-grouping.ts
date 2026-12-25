@@ -8,7 +8,7 @@ import {hasTrendsRows, rememberTrendsRows, trendsRows} from '../utils/remembered
 export type Grouping = 'category' | 'merchant' | 'tag';
 
 export function useGrouping(asked: TrendsSearch['by'], isVisitInTime: boolean) {
-  const {tags, isError} = useGetTags();
+  const {tags, isFetched} = useGetTags();
   const [remembered] = useState(() =>
     hasTrendsRows(['tags']) ? trendsRows().tags > 0 : undefined,
   );
@@ -16,8 +16,8 @@ export function useGrouping(asked: TrendsSearch['by'], isVisitInTime: boolean) {
   useEffect(() => {
     if (count !== undefined) rememberTrendsRows({tags: count});
   }, [count]);
-  const isAnswered = count !== undefined || isError;
-  const unanswered = isError || remembered;
+  const isAnswered = count !== undefined || isFetched;
+  const unanswered = isFetched || remembered;
   const found = count === undefined ? unanswered : count > 0;
   const isKnown = found !== undefined || !isVisitInTime;
   const offersTags = found ?? asked === 'tag';

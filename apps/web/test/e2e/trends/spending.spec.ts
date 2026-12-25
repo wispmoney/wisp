@@ -16,6 +16,7 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
@@ -684,6 +685,16 @@ test('Tag is offered while the tags can’t be read, also when there were none b
   await expect(groupBy(page, 'Category')).toBeVisible();
   await expect(groupBy(page, 'Tag')).toHaveCount(0);
   failing = true;
-  await page.reload();
+  await page.goto('/trends?by=tag');
   await expect(groupBy(page, 'Tag')).toBeVisible();
+  const askedAgain = await holdRequests(page, '**/tags');
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => askedAgain.held.length).toBe(1);
+    await nextFrames(page);
+    await expect(groupBy(page, 'Tag')).toBeVisible();
+    await expect(byTag(page)).toBeVisible();
+  } finally {
+    askedAgain();
+  }
 });
