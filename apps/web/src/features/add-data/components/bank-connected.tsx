@@ -4,7 +4,7 @@ import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {WordBone} from '@/components/core/line-bone';
+import {LineBone, WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
@@ -65,14 +65,17 @@ export function BankConnected({
   place: string;
   onDone: () => void;
 }) {
-  const {bankConnections, ...read} = useGetAllBankConnections();
+  const {bankConnections, ...read} = useGetAllBankConnections({
+    isIncomplete: (connections) => newestOf(connections, bank) === undefined,
+  });
   const failure = useHeldFailure(read, !bankConnections);
   const connection = bankConnections && newestOf(bankConnections, bank);
-  const isReading = connection ? isOnFirstFetch(connection) : !bankConnections;
-  const isStuck = !isReading && connection?.lastSyncedAt === null;
+  const isReading = !connection || isOnFirstFetch(connection);
+  const isStuck = !isReading && connection.lastSyncedAt === null;
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';
   const shownBank =
     bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
+  const isUnknown = !bankConnections && !failure;
   const isRead = !isReading && !isStuck;
   const [beganUnknown] = useState(!connection);
   const reading = {
@@ -93,7 +96,9 @@ export function BankConnected({
       {...(isReading ? reading : done)}
       room={isReading ? done : reading}
       foot={
-        <Button onClick={onDone}>{place === 'Home' ? 'Go to Home' : `Back to ${place}`}</Button>
+        <Button onClick={onDone} className={isUnknown ? 'invisible' : undefined}>
+          {place === 'Home' ? 'Go to Home' : `Back to ${place}`}
+        </Button>
       }
     >
       {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}
@@ -121,10 +126,14 @@ export function BankConnected({
               </div>
             )}
           </div>
-          <ul role='status' className='mt-5'>
-            <StageLine stage='done'>Access approved</StageLine>
-            <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
-          </ul>
+          {bankConnections ? (
+            <ul role='status' className='mt-5'>
+              <StageLine stage='done'>Access approved</StageLine>
+              <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
+            </ul>
+          ) : (
+            <StageBones />
+          )}
         </>
       )}
     </StepPage>
@@ -136,6 +145,19 @@ function RowRoom({count}: {count: number}) {
     <div className='divide-y divide-transparent'>
       {Array.from({length: count}, (_, index) => (
         <RowBones key={index} count={1} />
+      ))}
+    </div>
+  );
+}
+
+function StageBones() {
+  return (
+    <div aria-hidden className='mt-5'>
+      {['w-28', 'w-36', 'w-44'].map((width) => (
+        <div key={width} className='flex min-h-10.5 items-center gap-3 text-copy'>
+          <LineBone className='size-glyph' />
+          <WordBone className={width} />
+        </div>
       ))}
     </div>
   );

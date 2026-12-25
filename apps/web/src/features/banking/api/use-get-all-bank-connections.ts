@@ -36,7 +36,9 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
-export const useGetAllBankConnections = () => {
+export const useGetAllBankConnections = ({
+  isIncomplete,
+}: {isIncomplete?: (connections: BankConnection[]) => boolean} = {}) => {
   const {
     data: bankConnections,
     isPending,
@@ -46,12 +48,14 @@ export const useGetAllBankConnections = () => {
     refetch,
   } = useQuery({
     ...bankConnectionsQueryOptions,
-    refetchInterval: (query) =>
-      query.state.data?.some(
-        (connection) =>
-          isSyncInProgress(connection) ||
-          (connection.syncStatus === 'RATE_LIMITED' && connection.lastSyncedAt === null),
-      )
+    refetchInterval: ({state: {data}}) =>
+      data &&
+      (isIncomplete?.(data) ||
+        data.some(
+          (connection) =>
+            isSyncInProgress(connection) ||
+            (connection.syncStatus === 'RATE_LIMITED' && connection.lastSyncedAt === null),
+        ))
         ? AUTOMATIC_SYNC_POLL_INTERVAL_MS
         : false,
   });

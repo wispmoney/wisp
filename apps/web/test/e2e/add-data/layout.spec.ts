@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import {
-  type Account,
   BANK_LIST,
   type BankAccount,
   type BankConnection,
@@ -12,9 +11,10 @@ import {
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
-import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
+import {addDataPage, expect, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {keepConnectingBank} from '../../utils/bank-connections';
 import {
   CHECKING,
   created,
@@ -110,15 +110,6 @@ const longConnection = (balance: string | null): BankConnection => ({
     currentBalanceAmount: balance,
   })),
 });
-
-async function keepLongBank(page: Page) {
-  const me = await page.request.get(`${API_URL}/accounts/me`);
-  const {id: accountId} = (await me.json()) as Account;
-  await page.evaluate(
-    (saved) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(saved)),
-    {...LONG_BANK, accountId},
-  );
-}
 
 async function expectWhole(page: Page) {
   const {root} = addDataPage(page);
@@ -227,7 +218,7 @@ test.describe('Add data', () => {
       await page.goto('/add-data?step=unavailable');
       await expect(root.getByRole('heading', {level: 1})).toBeVisible();
       await expectWhole(page);
-      await keepLongBank(page);
+      await keepConnectingBank(page, LONG_BANK);
       await page.goto('/add-data');
       await expect(start).toBeVisible();
       await expect(root.getByRole('button', {name: `Resume ${name}`})).toBeVisible();
@@ -276,7 +267,6 @@ test.describe('Add data', () => {
             },
             {summary},
           ),
-          refused({code: 'pdf_not_supported', file: 1}),
         ],
       });
       await page.goto('/accounts');
@@ -321,14 +311,27 @@ test.describe('Add data', () => {
       await root.getByRole('button', {name: 'Remove import'}).click();
       await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
       await expectWhole(page);
+    });
 
+    test(`shows Import history and Tell us your bank whole at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      await mockBankConnections(page, [longConnection('-1234567.89')]);
+      await mockFileImport(page, {
+        imports: [importSummary({rowsAdded: 1_234_567, rowsAlreadyPresent: 7_654_321})],
+        uploads: [refused({code: 'pdf_not_supported', file: 1})],
+      });
+      const {root, heading} = addDataPage(page);
       await page.goto('/add-data?step=history');
+      await expectTheme(page, theme);
       await expect(heading('Import history')).toBeVisible();
       await expect(root.getByRole('button', {name: /1,234,567 new/})).toBeVisible();
       await expectWhole(page);
-      await page.goto('/accounts');
-      await openImport(page);
-      await choose();
+      await page.goto('/add-data?step=file');
+      await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await root.getByRole('button', {name: 'Tell us your bank'}).click();
       await expect(heading('Tell us your bank')).toBeVisible();
       await expectWhole(page);

@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import type {
-  Account,
   BankConnection,
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
@@ -27,6 +26,7 @@ import {
   mockApi,
   mockBankConnections,
 } from '../../utils/api-mocks';
+import {keepConnectingBank} from '../../utils/bank-connections';
 import {animationsSettled, boxOf, scrollUnderFinger} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -73,19 +73,10 @@ async function chooseBank(page: Page) {
   return addData;
 }
 
-async function keepBank(page: Page) {
-  const me = await page.request.get(`${API_URL}/accounts/me`);
-  const {id: accountId} = (await me.json()) as Account;
-  await page.evaluate(
-    (saved) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(saved)),
-    {...BANK, accountId},
-  );
-}
-
 async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
   await page.goto('/help');
   await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
-  await keepBank(page);
+  await keepConnectingBank(page, BANK);
   await page.goto(`/accounts?result=${result}`);
   return addDataPage(page);
 }
@@ -246,19 +237,23 @@ test.describe('Connect a bank from Add data', () => {
   });
 
   for (const width of [390, 1440])
-    test(`at ${width}px, nothing moves while the accounts arrive and are read`, async ({
+    test(`at ${width}px, a bank's three accounts and what is read of them show at once, and nothing moves while they are read`, async ({
       page,
       freshAccount: _account,
     }) => {
       test.setTimeout(40_000);
       await page.setViewportSize({width, height: 900});
+      const accountsWith = (balance: string | null) =>
+        [0, 1, 2].map((index) => ({
+          ...MOCK_CONNECTION.bankAccounts[0],
+          id: `00000000-0000-4000-8000-00000000009${index}`,
+          name: `Example account ${index + 1}`,
+          currentBalanceAmount: balance,
+        }));
       let connection: BankConnection = {
         ...MOCK_CONNECTION,
         syncStatus: 'RUNNING',
-        bankAccounts: MOCK_CONNECTION.bankAccounts.map((account) => ({
-          ...account,
-          currentBalanceAmount: null,
-        })),
+        bankAccounts: accountsWith(null),
       };
       await mockBankConnections(page, () => [connection]);
       const release = await holdRequests(page, `${API_URL}/bank-connections`);
@@ -272,29 +267,81 @@ test.describe('Connect a bank from Add data', () => {
         const boxes = await Promise.all([title, stages, leave].map(boxOf));
         return boxes.map(({x, y}) => ({x, y}));
       };
-      let before!: Awaited<ReturnType<typeof places>>;
+      let titleAt!: Awaited<ReturnType<typeof boxOf>>;
       try {
         await page.goto(
           `/add-data?step=returned&result=connected&country=${country}&bank=${encodeURIComponent(name)}`,
         );
         await expect(heading('Reading your accounts')).toBeVisible();
-        before = await places();
+        await animationsSettled(root);
+        await expect(root.getByRole('listitem')).toHaveCount(0);
+        await expect(leave).toHaveCount(0);
+        titleAt = await boxOf(title);
       } finally {
         release();
       }
       const accounts = root.getByRole('list', {name: 'Accounts'}).getByRole('listitem');
-      await expect(accounts).toHaveCount(2);
+      await expect(accounts).toHaveCount(3);
       await expect(root.getByRole('status')).toContainText('Your transactions come next');
-      expect(await places()).toEqual(before);
+      const before = await places();
+      expect(before[0].y).toBe(titleAt.y);
 
       connection = {
         ...MOCK_CONNECTION,
         lastSyncedAt: new Date().toISOString(),
         syncStatus: 'SUCCEEDED',
+        bankAccounts: accountsWith('1234.56'),
       };
       await expect(heading(`${name} connected`)).toBeVisible({timeout: 20_000});
       expect(await places()).toEqual(before);
     });
+
+  test('a new bank missing from the saved list counts as still being read, and is asked for until it is there', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    test.setTimeout(40_000);
+    const old: BankConnection = {
+      ...MOCK_CONNECTION,
+      aspspName: 'Example Old Bank',
+      lastSyncedAt: '2026-11-12T09:00:00.000Z',
+    };
+    const added: BankConnection = {
+      ...MOCK_CONNECTION,
+      id: '00000000-0000-4000-8000-000000000095',
+      aspspName: BANK.name,
+      aspspCountry: BANK.country,
+      lastSyncedAt: '2026-11-12T10:00:00.000Z',
+    };
+    let connections = [old];
+    await mockBankConnections(page, () => connections);
+    await page.goto('/accounts');
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+      .toContain('Example Old Bank');
+
+    const refusals: string[] = [];
+    await errorReply(page, `${API_URL}/bank-connections`, {
+      status: 500,
+      body: {statusCode: 500, message: 'Unavailable'},
+      when: () => {
+        const refuses = connections.length === 1;
+        if (refuses) refusals.push('refused');
+        return refuses;
+      },
+    });
+    await page.goto(
+      `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`,
+    );
+    const {root, heading} = addDataPage(page);
+    await expect.poll(() => refusals.length).toBeGreaterThan(0);
+    await expect(heading('Reading your accounts')).toBeVisible();
+    await expect(root.getByRole('status')).toContainText('Getting your balances');
+    await expect(root.getByRole('status')).not.toContainText('received');
+    connections = [old, added];
+    await expect(heading(`${BANK.name} connected`)).toBeVisible({timeout: 20_000});
+    await expect(root.getByRole('list', {name: 'Accounts'}).getByRole('listitem')).toHaveCount(2);
+  });
 
   test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
     page,
