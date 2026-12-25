@@ -493,6 +493,15 @@ async function hitAreas(page: Page) {
             hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
             hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
           }
+          const scrolled = {x: scrollX, y: scrollY};
+          for (
+            let parent = control.parentElement;
+            parent && parent !== document.scrollingElement;
+            parent = parent.parentElement
+          ) {
+            scrolled.x += parent.scrollLeft;
+            scrolled.y += parent.scrollTop;
+          }
           let clippedBy: string | undefined;
           if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
             clippedBy = 'the screen';
@@ -548,10 +557,10 @@ async function hitAreas(page: Page) {
             name,
             index,
             inside: shown.findIndex((other) => other !== control && other.contains(control)),
-            left: hit.left + scrollX,
-            right: hit.right + scrollX,
-            top: hit.top + scrollY,
-            bottom: hit.bottom + scrollY,
+            left: hit.left + scrolled.x,
+            right: hit.right + scrolled.x,
+            top: hit.top + scrolled.y,
+            bottom: hit.bottom + scrolled.y,
             shrunkByPress,
             keepsOwnBox,
             clippedBy,

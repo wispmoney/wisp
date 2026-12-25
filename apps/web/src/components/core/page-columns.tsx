@@ -1,4 +1,4 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {PhoneFrameTop} from '@/components/shared/layout/phone-frame';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
@@ -45,11 +45,28 @@ function PhoneRow({children}: {children: ReactNode}) {
           data-testid='page-title-row'
           data-frame-row=''
           data-stuck={stuck || undefined}
-          className='flex items-center gap-2 bg-paper px-edge max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-1 wide:hidden md:-mx-edge'
+          className='flex items-center gap-2 bg-paper px-edge max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-1 wide:hidden md:-mx-edge'
         >
           {children}
         </div>
       </PhoneFrameTop>
+    </>
+  );
+}
+
+export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: ReactNode}) {
+  const [marker, stuck] = useScrolledAbove();
+  return (
+    <>
+      <div ref={marker} aria-hidden />
+      <header
+        ref={ref}
+        data-testid='page-title-row'
+        data-stuck={stuck || undefined}
+        className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change data-stuck:border-rule short:top-auto'
+      >
+        {children}
+      </header>
     </>
   );
 }
@@ -64,12 +81,11 @@ export function PageColumns({main, side, sideLabel, className}: PageColumnsProps
     >
       <div className='min-w-0'>{main}</div>
       {side && (
-        <aside
-          aria-label={sideLabel}
-          className='hidden wide:sticky wide:top-6 wide:flex wide:min-w-0 wide:flex-col wide:self-start wide:border-l wide:border-rule wide:pl-columns'
-        >
-          {side}
-        </aside>
+        <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
+          <aside aria-label={sideLabel} className='sticky top-6 flex flex-col'>
+            {side}
+          </aside>
+        </div>
       )}
     </div>
   );

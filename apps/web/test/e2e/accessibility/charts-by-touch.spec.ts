@@ -6,7 +6,7 @@ import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/rec
 import {expect, home, test} from '../../fixtures';
 import {animationsSettled, boxOf, expectLoaded, fingerOn} from '../../utils/layout';
 import {panelChart} from '../../utils/panel-chart';
-import {barChart, detail, openSeries, paymentReadout, readout} from '../../utils/upcoming';
+import {detail, openSeries, paymentReadout} from '../../utils/upcoming';
 
 // Playwright: only Chromium's DevTools protocol can send touches.
 test.skip(({browserName}) => browserName !== 'chromium');
@@ -112,18 +112,6 @@ const CHARTS: Chart[] = [
     at: {0.2: 'On 28 Feb 2025', 0.5: 'On 30 Nov 2025', 0.8: 'On 31 Jul'},
     end: NOTHING,
     keepsReading: false,
-  },
-  {
-    name: "Upcoming's bills this month",
-    open: async (page) => {
-      await openUpcoming(page);
-      const chart = barChart(page);
-      return {plot: chart.getByRole('img'), reads: textIn(readout(chart))};
-    },
-    rest: NOTHING,
-    at: {0.2: /^Paid/, 0.5: /^Late/, 0.8: /^Still due/},
-    end: /^Still due/,
-    keepsReading: true,
   },
   {
     name: "a recurring payment's last payments",

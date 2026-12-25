@@ -349,7 +349,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
 
     await open('/upcoming', '/recurring-series?');
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
-    await expect(page.getByRole('region', {name: /^Left to pay in /})).toBeHidden();
+    await expect(page.getByText(/ left to pay in /)).toBeHidden();
 
     await open('/trends?period=2026-10-01&by=merchant', '/merchants/ranking?');
     const ranked = page.getByRole('region', {name: 'By merchant'});
