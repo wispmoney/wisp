@@ -647,6 +647,10 @@
   --spacing-input: 48px;
   --spacing-button-room: 6px;
   --spacing-row: 64px;
+  --spacing-cells-row: max(
+    var(--spacing-row),
+    2 * var(--text-cell--line-height) * var(--text-cell) + --spacing(3)
+  );
   --spacing-mark: 39px;
   --spacing-display-top: 0.12em;
   --spacing-heading-top: 0.18em;

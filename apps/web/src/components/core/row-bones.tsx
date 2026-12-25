@@ -1,7 +1,7 @@
 import {cn} from '@/utils/cn';
 
 import {LineBone, WordBone} from './line-bone';
-import {FOLDED_ROOM, LIST_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
+import {CELLS_ROW, FOLDED_ROOM, LIST_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
 
 type RowBonesProps = {
   count: number;
@@ -16,8 +16,8 @@ export function RowBones({count, columns = 1, cells = false, still = false}: Row
       <div className={LIST_COLUMNS[columns]}>
         {Array.from({length: count}, (_, index) => (
           <div key={index} data-bone-row className='@container/rows'>
-            <div className={cn('flex min-h-row items-center', ROW_ROOM, cells && 'wide:h-row', FOLDED_ROOM)}>
-              <span className='row-bones max-h-full w-full' />
+            <div className={cn('flex min-h-row items-center', ROW_ROOM, cells && CELLS_ROW, FOLDED_ROOM)}>
+              <span className={cn('row-bones w-full', cells && 'wide:h-bone-mark')} />
             </div>
           </div>
         ))}
