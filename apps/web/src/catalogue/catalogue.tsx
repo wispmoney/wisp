@@ -779,6 +779,21 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Quiet'>
+            <Button data-sample='text-quiet' variant='text' tone='quiet'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='In ink'>
+            <Button data-sample='text-ink' variant='text' tone='ink'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='In ink, locked'>
+            <Button data-sample='text-ink-locked' variant='text' tone='ink' locked>
+              Select
+            </Button>
+          </Specimen>
           <Specimen state="Can't be pressed yet">
             <Button data-sample='text-waiting' aria-disabled variant='text'>
               Select
@@ -1378,12 +1393,14 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Line without an action, with a detail'>
-            <RowLine
-              leading={<Mark icon={<Scale />} />}
-              title={LONG_NAME}
-              detail='••4300'
-              value='−€1,234.56'
-            />
+            <div data-sample='row-line-detail'>
+              <RowLine
+                leading={<Mark icon={<Scale />} />}
+                title='Everyday account'
+                detail='••4300'
+                value='€1,234.56'
+              />
+            </div>
           </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>
             <div data-sample='page-columns'>

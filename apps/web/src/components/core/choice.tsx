@@ -50,7 +50,10 @@ export function ChoiceBones({
       {Array.from({length: count}, (_, index) => (
         <span
           key={index}
-          className={cn('flex min-h-choice items-center gap-3', detailed && 'min-h-choice-lines')}
+          className={cn(
+            'flex min-h-choice items-center gap-3 py-1.5 font-text text-choice',
+            detailed && 'min-h-choice-lines',
+          )}
         >
           {detailed ? (
             <>
@@ -64,7 +67,9 @@ export function ChoiceBones({
           ) : (
             <>
               {leadsOn && <LineBone className='size-bank-mark' />}
-              <LineBone className='h-3 w-28' />
+              <span className='flex h-lh min-w-0 items-center'>
+                <LineBone className='h-3 w-28' />
+              </span>
               {leadsOn && (
                 <ChevronRight
                   aria-hidden

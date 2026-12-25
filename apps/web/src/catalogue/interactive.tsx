@@ -672,7 +672,9 @@ function ListDemos() {
         </div>
       </Specimen>
       <Specimen state='Loading lines with a mark that lead on'>
-        <ChoiceBones leadsOn label='Loading banks…' count={2} />
+        <div data-sample='choice-bones-leading-on'>
+          <ChoiceBones leadsOn label='Loading banks…' count={2} />
+        </div>
       </Specimen>
       <Specimen state='Failed to load'>
         <SearchList

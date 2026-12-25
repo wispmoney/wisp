@@ -20,6 +20,8 @@ import {
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
   animationsSettled,
+  atDoubleText,
+  atLargeText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -373,6 +375,43 @@ test.describe('Find your bank', () => {
         await addDataPage(page).openConnect();
         await expect(parts(page).country).toHaveText(expected);
       });
+    });
+
+  for (const width of [320, 1440])
+    test(`at ${width}px, loading rows are as high as the banks, and the country shows whole, at every text size`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await mockPickerPage(page);
+      const release = await holdRequests(page, '**/bank-connections/aspsps');
+      const {root, banks, country} = parts(page);
+      const heights: number[] = [];
+      const measure = (row: Locator) => async () => {
+        const {y, height} = await boxOf(row);
+        heights.push(y, height);
+      };
+      try {
+        await page.goto('/add-data?step=find&country=NL');
+        const row = root.getByText('Loading banks…').locator('xpath=following-sibling::span[1]');
+        await expect(row).toBeVisible();
+        await measure(row)();
+        await atLargeText(page, measure(row));
+        await atDoubleText(page, measure(row));
+      } finally {
+        release();
+      }
+      const bank = banks.first();
+      await expect(bank).toBeVisible();
+      const loading = heights.splice(0);
+      await measure(bank)();
+      await atLargeText(page, async () => {
+        await measure(bank)();
+        const name = country.getByText('Netherlands', {exact: true});
+        expect(await name.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);
+      });
+      await atDoubleText(page, measure(bank));
+      expect(loading).toEqual(heights);
     });
 
   test.describe('on a touch phone', () => {

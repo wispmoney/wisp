@@ -190,7 +190,12 @@ export function SelectField(props: SelectFieldProps) {
         </FieldFrame>
       ) : (
         <div className='flex min-h-property items-center justify-between'>
-          <span className='-mr-1 min-w-0 flex-1 text-property text-ink-quiet'>
+          <span
+            className={cn(
+              '-mr-1 flex-1 text-property text-ink-quiet',
+              failed ? 'min-w-0' : 'min-w-min',
+            )}
+          >
             {failure ? (
               <GivesWay failure={failure} id={lineId}>
                 {name(label)}
@@ -199,7 +204,9 @@ export function SelectField(props: SelectFieldProps) {
               name(label)
             )}
           </span>
-          <span className='-mr-bleed flex max-w-2/3 min-w-0 shrink-0'>{picker}</span>
+          <span className={cn('-mr-bleed flex min-w-0', failed && 'max-w-2/3 shrink-0')}>
+            {picker}
+          </span>
         </div>
       )}
       <span role='status' className='sr-only'>
