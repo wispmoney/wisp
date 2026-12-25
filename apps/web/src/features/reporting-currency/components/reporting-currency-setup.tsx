@@ -90,7 +90,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
             action={
               <Button
                 ref={saveButton}
-                className='wide:w-auto wide:px-6'
+                width='content-when-wide'
                 busy={isPending}
                 busyLabel='Saving…'
                 failed={failed && !offline}

@@ -536,7 +536,7 @@ function SelectParts() {
             options={CURRENCIES}
             search={CURRENCY_SEARCH}
             failure={refusal(SAVE_FAILED, false)}
-            action={<Button className='wide:w-auto wide:px-6'>Use GBP</Button>}
+            action={<Button width='content-when-wide'>Use GBP</Button>}
           />
         </div>
       </Specimen>
