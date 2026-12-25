@@ -1,7 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {CalendarDays, Repeat, Wallet} from 'lucide-react';
-import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
+import {type ReactNode, useCallback, useEffect, useMemo} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
@@ -95,6 +95,7 @@ function Gate(props: PageProps) {
 
 function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const {change, openSeries, closeSeries, returnFocus, show, openAll, leaveAll, isAll} = address;
+  const {lateFrom, leadToLate} = address;
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
@@ -127,8 +128,6 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     () => (!isAll && lists && expected && !isOldCurrency ? scheduleOf(lists, expected) : undefined),
     [isAll, lists, expected, isOldCurrency],
   );
-  const [lateFrom, setLateFrom] = useState<RecurringSeriesDirection>();
-  const clearLate = useCallback(() => setLateFrom(undefined), []);
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
   const isDayGone =
@@ -184,7 +183,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
         kind: from === 'INCOME' ? 'income' : undefined,
         ...((isAll || !isHere) && {day: undefined}),
       });
-    setLateFrom(from);
+    leadToLate(from);
   };
   const panel = (
     <SeriesPanel
@@ -220,7 +219,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       onShow={show}
       title={{late: late.length, onLate, onAll: openAll, waits: !isShown}}
       lateFrom={lateFrom}
-      onLateShown={clearLate}
+      onLateShown={() => leadToLate(undefined)}
       awaited={awaited}
       rows={rows}
       hidesList={hasRail && opened !== null}

@@ -1,11 +1,19 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {RecurringSeries} from '@wisp/contracts';
 
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
-import {calendar, calendarDay, figureOf, row, section} from '../../utils/upcoming';
+import {
+  calendar,
+  calendarDay,
+  detail,
+  figureOf,
+  row,
+  section,
+  showAllRecurring,
+} from '../../utils/upcoming';
 
 test.use({
   timezoneId: 'Europe/Amsterdam',
@@ -47,7 +55,32 @@ const PHONE = bill(1, 'Example Phone', '2026-10-20');
 const ENERGY = bill(2, 'Example Energy', '2026-09-24');
 const WATER = bill(3, 'Example Water', '2026-10-12', {amount: '45.50'});
 
-test.beforeEach(({page}) => page.clock.setFixedTime(new Date(`${TODAY}T10:00:00Z`)));
+type Word = {text: string; parent: HTMLElement; box: DOMRect};
+declare global {
+  interface Window {
+    wordsIn: (root: Node) => Word[];
+  }
+}
+
+test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00Z`));
+  await page.addInitScript(() => {
+    window.wordsIn = (root) => {
+      const words: Word[] = [];
+      const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const parent = node.parentElement;
+        const text = node.textContent?.trim();
+        if (!text || !parent || parent.closest('.sr-only')) continue;
+        if (!parent.checkVisibility({visibilityProperty: true})) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        words.push({text, parent, box: range.getBoundingClientRect()});
+      }
+      return words;
+    };
+  });
+});
 
 for (const {bills, total} of [
   {bills: [ENERGY, PHONE], total: '€30.00'},
@@ -78,21 +111,14 @@ const recordReadable = (page: Page) =>
     Object.assign(window, {readable: seen});
     const look = () => {
       const counts = new Map<string, number>();
-      const texts = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
-      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-        const parent = text.parentElement;
-        const words = text.textContent?.trim();
-        if (!words || !parent?.closest('main') || parent.closest('.sr-only, h1')) continue;
-        if (!parent.checkVisibility({visibilityProperty: true})) continue;
-        const range = document.createRange();
-        range.selectNodeContents(text);
-        const {x, y} = range.getBoundingClientRect();
+      for (const {text, parent, box} of window.wordsIn(document)) {
+        if (!parent.closest('main') || parent.closest('h1')) continue;
         const day = parent.closest<HTMLElement>('[data-day]')?.dataset.day ?? '';
-        const nth = (counts.get(day + words) ?? 0) + 1;
-        counts.set(day + words, nth);
-        const name = `${day} ${words} ${nth}`;
+        const nth = (counts.get(day + text) ?? 0) + 1;
+        counts.set(day + text, nth);
+        const name = `${day} ${text} ${nth}`;
         const places = seen.get(name) ?? [];
-        const place = `${Math.round(x)},${Math.round(y)}`;
+        const place = `${Math.round(box.x)},${Math.round(box.y)}`;
         if (places[places.length - 1] !== place) seen.set(name, [...places, place]);
       }
       requestAnimationFrame(look);
@@ -237,17 +263,10 @@ for (const [currency, rate] of [
         .evaluateAll((all) =>
           all.flatMap((day) => {
             const {left, right} = day.getBoundingClientRect();
-            const texts = document.createTreeWalker(day, NodeFilter.SHOW_TEXT);
-            const found: string[] = [];
-            for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-              if (!text.textContent?.trim() || text.parentElement!.closest('.sr-only')) continue;
-              const words = document.createRange();
-              words.selectNodeContents(text);
-              const box = words.getBoundingClientRect();
-              if (box.left < left - 1 || box.right > right + 1)
-                found.push(`${day.dataset.day} ${text.textContent}`);
-            }
-            return found;
+            return window
+              .wordsIn(day)
+              .filter(({box}) => box.left < left - 1 || box.right > right + 1)
+              .map(({text}) => `${day.dataset.day} ${text}`);
           }),
         );
     await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
@@ -307,43 +326,36 @@ for (const {width, at} of [
       const late = section(page, 'Late');
       await expect(late.getByRole('listitem')).toHaveCount(3);
       expect((await boxOf(calendar(page))).y).toBeCloseTo(before, 0);
-      const outside = (words: RegExp, scope: string) =>
-        page.locator(scope).evaluateAll(
-          (all, [source]) =>
-            all.flatMap((one) => {
-              const texts = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
-              const found: string[] = [];
-              for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-                const parent = text.parentElement!;
-                if (!new RegExp(source).test(text.textContent!) || !parent.checkVisibility())
-                  continue;
-                if (parent.closest('.sr-only')) continue;
-                const range = document.createRange();
-                range.selectNodeContents(text);
-                const words = range.getBoundingClientRect();
-                for (
-                  let box: Element | null = parent;
-                  box && box !== one;
-                  box = box.parentElement
-                ) {
-                  if (getComputedStyle(box).overflowX === 'visible') continue;
-                  const edge = box.getBoundingClientRect();
-                  const isInside =
-                    words.right <= edge.right + 1 &&
-                    words.left >= edge.left - 1 &&
-                    words.top >= edge.top - 3 &&
-                    words.bottom <= edge.bottom + 3;
-                  if (!isInside) found.push(text.textContent!);
-                }
-              }
-              return found;
-            }),
-          [words.source],
+      const isWhole = (scope: Locator, words: RegExp) =>
+        scope.evaluateAll(
+          (all, source) =>
+            all.flatMap((one) =>
+              window
+                .wordsIn(one)
+                .filter(({text}) => new RegExp(source).test(text))
+                .map(({parent, box}) => {
+                  for (
+                    let around: Element | null = parent;
+                    around && around !== one;
+                    around = around.parentElement
+                  ) {
+                    if (getComputedStyle(around).overflowX === 'visible') continue;
+                    const edge = around.getBoundingClientRect();
+                    const isInside =
+                      box.right <= edge.right + 1 &&
+                      box.left >= edge.left - 1 &&
+                      box.top >= edge.top - 3 &&
+                      box.bottom <= edge.bottom + 3;
+                    if (!isInside) return false;
+                  }
+                  return true;
+                }),
+            ),
+          words.source,
         );
-      expect(await outside(/days late$/, '#upcoming-late li')).toEqual([]);
-      expect(
-        await outside(/left to pay|paid$/, 'section[aria-label^="Bills in"] > div:last-child'),
-      ).toEqual([]);
+      expect(await isWhole(late.getByRole('listitem'), /days late$/)).toEqual([true, true, true]);
+      for (const amount of [/left to pay/, /paid$/])
+        expect(await isWhole(figureOf(page), amount)).toEqual([true]);
     });
   });
 
@@ -368,4 +380,31 @@ test('a failed read of the lists alone says so in All recurring too', async ({pa
   await page.goto('/upcoming?view=all');
   await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
   await expect(page.getByRole('button', {name: 'Back', exact: true})).toBeVisible();
+});
+
+test('the late count in All recurring ends at Late, whatever was scrolled, and leaves no Back step behind', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 600});
+  const coming = Array.from({length: 25}, (_, index) =>
+    bill(40 + index, `Example Bill ${index + 1}`, `2026-10-${16 + (index % 15)}`),
+  );
+  await mockRecurringPage(page, recurringLists([ENERGY, ...coming]));
+  await page.goto('/help');
+  await page.goto('/upcoming');
+  const late = section(page, 'Late');
+  await expect(late).toBeAttached();
+  await calendar(page).hover();
+  await page.mouse.wheel(0, 700);
+  await expect(late).not.toBeInViewport();
+  await showAllRecurring(page);
+  await row(page, 'Example Energy').first().getByRole('button').click();
+  await expect(detail(page)).toContainText('Example Energy');
+  await page.keyboard.press('Escape');
+  await expect(detail(page)).toBeHidden();
+  await page.getByRole('button', {name: '1 late', exact: true}).click();
+  await expect(late).toBeFocused();
+  await expect(late).toBeInViewport({ratio: 1});
+  await page.goBack();
+  await expect(page).toHaveURL(/\/help$/);
 });

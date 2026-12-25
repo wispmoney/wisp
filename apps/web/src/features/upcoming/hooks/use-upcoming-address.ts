@@ -1,5 +1,6 @@
-import {type HistoryState, useNavigate, useRouter} from '@tanstack/react-router';
-import {useCallback, useEffect, useRef} from 'react';
+import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
+import type {RecurringSeriesDirection} from '@wisp/contracts';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
@@ -30,6 +31,8 @@ export function useUpcomingAddress(search: RecurringSearch) {
   const router = useRouter();
   const opener = useRef<{button: HTMLElement | null; place: number} | null>(null);
   const shown = useRef(series);
+  const [lateFrom, setLateFrom] = useState<RecurringSeriesDirection>();
+  const hasArrived = useRouterState({select: ({status}) => status === 'idle'});
 
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
@@ -42,10 +45,14 @@ export function useUpcomingAddress(search: RecurringSearch) {
     [navigate],
   );
 
-  const goBackTo = (openedAt: number | undefined, next: Partial<RecurringSearch>, sets = false) => {
+  const goBackTo = (
+    openedAt: number | undefined,
+    next: Partial<RecurringSearch>,
+    {changesEntry = false} = {},
+  ) => {
     const index = router.history.location.state.__TSR_index;
     if (openedAt === undefined || openedAt > index) return change(next);
-    if (sets) {
+    if (changesEntry) {
       const stop = router.history.subscribe(() => {
         stop();
         void navigate({
@@ -84,9 +91,10 @@ export function useUpcomingAddress(search: RecurringSearch) {
   useEffect(() => {
     if (wasAll.current === isAll) return;
     wasAll.current = isAll;
+    if (lateFrom) return;
     const button = isAll ? null : document.querySelector<HTMLElement>(OPEN_ALL);
     (button ?? document.querySelector<HTMLElement>('h1'))?.focus({preventScroll: true});
-  }, [isAll]);
+  }, [isAll, lateFrom]);
 
   const openSeries = (key: string, button: HTMLElement) => {
     opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
@@ -119,7 +127,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     const leavesAll = isAll && 'view' in next;
     const openedAt = (leavesAll ? allRecurringOpenedAt : undefined) ?? seriesOpenedAt;
     if (series && !leavesAll) holdPageScroll();
-    goBackTo(openedAt, {series: undefined, payment: undefined, ...next}, true);
+    goBackTo(openedAt, {series: undefined, payment: undefined, ...next}, {changesEntry: true});
   };
 
   const openAll = () => {
@@ -149,5 +157,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     openAll,
     leaveAll,
     isAll,
+    lateFrom: hasArrived ? lateFrom : undefined,
+    leadToLate: setLateFrom,
   };
 }
