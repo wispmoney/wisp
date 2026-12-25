@@ -12,17 +12,17 @@ A value or component named here but missing in code comes with the first change 
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects.
 
-The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop keeps a list and its details side by side.
+The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop shows list and details side by side.
 
 ## Colour
 
 - **Neutrals** are near-white and near-black with a trace of warmth. Small steps between page, surface and overlay give depth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**; dark isn't light inverted.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. The made-up merchant in Settings has its own colour.
 
-Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
+Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
@@ -59,7 +59,7 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- A task with steps changes the content of its one sheet; a new step fades in from the right, at its top. A sheet never opens another.
+- A task's steps change its sheet's content; the next fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
@@ -69,7 +69,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
-- Light actions (Select, Clear) are coloured text. Icon buttons have a soft fill and a spoken name.
+- Light actions (Clear) are coloured text. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, unlike hover.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
@@ -80,10 +80,10 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
 
-- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there the second amount has its own line under the first, and only that row can grow.
+- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
-- Dates are a filter like the others, and sorting is in the three-dots menu. Each active filter, and any order but newest first, shows as its own chip that can be edited or removed.
-- Picking has a visible button, and a long press on touch. While picking, a press picks instead of opening.
+- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
+- Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving. Similar transactions are a separate choice.
 

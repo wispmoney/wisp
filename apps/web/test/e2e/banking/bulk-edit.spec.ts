@@ -80,7 +80,7 @@ async function openCafes(
 
 async function pickFirstTwo(page: Page, rows: ReturnType<typeof rowParts>[]) {
   const {start, count} = bulkEditing(page);
-  await start.click();
+  await start();
   await expect(count).toHaveText('0 selected');
   for (const {open} of rows.slice(0, 2)) await open.click();
   await expect(count).toHaveText('2 selected');
@@ -114,7 +114,7 @@ for (const {device, use} of [
       const toast = notice(page);
       await expect(toast.root).toContainText('4 transactions changed to Eating out');
       await expect(bulk.bar).toHaveCount(0);
-      await expect(bulk.start).toBeFocused();
+      await expect(transactionsMenu(page).more).toBeFocused();
       await expect(dock(page)).toBeVisible();
       for (const index of [0, 1, 3, 4]) await expect(rows[index].line).toHaveText('Eating out');
 
@@ -183,7 +183,7 @@ for (const {device, use} of [
       await bulk.chooseCategory('Eating out');
       await bulk.save.click();
       await expect(notice(page).root).toBeVisible();
-      await bulk.start.click();
+      await bulk.start();
       await animationsSettled(bulk.bar);
       const online = await boxOf(bulk.bar);
       const reason = bulk.bar.getByText('Offline · Connect to save');
@@ -219,7 +219,7 @@ for (const {device, use} of [
       const bulk = bulkEditing(page);
       const toast = notice(page);
       const menu = transactionsMenu(page);
-      await bulk.start.click();
+      await bulk.start();
       await animationsSettled(bulk.bar);
       const barParts = [bulk.bar, bulk.category, bulk.tag, bulk.totals];
       const before = await Promise.all(barParts.map(boxOf));
@@ -280,7 +280,7 @@ for (const {device, use} of [
       const list = transactionList(page);
       const bulk = bulkEditing(page);
       await expect(list.rows).toHaveCount(50);
-      await bulk.start.click();
+      await bulk.start();
       await bulk.all.click();
       await expect(bulk.count).toHaveText('60 selected');
       await bulk.totals.click();
@@ -334,7 +334,7 @@ test.describe('on a computer', () => {
     });
     await page.goto('/transactions');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     await rowParts(transactionList(page).rows.first()).open.click();
     await bulk.chooseCategory('Entertainment');
     await expect(bulk.sheet).toContainText('501 more from this merchant');

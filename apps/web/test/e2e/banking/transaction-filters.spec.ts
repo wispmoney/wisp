@@ -28,6 +28,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
+import {watchSteps} from '../../utils/steps';
 import {countAfterToasts} from '../../utils/toasts';
 import {editChip, filterChip} from '../../utils/transaction-filters';
 
@@ -597,6 +598,7 @@ test.describe('on a phone', () => {
     await page.mouse.wheel(0, 70);
     const place = async () => (await boxOf(sheet.facet('Category'))).y;
     await expect.poll(place).toBe(start.y - 70);
+    const seen = await watchSteps(sheet.root);
     await sheet.facet('Category').click();
     await expect(sheet.option('Groceries')).toBeAttached();
     await animationsSettled(sheet.root);
@@ -604,6 +606,7 @@ test.describe('on a phone', () => {
     await sheet.back.click();
     await animationsSettled(sheet.root);
     expect(await place()).toBe(start.y - 70);
+    expect(await seen()).toEqual({from: ['right', 'left'], most: 1});
   });
 
   test('Reset in Category source, outside the scrolling options, clears it and keeps the picked categories', async ({

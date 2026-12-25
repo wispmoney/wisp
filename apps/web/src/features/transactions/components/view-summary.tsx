@@ -1,9 +1,7 @@
 import type {BankTransactionTotals} from '@wisp/contracts';
-import {Download} from 'lucide-react';
 
 import {InlineLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
-import {IconButton} from '@/components/core/icon-button';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
@@ -11,7 +9,6 @@ import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {useExportView} from '../hooks/use-export-view';
 import {countLabel, signedAmount} from '../utils/lines';
 
 type Totals = Pick<
@@ -86,7 +83,6 @@ export function ViewTotals({
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
   inactive?: boolean;
 }) {
-  const exportView = useExportView();
   const currency = totals?.baseCurrency ?? null;
   const money = (value: string) => (currency ? formatMoney(value, currency) : '');
   const figures = totals && {
@@ -106,18 +102,7 @@ export function ViewTotals({
       inert={inactive || undefined}
       className='flex flex-col'
     >
-      <SectionHeading
-        id='view-totals-heading'
-        title='In this view'
-        action={
-          <IconButton
-            label='Export this view'
-            icon={<Download />}
-            disabled={inactive || exportView.isPending}
-            onClick={() => exportView.mutate(filters)}
-          />
-        }
-      />
+      <SectionHeading id='view-totals-heading' title='In this view' />
       <ul className='@container flex flex-col'>
         {FLOWS.map(({cashFlow, label}) => (
           <li key={cashFlow}>

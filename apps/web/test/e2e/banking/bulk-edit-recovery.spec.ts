@@ -85,7 +85,7 @@ async function chooseForTwo(page: Page, bankData: BankData, {address, choose}: t
   expect(created.ok()).toBe(true);
   await page.goto(address);
   const bulk = bulkEditing(page);
-  await bulk.start.click();
+  await bulk.start();
   for (const amount of ['-€12.40', '-€8.10']) await row(page, amount).open.click();
   await choose(bulk);
   await expect(bulk.save).toBeEnabled();
@@ -119,7 +119,7 @@ async function retryInPlace(page: Page, layer: Locator, url: string) {
 
 async function addTrip(page: Page) {
   const bulk = bulkEditing(page);
-  await bulk.start.click();
+  await bulk.start();
   await row(page, '-€12.40').open.click();
   await bulk.tag.click();
   await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
@@ -434,7 +434,7 @@ test.describe('failures', () => {
     await bakery(page, bankData, {});
     await page.goto('/transactions');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     await row(page, '-€12.40').open.click();
     await errorReply(page, '**/bulk-category/preview', {times: 1});
     await bulk.chooseCategory('Groceries');
@@ -472,7 +472,7 @@ test.describe('failures', () => {
       const release = await holdRequests(page, url, {then: (route) => route.abort()});
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
-      await bulk.start.click();
+      await bulk.start();
       await row(page, '-€12.40').open.click();
       try {
         await choose(bulk);
@@ -492,7 +492,7 @@ test.describe('failures', () => {
     await bakery(page, bankData, {});
     await page.goto('/transactions');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     await row(page, '-€12.40').open.click();
     await errorReply(page, '**/bulk-category/preview', {times: 1});
     await bulk.chooseCategory('Groceries');
@@ -528,7 +528,7 @@ test.describe('failures', () => {
       await bakery(page, bankData, {});
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
-      await bulk.start.click();
+      await bulk.start();
       await row(page, '-€48.00').open.click();
       await errorReply(page, '**/bulk-category/preview', {times: 1});
       await bulk.chooseCategory('Shopping');
@@ -546,7 +546,7 @@ test.describe('failures', () => {
     await bakery(page, bankData, {category: 'SHOPPING', categoryStatus: 'COMPLETED'});
     await page.goto('/transactions?uncategorized=true');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     await bulk.all.click();
     await bulk.chooseCategory('Groceries');
     await bulk.similar.click();
@@ -595,7 +595,7 @@ test.describe('failures', () => {
       device: PHONE,
       open: async (page: Page) => {
         const bulk = bulkEditing(page);
-        await bulk.start.click();
+        await bulk.start();
         await row(page, '-€12.40').open.click();
         await bulk.tag.click();
         return bulk.sheet;

@@ -11,9 +11,10 @@ import {
   sidebar,
   test,
   transactionList,
+  transactionsMenu,
 } from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
-import {coveredStops} from '../../utils/keyboard';
+import {chooseByKeyboard, coveredStops} from '../../utils/keyboard';
 import {
   atDoubleText,
   atLargeText,
@@ -491,8 +492,8 @@ test.describe('zoomed in', () => {
       await expect(transactionList(page).rows.first()).toBeVisible();
       expect(await coveredStops(page)).toEqual([]);
       const bulk = bulkEditing(page);
-      await bulk.start.focus();
-      await page.keyboard.press('Enter');
+      const menu = transactionsMenu(page);
+      await chooseByKeyboard(menu, menu.select);
       await expect(bulk.cancel).toBeFocused();
       await expect(bulk.cancel).toBeInViewport({ratio: 1});
       expect(await coveredStops(page)).toEqual([]);
@@ -524,8 +525,8 @@ test.describe('zoomed in', () => {
       await bulk.closeSheet();
       await rowParts(transactionList(page).rows.nth(5)).open.focus();
       await page.keyboard.press('Escape');
-      await expect(bulk.start).toBeFocused();
-      await expect(bulk.start).toBeInViewport({ratio: 1});
+      await expect(menu.more).toBeFocused();
+      await expect(menu.more).toBeInViewport({ratio: 1});
 
       const filters = filterPanel(page);
       await filters.open('Category');

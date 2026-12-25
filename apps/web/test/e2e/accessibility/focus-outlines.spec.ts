@@ -176,10 +176,7 @@ test.describe('where a scroll area begins', () => {
 
   for (const [name, path] of Object.entries(HEADER_OF_SETTINGS))
     for (const theme of ['light', 'dark'] as const)
-      test(`${name} on a phone has the lower edge of its outline over the section in ${theme}`, async ({
-        page,
-        bankData,
-      }) => {
+      test(`${name} on a phone shows its whole outline in ${theme}`, async ({page, bankData}) => {
         await storeTheme(page, theme);
         await page.setViewportSize({width: 390, height: 844});
         await page.clock.setFixedTime(OCTOBER_NOW);
@@ -191,8 +188,8 @@ test.describe('where a scroll area begins', () => {
         await page.keyboard.press('Shift');
         await control.focus();
         await animationsSettled(page.locator('body'));
-        const {bottom} = await ringThickness(page, control, 'ring');
-        expect(bottom).toBe(WHOLE_EDGE);
+        const {top, bottom} = await ringThickness(page, control, 'ring');
+        expect({top, bottom}).toEqual({top: WHOLE_EDGE, bottom: WHOLE_EDGE});
       });
 });
 
@@ -241,7 +238,7 @@ const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void
     least: 8,
     open: async (page) => {
       await listed(page);
-      await bulkEditing(page).start.click();
+      await bulkEditing(page).start();
       await transactionRow(page, 'Example Bookshop').open.click();
       await expect(bulkEditing(page).category).toBeVisible();
     },
@@ -251,7 +248,7 @@ const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void
     open: async (page) => {
       await listed(page);
       const {start, category} = bulkEditing(page);
-      await start.click();
+      await start();
       await transactionRow(page, 'Example Bookshop').open.click();
       await category.click();
       await expect(page.getByRole('combobox', {name: 'Find category'})).toBeVisible();

@@ -88,7 +88,7 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
     total: pages.data?.pages[0]?.total ?? 0,
     totals: totals.data,
     totalsPlaceholder: totals.isPlaceholderData || totals.isPending,
-    totalsFailed: totals.isError && totals.data === undefined,
+    totalsRead: totals,
     dayTotals: days,
     isFiltered,
     filters,
