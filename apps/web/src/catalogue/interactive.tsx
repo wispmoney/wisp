@@ -582,6 +582,41 @@ function ListDemos() {
       <Specimen state='Folded into one line until it is opened'>
         <FoldedListDemo />
       </Specimen>
+      <Specimen state='Unfolds in place, nothing can be chosen'>
+        <div data-sample='search-folded-off'>
+          <SearchList
+            label='Find category'
+            empty={NO_MATCHES}
+            folded={{
+              label: 'All categories',
+              icon: <Tag />,
+              off: true,
+              open: false,
+              onOpen: () => undefined,
+            }}
+            items={FEW_CATEGORIES}
+            value={null}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Nothing can be chosen'>
+        <div data-sample='search-off'>
+          <SearchList
+            label='Find category'
+            empty={NO_MATCHES}
+            items={FEW_CATEGORIES.slice(0, 3)}
+            value={null}
+            saves={{
+              item: null,
+              saving: false,
+              failure: {text: undefined, room: [SAVE_FAILED]},
+              locked: () => 'off',
+            }}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Saving what was pressed'>
         <div data-sample='search-saving'>
           <SearchList
@@ -759,12 +794,7 @@ function ChoiceStates() {
         </Choice>
       </Specimen>
       <Specimen state='Offline'>
-        <Choice
-          data-sample='choice-offline'
-          checked={false}
-          detail={CHOICE_DETAIL}
-          locked='offline'
-        >
+        <Choice data-sample='choice-offline' checked={false} detail={CHOICE_DETAIL} locked='off'>
           Left out
         </Choice>
       </Specimen>

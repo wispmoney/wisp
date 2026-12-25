@@ -21,7 +21,13 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {Fold, FoldBones} from '@/components/core/fold';
-import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
+import {
+  IDENTITY_MARK,
+  Identity,
+  IdentityBones,
+  SteadyIdentity,
+  SteadyIdentityBones,
+} from '@/components/core/identity';
 import {Mark} from '@/components/core/mark';
 import {PropertyControl, PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
@@ -260,6 +266,46 @@ function PropertyRows() {
         />
         <div data-sample='identity-loading'>
           <IdentityBones />
+        </div>
+      </Specimen>
+      <Specimen state='Header that keeps its height from step to step'>
+        {[
+          ['steady', 'Example Market', '−€11.71'],
+          ['steady-long', LONG_NAME, '−IDR 1,234,567,890.12'],
+        ].map(([sample, title, amount]) => (
+          <div key={sample} data-sample={sample}>
+            <SteadyIdentity
+              mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+              title={title}
+              amount={
+                <Figure size='figure' longest={{text: amount}}>
+                  {amount}
+                </Figure>
+              }
+            >
+              <Button data-sample={`${sample}-line`} variant='text' height='line'>
+                4 payments
+              </Button>
+            </SteadyIdentity>
+          </div>
+        ))}
+        <div data-sample='steady-loading'>
+          <SteadyIdentityBones />
+        </div>
+      </Specimen>
+      <Specimen state='The same header in a low window'>
+        <div className='h-74 layer-view' data-sample='steady-low'>
+          <SteadyIdentity
+            mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+            title={LONG_NAME}
+            amount={
+              <Figure size='figure' longest={{text: '−€11.71'}}>
+                −€11.71
+              </Figure>
+            }
+          >
+            18 Jun 2026 · Daily spending
+          </SteadyIdentity>
         </div>
       </Specimen>
     </Specimens>

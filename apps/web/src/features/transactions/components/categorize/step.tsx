@@ -17,7 +17,7 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOutOfSight} from '@/hooks/use-out-of-sight';
-import {cn} from '@/utils/cn';
+import {scrollerOf} from '@/utils/scroller-of';
 
 import {merchantTransactions} from '../../api/every-transaction';
 import {SAVE_FAILURES, type useCategorizeSave} from '../../hooks/use-categorize-save';
@@ -38,13 +38,6 @@ const byName = (a: BankTransactionCategory, b: BankTransactionCategory) =>
 const MONEY_IN: BankTransactionCategory[] = ['INCOME', 'REFUND', 'TRANSFER_IN'];
 const BY_NAME = [...PICKABLE_CATEGORIES].sort(byName);
 const INCOME_FIRST = [...MONEY_IN, ...BY_NAME.filter((category) => !MONEY_IN.includes(category))];
-
-const viewOf = (element: HTMLElement) => {
-  let parent = element.parentElement!;
-  while (!['auto', 'scroll'].includes(getComputedStyle(parent).overflowY))
-    parent = parent.parentElement!;
-  return parent;
-};
 
 export function Step({
   step,
@@ -82,7 +75,7 @@ export function Step({
   const figure = useOutOfSight<HTMLParagraphElement>();
 
   useLayoutEffect(() => {
-    viewOf(titleRef.current!).scrollTop = 0;
+    scrollerOf(titleRef.current!)!.scrollTop = 0;
     if (takesFocus) titleRef.current!.focus({preventScroll: true});
   }, [takesFocus]);
 
@@ -115,12 +108,12 @@ export function Step({
 
   const reason = (() => {
     if (!online) return offlineReason('save');
-    return ticked.length === 0 ? 'Tick a payment to choose a category' : null;
+    return ticked.length === 0 ? 'Tick a payment first' : null;
   })();
   const lockOf = (category: string) => {
-    if (reason) return 'offline';
+    if (reason) return 'off';
     if (save.isSaving || pressed) return 'saving';
-    return save.isUnconfirmed && category !== save.category ? 'offline' : undefined;
+    return save.isUnconfirmed && category !== save.category ? 'off' : undefined;
   };
   const failureOf = (category: BankTransactionCategory) => ({
     text: save.category === category ? save.failure : undefined,
@@ -134,7 +127,7 @@ export function Step({
     categories.current!.querySelector('input')!.focus({preventScroll: true});
   const bringIntoSight = (rows: number) => {
     const box = categories.current!;
-    const view = viewOf(box);
+    const view = scrollerOf(box)!;
     const place = box.getBoundingClientRect().top - view.getBoundingClientRect().top;
     const slim = parseFloat(
       getComputedStyle(box.querySelector('[data-field]')!.parentElement!).top,
@@ -256,7 +249,6 @@ export function Step({
       )}
       <div
         ref={categories}
-        className={cn(reason && !isListOpen && 'opacity-50 transition-opacity duration-press')}
         onFocus={(event) => {
           if (event.target instanceof HTMLInputElement && matchMedia('(pointer: coarse)').matches)
             bringIntoSight(PICKABLE_CATEGORIES.length);
@@ -272,6 +264,7 @@ export function Step({
                   label: 'All categories',
                   icon: <LayoutGrid />,
                   hint: <KeyHint>/</KeyHint>,
+                  off: reason !== null || save.isUnconfirmed,
                   open: isListOpen,
                   onOpen: () => setIsListOpen(true),
                 }

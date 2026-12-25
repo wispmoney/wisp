@@ -1,4 +1,5 @@
 import {Combobox} from '@base-ui/react/combobox';
+import {ChevronDown} from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
+import {scrollerOf} from '@/utils/scroller-of';
 
 import {CHOICE, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {SearchField} from './field';
@@ -25,13 +27,20 @@ export type SearchItem = {
   onlyFound?: boolean;
 };
 
-type Folded = {label: string; icon: ReactNode; hint?: ReactNode; open: boolean; onOpen: () => void};
+type Folded = {
+  label: string;
+  icon: ReactNode;
+  hint?: ReactNode;
+  off?: boolean;
+  open: boolean;
+  onOpen: () => void;
+};
 
 type Saves = {
   item: string | null;
   saving: boolean;
   failure: FailureInPlace;
-  locked?: (item: string) => 'saving' | 'offline' | undefined;
+  locked?: (item: string) => 'saving' | 'off' | undefined;
 };
 type ItemGroup = {value: string; items: SearchItem[]};
 
@@ -72,6 +81,7 @@ export function SearchList(props: SearchListProps) {
   const {clearable = false, folded} = props;
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
+  const [wasFolded] = useState(folded !== undefined && !folded.open);
   const items = query.trim() ? props.items : props.items.filter(({onlyFound}) => !onlyFound);
   const groups = groupsOf(items);
   const single = props.multiple || props.value === null ? [] : [props.value];
@@ -127,7 +137,7 @@ export function SearchList(props: SearchListProps) {
         className={cn(
           CHOICE,
           'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] whole:scroll-mt-0',
-          locked === 'offline' && 'opacity-50',
+          locked === 'off' && 'opacity-50',
         )}
       >
         <ChoiceLabel
@@ -152,11 +162,24 @@ export function SearchList(props: SearchListProps) {
         data-folded
         aria-expanded={false}
         onClick={folded.onOpen}
-        className={cn(CHOICE, 'min-h-search-room')}
+        className={cn(
+          CHOICE,
+          'min-h-search-room transition-opacity duration-press',
+          folded.off && 'opacity-50',
+        )}
       >
         <Mark size='choice' icon={folded.icon} />
         <span className='min-w-0 flex-1 wrap-anywhere'>{folded.label}</span>
-        <span className='grid size-key shrink-0 place-items-center'>{folded.hint}</span>
+        <span className='grid size-key shrink-0 place-items-center text-ink-soft'>
+          {folded.hint}
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-field-glyph icon-stroke',
+              folded.hint !== undefined && 'wide:pointer-fine:hidden',
+            )}
+          />
+        </span>
       </button>
     );
   return (
@@ -184,9 +207,6 @@ export function SearchList(props: SearchListProps) {
       <div
         ref={list}
         data-search-list
-        className={cn(
-          folded && 'transition-opacity duration-change motion-safe:starting:opacity-0',
-        )}
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
         }}
@@ -199,6 +219,7 @@ export function SearchList(props: SearchListProps) {
             label={label}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}
             onClear={clearable && query ? clear : undefined}
+            fromRow={wasFolded}
           />
         </div>
         {instead || (
@@ -209,7 +230,13 @@ export function SearchList(props: SearchListProps) {
             {empty}
           </Combobox.Empty>
         )}
-        <Combobox.List aria-label={label} className='outline-none'>
+        <Combobox.List
+          aria-label={label}
+          className={cn(
+            'outline-none',
+            wasFolded && 'transition-opacity duration-change motion-safe:starting:opacity-0',
+          )}
+        >
           {groups
             ? ({value: name, items}: ItemGroup) => (
                 <Combobox.Group key={name} items={items}>
@@ -259,11 +286,4 @@ function useKeptPlace(query: string, keeps: boolean) {
     kept.scroller.scrollTop = Math.min(kept.top, listTop - stuckAt);
   }, [query]);
   return list;
-}
-
-function scrollerOf(element: HTMLElement) {
-  let parent = element.parentElement;
-  while (parent && !['auto', 'scroll'].includes(getComputedStyle(parent).overflowY))
-    parent = parent.parentElement;
-  return parent;
 }

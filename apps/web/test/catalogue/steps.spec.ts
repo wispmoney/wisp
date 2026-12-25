@@ -82,6 +82,77 @@ for (const [name, viewport] of Object.entries(SCREENS))
     });
   });
 
+type Frame = {at: 'row' | 'field' | 'nothing'; icon: number; words: number; middle: number};
+
+for (const [name, viewport] of Object.entries(SCREENS))
+  test(`on a ${name} screen, the row becomes the search field where it stands, never empty in between`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openCatalogue(page);
+    const demo = page.locator('[data-sample="search-folded"]');
+    await demo.evaluate((element) => element.scrollIntoView({block: 'center'}));
+    await demo.evaluate((element) => {
+      const frames: Frame[] = [];
+      Object.assign(window, {frames});
+      const look = () => {
+        const row = element.querySelector('[data-folded]');
+        const field = element.querySelector('[data-field]');
+        const [icon, words] = [
+          (row ?? field)?.querySelector('svg'),
+          row ? row.children[1] : field?.querySelector('input'),
+        ];
+        const place = row ? 'row' : 'field';
+        const isSeen = [icon, words].every((part) =>
+          part?.checkVisibility({opacityProperty: true}),
+        );
+        const mark = icon?.getBoundingClientRect() ?? new DOMRect();
+        const text = words?.getBoundingClientRect() ?? new DOMRect();
+        frames.push({
+          at: isSeen ? place : 'nothing',
+          icon: mark.x + mark.width / 2,
+          words: text.x,
+          middle: mark.y + mark.height / 2,
+        });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await demo.getByRole('button', {name: 'All categories'}).click();
+    await expect(demo.getByRole('listbox')).toHaveCSS('opacity', '1');
+    await animationsSettled(demo);
+    const frames = await page.evaluate(() => (window as unknown as {frames: Frame[]}).frames);
+    expect(new Set(frames.map(({at}) => at))).toEqual(new Set(['row', 'field']));
+    const inField = frames.filter(({at}) => at === 'field');
+    const row = frames[frames.length - inField.length - 1];
+    const [first, last] = [inField[0], inField[inField.length - 1]];
+    for (const part of ['icon', 'words', 'middle'] as const) {
+      expect(Math.abs(first[part] - row[part]), `${part} as the row changes`).toBeLessThan(2);
+      const span = [first[part], last[part]].sort((a, b) => a - b);
+      for (const frame of inField) {
+        expect(frame[part]).toBeGreaterThanOrEqual(span[0] - 0.5);
+        expect(frame[part]).toBeLessThanOrEqual(span[1] + 0.5);
+      }
+    }
+  });
+
+test('a header that keeps its height holds the amount and the line under it in one place, however long the name', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const placeOf = async (sample: string) => {
+    const header = page.locator(`[data-sample="${sample}"]`);
+    const [box, line] = [await boxOf(header), await boxOf(header.getByRole('button'))];
+    return [box.height, line.y - box.y, line.height].map(Math.round);
+  };
+  expect(await placeOf('steady-long')).toEqual(await placeOf('steady'));
+  expect(Math.round((await boxOf(page.locator('[data-sample="steady-loading"]'))).height)).toBe(
+    (await placeOf('steady'))[0],
+  );
+  const low = page.locator('[data-sample="steady-low"]');
+  await expect(low.locator('[data-mark-room]')).toBeHidden();
+});
+
 test('a step takes the place of the last one without moving under reduced motion', async ({
   page,
 }) => {

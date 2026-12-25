@@ -100,6 +100,7 @@ for (const {name, viewport} of [
       await expect(details.category).toContainText('Groceries');
       const value = details.category.getByText('Groceries');
       const places = () => Promise.all([value, details.category, details.tags].map(boxOf));
+      await animationsSettled(details.root);
       const before = await places();
       const release = await holdRequests(page, UNDO_URL);
       try {
@@ -343,6 +344,7 @@ test('a saved correction shows as saved even when refreshing the list fails, and
   await expect(details.undo).toBeVisible();
   await expect(details.category).toContainText('Groceries');
   await expect(details.message).toHaveText(NOT_REFRESHED);
+  await animationsSettled(details.root);
   const failed = await places(details);
   await expect(row(page, '-€8.10').line).toHaveText('Uncategorized');
 

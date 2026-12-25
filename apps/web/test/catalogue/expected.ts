@@ -1284,6 +1284,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
     {sample: 'search-folded', both: {height: 52}, wide: {height: 46}},
+    {sample: 'search-folded-off', part: '[data-folded]', both: {opacity: '0.5'}},
+    {sample: 'search-off', part: '[role=option]', both: {opacity: '0.5'}},
     {sample: 'search-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
     {sample: 'search-failed', part: '.text-negative', ...paint('color', COLOURS.negative)},
     {
@@ -2012,6 +2014,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'steady', part: 'button', both: {height: 24}},
   ],
   'Rows that open a page': [
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},

@@ -47,6 +47,8 @@ const placesOf = (walk: ReturnType<typeof categorizeWalk>) =>
   Promise.all(
     [
       walk.header,
+      walk.amount,
+      walk.payments,
       walk.onTop(/^Groceries/),
       walk.onTop(/^Eating out/),
       walk.allCategories,
@@ -112,6 +114,7 @@ test('an unconfirmed save fixes the ticks and the choice, and a second press sen
   await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
   await expect(walk.root.getByRole('checkbox').first()).toBeDisabled();
   await expect(walk.onTop(/^Eating out/)).toHaveAttribute('aria-disabled', 'true');
+  await expect(walk.allCategories).toHaveCSS('opacity', '0.5');
   const again = page.waitForResponse((response) => response.url().endsWith('/bulk-category'));
   await walk.onTop(/^Groceries/).click();
   expect((await again).request().postDataJSON()).toEqual(lost[0].postDataJSON());
@@ -190,11 +193,11 @@ test('offline, no category can be pressed and the reason stands in words, while 
   context,
 }) => {
   const walk = await openWalk(page);
-  const before = await boxOf(walk.onTop(/^Groceries/));
+  const before = await placesOf(walk);
   await context.setOffline(true);
   await expect(walk.header).toContainText('Offline · Connect to save');
   await expect(walk.onTop(/^Groceries/)).toHaveAttribute('aria-disabled', 'true');
-  expect(layoutShifts(before, await boxOf(walk.onTop(/^Groceries/)))).toEqual([]);
+  expect(layoutShifts(before, await placesOf(walk))).toEqual([]);
   await pressUntil(walk.skip, walk.merchant('City Transit'));
   await pressUntil(walk.previous, walk.merchant('Example Market'));
   await pressUntil(walk.next, walk.merchant('City Transit'));

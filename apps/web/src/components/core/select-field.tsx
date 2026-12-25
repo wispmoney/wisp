@@ -12,7 +12,7 @@ import {GivesWay} from './gives-way';
 import {Layer} from './layer';
 import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 import {type SearchItem, SearchList} from './search-list';
-import {PRESSABLE, TEXT_VARIANT} from './text-look';
+import {PRESSABLE, TEXT_ROOM, TEXT_VARIANT} from './text-look';
 import {WidestLabel} from './widest-label';
 
 type ShortOption = {value: string; label: string; startsGroup?: boolean};
@@ -44,7 +44,7 @@ const LOOKS = {
     'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
     '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
   ),
-  text: cn(PRESSABLE, TEXT_VARIANT, 'mx-0 flex max-w-full min-w-0'),
+  text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0'),
 } as const;
 
 export function SelectField(props: SelectFieldProps) {

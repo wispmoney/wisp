@@ -40,6 +40,7 @@ export type LayerProps = {
   above?: boolean;
   tall?: boolean;
   progress?: number;
+  onClosed?: () => void;
   action?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -73,11 +74,13 @@ function Body({
   content,
   onAttached,
   presentation,
+  tall,
 }: {
   title: string;
   content: HTMLElement;
   onAttached: () => void;
   presentation: Presentation;
+  tall: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -89,7 +92,11 @@ function Body({
     <ScrollArea
       data-popup-body
       label={title}
-      className={cn('min-h-0 flex-1 rounded-focus whole:flex-none', BLEED[presentation].area)}
+      className={cn(
+        'min-h-0 flex-1 rounded-focus whole:flex-none',
+        tall && 'layer-view',
+        BLEED[presentation].area,
+      )}
       viewportClassName='scroll-py-focus-room whole:overscroll-auto'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
@@ -204,6 +211,7 @@ export function Layer({
   above = false,
   tall = false,
   progress,
+  onClosed,
   action,
   footer,
   children,
@@ -250,7 +258,9 @@ export function Layer({
     above ? 'top' : 'bottom',
   );
   const settled = (isOpen: boolean) => {
-    if (!isOpen) detach();
+    if (isOpen) return;
+    detach();
+    onClosed?.();
   };
 
   const header = (
@@ -271,7 +281,13 @@ export function Layer({
     >
       {header}
       {progress !== undefined && <Progress value={progress} className={BLEED[presentation].area} />}
-      <Body title={title} content={bodyNode} onAttached={attach} presentation={presentation} />
+      <Body
+        title={title}
+        content={bodyNode}
+        onAttached={attach}
+        presentation={presentation}
+        tall={tall}
+      />
       {footer && <Footer>{footer}</Footer>}
     </PopupContent>
   );
@@ -366,7 +382,7 @@ export function Layer({
           host={panel}
           returnTo={opener}
           onEscape={() => (onBack ?? onClose)()}
-          onClosed={detach}
+          onClosed={() => settled(false)}
         >
           {content}
         </Panel>

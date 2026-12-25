@@ -6,6 +6,7 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant short (@media (height < 300px));
+@custom-variant low (@container layer (height < 20rem));
 @custom-variant whole {
   @media (height < 300px) {
     @slot;
@@ -642,12 +643,17 @@
   --spacing-figure-line: var(--text-figure);
   --spacing-key: 20px;
   --spacing-slim-bar: 44px;
-  --spacing-step-lines: calc(
-    3 * var(--text-identity-meta) * var(--text-identity-meta--line-height) + --spacing(1)
+  --spacing-identity-below: calc(
+    --spacing(6) + 2 * var(--text-identity-meta) * var(--text-identity-meta--line-height) +
+      --spacing(1)
   );
-  --spacing-step-header: calc(
-    --spacing(9) + var(--spacing-identity-mark) + 2 * var(--text-identity) *
-      var(--text-identity--line-height) + var(--text-figure) + var(--spacing-step-lines)
+  --spacing-identity-lines: calc(--spacing(7) + var(--text-figure) + var(--spacing-identity-below));
+  --spacing-low-identity: calc(
+    var(--spacing-identity-lines) + var(--text-identity) * var(--text-identity--line-height)
+  );
+  --spacing-steady-identity: calc(
+    var(--spacing-low-identity) + var(--text-identity) * var(--text-identity--line-height) +
+      --spacing(3) + var(--spacing-identity-mark)
   );
   --spacing-sheet: 500px;
   --spacing-handle-width: 38px;
@@ -1186,6 +1192,40 @@
   );
   @variant short {
     --bar-room: 0px;
+  }
+}
+
+@utility layer-view {
+  container: layer / size;
+}
+
+@utility from-row {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color var(--transition-duration-change),
+      translate var(--transition-duration-change) var(--ease-settle);
+    & > svg,
+    & > input {
+      transition: translate var(--transition-duration-change) var(--ease-settle);
+    }
+    & > input::placeholder {
+      transition: color var(--transition-duration-change);
+    }
+    @starting-style {
+      background-color: var(--color-row-hover);
+      translate: 0 calc((var(--spacing-search-room) - var(--spacing-field)) / 2);
+      & > svg {
+        translate: calc(
+          (var(--spacing-choice-mark) - var(--spacing-field-glyph)) / 2 - --spacing(3)
+        );
+      }
+      & > input {
+        translate: calc(var(--spacing-choice-mark) - var(--spacing-field-glyph) - --spacing(2.5));
+      }
+      & > input::placeholder {
+        color: var(--color-ink);
+      }
+    }
   }
 }
 

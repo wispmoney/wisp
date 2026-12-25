@@ -59,7 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A sheet follows the finger, stays clear of the keyboard and the phone's edges, and closes one step at a time.
 - A task with steps stays in one sheet and changes its content: the new step fades in with a short move from the right, whichever way it goes. A sheet never opens another sheet.
-- A task that goes through many things, such as Categorize, fills the phone and is a dialog of one fixed height from 1000 px, so its buttons and header never move from step to step.
+- A task that goes through many things, such as Categorize, fills the phone and is a dialog of one fixed height from 1000 px, so its buttons and header never move from step to step: the amount and the line under it keep their place, and a longer name grows upwards. In a low window the header leaves out its mark, so the first choices stay in sight.
 - A short message is one bar in the ink colour, dark on the light theme and light on the dark one, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six when it is a failure, a warning or has an action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster, with reduced motion without the rise. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
 - A dialog is for a decision that must come first, such as deleting something. If the page itself can change, it does.
 - A popover keeps the side it opened on, below or above its button.

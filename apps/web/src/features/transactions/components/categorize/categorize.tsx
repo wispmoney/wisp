@@ -7,6 +7,7 @@ import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
+import {SteadyIdentityBones} from '@/components/core/identity';
 import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
@@ -35,7 +36,6 @@ import {
 import {isShortcut} from '../../utils/shortcut';
 import {Done} from './done';
 import {Step} from './step';
-import {StepHeaderBones} from './step-header';
 
 const TICK_SHOWN_MS = 320;
 const DOUBLE_PRESS_MS = 250;
@@ -62,17 +62,19 @@ export function Categorize(props: CategorizeProps) {
     run: open ? 1 : 0,
     alreadyOpen: open && isFirstPage(router),
   });
+  const [gone, setGone] = useState(0);
   if (open !== visit.open)
     setVisit(
       open ? {open, list: props.list, run: visit.run + 1, alreadyOpen: false} : {...visit, open},
     );
-  if (visit.run === 0) return null;
+  if (visit.run === 0 || (!open && gone === visit.run)) return null;
   return (
     <CategorizeVisit
       key={`${accountId}:${visit.run}`}
       {...props}
       list={visit.list}
       alreadyOpen={visit.alreadyOpen}
+      onClosed={() => setGone(visit.run)}
     />
   );
 }
@@ -86,7 +88,8 @@ function CategorizeVisit({
   list,
   opener,
   onClose,
-}: CategorizeProps & {alreadyOpen: boolean}) {
+  onClosed,
+}: CategorizeProps & {alreadyOpen: boolean; onClosed: () => void}) {
   const [visit] = useState(() => crypto.randomUUID());
   const mainCurrency = useMainCurrency();
   const [walk, setWalk] = useState<Walk | null>(null);
@@ -221,7 +224,7 @@ function CategorizeVisit({
       );
     return (
       <>
-        <StepHeaderBones />
+        <SteadyIdentityBones />
         <ChoiceBones label={LOADING} count={BONES} />
       </>
     );
@@ -277,6 +280,7 @@ function CategorizeVisit({
       title='Categorize'
       opener={opener}
       onClose={onClose}
+      onClosed={onClosed}
       progress={all > 0 ? 1 - left / all : 0}
       action={
         left > 0 && (

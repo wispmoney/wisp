@@ -23,6 +23,7 @@ import {
   expectOnPaper,
   expectPressableAcross44px,
   expectTheme,
+  layoutShifts,
   pageScroller,
   storeTheme,
   swipeDrawerDown,
@@ -232,10 +233,14 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   await walk.payments.click();
   const ticks = walk.root.getByRole('group', {name: 'Payments', exact: true}).getByRole('checkbox');
   await expect(ticks).toHaveCount(3);
-  const header = await boxOf(walk.header);
+  const places = async () =>
+    (await Promise.all([walk.header, walk.merchant(MARKET), walk.payments].map(boxOf))).map(
+      ({y, height}) => ({y, height}),
+    );
+  const before = await places();
   for (const tick of await ticks.all()) await tick.click();
-  expect(await boxOf(walk.header), 'the reason has its room').toEqual(header);
-  await expect(walk.header).toContainText('Tick a payment to choose a category');
+  expect(layoutShifts(before, await places()), 'the reason has its room').toEqual([]);
+  await expect(walk.header).toContainText('Tick a payment first');
   await expect(walk.amount).toHaveCount(0);
   await atLargeText(page, async () => {
     const [button, reason] = await Promise.all(
@@ -327,6 +332,7 @@ test.describe('on a touch phone', () => {
     await walk.search.tap();
     await expect(walk.search).toBeFocused();
     expect(thrown).toEqual([]);
+    await walk.search.fill('');
     await swipeDrawerDown(page, walk.root);
     await expect(walk.root).toHaveCount(0);
     await expect(filterChip(page, 'Uncategorized')).toBeVisible();
@@ -342,6 +348,36 @@ test.describe('on a touch phone', () => {
     expect(await scrolled()).toBe(before);
   });
 });
+
+for (const {viewport, at, text} of [
+  {viewport: {width: 320, height: 568}, at: atLargeText, text: '150%'},
+  {
+    viewport: {width: 844, height: 390},
+    at: (_: Page, look: () => Promise<void>) => look(),
+    text: 'usual',
+  },
+])
+  test(`in a window ${viewport.width} by ${viewport.height} px at ${text} text, a step opens with a category in sight, and the slim bar shows the whole reason`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(market());
+    const walk = await openFromList(page, viewport);
+    await at(page, async () => {
+      await expect(walk.onTop(/^Eating out/)).toBeInViewport({ratio: 0.9});
+      await walk.payments.click();
+      const ticks = walk.root
+        .getByRole('group', {name: 'Payments', exact: true})
+        .getByRole('checkbox');
+      for (const tick of await ticks.all()) await tick.click();
+      await page.mouse.wheel(0, 2000);
+      await expect(walk.slimBar).toHaveCSS('opacity', '1');
+      const reason = walk.slimBar.getByText('Tick a payment first');
+      expect(
+        await reason.evaluate(({scrollWidth, clientWidth}) => scrollWidth <= clientWidth),
+      ).toBe(true);
+    });
+  });
 
 test('Categorize keeps open over a reload with what is left, and closes from its button, Escape, a press outside and Back', async ({
   page,
@@ -679,7 +715,11 @@ for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 
         await expectCountBesideTitle(walk);
         for (const action of [walk.previous, walk.skip.or(walk.next)])
           await expect(action).toBeInViewport({ratio: 1});
-        return (await boxOf(walk.header)).height;
+        const [header, amount] = [
+          await boxOf(walk.header),
+          await boxOf(walk.header.locator('p').first()),
+        ];
+        return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
       };
       const heights = async () => {
         const seen = [await fits()];
@@ -689,7 +729,10 @@ for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 
         }
         for (let step = 0; step < 2; step++)
           await pressUntil(walk.previous, walk.merchant(STEPS[1 - step]));
-        expect(new Set(seen).size, `header heights ${seen.join(', ')}`).toBe(1);
+        expect(
+          new Set(seen).size,
+          `header height, place and height of the amount: ${seen.join(', ')}`,
+        ).toBe(1);
       };
       await heights();
       await atLargeText(page, heights);

@@ -1,5 +1,7 @@
 import {useEffect, useRef} from 'react';
 
+import {scrollerOf} from '@/utils/scroller-of';
+
 import {Button} from './button';
 import {RowBones} from './row-bones';
 
@@ -20,14 +22,6 @@ type ListEndProps = {
 };
 
 const AHEAD = '0px 0px 800px 0px';
-const SCROLLERS = /(auto|scroll)/;
-
-function scrollerOf(node: HTMLElement) {
-  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-    if (SCROLLERS.test(getComputedStyle(parent).overflowY)) return parent;
-  }
-  return null;
-}
 
 export function ListEnd({pages, loaded, total, pageSize, noun, failure}: ListEndProps) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;

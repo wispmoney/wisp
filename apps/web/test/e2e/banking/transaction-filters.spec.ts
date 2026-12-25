@@ -776,6 +776,7 @@ test('at 320px, a booking date range typed in Dates stays within the screen', as
   }
   const places = () =>
     Promise.all([root, root.getByLabel('From'), root.getByLabel('To')].map((part) => boxOf(part)));
+  await animationsSettled(root);
   const before = await places();
   const to = root.getByLabel('To');
   await to.fill('2026-07-01');

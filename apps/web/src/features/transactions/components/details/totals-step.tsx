@@ -102,7 +102,7 @@ export function TotalsStep({
 
   const locked = () => {
     if (saving) return 'saving';
-    return online ? undefined : 'offline';
+    return online ? undefined : 'off';
   };
   return (
     <div className='flex flex-col font-text'>

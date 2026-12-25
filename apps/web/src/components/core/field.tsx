@@ -380,11 +380,18 @@ type SearchFieldProps = InputProps & {
   label: string;
   input?: ReactElement<ComponentProps<'input'>>;
   onClear?: () => void;
+  fromRow?: boolean;
 };
 
-export function SearchField({label, input = <input />, onClear, ...props}: SearchFieldProps) {
+export function SearchField({
+  label,
+  input = <input />,
+  onClear,
+  fromRow = false,
+  ...props
+}: SearchFieldProps) {
   return (
-    <label data-field className={FIELD_BOX}>
+    <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
       <Search aria-hidden />
       {cloneElement(input, {
         type: 'search',

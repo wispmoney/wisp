@@ -4,16 +4,10 @@ import type {ReactNode, Ref} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
-import {IDENTITY_MARK} from '@/components/core/identity';
-import {LineBone, WordBone} from '@/components/core/line-bone';
+import {SteadyIdentity} from '@/components/core/identity';
 import {cn} from '@/utils/cn';
 
 import {IdentityMark} from '../details/details-step';
-
-const HEADER = 'flex min-h-step-header flex-col items-center justify-center text-center font-text';
-const LINES =
-  'mt-1 flex min-h-step-lines w-full flex-col items-center text-identity-meta text-ink-quiet';
-const FIGURE = '@container mt-3 flex min-h-figure-line w-full max-w-figure justify-center';
 
 const tone = (incoming: boolean) => (incoming ? 'text-positive' : 'text-ink');
 
@@ -35,25 +29,21 @@ export function StepHeader({
   children: ReactNode;
 }) {
   return (
-    <div role='group' aria-labelledby='categorize-merchant' className={HEADER}>
-      <IdentityMark transaction={payment} />
-      <h3
-        ref={titleRef}
-        id='categorize-merchant'
-        tabIndex={-1}
-        className='mt-3 line-clamp-2 font-display text-identity text-balance wrap-anywhere text-ink outline-none'
-      >
-        {title}
-      </h3>
-      <p ref={figureRef} className={FIGURE}>
-        {amount && (
+    <SteadyIdentity
+      mark={<IdentityMark transaction={payment} />}
+      title={title}
+      titleRef={titleRef}
+      amountRef={figureRef}
+      amount={
+        amount && (
           <Figure size='figure' longest={{text: amount}} className={tone(incoming)}>
             {amount}
           </Figure>
-        )}
-      </p>
-      <div className={LINES}>{children}</div>
-    </div>
+        )
+      }
+    >
+      {children}
+    </SteadyIdentity>
   );
 }
 
@@ -73,7 +63,7 @@ export function PaymentsButton({
   return (
     <Button
       variant='text'
-      className='min-h-0'
+      height='line'
       aria-expanded={open}
       aria-controls={controls}
       busy={busy}
@@ -120,21 +110,6 @@ export function SlimBar({
           <span className={cn('shrink-0 text-amount tabular-nums', tone(incoming))}>{amount}</span>
         )}
       </div>
-    </div>
-  );
-}
-
-export function StepHeaderBones() {
-  return (
-    <div aria-hidden className={HEADER}>
-      <LineBone className={IDENTITY_MARK} />
-      <WordBone className='mt-3 w-40 text-identity' />
-      <span className={cn(FIGURE, 'items-center')}>
-        <WordBone className='w-36 text-figure' />
-      </span>
-      <span className={LINES}>
-        <WordBone className='w-32' />
-      </span>
     </div>
   );
 }

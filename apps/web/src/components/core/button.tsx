@@ -4,7 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PRESSABLE, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
+import {PRESSABLE, TEXT_LOOK, TEXT_ROOM, TEXT_STATES, TEXT_VARIANT} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -54,6 +54,7 @@ const WAITS_AT = {
     'after:w-ring-gap after:min-w-ring-room after:grow',
   ),
 } as const;
+const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -64,6 +65,7 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
         'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
         PRESSABLE,
         TEXT_LOOK,
+        TEXT_ROOM,
         'hover:underline',
         className,
       )}
@@ -146,18 +148,21 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         variant?: 'primary' | 'negative';
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       } & FilledWidth)
     | {
         variant: 'text';
         width?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
+        height?: 'row' | 'line';
       }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
         width?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       }
   );
 
@@ -173,6 +178,7 @@ export function Button({
   failed,
   waitsAt,
   bleeds = 'both',
+  height = 'row',
   width = 'full',
   className,
   children,
@@ -250,6 +256,7 @@ export function Button({
         'transition-[background-color,color,scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS[variant],
+        variant === 'text' && TEXT_HEIGHTS[height],
         WIDTHS[width],
         BLEEDS[bleeds],
         className,
