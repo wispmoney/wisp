@@ -10,8 +10,8 @@ import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {cn} from '@/utils/cn';
 import {opensNewTab} from '@/utils/opens-new-tab';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-import {SUPPORT_EMAIL} from '../constants';
 import {useKeptPlace} from '../hooks/use-kept-place';
 
 type DocumentPath = '/help' | '/privacy' | '/terms';

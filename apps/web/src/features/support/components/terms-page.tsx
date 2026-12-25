@@ -1,11 +1,7 @@
 import {InlineAnchor, InlineLink} from '@/components/core/button';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-import {
-  CONTROLLER_KVK_NUMBER,
-  CONTROLLER_VAT_NUMBER,
-  SUPPORTED_BROWSERS,
-  SUPPORT_EMAIL,
-} from '../constants';
+import {CONTROLLER_KVK_NUMBER, CONTROLLER_VAT_NUMBER, SUPPORTED_BROWSERS} from '../constants';
 import {DocumentLayout, type DocumentSection} from './document-layout';
 
 const support = <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>;
