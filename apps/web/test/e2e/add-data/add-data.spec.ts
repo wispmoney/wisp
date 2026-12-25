@@ -279,6 +279,42 @@ test.describe('Add data', () => {
     expect(release.held).toHaveLength(1);
   });
 
+  test('a file dropped on another page stays open when an import still being removed is gone', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    await mockFileImport(page, {
+      imports: [importSummary()],
+      uploads: [created(importSummary({filesCount: 1}))],
+    });
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading} = addDataPage(page);
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await root.getByRole('button', {name: /212 new/}).click();
+    await root.getByRole('button', {name: 'Remove import'}).click();
+    await expect(heading('Remove this import?')).toBeVisible();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*`, {method: 'DELETE'});
+    try {
+      await root.getByRole('button', {name: 'Remove import'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await expect(page).toHaveURL(/\/accounts$/);
+      await expectLoaded(page);
+      await statementImport(page).drop(page.getByRole('main'), [
+        {name: 'example-statement.xml', content: STATEMENT},
+      ]);
+      await expect(heading('Check before you import')).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(toasts(page).filter({hasText: 'Import removed'})).toBeVisible();
+    await nextFrames(page);
+    await expect(heading('Check before you import')).toBeVisible();
+  });
+
   for (const answers of ['before', 'after'] as const)
     test(`a file dropped on another page opens and stays, with answers about duplicates saved ${answers} the drop`, async ({
       page,
