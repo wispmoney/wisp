@@ -98,7 +98,6 @@ export async function bandAcross(bar: Locator, past = 12) {
   return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
 }
 
-/** The rows reaching past what the pinned part around `inside` covers beside itself with its shadow. */
 export async function pastTheCover(inside: Locator, rows: Locator) {
   const cover = await inside.evaluate((element) => {
     let pinned: Element | null = element;
