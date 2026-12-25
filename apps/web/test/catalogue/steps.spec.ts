@@ -2,6 +2,7 @@ import {type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
 import {animationsSettled, boxOf} from '../utils/layout';
+import {watchSteps} from '../utils/steps';
 
 const SCREENS = {phone: {width: 390, height: 844}, wide: {width: 1280, height: 900}};
 
@@ -28,7 +29,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
 
-    test('a tall layer keeps its size from step to step, moves the step in, and closes on a press outside', async ({
+    test('a tall layer keeps its size from step to step, moves the next step in from the right and the previous one from the left, and closes on a press outside', async ({
       page,
     }) => {
       await openSteps(page);
@@ -37,19 +38,21 @@ for (const [name, viewport] of Object.entries(SCREENS))
       const before = await boxOf(layer(page));
       const next = layer(page).getByRole('button', {name: 'Next'});
       const place = await boxOf(next);
-      await layer(page).evaluate((element: HTMLElement) => {
-        const seen: string[] = [];
-        Object.assign(window, {seen});
-        element.addEventListener('animationstart', (event: AnimationEvent) => {
-          if ((event.target as Element).matches('[data-step]')) seen.push(event.animationName);
-        });
-      });
-      await next.click();
-      await expect(layer(page).getByText('City Transit')).toBeVisible();
+      const seen = await watchSteps(layer(page));
+      const previous = layer(page).getByRole('button', {name: 'Previous'});
+      const moves = [
+        {press: next, shows: 'City Transit', from: 'right'},
+        {press: previous, shows: 'Example Shop', from: 'left'},
+        {press: next, shows: 'City Transit', from: 'right'},
+        {press: next, shows: 'Example Café', from: 'right'},
+        {press: previous, shows: 'City Transit', from: 'left'},
+      ];
+      for (const {press, shows} of moves) {
+        await press.click();
+        await expect(layer(page).getByText(shows, {exact: true})).toBeVisible();
+      }
       await animationsSettled(layer(page));
-      expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([
-        'enter',
-      ]);
+      expect(await seen()).toEqual({from: moves.map(({from}) => from), most: 1});
       expect(await boxOf(layer(page))).toEqual(before);
       expect(await boxOf(next)).toEqual(place);
       await page.mouse.click(5, 3);
@@ -57,7 +60,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
       await expect(page.locator('[data-sample="tall-open"]')).toBeFocused();
     });
 
-    test('a step opens at its top, and the way back to the first one returns to where it was scrolled', async ({
+    test('a new step opens at its top, and one gone back to is where it was scrolled', async ({
       page,
     }) => {
       await page.setViewportSize({...viewport, height: 400});
@@ -73,11 +76,12 @@ for (const [name, viewport] of Object.entries(SCREENS))
       await next.click();
       await expect(step).toContainText('City Transit');
       expect((await boxOf(step)).y).toBeCloseTo(start, 0);
-      await next.click();
-      await expect(step).toContainText('Example Café');
-      await next.click();
+      await layer(page).getByRole('button', {name: 'Previous'}).click();
       await expect(step).toContainText('Example Shop');
       expect((await boxOf(step)).y).toBeCloseTo(start - 120, 0);
+      await next.click();
+      await expect(step).toContainText('City Transit');
+      expect((await boxOf(step)).y).toBeCloseTo(start, 0);
     });
 
     test('lines unfold in place and take what follows along, and folded lines hold no focus', async ({
@@ -197,5 +201,8 @@ test('a step takes the place of the last one without moving under reduced motion
   const demo = page.locator('[data-sample="step-movement"]');
   await demo.getByRole('button', {name: 'Next step'}).click();
   await expect(demo.locator('[data-step]')).toHaveText('City Transit');
+  await expect(demo.locator('[data-step]')).toHaveCSS('animation-name', 'none');
+  await demo.getByRole('button', {name: 'Previous step'}).click();
+  await expect(demo.locator('[data-step]')).toHaveText('Example Shop');
   await expect(demo.locator('[data-step]')).toHaveCSS('animation-name', 'none');
 });

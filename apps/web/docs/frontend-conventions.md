@@ -99,7 +99,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion. Steps in a layer use `StepMovement`: a new step starts at its top, and Back to `home` where the person was.
+- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `home` is a first step that may be skipped; `placesItself` is for a step that opens at its chosen row.
 
 ## Charts
 

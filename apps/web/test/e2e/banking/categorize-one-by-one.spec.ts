@@ -33,6 +33,7 @@ import {
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {refocus} from '../../utils/saved-data';
+import {watchSteps} from '../../utils/steps';
 import {pressUntil} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
@@ -183,6 +184,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     page,
     bankData,
   }) => {
+    test.slow();
     const {bankAccounts} = await bankData(market());
     const ids = bankAccounts[0].transactionIds;
     const filings = recordFilings(page);
@@ -192,12 +194,17 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
       visible: !isWide,
     });
     await expect(walk.allCategories.getByText('/')).toBeVisible({visible: isWide});
+    const seen = await watchSteps(walk.root);
     await walk.onTop(/^Shopping/).click();
     await walk.category('Travel').click();
     await expect(walk.merchant('Example Employer')).toBeVisible();
     await pressUntil(walk.previous, walk.merchant('City Transit'));
     await expect(walk.onTop(/^Travel/)).toHaveAttribute('aria-pressed', 'true');
-    await expect(walk.next).toBeVisible();
+    await expect(walk.onTop(/^Travel/)).toBeInViewport({ratio: 0.9});
+    await pressUntil(walk.next, walk.merchant('Example Employer'));
+    await pressUntil(walk.previous, walk.merchant('City Transit'));
+    await animationsSettled(walk.root);
+    expect(await seen()).toEqual({from: ['right', 'right', 'left', 'right', 'left'], most: 1});
     expect(filings).toHaveLength(2);
     await walk.allCategories.click();
     await expect(walk.search).not.toBeFocused();

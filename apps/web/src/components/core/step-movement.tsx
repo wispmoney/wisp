@@ -11,6 +11,20 @@ type StepMovementProps = {
   children: ReactNode;
 };
 
+type Walked = {trail: string[]; way: 'on' | 'back' | null};
+
+function walkTo({trail}: Walked, step: string, home: string | undefined): Walked {
+  if (step === home) return {trail: [step], way: 'back'};
+  const earlier = trail.indexOf(step);
+  if (earlier >= 0) return {trail: trail.slice(0, earlier + 1), way: 'back'};
+  return {trail: [...trail, step], way: 'on'};
+}
+
+const MOVES_IN = {
+  on: 'motion-safe:slide-in-from-right-3',
+  back: 'motion-safe:slide-in-from-left-3',
+};
+
 // Chromium: carries a running scroll on into new content, unless its box was gone for a moment.
 function endRunningScroll(scroller: HTMLElement) {
   const {display} = scroller.style;
@@ -26,35 +40,36 @@ export function StepMovement({
   className,
   children,
 }: StepMovementProps) {
-  const [first, setFirst] = useState<string | null>(step);
-  if (first !== null && first !== step) setFirst(null);
-  const hasMoved = first === null;
-  const isHome = step === home;
+  const [walked, setWalked] = useState<Walked>({trail: [step], way: null});
+  if (walked.trail[walked.trail.length - 1] !== step) setWalked(walkTo(walked, step, home));
+  const {way} = walked;
   const view = useRef<HTMLElement>(null);
-  const homeTop = useRef(0);
+  const tops = useRef(new Map<string, number>());
   const placed = useCallback(
     (self: HTMLDivElement | null) => {
       view.current = self && scrollerOf(self);
       return () => {
-        if (isHome && self) homeTop.current = scrollerOf(self)?.scrollTop ?? 0;
+        if (self) tops.current.set(step, scrollerOf(self)?.scrollTop ?? 0);
       };
     },
-    [isHome],
+    [step],
   );
   useLayoutEffect(() => {
     const scroller = view.current;
-    if (!hasMoved || !scroller) return;
-    if (!isHome && !placesItself) endRunningScroll(scroller);
-    scroller.scrollTop = isHome ? homeTop.current : 0;
-  }, [step, hasMoved, isHome, placesItself]);
+    if (!way || !scroller) return;
+    if (way === 'back' || !placesItself) endRunningScroll(scroller);
+    scroller.scrollTop = way === 'back' ? (tops.current.get(step) ?? 0) : 0;
+  }, [step, way, placesItself]);
   return (
     <div
       key={step}
       ref={placed}
       data-step
       className={cn(
-        hasMoved &&
-          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in motion-safe:slide-in-from-right-3',
+        way && [
+          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
+          MOVES_IN[way],
+        ],
         className,
       )}
     >
