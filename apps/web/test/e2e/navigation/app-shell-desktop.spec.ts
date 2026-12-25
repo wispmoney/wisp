@@ -317,6 +317,7 @@ test.describe('the top bar', () => {
         expect(line.x).toBeGreaterThanOrEqual(last.x + last.width);
         expect(line.x + line.width).toBeLessThanOrEqual(profile.x);
         const written = await stateLines(words);
+        expect(written.length).toBeLessThanOrEqual(2);
         for (const {text: said, right} of written) {
           expect(said.trim()).not.toMatch(/^·|·$/);
           expect(right).toBeCloseTo(line.x + line.width, 0);
