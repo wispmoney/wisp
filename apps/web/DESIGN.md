@@ -59,7 +59,7 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- A task with steps changes the content of its one sheet; the next step fades in from the right at its top, an earlier one from the left where it was left. A sheet never opens another.
+- A task's steps change its sheet's content; the next fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.

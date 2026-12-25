@@ -60,7 +60,7 @@ for (const [name, viewport] of Object.entries(SCREENS))
       await expect(page.locator('[data-sample="tall-open"]')).toBeFocused();
     });
 
-    test('a new step opens at its top, and one gone back to is where it was scrolled', async ({
+    test('a new step opens at its top, and a step seen before where it was scrolled, going back and on', async ({
       page,
     }) => {
       await page.setViewportSize({...viewport, height: 400});
@@ -82,6 +82,18 @@ for (const [name, viewport] of Object.entries(SCREENS))
       await next.click();
       await expect(step).toContainText('City Transit');
       expect((await boxOf(step)).y).toBeCloseTo(start, 0);
+      await next.click();
+      await expect(step).toContainText('Example Café');
+      expect((await boxOf(step)).y).toBeCloseTo(start, 0);
+      await animationsSettled(layer(page));
+      await step.hover();
+      await page.mouse.wheel(0, 90);
+      await expect.poll(async () => (await boxOf(step)).y).toBeCloseTo(start - 90, 0);
+      await layer(page).getByRole('button', {name: 'Previous'}).click();
+      await expect(step).toContainText('City Transit');
+      await next.click();
+      await expect(step).toContainText('Example Café');
+      expect((await boxOf(step)).y).toBeCloseTo(start - 90, 0);
     });
 
     test('lines unfold in place and take what follows along, and folded lines hold no focus', async ({
