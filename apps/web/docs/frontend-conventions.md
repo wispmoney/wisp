@@ -149,14 +149,12 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 
 ## Older parts
 
-For screens that still use them.
-
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so in `src/components/ui/responsive-dialog.tsx` the dialog beneath passes an early Escape to the top one. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
-- A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open although the layer has closed by then.
+- A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer has closed.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole sheet: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
-- Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
+- Drawer content hides vaul's `::after` filler, which creates empty scroll space.
 - Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.
