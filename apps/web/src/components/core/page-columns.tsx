@@ -54,6 +54,22 @@ function PhoneRow({children}: {children: ReactNode}) {
   );
 }
 
+export function TitleRow({children}: {children: ReactNode}) {
+  const [marker, stuck] = useScrolledAbove();
+  return (
+    <>
+      <div ref={marker} aria-hidden />
+      <header
+        data-testid='page-title-row'
+        data-stuck={stuck || undefined}
+        className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change data-stuck:border-rule short:top-auto'
+      >
+        {children}
+      </header>
+    </>
+  );
+}
+
 export function PageColumns({main, side, sideLabel, className}: PageColumnsProps) {
   return (
     <div

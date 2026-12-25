@@ -5,7 +5,7 @@ import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {barChart, detail, figureOf, row, section, showView} from '../../utils/upcoming';
+import {calendarDay, detail, figureOf, row, section, showAllRecurring} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 
@@ -44,12 +44,12 @@ test('lists the quarterly and yearly bills due within a year under Coming up, so
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await showView(page, 'All');
+  await showAllRecurring(page);
 
   const comingUp = section(page, 'Coming up').getByRole('listitem');
   await expect(comingUp).toHaveText([
-    'Example WaterDecDec€30.00',
-    'Example InsuranceMarMar€120.00',
+    /^Example WaterDec.*€30\.00$/,
+    /^Example InsuranceMar.*€120\.00$/,
   ]);
   await comingUp.first().getByRole('button').click();
   await expect(detail(page)).toContainText('Example Water');
@@ -106,23 +106,26 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(figureOf(page)).toHaveText(
-    'Left to pay in October€0.00Bills this month€30.00 paid of €30.00 · +€100.00 income to come4 more are left out of the figures until their payments are converted.',
-  );
-  await expect(barChart(page).getByRole('img')).toHaveAccessibleName('Paid €30.00');
+  await expect(figureOf(page)).toContainText('€0.00 left to pay in October · €30.00 paid');
+  await expect(
+    page.getByText('3 more are left out of the figures until their payments are converted.'),
+  ).toBeVisible();
+  await expect(calendarDay(page, '2026-10-27')).toHaveAccessibleName(/\$9\.99, 1 not counted yet$/);
   await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
     '$9.99',
   );
   await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).not.toContainText(
     '€',
   );
+  await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
+    'Not counted yet',
+  );
   await expect(row(section(page, 'Late'), 'Example Hosting')).toContainText('$5.00');
   await page.getByRole('button', {name: /^Paid in October/}).click();
-  await expect(row(section(page, 'Paid in October'), 'Example Cloud')).toContainText('$90.00');
-  await showView(page, 'All');
-  await expect(barChart(page).getByRole('img')).toHaveAccessibleName(
-    'Entertainment €30.00 a month',
-  );
+  await expect(row(page, 'Example Cloud').filter({hasText: 'Paid 8 Oct'})).toContainText('$90.00');
+  await showAllRecurring(page);
+  await expect(section(page, 'Entertainment')).toContainText('€30.00 a month');
+  await expect(figureOf(page)).toContainText('4 more are left out of the figures');
 });
 
 for (const width of [1280, 390]) {
@@ -149,18 +152,14 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date('2026-10-02T10:00:00Z'));
     await page.goto('/upcoming');
 
-    await expect(figureOf(page)).toContainText('€60.00Bills this month€650.00 paid of €710.00');
-    await expect(barChart(page).getByRole('img')).toHaveAccessibleName(
-      'Paid €650.00, Late €30.00, Still due €30.00',
-    );
+    await expect(figureOf(page)).toContainText('€60.00 left to pay in October · €650.00 paid');
+    await expect(calendarDay(page, '2026-09-28')).toHaveAccessibleName(/late$/);
     await expect(row(section(page, 'Late'), 'Example Phone')).toContainText(
       'Expected 28 Sep · 4 days late',
     );
     await expect(row(section(page, 'Wednesday 28 October'), 'Example Phone')).toBeVisible();
     await page.getByRole('button', {name: /^Paid in October/}).click();
-    await expect(row(section(page, 'Paid in October'), 'Example Rentals')).toContainText(
-      'Paid 29 Sep',
-    );
+    await expect(row(page, 'Example Rentals').filter({hasText: 'Paid 29 Sep'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 }
@@ -202,14 +201,16 @@ for (const {when, crossMidnight} of [
     await expect(row(section(page, 'Late'), 'Example Gym')).toContainText(
       'Expected 13 Jun · 5 days late',
     );
-    await expect(figureOf(page)).toContainText('Left to pay in June€30.00');
+    await expect(figureOf(page)).toContainText('€30.00 left to pay in June');
 
     await crossMidnight(page);
     await expect.poll(lastAsOf).toBe('2026-06-19');
-    await page.getByRole('button', {name: 'Show 1 ended'}).click();
-    await expect(row(section(page, 'Ended'), 'Example Gym')).toContainText('last paid 13 May');
     await expect(section(page, 'Late')).toBeHidden();
-    await expect(figureOf(page)).toContainText('Left to pay in June€0.00');
+    await expect(figureOf(page)).toContainText('Nothing recurring is due in June.');
+    await expect(page.getByText('No bills due in the next 30 days')).toBeVisible();
+    await showAllRecurring(page);
+    await page.getByRole('button', {name: '1 ended'}).click();
+    await expect(row(section(page, 'Ended'), 'Example Gym')).toContainText('last paid 13 May');
   });
 }
 

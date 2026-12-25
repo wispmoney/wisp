@@ -221,6 +221,11 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
+        <div data-sample='fold-value'>
+          <Fold title='Paid in June' value='€1,025.00'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
         <Fold title={LONG_NAME}>
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />
         </Fold>

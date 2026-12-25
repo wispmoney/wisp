@@ -292,6 +292,7 @@
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
   --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
+  --color-day-lit: color-mix(in srgb, var(--color-ink) 6%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-spending: #c13360;
   --color-usual: #887782;
@@ -755,6 +756,11 @@
   --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
   --spacing-code-gap: 0.24em;
   --spacing-picker-chrome: 92px;
+  --spacing-day: clamp(74px, 9.7dvh, 94px);
+  --spacing-day-gap: 4px;
+  --spacing-day-pill: max(clamp(44px, 12.5vw, 51px), 2.75rem);
+  --spacing-day-pill-height: 89px;
+  --spacing-day-late: 13px;
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);
@@ -803,6 +809,7 @@
   --radius-dock: 48px;
   --radius-tab: 40px;
   --radius-bar: 26px;
+  --radius-day: 26px;
   --radius-bar-action: 24px;
 
   --shadow-float: 0 12px 58px #0f234323;
@@ -1290,6 +1297,23 @@
       left: 100%;
     }
   }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility fade-sides {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--spacing-edge),
+    black calc(100% - var(--spacing-edge)),
+    transparent
+  );
 }
 
 @utility shade {

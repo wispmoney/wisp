@@ -8,7 +8,15 @@ import {WordBone} from './line-bone';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
 
-export function Fold({title, children}: {title: ReactNode; children: ReactNode}) {
+export function Fold({
+  title,
+  value,
+  children,
+}: {
+  title: ReactNode;
+  value?: ReactNode;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
   return (
@@ -20,7 +28,14 @@ export function Fold({title, children}: {title: ReactNode; children: ReactNode})
         onClick={() => setOpen(!open)}
         className={FOLD}
       >
-        <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
+        <span className='flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3'>
+          <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
+          {value && (
+            <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
+              {value}
+            </span>
+          )}
+        </span>
         <ChevronRight
           aria-hidden
           className={cn(

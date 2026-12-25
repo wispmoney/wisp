@@ -6,15 +6,17 @@ export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
 export const section = (page: Page, name: string) => page.getByRole('region', {name, exact: true});
 export const figureOf = (page: Page) =>
-  page.getByRole('region', {name: /^(Left to pay in |Monthly bills cost about$)/});
-export const barChart = (page: Page) =>
-  page.getByRole('region', {name: /^Bills (this month|by category)$/});
-export const readout = (chart: Locator) => chart.getByRole('paragraph');
+  page.getByRole('region', {
+    name: /^((Bills|Income) in the next 30 days|Monthly bills cost about)$/,
+  });
+export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});
+export const calendarDay = (page: Page, date: string) =>
+  calendar(page).locator(`[data-day="${date}"]`);
 export const detail = (page: Page) => page.getByRole('region', {name: 'Recurring payment details'});
 
-export async function showView(page: Page, view: 'This month' | 'All') {
-  await page.getByRole('radio', {name: view, exact: true}).click();
-  await expect(page.getByRole('radio', {name: view, exact: true})).toBeChecked();
+export async function showAllRecurring(page: Page) {
+  await page.getByRole('button', {name: 'All recurring', exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeVisible();
 }
 
 export async function closeDetails(page: Page) {

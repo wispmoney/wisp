@@ -56,6 +56,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
+import {CalendarParts} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {
@@ -1595,6 +1596,8 @@ export function Catalogue() {
       </Chapter>
 
       <ReportParts />
+
+      <CalendarParts />
 
       <SharedRows />
 

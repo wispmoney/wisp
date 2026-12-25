@@ -8,6 +8,7 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {TooltipProvider} from '@/components/ui/tooltip';
 import {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
 import {useHasRail} from '@/hooks/use-has-rail';
 
@@ -26,18 +27,22 @@ type PanelProps = {
 export function SeriesPanel({
   shown,
   onClose,
+  returnFocus,
   ...rest
 }: {
   shown: {id: string; series: RecurringSeries} | null;
+  returnFocus: () => void;
 } & Omit<PanelProps, 'series' | 'pinClose'>) {
   const hasRail = useHasRail();
   const panel = shown && (
-    <Panel key={shown.id} series={shown.series} onClose={onClose} pinClose={hasRail} {...rest} />
+    <TooltipProvider delayDuration={300}>
+      <Panel key={shown.id} series={shown.series} onClose={onClose} pinClose={hasRail} {...rest} />
+    </TooltipProvider>
   );
   if (hasRail)
     return (
       panel && (
-        <DetailsRail label='Recurring payment' onClose={onClose}>
+        <DetailsRail label='Recurring payment' takesRoom={false} onClose={onClose}>
           {panel}
         </DetailsRail>
       )
@@ -51,6 +56,10 @@ export function SeriesPanel({
     >
       <ResponsiveDialogContent
         dismiss='own'
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus();
+        }}
         ownScroll
         aria-label='Recurring payment'
         className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
