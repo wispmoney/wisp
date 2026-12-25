@@ -1,15 +1,10 @@
-import {
-  type LinkProps,
-  type NavigateOptions,
-  useLocation,
-  useNavigate,
-} from '@tanstack/react-router';
+import {type LinkProps, type NavigateOptions, useNavigate} from '@tanstack/react-router';
 import {type MouseEvent, useEffect, useRef} from 'react';
 
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {useKeepInEntry} from './use-keep-in-entry';
+import {useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 type Opener = {part: string; name: string};
 
@@ -53,31 +48,22 @@ const shownIn = (part: string, selector: string) =>
     ),
   ].find(isShown);
 
-export function useFocusOpener<Search extends object>(
-  search: Search,
-  scopeOf: (search: Partial<Search>) => unknown,
-) {
-  const {key, opener, entry} = useLocation({
-    select: (location) => ({
-      key: location.state.__TSR_key,
-      opener: location.state.opener,
-      entry: JSON.stringify(scopeOf(location.search as Partial<Search>)),
-    }),
-  });
-  const shows = JSON.stringify(scopeOf(search));
-  const restored = useRef<string | undefined>(undefined);
+export function useFocusOpener() {
+  const {__TSR_key: key, opener} = useShownEntry();
+  const isRestored = useRef(false);
   useEffect(() => {
-    const movedOn = () => (restored.current = key);
+    isRestored.current = false;
+    const movedOn = () => (isRestored.current = true);
     document.addEventListener('focusin', movedOn);
     return () => document.removeEventListener('focusin', movedOn);
   }, [key]);
   useEffect(() => {
-    if (!opener || restored.current === key || entry !== shows) return;
+    if (!opener || isRestored.current) return;
     const target =
       shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
       shownIn(opener.part, '[data-retry]');
     if (!target) return;
-    restored.current = key;
+    isRestored.current = true;
     target.focus({preventScroll: true});
   });
 }

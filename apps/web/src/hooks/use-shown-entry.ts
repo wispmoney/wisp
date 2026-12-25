@@ -1,15 +1,31 @@
-import {type HistoryState, useNavigate} from '@tanstack/react-router';
+import {type HistoryState, useNavigate, useRouteContext, useRouter} from '@tanstack/react-router';
 
 type Kept = {search?: {day: string | undefined}; state?: HistoryState};
 
+export const withoutOpener = <State extends HistoryState>(state: State): State => ({
+  ...state,
+  opener: undefined,
+});
+
+export const useShownEntry = () => useRouteContext({from: '__root__', select: ({entry}) => entry});
+
+export function useIsNextLoading() {
+  const router = useRouter();
+  const shown = useShownEntry();
+  return () => router.latestLocation.state.__TSR_index !== shown.__TSR_index;
+}
+
 export function useKeepInEntry() {
   const navigate = useNavigate();
-  return ({search, state}: Kept) =>
-    navigate({
+  const isNextLoading = useIsNextLoading();
+  return async ({search, state}: Kept) => {
+    if (isNextLoading()) return;
+    await navigate({
       to: '.',
       search: (previous) => ({...previous, ...search}),
-      state: (previous) => ({...previous, opener: undefined, ...state}),
+      state: (previous) => ({...withoutOpener(previous), ...state}),
       replace: true,
       resetScroll: false,
     });
+  };
 }

@@ -49,12 +49,15 @@ export function LoadingList({
   part,
   action,
   count,
+  isPlaced = true,
   ...rows
-}: SectionProps & Omit<LoadingRowsProps, 'label'>) {
+}: SectionProps & Omit<LoadingRowsProps, 'label'> & {isPlaced?: boolean}) {
   if (count === 0) return null;
+  const label = `Loading ${title.toLowerCase()}`;
+  if (!isPlaced) return <LoadingTogether label={label} counts={[count]} />;
   return (
     <ListSection {...{title, part, action}}>
-      <LoadingRows label={`Loading ${title.toLowerCase()}`} count={count} {...rows} />
+      <LoadingRows label={label} count={count} {...rows} />
     </ListSection>
   );
 }

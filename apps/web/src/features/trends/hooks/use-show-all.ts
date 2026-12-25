@@ -1,7 +1,7 @@
-import {type HistoryState, useLocation} from '@tanstack/react-router';
+import type {HistoryState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
-import {useKeepInEntry} from '@/hooks/use-keep-in-entry';
+import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 
 export const TOP_ROWS = 10;
 
@@ -15,7 +15,7 @@ export const keptFullList = ({fullList}: HistoryState): HistoryState => ({fullLi
 
 export function useShowAll(shown: string) {
   const keep = useKeepInEntry();
-  const all = useLocation({select: ({state}) => state.fullList === shown});
+  const all = useShownEntry().fullList === shown;
   const list = useRef<HTMLUListElement>(null);
   const focusAdded = useRef(false);
   useEffect(() => {

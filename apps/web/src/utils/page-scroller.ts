@@ -53,6 +53,10 @@ export function holdPageScroll() {
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
+export function holdScrollOf(location: ParsedLocation) {
+  heldScrollTop = pageScrollTops.get(entryKey(location));
+}
+
 // TanStack Router: its scroll restoration carries every scroller's position over to the next entry.
 export function keepPageScrollForBack(router: {
   history: RouterHistory;

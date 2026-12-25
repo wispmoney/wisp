@@ -93,7 +93,7 @@ export function HomeSections({
     now,
   });
 
-  useFocusOpener(search, ({period, accounts}) => [period, accounts]);
+  useFocusOpener();
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
   const all = useSpendingReading(today, {accounts: undefined, period});

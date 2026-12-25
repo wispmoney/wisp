@@ -1,18 +1,21 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
+import {useState} from 'react';
 
-import {PageFrame} from '@/components/core/page-columns';
+import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
+import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
+import {holdScrollOf} from '@/utils/page-scroller';
 
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {keptFullList} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
-import {periodSearch, trendsPeriod} from '../utils/shown-period';
+import {periodOnTab, periodSearch} from '../utils/shown-period';
 import {tabSearch} from '../utils/trends-links';
 import {CashFlowReport} from './cash-flow-report';
 import {MerchantSheet} from './merchant-details';
@@ -23,29 +26,38 @@ import {TrendsHeader, TrendsTitle} from './trends-header';
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});
   const router = useRouter();
-  const closeMerchant = () => {
-    if (router.history.location.state.merchantOpened) return router.history.back();
+  const shown = useShownEntry();
+  const isNextLoading = useIsNextLoading();
+  const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
     void navigate({
-      replace: true,
+      replace,
       resetScroll: false,
-      search: (previous) => ({...previous, merchant: undefined}),
-      state: keptFullList,
+      search: (previous) => ({...(isNextLoading() ? search : previous), ...next}),
+      state: (previous) => keptFullList(isNextLoading() ? shown : previous),
     });
+  const closeMerchant = () => {
+    if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});
+    const now = router.latestLocation;
+    const steps = shown.__TSR_index - 1 - now.state.__TSR_index;
+    if (steps >= 0) return;
+    const {day} = isNextLoading() ? search : (now.search as TrendsSearch);
+    const stop = router.history.subscribe(() => {
+      stop();
+      const {latestLocation} = router;
+      holdScrollOf(latestLocation);
+      void navigate({
+        replace: true,
+        resetScroll: false,
+        search: {...search, merchant: undefined, day},
+        state: latestLocation.state,
+      });
+    });
+    router.history.go(steps);
   };
   return (
     <PageFrame className='mb-6'>
       <TrendsGate title={<TrendsTitle />}>
-        <TrendsReport
-          search={search}
-          onChange={(next) =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({...previous, ...next}),
-              state: keptFullList,
-            })
-          }
-          onMerchantClose={closeMerchant}
-        />
+        <TrendsReport search={search} onChange={change} onMerchantClose={closeMerchant} />
       </TrendsGate>
       <MerchantSheet
         id={search.tab === 'cash' ? undefined : search.merchant}
@@ -66,7 +78,7 @@ function TrendsReport({
 }) {
   const today = useLocalDate();
   const ownStartDay = useMonthStartDay();
-  const {period, startDay} = trendsPeriod(search, {today, startDay: ownStartDay});
+  const {period, startDay} = periodOnTab(search, {today, startDay: ownStartDay});
   const {accounts} = search;
   const choice: ReportChoice = {accounts, period: period.query};
   const isCash = search.tab === 'cash';
@@ -74,14 +86,8 @@ function TrendsReport({
   const {history} = useHistoryMonths(today);
   const firstMonth = history?.months[0];
   const prefetch = usePrefetchReport(today);
-  useFocusOpener(search, ({interval, period, to, accounts, merchant, tab}) => [
-    interval,
-    period,
-    to,
-    accounts,
-    merchant,
-    tab,
-  ]);
+  useFocusOpener();
+  const [columns, setColumns] = useState<HTMLElement | null>(null);
 
   const header = (
     <TrendsHeader
@@ -99,23 +105,32 @@ function TrendsReport({
       }}
     />
   );
-  if (isCash)
-    return (
-      // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
-      <TooltipProvider delayDuration={300}>
-        {header}
-        <CashFlowReport
-          period={period}
-          today={today}
-          accounts={accounts}
-          compare={search.compare}
-          onChange={onChange}
-        />
-      </TooltipProvider>
-    );
   return (
-    <SpendingReport
-      {...{header, today, startDay, period, choice, search, categories, onChange, onMerchantClose}}
+    <PageColumns
+      ref={setColumns}
+      className={isCash ? 'wide:grid-cols-1' : undefined}
+      main={
+        <>
+          {header}
+          {isCash ? (
+            // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
+            <TooltipProvider delayDuration={300}>
+              <CashFlowReport
+                period={period}
+                today={today}
+                accounts={accounts}
+                compare={search.compare}
+                onChange={onChange}
+              />
+            </TooltipProvider>
+          ) : (
+            <SpendingReport
+              {...{columns, today, startDay, period, choice, search, categories}}
+              {...{onChange, onMerchantClose}}
+            />
+          )}
+        </>
+      }
     />
   );
 }

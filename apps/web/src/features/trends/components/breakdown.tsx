@@ -1,11 +1,12 @@
 import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
-import {type ReactNode, type SyntheticEvent, useState} from 'react';
+import {type ReactNode, type SyntheticEvent, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Tabs, TabsBone} from '@/components/core/tabs';
+import {useMeasured} from '@/components/core/use-measured';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -15,13 +16,12 @@ import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {Grouping, useGrouping} from '../hooks/use-grouping';
 import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
-import {trendsRows} from '../utils/remembered-rows';
+import {breakdownRooms, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import type {ShownPeriod} from '../utils/shown-period';
 import {BreakdownText, CategoryRows, MerchantRows, TagRows} from './breakdown-rows';
 
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};
 const THINGS = {category: 'categories', merchant: 'merchants', tag: 'tags'} as const;
-const ROWS = {category: 'categories', merchant: 'merchants', tag: 'tagRows'} as const;
 
 type BreakdownProps = {
   today: string;
@@ -74,19 +74,31 @@ export function Breakdown({
       <TagRows answer={tags} accounts={accounts} {...{spending, showsAll}} {...shared} />
     ),
   };
-  const count = remembered[ROWS[by]];
+  const room = breakdownRooms[by];
+  const measured = useRef<HTMLDivElement>(null);
+  const isWhole = isByKnown && isShown && rows[by] && !showsAll.all;
+  useMeasured(
+    measured,
+    isWhole ? by : null,
+    () => [],
+    (list) => rememberTrendsRows({[room.height]: list.getBoundingClientRect().height}),
+  );
+  const count = remembered[room.count];
   const hasMore = by !== 'category' && count > TOP_ROWS;
   const content = () => {
     if (!isByKnown)
       return <LoadingRows label='Loading your spending' count={remembered.categories} />;
-    if (isShown && rows[by]) return rows[by];
+    if (isShown && rows[by]) return <div ref={measured}>{rows[by]}</div>;
     if (isShown && failure) {
       if (by === 'category' && hasTotalFailed)
         return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
       return <FailedLoad showsCode title={`Couldn't load your ${THINGS[by]}`} failure={failure} />;
     }
     return (
-      <>
+      <div
+        className='overflow-hidden'
+        style={remembered[room.height] ? {height: remembered[room.height]} : undefined}
+      >
         {by === 'tag' && (
           <BreakdownText>
             <WordBone className='w-48' />
@@ -98,7 +110,7 @@ export function Breakdown({
             All {THINGS[by]}
           </Button>
         )}
-      </>
+      </div>
     );
   };
   const offered: Grouping[] = offersTags

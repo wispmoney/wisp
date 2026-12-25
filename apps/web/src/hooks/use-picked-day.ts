@@ -1,13 +1,12 @@
-import {useLocation} from '@tanstack/react-router';
 import {useRef, useState} from 'react';
 
-import {useKeepInEntry} from './use-keep-in-entry';
+import {useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 type Day = string | undefined;
 
 export function usePickedDay(savedDay: Day) {
   const keep = useKeepInEntry();
-  const entry = useLocation({select: ({state}) => state.__TSR_index});
+  const {__TSR_index: entry} = useShownEntry();
   const [reading, setReading] = useState<{entry: number; day: Day} | null>(null);
   const unsaved = useRef<{day: Day} | null>(null);
   const isHere = reading?.entry === entry;

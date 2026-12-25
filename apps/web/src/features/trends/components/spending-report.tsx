@@ -1,9 +1,10 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {type ReactNode, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {PageColumns} from '@/components/core/page-columns';
+import {SideColumn} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
 import {FailedList, LoadingList, LoadingTogether} from '@/components/shared/list-section';
@@ -41,7 +42,12 @@ import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
 import {noData} from '../utils/no-data';
-import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
+import {
+  breakdownRooms,
+  hasTrendsRows,
+  rememberTrendsRows,
+  trendsRows,
+} from '../utils/remembered-rows';
 import {type ShownPeriod, comparedName, comparisonOf, comparisonsOf} from '../utils/shown-period';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
@@ -51,7 +57,7 @@ import {EveryTransaction, OneOffPurchases, RecurringChanges} from './period-list
 const PART = 'spending';
 
 type SpendingReportProps = {
-  header: ReactNode;
+  columns: HTMLElement | null;
   today: string;
   startDay: number;
   period: ShownPeriod;
@@ -63,7 +69,7 @@ type SpendingReportProps = {
 };
 
 export function SpendingReport({
-  header,
+  columns,
   today,
   startDay,
   period,
@@ -133,9 +139,13 @@ export function SpendingReport({
   const hasSettled = (answer: unknown, failure: unknown) => Boolean(answer ?? failure);
   const isOpen = useInOrder(round, [
     hasSettled(grouped.data, groupedFailure) && hasSettled(spending, categoriesFailure),
-    hasSettled(oneOffs.data, oneOffsFailure),
+    grouping.isByFinal && hasSettled(oneOffs.data, oneOffsFailure),
     !hasChanges || hasSettled(changes.data, changesFailure),
   ]);
+  const [arrival] = useState(round);
+  const [hasRooms] = useState(() => hasTrendsRows([breakdownRooms[by].height, 'oneOffsHeight']));
+  const isPlaced = (section: number) =>
+    (hasRooms && round === arrival) || (isOpen(section - 1) && grouping.isByFinal);
   usePageContent(pace !== undefined && spending !== undefined);
 
   const showsAll = useShowAll(`${by} ${round}`);
@@ -163,15 +173,10 @@ export function SpendingReport({
   );
   if (missing)
     return (
-      <PageColumns
-        main={
-          <>
-            {header}
-            {notesAbove}
-            <BandMessage title={missing.title}>{missing.detail}</BandMessage>
-          </>
-        }
-      />
+      <>
+        {notesAbove}
+        <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+      </>
     );
 
   const breakdown = (
@@ -214,6 +219,7 @@ export function SpendingReport({
         <LoadingList
           title={LISTS.oneOffs}
           part='oneOffs'
+          isPlaced={wide || isPlaced(1)}
           count={remembered.oneOffs}
           columns={2}
           height={remembered.oneOffsHeight}
@@ -239,6 +245,7 @@ export function SpendingReport({
           <LoadingList
             title={LISTS.changes}
             part='changes'
+            isPlaced={isPlaced(2)}
             count={remembered.changes}
             columns={2}
             height={remembered.changesHeight}
@@ -253,9 +260,8 @@ export function SpendingReport({
     </>
   );
   const isPaceShown = !isUnknown || categoriesFailure !== undefined;
-  const main = (
+  return (
     <>
-      {header}
       <div className='flex flex-col gap-8'>
         <section
           aria-label={`Spent in ${period.name}`}
@@ -306,21 +312,19 @@ export function SpendingReport({
           underTotal
         )}
       </div>
+      {wide &&
+        columns &&
+        createPortal(
+          <SideColumn label={search.merchant ? 'Merchant' : sectionName}>
+            {search.merchant ? (
+              <MerchantColumn id={search.merchant} onClose={onMerchantClose} />
+            ) : (
+              breakdown
+            )}
+          </SideColumn>,
+          columns,
+        )}
     </>
-  );
-  return (
-    <PageColumns
-      main={main}
-      side={
-        wide &&
-        (search.merchant ? (
-          <MerchantColumn id={search.merchant} onClose={onMerchantClose} />
-        ) : (
-          breakdown
-        ))
-      }
-      sideLabel={search.merchant ? 'Merchant' : sectionName}
-    />
   );
 }
 
