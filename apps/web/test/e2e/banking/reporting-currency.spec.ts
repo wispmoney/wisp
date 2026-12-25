@@ -29,7 +29,7 @@ import {
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, isInScroller, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -203,6 +203,26 @@ test.describe('choosing the main currency', () => {
       await nextFrames(page);
       await expect(picker).toHaveText('EUR · Euro');
     });
+
+    for (const height of [280, 900])
+      test(`the list opens at the picked currency in a window ${height}px high`, async ({
+        page,
+        bankData,
+      }) => {
+        const {picker} = await askOnAccounts(page, bankData);
+        await page.setViewportSize({width: 1440, height});
+        const dialog = page.getByRole('dialog', {name: 'Main currency'});
+        await picker.click();
+        await dialog.getByRole('option', {name: /^ZAR/}).click();
+        await expect(dialog).toBeHidden();
+        await expect(picker).toHaveText(/^ZAR/);
+        await picker.click();
+        await expect(dialog.getByRole('heading', {name: 'Main currency'})).toBeFocused();
+        await expect(dialog.getByRole('option', {selected: true})).toBeInViewport({ratio: 1});
+        await expect
+          .poll(() => isInScroller(dialog.getByRole('option', {name: /^ZAR/})))
+          .toBe(true);
+      });
 
     test('a failed save keeps the pick and says so once, and saving again saves it', async ({
       page,

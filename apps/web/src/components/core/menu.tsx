@@ -16,6 +16,7 @@ import {
 
 import {cn} from '@/utils/cn';
 
+import {afterLayerFocus} from './after-layer-focus';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
@@ -236,14 +237,13 @@ const KEY_STEPS: Partial<Record<string, (at: number, count: number) => number>> 
 export function MenuStartsAtChosen({children}: {children: ReactNode}) {
   const inSheet = use(SheetMenu) !== null;
   const options = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const layer = options.current!.closest('[data-layer]')!;
-    const toChosen = () => options.current?.querySelector<HTMLElement>(CHOSEN)?.focus();
-    if (layer.matches(':focus-within')) return toChosen();
-    const afterFirstFocus = () => queueMicrotask(toChosen);
-    layer.addEventListener('focusin', afterFirstFocus, {once: true});
-    return () => layer.removeEventListener('focusin', afterFirstFocus);
-  }, []);
+  useEffect(
+    () =>
+      afterLayerFocus(options.current!, () =>
+        options.current?.querySelector<HTMLElement>(CHOSEN)?.focus(),
+      ),
+    [],
+  );
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = KEY_STEPS[event.key];
     if (!step) return;

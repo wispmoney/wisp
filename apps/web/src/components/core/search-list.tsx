@@ -1,9 +1,10 @@
 import {Combobox} from '@base-ui/react/combobox';
-import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
+import {type KeyboardEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
+import {afterLayerFocus} from './after-layer-focus';
 import {CHOICE, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {SearchField} from './field';
 
@@ -53,6 +54,15 @@ export function SearchList(props: SearchListProps) {
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
   const list = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      afterLayerFocus(list.current!, () =>
+        list.current
+          ?.querySelector('[role="option"][aria-selected="true"]')
+          ?.scrollIntoView({block: 'nearest'}),
+      ),
+    [],
+  );
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
