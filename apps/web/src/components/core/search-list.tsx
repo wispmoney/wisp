@@ -54,15 +54,14 @@ export function SearchList(props: SearchListProps) {
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
   const list = useRef<HTMLDivElement>(null);
-  useEffect(
-    () =>
-      afterLayerFocus(list.current!, () =>
-        list.current
-          ?.querySelector('[role="option"][aria-selected="true"]')
-          ?.scrollIntoView({block: 'nearest'}),
-      ),
-    [],
-  );
+  useEffect(() => {
+    const showChosen = () =>
+      list.current
+        ?.querySelector('[role="option"][aria-selected="true"]')
+        ?.scrollIntoView({block: 'nearest'});
+    // Safari: scrolls to a newly focused element only after its focus event.
+    return afterLayerFocus(list.current!, () => requestAnimationFrame(showChosen));
+  }, []);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
