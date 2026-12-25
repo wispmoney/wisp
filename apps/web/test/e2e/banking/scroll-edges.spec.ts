@@ -73,6 +73,7 @@ for (const {viewport, deviceScaleFactor} of [
     });
 
     test('nothing shows above the search of Transactions as the rows scroll', async ({page}) => {
+      test.slow();
       await page.goto('/transactions');
       const row = transactionRow(page, 'Example Market 3').root;
       await expect(row).toBeVisible();

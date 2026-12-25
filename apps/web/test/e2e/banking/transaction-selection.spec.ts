@@ -19,6 +19,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {nextFrames} from '../../utils/bank-refresh';
+import {chooseByKeyboard} from '../../utils/keyboard';
 import {
   animationsSettled,
   boxOf,
@@ -159,41 +160,51 @@ test.describe('on a computer', () => {
     await expect(row(0).open).toBeFocused();
   });
 
-  test('Select starts on Cancel selection by keyboard, leads on to the rows, and Cancel gives focus back', async ({
-    page,
-    bankData,
-  }) => {
-    const {bulk, row} = await openHistory(page, bankData);
-    await bulk.start.focus();
-    await page.keyboard.press('Enter');
-    await expect(bulk.count).toHaveText('0 selected');
-    await expect(bulk.cancel).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(bulk.all).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(row(0).open).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(bulk.count).toHaveText('1 selected');
-    await page.keyboard.press('Tab');
-    await expect(row(1).open).toBeFocused();
-    await bulk.cancel.focus();
-    await page.keyboard.press('Enter');
-    await expect(bulk.bar).toHaveCount(0);
-    await expect(bulk.start).toBeFocused();
-
-    const menu = transactionsMenu(page);
-    await menu.open();
-    await menu.select.click();
-    await expect(menu.select).toHaveCount(0);
-    await expect(bulk.cancel).toBeFocused();
-  });
+  for (const width of [320, 390, 1000, 1440])
+    test(`at ${width}px, Select transactions in the menu starts on Cancel selection by keyboard, leads on to the rows, moves none of them, and Cancel gives focus back`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      const {bulk, row} = await openHistory(page, bankData);
+      const menu = transactionsMenu(page);
+      await expect(page.getByText(/^\d+ uncategorized$|^All categorized$/)).toBeVisible();
+      const places = () => Promise.all([0, 1, 2].map((index) => boxOf(row(index).root)));
+      const before = await places();
+      await menu.open();
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('button', {name: /^Select/, includeHidden: true})
+          .or(menu.select),
+      ).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await chooseByKeyboard(menu, menu.select);
+      await expect(bulk.count).toHaveText('0 selected');
+      await expect(bulk.cancel).toBeFocused();
+      await animationsSettled(bulk.bar);
+      expect(layoutShifts(before, await places())).toEqual([]);
+      await page.keyboard.press('Tab');
+      await expect(bulk.all).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(row(0).open).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(bulk.count).toHaveText('1 selected');
+      await page.keyboard.press('Tab');
+      await expect(row(1).open).toBeFocused();
+      await bulk.cancel.focus();
+      await page.keyboard.press('Enter');
+      await expect(bulk.bar).toHaveCount(0);
+      await expect(menu.more).toBeFocused();
+      expect(layoutShifts(before, await places())).toEqual([]);
+    });
 
   test('while rows are picked, a row focused at the bottom of the page stays above the bar', async ({
     page,
     bankData,
   }) => {
     const {bulk, row} = await openHistory(page, bankData);
-    await bulk.start.click();
+    await bulk.start();
     // Chromium: centres a row it has to scroll to.
     const reached = row(49).open;
     await pageScroller(page).evaluate(
@@ -253,15 +264,15 @@ test.describe('on a computer', () => {
     await expect(bulk.totals).toBeEnabled();
   });
 
-  test('Select with a transaction open closes it and leaves focus on Cancel selection', async ({
+  test('Select transactions with a transaction open closes it and leaves focus on Cancel selection', async ({
     page,
     bankData,
   }) => {
     const {bulk, row, details} = await openHistory(page, bankData);
     await row(2).open.click();
     await expect(details.root).toBeVisible();
-    await bulk.start.focus();
-    await page.keyboard.press('Enter');
+    const menu = transactionsMenu(page);
+    await chooseByKeyboard(menu, menu.select);
     await expect(details.root).toHaveCount(0);
     await expect(page).not.toHaveURL(/transactionId/);
     await nextFrames(page);
@@ -279,7 +290,7 @@ test.describe('on a computer', () => {
       const {bulk, row, list} = await openHistory(page, bankData);
       await list.search.fill(search);
       await expect(list.rows).toHaveCount(Math.min(50, matches));
-      await bulk.start.click();
+      await bulk.start();
       await row(0).open.click();
       await animationsSettled(bulk.bar);
       const parts = [bulk.bar, bulk.cancel, bulk.category, bulk.tag, bulk.totals];
@@ -393,7 +404,7 @@ test.describe('on a phone', () => {
     bankData,
   }) => {
     const {bulk, row} = await openHistory(page, bankData);
-    await bulk.start.tap();
+    await bulk.start();
     for (const index of [0, 1]) await row(index).open.tap();
     const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
     await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
@@ -436,7 +447,7 @@ test.describe('on a phone', () => {
       },
       {
         open: async () => {
-          await bulk.start.tap();
+          await bulk.start();
           await rowParts(transactionList(page).rows.nth(0)).select.tap();
           await bulk.tag.tap();
         },
@@ -492,7 +503,7 @@ test.describe('on a phone', () => {
     bankData,
   }) => {
     const {bulk, row} = await openHistory(page, bankData);
-    await bulk.start.tap();
+    await bulk.start();
     await row(0).select.tap();
     await bulk.tag.tap();
     const field = page.getByRole('combobox', {name: 'Find or add a tag'});
