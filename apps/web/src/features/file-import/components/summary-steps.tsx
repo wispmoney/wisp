@@ -2,6 +2,7 @@ import type {BankImportSummary} from '@wisp/contracts';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
+import {useMounted} from '@/hooks/use-mounted';
 
 import {possibleDuplicates, summaryTitle} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
@@ -65,6 +66,7 @@ export function RemoveStep({
   onRemoved: () => void;
 }) {
   const {remove, describe, isPending} = useRemoveImport();
+  const isHere = useMounted();
   return (
     <ImportFrame
       title='Remove this import?'
@@ -83,7 +85,9 @@ export function RemoveStep({
           <Button
             variant='destructive'
             disabled={isPending}
-            onClick={() => void remove(summary).then((removed) => removed && onRemoved())}
+            onClick={() =>
+              void remove(summary).then((removed) => removed && isHere.current && onRemoved())
+            }
             className='order-1 wide:order-2'
           >
             {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}

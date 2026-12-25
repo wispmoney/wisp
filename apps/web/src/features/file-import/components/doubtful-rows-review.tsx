@@ -14,6 +14,7 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -65,6 +66,7 @@ export function DoubtfulRowsReview({
   const [saving, setSaving] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const known = useKnownAccounts();
+  const isHere = useMounted();
   const list = useRef<HTMLOListElement>(null);
   const revealed = useRef<number | null>(null);
 
@@ -131,12 +133,13 @@ export function DoubtfulRowsReview({
         latest = await resolveDoubtfulRow({importId: summary.id, rowId: row.id, ...picks[row.id]});
         done[row.id] = picks[row.id];
         setSaved({...done});
-        onSummary(latest);
+        if (isHere.current) onSummary(latest);
       } catch (failure) {
         failures.push({id: row.id, failure});
         if (wasToasted(failure)) break;
       }
     }
+    if (!isHere.current) return;
     setSaving(false);
     if (failures.length === 0) {
       if (latest && rows.every(({id}) => done[id])) onDone(latest);
