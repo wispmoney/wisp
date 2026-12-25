@@ -20,6 +20,7 @@ import {useSpendingNotes} from '../api/use-spending-notes';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import {useFocusOpener} from '../hooks/use-home-opener';
+import {useIsInTime} from '../hooks/use-is-in-time';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
@@ -56,6 +57,7 @@ export function HomeSections({
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
+  const isInTime = useIsInTime();
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
   const recurring = useGetRecurringSeries(today, {refresh: true});
@@ -86,6 +88,7 @@ export function HomeSections({
     hadNotes: counts.hasNotes > 0,
     areNamesPending:
       !connections && !connectionsRead.isError && connectionsRead.fetchStatus !== 'paused',
+    isInTime,
   });
   const awaited = useAwaitedBanks({
     today,
@@ -137,6 +140,7 @@ export function HomeSections({
   const firstVisit = useFirstVisit({
     sections: onScreen,
     isRoomKnown: isRoomKnown || band !== undefined,
+    isInTime,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });

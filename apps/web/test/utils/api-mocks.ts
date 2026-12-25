@@ -559,3 +559,11 @@ export function mockMerchantRanking(page: Page) {
     });
   });
 }
+
+export function requestsSeen(page: Page, when: (request: Request) => boolean) {
+  const seen: Request[] = [];
+  page.on('request', (request) => {
+    if (when(request)) seen.push(request);
+  });
+  return seen;
+}

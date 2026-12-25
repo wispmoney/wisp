@@ -99,7 +99,11 @@ export function SpendingPanel({
     >
       <TitleRow today={today} pace={pace} />
       <ReportNotes
-        shown={shown && shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)}
+        shown={
+          failed || !shown
+            ? undefined
+            : shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)
+        }
         reachable={failed ? [] : reachable}
         names={names}
         onLeaveOut={(rest) => scopeTo(rest, 'leave-out', 'show-all')}

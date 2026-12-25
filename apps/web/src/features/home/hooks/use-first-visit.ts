@@ -4,21 +4,21 @@ import {startFont} from '@/utils/start-font';
 
 import {hasSectionCounts} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-layout';
-import {useIsInTime} from './use-is-in-time';
 
 export function useFirstVisit({
   sections,
   isRoomKnown,
+  isInTime,
   isFigureSettled,
   isAnswered,
 }: {
   sections: HomeSectionKey[];
   isRoomKnown: boolean;
+  isInTime: boolean;
   isFigureSettled: boolean;
   isAnswered: (section: HomeSectionKey) => boolean;
 }) {
   const [isFirst] = useState(() => !isRoomKnown || !hasSectionCounts(sections));
-  const isInTime = useIsInTime({isNeeded: isFirst});
   const [hasHeadingFont, setHasHeadingFont] = useState(false);
   const [hasSettled, setHasSettled] = useState(!isFirst);
   const areAllAnswered = sections.every(isAnswered);

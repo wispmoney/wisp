@@ -6,7 +6,6 @@ import {dataCoverageQueryOptions, lastCoverage} from '@/features/banking/api/dat
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {noteLines, reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 
-import {useIsInTime} from '../hooks/use-is-in-time';
 import {rememberSectionCounts} from '../utils/section-counts';
 import {FRESHNESS} from './use-home-reads';
 import {type HomeScope, lastSpending, type useSpendingReading} from './use-spending-reading';
@@ -15,26 +14,27 @@ type Reading = ReturnType<typeof useSpendingReading>;
 type Names = ReadonlyMap<string, string>;
 
 type SpendingSet = {
-  shownFor: string | null;
+  kind: 'saved' | 'room' | 'shown';
+  scopeKey: string;
   coverage: DataCoverage | undefined;
   pace: ScopedSpendingPace | undefined;
   all: ScopedSpendingPace | undefined;
   names: Names;
 };
 
-function savedSet(
+function lastVisit(
   queryClient: QueryClient,
   {accounts, period}: HomeScope,
-  names: Names,
+  today: Pick<SpendingSet, 'scopeKey' | 'pace' | 'names'>,
 ): SpendingSet | undefined {
   const coverage = lastCoverage(queryClient);
-  const pace = lastSpending(queryClient, {accounts, period});
+  const pace = today.pace ?? lastSpending(queryClient, {accounts, period});
   const all = lastSpending(queryClient, {accounts: undefined, period});
-  const isWhole = coverage && pace && all && names.size > 0;
-  return isWhole ? {shownFor: null, coverage, pace, all, names} : undefined;
+  if (!coverage || !pace || !all || today.names.size === 0) return undefined;
+  return {...today, kind: today.pace ? 'shown' : 'saved', coverage, pace, all};
 }
 
-const hasNotes = ({coverage, all}: SpendingSet) =>
+const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
   all === undefined ||
   coverage === undefined ||
   all.scope.newAccounts.length > 0 ||
@@ -45,11 +45,7 @@ const hasNotes = ({coverage, all}: SpendingSet) =>
   );
 
 const isSame = (one: SpendingSet, other: SpendingSet) =>
-  one.shownFor === other.shownFor &&
-  one.coverage === other.coverage &&
-  one.pace === other.pace &&
-  one.all === other.all &&
-  one.names === other.names;
+  (Object.keys(one) as (keyof SpendingSet)[]).every((key) => one[key] === other[key]);
 
 export function useSpendingNotes({
   today,
@@ -60,6 +56,7 @@ export function useSpendingNotes({
   accepted,
   hadNotes,
   areNamesPending,
+  isInTime,
 }: {
   today: string;
   scope: HomeScope;
@@ -69,48 +66,50 @@ export function useSpendingNotes({
   accepted: (currency: string | null) => boolean;
   hadNotes: boolean;
   areNamesPending: boolean;
+  isInTime: boolean;
 }) {
   const {accounts, period} = scope;
   const queryClient = useQueryClient();
   const names = useAccountNames();
-  const isInTime = useIsInTime();
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
-  const [held, setHeld] = useState(() => savedSet(queryClient, scope, names));
+  const scopeKey = JSON.stringify([today, accounts, period]);
+  const [visitKey] = useState(scopeKey);
+  const isVisit = scopeKey === visitKey;
+  const [held, setHeld] = useState(() =>
+    lastVisit(queryClient, scope, {scopeKey, pace: reading.pace, names}),
+  );
 
-  const shownFor = JSON.stringify([today, accounts, period]);
+  const isNewScope = held?.kind === 'shown' && held.scopeKey !== scopeKey;
   const next: SpendingSet = {
-    shownFor,
+    kind: 'shown',
+    scopeKey,
     coverage: coverage.data ?? held?.coverage,
     pace: reading.pace,
-    all: all.pace,
+    all: all.pace ?? (held?.scopeKey === scopeKey ? held.all : undefined),
     names,
   };
-  const reads = [{...reading, data: reading.pace}, {...all, data: all.pace}, coverage];
-  const isWhole = reads.every(
-    ({data, isError, isPaused}) => data !== undefined || isError || isPaused,
-  );
-  const isAtRest = reads.every(({fetchStatus}) => fetchStatus !== 'fetching');
-  const needsNames = accounts !== undefined || hasNotes(next);
-  const isReady =
-    isCurrencyKnown &&
-    isWhole &&
-    (!next.pace || accepted(next.pace.baseCurrency)) &&
-    !(needsNames && areNamesPending && isInTime);
-  const isNew = held?.shownFor !== shownFor;
+  const isUsable =
+    isCurrencyKnown && reading.pace !== undefined && accepted(reading.pace.baseCurrency);
+  const needsNames = accounts !== undefined || mayHaveNotes(next);
+  const areOthersIn =
+    [all, coverage].every(({fetchStatus}) => fetchStatus !== 'fetching') &&
+    !(needsNames && areNamesPending);
+  const isNextReady =
+    isUsable &&
+    (isNewScope || (reading.fetchStatus !== 'fetching' && (areOthersIn || !isInTime || !isVisit)));
   const expectsNotes = hadNotes || accounts !== undefined;
-  const isUnseen = !held && isInTime && expectsNotes && !areNamesPending;
-  const latest = () => {
-    if (isReady && (isNew || isAtRest)) return next;
-    if (isUnseen && coverage.data)
-      return {...next, shownFor: null, pace: undefined, all: undefined};
+  const latest = (): SpendingSet | undefined => {
+    if (isNextReady) return next;
+    if (!held && !isInTime && expectsNotes)
+      return {...next, kind: 'room', pace: undefined, all: undefined};
     return held;
   };
   const found = latest();
   const set = held && found && isSame(held, found) ? held : found;
   if (set !== held) setHeld(set);
 
-  const isShown = set !== undefined && set.shownFor !== null;
-  const isRoomKnown = isShown || set?.pace !== undefined || !expectsNotes;
+  const isShown = set?.kind === 'shown';
+  const isRoomKnown = isShown || set?.kind === 'saved' || !expectsNotes || !isVisit;
   const covered = set?.coverage;
   const reachable = useMemo(
     () => (covered ? reachableNotes(covered.accounts, accounts, covered.to) : []),
@@ -118,16 +117,16 @@ export function useSpendingNotes({
   );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 
-  const remembers = isShown && !period && set.all && set.coverage ? hasNotes(set) : undefined;
+  const remembers = isShown && !period && set.all && set.coverage ? mayHaveNotes(set) : undefined;
   useEffect(() => {
     if (remembers !== undefined) rememberSectionCounts({hasNotes: Number(remembers)});
   }, [remembers]);
 
-  const isCurrent = set?.shownFor === shownFor && reading.pace !== undefined;
+  const hasFigures = isShown && set.scopeKey === scopeKey && isUsable;
   return {
     coverage,
     isRoomKnown,
-    pace: isCurrent && set.pace && accepted(set.pace.baseCurrency) ? set.pace : undefined,
+    pace: hasFigures && set.pace && accepted(set.pace.baseCurrency) ? set.pace : undefined,
     shown: isShown && isCurrencyKnown ? set.pace : undefined,
     room: [set?.pace, accounts && set?.all].filter((of) => of !== undefined),
     unscoped: accounts && set?.all,

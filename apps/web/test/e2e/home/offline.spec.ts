@@ -498,7 +498,7 @@ for (const {section, first, later} of [
   {
     section: 'Spending',
     first: '**/bank-transactions/spending-pace?**',
-    later: ['**/bank-connections/coverage?**'],
+    later: ['**/reporting-currency'],
   },
   {
     section: 'Total balance',
