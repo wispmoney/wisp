@@ -15,7 +15,7 @@ import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {parseCalendarDate} from '@/utils/month';
 
-import {useHomeLinks} from '../use-home-opener';
+import {useHomeLinks} from '../hooks/use-home-opener';
 import {DUE_ROWS} from '../utils/due-soon';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';

@@ -19,7 +19,7 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
-import {useHomeLinks} from '../use-home-opener';
+import {useHomeLinks} from '../hooks/use-home-opener';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;

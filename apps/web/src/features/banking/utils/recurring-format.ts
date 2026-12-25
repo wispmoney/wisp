@@ -66,10 +66,12 @@ export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
 
 export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`;
 
+export type PriceChangeWords = {name: string; change: string};
+
 export function priceChangeWords(
   {name, currency}: Pick<RecurringSeries, 'name' | 'currency'>,
   {amount}: RecurringPriceChange,
-) {
+): PriceChangeWords {
   const value = Number(amount);
   const change = `went ${value < 0 ? 'down' : 'up'} ${formatMoney(Math.abs(value), currency)}`;
   return {name, change};

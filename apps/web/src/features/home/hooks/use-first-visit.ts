@@ -2,8 +2,8 @@ import {useEffect, useState} from 'react';
 
 import {startFont} from '@/utils/start-font';
 
-import {hasSectionCounts} from './utils/section-counts';
-import type {HomeSectionKey} from './utils/section-layout';
+import {hasSectionCounts} from '../utils/section-counts';
+import type {HomeSectionKey} from '../utils/section-layout';
 
 const TOGETHER_FOR_MS = 2000;
 

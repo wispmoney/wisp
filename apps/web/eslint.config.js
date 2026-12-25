@@ -35,7 +35,8 @@ const NO_ACTIVE_ELEMENT = {
 };
 const NO_CHECK_VISIBILITY = {
   property: 'checkVisibility',
-  message: 'Use isShown (src/utils/is-shown.ts): Safari has checkVisibility only from 17.4.',
+  message:
+    'Use isShown (src/utils/is-shown.ts): Safari has checkVisibility only from 17.4 (apps/web/docs/env-boundaries.md, "Supported browsers").',
 };
 const PAGE_LOAD_CLOCK =
   'Only src/utils/saved-data.ts keeps the page-load time; use loadedThisPage or withinOfflineLimit (apps/web/docs/frontend-conventions.md, "Query caches").';

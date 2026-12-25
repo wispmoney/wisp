@@ -7,10 +7,10 @@ import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {CategoryMark, MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
-import type {priceChangeWords} from '@/features/banking/utils/recurring-format';
+import type {PriceChangeWords} from '@/features/banking/utils/recurring-format';
 import {cn} from '@/utils/cn';
 
-import {type HomeLink, useHomeLinks} from '../use-home-opener';
+import {type HomeLink, useHomeLinks} from '../hooks/use-home-opener';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
@@ -80,7 +80,7 @@ function Title({kind, words}: {kind: StandsOutItem['kind']; words: StandsOutWord
   return <MoneyWords size='amount'>{words}</MoneyWords>;
 }
 
-function PriceChange({name, change}: ReturnType<typeof priceChangeWords>) {
+function PriceChange({name, change}: PriceChangeWords) {
   const changeLine = useRef<HTMLSpanElement>(null);
   const [isChangeWrapped, setIsChangeWrapped] = useState(false);
   useLayoutEffect(() => {

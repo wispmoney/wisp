@@ -35,7 +35,7 @@ const NO_DATA_YET = 'No data yet';
 const LEAST_OF_NAME = 4;
 
 export function noDataYet(banks: readonly string[]): FittingTexts {
-  const from = (banks: string) => `${NO_DATA_YET} from ${banks}`;
+  const from = (whom: string) => `${NO_DATA_YET} from ${whom}`;
   const short = {text: NO_DATA_YET};
   const counted = {text: from(`${banks.length} banks`)};
   if (banks.length > 2) return [counted, short];

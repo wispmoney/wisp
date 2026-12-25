@@ -27,7 +27,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 
 import {useLatestTransactions} from '../api/use-home-reads';
-import {useHomeLinks} from '../use-home-opener';
+import {useHomeLinks} from '../hooks/use-home-opener';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {LoadingSection} from './home-section';

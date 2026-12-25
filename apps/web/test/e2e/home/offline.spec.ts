@@ -409,7 +409,7 @@ test('a first visit checks the session once, loads only the figures of the serif
   await expect(sidebar(page).navigation).toBeVisible();
 });
 
-test('when the connection drops while Home first loads, each section that has not loaded says so', async ({
+test('when the connection drops while Home first loads, each section that has not loaded says so, and back online the one tried again keeps saying so until it loads', async ({
   page,
   context,
   bankData,
@@ -434,6 +434,28 @@ test('when the connection drops while Home first loads, each section that has no
   }
   for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
     await expect(home(page).section(name)).toContainText("You're offline");
+
+  const latest = home(page).section('Latest transactions');
+  const standsOut = home(page).section('Stands out this month');
+  const again = latest.getByRole('button', {name: /^Try(ing)? again/});
+  await again.press('Enter');
+  await expect(again).toHaveAccessibleName('Trying again…');
+  const reads = [
+    await holdRequests(page, '**/bank-transactions?**'),
+    await holdRequests(page, '**/bank-transactions/stands-out?**'),
+  ];
+  try {
+    await context.setOffline(false);
+    await expect.poll(() => reads.every(({held}) => held.length > 0)).toBe(true);
+    await expect(standsOut).not.toContainText("You're offline");
+    await expect(latest.getByRole('alert')).toContainText("You're offline");
+    await expect(again).toHaveAccessibleName('Trying again…');
+    await expect(again).toBeFocused();
+  } finally {
+    reads.forEach((release) => release());
+  }
+  await expect(latest.getByRole('listitem').first()).toBeVisible();
+  await expect(latest.getByRole('link').first()).toBeFocused();
 });
 
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({

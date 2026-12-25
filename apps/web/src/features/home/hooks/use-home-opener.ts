@@ -9,8 +9,8 @@ import {type MouseEvent, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import type {HomeSearch} from './utils/home-search';
-import type {HomeSectionKey} from './utils/section-layout';
+import type {HomeSearch} from '../utils/home-search';
+import type {HomeSectionKey} from '../utils/section-layout';
 
 type HomeOpener = {part: HomeSectionKey | 'spending' | 'balance' | 'title'; name: string};
 

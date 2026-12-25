@@ -51,7 +51,7 @@ import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {type OpenerLink, useHomeLinks, useLeaveHome} from '../use-home-opener';
+import {type OpenerLink, useHomeLinks, useLeaveHome} from '../hooks/use-home-opener';
 import type {HomeSearch} from '../utils/home-search';
 
 type Names = (id: string) => string;

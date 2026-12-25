@@ -4,6 +4,7 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {
+  type PriceChangeWords,
   formatAmount,
   newSeriesTitle,
   priceChangeWords,
@@ -12,7 +13,7 @@ import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 
 export type StandsOutWords = {
-  title: string | ReturnType<typeof priceChangeWords>;
+  title: string | PriceChangeWords;
   detail: string;
 };
 

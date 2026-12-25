@@ -19,7 +19,7 @@ import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-ins
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
 
-import {useHomeLinks} from '../use-home-opener';
+import {useHomeLinks} from '../hooks/use-home-opener';
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
