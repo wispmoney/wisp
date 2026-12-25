@@ -20,6 +20,7 @@ import {categoryDrill, flowDrill} from '@/features/banking/utils/drill-links';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {signOf} from '@/utils/format';
@@ -205,6 +206,7 @@ export function MerchantRows({
   showsAll,
 }: Omit<RowsOf<ScopedMerchantRanking>, 'accounts'> & WithTotal & {search: TrendsSearch}) {
   const leave = useLeavePage();
+  const shown = useShownEntry();
   useEffect(() => {
     if (count > 0) rememberTrendsRows({merchants: count});
   }, [count]);
@@ -241,7 +243,7 @@ export function MerchantRows({
               {part: PART, name: merchant.id},
               {
                 ...link,
-                state: (previous) => ({...keptFullList(previous), merchantOpened: true}),
+                state: {...keptFullList(shown), merchantOpened: true},
                 resetScroll: false,
               },
             ),

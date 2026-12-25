@@ -50,7 +50,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
         replace: true,
         resetScroll: false,
         search: {...search, merchant: undefined, day},
-        state: latestLocation.state,
+        state: {...latestLocation.state, ...keptFullList(shown)},
       });
     });
     router.history.go(steps);

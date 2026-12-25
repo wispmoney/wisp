@@ -389,6 +389,31 @@ test('while a slow next page loads, the full list and the picked day stay as the
   await expect(page).toHaveURL('/accounts');
 });
 
+test('a merchant opened while a slow next page loads closes onto the full list it was opened from', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const list = await openFullList(page);
+  const release = await holdRequests(page, '**/assets/accounts-*.js');
+  try {
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Accounts'})
+      .click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await list.first().getByRole('link').click();
+    const details = merchantDetails(page);
+    await expect(details).toBeVisible();
+    await details.getByRole('button', {name: 'Close merchant'}).click();
+    await expect(details).toHaveCount(0);
+    await expect(list).toHaveCount(SHOP_COUNT);
+  } finally {
+    release();
+  }
+});
+
 test('Settings over the page leaves the full list open behind it and after it closes', async ({
   page,
   bankData,
