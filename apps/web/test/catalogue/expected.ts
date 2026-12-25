@@ -408,6 +408,7 @@ const FOCUS_INSIDE = {
   wide: {outlineOffset: -2},
 };
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
+const FILLED_CORNER = {both: {borderRadius: '24px'}, wide: {borderRadius: '8px'}};
 const PRESS = {both: {scale: '1', opacity: '0.9'}, wide: {opacity: '0.8'}};
 
 const FIGURE_SIZES = [
@@ -454,15 +455,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'primary-focus',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      both: {...FOCUS.both, ...FILLED_CORNER.both},
+      wide: {...FOCUS.wide, ...FILLED_CORNER.wide},
     },
     {
       sample: 'primary-focus-outside',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      both: {...FOCUS.both, ...FILLED_CORNER.both},
+      wide: {...FOCUS.wide, ...FILLED_CORNER.wide},
     },
     {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1', filter: 'none'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
@@ -2185,8 +2186,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'link-button-focus',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      both: {...FOCUS.both, ...FILLED_CORNER.both},
+      wide: {...FOCUS.wide, ...FILLED_CORNER.wide},
     },
     {sample: 'link-button-press', ...PRESS},
     {sample: 'link-inline-hover', ...paint('textDecorationColor', ACTION)},
@@ -2457,15 +2458,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'negative-focus',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      both: {...FOCUS.both, ...FILLED_CORNER.both},
+      wide: {...FOCUS.wide, ...FILLED_CORNER.wide},
     },
     {
       sample: 'negative-focus-outside',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      both: {...FOCUS.both, ...FILLED_CORNER.both},
+      wide: {...FOCUS.wide, ...FILLED_CORNER.wide},
     },
   ],
   'List rows and group headings': [
