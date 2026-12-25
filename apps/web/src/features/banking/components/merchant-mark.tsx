@@ -2,21 +2,13 @@ import type {BankTransaction, RecurringSeries} from '@wisp/contracts';
 import {ArrowLeftRight} from 'lucide-react';
 
 import {Mark} from '@/components/core/mark';
-import {cn} from '@/utils/cn';
 
 import {categoryMark} from '../utils/bank-transaction-category-meta';
 import {toBankTransactionCategory} from '../utils/formatters';
+import {type LogoSize, logoSize} from '../utils/logo-size';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 type Marked = Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowTreatment'>;
-
-const LOGO_SIZE = {
-  row: 'size-mark',
-  cell: 'size-cell-mark',
-  preview: 'size-preview-mark',
-} as const;
-
-export const logoSize = (size: keyof typeof LOGO_SIZE) => cn(LOGO_SIZE[size], 'border-0');
 
 export function CategoryMark({
   transaction,
@@ -34,13 +26,7 @@ export function CategoryMark({
   return <Mark icon={<Icon />} tone={tone} size={size} className={className} />;
 }
 
-export function MerchantMark({
-  transaction,
-  size = 'row',
-}: {
-  transaction: Marked;
-  size?: keyof typeof LOGO_SIZE;
-}) {
+export function MerchantMark({transaction, size = 'row'}: {transaction: Marked; size?: LogoSize}) {
   if (transaction.merchantLogoUrl)
     return <MerchantLogoTile transaction={transaction} className={logoSize(size)} />;
   return <CategoryMark transaction={transaction} size={size} />;
@@ -51,7 +37,7 @@ export function SeriesMark({
   size,
 }: {
   series: Pick<RecurringSeries, 'merchantLogoUrl' | 'category' | 'direction'>;
-  size?: keyof typeof LOGO_SIZE;
+  size?: LogoSize;
 }) {
   return (
     <MerchantMark

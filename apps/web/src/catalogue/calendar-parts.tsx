@@ -5,7 +5,7 @@ import type {FittingTexts} from '@/components/core/fitting-text';
 import {Mark} from '@/components/core/mark';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
 import {LogoImage} from '@/features/banking/components/merchant-logo-tile';
-import {logoSize} from '@/features/banking/components/merchant-mark';
+import {logoSize} from '@/features/banking/utils/logo-size';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
