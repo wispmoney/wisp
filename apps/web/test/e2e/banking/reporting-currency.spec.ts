@@ -226,6 +226,8 @@ test.describe('choosing the main currency', () => {
         .getByRole('option', {name: 'EUR · Euro'})
         .click();
       await expect(picker).toHaveText('EUR · Euro');
+      await page.setViewportSize({width: 320, height: 1400});
+      await page.addStyleTag({content: 'html { font-size: 150%; }'});
       const places = async () => ({
         picker: await boxOf(picker),
         save: await boxOf(setup.getByRole('button').last()),
