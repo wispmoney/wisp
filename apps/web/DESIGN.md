@@ -89,7 +89,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 ## Charts
 
-- A solid line is what happened, a dashed line is usual, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
+- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
 - Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger. Arrow keys, Home and End read it too.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.

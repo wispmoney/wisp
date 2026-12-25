@@ -183,7 +183,7 @@ const linePoint = ({date, through, compared}: SpendingDay) => ({
   key: date,
   label: dayLabel(date),
   value: through,
-  usual: compared,
+  compared,
 });
 
 function valueText(day: SpendingDay | undefined, currency: string, against: string) {

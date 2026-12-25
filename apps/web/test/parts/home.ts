@@ -23,7 +23,7 @@ export function home(page: Page) {
     pickedReading: reset.locator('xpath=..'),
     chart,
     spendingLines: chart.locator('g > path[stroke]'),
-    usualLine: chart.getByTestId('usual-line'),
+    usualLine: chart.getByTestId('compared-line'),
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     flow: (name: 'Income' | 'Left over') => spending.getByRole('link', {name}),

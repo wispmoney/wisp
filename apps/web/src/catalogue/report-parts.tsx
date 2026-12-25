@@ -24,7 +24,7 @@ const FIRST_DAY = new Date(2026, 9, 1);
 
 const daysOf = (
   values: readonly (number | null)[],
-  usual?: (index: number) => number | null,
+  compared?: (index: number) => number | null,
   firstDay = FIRST_DAY,
 ) =>
   values.map((value, index): LinePoint => {
@@ -33,7 +33,7 @@ const daysOf = (
       key: format(date, 'yyyy-MM-dd'),
       label: format(date, 'd MMM'),
       value,
-      usual: usual?.(index),
+      compared: compared?.(index),
     };
   });
 

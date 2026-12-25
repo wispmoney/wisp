@@ -24,7 +24,7 @@ export type LinePoint = {
   key: string;
   label: string;
   value: number | null;
-  usual?: number | null;
+  compared?: number | null;
   carriedOn?: boolean;
 };
 
@@ -38,7 +38,7 @@ type LineChartProps = ReadingAreaProps & {
 };
 
 const valuesOf = (points: LinePoint[]) =>
-  points.flatMap(({value, usual}) => [value ?? [], usual ?? []].flat());
+  points.flatMap(({value, compared}) => [value ?? [], compared ?? []].flat());
 
 const AROUND = {
   x: -PLOT_WIDTH,
@@ -64,7 +64,7 @@ export function LineChart({
   const x = indexScale(count);
   const known = runsOf(points, isKnown);
   const unknown = count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point));
-  const usualRuns = runsOf(points, ({usual}) => usual != null);
+  const comparedRuns = runsOf(points, ({compared}) => compared != null);
   const pointsOf = (run: {from: number; to: number}, value: (point: LinePoint) => number) =>
     points
       .slice(run.from, run.to + 1)
@@ -162,11 +162,11 @@ export function LineChart({
             );
           })}
         </g>
-        {usualRuns.map((run) => (
+        {comparedRuns.map((run) => (
           <path
             key={run.from}
             d={smoothPath(
-              pointsOf(run, ({usual}) => usual!),
+              pointsOf(run, ({compared}) => compared!),
               x,
               y,
             )}
@@ -175,7 +175,7 @@ export function LineChart({
             strokeDasharray='4 4'
             strokeWidth='1.6'
             vectorEffect='non-scaling-stroke'
-            data-testid='usual-line'
+            data-testid='compared-line'
           />
         ))}
       </svg>
