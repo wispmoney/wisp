@@ -101,7 +101,7 @@ export function SlimBar({
       aria-hidden
       data-slim-bar
       className={cn(
-        'pinned-paper top-0 z-20 -mx-edge -mb-slim-bar flex h-slim-bar items-center justify-between gap-3 border-b border-rule px-edge font-text transition-opacity duration-press [--pinned-past:0px] wide:-mx-6 wide:px-6',
+        'pinned-paper -top-(--under-lid) z-20 -mx-edge -mb-slim-bar flex h-slim-bar items-center justify-between gap-3 border-b border-rule px-edge font-text transition-opacity duration-press [--pinned-past:0px] wide:-mx-6 wide:px-6',
         !shown && 'pointer-events-none opacity-0',
       )}
     >

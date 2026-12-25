@@ -21,7 +21,6 @@ import {
   expectNoHorizontalOverflow,
   pageColumn,
   pageScroller,
-  scrollPlace,
   smallTargets,
   stateLines,
 } from '../../utils/layout';
@@ -409,8 +408,7 @@ test("with a mouse, the page column's bar runs to the bottom and stays clear of 
   await viewport.hover();
   await page.mouse.wheel(0, 120);
   const {toolbar} = transactionList(page);
-  const {contentTop} = await scrollPlace(toolbar);
-  await expect.poll(async () => (await boxOf(toolbar)).y).toBe(contentTop);
+  await expect.poll(async () => (await boxOf(toolbar)).y).toBe((await boxOf(viewport)).y);
   const pinned = await boxOf(toolbar);
   expect(
     await columnScrollbar(page).evaluate(

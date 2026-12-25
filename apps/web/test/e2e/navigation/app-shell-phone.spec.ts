@@ -19,6 +19,7 @@ import {
   atLargeText,
   atUsualText,
   boxOf,
+  contentBox,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -75,12 +76,11 @@ const dockPlace = async (page: Page) => {
 };
 
 const phoneFrame = async (page: Page) => {
-  const scroller = pageScroller(page);
-  const {y, height} = await boxOf(scroller);
-  const top = await scroller.evaluate(
-    (element) => element.querySelector('[aria-hidden]')!.getBoundingClientRect().bottom,
+  const {top, bottom} = await contentBox(page);
+  const room = await pageScroller(page).evaluate((element) =>
+    parseFloat(getComputedStyle(element).paddingTop),
   );
-  return {top, below: page.viewportSize()!.height - (y + height)};
+  return {top: top + room, below: page.viewportSize()!.height - bottom};
 };
 
 for (const {width, side, below} of [

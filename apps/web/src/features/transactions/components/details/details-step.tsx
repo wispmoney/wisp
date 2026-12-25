@@ -82,7 +82,7 @@ function PinnedMessage({
 }) {
   return (
     <div className='pointer-events-none absolute inset-0 z-10'>
-      <div className='pointer-events-auto pinned-paper top-0 grid items-center text-center text-message text-ink-soft'>
+      <div className='pointer-events-auto pinned-paper -top-(--under-lid) grid items-center text-center text-message text-ink-soft'>
         <MarkRoom className='invisible col-start-1 row-start-1'>
           <span className={IDENTITY_MARK} />
         </MarkRoom>

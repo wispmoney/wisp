@@ -868,6 +868,7 @@
 
   --icon-stroke: 1.85;
   --icon-stroke-current: 2;
+  --under-lid: 0px;
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --dock-small: 0.9;
@@ -1431,7 +1432,7 @@
   &:has(> :focus-visible)::after {
     content: '';
     position: absolute;
-    inset: var(--under-lid, 0px) 0 0;
+    inset: var(--under-lid) 0 0;
     z-index: 20;
     border-radius: inherit;
     outline: var(--focus-width) solid var(--color-action);
