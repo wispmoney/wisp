@@ -18,7 +18,7 @@ import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
-import {Button} from '@/components/core/button';
+import {Button, InlineLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
@@ -32,8 +32,6 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
-import {LoadingBar} from '@/components/shared/loading-bar';
-import {TEXT_LINK} from '@/components/shared/text-link';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -74,7 +72,7 @@ import type {Facet} from '../utils/facets';
 import {countLabel, isWithinYear} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
-import {CategorizeOneByOne} from './categorize-one-by-one';
+import {Categorize} from './categorize/categorize';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
@@ -282,10 +280,12 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       heading.current?.focus({preventScroll: true});
   }, [isEmptied]);
 
+  const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
   const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
     <Button
+      ref={categorizeButton}
       variant='text'
       icon={<Layers />}
       onClick={() =>
@@ -359,7 +359,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       ref={setToolbar}
       data-testid='transactions-toolbar'
       inert={picking || undefined}
-      className={cn('pinned-paper top-0 z-20 pt-2 pb-1 short:top-auto', picking && '*:opacity-80')}
+      className={cn(
+        'pinned-paper -top-(--under-lid) z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+        picking && '*:opacity-80',
+      )}
     >
       <div className='flex items-center gap-2.25'>
         <LedgerSearch search={filters.search} />
@@ -412,7 +415,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const list = () => {
-    if (isPending)
+    if (isPending || (rows.length === 0 && !settled))
       return (
         <div aria-busy className='pt-2'>
           <span className='sr-only' role='status'>
@@ -421,7 +424,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <RowBones count={8} cells />
         </div>
       );
-    if (rows.length === 0 && settled) return emptyState();
+    if (rows.length === 0) return emptyState();
     return (
       <div
         className={cn(
@@ -541,9 +544,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               detail={
                 <>
                   {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                  <Link to='/settings/categories' className={TEXT_LINK}>
-                    AI allowance
-                  </Link>
+                  <InlineLink to='/settings/categories'>AI allowance</InlineLink>
                 </>
               }
               action={
@@ -593,7 +594,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   return (
     <>
-      <LoadingBar isPending={pages.isPlaceholderData} />
       <p role='status' className='sr-only'>
         <span key={announced.view}>{announced.text}</span>
       </p>
@@ -631,16 +631,16 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         onClose={() => closeTransaction(false)}
         onOpenTransaction={(id) => openTransaction(id, null)}
       />
-      {searchParams.oneByOne && (
-        <CategorizeOneByOne
-          list={categorizeList}
-          onClose={() =>
-            router.history.location.state.oneByOneOpened
-              ? router.history.back()
-              : void navigate({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
-          }
-        />
-      )}
+      <Categorize
+        open={Boolean(searchParams.oneByOne)}
+        list={categorizeList}
+        opener={() => (categorizeButton.current?.isConnected ? categorizeButton : heading).current}
+        onClose={() =>
+          router.history.location.state.oneByOneOpened
+            ? router.history.back()
+            : void navigate({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
+        }
+      />
     </>
   );
 }

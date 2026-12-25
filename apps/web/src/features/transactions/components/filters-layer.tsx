@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {Button} from '@/components/core/button';
 import {ChoiceStep} from '@/components/core/choice';
 import {Layer} from '@/components/core/layer';
+import {StepMovement} from '@/components/core/step-movement';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {listTotalsQueryOptions} from '@/features/banking/api/use-bank-transaction-ledger';
 import {showTransactionsLabel} from '@/features/banking/utils/transaction-filter-list';
@@ -172,7 +173,9 @@ export function FiltersLayer({
         </>
       }
     >
-      {pane()}
+      <StepMovement step={facet ?? 'filters'} home='filters'>
+        {pane()}
+      </StepMovement>
     </Layer>
   );
 }

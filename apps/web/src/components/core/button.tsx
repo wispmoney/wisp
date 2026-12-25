@@ -10,6 +10,7 @@ import {
   PRESSABLE,
   QUIET_LOOK,
   TEXT_LOOK,
+  TEXT_ROOM,
   TEXT_STATES,
   TEXT_VARIANT,
 } from './text-look';
@@ -43,7 +44,7 @@ const VARIANTS = {
     'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
   text: TEXT_VARIANT,
-  note: cn(NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),
+  note: cn('hit-text', NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     TEXT_STATES,
@@ -68,6 +69,7 @@ const WAITS_AT = {
     'after:w-ring-gap after:min-w-ring-room after:grow',
   ),
 } as const;
+const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -75,7 +77,10 @@ const TEXT_LINK = cn(
   'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
   PRESSABLE,
 );
-const LINK_LOOKS = {action: cn(TEXT_LOOK, 'hover:underline'), quiet: QUIET_LOOK} as const;
+const LINK_LOOKS = {
+  action: cn(TEXT_LOOK, TEXT_ROOM, 'hover:underline'),
+  quiet: QUIET_LOOK,
+} as const;
 
 export function TextLink({
   look = 'action',
@@ -147,7 +152,8 @@ export function InlineLink({
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {look?: 'action' | 'note'; children: ReactNode}) {
-  const own = look === 'action' ? INLINE_LINK.className : cn('hit-area active:bg-tint', NOTE_LOOK);
+  const own =
+    look === 'action' ? INLINE_LINK.className : cn('hit-area hit-words active:bg-tint', NOTE_LOOK);
   return (
     <Link
       data-variant={look === 'action' ? 'inline' : undefined}
@@ -193,18 +199,21 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         variant?: 'primary' | 'negative';
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       } & FilledWidth)
     | {
         variant: 'text';
         width?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
+        height?: 'row' | 'line';
       }
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
         width?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;
+        height?: undefined;
       }
   );
 
@@ -220,6 +229,7 @@ export function Button({
   failed,
   waitsAt,
   bleeds = 'both',
+  height = 'row',
   width = 'full',
   className,
   children,
@@ -297,6 +307,7 @@ export function Button({
         'transition-[background-color,color,scale,opacity,filter] duration-press',
         PRESSABLE,
         VARIANTS[variant],
+        variant === 'text' && TEXT_HEIGHTS[height],
         WIDTHS[width],
         BLEEDS[bleeds],
         className,

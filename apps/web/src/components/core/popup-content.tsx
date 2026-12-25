@@ -58,6 +58,7 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
   return (
     <div
       ref={content}
+      data-popup-content
       data-whole={whole || undefined}
       className={cn(
         'contents whole:flex whole:min-h-0 whole:scroll-py-focus-room whole:flex-col whole:overflow-y-auto whole:overscroll-contain',

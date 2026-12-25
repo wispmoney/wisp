@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {Choice} from '@/components/core/choice';
+import {notice} from '@/components/core/notice';
 import {mayHaveArrived, useIsWritingTransaction} from '@/features/banking/api/transaction-writes';
 import {useReadStoredTransaction} from '@/features/banking/api/use-get-bank-transaction';
 import {useUpdateLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
@@ -21,7 +22,6 @@ import {
   totalsChange,
   totalsChoices,
 } from '../../utils/details';
-import {toastFailure} from '../../utils/toast-outcome';
 import type {IsShown} from './edit-steps';
 
 const FAILURE = "Couldn't save how this transaction counts.";
@@ -91,7 +91,9 @@ export function TotalsStep({
         const reported = isReportedElsewhere(error);
         setAttempt(reported ? null : {choice, from: stored, outcome: 'failed'});
         if (!reported && !isShown())
-          toastFailure(resolveBankTransactionDisplayTitle(transaction), `${FAILURE} Try again.`);
+          notice.failure(`${FAILURE} Try again.`, {
+            description: resolveBankTransactionDisplayTitle(transaction),
+          });
         return;
       }
     }
@@ -100,7 +102,7 @@ export function TotalsStep({
 
   const locked = () => {
     if (saving) return 'saving';
-    return online ? undefined : 'offline';
+    return online ? undefined : 'off';
   };
   return (
     <div className='flex flex-col font-text'>

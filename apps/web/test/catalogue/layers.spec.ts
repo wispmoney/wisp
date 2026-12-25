@@ -54,7 +54,7 @@ const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number)
 
 const DIALOG_OPENERS = ['dialog-open', 'confirm-open'];
 const LAYER_OPENERS = [
-  ...['filters-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
+  ...['filters-open', 'tall-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
 const comes = (opener: string, width: string) =>
@@ -329,7 +329,14 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
 
     test('every layer and notice draws its text in its own font', async ({page}) => {
       await openCatalogue(page);
-      for (const opener of ['filters-open', 'above-open', 'menu-open', 'select', 'dialog-open']) {
+      for (const opener of [
+        'filters-open',
+        'tall-open',
+        'above-open',
+        'menu-open',
+        'select',
+        'dialog-open',
+      ]) {
         await page.locator(`[data-sample="${opener}"]`).click();
         await expect(layer(page)).toBeVisible();
         await expectOwnFonts(layer(page));

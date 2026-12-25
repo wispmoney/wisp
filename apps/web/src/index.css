@@ -14,6 +14,14 @@
     @slot;
   }
 }
+@custom-variant low {
+  @container layer (height < 20rem) {
+    @slot;
+  }
+  @variant whole {
+    @slot;
+  }
+}
 @custom-variant open-row (&:is([aria-current='true'], [data-selected]:where(:not([role='option']))));
 @custom-variant tinted-row {
   @variant open-row {
@@ -652,6 +660,23 @@
   --spacing-popover: 370px;
   --spacing-popover-max: 560px;
   --spacing-dialog: 400px;
+  --spacing-tall-dialog: 460px;
+  --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-figure-line: var(--text-figure);
+  --spacing-key: 20px;
+  --spacing-slim-bar: 44px;
+  --spacing-identity-below: calc(
+    --spacing(6) + 2 * var(--text-identity-meta) * var(--text-identity-meta--line-height) +
+      --spacing(1)
+  );
+  --spacing-identity-lines: calc(--spacing(7) + var(--text-figure) + var(--spacing-identity-below));
+  --spacing-low-identity: calc(
+    var(--spacing-identity-lines) + var(--text-identity) * var(--text-identity--line-height)
+  );
+  --spacing-steady-identity: calc(
+    var(--spacing-low-identity) + var(--text-identity) * var(--text-identity--line-height) +
+      --spacing(3) + var(--spacing-identity-mark)
+  );
   --spacing-sheet: 500px;
   --spacing-handle-width: 38px;
   --spacing-scrollbar: 10px;
@@ -851,6 +876,7 @@
 
   --icon-stroke: 1.85;
   --icon-stroke-current: 2;
+  --under-lid: 0px;
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --dock-small: 0.9;
@@ -1231,6 +1257,43 @@
   }
 }
 
+@utility layer-view {
+  container: layer / size;
+  @variant whole {
+    container-type: normal;
+  }
+}
+
+@utility from-row {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color var(--transition-duration-change),
+      translate var(--transition-duration-change) var(--ease-settle);
+    & > svg,
+    & > input {
+      transition: translate var(--transition-duration-change) var(--ease-settle);
+    }
+    & > input::placeholder {
+      transition: color var(--transition-duration-change);
+    }
+    @starting-style {
+      background-color: var(--color-row-hover);
+      translate: 0 calc((var(--spacing-search-room) - var(--spacing-field)) / 2);
+      & > svg {
+        translate: calc(
+          (var(--spacing-choice-mark) - var(--spacing-field-glyph)) / 2 - --spacing(3)
+        );
+      }
+      & > input {
+        translate: calc(var(--spacing-choice-mark) - var(--spacing-field-glyph) - --spacing(2.5));
+      }
+      & > input::placeholder {
+        color: var(--color-ink);
+      }
+    }
+  }
+}
+
 @utility row-surface {
   position: relative;
   isolation: isolate;
@@ -1291,22 +1354,55 @@
   }
 }
 
+@utility scroll-lid-* {
+  --lid-on: --value(--color-*);
+  --lid-drop: calc(var(--lid-gap, 0px) + var(--lid-over, 0px));
+  position: relative;
+  z-index: 30;
+  margin-bottom: var(--lid-gap, 0px);
+  background-color: var(--lid-on);
+  box-shadow:
+    calc(var(--lid-past, 0px) * -1) var(--lid-drop) var(--lid-on),
+    var(--lid-past, 0px) var(--lid-drop) var(--lid-on);
+  &:has(:focus-visible) {
+    z-index: 31;
+  }
+  @media (forced-colors: active) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 100% calc(var(--lid-past, 0px) * -1) calc(var(--lid-drop) * -1);
+      background-color: inherit;
+    }
+  }
+}
+
+@utility under-lid {
+  --under-lid: var(--spacing-hairline);
+  margin-top: calc(var(--under-lid) * -1);
+}
+
+@utility lid-room {
+  padding-top: var(--under-lid);
+}
+
 @utility pinned-* {
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
+  --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
     calc(var(--pinned-cover) * -1) 0 var(--pinned-on),
     var(--pinned-cover) 0 var(--pinned-on),
-    calc(var(--pinned-cover) * -1) var(--pinned-rise, 0px) var(--pinned-on),
-    var(--pinned-cover) var(--pinned-rise, 0px) var(--pinned-on);
+    calc(var(--pinned-cover) * -1) var(--pinned-by) var(--pinned-on),
+    var(--pinned-cover) var(--pinned-by) var(--pinned-on);
   @media (forced-colors: active) {
     &::before,
     &::after {
       content: '';
       position: absolute;
-      inset-block: var(--pinned-rise, 0px) 0;
+      inset-block: var(--pinned-by) 0;
       width: var(--pinned-cover);
       z-index: -1;
       background-color: inherit;
@@ -1384,7 +1480,7 @@
   &:has(> :focus-visible)::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: var(--under-lid) 0 0;
     z-index: 20;
     border-radius: inherit;
     outline: var(--focus-width) solid var(--color-action);

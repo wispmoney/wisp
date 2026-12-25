@@ -4,13 +4,14 @@ import {useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
+import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {Fold, FoldBones} from '@/components/core/fold';
 import {IDENTITY_MARK, Identity, IdentityBones, MarkRoom} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
@@ -25,6 +26,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
+import type {Failure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -80,7 +82,7 @@ function PinnedMessage({
 }) {
   return (
     <div className='pointer-events-none absolute inset-0 z-10'>
-      <div className='pointer-events-auto pinned-paper top-0 grid items-center text-center text-message text-ink-soft'>
+      <div className='pointer-events-auto pinned-paper -top-(--under-lid) grid items-center text-center text-message text-ink-soft'>
         <MarkRoom className='invisible col-start-1 row-start-1'>
           <span className={IDENTITY_MARK} />
         </MarkRoom>
@@ -331,32 +333,25 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-export function DetailsUnavailable({
-  failed,
-  error,
-  onRetry,
-}: {
-  failed: boolean;
-  error: unknown;
-  onRetry: () => void;
-}) {
-  const refusal = errorCode(error, ['transaction_not_found']);
+export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
+  const refusal = errorCode(failure?.error, ['transaction_not_found']);
   if (refusal)
     return (
-      <StateMessage
-        size='section'
-        icon={FileQuestion}
+      <StateBlock
+        icon={<FileQuestion />}
         title={BANK_TRANSACTION_ERROR_COPY[refusal].title}
-        description={BANK_TRANSACTION_ERROR_COPY[refusal].description}
+        titleAs='h3'
+        detail={BANK_TRANSACTION_ERROR_COPY[refusal].description}
       />
     );
-  if (failed)
+  if (failure)
     return (
-      <LoadErrorState
-        size='section'
+      <FailedLoad
+        size='page'
+        titleAs='h3'
+        showsCode
         title="Couldn't load this transaction"
-        error={error}
-        onRetry={onRetry}
+        failure={failure}
       />
     );
   return <DetailsBones />;

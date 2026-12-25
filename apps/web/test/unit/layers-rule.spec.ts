@@ -129,7 +129,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       code: [
         `import {RecurringPage} from '@/features/upcoming/components/recurring-page';`,
         `import {ConnectBankSteps} from '@/features/add-data/components/connect-bank-steps';`,
-        `import {CategorizeOneByOne} from '@/features/transactions/components/categorize-one-by-one';`,
+        `import {Categorize} from '@/features/transactions/components/categorize/categorize';`,
       ].join('\n'),
       errors: ['`upcoming` (a screen)', '`add-data` (a part)', '`transactions` (a part)'].map(
         (to) => ({

@@ -622,6 +622,7 @@ for (const width of [320, 390, 1280]) {
         on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
             const grows = Object.entries({
+              '[data-folded]': 50,
               '[data-property]': 46,
               '[data-option], [data-field] > input, [data-variant="field"]': 44,
             }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);

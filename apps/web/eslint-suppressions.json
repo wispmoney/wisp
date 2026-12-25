@@ -61,7 +61,7 @@
   },
   "src/components/shared/layout/phone-frame.tsx": {
     "design/values": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/shared/layout/phone-sub-page-bar.tsx": {
@@ -656,14 +656,6 @@
   "src/features/transactions/components/bank-transaction-category-impact.tsx": {
     "design/values": {
       "count": 29
-    }
-  },
-  "src/features/transactions/components/categorize-one-by-one.tsx": {
-    "design/values": {
-      "count": 17
-    },
-    "queries/shared-options": {
-      "count": 1
     }
   },
   "src/features/trends/components/balance-figure.tsx": {

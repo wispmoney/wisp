@@ -23,7 +23,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Writing code
 
-- Before writing a helper, look for the one that owns the job: a short date, a count with its noun, an account's name.
+- Before writing a helper, look for the one that owns the job: a short date, a count, an account's name.
 - Split a component when it has a second responsibility, not at a length.
 - An effect only keeps React in step with something outside it. Work out values while rendering, and handle a user's action in its handler.
 - A new component takes `ref` as a prop.
@@ -52,16 +52,16 @@ Code imports only from its own folder and from lower layers.
 - One shows at a time, newest first. A covered failure, warning or action waits for its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
 - A write shows as saved once the server confirms it. A failed refresh of the rest isn't a failed save. After a lost connection, find out if it arrived first: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
-- A flow that can fail asserts its failure message appears exactly once.
+- A flow that can fail tests that its failure message appears once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet stays mounted after first use.
 
 ## Merchant logo tiles
 
 - Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
-- The tile shows the merchant's original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile and the merchant donut on Trends read the choice live.
-- A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
-- Missing or failed images show the fallback glyph. Failure is keyed to the full source URL, so a new version recovers. Never fall back from a mask to the original or add merchant-specific artwork rules.
+- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Tiles and the merchant donut on Trends read the choice live.
+- A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized.
+- Missing or failed images show the fallback glyph. Failure is keyed to the full source URL: new versions recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
 ## Fonts
 
@@ -89,17 +89,17 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Only `no-scrollbar` does, for Safari before 18.2.
-- A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify wheel and touch scrolling reach the final action.
-- A long list asks for its next rows before the end comes into view, and shows a failed later page with a retry at its end. A failed first page shows the list's own error state. Lists not rebuilt yet end in `LoadMore` (`src/components/shared/load-more.tsx`).
-- A long picker on a phone is one sheet with the likely value chosen. Never focus a search field by itself on a touch screen. Weeks start on Monday.
-- Optional columns keep their grid track: an empty cell keeps the next column at the same x in every row.
-- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so hover fills the row.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Only `no-scrollbar` does, for Safari before 18.2.
+- A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
+- A long list asks for its next rows before its end comes into view, where a failed later page offers another try. A failed first page shows the list's own error state. Older lists end in `LoadMore` (`src/components/shared/load-more.tsx`).
+- A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
+- Optional columns keep their grid track, so the next column has the same x in every row.
+- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
 
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion.
+- Navigation, lists and financial values get no decorative entry motion. Steps in a layer use `StepMovement`: a new step starts at its top, and Back to `home` where the person was.
 
 ## Charts
 
@@ -113,10 +113,10 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - Settings is a dialog over a page (`src/features/settings/utils/settings-address.ts`). `/settings/<section>` redirects to the page underneath with `?settings=<section>`, masked so the address bar keeps the first form. That page is the one the person was on, or Home on a fresh arrival; a phone shows Home once Settings closes.
 - Opening adds a history entry, so Back closes it; switching sections replaces it. Links stay plain `<Link to='/settings/<section>'>`. Sections are registered in `src/features/settings/sections.ts`; unshipped ones aren't listed, announced ones show as disabled "Coming soon" rows.
 - A form replaces its section's content through `useSettingsForm().open({title, content}, event.currentTarget)`; Cancel and success call `close()`, which closes only the form that called it. `src/features/settings/components/name-change-form.tsx` is the pattern.
-- A yes/no confirmation opens over Settings, and Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, never over the text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes first and its setup steps below. The create action sits in the list's heading line, so it exists when the list is empty. Repeated row buttons name their item (`Revoke <name>`).
-- Only the list scrolls (`src/features/settings/components/pinned-settings.tsx`). While loading, headings and actions show at once over as many rows as the list last had on this device (`src/features/settings/components/list-bones.tsx`).
+- A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A managed list comes first and its setup steps below. The create action sits in the list's heading line, also when the list is empty. Row buttons name their item (`Revoke <name>`).
+- Only the list scrolls (`src/features/settings/components/pinned-settings.tsx`). While loading, headings and actions stand over as many rows as the list last had on this device (`src/features/settings/components/list-bones.tsx`).
 - The AI tool logos are Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
 ## Copy
@@ -141,6 +141,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Home's figures poll together on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly, as its retry drops the oldest view when a save throws.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
+- Categorize reads under its own root, one key per opening: a changed currency drops those reads, a saved transaction doesn't.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.

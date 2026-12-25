@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {TagWithCount, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {
@@ -476,4 +476,49 @@ for (const width of [390, 320])
       expect(await brokenAmounts(root)).toEqual([]);
       await expectNoHorizontalOverflow(page);
     });
+  });
+
+for (const width of [320, 390, 1440])
+  test(`at ${width}px the page with every filter in force has no sideways scroll, at 150% text too`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const tag = {name: 'Example renovation of kitchen', color: 'blue' as const};
+    const {bankAccounts} = await seedWorstCase(
+      page,
+      bankData,
+      worstCaseBank({current: [{...worstRows.studio, tags: [tag]}, worstRows.unconverted]}),
+    );
+    const read = await page.request.get(`${API_URL}/tags`);
+    const tags = (await read.json()) as TagWithCount[];
+    const list = transactionList(page);
+    const address = new URLSearchParams({
+      search: 'Example words that a long search holds without a break in it',
+      date: JSON.stringify({from: '2026-01-01', to: '2026-11-10'}),
+      merchantGroup: `b_${'0'.repeat(32)}`,
+      categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
+      amount: JSON.stringify({min: '1234567.89', max: '98765432.10'}),
+      bankAccountIds: JSON.stringify([bankAccounts[0].id]),
+      cashFlows: JSON.stringify(['CURRENCY_EXCHANGE']),
+      tagIds: JSON.stringify([tags[0].id]),
+      categorySources: JSON.stringify(['MANUAL', 'AI']),
+      categoryStatuses: JSON.stringify(['CATEGORIZING']),
+      baseAmount: 'MISSING',
+      recurringSeriesKey: '0'.repeat(32),
+      incomeSource: 'Example income source with a long name',
+      uncategorized: 'true',
+      sort: JSON.stringify({by: 'amount', order: 'DESC'}),
+    });
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 900});
+    await page.goto(`/transactions?${address.toString()}`);
+    const filters = [...address.keys()].filter((key) => key !== 'search');
+    const chips = () =>
+      list.chips.evaluateAll((all) =>
+        all.map((chip) => (chip as HTMLElement).dataset.testid!.replace('filter-chip-', '')),
+      );
+    await expect.poll(async () => (await chips()).sort()).toEqual(filters.sort());
+    await expectNoHorizontalOverflow(page);
+    await atLargeText(page, () => expectNoHorizontalOverflow(page));
   });

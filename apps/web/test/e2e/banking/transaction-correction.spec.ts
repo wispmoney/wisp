@@ -103,6 +103,7 @@ for (const {name, viewport} of [
       await expect(details.category).toContainText('Groceries');
       const value = details.category.getByText('Groceries');
       const places = () => Promise.all([value, details.category, details.tags].map(boxOf));
+      await animationsSettled(details.root);
       const before = await places();
       const release = await holdRequests(page, UNDO_URL);
       try {
@@ -123,6 +124,67 @@ for (const {name, viewport} of [
     });
   });
 }
+
+test('from scrolled details, the categories open with the chosen one in sight', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          payment('2026-12-08', '-12.40', {category: 'TRAVEL', categoryStatus: 'COMPLETED'}),
+        ],
+      },
+    ],
+  });
+  await page.goto('/transactions');
+  await transactionList(page).rows.first().click();
+  const details = transactionDetails(page);
+  await animationsSettled(details.root);
+  await details.category.hover();
+  await page.mouse.wheel(0, 60);
+  const chosen = details.root.getByRole('option', {selected: true});
+  await details.category.click();
+  await expect(chosen).toBeInViewport({ratio: 0.9});
+  await details.button('Back').click();
+  await details.category.press('Enter');
+  await expect(chosen).toBeInViewport({ratio: 0.9});
+});
+
+for (const viewport of [
+  {width: 390, height: 844},
+  {width: 1440, height: 700},
+])
+  test(`at ${viewport.width}px, Back from the review returns to the last category, in sight and focused`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize(viewport);
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            payment('2026-12-08', '-12.40', {category: 'GROCERIES', categoryStatus: 'COMPLETED'}),
+          ],
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    await transactionList(page).rows.first().click();
+    const details = transactionDetails(page);
+    await animationsSettled(details.root);
+    await details.category.click();
+    await expect(details.step).toHaveText('Category');
+    const last = details.root.getByRole('option').last();
+    await last.click();
+    await expect(details.step).toHaveText('Review changes');
+    await details.back.click();
+    await expect(last).toBeFocused();
+    await animationsSettled(details.root);
+    await expect(last).toBeInViewport({ratio: 0.9});
+  });
 
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({
   page,
@@ -346,6 +408,7 @@ test('a saved correction shows as saved even when refreshing the list fails, and
   await expect(details.undo).toBeVisible();
   await expect(details.category).toContainText('Groceries');
   await expect(details.message).toHaveText(NOT_REFRESHED);
+  await animationsSettled(details.root);
   expect(await pastTheCover(details.message, details.root.locator('button[data-opens]'))).toEqual(
     [],
   );
