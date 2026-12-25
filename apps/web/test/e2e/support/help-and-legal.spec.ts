@@ -117,8 +117,18 @@ const scrollBy = (page: Page, by: number) =>
   );
 const sectionLink = (page: Page, name: string) =>
   contents(page).getByRole('link', {name, exact: true});
+const pageLink = (page: Page, name: string) =>
+  page.getByRole('navigation', {name: 'Wisp pages'}).getByRole('link', {name, exact: true});
+const expectAtTop = async (page: Page, name: string) => {
+  const chosen = section(page, name);
+  await expect(chosen).toBeFocused();
+  await expect.poll(async () => (await boxOf(chosen)).y).toBeGreaterThan(0);
+  await expect.poll(async () => (await boxOf(chosen)).y).toBeLessThan(HEADER_ROOM);
+};
+const focusInPlace = (target: Locator) =>
+  target.evaluate((element: HTMLElement) => element.focus({preventScroll: true}));
 const enter = async (link: Locator) => {
-  await link.evaluate((element: HTMLElement) => element.focus({preventScroll: true}));
+  await focusInPlace(link);
   await link.page().keyboard.press('Enter');
 };
 const HEADER_ROOM = 120;
@@ -152,86 +162,98 @@ for (const {visitor, isSignedIn} of [
       }
     });
 
-    for (const {width, openList, focusAfterBack} of [
-      {
-        width: 390,
-        openList: openFold,
-        focusAfterBack: {
-          'In short': (page: Page) => section(page, 'In short'),
-          'How long data stays': (page: Page) => section(page, 'How long data stays'),
-          start: fold,
-        },
-      },
-      {
-        width: 1440,
-        openList: expectNoFold,
-        focusAfterBack: {
-          'In short': (page: Page) => sectionLink(page, 'How long data stays'),
-          'How long data stays': (page: Page) => sectionLink(page, 'In short'),
-          start: (page: Page) => sectionLink(page, 'How long data stays'),
-        },
-      },
-    ])
-      test(`at ${width}px, a chosen section opens at the top with the focus, and going back and forward returns to each place and to the link that was chosen`, async ({
+    for (const {width, openContents} of VIEWPORTS)
+      test(`at ${width}px, a chosen section opens at the top with the focus, and going back and forward returns to the place and the link that were left`, async ({
         page,
       }) => {
         await page.setViewportSize({width, height: 700});
-        await page.goto('/privacy');
-        const short = section(page, 'In short');
-        await openList(page);
+        await page.goto('/help');
+        await enter(pageLink(page, 'Privacy notice'));
+        await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
+        await openContents(page);
+        const place = async () => (await boxOf(section(page, 'In short'))).y;
         const choose = async (name: string) => {
           await enter(sectionLink(page, name));
-          const chosen = section(page, name);
-          await expect(chosen).toBeFocused();
-          await expect.poll(async () => Math.round((await boxOf(chosen)).y)).toBeGreaterThan(0);
-          await expect
-            .poll(async () => Math.round((await boxOf(chosen)).y))
-            .toBeLessThan(HEADER_ROOM);
+          await expectAtTop(page, name);
         };
-        const place = async () => (await boxOf(short)).y;
-        const expectPlace = (at: number) =>
-          expect.poll(async () => layoutShifts(at, await place())).toEqual([]);
+        const expectLeft = async (hash: string, at: number, focused: Locator) => {
+          await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+          await expect.poll(async () => layoutShifts(at, await place())).toEqual([]);
+          await expect(focused).toBeFocused();
+        };
+        const stays = section(page, 'How long data stays');
 
-        await scrollBy(page, 150);
         const atStart = await place();
         await choose('How long data stays');
-        await expect(page).toHaveURL(/\/privacy#how-long-data-stays$/);
         const atStays = await place();
         await choose('In short');
+        await scrollBy(page, 300);
+        await nextFrames(page);
         const atShort = await place();
         await choose('How long data stays');
         await scrollBy(page, 200);
         await choose('How long data stays');
+        expect(await place()).toBe(atStays);
 
         await page.goBack();
-        await expect(page).toHaveURL(/#in-short$/);
-        await expectPlace(atShort);
-        await expect(focusAfterBack['In short'](page)).toBeFocused();
+        await expectLeft('#in-short', atShort, sectionLink(page, 'How long data stays'));
         await page.goBack();
-        await expect(page).toHaveURL(/#how-long-data-stays$/);
-        await expectPlace(atStays);
-        await expect(focusAfterBack['How long data stays'](page)).toBeFocused();
+        await expectLeft('#how-long-data-stays', atStays, sectionLink(page, 'In short'));
         await page.goBack();
-        await expect(page).toHaveURL(/\/privacy$/);
-        await expectPlace(atStart);
-        await expect(focusAfterBack.start(page)).toBeFocused();
-        await page.goForward();
-        await expect(page).toHaveURL(/#how-long-data-stays$/);
-        await expectPlace(atStays);
-        await expect(section(page, 'How long data stays')).toBeFocused();
+        await expectLeft('', atStart, sectionLink(page, 'How long data stays'));
 
-        await page.goto('/help');
-        await page.goto('/privacy#how-long-data-stays');
-        await expect(section(page, 'How long data stays')).toBeFocused();
-        const pages = page.getByRole('navigation', {name: 'Wisp pages'});
-        const left = await place();
-        await enter(pages.getByRole('link', {name: 'Terms'}));
+        await choose('How long data stays');
+        const topOfStays = (await boxOf(stays)).y;
+        await scrollBy(page, 120);
+        await nextFrames(page);
+        await enter(pageLink(page, 'Terms'));
         await expect(page.getByRole('heading', {level: 1})).toHaveText('Terms');
         await expect(page.getByRole('heading', {level: 1})).toBeInViewport();
+        const expectReading = async () => {
+          await expect(page).toHaveURL(/\/privacy#how-long-data-stays$/);
+          await expect
+            .poll(async () => layoutShifts(topOfStays - 120, (await boxOf(stays)).y))
+            .toEqual([]);
+        };
         await page.goBack();
-        await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
-        await expectPlace(left);
+        await expectReading();
+        await expect(pageLink(page, 'Terms')).toBeFocused();
+        await focusInPlace(stays);
+        await expectReading();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/privacy$/);
+        await page.goBack();
+        await expect(page.getByRole('heading', {level: 1})).toHaveText('Help');
+        await expect(pageLink(page, 'Privacy notice')).toBeFocused();
+        await page.goForward();
+        await expect(page).toHaveURL(/\/privacy$/);
+        await expect(
+          sectionLink(page, 'How long data stays').or(fold(page)).filter({visible: true}),
+        ).toBeFocused();
+        await page.goForward();
+        await expectReading();
+        await expect(stays).toBeFocused();
       });
+
+    test('an address changed by hand opens its section with the focus, and one without a section changes nothing', async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto('/help#i-forgot-my-password');
+      await expectAtTop(page, 'I forgot my password');
+      await page.evaluate(() => {
+        window.location.hash = 'my-file-couldn-t-be-read';
+      });
+      await expectAtTop(page, "My file couldn't be read");
+      await page.evaluate(() => {
+        window.location.hash = 'a/b';
+      });
+      await expect(page).toHaveURL(/#a\/b$/);
+      await nextFrames(page);
+      await expectAtTop(page, "My file couldn't be read");
+      expect(errors).toEqual([]);
+    });
 
     test('the official-addresses link in every email opens that section of Help', async ({
       page,
@@ -345,6 +367,56 @@ test('from 1000px the list of sections stays in view, down to its last entry in 
   await expect(fold(page)).toBeAttached();
   await expect(contents(page).getByRole('link')).toHaveCount(0);
 });
+
+for (const {width, isTouch, open} of [
+  {width: 390, isTouch: true, open: (link: Locator) => link.tap()},
+  {width: 390, isTouch: false, open: (link: Locator) => link.press('Enter')},
+  {width: 1440, isTouch: false, open: (link: Locator) => link.press('Enter')},
+])
+  test.describe(`at ${width}px by ${isTouch ? 'touch' : 'keyboard'}`, () => {
+    test.use({viewport: {width, height: 700}, hasTouch: isTouch});
+
+    for (const {address, name, wheel} of [
+      {
+        address: '/help#someone-else-may-have-logged-in',
+        name: 'Someone else may have logged in',
+        wheel: 10,
+      },
+      {
+        address: '/help#official-addresses',
+        name: 'Is this email or link really from Wisp?',
+        wheel: -200,
+      },
+    ])
+      test(`Settings opened over ${address} closes to the same place and link`, async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.goto(address);
+        await expect(section(page, name)).toBeFocused();
+        const link = section(page, 'Someone else may have logged in').getByRole('link');
+        await page.mouse.move(width / 2, 300);
+        await expect(async () => {
+          await page.mouse.wheel(0, wheel);
+          await expect(link).toBeInViewport({ratio: 1, timeout: 200});
+        }).toPass();
+        for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+          await expect(async () => {
+            const {y} = await boxOf(link);
+            await nextFrames(page);
+            expect((await boxOf(link)).y).toBe(y);
+          }).toPass();
+          const before = (await boxOf(link)).y;
+          await open(link);
+          await expect(settingsDialog(page).root).toBeVisible();
+          await close();
+          await expect(settingsDialog(page).root).toBeHidden();
+          await expect(page).toHaveURL(new RegExp(`${address}$`));
+          await expect(link).toBeFocused();
+          await expect.poll(async () => layoutShifts(before, (await boxOf(link)).y)).toEqual([]);
+        }
+      });
+  });
 
 test('Help appears with its banner in place, and nothing on it moves', async ({page}) => {
   await mockBanner(page, BANNER);
