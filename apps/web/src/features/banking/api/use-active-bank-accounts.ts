@@ -1,12 +1,9 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {useMemo} from 'react';
 
-import {useHeldFailure} from '@/hooks/use-held-failure';
-import {savedDataStatus} from '@/utils/query-status';
-
 import {transactionAccountName} from '../utils/bank-account-name';
 import {useAccountNames} from './use-account-names';
-import {useGetAllBankConnections} from './use-get-all-bank-connections';
+import {useHeldBankConnections} from './use-held-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
@@ -19,14 +16,7 @@ type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
   Parameters<typeof transactionAccountName>[0];
 
 export const useActiveBankAccounts = () => {
-  const {bankConnections, ...query} = useGetAllBankConnections();
-  const status = savedDataStatus({...query, data: bankConnections});
-  const failure = useHeldFailure({
-    ...query,
-    isError: status.isError,
-    data: status.isError ? undefined : bankConnections,
-  });
-  const isPending = status.isPending && !failure;
+  const {bankConnections, failure, isPending} = useHeldBankConnections();
 
   const names = useAccountNames();
   const accounts = useMemo<ActiveBankAccount[]>(
