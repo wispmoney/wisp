@@ -39,7 +39,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
             ? {label: 'Back', onLeave: () => setShown(FIRST)}
             : {label: 'Catalogue', onLeave: onClose}
         }
-        onClose={second ? onClose : undefined}
+        onClose={onClose}
         locked={busy}
         quiet={
           <Button variant='text' className='text-ink-quiet'>
