@@ -192,13 +192,48 @@ function StepDemo() {
   return (
     <div data-sample='step-movement'>
       <div className='overflow-x-clip'>
-        <StepMovement step={STEPS[step]}>
+        <StepMovement step={STEPS[step]} place={step}>
           <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
         </StepMovement>
       </div>
-      <Button variant='text' onClick={() => setStep((step + 1) % STEPS.length)}>
-        Next step
-      </Button>
+      <div className='flex gap-x-6'>
+        <Button variant='text' disabled={step === 0} onClick={() => setStep(step - 1)}>
+          Previous step
+        </Button>
+        <Button
+          variant='text'
+          disabled={step === STEPS.length - 1}
+          onClick={() => setStep(step + 1)}
+        >
+          Next step
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function StepsUnderDemo() {
+  const [under, setUnder] = useState<string | null>(null);
+  return (
+    <div data-sample='steps-under'>
+      <div className='overflow-x-clip'>
+        <StepMovement step={under ?? 'filters'} place={under ? 1 : 0}>
+          <p className='font-display text-identity text-ink'>{under ?? 'Filters'}</p>
+        </StepMovement>
+      </div>
+      <div className='flex gap-x-6'>
+        {under ? (
+          <Button variant='text' onClick={() => setUnder(null)}>
+            Back to Filters
+          </Button>
+        ) : (
+          ['Dates', 'Category'].map((name) => (
+            <Button key={name} variant='text' onClick={() => setUnder(name)}>
+              {name}
+            </Button>
+          ))
+        )}
+      </div>
     </div>
   );
 }
@@ -228,17 +263,28 @@ function TallDemo() {
         progress={step / STEPS.length}
         action={<span className='text-detail text-ink-quiet'>{STEPS.length - step} left</span>}
         footer={
-          <Button
-            variant='text'
-            className='ml-auto'
-            icon={<KeyHint>→</KeyHint>}
-            onClick={() => setStep((step + 1) % STEPS.length)}
-          >
-            Next
-          </Button>
+          <>
+            <Button
+              variant='text'
+              trailingIcon={<KeyHint>←</KeyHint>}
+              disabled={step === 0}
+              onClick={() => setStep(step - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant='text'
+              className='ml-auto'
+              icon={<KeyHint>→</KeyHint>}
+              disabled={step === STEPS.length - 1}
+              onClick={() => setStep(step + 1)}
+            >
+              Next
+            </Button>
+          </>
         }
       >
-        <StepMovement step={STEPS[step]} home={STEPS[0]}>
+        <StepMovement step={STEPS[step]} place={step}>
           <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
           <p className='text-copy text-ink-soft'>{step % 2 ? 'One line' : LONG_NAME.repeat(12)}</p>
         </StepMovement>
@@ -1287,6 +1333,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='The movement from one step to the next'>
             <StepDemo />
+          </Specimen>
+          <Specimen state='The movement from a first step to those under it, and back'>
+            <StepsUnderDemo />
           </Specimen>
           <Specimen state='Full height, one fixed height in a dialog on a wide screen'>
             <TallDemo />

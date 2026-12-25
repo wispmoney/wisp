@@ -75,7 +75,8 @@ export function AddDataSteps({
   const imports = useBankImports();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
-  const {search, before, from, go, close, startedAsFirstRun, moves} = useStepsAddress(firstRunRef);
+  const {search, index, before, from, go, close, startedAsFirstRun, moves} =
+    useStepsAddress(firstRunRef);
 
   const importPlace = useMemo<ImportPlace>(
     () => ({
@@ -241,6 +242,7 @@ export function AddDataSteps({
     <StepFrame
       label='Add data'
       step={addressKey(search)}
+      place={index}
       leave={
         before === null
           ? {label: place, onLeave: close}

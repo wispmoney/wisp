@@ -1587,6 +1587,12 @@
   }
 }
 
+@utility page-lid {
+  [data-app-shell][data-scrolled] & {
+    --lid-over: var(--spacing-hairline);
+  }
+}
+
 @utility under-lid {
   --under-lid: var(--spacing-hairline);
   margin-top: calc(var(--under-lid) * -1);

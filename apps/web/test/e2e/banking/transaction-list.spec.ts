@@ -13,11 +13,11 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
-import {boxOf, visibleText, wheelPage} from '../../utils/layout';
+import {boxOf, layoutShifts, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
-import {editChip, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip, showUncategorized} from '../../utils/transaction-filters';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 const HISTORY_TOTALS =
@@ -25,6 +25,7 @@ const HISTORY_TOTALS =
 const SHOPPING_TOTALS =
   'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;
+const REVIEW_COUNTS = /\/bank-transactions\/review-counts$/;
 const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
@@ -647,4 +648,77 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await expect(list.totalsCount).toHaveCount(0);
   await expect(list.summary).toHaveCount(0);
   await expect(rowParts(list.rows.first()).open).toBeVisible();
+});
+
+for (const [screen, viewport] of Object.entries({
+  phone: {width: 390, height: 844},
+  desktop: {width: 1440, height: 900},
+}))
+  test(`on a ${screen}, a filter's totals that fail to load say so in their line until Try again brings them, and no row moves`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize(viewport);
+    await bankData({
+      accounts: [
+        {
+          transactions: ['2026-11-10', '2026-11-09'].map((day, index) =>
+            shopRow(index, day, {category: 'NEEDS_REVIEW'}),
+          ),
+        },
+      ],
+    });
+    await page.clock.setFixedTime(TODAY);
+    const loaded = page.waitForResponse(TOTALS);
+    await page.goto('/transactions');
+    await loaded;
+    const {rows, summary, categorize, totals} = transactionList(page);
+    await expect(rows).toHaveCount(2);
+    let failing = true;
+    await errorReply(page, TOTALS, {status: 404, when: () => failing});
+    await showUncategorized(page);
+    await expect(categorize).toBeVisible();
+    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
+    await expect(failure).toBeVisible();
+    const before = await boxOf(rows.first());
+    failing = false;
+    const release = await holdRequests(page, TOTALS);
+    const main = page.getByRole('main');
+    try {
+      await main.getByRole('button', {name: 'Try again'}).click();
+      await expect(main.getByRole('button', {name: 'Trying again…'})).toBeFocused();
+      await expect(failure).toBeVisible();
+      await expect(summary).toHaveCount(0);
+      await expect(totals.getByText('€')).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(summary).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
+  });
+
+test('review counts that fail to load say so in their line until Try again brings them, and no row moves', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await bankData({
+    accounts: [{transactions: [shopRow(0, '2026-11-10', {category: 'NEEDS_REVIEW'})]}],
+  });
+  await page.clock.setFixedTime(TODAY);
+  let failing = true;
+  await errorReply(page, REVIEW_COUNTS, {status: 404, when: () => failing});
+  await page.goto('/transactions');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(1);
+  const main = page.getByRole('main');
+  const failure = main.getByRole('alert').filter({hasText: "Couldn't load what's uncategorized."});
+  await expect(failure).toBeVisible();
+  const before = await boxOf(rows.first());
+  failing = false;
+  await main.getByRole('button', {name: 'Try again'}).click();
+  await expect(main.getByRole('button', {name: '1 uncategorized', exact: true})).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
 });

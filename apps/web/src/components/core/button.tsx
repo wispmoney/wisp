@@ -282,7 +282,14 @@ export function Button({
           {children}
         </span>
         {waitingLabel !== undefined && (
-          <span aria-hidden={!busy || undefined} className={cn(STACKED, !busy && 'opacity-0')}>
+          <span
+            aria-hidden={!busy || undefined}
+            className={cn(
+              STACKED,
+              !busy && 'opacity-0',
+              variant === 'inline' && 'whitespace-nowrap',
+            )}
+          >
             {waitingLabel}
           </span>
         )}

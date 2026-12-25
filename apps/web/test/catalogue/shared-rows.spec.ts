@@ -354,6 +354,27 @@ test('Try again below a one-line failure starts where its sentence starts, a ful
   });
 });
 
+test('Try again beside a narrow one-line failure is one line high, and stays so while it tries', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await openCatalogue(page);
+  await atLargeText(page, async () => {
+    const line = sample(page, 'failed-line');
+    await line.evaluate((element) => (element.style.width = '132px'));
+    const retry = line.getByRole('button');
+    const oneLine = await retry.evaluate((element) => {
+      const {lineHeight} = getComputedStyle(element);
+      return parseFloat(lineHeight);
+    });
+    const {height} = await boxOf(retry);
+    expect(height).toBeLessThan(oneLine * 1.5);
+    await retry.click();
+    await expect(retry).toHaveAttribute('aria-busy', 'true');
+    expect((await boxOf(retry)).height).toBeCloseTo(height, 0);
+  });
+});
+
 test('a control that wraps under its label starts below it, and keeps clear of the action beside it', async ({
   page,
 }) => {

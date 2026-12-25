@@ -524,7 +524,7 @@ test.describe('on a touch phone', () => {
     await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
     await expectNoHorizontalOverflow(page);
     const bulk = bulkEditing(page);
-    await bulk.start.tap();
+    await bulk.start();
     await row('Example Waiting Last').open.tap();
     await bulk.category.tap();
     await bulk.option('Groceries').tap();

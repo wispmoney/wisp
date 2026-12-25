@@ -13,6 +13,7 @@ import {StepMovement} from './step-movement';
 type StepFrameProps = {
   label: string;
   step: string;
+  place: number;
   leave: {label: string; onLeave: () => void};
   onClose?: () => void;
   locked?: boolean;
@@ -23,6 +24,7 @@ type StepFrameProps = {
 export function StepFrame({
   label,
   step,
+  place,
   leave,
   onClose,
   locked = false,
@@ -58,7 +60,7 @@ export function StepFrame({
               />
             )}
           </header>
-          <StepMovement step={step} className='flex flex-1 flex-col'>
+          <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
             {children}
           </StepMovement>
           {quiet && (

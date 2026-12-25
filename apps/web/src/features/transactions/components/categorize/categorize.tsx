@@ -297,7 +297,9 @@ function CategorizeVisit({
         <p role='alert' className='sr-only'>
           {save.failure}
         </p>
-        <StepMovement step={step?.id ?? (walk ? 'end' : 'start')}>{screen()}</StepMovement>
+        <StepMovement step={step?.id ?? (walk ? 'end' : 'start')} place={walk?.at ?? 0}>
+          {screen()}
+        </StepMovement>
       </div>
     </Layer>
   );

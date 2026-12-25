@@ -59,7 +59,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   },
   'the list while selecting': async (page) => {
     await listed(page);
-    await bulkEditing(page).start.click();
+    await bulkEditing(page).start();
     await expect(bulkEditing(page).category).toBeVisible();
   },
   'the comparison menu on Trends': async (page) => {

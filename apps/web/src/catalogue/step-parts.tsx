@@ -36,6 +36,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
       <StepFrame
         label='Sample steps'
         step={second ? 'second' : 'first'}
+        place={second ? 1 : 0}
         leave={
           second
             ? {label: 'Back', onLeave: () => setShown(FIRST)}

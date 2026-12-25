@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -19,6 +19,7 @@ import {holdRequests, mockBankConnections, mockFileImportOff} from '../../utils/
 import {CHECKING, created, importSummary, mockFileImport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectLoaded} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
+import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -312,6 +313,45 @@ test.describe('Add data', () => {
     ]);
     await expect(heading('Check before you import')).toBeVisible();
   });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, a next step comes in from the right and an earlier one from the left, with Back, the browser and Cancel`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await openWithImportOn(page, '/accounts');
+      await sidebar(page).addData.click();
+      const {root, start, heading, back, importStatements} = addDataPage(page);
+      await expect(start).toBeFocused();
+      const seen = await watchSteps(root);
+      const moved = async (step: Locator) => {
+        await expect(step).toBeFocused();
+        await animationsSettled(root);
+      };
+      await importStatements.click();
+      await moved(heading(PICKER));
+      await root.getByRole('button', {name: /^Another bank/}).click();
+      await moved(heading('Import a file'));
+      await back.click();
+      await moved(heading(PICKER));
+      await page.goBack();
+      await moved(start);
+      await page.goForward();
+      await moved(heading(PICKER));
+      await page.goForward();
+      await moved(heading('Import a file'));
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('example-statement.xml', STATEMENT),
+      ]);
+      await moved(heading('Check before you import'));
+      await root.getByRole('button', {name: 'Cancel'}).click();
+      await moved(heading('Import a file'));
+      expect(await seen()).toEqual({
+        from: ['right', 'right', 'left', 'left', 'right', 'right', 'right', 'left'],
+        most: 1,
+      });
+    });
 
   test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({
     page,

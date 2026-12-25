@@ -108,7 +108,8 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
     return place ? (place.from?.firstRun ?? false) : isFirstRun.current;
   }, [isFirstRun]);
   const moves = {shown, search, placeRef, expectedRef, leavingRef};
-  return {search, before, from, go, close, startedAsFirstRun, moves};
+  const index = shown?.state.__TSR_index ?? 0;
+  return {search, index, before, from, go, close, startedAsFirstRun, moves};
 }
 
 export function useFollowedAddress(
