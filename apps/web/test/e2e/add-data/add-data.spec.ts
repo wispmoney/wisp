@@ -473,6 +473,19 @@ test.describe('Add data', () => {
         });
       });
 
+      test('back to the banks from a connection that was not finished', async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.goto('/add-data?step=returned&result=cancelled&country=NL&bank=Example%20Bank');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading("You didn't finish at Example Bank"));
+        const seen = await watchSteps(root);
+        await root.getByRole('button', {name: 'Choose another bank'}).click();
+        await settled(root, heading('Find your bank'));
+        expect(await seen()).toEqual({from: ['left'], most: 1});
+      });
+
       test('on from the columns to the check', async ({page, freshAccount: _account}) => {
         await mockFileImport(page, {
           mapper: true,

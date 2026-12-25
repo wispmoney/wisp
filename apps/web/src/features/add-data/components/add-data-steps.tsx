@@ -164,7 +164,7 @@ export function AddDataSteps({
 
   const originName = from ? placeName(from.href) : 'Home';
   const importInstead = importOn ? () => openNew({keepsFailure: false}) : undefined;
-  const pickBank = () => go({step: 'find', country: search.country});
+  const pickBank = () => go({step: 'find', country: search.country}, {returns: true});
   const starting = {
     isStarting,
     failed: startFailure.failed,
