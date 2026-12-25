@@ -16,6 +16,7 @@ export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & 
   at: number;
   isPicked: boolean;
   onPick: (index: number | null) => void;
+  onSettle?: () => void;
   onOpen?: () => void;
 };
 
@@ -36,6 +37,7 @@ export function ReadingArea({
   indexAt,
   pageStep,
   onPick,
+  onSettle,
   onOpen,
   children,
   ...data
@@ -89,6 +91,13 @@ export function ReadingArea({
         {...handlers}
         onPointerDown={onMouseDrag}
         onPointerMove={onMouseDrag}
+        onPointerUp={onSettle}
+        onLostPointerCapture={(event) => {
+          handlers.onLostPointerCapture(event);
+          onSettle?.();
+        }}
+        onKeyUp={onSettle}
+        onBlur={onSettle}
         onKeyDown={onKeyDown}
       >
         {children}

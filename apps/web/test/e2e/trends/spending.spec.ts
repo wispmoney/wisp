@@ -29,6 +29,7 @@ import {
   expectSpent,
   spentFigure as figure,
   groupBy,
+  leftOverFigure,
   listedDates,
   openTrends,
   pickComparison,
@@ -206,7 +207,12 @@ test('a day is read on the line and in the table, and Back from its transactions
   await page.getByRole('button', {name: 'Day by day'}).click();
   const row = page.getByRole('row', {name: /^12 Mar/});
   await expect(row).toContainText('€3,460.00');
-  await page.keyboard.press('Escape');
+  const other = page.getByRole('row', {name: /^10 Mar/});
+  await other.getByRole('link').last().click();
+  await expect(page).toHaveURL(/\/transactions\?/);
+  await page.goBack();
+  await expect(label).toHaveText('Spent, to 10 Mar');
+  await expect(page.getByRole('button', {name: 'Day by day'})).toBeFocused();
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(label).toHaveText('Spent');
 });
@@ -244,7 +250,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
 
   await pick('ArrowRight');
   await expect(label).toHaveText('Spent, to 2 Mar');
-  await expect(page).toHaveURL('/trends?period=2026-03-01');
+  await expect(page).toHaveURL('/trends?period=2026-03-01&day=2026-03-02');
   await page.getByRole('link', {name: 'Every transaction in March'}).click();
   await page.goBack();
   await expect(label).toHaveText('Spent, to 2 Mar');
@@ -255,6 +261,47 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await page.goBack();
   await expect(shownPeriod(page, 'March 2026')).toBeVisible();
   await expect(label).toHaveText('Spent');
+});
+
+test('Back from another period, other accounts and the other tab returns to the picked day', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  const data = cashFlowBankData();
+  data.accounts.push({
+    alias: 'Example Savings',
+    transactionsFetchedThrough: '2026-11-05',
+    transactions: [paid('2025-01-02', '-1.00', 'Example Kiosk', 'EATING_OUT')],
+  });
+  await openTrends(page, bankData, data, '/trends?period=2026-03-01');
+  const {chart, label} = spent(page);
+  await expect(label).toHaveText('Spent');
+  const box = await boxOf(chart);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x, box.y + box.height / 2, {steps: 5});
+  await page.mouse.up();
+  await expect(label).toHaveText('Spent, to 1 Mar');
+
+  await page.getByRole('button', {name: 'Next month'}).click();
+  await expect(label).toHaveText('Spent');
+  await page.goBack();
+  await expect(label).toHaveText('Spent, to 1 Mar');
+
+  await page.getByRole('button', {name: 'Accounts, all'}).click();
+  const accounts = page.getByRole('dialog', {name: 'Accounts'});
+  await accounts.getByRole('button', {name: /^Example Savings/}).click();
+  await accounts.getByRole('button', {name: /^Show/}).click();
+  await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
+  await expect(label).toHaveText('Spent');
+  await page.goBack();
+  await expect(label).toHaveText('Spent, to 1 Mar');
+
+  await showTab(page, 'Cash flow').click();
+  await expect(leftOverFigure(page)).toBeVisible();
+  await page.goBack();
+  await expect(label).toHaveText('Spent, to 1 Mar');
 });
 
 test('a finished month is compared with the whole of the month before, whichever is longer, and an earlier day with the same day', async ({

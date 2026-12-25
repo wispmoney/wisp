@@ -167,7 +167,7 @@ test('a merchant takes the panel, says when it could not load, and closing retur
   await expect(list.nth(1).getByRole('link')).toBeFocused();
 });
 
-test('a merchant’s details scroll in the panel while the chart beside them stays, and Escape puts a picked day away before it closes them', async ({
+test('a merchant’s details scroll in the panel while the chart beside them stays', async ({
   page,
   bankData,
 }) => {
@@ -177,13 +177,49 @@ test('a merchant’s details scroll in the panel while the chart beside them sta
   const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
   const transactions = details.getByRole('region', {name: 'Transactions'});
   await expect(transactions).toBeVisible();
-  const {chart, label} = spent(page);
+  const {chart} = spent(page);
   const chartBefore = await boxOf(chart);
   await details.getByRole('group', {name: 'Merchant details'}).hover();
   await page.mouse.wheel(0, 2000);
   await expect(transactions).toBeInViewport({ratio: 0.5});
   expect(await boxOf(chart)).toEqual(chartBefore);
+});
 
+for (const {width, height} of [
+  {width: 1440, height: 1000},
+  {width: 1000, height: 1000},
+  {width: 1440, height: 420},
+])
+  test(`at ${width} by ${height}px the whole Close button of a merchant’s details is in view and closes them where it is pressed`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+    await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+    const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
+    await expect(details.getByRole('region', {name: 'Transactions'})).toBeVisible();
+    const close = details.getByRole('button', {name: 'Close merchant'});
+    const [button, panel] = [
+      await boxOf(close),
+      await boxOf(details.getByRole('group', {name: 'Merchant details'})),
+    ];
+    const OUTLINE = 4;
+    expect(button.y - OUTLINE).toBeGreaterThanOrEqual(panel.y);
+    expect(button.x + button.width + OUTLINE).toBeLessThanOrEqual(panel.x + panel.width);
+    await page.mouse.click(button.x + button.width / 2, button.y + 1);
+    await expect(details).toHaveCount(0);
+  });
+
+test('Escape puts a picked day away before it closes a merchant’s details', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
+  const {chart, label} = spent(page);
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(label).toHaveText('Spent, to 30 Oct');
@@ -192,6 +228,71 @@ test('a merchant’s details scroll in the panel while the chart beside them sta
   await expect(details).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
+});
+
+const scrollTop = (page: Page) =>
+  page.locator('[data-page-scroller]').evaluate((scroller) => Math.round(scroller.scrollTop));
+
+test('Back from a tag’s transactions returns to the full list, where it was, with focus on that tag', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 600});
+  await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01&by=tag');
+  const list = byTag(page).getByRole('listitem');
+  await byTag(page).getByRole('button', {name: 'All 12 tags'}).click();
+  await expect(list).toHaveCount(12);
+  const eleventh = list.nth(10).getByRole('link');
+  await list.first().hover();
+  await page.mouse.wheel(0, 300);
+  await eleventh.hover();
+  const before = await scrollTop(page);
+  expect(before).toBeGreaterThan(0);
+  await eleventh.click();
+  await expect(page).toHaveURL(/\/transactions\?/);
+  await page.goBack();
+  await expect(list).toHaveCount(12);
+  await expect(eleventh).toBeFocused();
+  expect(await scrollTop(page)).toBe(before);
+
+  await page.goto('/');
+  await page.goto('/trends?period=2026-10-01&by=tag');
+  await expect(list).toHaveCount(10);
+});
+
+test('on a phone, Back from a one-off purchase returns to it under the full list of merchants, also after a merchant was opened', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const list = byMerchant(page).getByRole('listitem');
+  await byMerchant(page)
+    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
+    .click();
+  await expect(list).toHaveCount(SHOP_COUNT);
+  await list.nth(20).getByRole('link').click();
+  const details = page.getByRole('dialog', {name: 'Merchant', exact: true});
+  await expect(details).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
+  await expect(list).toHaveCount(SHOP_COUNT);
+
+  const purchase = page
+    .getByRole('region', {name: 'One-off purchases'})
+    .getByRole('listitem')
+    .first()
+    .getByRole('link');
+  await list.first().hover();
+  await page.mouse.wheel(0, 20_000);
+  await purchase.hover();
+  const before = await scrollTop(page);
+  await purchase.click();
+  await expect(page).toHaveURL(/\/transactions/);
+  await page.goBack();
+  await expect(list).toHaveCount(SHOP_COUNT);
+  await expect(purchase).toBeFocused();
+  expect(await scrollTop(page)).toBe(before);
 });
 
 test('grouping by tag shows how much of the period is tagged and each tag’s share and change, and opens a tag’s transactions in the period', async ({

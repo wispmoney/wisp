@@ -1,10 +1,21 @@
-import {useEffect, useRef, useState} from 'react';
+import {type HistoryState, useLocation} from '@tanstack/react-router';
+import {useEffect, useRef} from 'react';
+
+import {useKeepInEntry} from '@/hooks/use-keep-in-entry';
 
 export const TOP_ROWS = 10;
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    fullList?: string;
+  }
+}
+
+export const keptFullList = ({fullList}: HistoryState): HistoryState => ({fullList});
+
 export function useShowAll(shown: string) {
-  const [opened, setOpened] = useState<readonly string[]>([]);
-  const all = opened.includes(shown);
+  const keep = useKeepInEntry();
+  const all = useLocation({select: ({state}) => state.fullList === shown});
   const list = useRef<HTMLUListElement>(null);
   const focusAdded = useRef(false);
   useEffect(() => {
@@ -14,7 +25,7 @@ export function useShowAll(shown: string) {
   }, [all]);
   const showAll = (fromKeyboard: boolean) => {
     focusAdded.current = fromKeyboard;
-    setOpened([...opened, shown]);
+    void keep({state: {fullList: shown}});
   };
   return {all, showAll, list};
 }

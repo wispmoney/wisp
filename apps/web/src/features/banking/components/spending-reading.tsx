@@ -71,23 +71,21 @@ export function SpendingReading({
   const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
   const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
-  const [pickedDate, setPickedDate] = usePickedDay(openDay);
-  const found = days.findIndex(({date}) => date === pickedDate);
+  const pickedDay = usePickedDay(openDay);
+  const found = days.findIndex(({date}) => date === pickedDay.day);
   const picked = found >= 0 ? found : null;
   const chart = useRef<HTMLDivElement>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
   const at = picked ?? restIndex;
-  const pick = (date: string) => setPickedDate(date === days[restIndex]?.date ? undefined : date);
+  const dayToPick = (date: string) => (date === days[restIndex]?.date ? undefined : date);
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
   const links = pace && day && spendingLinks(pace, day.date, chosen);
 
   const toRows = (name: 'figure' | 'only', search: TransactionsSearch) =>
     linkFrom(name, {to: '/transactions', search});
-  const openRows = (name: 'chart' | 'daily', search: TransactionsSearch) =>
-    leave({part, name}, {to: '/transactions', search});
 
   const read = (
     <>
@@ -106,7 +104,8 @@ export function SpendingReading({
         picked={picked !== null}
         link={day?.known && links ? toRows('figure', links.through) : undefined}
         onReset={() => {
-          setPickedDate(undefined);
+          pickedDay.read(undefined);
+          pickedDay.save();
           chart.current?.focus({preventScroll: true});
         }}
       />
@@ -135,8 +134,15 @@ export function SpendingReading({
           currency={currency}
           label='Spending up to and including the day'
           valueText={valueText(day, currency, against.name)}
-          onPick={(index) => (index === null ? setPickedDate(undefined) : pick(days[index].date))}
-          onOpen={() => day?.known && links && openRows('chart', links.through)}
+          onPick={(index) =>
+            pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
+          }
+          onSettle={pickedDay.save}
+          onOpen={() => {
+            if (!day?.known || !links) return;
+            const rows = {to: '/transactions', search: links.through} as const;
+            leave({part, name: 'chart'}, rows, pickedDay.takeAlong());
+          }}
         />
       ) : (
         <ChartRoom />
@@ -184,8 +190,7 @@ export function SpendingReading({
             if (opensNewTab(event)) return;
             event.preventDefault();
             setTableOpen(false);
-            pick(date);
-            openRows('daily', to);
+            leave({part, name: 'daily'}, {to: '/transactions', search: to}, {day: dayToPick(date)});
           }}
         />
       )}

@@ -10,8 +10,10 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
+import {keptFullList} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
-import {periodSearch, shownPeriod, startDayFor} from '../utils/shown-period';
+import {periodSearch, trendsPeriod} from '../utils/shown-period';
+import {tabSearch} from '../utils/trends-links';
 import {CashFlowReport} from './cash-flow-report';
 import {MerchantSheet} from './merchant-details';
 import {SpendingReport} from './spending-report';
@@ -27,6 +29,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
       replace: true,
       resetScroll: false,
       search: (previous) => ({...previous, merchant: undefined}),
+      state: keptFullList,
     });
   };
   return (
@@ -35,7 +38,11 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
         <TrendsReport
           search={search}
           onChange={(next) =>
-            void navigate({resetScroll: false, search: (previous) => ({...previous, ...next})})
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({...previous, ...next}),
+              state: keptFullList,
+            })
           }
           onMerchantClose={closeMerchant}
         />
@@ -58,8 +65,8 @@ function TrendsReport({
   onMerchantClose: () => void;
 }) {
   const today = useLocalDate();
-  const startDay = startDayFor(search, useMonthStartDay());
-  const period = shownPeriod(search, {today, startDay});
+  const ownStartDay = useMonthStartDay();
+  const {period, startDay} = trendsPeriod(search, {today, startDay: ownStartDay});
   const {accounts} = search;
   const choice: ReportChoice = {accounts, period: period.query};
   const isCash = search.tab === 'cash';
@@ -86,7 +93,7 @@ function TrendsReport({
       tab={search.tab}
       onPeriod={(next) => onChange({...periodSearch(next), day: undefined})}
       onAccounts={(next) => onChange({accounts: next, day: undefined})}
-      onTab={(tab) => onChange({tab})}
+      onTab={(next) => onChange({...tabSearch(next, period, ownStartDay), day: undefined})}
       onAboutToOpen={(next) => {
         if (!isCash) prefetch.report({accounts, period: next.query}, search.by);
       }}

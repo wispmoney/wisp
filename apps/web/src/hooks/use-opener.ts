@@ -9,7 +9,7 @@ import {type MouseEvent, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {withPickedDay} from './use-picked-day';
+import {useKeepInEntry} from './use-keep-in-entry';
 
 type Opener = {part: string; name: string};
 
@@ -28,14 +28,9 @@ export type OpenerLink = PageLink & {
 
 export function useLeavePage() {
   const navigate = useNavigate();
-  return (opener: Opener, next: NavigateOptions) =>
-    void navigate({
-      to: '.',
-      search: withPickedDay,
-      state: (previous) => ({...previous, opener}),
-      replace: true,
-      resetScroll: false,
-    }).then(() => navigate(next));
+  const keep = useKeepInEntry();
+  return (opener: Opener, next: NavigateOptions, search?: {day: string | undefined}) =>
+    void keep({search, state: {opener}}).then(() => navigate(next));
 }
 
 export function useOpenerLinks(part: string) {

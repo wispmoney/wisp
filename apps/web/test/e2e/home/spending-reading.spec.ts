@@ -121,6 +121,20 @@ for (const {device, viewport} of [
       await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
     });
 
+    test('Back from another month returns to the picked day', async ({page}) => {
+      await readCurrentAccount(page);
+      const {chart, delta, monthButton} = home(page);
+      await chart.focus();
+      await page.keyboard.press('Home');
+      await expect(delta).toHaveText('Same as usual Usual €950.00');
+      await monthButton.click();
+      await page.getByRole('menuitemradio').nth(1).click();
+      await expect(page).toHaveURL(/[?&]period=/);
+      await expect(chart).not.toHaveAttribute('aria-valuetext', /^1 October/);
+      await page.goBack();
+      await expect(chart).toHaveAttribute('aria-valuetext', /^1 October/);
+    });
+
     test('Day by day lists every day from the newest, opens the transactions behind a figure, and Back reads that day', async ({
       page,
     }) => {
