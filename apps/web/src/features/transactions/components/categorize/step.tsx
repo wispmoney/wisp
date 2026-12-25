@@ -75,13 +75,7 @@ export function Step({
   const figure = useOutOfSight<HTMLParagraphElement>();
 
   useLayoutEffect(() => {
-    const view = scrollerOf(titleRef.current!)!;
-    // Chromium: adds the rest of a running smooth scroll in the next frame, after a reset.
-    const frame = requestAnimationFrame(() => {
-      view.scrollTop = 0;
-    });
     if (takesFocus) titleRef.current!.focus({preventScroll: true});
-    return () => cancelAnimationFrame(frame);
   }, [takesFocus]);
 
   const merchant = useQuery({

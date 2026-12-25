@@ -1,4 +1,11 @@
-import {type ReactNode, useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useInsertionEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
@@ -21,9 +28,18 @@ export function StepMovement({step, home, className, children}: StepMovementProp
     },
     [isHome],
   );
+  const scrollToStart = useCallback(() => {
+    if (view.current) view.current.scrollTop = isHome ? homeTop.current : 0;
+  }, [isHome]);
+  useInsertionEffect(() => {
+    if (!hasMoved) return;
+    // Chromium: adds the rest of a running smooth scroll in the next frame, after a reset.
+    const frame = requestAnimationFrame(scrollToStart);
+    return () => cancelAnimationFrame(frame);
+  }, [step, hasMoved, scrollToStart]);
   useLayoutEffect(() => {
-    if (hasMoved && view.current) view.current.scrollTop = isHome ? homeTop.current : 0;
-  }, [step, hasMoved, isHome]);
+    if (hasMoved) scrollToStart();
+  }, [step, hasMoved, scrollToStart]);
   return (
     <div
       key={step}

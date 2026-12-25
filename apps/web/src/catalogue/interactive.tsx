@@ -238,7 +238,7 @@ function TallDemo() {
           </Button>
         }
       >
-        <StepMovement step={STEPS[step]}>
+        <StepMovement step={STEPS[step]} home={STEPS[0]}>
           <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
           <p className='text-copy text-ink-soft'>{step % 2 ? 'One line' : LONG_NAME.repeat(12)}</p>
         </StepMovement>
