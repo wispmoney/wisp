@@ -123,6 +123,34 @@ for (const {name, viewport} of [
   });
 }
 
+test('from scrolled details, the categories open with the chosen one in sight', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          payment('2026-12-08', '-12.40', {category: 'TRAVEL', categoryStatus: 'COMPLETED'}),
+        ],
+      },
+    ],
+  });
+  await page.goto('/transactions');
+  await transactionList(page).rows.first().click();
+  const details = transactionDetails(page);
+  await animationsSettled(details.root);
+  await details.category.hover();
+  await page.mouse.wheel(0, 60);
+  const chosen = details.root.getByRole('option', {selected: true});
+  await details.category.click();
+  await expect(chosen).toBeInViewport({ratio: 0.9});
+  await details.button('Back').click();
+  await details.category.press('Enter');
+  await expect(chosen).toBeInViewport({ratio: 0.9});
+});
+
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({
   page,
   bankData,

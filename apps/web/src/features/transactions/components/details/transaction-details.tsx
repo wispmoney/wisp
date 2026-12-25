@@ -322,7 +322,7 @@ function DetailsSession({
       footer={footer}
     >
       <div data-testid='transaction-details'>
-        <StepMovement step={step} className='relative flex flex-col'>
+        <StepMovement step={step} home='details' className='relative flex flex-col'>
           {body()}
         </StepMovement>
       </div>

@@ -173,7 +173,9 @@ export function FiltersLayer({
         </>
       }
     >
-      <StepMovement step={facet ?? 'filters'}>{pane()}</StepMovement>
+      <StepMovement step={facet ?? 'filters'} home='filters'>
+        {pane()}
+      </StepMovement>
     </Layer>
   );
 }

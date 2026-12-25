@@ -76,12 +76,10 @@ export function Step({
 
   useLayoutEffect(() => {
     const view = scrollerOf(titleRef.current!)!;
-    const toTop = () => {
-      view.scrollTop = 0;
-    };
-    toTop();
     // Chromium: adds the rest of a running smooth scroll in the next frame, after a reset.
-    const frame = requestAnimationFrame(toTop);
+    const frame = requestAnimationFrame(() => {
+      view.scrollTop = 0;
+    });
     if (takesFocus) titleRef.current!.focus({preventScroll: true});
     return () => cancelAnimationFrame(frame);
   }, [takesFocus]);
