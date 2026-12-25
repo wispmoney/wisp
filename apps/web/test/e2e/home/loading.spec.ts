@@ -3,17 +3,25 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, onlyMainAccount, sidebar, test} from '../../fixtures';
 import {
   type MockMatch,
   errorReply,
   holdRequests,
   mockApi,
   rateLimited,
-  requestsSeen,
+  staggerHome,
 } from '../../utils/api-mocks';
-import {boxOf, expectLoaded, gapBetween, layoutShifts, visibleText} from '../../utils/layout';
-import {onlyMainAccount, recordPlaces, setTextSize, staggerHome} from '../../utils/placed';
+import {
+  boxOf,
+  expectLoaded,
+  gapBetween,
+  layoutShifts,
+  setTextSize,
+  visibleText,
+} from '../../utils/layout';
+import {placedOn, recordPlaces} from '../../utils/placed';
+import {READ_TRIES, recordQueries} from '../../utils/requests';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -208,7 +216,7 @@ for (const {when, latest, isLate, width} of [
     await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
     await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
 
-    const placed = await page.evaluate(() => [...window.__placed.values()]);
+    const placed = await placedOn(page);
     const headings = LOWER.map((name) => placed.find(({what}) => what === `${name}: h2 ${name}`));
     expect(new Set(headings.map((heading) => heading?.frame)).size).toBe(1);
     const firstRow = placed.find(({what}) => what.startsWith('Latest transactions: li'));
@@ -368,8 +376,8 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(home(page).figure).toHaveText('€2,101.50');
 });
 
-const isMonthOfAll = (request: Request) =>
-  paceQuery(request).has('scope[period]') && !paceQuery(request).has('scope[bankAccountIds][]');
+const isMonthOfAll = (query: URLSearchParams) =>
+  query.has('scope[period]') && !query.has('scope[bankAccountIds][]');
 
 for (const {all, answer} of [
   {all: 'has not answered', answer: holdRequests},
@@ -381,13 +389,13 @@ for (const {all, answer} of [
     await page.goto('/');
     await page.goto(await onlyMainAccount(page));
     await expect(home(page).figure).toHaveText('€1,700.50');
-    const asked = requestsSeen(page, isMonthOfAll);
-    await answer(page, PACE, {when: isMonthOfAll});
+    const asked = recordQueries(page, /spending-pace$/, isMonthOfAll).all;
+    await answer(page, PACE, {when: (request) => isMonthOfAll(paceQuery(request))});
     await home(page).monthButton.click();
     await page.getByRole('menuitemradio').nth(1).click();
     await expect(home(page).figure).toHaveText('€2,101.50');
     expect(asked.length).toBeGreaterThan(0);
-    expect(asked.length, 'before the last try').toBeLessThan(4);
+    expect(asked.length, 'before the last try').toBeLessThan(READ_TRIES);
   });
 
 test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({

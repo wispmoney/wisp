@@ -57,7 +57,7 @@ export function HomeSections({
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
-  const isInTime = useIsInTime();
+  const isInTime = useIsInTime('visit');
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
   const recurring = useGetRecurringSeries(today, {refresh: true});
@@ -86,8 +86,7 @@ export function HomeSections({
     isCurrencyKnown: known,
     accepted,
     hadNotes: counts.hasNotes > 0,
-    areNamesPending:
-      !connections && !connectionsRead.isError && connectionsRead.fetchStatus !== 'paused',
+    areNamesRead: connectionsRead.fetchStatus !== 'fetching',
     isInTime,
   });
   const awaited = useAwaitedBanks({

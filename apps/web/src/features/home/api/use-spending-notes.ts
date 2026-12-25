@@ -1,11 +1,14 @@
-import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
+import {type Query, type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {DataCoverage, ScopedSpendingPace} from '@wisp/contracts';
 import {useEffect, useMemo, useState} from 'react';
 
+import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {dataCoverageQueryOptions, lastCoverage} from '@/features/banking/api/data-coverage';
+import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {noteLines, reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 
+import {TOGETHER_FOR_MS, useIsInTime} from '../hooks/use-is-in-time';
 import {rememberSectionCounts} from '../utils/section-counts';
 import {FRESHNESS} from './use-home-reads';
 import {type HomeScope, lastSpending, type useSpendingReading} from './use-spending-reading';
@@ -14,24 +17,27 @@ type Reading = ReturnType<typeof useSpendingReading>;
 type Names = ReadonlyMap<string, string>;
 
 type SpendingSet = {
-  kind: 'saved' | 'room' | 'shown';
   scopeKey: string;
+  isDrawn: boolean;
   coverage: DataCoverage | undefined;
   pace: ScopedSpendingPace | undefined;
   all: ScopedSpendingPace | undefined;
   names: Names;
 };
 
-function lastVisit(
+function savedSet(
   queryClient: QueryClient,
   {accounts, period}: HomeScope,
-  today: Pick<SpendingSet, 'scopeKey' | 'pace' | 'names'>,
-): SpendingSet | undefined {
-  const coverage = lastCoverage(queryClient);
-  const pace = today.pace ?? lastSpending(queryClient, {accounts, period});
-  const all = lastSpending(queryClient, {accounts: undefined, period});
-  if (!coverage || !pace || !all || today.names.size === 0) return undefined;
-  return {...today, kind: today.pace ? 'shown' : 'saved', coverage, pace, all};
+  opened: Pick<SpendingSet, 'scopeKey' | 'pace' | 'names'>,
+): SpendingSet {
+  const saved = {
+    coverage: lastCoverage(queryClient),
+    pace: opened.pace ?? lastSpending(queryClient, {accounts, period}),
+    all: lastSpending(queryClient, {accounts: undefined, period}),
+  };
+  const isWhole = saved.coverage && saved.pace && saved.all && opened.names.size > 0;
+  if (isWhole) return {...opened, ...saved, isDrawn: opened.pace !== undefined};
+  return {...opened, isDrawn: false, coverage: undefined, pace: undefined, all: undefined};
 }
 
 const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
@@ -44,6 +50,20 @@ const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
     (notes) => noteLines(notes).length > 0,
   );
 
+const isDueWithRound = ({state}: Query) =>
+  Date.now() - Math.max(state.dataUpdatedAt, state.errorUpdatedAt) >=
+  HOME_REFRESH_INTERVAL_MS - TOGETHER_FOR_MS;
+
+function readRest(queryClient: QueryClient) {
+  for (const queryKey of [dashboardQueryKeys.homeSpendingRoot, dashboardQueryKeys.coverageRoot])
+    void queryClient.refetchQueries({
+      queryKey,
+      type: 'active',
+      fetchStatus: 'idle',
+      predicate: isDueWithRound,
+    });
+}
+
 const isSame = (one: SpendingSet, other: SpendingSet) =>
   (Object.keys(one) as (keyof SpendingSet)[]).every((key) => one[key] === other[key]);
 
@@ -55,7 +75,7 @@ export function useSpendingNotes({
   isCurrencyKnown,
   accepted,
   hadNotes,
-  areNamesPending,
+  areNamesRead,
   isInTime,
 }: {
   today: string;
@@ -65,7 +85,7 @@ export function useSpendingNotes({
   isCurrencyKnown: boolean;
   accepted: (currency: string | null) => boolean;
   hadNotes: boolean;
-  areNamesPending: boolean;
+  areNamesRead: boolean;
   isInTime: boolean;
 }) {
   const {accounts, period} = scope;
@@ -73,65 +93,65 @@ export function useSpendingNotes({
   const names = useAccountNames();
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
   const scopeKey = JSON.stringify([today, accounts, period]);
-  const [visitKey] = useState(scopeKey);
-  const isVisit = scopeKey === visitKey;
   const [held, setHeld] = useState(() =>
-    lastVisit(queryClient, scope, {scopeKey, pace: reading.pace, names}),
+    savedSet(queryClient, scope, {scopeKey, pace: reading.pace, names}),
   );
 
-  const isNewScope = held?.kind === 'shown' && held.scopeKey !== scopeKey;
   const next: SpendingSet = {
-    kind: 'shown',
     scopeKey,
-    coverage: coverage.data ?? held?.coverage,
+    isDrawn: true,
+    coverage: coverage.data ?? held.coverage,
     pace: reading.pace,
-    all: all.pace ?? (held?.scopeKey === scopeKey ? held.all : undefined),
+    all: all.pace ?? lastSpending(queryClient, {accounts: undefined, period}),
     names,
   };
+  const needsNames = accounts !== undefined || mayHaveNotes(next);
+  const isReading =
+    [reading, all, coverage].some(({fetchStatus}) => fetchStatus === 'fetching') ||
+    (needsNames && !areNamesRead);
+  const isRoundInTime = useIsInTime(isReading ? scopeKey : null);
+  useEffect(() => {
+    if (isReading) readRest(queryClient);
+  }, [isReading, queryClient]);
+  const isRoundOver = !isReading || (!isRoundInTime && reading.fetchStatus !== 'fetching');
   const isUsable =
     isCurrencyKnown && reading.pace !== undefined && accepted(reading.pace.baseCurrency);
-  const needsNames = accounts !== undefined || mayHaveNotes(next);
-  const areOthersIn =
-    [all, coverage].every(({fetchStatus}) => fetchStatus !== 'fetching') &&
-    !(needsNames && areNamesPending);
-  const isNextReady =
-    isUsable &&
-    (isNewScope || (reading.fetchStatus !== 'fetching' && (areOthersIn || !isInTime || !isVisit)));
   const expectsNotes = hadNotes || accounts !== undefined;
-  const latest = (): SpendingSet | undefined => {
-    if (isNextReady) return next;
-    if (!held && !isInTime && expectsNotes)
-      return {...next, kind: 'room', pace: undefined, all: undefined};
+  const latest = (): SpendingSet => {
+    if (isUsable && isRoundOver) return next;
+    if (isUsable && held.scopeKey !== scopeKey)
+      return {...next, coverage: held.coverage ?? coverage.data, all: held.all};
+    if (!held.pace && !isInTime && expectsNotes) return {...held, coverage: next.coverage, names};
     return held;
   };
   const found = latest();
-  const set = held && found && isSame(held, found) ? held : found;
+  const set = isSame(held, found) ? held : found;
   if (set !== held) setHeld(set);
 
-  const isShown = set?.kind === 'shown';
-  const isRoomKnown = isShown || set?.kind === 'saved' || !expectsNotes || !isVisit;
-  const covered = set?.coverage;
+  const isRoomKnown = set.pace !== undefined || !expectsNotes || set.scopeKey !== scopeKey;
+  const covered = set.coverage;
   const reachable = useMemo(
     () => (covered ? reachableNotes(covered.accounts, accounts, covered.to) : []),
     [covered, accounts],
   );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 
-  const remembers = isShown && !period && set.all && set.coverage ? mayHaveNotes(set) : undefined;
+  const remembers =
+    set.isDrawn && !period && set.all && set.coverage ? mayHaveNotes(set) : undefined;
   useEffect(() => {
     if (remembers !== undefined) rememberSectionCounts({hasNotes: Number(remembers)});
   }, [remembers]);
 
-  const hasFigures = isShown && set.scopeKey === scopeKey && isUsable;
+  const hasFigures = set.isDrawn && set.scopeKey === scopeKey && isUsable;
   return {
     coverage,
     isRoomKnown,
     pace: hasFigures && set.pace && accepted(set.pace.baseCurrency) ? set.pace : undefined,
-    shown: isShown && isCurrencyKnown ? set.pace : undefined,
-    room: [set?.pace, accounts && set?.all].filter((of) => of !== undefined),
-    unscoped: accounts && set?.all,
+    shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
+    room: [set.pace, accounts && set.all].filter((of) => of !== undefined),
+    unscoped: accounts && set.all,
     reachable,
     startedAccounts,
-    names: (id: string) => set?.names.get(id) ?? 'An account',
+    names: (id: string) => set.names.get(id) ?? 'An account',
   };
 }

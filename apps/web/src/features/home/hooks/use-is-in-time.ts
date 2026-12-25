@@ -1,12 +1,30 @@
 import {useEffect, useState} from 'react';
 
-const TOGETHER_FOR_MS = 2000;
+export const TOGETHER_FOR_MS = 2000;
 
-export function useIsInTime() {
-  const [isInTime, setIsInTime] = useState(true);
+let startingTogether: Set<() => void> | undefined;
+
+function endTogether(end: () => void) {
+  if (!startingTogether) {
+    const ends = new Set<() => void>();
+    startingTogether = ends;
+    queueMicrotask(() => (startingTogether = undefined));
+    window.setTimeout(() => ends.forEach((one) => one()), TOGETHER_FOR_MS);
+  }
+  const ends = startingTogether;
+  ends.add(end);
+  return () => ends.delete(end);
+}
+
+export function useIsInTime(round: string | null) {
+  const [overdue, setOverdue] = useState<string | null>(null);
   useEffect(() => {
-    const timer = window.setTimeout(() => setIsInTime(false), TOGETHER_FOR_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return isInTime;
+    if (round === null) return;
+    const cancel = endTogether(() => setOverdue(round));
+    return () => {
+      cancel();
+      setOverdue(null);
+    };
+  }, [round]);
+  return round === null || overdue !== round;
 }

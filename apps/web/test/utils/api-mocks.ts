@@ -186,6 +186,23 @@ export async function holdRequests(
   return Object.assign(() => release(), {held});
 }
 
+export async function staggerHome(page: Page, answers: [string, number][]) {
+  const state = {pending: 0};
+  const releases: (() => void)[] = [];
+  for (const [url, delay] of answers)
+    releases.push(
+      await holdRequests(page, url, {
+        then: async (route) => {
+          state.pending++;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          await route.fallback();
+          state.pending--;
+        },
+      }),
+    );
+  return {state, release: () => releases.forEach((release) => release())};
+}
+
 type StateRoute = (
   scope: MockScope,
   url: MockUrl,
@@ -558,12 +575,4 @@ export function mockMerchantRanking(page: Page) {
       scope: reportScope(period, period),
     });
   });
-}
-
-export function requestsSeen(page: Page, when: (request: Request) => boolean) {
-  const seen: Request[] = [];
-  page.on('request', (request) => {
-    if (when(request)) seen.push(request);
-  });
-  return seen;
 }

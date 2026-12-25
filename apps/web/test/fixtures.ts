@@ -146,7 +146,7 @@ export {accountsPage} from './parts/accounts-page';
 export {addDataSheet} from './parts/add-data-sheet';
 export {categorizeWalk} from './parts/categorize-walk';
 export {filterPanel} from './parts/filter-panel';
-export {home} from './parts/home';
+export {home, onlyMainAccount} from './parts/home';
 export {loginForm} from './parts/login-form';
 export {merchantDetails, merchantPanel} from './parts/merchant-details';
 export {paymentDetails} from './parts/payment-details';
