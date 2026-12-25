@@ -8,9 +8,9 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
+import {usePageContent} from '@/components/shared/page-status';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
-import {WaitingPage} from '@/components/shared/waiting-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
 import {TooltipProvider} from '@/components/ui/tooltip';
@@ -63,11 +63,9 @@ export function CategoryPage({
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (
-          <WaitingPage name='Trends'>
-            <InsightsGate title={title}>
-              <CategoryReport category={category} search={search} />
-            </InsightsGate>
-          </WaitingPage>
+          <InsightsGate title={title}>
+            <CategoryReport category={category} search={search} />
+          </InsightsGate>
         ) : (
           <>
             <InsightsBackLink search={search} title='Category not found' />
@@ -103,7 +101,9 @@ function CategoryTitle({
     <header className='grid justify-items-start gap-1'>
       <InsightsBackLink search={search} title={categoryLabel(category)} />
       <div>
-        <h1 className='text-page-title max-md:hidden'>{categoryLabel(category)}</h1>
+        <h1 tabIndex={-1} className='text-page-title outline-none max-md:hidden'>
+          {categoryLabel(category)}
+        </h1>
         {span !== undefined && (
           <p className='mt-0.5 text-body-small text-muted-foreground'>
             {span ?? <TextBone className='w-[13em]' />}
@@ -142,6 +142,7 @@ function CategoryReport({
   const waiting = !history || (!!calendar && !counted.spending);
   const read = useInsightsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
+  usePageContent(categories !== null);
   const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): InsightsSearch => ({
     period: insightsPeriod(month),

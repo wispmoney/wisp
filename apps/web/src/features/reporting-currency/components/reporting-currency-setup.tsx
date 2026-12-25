@@ -5,6 +5,7 @@ import {Button} from '@/components/core/button';
 import {SelectField} from '@/components/core/select-field';
 import {useRetry} from '@/components/core/use-retry';
 import {BandMessage} from '@/components/shared/band-message';
+import {usePageQuestion} from '@/components/shared/page-status';
 import {WaitingMessage} from '@/components/shared/waiting-message';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
@@ -21,6 +22,7 @@ const codeList = (codes: string[]) =>
     ? codes.join('')
     : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
 
+const QUESTION = 'Which currency should totals use?';
 const OFFLINE = 'Offline\u00a0· Connect to save';
 const NOT_CHOSEN = 'Choose a currency before saving.';
 const SUGGESTED = 'Suggested from your recent transactions.';
@@ -53,18 +55,23 @@ function Setup({settings}: {settings: ReportingCurrency}) {
   const selected = picked ? picked.value : (current ?? settings.suggestion);
   const suggested = selected !== null && current === null && selected === settings.suggestion;
 
-  const {retry: save} = useRetry(saveButton, async () => {
-    const reportFailure = attempt();
-    try {
-      await choose(selected!);
-    } catch (error) {
-      reportFailure(error);
-    }
-  });
+  const placeAfterSaving = usePageQuestion(QUESTION);
+  const {retry: save} = useRetry(
+    saveButton,
+    async () => {
+      const reportFailure = attempt();
+      try {
+        await choose(selected!);
+      } catch (error) {
+        reportFailure(error);
+      }
+    },
+    placeAfterSaving && (() => placeAfterSaving),
+  );
 
   return (
     <BandMessage
-      title='Which currency should totals use?'
+      title={QUESTION}
       after={
         <div className='mt-4 wide:max-w-[62ch]'>
           <SelectField

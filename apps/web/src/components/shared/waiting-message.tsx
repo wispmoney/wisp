@@ -1,26 +1,33 @@
-import {type ReactNode, createContext, use, useEffect, useState} from 'react';
+import {type ReactNode, use, useEffect, useLayoutEffect} from 'react';
 
 import {BandMessage} from './band-message';
-
-const Announce = createContext<(message: string | null) => void>(() => undefined);
+import {PageStatus, pageHeading, usePageStatus} from './page-status';
 
 export function WaitingPage({name, children}: {name: string; children: ReactNode}) {
-  const [message, setMessage] = useState<string | null>();
+  const {text, actions} = usePageStatus(name);
   return (
-    <Announce value={setMessage}>
+    <PageStatus value={actions}>
       {children}
       <p role='status' className='sr-only'>
-        {message === null ? `${name} has loaded` : message}
+        {text}
       </p>
-    </Announce>
+    </PageStatus>
   );
 }
 
 export function WaitingMessage({title, children}: {title: string; children: ReactNode}) {
-  const announce = use(Announce);
-  useEffect(() => {
-    announce(title);
-    return () => announce(null);
-  }, [announce, title]);
-  return <BandMessage title={title}>{children}</BandMessage>;
+  const {waits, waitingHeading} = use(PageStatus)!;
+  useEffect(() => waits(title), [waits, title]);
+  useLayoutEffect(() => {
+    const heading = waitingHeading.current!;
+    return () => {
+      if (heading.matches(':focus'))
+        requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
+    };
+  }, [waitingHeading]);
+  return (
+    <BandMessage title={title} headingRef={waitingHeading}>
+      {children}
+    </BandMessage>
+  );
 }

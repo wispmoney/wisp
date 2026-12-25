@@ -1,5 +1,5 @@
 import {FileUp, Landmark} from 'lucide-react';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {BandMessage} from '@/components/shared/band-message';
@@ -8,9 +8,8 @@ import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 import {useAddData} from '../use-add-data';
 
 export function AddFirstData() {
-  const {importOn, importSettled, bankSync, openImport, openMenu, openConnect, setFirstRun} =
-    useAddData();
-  const offersImport = importOn || !importSettled;
+  const {importOn, bankSync, openImport, openMenu, openConnect, setFirstRun} = useAddData();
+  const [offersImport] = useState(importOn);
   const canDrop = useCanDropFiles();
   useEffect(() => {
     setFirstRun(true);

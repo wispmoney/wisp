@@ -2,10 +2,14 @@ import type {BankConnection} from '@wisp/contracts';
 import {ArrowLeftRight, ChartNoAxesColumn, Shapes} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {RowBones} from '@/components/core/row-bones';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
+import {LoadingLabel} from '@/components/shared/loading';
 import {StillSection} from '@/components/shared/still-section';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
+import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
@@ -42,9 +46,20 @@ const FILLS_IN: readonly FillsIn[] = [
   },
 ];
 
-export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
+type GateProps = {title: ReactNode; children: ReactNode};
+
+export function InsightsGate(props: GateProps) {
+  return (
+    <WaitingPage name='Trends'>
+      <Gate {...props} />
+    </WaitingPage>
+  );
+}
+
+function Gate({title, children}: GateProps) {
   const reporting = useReportingCurrency();
   const {bankConnections} = useGetAllBankConnections();
+  const {awaitsImportAnswer} = useAddData();
   const instead = (message: ReactNode) => (
     <>
       {title}
@@ -54,10 +69,17 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
   const connections = bankConnections?.filter(isConnectedBank);
   if (connections && withData(connections).length === 0)
     return instead(
-      <>
-        <AddFirstData />
-        <FillsInList items={FILLS_IN} />
-      </>,
+      awaitsImportAnswer ? (
+        <div aria-busy>
+          <LoadingLabel>Loading Trends</LoadingLabel>
+          <RowBones count={insightsRows().categories} columns={2} />
+        </div>
+      ) : (
+        <>
+          <AddFirstData />
+          <FillsInList items={FILLS_IN} />
+        </>
+      ),
     );
   if (reporting.data?.setupRequired && reporting.data.currency === null)
     return instead(<ReportingCurrencySetup />);

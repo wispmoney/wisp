@@ -1,17 +1,25 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account} from '@wisp/contracts';
+import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
+  FILE_IMPORT_OFF,
   fulfillJson,
   holdRequests,
   stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  gapBetween,
+  layoutShifts,
+} from '../../utils/layout';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -49,8 +57,8 @@ async function openHome(page: Page) {
   await importList;
 }
 
-async function dropOn(page: Page, area: Locator) {
-  const transfer = await page.evaluateHandle(
+const statementTransfer = (page: Page) =>
+  page.evaluateHandle(
     ({name, content}) => {
       const data = new DataTransfer();
       data.items.add(new File([content], name));
@@ -58,9 +66,23 @@ async function dropOn(page: Page, area: Locator) {
     },
     {name: FILE.name, content: STATEMENT},
   );
+
+async function dropOn(page: Page, area: Locator) {
+  const transfer = await statementTransfer(page);
   await area.dispatchEvent('dragenter', {dataTransfer: transfer});
   await area.dispatchEvent('dragover', {dataTransfer: transfer});
   await area.dispatchEvent('drop', {dataTransfer: transfer});
+}
+
+async function dropIsHandled(page: Page) {
+  const transfer = await statementTransfer(page);
+  return page
+    .getByRole('main')
+    .evaluate(
+      (main, dataTransfer) =>
+        !main.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer})),
+      transfer,
+    );
 }
 
 const IMPORTS = `${API_URL}/bank-imports`;
@@ -140,6 +162,72 @@ test.describe('First run', () => {
       .poll(() => gapBetween(home(page).phoneBalance, home(page).emptyStateTitle))
       .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
     await expectAccessible(page);
+  });
+
+  for (const {path, name} of [
+    {path: '/', name: 'Home'},
+    {path: '/trends', name: 'Trends'},
+  ])
+    test(`an empty ${name} offers nothing before Wisp knows importing is off, then only Add data`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const main = page.getByRole('main');
+      const title = main.getByRole('heading', {name: /^See where your money goes/});
+      const release = await holdRequests(page, IMPORTS, {
+        method: 'GET',
+        then: (route) => fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+      });
+      try {
+        const connections = page.waitForResponse(`${API_URL}/bank-connections`);
+        await page.goto(path);
+        await (await connections).finished();
+        await expect(main.locator('[aria-busy="true"]').first()).toBeVisible();
+        await expect(title).toHaveCount(0);
+        expect(await dropIsHandled(page)).toBe(true);
+      } finally {
+        release();
+      }
+      await expect(title).toBeVisible({timeout: 1_500});
+      await expect(main.getByRole('button', {name: 'Add data'})).toBeVisible();
+      await expect(main.getByRole('button', {name: 'Choose your bank'})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
+      await expect(page.getByText(dropHint)).toHaveCount(0);
+      expect(await dropIsHandled(page)).toBe(true);
+      await expect(addDataSheet(page).root).toHaveCount(0);
+    });
+
+  test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const main = page.getByRole('main');
+    const addData = main.getByRole('button', {name: 'Add data'});
+    const offers = async () => ({
+      addData: await boxOf(addData),
+      fillsIn: await boxOf(home(page).section('What fills in here')),
+    });
+    const release = await holdRequests(page, IMPORTS, {method: 'GET'});
+    try {
+      await page.goto('/');
+      await expect(home(page).emptyStateTitle).toBeVisible();
+      await expect(addData).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
+      await expect(page.getByText(dropHint)).toHaveCount(0);
+      const before = await offers();
+      const answered = page.waitForResponse(IMPORTS);
+      release();
+      await (await answered).finished();
+      await nextFrames(page);
+      expect(layoutShifts(before, await offers())).toEqual([]);
+    } finally {
+      release();
+    }
+    await expect(page.getByText(dropHint)).toHaveCount(0);
+    await addData.click();
+    await expect(
+      addDataSheet(page).root.getByRole('button', {name: /^Import a statement file/}),
+    ).toBeVisible();
   });
 
   test("Choose your bank on the empty Home opens Add data, which shows the picked bank's steps in the middle of the page", async ({
@@ -290,6 +378,7 @@ test.describe('Home while a new bank fetches', () => {
             syncStatus: 'RATE_LIMITED',
           })),
     );
+    const release = await holdRequests(page, '**/bank-transactions/stands-out?**');
     await page.clock.install({time: HOME_NOW});
     await page.goto('/');
 
@@ -323,8 +412,16 @@ test.describe('Home while a new bank fetches', () => {
 
     await bankData(homeBankData());
     fetched = true;
-    await page.clock.runFor(5_000);
-    await expect(home(page).figure).toHaveText('€1,200.00');
+    try {
+      await page.clock.runFor(5_000);
+      await expect(home(page).figure).toHaveText('€1,200.00');
+      await page.clock.runFor(2_500);
+      await expect(home(page).section('Stands out this month')).toBeVisible();
+      await expect(announced.first()).toHaveText('');
+      await expect(announced.filter({hasText: 'Home has loaded'})).toHaveCount(0);
+    } finally {
+      release();
+    }
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
     await expect(announced.filter({hasText: 'Home has loaded'})).toHaveCount(1);
   });

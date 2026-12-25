@@ -25,6 +25,7 @@ import {
   loseReplies,
   outsideService,
   rateLimited,
+  transformBankConnections,
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
@@ -287,6 +288,94 @@ test.describe('choosing the main currency', () => {
       await expect(save).toBeEnabled();
       await expect(suggested).toBeVisible();
     });
+  });
+
+  test.describe('saving puts focus on what takes the place of the question', () => {
+    test.use({hasTouch: true});
+
+    const inTwoCurrencies = {
+      bankName: 'Example Bank',
+      accounts: [accountIn('EUR'), accountIn('GBP', 3)],
+    };
+    const useGbp = (page: Page) =>
+      page.getByRole('region', {name: QUESTION}).getByRole('button', {name: 'Use GBP'});
+
+    for (const {how, press} of [
+      {how: 'Enter', press: (save: Locator) => save.press('Enter')},
+      {how: 'a tap', press: (save: Locator) => save.tap()},
+    ]) {
+      for (const {path, name} of [
+        {path: '/', name: 'Home'},
+        {path: '/trends', name: 'Trends'},
+      ])
+        test(`on ${name}, with ${how}: the wait, then the page`, async ({page, bankData}) => {
+          await bankData(inTwoCurrencies);
+          await page.goto(path);
+          await press(useGbp(page));
+          const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
+          await expect(recalculating).toBeFocused();
+          await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
+          await expect(recalculating).toBeHidden({timeout: 10_000});
+          await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
+          await expect(page.getByRole('main').getByText(`${name} has loaded`)).toHaveCount(1);
+        });
+
+      test(`on Accounts, with ${how}: the next control`, async ({page, bankData}) => {
+        await bankData(inTwoCurrencies);
+        await page.goto('/accounts');
+        await press(useGbp(page));
+        await expect(useGbp(page)).toBeHidden();
+        await expect(page.locator('main :focus')).toHaveCount(1);
+      });
+    }
+  });
+
+  test('after a first fetch that brings two currencies, Home says the question, not that it has loaded', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    let fetched = false;
+    await transformBankConnections(page, (connections) =>
+      fetched
+        ? connections
+        : connections.map((connection) => ({
+            ...connection,
+            lastSyncedAt: null,
+            lastSuccessfulSyncAt: null,
+            syncStatus: 'RUNNING',
+          })),
+    );
+    await page.goto('/');
+    const announced = page.getByRole('main').locator('p[role="status"]');
+    await expect(announced).toHaveText('Your data is on its way');
+    await connectIn(bankData, 'Example Second Bank', 'GBP', 3);
+    fetched = true;
+    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible({timeout: 15_000});
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(3);
+    await expect(announced).toHaveText(QUESTION);
+  });
+
+  test('after saving on Home, sections known to be empty stay away while the figures are read again', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
+    await page.goto('/');
+    const setup = page.getByRole('region', {name: QUESTION});
+    await expect(setup).toBeVisible();
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
+    await expect(home(page).section('Coming up')).toHaveCount(0);
+    const reads = await holdRequests(page, '**/recurring-series**');
+    try {
+      await setup.getByRole('button', {name: 'Use GBP'}).click();
+      await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
+      await expect.poll(() => reads.held.length).toBeGreaterThan(0);
+      await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
+      await expect(home(page).section('Coming up')).toHaveCount(0);
+    } finally {
+      reads();
+    }
   });
 
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({

@@ -35,7 +35,12 @@ export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
         <ChevronLeft aria-hidden='true' />
       </Link>
       {title ? (
-        <h1 className='min-w-0 truncate px-1 text-center text-section-title'>{title}</h1>
+        <h1
+          tabIndex={-1}
+          className='min-w-0 truncate px-1 text-center text-section-title outline-none'
+        >
+          {title}
+        </h1>
       ) : (
         <span />
       )}

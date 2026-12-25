@@ -2,7 +2,6 @@ import type {SpendingComparison} from '@wisp/contracts';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
-import {WaitingPage} from '@/components/shared/waiting-message';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -29,17 +28,17 @@ export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
       {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
       <TooltipProvider delayDuration={300}>
         <AppBodyLayout>
-          <WaitingPage name='Trends'>
-            <InsightsGate
-              title={
-                <PageHeader>
-                  <h1 className='text-page-title'>Trends</h1>
-                </PageHeader>
-              }
-            >
-              <InsightsReport search={search} onChange={onChange} />
-            </InsightsGate>
-          </WaitingPage>
+          <InsightsGate
+            title={
+              <PageHeader>
+                <h1 tabIndex={-1} className='text-page-title outline-none'>
+                  Trends
+                </h1>
+              </PageHeader>
+            }
+          >
+            <InsightsReport search={search} onChange={onChange} />
+          </InsightsGate>
         </AppBodyLayout>
       </TooltipProvider>
       <MerchantDetails id={search.merchant} onClose={onMerchantClose} />
@@ -60,7 +59,9 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
   return (
     <>
       <PageHeader pinned wrap>
-        <h1 className='min-w-0 truncate text-page-title'>Trends</h1>
+        <h1 tabIndex={-1} className='min-w-0 truncate text-page-title outline-none'>
+          Trends
+        </h1>
         <div className='@container max-sm:-mr-3 max-sm:min-w-0 max-sm:grow max-sm:basis-44 sm:ml-2 sm:w-72'>
           <PeriodStepper
             period={period}
