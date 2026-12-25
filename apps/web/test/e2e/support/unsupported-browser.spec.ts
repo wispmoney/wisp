@@ -1,4 +1,5 @@
 import {expect, test} from '../../fixtures';
+import {atLargeText, boxOf} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
 
@@ -24,6 +25,11 @@ test('a browser below the supported minimum shows which browsers Wisp works in i
   await expect
     .poll(() => symbol.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
+  const last = page.getByText('Update this browser, or switch to one of these.');
+  const [top, bottom] = await Promise.all([symbol, last].map(boxOf));
+  expect(Math.abs((top.y + bottom.y + bottom.height) / 2 - 422)).toBeLessThan(2);
+  await expect(last).toHaveCSS('font-size', '16px');
+  await atLargeText(page, () => expect(last).toHaveCSS('font-size', '24px'));
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
 });

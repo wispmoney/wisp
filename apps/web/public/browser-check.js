@@ -15,27 +15,36 @@
 
   var dark = !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   var paper = dark ? '#0d0c0d' : '#fffdfc';
-  document.documentElement.style.background = paper;
+  var page = document.documentElement;
+  page.style.background = paper;
+  page.style.height = '100%';
+  document.body.style.margin = '0';
+  document.body.style.height = '100%';
 
+  var screen = document.createElement('div');
+  var place = 'display:table;box-sizing:border-box;width:100%;height:100%;padding:0 1.25rem';
+  screen.setAttribute('style', place);
+  var middle = document.createElement('div');
+  middle.setAttribute('style', 'display:table-cell;vertical-align:middle');
+  screen.appendChild(middle);
   var message = document.createElement('div');
   var look =
-    'max-width:24rem;margin:0 auto;padding:18vh 1.25rem 2rem;text-align:center;font:16px/1.5 Arial,sans-serif;background:' +
-    paper +
-    ';color:' +
+    'max-width:24rem;margin:0 auto;padding:2rem 0;text-align:center;font:100%/1.5 Arial,sans-serif;color:' +
     (dark ? '#b9adb4' : '#6c6167');
   message.setAttribute('style', look);
+  middle.appendChild(message);
 
   var ink = 'color:' + (dark ? '#faf7f6' : '#211b1f');
   var lines = [
     [
       'h1',
       'This browser is too old for Wisp',
-      'margin:12px 0;font:500 1.6rem/1.15 Georgia,serif;letter-spacing:-0.02em;' + ink,
+      'margin:0.75rem 0;font:500 1.6rem/1.15 Georgia,serif;letter-spacing:-0.02em;' + ink,
     ],
     [
       'p',
       'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
-      'margin:0 0 12px',
+      'margin:0 0 0.75rem',
     ],
     ['p', 'Update this browser, or switch to one of these.', 'margin:0;' + ink],
   ];
@@ -47,13 +56,13 @@
   }
 
   var root = document.getElementById('root');
-  root.parentNode.replaceChild(message, root);
+  root.parentNode.replaceChild(screen, root);
 
   var script = document.querySelector('script[src$="browser-check.js"]');
   if (!script) return;
   var symbol = document.createElement('img');
   symbol.src = script.src.replace(/[^/]*$/, dark ? 'mark-dark.svg' : 'mark-light.svg');
   symbol.alt = '';
-  symbol.setAttribute('style', 'width:64px;height:64px');
+  symbol.setAttribute('style', 'width:4rem;height:4rem');
   message.insertBefore(symbol, message.firstChild);
 })();
