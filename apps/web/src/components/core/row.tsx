@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {FittingText, type FittingTexts} from './fitting-text';
 import {WordBone} from './line-bone';
-import {COLUMNS, LEAD_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
+import {COLUMNS, FOLDED_ROOM, LEAD_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
@@ -55,6 +55,7 @@ const NARROW = {
   row: cn(
     '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
     'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:pl-(--row-inset)',
+    FOLDED_ROOM,
     'folded-row:after:order-2 folded-row:after:basis-full',
   ),
   text: 'folded-row:contents',
@@ -162,7 +163,9 @@ function drawList({
   return {
     className: cn(
       LINE,
-      detail || cells ? ['grid', cells ? cellColumns : plain, detail && NARROW.row] : ONE_LINE,
+      detail || cells
+        ? ['grid', cells ? cellColumns : plain, detail && NARROW.row]
+        : ONE_LINE,
     ),
     children: (
       <>
