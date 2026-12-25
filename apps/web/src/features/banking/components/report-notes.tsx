@@ -8,7 +8,13 @@ import {cn} from '@/utils/cn';
 import {dayLabel} from '@/utils/day-labels';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {type ScopeNotes, canLeaveOut, missingDaysNote, newAccountNote} from '../utils/scope-notes';
+import {
+  type NoteLine,
+  type ScopeNotes,
+  missingDaysNote,
+  newAccountNote,
+  noteLines,
+} from '../utils/scope-notes';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
 const LINE = 'min-h-control content-center font-text text-control text-ink-quiet';
@@ -22,57 +28,65 @@ type NotesProps = {
 };
 
 function Notes({notes, names, onLeaveOut, showAll, onShowAll, live}: NotesProps & {live: boolean}) {
-  const {chosen, through, behind, others, outOfDate} = notes;
+  const {through, behind, others} = notes;
   const behindNames = behind.map(names).join(' and ');
-  return (
-    <>
-      {chosen && (
-        <p
-          data-testid={live ? 'scope-band' : undefined}
-          className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
-        >
-          <span className='min-w-0 wrap-anywhere'>{chosen.map(names).join(', ')}</span>{' '}
-          <TextLink
-            {...showAll}
-            data-report-opener={live ? 'show-all' : undefined}
-            onClick={(event) => {
-              if (opensNewTab(event)) return;
-              event.preventDefault();
-              onShowAll();
-            }}
+  const line = (note: NoteLine) => {
+    switch (note.kind) {
+      case 'chosen':
+        return (
+          <p
+            key='chosen'
+            data-testid={live ? 'scope-band' : undefined}
+            className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
           >
-            Show all accounts
-          </TextLink>
-        </p>
-      )}
-      {canLeaveOut(notes) && (
-        <p
-          data-testid={live ? 'held-back' : undefined}
-          className={cn(TEXT_ROW, 'min-h-control text-control text-negative')}
-        >
-          <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
-            <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />
-            {behindNames} {behind.length > 1 ? 'have' : 'has'} no data after{' '}
-            {through ? dayLabel(through) : 'this month started'}
-          </span>{' '}
-          <Button
-            variant='text'
-            data-report-opener={live ? 'leave-out' : undefined}
-            onClick={() => onLeaveOut(others)}
+            <span className='min-w-0 wrap-anywhere'>{note.accounts.map(names).join(', ')}</span>{' '}
+            <TextLink
+              {...showAll}
+              data-report-opener={live ? 'show-all' : undefined}
+              onClick={(event) => {
+                if (opensNewTab(event)) return;
+                event.preventDefault();
+                onShowAll();
+              }}
+            >
+              Show all accounts
+            </TextLink>
+          </p>
+        );
+      case 'behind':
+        return (
+          <p
+            key='behind'
+            data-testid={live ? 'held-back' : undefined}
+            className={cn(TEXT_ROW, 'min-h-control text-control text-negative')}
           >
-            Leave out {behindNames}
-          </Button>
-        </p>
-      )}
-      {outOfDate.map(({bankAccountId, coveredThrough}) => (
-        <p key={bankAccountId} data-testid={live ? 'out-of-date' : undefined} className={LINE}>
-          {coveredThrough
-            ? `${names(bankAccountId)} has no data after ${dayLabel(coveredThrough)}. Its transactions still count.`
-            : `${names(bankAccountId)} has no data yet.`}
-        </p>
-      ))}
-    </>
-  );
+            <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
+              <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />
+              {behindNames} {behind.length > 1 ? 'have' : 'has'} no data after{' '}
+              {through ? dayLabel(through) : 'this month started'}
+            </span>{' '}
+            <Button
+              variant='text'
+              data-report-opener={live ? 'leave-out' : undefined}
+              onClick={() => onLeaveOut(others)}
+            >
+              Leave out {behindNames}
+            </Button>
+          </p>
+        );
+      case 'out-of-date': {
+        const {bankAccountId, coveredThrough} = note.account;
+        return (
+          <p key={bankAccountId} data-testid={live ? 'out-of-date' : undefined} className={LINE}>
+            {coveredThrough
+              ? `${names(bankAccountId)} has no data after ${dayLabel(coveredThrough)}. Its transactions still count.`
+              : `${names(bankAccountId)} has no data yet.`}
+          </p>
+        );
+      }
+    }
+  };
+  return noteLines(notes).map(line);
 }
 
 export function ReportNotes({

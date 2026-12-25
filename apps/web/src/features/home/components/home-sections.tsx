@@ -1,16 +1,12 @@
-import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
-import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {reachableNotes, startedInWindow} from '@/features/banking/utils/scope-notes';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -19,11 +15,13 @@ import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure'
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
-import {FRESHNESS, useLatestTransactions, useStandsOut} from '../api/use-home-reads';
+import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
+import {useSpendingNotes} from '../api/use-spending-notes';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import {useFocusOpener} from '../hooks/use-home-opener';
+import {useIsInTime} from '../hooks/use-is-in-time';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {
@@ -50,6 +48,7 @@ export function HomeSections({
   known,
   band,
   search,
+  mayBeEmpty,
 }: {
   connections: BankConnection[] | undefined;
   connectionsRead: Read;
@@ -57,6 +56,7 @@ export function HomeSections({
   known: boolean;
   band?: ReactNode;
   search: HomeSearch;
+  mayBeEmpty: boolean;
 }) {
   const today = useLocalDate();
   const [layout, setLayout] = useSectionLayout();
@@ -71,11 +71,13 @@ export function HomeSections({
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
+  const isInTime = useIsInTime('visit');
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
   const latest = useLatestTransactions();
+  const isEmptyKnown = !mayBeEmpty || Boolean(latest.data?.total);
   const {
     needs,
     failure: needsFailure,
@@ -91,32 +93,33 @@ export function HomeSections({
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
-  const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
-  const reachable = useMemo(
-    () => (coverage.data ? reachableNotes(coverage.data.accounts, search.accounts, today) : []),
-    [coverage.data, search.accounts, today],
-  );
-  const startedAccounts = useMemo(
-    () => (coverage.data ? startedInWindow(coverage.data) : []),
-    [coverage.data],
-  );
+  const {coverage, pace, isRoomKnown, ...notes} = useSpendingNotes({
+    today,
+    scope: {accounts: search.accounts, period: search.period},
+    reading,
+    all,
+    isCurrencyKnown: known,
+    isAccepted: ({lastCoveredDay, baseCurrency}) =>
+      (lastCoveredDay !== null || isEmptyKnown) && accepted(baseCurrency),
+    hadNotes: counts.hasNotes > 0,
+    areNamesRead: connectionsRead.fetchStatus !== 'fetching',
+    isInTime,
+  });
   const awaited = useAwaitedBanks({
     today,
     coverage: coverage.data,
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
-  const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
-  const pace =
-    known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
-      ? reading.pace
-      : undefined;
   const spendingFailure = useHeldFailure(reading, !reading.pace, {
     scope: JSON.stringify([search.period, search.accounts]),
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
   const standsOut =
-    known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
+    known &&
+    standsOutRead.data &&
+    (standsOutRead.data.items.length > 0 || isEmptyKnown) &&
+    accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
   const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data, {
@@ -125,19 +128,18 @@ export function HomeSections({
   const standsOutRows = band
     ? 0
     : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
-  const due = recurring.data && dueSoon(recurring.data, today);
+  const dueRead = recurring.data && dueSoon(recurring.data, today);
+  const due = dueRead && (dueRowCount(dueRead) > 0 || isEmptyKnown) ? dueRead : undefined;
   const dueRows = due && dueRowCount(due);
   const rows = latestRows({
     standsOut: standsOutRows,
     due: dueRows ?? (comingFailure ? 1 : counts.due),
   });
-  const transactions = latest.data?.transactions.slice(0, rows);
+  const transactions = isEmptyKnown ? latest.data?.transactions.slice(0, rows) : undefined;
 
   const latestCount = transactions?.length;
   const wide = useWide();
   const balanceFailed = !wide && failure !== undefined && !connections;
-  const accountNames = useAccountNames();
-  const names = (id: string) => accountNames.get(id) ?? 'An account';
   const standsOutCount = standsOut?.items.length;
   const isRead = connections !== undefined;
   useEffect(() => {
@@ -157,6 +159,8 @@ export function HomeSections({
   usePageContent(!band && Boolean(pace) && onScreen.every((key) => loaded[key] !== undefined));
   const firstVisit = useFirstVisit({
     sections: onScreen,
+    isRoomKnown: isRoomKnown || band !== undefined,
+    isInTime,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) => isAnswered[key],
   });
@@ -233,13 +237,10 @@ export function HomeSections({
               today={today}
               search={search}
               pace={pace}
-              shown={known ? reading.shown : undefined}
-              unscoped={search.accounts && all.pace}
-              reachable={reachable}
-              startedAccounts={startedAccounts}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
-              names={names}
+              isRoomKnown={isRoomKnown}
+              {...notes}
             />
           )}
           {firstVisit.isTogether ? (

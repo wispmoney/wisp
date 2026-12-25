@@ -3,9 +3,25 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
-import {expect, home, sidebar, test} from '../../fixtures';
-import {type MockMatch, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {boxOf, expectLoaded, gapBetween, layoutShifts, visibleText} from '../../utils/layout';
+import {expect, home, onlyMainAccount, sidebar, test} from '../../fixtures';
+import {
+  type MockMatch,
+  errorReply,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  staggerHome,
+} from '../../utils/api-mocks';
+import {
+  boxOf,
+  expectLoaded,
+  gapBetween,
+  layoutShifts,
+  setTextSize,
+  visibleText,
+} from '../../utils/layout';
+import {placedOn, recordPlaces} from '../../utils/placed';
+import {READ_TRIES, recordQueries} from '../../utils/requests';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -79,23 +95,6 @@ const STAGGER: [string, number][] = [
   ['**/bank-connections/aspsps', 1800],
 ];
 
-async function staggerHome(page: Page, answers = STAGGER) {
-  const state = {pending: 0};
-  const releases: (() => void)[] = [];
-  for (const [url, delay] of answers)
-    releases.push(
-      await holdRequests(page, url, {
-        then: async (route) => {
-          state.pending++;
-          await new Promise((resolve) => setTimeout(resolve, delay));
-          await route.fallback();
-          state.pending--;
-        },
-      }),
-    );
-  return {state, release: () => releases.forEach((release) => release())};
-}
-
 async function settledShifts(page: Page, staggered: {pending: number}) {
   await expect.poll(() => staggered.pending, {timeout: 10_000}).toBe(0);
   await page.evaluate(
@@ -140,18 +139,14 @@ for (const {width, text} of [
     ]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
-    await page.addInitScript((size) => {
-      document.addEventListener('DOMContentLoaded', () => {
-        document.documentElement.style.fontSize = size;
-      });
-    }, text);
+    await setTextSize(page, text);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expect(home(page).section('Needs you')).toContainText('1,240 transactions');
     await expectLoaded(page.getByRole('main'));
 
-    const staggered = await staggerHome(page);
+    const staggered = await staggerHome(page, STAGGER);
     await page.reload();
     const headings = () =>
       page
@@ -193,35 +188,6 @@ for (const {width, text} of [
   });
 }
 
-type Placed = {what: string; frame: number; places: string[]};
-
-declare global {
-  interface Window {
-    __placed: Map<string, Placed>;
-  }
-}
-
-const recordPlaces = (page: Page) =>
-  page.addInitScript(() => {
-    window.__placed = new Map();
-    let frame = 0;
-    const look = () => {
-      frame++;
-      for (const one of document.querySelectorAll('main :is(h2, a, li, button)')) {
-        const region = one.closest('section[aria-label]')?.getAttribute('aria-label');
-        if (!region || !one.checkVisibility() || one.closest('[aria-hidden="true"]')) continue;
-        const what = `${region}: ${one.localName} ${one.textContent}`;
-        const {x, y} = one.getBoundingClientRect();
-        const place = `${Math.round(x)},${Math.round(y)}`;
-        const known = window.__placed.get(what) ?? {what, frame, places: []};
-        if (!known.places.includes(place)) known.places.push(place);
-        window.__placed.set(what, known);
-      }
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  });
-
 const LOWER = ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'];
 
 for (const {when, latest, isLate, width} of [
@@ -250,7 +216,7 @@ for (const {when, latest, isLate, width} of [
     await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
     await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
 
-    const placed = await page.evaluate(() => [...window.__placed.values()]);
+    const placed = await placedOn(page);
     const headings = LOWER.map((name) => placed.find(({what}) => what === `${name}: h2 ${name}`));
     expect(new Set(headings.map((heading) => heading?.frame)).size).toBe(1);
     const firstRow = placed.find(({what}) => what.startsWith('Latest transactions: li'));
@@ -410,19 +376,38 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(home(page).figure).toHaveText('€2,101.50');
 });
 
+const isMonthOfAll = (query: URLSearchParams) =>
+  query.has('scope[period]') && !query.has('scope[bankAccountIds][]');
+
+for (const {all, answer} of [
+  {all: 'has not answered', answer: holdRequests},
+  {all: "can't be read", answer: errorReply},
+])
+  test(`with accounts chosen, another month's figures come as soon as they answer, while the same month of all accounts ${all}`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.goto(await onlyMainAccount(page));
+    await expect(home(page).figure).toHaveText('€1,700.50');
+    const asked = recordQueries(page, /spending-pace$/, isMonthOfAll).all;
+    await answer(page, PACE, {when: (request) => isMonthOfAll(paceQuery(request))});
+    await home(page).monthButton.click();
+    await page.getByRole('menuitemradio').nth(1).click();
+    await expect(home(page).figure).toHaveText('€2,101.50');
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.length, 'before the last try').toBeLessThan(READ_TRIES);
+  });
+
 test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
   page,
 }) => {
   const forAll = (request: Request) => !paceQuery(request).has('scope[bankAccountIds][]');
   await page.goto('/');
   await expect(home(page).figure).toHaveText('€1,700.50');
-  const id = new URL(
-    (await home(page).balance.getByRole('listitem').getByRole('link').getAttribute('href'))!,
-    page.url(),
-  ).searchParams.get('accountId')!;
+  const url = await onlyMainAccount(page);
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
   await refuse(page, PACE, forAll);
-  await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([id]))}`);
+  await page.goto(url);
 
   const {showAll, spending} = home(page);
   const tryAgain = spending.getByRole('button', {name: 'Try again'});

@@ -11,6 +11,7 @@ import type {
 import {
   HOME_NOW,
   homeBankData,
+  lateSavingsHome,
   paid,
   standingOutHome,
   toCategorize,
@@ -29,7 +30,16 @@ import {
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
+import {placedOn, recordPlaces} from '../../utils/placed';
+import {waitForOfflineShell} from '../../utils/saved-data';
 import {spentFigure} from '../../utils/trends';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -84,7 +94,7 @@ async function openSavedHome(page: Page) {
     .getByRole('link', {name: 'Home', exact: true})
     .click();
   await expect(reviewBadge(page, 3)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await waitForOfflineShell(page);
   await page.clock.runFor(1100);
   await expect.poll(() => readCache(page)).not.toBe(null);
 }
@@ -345,6 +355,46 @@ test.describe('saved Home', () => {
   });
 });
 
+test.describe('notes about missing bank data', () => {
+  test.use({timezoneId: 'Europe/Amsterdam'});
+
+  test('opened offline the next morning, Home keeps the room of the notes until the figures come', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    for (const bank of lateSavingsHome()) await bankData(bank);
+    await page.setViewportSize({width: 390, height: 900});
+    await setTextSize(page, '150%');
+    await page.clock.install({time: HOME_NOW});
+    await page.goto('/');
+    await expect(home(page).heldBack).toBeVisible();
+    await expectLoaded(page.getByRole('main'));
+    await waitForOfflineShell(page);
+    await expect
+      .poll(async () => JSON.stringify((await readCache(page))?.clientState.queries))
+      .toContain('"coverage"');
+    await page.clock.setSystemTime(new Date('2026-11-06T08:00:00.000Z'));
+    await recordPlaces(page);
+    await context.setOffline(true);
+    await page.goto('/');
+    await expect(home(page).spending).toContainText("You're offline");
+    const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
+    const income = home(page).spending.getByText('Income', {exact: true}).filter({visible: true});
+    try {
+      await context.setOffline(false);
+      await expect(income).toBeVisible();
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    } finally {
+      release();
+    }
+    await expect(home(page).figure).toBeVisible();
+    const placed = await placedOn(page);
+    expect(placed.find(({what}) => what === 'Spending: span Income')!.places).toHaveLength(1);
+  });
+});
+
 async function appSaving(page: Page) {
   await page.addInitScript(() => {
     const {serviceWorker} = navigator;
@@ -422,7 +472,7 @@ test('a first visit checks the session once, loads only the figures of the serif
     release();
   }
   await expect(savesApp).toHaveCount(1);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await waitForOfflineShell(page);
   expect(requested(/\/accounts\/me$/)).toBe(1);
   expect(requested(/newsreader-figures/)).toBe(1);
   expect(requested(/newsreader-latin-opsz/)).toBe(1);
@@ -498,7 +548,7 @@ for (const {section, first, later} of [
   {
     section: 'Spending',
     first: '**/bank-transactions/spending-pace?**',
-    later: ['**/bank-connections/coverage?**'],
+    later: ['**/reporting-currency'],
   },
   {
     section: 'Total balance',

@@ -16,7 +16,7 @@ type ReadState = {
 };
 export type Read = ReadState & {refetch: () => unknown};
 
-type Press = {end: () => void};
+type Press = {end: () => void; retried: unknown};
 export type HeldFailure = {error: unknown; press: Press | null; hasAnswer: boolean};
 
 const LOADED: ReadState = {isError: false, error: null, fetchStatus: 'idle'};
@@ -38,7 +38,8 @@ export function failureOf(
     if (press && isWaiting(held?.error)) return held;
     return {error: WISP_UNREACHABLE, press, hasAnswer};
   }
-  if (read.isError) return {error: read.error, press, hasAnswer};
+  const isNewError = !press || hasAnswer || read.error !== press.retried;
+  if (read.isError && isNewError) return {error: read.error, press, hasAnswer};
   if (press) return held;
   const isTryingAgain = read.fetchStatus === 'fetching' && held && !isWaiting(held.error);
   return isTryingAgain ? {error: held.error, press, hasAnswer} : null;
@@ -76,8 +77,9 @@ export function useHeldFailure(
   if (!failure) return undefined;
   const retry = () =>
     new Promise<void>((end) => {
-      const press = {end};
-      setLast({failure: {...failure, press, hasAnswer: false}, scope});
+      const press = {end, retried: read.error};
+      const error = navigator.onLine ? failure.error : DEVICE_OFFLINE;
+      setLast({failure: {error, press, hasAnswer: false}, scope});
       const unread = section.reads.filter((one) => one.isError || one.fetchStatus === 'paused');
       const answered = () =>
         setLast((now) =>

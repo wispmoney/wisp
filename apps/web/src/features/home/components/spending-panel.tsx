@@ -63,7 +63,9 @@ type SpendingPanelProps = {
   search: HomeSearch;
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
+  room: ScopedSpendingPace[];
   unscoped: ScopedSpendingPace | undefined;
+  isRoomKnown: boolean;
   reachable: ScopeNotes[];
   startedAccounts: NewAccounts;
   fallbackCurrency: string;
@@ -76,7 +78,9 @@ export function SpendingPanel({
   search,
   pace,
   shown,
+  room,
   unscoped,
+  isRoomKnown,
   reachable,
   startedAccounts,
   fallbackCurrency,
@@ -84,6 +88,7 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const reading = pace && spendingDays(pace);
+  const failed = pace ? undefined : failure;
   const scopeTo = useScopeTo();
   return (
     <section
@@ -94,17 +99,21 @@ export function SpendingPanel({
     >
       <TitleRow today={today} pace={pace} />
       <ReportNotes
-        shown={shown && shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)}
-        reachable={reachable}
+        shown={
+          failed || !shown
+            ? undefined
+            : shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)
+        }
+        reachable={failed ? [] : reachable}
         names={names}
         onLeaveOut={(rest) => scopeTo(rest, 'leave-out', 'show-all')}
         showAll={{to: '/', search: {period: search.period}}}
         onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
       />
-      {!pace && failure ? (
+      {failed ? (
         <FailedLoad
           title="Couldn't load this month's spending"
-          failure={failure}
+          failure={failed}
           className='min-h-reading'
         />
       ) : (
@@ -112,8 +121,9 @@ export function SpendingPanel({
           key={search.accounts?.join() ?? 'all'}
           today={today}
           pace={pace}
-          shown={shown}
           unscoped={unscoped}
+          room={room}
+          isRoomKnown={isRoomKnown}
           startedAccounts={startedAccounts}
           fallbackCurrency={fallbackCurrency}
           reading={reading}
@@ -194,8 +204,9 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
 function Reading({
   today,
   pace,
-  shown,
   unscoped,
+  room,
+  isRoomKnown,
   startedAccounts,
   fallbackCurrency,
   reading,
@@ -204,8 +215,9 @@ function Reading({
 }: {
   today: string;
   pace: ScopedSpendingPace | undefined;
-  shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
+  room: ScopedSpendingPace[];
+  isRoomKnown: boolean;
   startedAccounts: NewAccounts;
   fallbackCurrency: string;
   reading: SpendingDays | undefined;
@@ -228,7 +240,6 @@ function Reading({
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
   const links = pace && day && spendingLinks(pace, day.date, search.accounts);
-  const room = [pace ?? shown, unscoped].filter((of) => of !== undefined);
 
   const toRows = (name: 'figure' | 'only', search: TransactionsSearch, date: string) =>
     linkFrom(name, {to: '/transactions', search}, date);
@@ -312,6 +323,7 @@ function Reading({
         period={search.period}
         chosen={search.accounts}
         room={room}
+        isRoomKnown={isRoomKnown}
         fallbackCurrency={fallbackCurrency}
       />
       {pace && currency && (
@@ -635,6 +647,7 @@ function Stats({
   period,
   chosen,
   room,
+  isRoomKnown,
   fallbackCurrency,
 }: {
   today: string;
@@ -642,6 +655,7 @@ function Stats({
   period: string | undefined;
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
+  isRoomKnown: boolean;
   fallbackCurrency: string;
 }) {
   const linkFrom = useHomeLinks('spending');
@@ -664,7 +678,7 @@ function Stats({
     <FigureRoom
       as='pair'
       longest={widest}
-      className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
+      className={cn('mt-1.5 border-b border-rule pt-1.75 pb-4.5', !isRoomKnown && 'invisible')}
       data-testid='spending-stats'
     >
       <Stat
