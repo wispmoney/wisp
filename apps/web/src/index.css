@@ -1064,6 +1064,9 @@
     left: calc(var(--spacing-way-mark) + 14px);
     border-top: var(--spacing-hairline) solid var(--color-rule);
   }
+  &:focus-visible::after {
+    border-color: transparent;
+  }
 }
 
 @utility step-frame {
@@ -1207,7 +1210,9 @@
     height: var(--spacing-step-weave);
   }
   @media (width >= 1000px) {
-    --weave-bleed: calc(max(0px, (100vw - var(--spacing-step-columns)) / 2) + 25px);
+    --weave-bleed: calc(
+      max(var(--spacing-access-side), (100vw - var(--spacing-step-columns)) / 2) + 25px
+    );
     width: calc(100% + var(--weave-bleed));
     margin: 0 0 30px calc(-1 * var(--weave-bleed));
     & > svg {
