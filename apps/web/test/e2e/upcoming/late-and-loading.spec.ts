@@ -164,44 +164,66 @@ for (const width of [1440, 390])
     }
   });
 
-test('the days that stand after 2 seconds stay where they are when the late bill turns out paid', async ({
+test('the calendar waits as long as the payments do, and no readable day moves when they bring an older late bill', async ({
   page,
 }) => {
+  test.slow();
   await page.setViewportSize({width: 1440, height: 900});
-  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
-  await page.goto('/upcoming');
-  await expect(section(page, 'Late')).toBeVisible();
-
-  await mockRecurringPage(page, recurringLists([PHONE]));
-  const release = await holdRequests(page, EXPECTED, {times: 1});
-  const today = calendarDay(page, TODAY).getByText('15', {exact: true});
-  let before: number;
-  try {
-    await page.reload();
+  await recordReadable(page);
+  for (const bills of [[PHONE], [ENERGY, PHONE]]) {
+    await mockRecurringPage(page, recurringLists(bills));
+    const release = await holdRequests(page, EXPECTED, {times: 1});
+    const today = calendarDay(page, TODAY).getByText('15', {exact: true});
+    try {
+      await page.goto('/upcoming');
+      await expect(today).toBeAttached();
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));
+      await expect(today).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(section(page, 'Late')).toHaveCount(bills.length - 1);
+    await expect(section(page, 'Tuesday 20 October')).toBeVisible();
     await expect(today).toBeVisible();
-    before = (await boxOf(today)).y;
-  } finally {
-    release();
+    expect(await movedTexts(page)).toEqual([]);
   }
-  await expect(section(page, 'Tuesday 20 October')).toBeVisible();
-  await expect(calendarDay(page, '2026-09-24')).toBeDisabled();
-  expect((await boxOf(today)).y).toBeCloseTo(before, 0);
 });
 
-test('on a first visit without an answer, the days stand after 2 seconds', async ({page}) => {
-  await mockRecurringPage(page, recurringLists([PHONE]));
-  const release = await holdRequests(page, LISTS);
-  const today = calendar(page).locator(`[data-day="${TODAY}"] :text-is("15")`);
-  try {
-    await page.goto('/upcoming');
-    await expect(today).toBeAttached();
-    await expect(today).toBeHidden();
-    await expect(today).toBeVisible();
-    await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
-  } finally {
-    release();
-  }
-  await expect(section(page, 'Tuesday 20 October')).toBeVisible();
+test('the late count from All recurring ends at the title when the next 30 days fail to load, and leads nowhere later', async ({
+  page,
+}) => {
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await errorReply(page, EXPECTED, {status: 429});
+  await page.goto('/upcoming?view=all');
+  const late = page.getByRole('button', {name: '1 late', exact: true});
+  await late.press('Enter');
+  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
+  const title = page.getByRole('heading', {name: 'Upcoming', level: 1});
+  await expect(title).toBeFocused();
+
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(section(page, 'Late')).toBeVisible();
+  await expect(section(page, 'Late')).not.toBeFocused();
+});
+
+test('at 1000px and large text, no day moves between Bills and Income, though only Bills has a late day', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1000, height: 900});
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await page.goto('/upcoming');
+  await atLargeText(page, async () => {
+    const heights = () =>
+      calendar(page)
+        .getByRole('button', {includeHidden: true})
+        .evaluateAll((all) => all.map((day) => Math.round(day.getBoundingClientRect().height)));
+    await expect(calendarDay(page, '2026-09-24')).toBeEnabled();
+    const withLate = await heights();
+    await page.getByText('Income', {exact: true}).click();
+    await expect(calendarDay(page, '2026-09-24')).toBeDisabled();
+    expect(await heights()).toEqual(withLate);
+  });
 });
 
 test('after a refresh, a bill just paid moves to Paid only once the next 30 days are read too', async ({
@@ -410,6 +432,11 @@ test('a failed read of the lists alone says so in All recurring too', async ({pa
   await expect(page.getByRole('button', {name: 'Back', exact: true})).toBeVisible();
 });
 
+async function amountHeight(line: Locator, amount: string) {
+  const [figure, whole] = [await boxOf(line.getByText(amount)), await boxOf(line)];
+  return Math.round(figure.y - whole.y);
+}
+
 for (const width of [390, 1440])
   test(`at ${width}px, a late row's amount stands as high as in any row, unless a price hint stands under it`, async ({
     page,
@@ -419,36 +446,36 @@ for (const width of [390, 1440])
     const hinted = bill(8, 'Example Gym', '2026-10-04', {flags: ['LATE', 'HIGHER_THAN_USUAL']});
     await mockRecurringPage(page, recurringLists([plain, hinted, PHONE]));
     await page.goto('/upcoming');
-    const amountIn = async (name: string) => {
-      const line = row(page, name);
-      const [amount, whole] = [await boxOf(line.getByText('€30.00')), await boxOf(line)];
-      return Math.round(amount.y - whole.y);
-    };
+    const heightIn = (name: string) => amountHeight(row(page, name), '€30.00');
     await expect(row(page, 'Example Gym').getByText('Higher than usual')).toBeVisible();
-    expect(await amountIn('Example Rent')).toBe(await amountIn('Example Phone'));
-    expect(await amountIn('Example Gym')).toBeLessThan(await amountIn('Example Phone'));
+    expect(await heightIn('Example Rent')).toBe(await heightIn('Example Phone'));
+    expect(await heightIn('Example Gym')).toBeLessThan(await heightIn('Example Phone'));
   });
 
-test('a price hint without room beside how late the payment is goes, and the amount stands as in any row', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 320, height: 900});
-  const ranged = {
-    ...WATER,
-    amountKind: 'VARIABLE' as const,
-    amountRange: {low: '1987.00', high: '12534.00'},
-  };
-  await mockRecurringPage(page, recurringLists([ranged, bill(9, 'Example Rent', '2026-10-20')]));
-  await page.goto('/upcoming');
-  const late = row(section(page, 'Late'), 'Example Water');
-  await expect(late.getByText('3 days late')).toBeInViewport();
-  await expect(late.getByText('12,534')).toHaveCount(0);
-  const heightOf = async (line: Locator, amount: string) =>
-    Math.round((await boxOf(line.getByText(amount))).y - (await boxOf(line)).y);
-  expect(await heightOf(late, 'about €46')).toBe(
-    await heightOf(row(page, 'Example Rent'), '€30.00'),
-  );
-});
+for (const {width, isUnder} of [
+  {width: 390, isUnder: false},
+  {width: 320, isUnder: true},
+])
+  test(`at ${width}px, a late row keeps its whole line ${isUnder ? 'under' : 'beside'} the amount, and a price hint without room is only spoken`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const ranged = {
+      ...WATER,
+      amountKind: 'VARIABLE' as const,
+      amountRange: {low: '198700.00', high: '1253400.00'},
+    };
+    await mockRecurringPage(page, recurringLists([ranged, PHONE]));
+    await page.goto('/upcoming');
+    const late = row(section(page, 'Late'), 'Example Water');
+    const line = late.getByText('Expected 12 Oct · 3 days late');
+    await expect(line).toBeInViewport({ratio: 0.9});
+    expect((await boxOf(line)).width).toBeGreaterThan(100);
+    await expect(late.getByRole('button')).toHaveAccessibleName(/€198,700–€1,253,400/);
+    await expect(late.getByText('€198,700–€1,253,400')).not.toBeInViewport({ratio: 0.1});
+    const [amount, words] = [await boxOf(late.getByText('about €46')), await boxOf(line)];
+    expect(amount.y + amount.height <= words.y + 1).toBe(isUnder);
+  });
 
 for (const at of [atUsualText, atLargeText])
   for (const width of [320, 390])
@@ -464,7 +491,7 @@ for (const at of [atUsualText, atLargeText])
         const [box, words, mark] = [
           await boxOf(day),
           await boxOf(day.getByText('Tue', {exact: true})),
-          await boxOf(day.locator('.ring-2')),
+          await boxOf(day.getByTestId('payment-mark')),
         ];
         expect(words.y - box.y).toBeGreaterThanOrEqual(8);
         expect(box.y + box.height - mark.y - mark.height).toBeGreaterThanOrEqual(8);

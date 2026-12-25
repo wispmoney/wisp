@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {calendarDay, detail, figureOf, row, section} from '../../utils/upcoming';
+import {calendarDay, detail, figureOf, row, section, showAllRecurring} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -159,6 +159,28 @@ for (const {press, address, shown} of [
     await page.goto(link);
     await pressAndLeave();
   });
+
+test('the late count in All recurring ends at Late and leaves no Back step behind', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(phoneBill('2026-10-22'));
+  await at(page, '2026-10-22');
+  await page.goto('/help');
+  await page.goto('/upcoming');
+  await showAllRecurring(page);
+  await row(page, PHONE).first().getByRole('button').click();
+  await expect(detail(page)).toContainText(PHONE);
+  await page.keyboard.press('Escape');
+  await expect(detail(page)).toBeHidden();
+  await page.getByRole('button', {name: '1 late', exact: true}).click();
+  const late = section(page, 'Late');
+  await expect(late).toBeFocused();
+  await expect(late).toBeInViewport({ratio: 1});
+  await expect(row(late, PHONE)).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/help$/);
+});
 
 test('All recurring opens when only the next 30 days fail', async ({page, bankData}) => {
   await bankData(phoneBill('2026-10-15'));
