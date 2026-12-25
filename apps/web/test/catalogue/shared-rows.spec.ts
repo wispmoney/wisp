@@ -289,31 +289,35 @@ test('a line without an action keeps its height on one line, and room above and 
   page,
 }) => {
   await openSections(page, {sections: ['lists']});
-  const roomIn = async (name: string) => {
-    const [line, ...parts] = await sample(page, name)
+  const roomIn = (name: string) =>
+    sample(page, name)
       .locator(':scope > div')
-      .evaluate((row) =>
-        [row, ...row.children].map((part) => part.getBoundingClientRect().toJSON()),
-      );
-    return {
-      height: line.height,
-      wraps: parts[parts.length - 1].top >= parts[0].bottom - 1,
-      room: Math.min(
-        ...parts.map((part) => Math.min(part.top - line.top, line.bottom - part.bottom)),
-      ),
-    };
-  };
-  for (const {width, text, at} of sizesAt([320, 390, 999, 1440])) {
+      .evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        const parts = [...row.children].map((part) => part.getBoundingClientRect());
+        return {
+          height: line.height,
+          wraps: parts[1].top >= parts[0].bottom - 1,
+          room: Math.min(
+            ...parts.map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+          ),
+        };
+      });
+  for (const [width, height] of [
+    [320, 64],
+    [390, 64],
+    [999, 64],
+    [1440, 51],
+  ]) {
     await page.setViewportSize({width, height: 900});
-    await text(page, async () => {
-      for (const name of ['row-line', 'row-line-detail', 'row-line-wrapped']) {
-        const line = await roomIn(name);
-        expect(line.room, `${name} at ${at}`).toBeGreaterThanOrEqual(6);
-        if (text === atUsualText && !line.wraps)
-          expect(line.height, `${name} at ${at}`).toBe(width < 1000 ? 64 : 51);
-      }
-      expect((await roomIn('row-line-wrapped')).wraps, at).toBe(true);
-    });
+    for (const name of ['row-line', 'row-line-detail'])
+      expect(await roomIn(name), `${name} at ${width}px`).toMatchObject({height, wraps: false});
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        expect((await roomIn('row-line-wrapped')).wraps).toBe(true);
+        for (const name of ['row-line', 'row-line-detail', 'row-line-wrapped'])
+          expect((await roomIn(name)).room, `${name} at ${width}px`).toBeGreaterThanOrEqual(6);
+      });
   }
 });
 
