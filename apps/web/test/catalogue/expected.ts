@@ -1071,12 +1071,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
-      part: '[data-bone-row] > span',
-      both: {height: 42, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
+      part: '.row-bones',
+      both: {height: 39.94, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
+      wide: {height: 38},
     },
     {
       sample: 'bones',
-      part: '[data-bone-row]:nth-child(2) > span',
+      part: '[data-bone-row]:nth-child(2) .row-bones',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
@@ -1535,8 +1536,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'select-field-action',
       part: 'button[data-variant=primary]',
-      both: {height: 48},
-      wide: {height: 40},
+      both: {height: 48, width: 350, paddingLeft: 16, paddingRight: 16},
+      wide: {height: 40, width: 107.19, paddingLeft: 24, paddingRight: 24},
     },
     {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
     {sample: 'select-field-press', part: 'button', ...PRESS},

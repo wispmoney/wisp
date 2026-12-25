@@ -639,7 +639,10 @@
   --spacing-ring-gap: calc(var(--focus-width) + 3px);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
-  --spacing-bone-strip: 2.625rem;
+  --spacing-bone-strip: max(
+    var(--spacing-bone-mark),
+    1.28 * var(--text-row) + 1.35 * var(--text-detail) + --spacing(0.75)
+  );
   --spacing-bone-mark: 38px;
   --spacing-sheet-header: 53px;
   --spacing-popover-header: 44px;
@@ -1051,13 +1054,13 @@
   background:
     radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) 0 center /
       var(--spacing-bone-mark) var(--spacing-bone-mark),
-    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(var(--spacing) * 1.25) /
+    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(var(--spacing) * 0.75) /
       var(--bone-name, 32%) calc(var(--spacing) * 3.25),
-    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(var(--spacing) * 7) / 44%
+    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(100% - var(--spacing)) / 44%
       calc(var(--spacing) * 2.25),
     linear-gradient(var(--color-bone) 0 0) right center / 17% calc(var(--spacing) * 3.25);
   background-repeat: no-repeat;
-  :nth-child(even) > & {
+  [data-bone-row]:nth-child(even) & {
     --bone-name: 22%;
   }
 }
@@ -2070,6 +2073,9 @@
 @layer base {
   * {
     @apply border-border;
+  }
+  h1:focus {
+    outline: none;
   }
   html {
     --color-background: var(--color-paper);

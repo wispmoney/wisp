@@ -5,6 +5,7 @@ import {openCatalogue} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
+  atTextSize,
   atUsualText,
   boxOf,
   expectOwnFonts,
@@ -320,12 +321,31 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
     });
 });
 
-test('grey rows keep room for both of their lines at 150% text', async ({page}) => {
-  await page.setViewportSize({width: 390, height: 900});
-  await openCatalogue(page, {sections: ['loading']});
-  const shape = page.locator('[data-sample="bones"] [data-bone-row] > span').first();
-  await atLargeText(page, async () => expect((await boxOf(shape)).height).toBeCloseTo(63, 0));
-});
+for (const {width, alike} of [
+  {width: 390, alike: [['bones', 'row-dated']]},
+  {
+    width: 1280,
+    alike: [
+      ['bones', 'row-dated'],
+      ['bones-cells', 'row-cells'],
+    ],
+  },
+])
+  for (const percent of [100, 125, 150])
+    test(`grey rows are as high as the rows they stand for at ${width}px and ${percent}% text`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await openCatalogue(page, {sections: ['lists', 'loading']});
+      const heightOf = async (place: string) => (await boxOf(page.locator(place).first())).height;
+      await atTextSize(page, percent, async () => {
+        for (const [grey, real] of alike) {
+          const row = await heightOf(`[data-sample="${grey}"] [data-bone-row]`);
+          expect(row).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
+          expect(await heightOf(`[data-sample="${grey}"] .row-bones`)).toBeLessThanOrEqual(row);
+        }
+      });
+    });
 
 for (const text of [atUsualText, atLargeText])
   test(`the small dock has its icons in the middle and no names ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
