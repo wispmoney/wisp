@@ -35,7 +35,8 @@ export function YourData() {
       <Button
         ref={opener}
         variant='text'
-        className='text-center text-ink-quiet'
+        tone='quiet'
+        className='text-center'
         onClick={() => setOpen(true)}
       >
         {TITLE}

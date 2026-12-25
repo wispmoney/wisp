@@ -13,20 +13,20 @@ import {
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
-import {useBankSync} from '@/hooks/use-current-account';
+import {useBankSync, useCurrentAccountId} from '@/hooks/use-current-account';
+import {takeConnectingBank} from '@/utils/connecting-bank';
 
-import {takeConnectingBank, useConnectBank} from '../api/use-connect-bank';
+import {useConnectBank} from '../api/use-connect-bank';
+import {useReturnFocus} from '../hooks/use-return-focus';
 import {
   type AddData,
   type AddDataAsk,
   AddDataContext,
   type ConnectResult,
-  type Connecting,
   type Opener,
   type StepsState,
   useAddData,
 } from '../use-add-data';
-import {useReturnFocus} from '../use-return-focus';
 import {ADD_DATA_PATH} from '../utils/add-data-address';
 import type {StepsHandle} from './add-data-steps';
 
@@ -54,8 +54,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   if (isShown && !wanted) setWanted(true);
   const rememberOpener = useReturnFocus();
-  // React: StrictMode runs effects twice in development.
-  const returnedBank = useRef<Connecting | null>(null);
+  const accountId = useCurrentAccountId();
   const firstRunRef = useRef(false);
 
   const ask = useCallback(
@@ -81,17 +80,14 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
-      connectReturned: (result: ConnectResult) => {
-        const connecting = takeConnectingBank() ?? returnedBank.current;
-        returnedBank.current = connecting;
-        ask({kind: 'returned', result, connecting});
-      },
+      connectReturned: (result: ConnectResult, entry: string) =>
+        ask({kind: 'returned', result, connecting: takeConnectingBank(accountId), entry}),
       importDropped: (files: File[]) => ask({kind: 'drop', files}),
       setFirstRun: (shown: boolean) => {
         firstRunRef.current = shown;
       },
     }),
-    [ask],
+    [accountId, ask],
   );
   const value = useMemo<AddData>(
     () => ({

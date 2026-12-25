@@ -4,7 +4,7 @@ import {useCallback, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
 
-import type {Opener} from './use-add-data';
+import type {Opener} from '../use-add-data';
 
 type Remembered = {entry: string; name: string; nth: number};
 

@@ -14,6 +14,7 @@ import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-accou
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
+import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {readStorage, writeStorage} from '@/utils/storage';
@@ -145,7 +146,10 @@ export function createOfflinePersistence(
       if (account.id !== signedInAccountId) signOut({expired});
       return;
     }
-    if (!signedInAccountId && !expired) forgetReturnPage();
+    if (!signedInAccountId && !expired) {
+      forgetReturnPage();
+      forgetConnectingBank();
+    }
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})

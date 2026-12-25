@@ -1,9 +1,7 @@
-import type {BankConnectionAspsp} from '@wisp/contracts';
 import {createContext, useContext} from 'react';
 
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
-
-export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
+import type {Connecting} from '@/utils/connecting-bank';
 
 export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
 
@@ -17,11 +15,7 @@ export type AddDataAsk =
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
-  | {kind: 'returned'; result: ConnectResult; connecting: Connecting | null};
-
-export type Origin = {index: number | null; href: string; firstRun: boolean};
-
-export type Connecting = {bank: ConnectingBank; from: Origin | null};
+  | {kind: 'returned'; result: ConnectResult; connecting: Connecting | null; entry: string};
 
 export type StepsState = {open: boolean; busy: boolean};
 
@@ -30,7 +24,7 @@ export type AddData = {
   openImport: (opener?: Opener) => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
-  connectReturned: (result: ConnectResult) => void;
+  connectReturned: (result: ConnectResult, entry: string) => void;
   importOn: boolean;
   importSettled: boolean;
   awaitsImportAnswer: boolean;

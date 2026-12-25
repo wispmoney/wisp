@@ -1,11 +1,24 @@
 import type {Page} from '@playwright/test';
 import type {
+  Account,
+  BankConnection,
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
   TestBankDataRequest,
 } from '@wisp/contracts';
 
-import {API_URL, accountsPage, addDataPage, expect, sidebar, test} from '../../fixtures';
+import {MOCK_CONNECTION, TARGET_ASPSP} from '../../data/bank-connection.data';
+import {
+  API_URL,
+  accountsPage,
+  addDataPage,
+  expect,
+  home,
+  loginForm,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {
   bankProvider,
   errorReply,
@@ -13,8 +26,10 @@ import {
   fulfillRedirect,
   holdRequests,
   mockApi,
+  mockBankConnections,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, scrollUnderFinger} from '../../utils/layout';
+import {EXAMPLE_IBAN} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL'};
@@ -39,7 +54,10 @@ async function mockConnect(
   await bankProvider(page, AUTHORIZATION_URL, async (route) => {
     const answer = result();
     if (answer === 'connected')
-      await bankData({bankName: BANK.name, accounts: [{name: 'Example Holder'}]});
+      await bankData({
+        bankName: BANK.name,
+        accounts: [{name: 'Example Holder', iban: EXAMPLE_IBAN}],
+      });
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
   });
   return authorizations;
@@ -57,13 +75,19 @@ async function chooseBank(page: Page) {
   return addData;
 }
 
+async function keepBank(page: Page) {
+  const me = await page.request.get(`${API_URL}/accounts/me`);
+  const {id: accountId} = (await me.json()) as Account;
+  await page.evaluate(
+    (saved) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(saved)),
+    {...BANK, accountId},
+  );
+}
+
 async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
   await page.goto('/help');
   await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
-  await page.evaluate(
-    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
-    BANK,
-  );
+  await keepBank(page);
   await page.goto(`/accounts?result=${result}`);
   return addDataPage(page);
 }
@@ -90,7 +114,7 @@ test.describe('Connect a bank from Add data', () => {
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
     await expect(
       addData.root.getByRole('list', {name: 'Accounts'}).getByRole('listitem'),
-    ).toHaveText(/Example Holder/);
+    ).toHaveText(/Example Holder••4300/);
     await expect(addData.root.getByRole('status')).toContainText('Transactions received');
 
     await page.reload();
@@ -162,6 +186,136 @@ test.describe('Connect a bank from Add data', () => {
 
     await expect(addData.heading('Example Bank connected')).toBeVisible();
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
+  });
+
+  test('a bank left unfinished with Back is offered again as Resume, until logging out', async ({
+    page,
+    baseURL,
+    bankData,
+    freshAccount: account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await bankProvider(page, AUTHORIZATION_URL, (route) =>
+      route.fulfill({contentType: 'text/html', body: '<p>Example bank</p>'}),
+    );
+    await page.goto('/accounts');
+    const addData = await openConfirm(page);
+    await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
+    await expect(page).toHaveURL(AUTHORIZATION_URL);
+    await page.goBack();
+    await expect(addData.heading('Connect Example Bank')).toBeVisible();
+    await addData.leave();
+    await sidebar(page).addData.click();
+    const resume = addData.root.getByRole('button', {name: /^Resume Example Bank/});
+    await resume.click();
+    await expect(addData.heading('Connect Example Bank')).toBeFocused();
+
+    await page.goto('/settings/profile');
+    await settingsDialog(page).logOutButton.click();
+    await expect(page).toHaveURL(/\/login$/);
+    await loginForm(page).submitWith(account.email, account.password);
+    await home(page).arrived();
+    await sidebar(page).addData.click();
+    await expect(addData.connect).toBeVisible();
+    await expect(resume).toHaveCount(0);
+  });
+
+  test('back from the bank on a slow connection, the outcome is a notice for someone who already went on, and Back leads to where they were', async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    const release = await holdRequests(page, '**/assets/add-data-steps-*.js', {
+      then: (route) => route.continue(),
+    });
+    try {
+      await backFromBank(page, 'cancelled');
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(page).toHaveURL(/\/accounts$/);
+      await sidebar(page).link('Trends').click();
+      await expect(page).toHaveURL(/\/trends$/);
+    } finally {
+      release();
+    }
+    const outcome = toasts(page).filter({hasText: "You didn't finish at Example Bank"});
+    await expect(outcome).toContainText('Nothing was connected.');
+    await expect(page).toHaveURL(/\/trends$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, nothing moves while the accounts arrive and are read`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      test.setTimeout(40_000);
+      await page.setViewportSize({width, height: 900});
+      let connection: BankConnection = {
+        ...MOCK_CONNECTION,
+        syncStatus: 'RUNNING',
+        bankAccounts: MOCK_CONNECTION.bankAccounts.map((account) => ({
+          ...account,
+          currentBalanceAmount: null,
+        })),
+      };
+      await mockBankConnections(page, () => [connection]);
+      const release = await holdRequests(page, `${API_URL}/bank-connections`);
+      const {root, heading} = addDataPage(page);
+      const {name, country} = TARGET_ASPSP;
+      const title = root.getByRole('heading', {level: 1});
+      const stages = root.getByRole('listitem').filter({hasText: 'Access approved'});
+      const leave = root.getByRole('button', {name: 'Go to Home'});
+      const places = async () => {
+        await animationsSettled(root);
+        const boxes = await Promise.all([title, stages, leave].map(boxOf));
+        return boxes.map(({x, y}) => ({x, y}));
+      };
+      let before!: Awaited<ReturnType<typeof places>>;
+      try {
+        await page.goto(
+          `/add-data?step=returned&result=connected&country=${country}&bank=${encodeURIComponent(name)}`,
+        );
+        await expect(heading('Reading your accounts')).toBeVisible();
+        before = await places();
+      } finally {
+        release();
+      }
+      const accounts = root.getByRole('list', {name: 'Accounts'}).getByRole('listitem');
+      await expect(accounts).toHaveCount(2);
+      await expect(root.getByRole('status')).toContainText('Your transactions come next');
+      expect(await places()).toEqual(before);
+
+      connection = {
+        ...MOCK_CONNECTION,
+        lastSyncedAt: new Date().toISOString(),
+        syncStatus: 'SUCCEEDED',
+      };
+      await expect(heading(`${name} connected`)).toBeVisible({timeout: 20_000});
+      expect(await places()).toEqual(before);
+    });
+
+  test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
+    page,
+    baseURL,
+    browserName,
+    bankData,
+  }) => {
+    test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sends touches.");
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await page.setViewportSize({width: 568, height: 320});
+    await page.goto('/accounts');
+    const {root} = await openConfirm(page);
+    const next = root.getByRole('button', {name: 'Continue to Example Bank'});
+    await animationsSettled(root);
+    await expect(next).not.toBeInViewport({ratio: 1});
+    await expect(async () => {
+      await scrollUnderFinger(page, {x: 0, y: 0, width: 568, height: 320}, browserName);
+      await expect(next).toBeInViewport({ratio: 1, timeout: 500});
+    }).toPass();
   });
 
   test('a session refused by the bank list leads from Connect a bank to the login page, also when Home asked for the list first', async ({

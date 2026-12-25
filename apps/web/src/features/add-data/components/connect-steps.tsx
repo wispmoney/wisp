@@ -7,8 +7,10 @@ import {StepPage, StepPoint} from '@/components/core/step-page';
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
 import {BankMark} from '@/features/banking/components/bank-mark';
+import type {ConnectingBank} from '@/utils/connecting-bank';
 
-import type {ConnectingBank, ReturnedResult} from '../use-add-data';
+import type {ReturnedResult} from '../use-add-data';
+import {returnedWords} from '../utils/returned-words';
 
 const KICKER = 'Bank sync';
 const taking = (name: string) => `Taking you to ${name}…`;
@@ -77,8 +79,9 @@ export function ConfirmConnect({
         Your bank sets the date, and Wisp asks you before then. You can disconnect at any time from
         Accounts.
       </StepPoint>
-      <StepPoint icon={<LogIn />} title='You log in at your bank'>
-        Wisp never asks for your bank password.
+      <StepPoint icon={<LogIn />} title='You approve it with your bank'>
+        Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
+        bank password.
       </StepPoint>
     </StepPage>
   );
@@ -137,11 +140,7 @@ export function NotConnected({
               <Button busy={isStarting} busyLabel={taking('your bank')} onClick={onRetry}>
                 Try again
               </Button>
-              <Button
-                variant='text'
-                aria-disabled={isStarting || undefined}
-                onClick={isStarting ? undefined : onPickBank}
-              >
+              <Button variant='text' locked={isStarting} onClick={onPickBank}>
                 Choose another bank
               </Button>
             </>
@@ -149,11 +148,7 @@ export function NotConnected({
             <Button onClick={onPickBank}>Choose a bank</Button>
           )}
           {onImportInstead && (
-            <Button
-              variant='text'
-              aria-disabled={isStarting || undefined}
-              onClick={isStarting ? undefined : onImportInstead}
-            >
+            <Button variant='text' locked={isStarting} onClick={onImportInstead}>
               Import a statement instead
             </Button>
           )}
@@ -161,25 +156,4 @@ export function NotConnected({
       }
     />
   );
-}
-
-function returnedWords(result: ReturnedResult, bank: ConnectingBank | null) {
-  const name = bank?.name ?? 'Your bank';
-  switch (result) {
-    case 'cancelled':
-      return {
-        title: `You didn't finish at ${bank?.name ?? 'your bank'}`,
-        text: `You left ${bank ? `${bank.name}'s` : "your bank's"} website before approving access. Nothing was connected.`,
-      };
-    case 'no_accounts':
-      return {
-        title: `${name} didn't share any accounts`,
-        text: 'Nothing was connected. Try again and choose at least one account to share.',
-      };
-    case 'error':
-      return {
-        title: `${name} didn't connect`,
-        text: "Couldn't finish the connection. Nothing was connected. Try again in a moment.",
-      };
-  }
 }

@@ -8,9 +8,9 @@ import {
 import {type RefObject, useCallback, useLayoutEffect, useRef} from 'react';
 
 import {addressKey} from '@/features/file-import/utils/step-address';
+import type {Origin} from '@/utils/connecting-bank';
 
-import type {Origin} from './use-add-data';
-import {ADD_DATA_PATH, type AddDataSearch, givesWay} from './utils/add-data-address';
+import {ADD_DATA_PATH, type AddDataSearch, givesWay} from '../utils/add-data-address';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -18,7 +18,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-type Place = {key: string; before: string | null; from: Origin | null};
+type Place = {key: string; step: AddDataSearch['step']; before: string | null; from: Origin | null};
 
 const isAddData = ({pathname}: ParsedLocation) => pathname === ADD_DATA_PATH;
 
@@ -53,14 +53,15 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
       expectedRef.current = key;
       leavingRef.current = false;
       if (place && place.before === key && !replace) {
-        placeRef.current = {...place, key, before: null};
+        placeRef.current = {...place, key, step: to.step, before: null};
         return whenLoaded(router, () => router.history.back());
       }
-      const replaces = replace ?? (place !== null && givesWay(place.key));
+      const replaces = replace ?? (place !== null && givesWay(place.step));
       const ends = to.step === 'importing';
       const under = replaces ? (place?.before ?? null) : (place?.key ?? null);
       const next = {
         key,
+        step: to.step,
         before: ends ? null : under,
         from:
           place?.from ??
@@ -133,6 +134,7 @@ export function useFollowedAddress(
     expectedRef.current = null;
     placeRef.current = {
       key,
+      step: search.step,
       before: shown.state.addData?.before ?? null,
       from: shown.state.addData?.from ?? null,
     };

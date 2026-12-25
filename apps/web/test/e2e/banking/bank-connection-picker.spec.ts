@@ -21,9 +21,12 @@ import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
   animationsSettled,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
+  pageScroller,
+  scrollUnderFinger,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -177,17 +180,23 @@ test.describe('Find your bank', () => {
       const {root, search, banks, country} = parts(page);
       const title = root.getByRole('heading', {level: 1});
       const loading = root.getByRole('status').filter({hasText: 'Loading banks…'});
+      const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
       const release = await holdRequests(page, '**/bank-connections/aspsps');
       let before!: Awaited<ReturnType<typeof boxOf>>[];
       try {
         await addDataPage(page).openConnect();
         await animationsSettled(root);
-        before = await Promise.all([boxOf(title), boxOf(loading.locator(':scope > span').nth(1))]);
+        const row = loading.locator(':scope > span').nth(1);
+        await expect(row.locator('.rounded-full')).toHaveCount(2);
+        await expect(row.locator('svg')).toBeVisible();
+        await expect(importInstead).toHaveCount(0);
+        before = await Promise.all([boxOf(title), boxOf(row)]);
       } finally {
         release();
       }
       await expect(banks).toHaveCount(15);
       await expect(loading).toHaveCount(0);
+      await expect(importInstead).toBeVisible();
       expect(layoutShifts(before, await Promise.all([boxOf(title), boxOf(banks.first())]))).toEqual(
         [],
       );
@@ -214,6 +223,19 @@ test.describe('Find your bank', () => {
       const {root, search, banks, country} = parts(page);
       await search.fill('ornskold');
       await expect(banks).toHaveText([/Örnsköld Example BankNetherlands$/]);
+      await search.fill('muster');
+      await expect(banks).toHaveText([/MusterbankAustria$/]);
+      await expect(country).toHaveText('All countries');
+      await search.fill('bank');
+      await expect(banks).toHaveCount(17);
+      await chooseCountry(page, /^Germany/);
+      await expect(country).toHaveText('Germany');
+      await expect(banks).toHaveText([/Beispielbank$/]);
+      await search.fill('muster');
+      await expect(
+        root.getByText('No bank called "muster" in Germany. You can import a statement instead.'),
+      ).toBeVisible();
+      await search.fill('');
       await search.fill('muster');
       await expect(banks).toHaveText([/MusterbankAustria$/]);
       await expect(country).toHaveText('All countries');
@@ -244,8 +266,13 @@ test.describe('Find your bank', () => {
       await expect(countries.filter({hasText: /Finland/})).toHaveText(/2 banks$/);
       await expect(countries.filter({hasText: /Germany/})).toHaveText(/1 bank$/);
       await expectFlag(countries.filter({hasText: /Finland/}));
+      const countrySearch = page.getByRole('combobox', {name: 'Search countries'});
+      await countrySearch.fill('Atlantis');
+      await expect(page.getByText('No country called "Atlantis"')).toBeVisible();
+      await countrySearch.fill('');
       await countries.filter({hasText: /Finland/}).click();
       await expect(country).toHaveText('Finland');
+      await expectFlag(country);
       await expect(banks).toHaveCount(2);
 
       const esimerkki = root.getByRole('option', {name: 'Esimerkki Pankki'});
@@ -305,7 +332,7 @@ test.describe('Find your bank', () => {
     });
   });
 
-  for (const {name, locale, connections, expected} of [
+  for (const {name, locale, connections, files = 0, expected} of [
     {
       name: 'the country of most connected banks',
       locale: 'en-NL',
@@ -316,6 +343,13 @@ test.describe('Find your bank', () => {
       name: "the browser's region without connected banks",
       locale: 'en-FI',
       connections: [],
+      expected: 'Finland',
+    },
+    {
+      name: "the browser's region when only files were imported",
+      locale: 'en-FI',
+      connections: [],
+      files: 1,
       expected: 'Finland',
     },
     {
@@ -330,12 +364,36 @@ test.describe('Find your bank', () => {
 
       test(`starts with ${name}`, async ({page, bankData}) => {
         await connectedIn(bankData, connections);
+        for (let index = 0; index < files; index++)
+          await bankData({statementFiles: true, accounts: [{name: 'Example Card'}]});
         await mockPickerPage(page);
         await page.goto('/accounts');
+        await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+        await expectLoaded(page);
         await addDataPage(page).openConnect();
         await expect(parts(page).country).toHaveText(expected);
       });
     });
+
+  test.describe('on a touch phone', () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+    test('a finger scrolls the bank list', async ({page, browserName, freshAccount: _account}) => {
+      test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sends touches.");
+      await mockPickerPage(page, {banks: WORST_CASE_BANKS});
+      await page.goto('/accounts');
+      await addDataPage(page).openConnect();
+      await chooseCountry(page, /^Germany/);
+      const {root, banks} = parts(page);
+      await expect(banks).toHaveCount(250);
+      await animationsSettled(root);
+      await scrollUnderFinger(page, {x: 0, y: 200, width: 390, height: 560}, browserName);
+      await expect
+        .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
+        .toBeGreaterThan(200);
+      await expect(banks.first()).not.toBeInViewport();
+    });
+  });
 
   test('offers a retry in place of the list when the banks cannot load', async ({
     page,

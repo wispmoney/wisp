@@ -1,4 +1,4 @@
-import {useNavigate} from '@tanstack/react-router';
+import {useNavigate, useRouter} from '@tanstack/react-router';
 import {
   type Ref,
   type RefObject,
@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 
+import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
@@ -18,16 +19,17 @@ import {
   useFileImport,
 } from '@/features/file-import/components/use-file-import';
 import {addressKey} from '@/features/file-import/utils/step-address';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
+import {entryKey} from '@/utils/page-scroller';
 
-import {
-  CONNECT_START_FAILED,
-  CONNECT_START_FAILED_TOAST,
-  connectingBank,
-} from '../api/use-connect-bank';
-import type {AddDataAsk, ConnectingBank, Origin, StepsState} from '../use-add-data';
-import {useFollowedAddress, useStepsAddress} from '../use-steps-address';
+import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
+import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
+import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
+import {NO_SEARCH} from '../utils/bank-search';
+import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NotConnected, SyncUnavailable} from './connect-steps';
 import {FindBank} from './find-bank';
@@ -39,6 +41,12 @@ export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
 const START: AddDataSearch = {};
 const CONNECT_STEPS: readonly unknown[] = ['connect', 'returned'];
+
+function tellReturned(result: ConnectResult, bank: ConnectingBank | null) {
+  const {title, text} = returnedWords(result, bank);
+  const tell = result === 'connected' ? notice : notice.failure;
+  tell(title, {description: text, id: 'bank-connection-returned'});
+}
 
 export function AddDataSteps({
   ref,
@@ -62,8 +70,10 @@ export function AddDataSteps({
   onState: (state: StepsState) => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const accountId = useCurrentAccountId();
   const imports = useBankImports();
-  const [bankSearch, setBankSearch] = useState('');
+  const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
   const {search, before, from, go, close, startedAsFirstRun, moves} = useStepsAddress(firstRunRef);
 
@@ -116,6 +126,11 @@ export function AddDataSteps({
   const busy = BUSY.includes(current.kind);
   useEffect(() => onState({open: isOpen, busy}), [busy, onState, isOpen]);
 
+  const openConnect = useCallback(() => {
+    setBankSearch(NO_SEARCH);
+    go({step: bankSync ? 'find' : 'unavailable'});
+  }, [bankSync, go]);
+
   const answer = useCallback(
     (ask: AddDataAsk) => {
       switch (ask.kind) {
@@ -124,14 +139,15 @@ export function AddDataSteps({
         case 'import':
           return openNew();
         case 'connect':
-          setBankSearch('');
-          return go({step: bankSync ? 'find' : 'unavailable'});
+          return openConnect();
         case 'show':
           return show(ask.step);
         case 'drop':
           return importDropped(ask.files);
         case 'returned': {
           const {bank, from: origin = null} = ask.connecting ?? {};
+          if (entryKey(router.state.location) !== ask.entry)
+            return tellReturned(ask.result, bank ?? null);
           return go(
             {step: 'returned', result: ask.result, bank: bank?.name, country: bank?.country},
             {replace: true, from: origin},
@@ -139,7 +155,7 @@ export function AddDataSteps({
         }
       }
     },
-    [bankSync, go, importDropped, openNew, show],
+    [go, importDropped, openConnect, openNew, router, show],
   );
   useImperativeHandle(ref, () => ({answer}), [answer]);
 
@@ -205,7 +221,7 @@ export function AddDataSteps({
           {...starting}
         />
       );
-    const left = connectingBank()?.bank;
+    const left = connectingBank(accountId)?.bank;
     return (
       <StartPage
         importStep={current}
@@ -214,10 +230,7 @@ export function AddDataSteps({
         leftBank={bankSync && left ? left.name : null}
         onContinue={goOn}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
-        onConnect={() => {
-          setBankSearch('');
-          go({step: bankSync ? 'find' : 'unavailable'});
-        }}
+        onConnect={openConnect}
         onImport={() => openNew({keepsFailure: false})}
         onHistory={() => go({step: 'history'})}
       />

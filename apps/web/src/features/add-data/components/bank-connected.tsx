@@ -1,6 +1,6 @@
 import type {BankConnection} from '@wisp/contracts';
 import {Check, CircleAlert, Clock3, LoaderCircle} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -9,16 +9,24 @@ import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountNames} from '@/features/banking/utils/bank-account-name';
+import {accountNames, besideName, lastDigits} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import type {ConnectingBank} from '@/utils/connecting-bank';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
-import type {ConnectingBank} from '../use-add-data';
+import {CONNECTED_INTRO} from '../utils/returned-words';
 import {BankMarkOf, Joined} from './connect-steps';
 
 type Stage = 'done' | 'now' | 'next' | 'failed';
+
+const LIKELY_ROWS = 2;
+const TRANSACTIONS = {
+  done: 'Transactions received',
+  now: 'Getting your transactions',
+  next: 'Your transactions come next',
+} as const;
 
 const STAGE_ICONS: Record<Stage, ReactNode> = {
   done: <Check className='text-action' />,
@@ -66,35 +74,51 @@ export function BankConnected({
   const shownBank =
     bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
   const isRead = !isReading && !isStuck;
+  const [beganUnknown] = useState(!connection);
+  const reading = {
+    title: 'Reading your accounts',
+    intro:
+      'This can take a few minutes. You can go to Home, which fills in as transactions arrive.',
+  };
+  const done = {
+    title: `${name} connected`,
+    intro: CONNECTED_INTRO,
+  };
+  const rows = connection ? accountRows(connection) : [];
+  const roomLeft = connection && beganUnknown ? LIKELY_ROWS - rows.length : 0;
   return (
     <StepPage
       kicker='Bank sync'
       art={<Joined bank={shownBank} />}
-      title={isReading ? 'Reading your accounts' : `${name} connected`}
-      intro={
-        isReading
-          ? 'This can take a few minutes. You can go to Home, which fills in as transactions arrive.'
-          : 'New transactions arrive by themselves from now on.'
-      }
+      {...(isReading ? reading : done)}
+      room={isReading ? done : reading}
       foot={
         <Button onClick={onDone}>{place === 'Home' ? 'Go to Home' : `Back to ${place}`}</Button>
       }
     >
       {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}
-      {!failure && !connection && <RowBones count={2} />}
-      {connection && (
+      {!failure && (
         <>
-          <ul aria-label='Accounts' className='divide-y divide-rule'>
-            {accountRows(connection).map(({id, title, balance}) => (
-              <li key={id}>
-                <RowLine
-                  leading={<BankMarkOf bank={shownBank} />}
-                  title={title}
-                  value={balance ?? (isRead ? '' : <WordBone className='w-18' />)}
-                />
-              </li>
-            ))}
-          </ul>
+          {!connection && <RowBones count={LIKELY_ROWS} />}
+          {connection && (
+            <ul aria-label='Accounts' className='divide-y divide-rule'>
+              {rows.map(({id, title, digits, balance}) => (
+                <li key={id}>
+                  <RowLine
+                    leading={<BankMarkOf bank={shownBank} />}
+                    title={title}
+                    detail={digits}
+                    value={balance ?? (isRead ? '' : <WordBone className='w-18' />)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {roomLeft > 0 && (
+            <div className='invisible'>
+              <RowBones still count={roomLeft} />
+            </div>
+          )}
           <ul role='status' className='mt-5'>
             <StageLine stage='done'>Access approved</StageLine>
             <Stages connection={connection} isRead={isRead} isStuck={isStuck} />
@@ -110,12 +134,15 @@ function Stages({
   isRead,
   isStuck,
 }: {
-  connection: BankConnection;
+  connection: BankConnection | undefined;
   isRead: boolean;
   isStuck: boolean;
 }) {
   const hasBalances =
-    isRead || connection.bankAccounts.some(({currentBalanceAmount}) => currentBalanceAmount);
+    isRead ||
+    connection?.bankAccounts.some(({currentBalanceAmount}) => currentBalanceAmount !== null) ===
+      true;
+  const stage = transactionStage(isRead, hasBalances);
   if (isStuck)
     return (
       <StageLine stage='failed'>
@@ -127,14 +154,12 @@ function Stages({
       <StageLine stage={hasBalances ? 'done' : 'now'}>
         {hasBalances ? 'Balances received' : 'Getting your balances'}
       </StageLine>
-      <StageLine stage={transactionStage(isRead, hasBalances)}>
-        {isRead ? 'Transactions received' : 'Getting your transactions'}
-      </StageLine>
+      <StageLine stage={stage}>{TRANSACTIONS[stage]}</StageLine>
     </>
   );
 }
 
-function transactionStage(isRead: boolean, hasBalances: boolean): Stage {
+function transactionStage(isRead: boolean, hasBalances: boolean) {
   if (isRead) return 'done';
   return hasBalances ? 'now' : 'next';
 }
@@ -144,6 +169,7 @@ function accountRows({bankAccounts}: BankConnection) {
   return bankAccounts.map((account) => ({
     id: account.id,
     title: names.get(account.id),
+    digits: besideName(names.get(account.id) ?? '', [lastDigits(account)]),
     balance:
       account.currentBalanceAmount === null
         ? null
