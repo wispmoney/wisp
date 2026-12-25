@@ -82,25 +82,30 @@ test.beforeEach(async ({page}) => {
   });
 });
 
-for (const {bills, total} of [
-  {bills: [ENERGY, PHONE], total: '€30.00'},
-  {bills: [ENERGY, WATER, PHONE], total: '€75.50'},
-])
-  test(`with ${bills.length - 1} late, a chosen late day leaves Late whole and first`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1280, height: 844});
-    await mockRecurringPage(page, recurringLists(bills));
-    await page.goto('/upcoming');
-    const late = section(page, 'Late');
-    await calendarDay(page, '2026-09-24').click();
-    const chosen = section(page, 'Thursday 24 September');
-    await expect(row(chosen, 'Example Energy')).toBeVisible();
-    await expect(chosen).toContainText('€30.00');
-    await expect(late.getByRole('listitem')).toHaveCount(bills.length - 1);
-    await expect(late).toContainText(total);
-    expect((await boxOf(late)).y).toBeLessThan((await boxOf(chosen)).y);
-  });
+test('while a late day is chosen, each late payment stands once: under the day, or under Late for the others', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 844});
+  await mockRecurringPage(page, recurringLists([ENERGY, WATER, PHONE]));
+  await page.goto('/upcoming');
+  const late = section(page, 'Late');
+  await expect(late).toContainText('€75.50');
+  await calendarDay(page, '2026-09-24').click();
+  const chosen = section(page, 'Thursday 24 September');
+  await expect(chosen).toContainText('€30.00');
+  await expect(row(page, 'Example Energy')).toHaveCount(1);
+  await expect(row(chosen, 'Example Energy')).toContainText('21 days late');
+  await expect(late.getByRole('listitem')).toHaveCount(1);
+  await expect(late.locator('[data-group-heading]')).toHaveText('Late€45.50');
+  expect((await boxOf(late)).y).toBeLessThan((await boxOf(chosen)).y);
+  await chosen.getByRole('button', {name: 'All dates'}).click();
+  await expect(late.getByRole('listitem')).toHaveCount(2);
+
+  await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
+  await page.goto('/upcoming?day=2026-09-24');
+  await expect(row(chosen, 'Example Energy')).toBeVisible();
+  await expect(late).toHaveCount(0);
+});
 
 for (const {width, height, today, weeks} of [
   {width: 390, height: 844, today: TODAY, weeks: 5},

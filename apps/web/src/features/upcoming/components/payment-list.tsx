@@ -62,7 +62,8 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {late, waiting, coming, later, paid, leftCents, unconverted} = schedule;
+  const {waiting, coming, later, paid, leftCents, unconverted} = schedule;
+  const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
     if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
