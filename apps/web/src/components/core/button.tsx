@@ -4,7 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PRESSABLE, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
+import {LIST_LOOK, PRESSABLE, QUIET_LOOK, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -61,26 +61,36 @@ const WAITS_AT = {
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
+const TEXT_LINK = cn(
+  'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
+  PRESSABLE,
+);
+const LINK_LOOKS = {action: cn(TEXT_LOOK, 'hover:underline'), quiet: QUIET_LOOK} as const;
+
 export function TextLink({
+  look = 'action',
   className,
   children,
   ...props
-}: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
+}: Omit<LinkComponentProps<'a'>, 'children'> & {
+  look?: keyof typeof LINK_LOOKS;
+  children: ReactNode;
+}) {
   return (
     <Link
-      data-variant='text'
-      className={cn(
-        'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
-        PRESSABLE,
-        TEXT_LOOK,
-        'hover:underline',
-        className,
-      )}
+      data-variant={look === 'action' ? 'text' : undefined}
+      className={cn(TEXT_LINK, LINK_LOOKS[look], className)}
       {...props}
     >
       <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
     </Link>
   );
+}
+
+export function ListAnchor(
+  props: Omit<ComponentProps<'a'>, 'href' | 'className'> & {href: string},
+) {
+  return <a className={cn(TEXT_LINK, LIST_LOOK, 'flex')} {...props} />;
 }
 
 export function ButtonLink({
@@ -115,22 +125,32 @@ export function ButtonLink({
   );
 }
 
+const INLINE_LINK = {
+  'data-variant': 'inline',
+  className:
+    'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
+} as const;
+
 export function InlineLink({
   className,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
   return (
-    <Link
-      data-variant='inline'
-      className={cn(
-        'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
-        className,
-      )}
-      {...props}
-    >
+    <Link {...INLINE_LINK} className={cn(INLINE_LINK.className, className)} {...props}>
       <span>{children}</span>
     </Link>
+  );
+}
+
+export function InlineAnchor({
+  children,
+  ...props
+}: Omit<ComponentProps<'a'>, 'href' | 'className'> & {href: string}) {
+  return (
+    <a {...INLINE_LINK} {...props}>
+      <span>{children}</span>
+    </a>
   );
 }
 
