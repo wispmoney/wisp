@@ -107,7 +107,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     total,
     totals,
     totalsPlaceholder,
-    totalsFailed,
+    totalsRead,
     dayTotals,
     isFiltered,
     filters,
@@ -252,6 +252,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
+  const totalsFailure = useHeldFailure(totalsRead, totals === undefined, {
+    scope: JSON.stringify(filters),
+  });
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -298,10 +301,22 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const metaStart = () => {
-    if (isFiltered)
-      return totals && !totalsFailed && !totalsPlaceholder && settled && !noMatches ? (
-        <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
-      ) : null;
+    if (isFiltered) {
+      if (!settled || noMatches) return null;
+      if (totalsFailure)
+        return (
+          <FailedLoad
+            size='line'
+            title="Couldn't load the totals"
+            failure={totalsFailure}
+            className='min-w-0 flex-1 py-0'
+          />
+        );
+      return (
+        totals &&
+        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+      );
+    }
     if (uncategorized > 0)
       return (
         <Button variant='text' onClick={showUncategorized}>
@@ -562,7 +577,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
     <ViewTotals
       inactive={picking}
-      totals={totalsFailed ? undefined : totals}
+      totals={totals}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}

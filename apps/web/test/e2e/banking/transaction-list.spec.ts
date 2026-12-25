@@ -13,7 +13,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
-import {boxOf, visibleText, wheelPage} from '../../utils/layout';
+import {boxOf, layoutShifts, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
@@ -647,4 +647,35 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await expect(list.totalsCount).toHaveCount(0);
   await expect(list.summary).toHaveCount(0);
   await expect(rowParts(list.rows.first()).open).toBeVisible();
+});
+
+test('totals that fail to load say so in their line, and Try again brings them without moving the rows', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await bankData({
+    accounts: [
+      {
+        transactions: ['2026-11-10', '2026-11-09'].map((day, index) =>
+          shopRow(index, day, {category: 'NEEDS_REVIEW'}),
+        ),
+      },
+    ],
+  });
+  let failing = true;
+  await errorReply(page, TOTALS, {status: 404, when: () => failing});
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('/transactions?uncategorized=true');
+  const {rows, summary, categorize} = transactionList(page);
+  await expect(rows).toHaveCount(2);
+  await expect(categorize).toBeVisible();
+  const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
+  await expect(failure).toBeVisible();
+  const before = await boxOf(rows.first());
+  failing = false;
+  await page.getByRole('main').getByRole('button', {name: 'Try again'}).click();
+  await expect(summary).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
 });
