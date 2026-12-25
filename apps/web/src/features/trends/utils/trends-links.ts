@@ -1,7 +1,7 @@
-import {MONTH_PATTERN} from '@/utils/month';
+import {MONTH_PATTERN, monthDates} from '@/utils/month';
 
 import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
-import {lastDayOf} from './shown-period';
+import {type ShownPeriod, calendarPeriodOf, calendarSearch} from './shown-period';
 import type {CalendarPeriod} from './spending-period';
 import {DEFAULT_PERIOD} from './trends-period';
 
@@ -14,17 +14,27 @@ type PeriodSearch = Pick<TrendsSearch, 'interval' | 'period' | 'to'>;
 
 export const cashFlowSearch = (period: CalendarPeriod): PeriodSearch & {tab: 'cash'} => ({
   tab: 'cash',
-  ...(typeof period === 'number'
-    ? {interval: 'year', period: `${period}-01-01`}
-    : {period: `${period}-01`}),
+  ...calendarSearch(period),
 });
 
 export function spendingSearch(period: CalendarPeriod, startDay: number): PeriodSearch {
-  const isYear = typeof period === 'number';
-  const from = isYear ? `${period}-01-01` : `${period}-01`;
-  if (startDay !== 1)
-    return {interval: 'custom', period: from, to: isYear ? `${period}-12-31` : lastDayOf(period)};
-  return isYear ? {interval: 'year', period: from} : {period: from};
+  if (startDay === 1) return calendarSearch(period);
+  return {
+    interval: 'custom',
+    period: calendarSearch(period).period,
+    to: monthDates(typeof period === 'number' ? `${period}-12` : period).to,
+  };
+}
+
+export function tabSearch(
+  tab: TrendsSearch['tab'],
+  period: ShownPeriod,
+  startDay: number,
+): Partial<TrendsSearch> {
+  const at = calendarPeriodOf(period);
+  return tab === 'cash' || at === null || startDay === 1
+    ? {tab}
+    : {tab, ...spendingSearch(at, startDay)};
 }
 
 export function trendsSearch(

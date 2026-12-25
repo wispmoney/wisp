@@ -233,6 +233,30 @@ test('an owner whose month starts on another day opens the calendar month and ye
   await expect(leftOverFigure(page)).toContainText('+€1,000');
 });
 
+test('with another month start day, the calendar month or year stays the same from tab to tab, and steps to the next one', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await startMonthOn(page, 25);
+  await open(page, bankData, '&interval=year&period=2026-01-01');
+  await showTab(page, 'Spending').click();
+  await expect(shownPeriod(page, '1 Jan – 31 Dec')).toBeVisible();
+  await showTab(page, 'Cash flow').click();
+  await expect(shownPeriod(page, '2026')).toBeVisible();
+
+  await page.goto('/trends?tab=cash&period=2026-11-01');
+  await showTab(page, 'Spending').click();
+  await expect(shownPeriod(page, '1 – 30 Nov')).toBeVisible();
+
+  await page.goto('/trends?interval=custom&period=2026-03-01&to=2026-03-31');
+  await showTab(page, 'Cash flow').click();
+  await expect(shownPeriod(page, 'March 2026')).toBeVisible();
+  await page.getByRole('button', {name: 'Next month'}).click();
+  await expect(shownPeriod(page, 'April 2026')).toBeVisible();
+  await expect(page).toHaveURL('/trends?period=2026-04-01&tab=cash');
+});
+
 test('a new owner sees empty slots before the data starts, no usual and no balance change', async ({
   page,
   bankData,

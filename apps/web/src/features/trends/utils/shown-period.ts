@@ -4,7 +4,7 @@ import {
   SPENDING_COMPARISONS,
   type SpendingComparison,
 } from '@wisp/contracts';
-import {endOfMonth, format, parseISO} from 'date-fns';
+import {format, parseISO} from 'date-fns';
 
 import {
   type DayRange,
@@ -13,6 +13,7 @@ import {
   rangeProblem,
 } from '@/features/banking/utils/report-period';
 import {datedRangeLabel} from '@/utils/day-labels';
+import {monthDates} from '@/utils/month';
 
 import type {TrendsSearch} from '../types/trends-search';
 import type {CalendarPeriod} from './spending-period';
@@ -79,19 +80,26 @@ export const periodSearch = ({
   to,
 });
 
-export const lastDayOf = (month: string) => format(endOfMonth(parseISO(month)), 'yyyy-MM-dd');
-
 export function calendarPeriodOf({start, end}: ShownPeriod): CalendarPeriod | null {
   const month = start.slice(0, 7);
   const year = start.slice(0, 4);
-  if (start === `${month}-01` && end === lastDayOf(month)) return month;
+  if (start === `${month}-01` && end === monthDates(month).to) return month;
   return start === `${year}-01-01` && end === `${year}-12-31` ? Number(year) : null;
 }
 
-export const startDayFor = (
-  {tab, period}: Pick<TrendsSearch, 'tab' | 'period'>,
-  startDay: number,
-) => (tab === 'cash' && period?.endsWith('-01') ? 1 : startDay);
+export const calendarSearch = (period: CalendarPeriod) =>
+  typeof period === 'number'
+    ? ({interval: 'year', period: `${period}-01-01`} as const)
+    : {period: `${period}-01`};
+
+export function trendsPeriod(search: TrendsSearch, {today, startDay}: Calendar) {
+  if (search.tab !== 'cash' || !search.period?.endsWith('-01'))
+    return {period: shownPeriod(search, {today, startDay}), startDay};
+  const calendar = {today, startDay: 1};
+  const period = shownPeriod(search, calendar);
+  const at = calendarPeriodOf(period);
+  return {period: at === null ? period : shownPeriod(calendarSearch(at), calendar), startDay: 1};
+}
 
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
