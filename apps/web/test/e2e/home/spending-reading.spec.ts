@@ -110,6 +110,15 @@ for (const {device, viewport} of [
         to: '2026-10-12',
       });
       await expect(spentSummary(page)).toContainText('-€15.00');
+
+      await page.goBack();
+      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await home(page)
+        .spending.getByRole('link', {name: /^Income/})
+        .click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      await page.goBack();
+      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
     });
 
     test('Day by day lists every day from the newest, opens the transactions behind a figure, and Back reads that day', async ({

@@ -9,6 +9,7 @@ import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {Total} from '@/components/core/total';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
+import {usePickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
@@ -64,24 +65,23 @@ export function SpendingReading({
   const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
   const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
-  const [pickedDate, setPickedDate] = useState(openDay ?? null);
+  const [pickedDate, setPickedDate] = usePickedDay(openDay);
   const found = days.findIndex(({date}) => date === pickedDate);
   const picked = found >= 0 ? found : null;
-  const setPicked = (index: number | null) =>
-    setPickedDate(index === null ? null : days[index].date);
   const chart = useRef<HTMLDivElement>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
   const at = picked ?? restIndex;
+  const pick = (date: string) => setPickedDate(date === days[restIndex]?.date ? undefined : date);
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
   const links = pace && day && spendingLinks(pace, day.date, chosen);
 
-  const toRows = (name: 'figure' | 'only', search: TransactionsSearch, date: string) =>
-    linkFrom(name, {to: '/transactions', search}, date);
-  const openRows = (name: 'chart' | 'daily', search: TransactionsSearch, date: string) =>
-    leave({part, name}, {to: '/transactions', search}, date);
+  const toRows = (name: 'figure' | 'only', search: TransactionsSearch) =>
+    linkFrom(name, {to: '/transactions', search});
+  const openRows = (name: 'chart' | 'daily', search: TransactionsSearch) =>
+    leave({part, name}, {to: '/transactions', search});
 
   return (
     <>
@@ -91,9 +91,9 @@ export function SpendingReading({
         currency={currency}
         longest={longestFigure(currency, [...days, ...unscopedDays])}
         picked={picked !== null}
-        link={day?.known && links ? toRows('figure', links.through, day.date) : undefined}
+        link={day?.known && links ? toRows('figure', links.through) : undefined}
         onReset={() => {
-          setPicked(null);
+          setPickedDate(undefined);
           chart.current?.focus({preventScroll: true});
         }}
       />
@@ -121,8 +121,8 @@ export function SpendingReading({
           currency={currency}
           label='Spending up to and including the day'
           valueText={valueText(day, currency, against.name)}
-          onPick={(index) => setPicked(index === restIndex ? null : index)}
-          onOpen={() => day?.known && links && openRows('chart', links.through, day.date)}
+          onPick={(index) => (index === null ? setPickedDate(undefined) : pick(days[index].date))}
+          onOpen={() => day?.known && links && openRows('chart', links.through)}
         />
       ) : (
         <ChartRoom />
@@ -130,7 +130,7 @@ export function SpendingReading({
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           {links && currency && day?.known && day.only !== null && (
-            <TextLink {...toRows('only', links.only, day.date)} data-testid='only-day-link'>
+            <TextLink {...toRows('only', links.only)} data-testid='only-day-link'>
               <span>
                 Only {dayLabel(day.date)},{' '}
                 <LinkEnd icon={<ChevronRight aria-hidden />}>
@@ -170,7 +170,8 @@ export function SpendingReading({
             if (opensNewTab(event)) return;
             event.preventDefault();
             setTableOpen(false);
-            openRows('daily', to, date);
+            pick(date);
+            openRows('daily', to);
           }}
         />
       )}

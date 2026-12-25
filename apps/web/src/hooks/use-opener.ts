@@ -9,6 +9,8 @@ import {type MouseEvent, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {withPickedDay} from './use-picked-day';
+
 type Opener = {part: string; name: string};
 
 declare module '@tanstack/react-router' {
@@ -26,10 +28,10 @@ export type OpenerLink = PageLink & {
 
 export function useLeavePage() {
   const navigate = useNavigate();
-  return (opener: Opener, next: NavigateOptions, day?: string) =>
+  return (opener: Opener, next: NavigateOptions) =>
     void navigate({
       to: '.',
-      search: (previous) => (day ? {...previous, day} : previous),
+      search: withPickedDay,
       state: (previous) => ({...previous, opener}),
       replace: true,
       resetScroll: false,
@@ -38,13 +40,13 @@ export function useLeavePage() {
 
 export function useOpenerLinks(part: string) {
   const leave = useLeavePage();
-  return (name: string, link: PageLink, day?: string): OpenerLink => ({
+  return (name: string, link: PageLink): OpenerLink => ({
     ...link,
     'data-report-opener': name,
     onClick: (event) => {
       if (opensNewTab(event)) return;
       event.preventDefault();
-      leave({part, name}, link, day);
+      leave({part, name}, link);
     },
   });
 }

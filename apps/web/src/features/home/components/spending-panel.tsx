@@ -84,7 +84,7 @@ export function SpendingPanel({
         />
       ) : (
         <SpendingReading
-          key={search.accounts?.join() ?? 'all'}
+          key={JSON.stringify([search.accounts, search.period])}
           part='spending'
           today={today}
           pace={pace}

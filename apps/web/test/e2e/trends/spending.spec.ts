@@ -211,6 +211,52 @@ test('a day is read on the line and in the table, and Back from its transactions
   await expect(label).toHaveText('Spent');
 });
 
+test('Back from every link on the page returns to the picked day, and a day put away stays away', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  const data = withRows(cashFlowBankData(), {
+    ...paid('2026-03-14', '-30.00', 'Example Travel Shop', 'SHOPPING'),
+    currency: 'CHF',
+  });
+  await openTrends(page, bankData, data, '/trends?period=2026-03-01');
+  const {chart, label} = spent(page);
+  const pick = async (key: 'Home' | 'ArrowRight') => {
+    await chart.focus();
+    await page.keyboard.press(key);
+  };
+  await expect(label).toHaveText('Spent');
+  await pick('Home');
+  await expect(label).toHaveText('Spent, to 1 Mar');
+  for (const link of [
+    rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
+    page.getByRole('region', {name: 'One-off purchases'}).getByRole('link').first(),
+    page.getByRole('link', {name: '1 transaction not counted yet'}),
+    page.getByRole('link', {name: 'Every transaction in March'}),
+  ]) {
+    await link.click();
+    await expect(shownPeriod(page, 'March 2026')).toHaveCount(0);
+    await page.goBack();
+    await expect(label).toHaveText('Spent, to 1 Mar');
+    await expect(link).toBeFocused();
+  }
+
+  await pick('ArrowRight');
+  await expect(label).toHaveText('Spent, to 2 Mar');
+  await expect(page).toHaveURL('/trends?period=2026-03-01');
+  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await page.goBack();
+  await expect(label).toHaveText('Spent, to 2 Mar');
+  await page.getByRole('button', {name: 'Reset'}).click();
+  await expect(label).toHaveText('Spent');
+  await expect(page).toHaveURL('/trends?period=2026-03-01');
+  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await page.goBack();
+  await expect(shownPeriod(page, 'March 2026')).toBeVisible();
+  await expect(label).toHaveText('Spent');
+});
+
 test('a finished month is compared with the whole of the month before, whichever is longer, and an earlier day with the same day', async ({
   page,
   bankData,
@@ -224,7 +270,9 @@ test('a finished month is compared with the whole of the month before, whichever
   const {amount, chart, delta} = spent(page);
   await expect(amount).toHaveText('€2,030.00');
   await expect(delta).toHaveText('€1,570.00 less than March March €3,600.00');
-  await expect(rows(page).filter({hasText: 'Shopping'})).toHaveText(/^Shopping.*€230\.00[-−]€70\.00$/);
+  await expect(rows(page).filter({hasText: 'Shopping'})).toHaveText(
+    /^Shopping.*€230\.00[-−]€70\.00$/,
+  );
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(amount).toHaveText('€2,000.00');
