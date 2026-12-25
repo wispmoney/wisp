@@ -1,7 +1,6 @@
-import {type ParsedLocation, useRouter} from '@tanstack/react-router';
+import {useRouter} from '@tanstack/react-router';
 import {useCallback} from 'react';
 
-import {validateSettingsSearch} from '@/hooks/use-settings-view';
 import {isShown} from '@/utils/is-shown';
 import {entryKey, pageScroller} from '@/utils/page-scroller';
 
@@ -10,8 +9,6 @@ type Left = {section: string; top: number; used: string | undefined};
 const leftAt = new Map<string, Left>();
 
 const topOf = (element: Element) => element.getBoundingClientRect().top;
-const hasSettings = ({search}: ParsedLocation) =>
-  validateSettingsSearch(search).settings !== undefined;
 
 function readingEdge(scroller: HTMLElement | null) {
   const padding = getComputedStyle(scroller ?? document.documentElement).scrollPaddingTop;
@@ -60,8 +57,11 @@ export function useKeptPlace() {
       };
       let held = look();
       const move = (element: Element, top: number) => {
-        // Safari: cuts a fraction of a pixel off a scroll, so tiny corrections would add up.
-        target.scrollBy(0, Math.round(topOf(element) - top));
+        target.scrollBy(0, topOf(element) - top);
+        held = look();
+      };
+      const openSection = (id: string) => {
+        document.getElementById(id)?.scrollIntoView();
         held = look();
       };
       const keep = () => {
@@ -92,14 +92,14 @@ export function useKeptPlace() {
           if (isSame && !isChosenAgain) return;
           entry = entryKey(toLocation);
           const left = isChosenAgain ? undefined : leftAt.get(entry);
-          const isSettings = hasSettings(toLocation) || (fromLocation && hasSettings(fromLocation));
-          const next = left ? left.used : toLocation.hash && `#${CSS.escape(toLocation.hash)}`;
-          if (!isSettings) used = next;
+          used = left ? left.used : toLocation.hash && `#${CSS.escape(toLocation.hash)}`;
+          const next = used;
           // Chrome: going back to an address with a hash scrolls to its section and focuses it, just after this event.
           requestAnimationFrame(() => {
             const section = left && document.getElementById(left.section);
             if (section) move(section, left.top);
-            if (next && !isSettings) focus(next);
+            else if (fromLocation) openSection(toLocation.hash);
+            if (next) focus(next);
           });
         }),
       ];

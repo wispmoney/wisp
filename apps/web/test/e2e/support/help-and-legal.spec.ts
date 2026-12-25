@@ -235,12 +235,32 @@ for (const {visitor, isSignedIn} of [
         await expect(stays).toBeFocused();
       });
 
+    for (const {width, openContents} of VIEWPORTS)
+      test(`at ${width}px, going forward to a section after a reload opens it at the top with the focus`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width, height: 700});
+        await page.goto('/privacy');
+        await openContents(page);
+        await enter(sectionLink(page, 'How long data stays'));
+        await expectAtTop(page, 'How long data stays');
+        await page.goBack();
+        await expect(page).toHaveURL(/\/privacy$/);
+        await page.reload();
+        await expect(page.getByRole('heading', {level: 1})).toBeInViewport();
+        await page.goForward();
+        await expect(page).toHaveURL(/#how-long-data-stays$/);
+        await nextFrames(page);
+        await expectAtTop(page, 'How long data stays');
+      });
+
     test('an address changed by hand opens its section with the focus, and one without a section changes nothing', async ({
       page,
     }) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto('/help#i-forgot-my-password');
+      await page.goto('/help');
+      await enter(sectionLink(page, 'I forgot my password'));
       await expectAtTop(page, 'I forgot my password');
       await page.evaluate(() => {
         window.location.hash = 'my-file-couldn-t-be-read';
@@ -385,7 +405,7 @@ for (const {width, isTouch, open} of [
       {
         address: '/help#official-addresses',
         name: 'Is this email or link really from Wisp?',
-        wheel: -200,
+        wheel: -400,
       },
     ])
       test(`Settings opened over ${address} closes to the same place and link`, async ({
@@ -399,7 +419,7 @@ for (const {width, isTouch, open} of [
         await expect(async () => {
           await page.mouse.wheel(0, wheel);
           await expect(link).toBeInViewport({ratio: 1, timeout: 200});
-        }).toPass();
+        }).toPass({intervals: [50]});
         for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
           await expect(async () => {
             const {y} = await boxOf(link);
@@ -415,6 +435,10 @@ for (const {width, isTouch, open} of [
           await expect(link).toBeFocused();
           await expect.poll(async () => layoutShifts(before, (await boxOf(link)).y)).toEqual([]);
         }
+        await page.goForward();
+        await expect(settingsDialog(page).root).toBeVisible();
+        await nextFrames(page);
+        await expect(settingsDialog(page).root).toBeFocused();
       });
   });
 
