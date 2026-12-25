@@ -1,9 +1,9 @@
-import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
-import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {historyFrom} from '@/utils/history';
 import {toCents} from '@/utils/money';
 import {monthDates, shiftMonth} from '@/utils/month';
+
+import {useFiguresAccepted} from './use-figures-accepted';
 
 export type BalanceOverYear = {
   currency: string | null;
@@ -20,13 +20,15 @@ export function useBalanceOverYear(month: string, today: string, known: string |
     today,
     today,
   );
-  const accepted = useSettledCurrencyAccepted();
-  const {isHeld} = useStartData();
+  const accepted = useFiguresAccepted();
   const shown =
     balanceTrend &&
     !isPlaceholderData &&
-    !isHeld &&
-    (balanceTrend.periods.length === 0 || accepted(balanceTrend.baseCurrency));
+    accepted({
+      hasData: balanceTrend.periods.some(({total}) => total !== null),
+      currency: balanceTrend.baseCurrency,
+      hasAmounts: balanceTrend.periods.length > 0,
+    });
   const latest =
     shown && balanceTrend.periods.filter(({start}) => start.slice(0, 7) <= month).pop();
   const knownUntil = known !== null && known < today ? known : today;

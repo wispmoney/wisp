@@ -234,6 +234,39 @@ test.describe('First run', () => {
       await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
     });
 
+  for (const {name, path} of [
+    {name: 'Spending', path: '/trends'},
+    {name: 'Cash flow', path: '/trends?tab=cash'},
+    {name: 'a category', path: '/trends/categories/GROCERIES'},
+  ])
+    test(`${name} without data stays grey and unannounced while its figures answer before the bank connections`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const main = page.getByRole('main');
+      const shape = async () => ({
+        text: await main.innerText(),
+        loading: await main.locator('[aria-busy="true"]').count(),
+      });
+      const figures = await holdRequests(page, /\/bank-transactions\//);
+      const connections = await holdRequests(page, `${API_URL}/bank-connections`);
+      try {
+        await page.goto(path);
+        await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
+        const before = await shape();
+        const reads = [...figures.held];
+        figures();
+        await Promise.all(reads.map(async (read) => (await read.response())!.finished()));
+        await nextFrames(page);
+        expect(await shape()).toEqual(before);
+      } finally {
+        figures();
+        connections();
+      }
+      await expect(main.getByRole('heading', {name: /^See where your money goes/})).toBeVisible();
+      await expect(main.getByText('Trends has loaded')).toHaveCount(0);
+    });
+
   test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
     page,
     freshAccount: _account,

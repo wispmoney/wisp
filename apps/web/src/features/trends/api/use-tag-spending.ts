@@ -3,8 +3,9 @@ import type {BreakdownInterval, PeriodSpendingQuery, ScopedTagSpending} from '@w
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
-import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
+
+import {useFiguresAccepted} from './use-figures-accepted';
 
 export const tagSpendingQuery = (interval: BreakdownInterval, period: string, asOf: string) =>
   queryOptions({
@@ -17,12 +18,15 @@ export const tagSpendingQuery = (interval: BreakdownInterval, period: string, as
   });
 
 export function useTagSpending(interval: BreakdownInterval, period: string, asOf: string) {
-  const accepted = useSettledCurrencyAccepted();
+  const accepted = useFiguresAccepted();
   const {data, isError, error, refetch} = useQuery({
     ...tagSpendingQuery(interval, period, asOf),
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
   });
-  const spending = data && accepted(data.baseCurrency) ? data : undefined;
+  const spending =
+    data && accepted({hasData: data.tags.length > 0, currency: data.baseCurrency})
+      ? data
+      : undefined;
   return {spending, isError: !spending && isError, error, refetch};
 }
