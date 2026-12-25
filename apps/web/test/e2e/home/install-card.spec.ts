@@ -11,6 +11,8 @@ const IPHONE_SAFARI =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
+const STEPS = 'Add Wisp to your Home Screen';
+
 const needRows = (page: Page) =>
   page
     .getByRole('main')
@@ -29,7 +31,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once, last under Needs you, with the browser's steps, Close hides it for good, and Appearance still offers it", async ({
+  test("Home offers it once, last under Needs you, with the browser's steps, and Close hides it for good", async ({
     page,
   }) => {
     await page.goto('/');
@@ -39,7 +41,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     const card = rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
     await card.getByRole('button', {name: 'Add'}).click();
-    const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
+    const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
       /^1Tap Share in the browser's toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
@@ -61,9 +63,14 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.reload();
     await expect(rows.first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+  });
 
+  test('Appearance opens the steps over Settings, and closing them any way leaves Settings open', async ({
+    page,
+  }) => {
     await page.goto('/settings/appearance');
     const install = page.getByRole('button', {name: 'Install Wisp'});
+    const steps = page.getByRole('dialog', {name: STEPS});
     for (const close of [
       () => steps.getByRole('button', {name: 'Close', exact: true}).click(),
       () => page.keyboard.press('Escape'),
