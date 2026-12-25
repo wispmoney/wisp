@@ -131,7 +131,7 @@ const CELL =
 
 const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
-  wrapped: 'tabular-nums min-h-row py-1.5 text-row',
+  wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
   way: cn('way-rule text-nav-title', WAY_ROOM),
 };
