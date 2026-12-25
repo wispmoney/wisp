@@ -470,6 +470,65 @@ test.describe('Connect a bank from Add data', () => {
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
+  test('on a phone, a start that keeps failing says so without scrolling the step', async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 640});
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await page.goto('/accounts');
+    const {root, heading} = await openConfirm(page);
+    await animationsSettled(root);
+    const title = heading('Connect Example Bank');
+    const before = await boxOf(title);
+    const button = root.getByRole('button', {name: /^(Continue to|Try again)/});
+    for (const name of ['Continue to Example Bank', 'Try again', 'Try again']) {
+      await expect(button).toHaveAccessibleName(name);
+      const answered = page.waitForResponse(`${API_URL}/bank-connections/authorize`);
+      const {x, y} = await boxOf(button);
+      await page.mouse.click(x + 20, y + 20);
+      await answered;
+      await expect(root.getByRole('alert')).toHaveText(START_FAILED);
+      await expect(root.getByRole('alert')).toBeInViewport({ratio: 1});
+      expect(await boxOf(title)).toEqual(before);
+    }
+  });
+
+  test.describe('on a touch phone', () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+    test('the whole Continue button takes a press, and the register link under it has 44 px', async ({
+      page,
+      baseURL,
+      browserName,
+      bankData,
+    }) => {
+      test.skip(browserName === 'firefox', 'Playwright: Firefox has no isMobile.');
+      await mockConnect(page, baseURL, () => 'connected', bankData);
+      await page.goto('/accounts');
+      const {root} = await openConfirm(page);
+      await animationsSettled(root);
+      const next = await boxOf(root.getByRole('button', {name: 'Continue to Example Bank'}));
+      const link = await boxOf(root.getByRole('link', {name: 'Enable Banking Oy'}));
+      const x = link.x + link.width / 2;
+      const hits = (ys: number[]) =>
+        page.evaluate(
+          ({x, ys}) =>
+            ys.map((y) => document.elementFromPoint(x, y)?.closest('a, button')?.textContent),
+          {x, ys},
+        );
+      const middle = link.y + link.height / 2;
+      expect(await hits([next.y + 1, next.y + next.height - 1])).toEqual(
+        Array(2).fill(expect.stringContaining('Continue to Example Bank')),
+      );
+      expect(await hits([middle - 21, middle + 21])).toEqual(Array(2).fill('Enable Banking Oy'));
+    });
+  });
+
   test('a hand-off that fails to start after the person left says so in a notice', async ({
     page,
     baseURL,

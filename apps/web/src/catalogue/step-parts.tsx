@@ -66,7 +66,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
                 <Button busy={busy} busyLabel={`Taking you to ${name}…`} failed={failed}>
                   Continue to {name}
                 </Button>
-                <div className='w-full pt-1 text-detail'>
+                <div className='w-full pt-2.5 text-detail'>
                   <FailingLine
                     failure={{
                       text: failed ? "Couldn't start. Try again in a moment." : undefined,

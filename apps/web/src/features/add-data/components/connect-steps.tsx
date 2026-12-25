@@ -64,7 +64,7 @@ export function ConfirmConnect({
           >
             Continue to {bank.name}
           </Button>
-          <div className='w-full pt-1 text-detail'>
+          <div className='w-full pt-2.5 text-detail'>
             <FailingLine failure={failure}>
               <BankConnectionLine />
             </FailingLine>
