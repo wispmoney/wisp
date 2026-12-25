@@ -8,7 +8,7 @@ import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismi
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useInstallCard} from '@/features/install/use-install';
 import {useBankSync, useImportReminderStep} from '@/hooks/use-current-account';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
 import {needsOf} from '../utils/needs';
@@ -18,15 +18,16 @@ const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
 
 export function useNeeds({
   connections,
+  connectionsRead,
   connectionsFailed,
   now,
 }: {
   connections: BankConnection[] | undefined;
+  connectionsRead: Read;
   connectionsFailed: boolean;
   now: number;
 }) {
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
-  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
   const imports = useBankImports();
   const names = useAccountNames();
   const reminders = useImportReminders({enabled: imports.state === 'on'});
@@ -64,9 +65,12 @@ export function useNeeds({
     reminderStep,
     install,
   ]);
+  const failure = useHeldFailure(countsRead, !reviewCounts, {
+    section: {missing: !needs, reads: [connectionsRead, imports, reminders]},
+  });
   return {
     needs,
-    failure: countsFailure,
+    failure,
     remindersFailure,
   };
 }
@@ -76,14 +80,8 @@ function useRemindersFailure(
   reminders: ReturnType<typeof useImportReminders>,
 ): Failure | undefined {
   const isChecked = imports.state === 'off' || (imports.state === 'on' && reminders.isSuccess);
-  const failed = imports.state === 'unknown' ? imports : reminders;
-  return useHeldFailure(
-    {
-      isError: failed.isError,
-      error: failed.error,
-      fetchStatus: imports.fetchStatus === 'idle' ? reminders.fetchStatus : imports.fetchStatus,
-      refetch: failed.refetch,
-    },
-    !isChecked,
-  );
+  const isImportsUnknown = imports.state === 'unknown';
+  return useHeldFailure(isImportsUnknown ? imports : reminders, !isChecked, {
+    section: {missing: !isChecked, reads: [isImportsUnknown ? reminders : imports]},
+  });
 }

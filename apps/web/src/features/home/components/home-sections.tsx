@@ -14,7 +14,7 @@ import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
@@ -39,12 +39,14 @@ import {StandsOut} from './stands-out';
 
 export function HomeSections({
   connections,
+  connectionsRead,
   failure,
   known,
   band,
   search,
 }: {
   connections: BankConnection[] | undefined;
+  connectionsRead: Read;
   failure: Failure | undefined;
   known: boolean;
   band?: ReactNode;
@@ -54,7 +56,8 @@ export function HomeSections({
   const [layout, setLayout] = useSectionLayout();
   const now = useNow();
   const [counts] = useState(readSectionCounts);
-  const {data: settings} = useReportingCurrency();
+  const reporting = useReportingCurrency();
+  const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
@@ -67,19 +70,14 @@ export function HomeSections({
     remindersFailure,
   } = useNeeds({
     connections,
+    connectionsRead,
     connectionsFailed: failure !== undefined,
     now,
   });
 
   useFocusOpener(search);
-  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data);
   const comingFailure = useHeldFailure(recurring, !recurring.data);
   const latestFailure = useHeldFailure(latest, !latest.data);
-  const spendingFailure = useHeldFailure(
-    reading,
-    !reading.pace,
-    JSON.stringify([search.period, search.accounts]),
-  );
   const all = useSpendingReading(today, {accounts: undefined, period: search.period});
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
   const reachable = useMemo(
@@ -101,10 +99,17 @@ export function HomeSections({
     known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
       ? reading.pace
       : undefined;
+  const spendingFailure = useHeldFailure(reading, !reading.pace, {
+    scope: JSON.stringify([search.period, search.accounts]),
+    section: {missing: !pace, reads: [reporting, all, coverage]},
+  });
   const standsOut =
     known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
       : undefined;
+  const standsOutFailure = useHeldFailure(standsOutRead, !standsOutRead.data, {
+    section: {missing: !standsOut, reads: [reporting]},
+  });
   const standsOutRows = band
     ? 0
     : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));

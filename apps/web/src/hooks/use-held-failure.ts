@@ -1,5 +1,5 @@
 import type {FetchStatus} from '@tanstack/react-query';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {NetworkError} from '@/utils/api';
 
@@ -14,47 +14,76 @@ type ReadState = {
   error: unknown;
   fetchStatus: FetchStatus;
 };
+export type Read = ReadState & {refetch: () => unknown};
 
-export type HeldFailure = {error: unknown; isPressed: boolean};
+type Press = {end: () => void};
+export type HeldFailure = {error: unknown; press: Press | null; hasAnswer: boolean};
+
+const LOADED: ReadState = {isError: false, error: null, fetchStatus: 'idle'};
+const NOTHING_ELSE = {missing: false, reads: []};
 
 // TanStack Query: refetching a query that holds no data resets its error until the fetch settles.
 export function failureOf(
-  {isError, error, fetchStatus}: ReadState,
+  read: ReadState,
+  others: ReadState[],
   held: HeldFailure | null,
   isDeviceOnline: boolean,
 ): HeldFailure | null {
-  const isPressed = fetchStatus !== 'idle' && held !== null && held.isPressed;
-  if (fetchStatus === 'paused') {
-    if (!isDeviceOnline) return {error: DEVICE_OFFLINE, isPressed};
-    return isPressed && isWaiting(held.error) ? held : {error: WISP_UNREACHABLE, isPressed};
+  const isAtRest = [read, ...others].every(({fetchStatus}) => fetchStatus === 'idle');
+  const isPressOver = !held?.press || (held.hasAnswer && isAtRest);
+  const {press, hasAnswer} = isPressOver ? {press: null, hasAnswer: false} : held;
+  const waiting = press ? [read, ...others] : [read];
+  if (waiting.some(({fetchStatus}) => fetchStatus === 'paused')) {
+    if (!isDeviceOnline) return {error: DEVICE_OFFLINE, press, hasAnswer};
+    if (press && isWaiting(held?.error)) return held;
+    return {error: WISP_UNREACHABLE, press, hasAnswer};
   }
-  if (isError) return {error, isPressed};
-  const isHeld = held !== null && (held.isPressed || !isWaiting(held.error));
-  return fetchStatus === 'fetching' && isHeld ? held : null;
+  if (read.isError) return {error: read.error, press, hasAnswer};
+  if (press) return held;
+  const isTryingAgain = read.fetchStatus === 'fetching' && held && !isWaiting(held.error);
+  return isTryingAgain ? {error: held.error, press, hasAnswer} : null;
 }
 
 export function useHeldFailure(
-  read: ReadState & {refetch: () => unknown},
+  read: Read,
   missing: boolean,
-  scope = '',
+  {
+    scope = '',
+    section = NOTHING_ELSE,
+  }: {
+    scope?: string;
+    section?: {missing: boolean; reads: Read[]};
+  } = {},
 ): Failure | undefined {
   const [last, setLast] = useState<{failure: HeldFailure | null; scope: string}>({
     failure: null,
     scope,
   });
   const held = last.scope === scope ? last.failure : null;
-  const failure = missing ? failureOf(read, held, navigator.onLine) : null;
+  const failure =
+    missing || section.missing
+      ? failureOf(missing ? read : LOADED, section.reads, held, navigator.onLine)
+      : null;
   if (
     last.scope !== scope ||
     last.failure?.error !== failure?.error ||
-    last.failure?.isPressed !== failure?.isPressed
+    last.failure?.press !== failure?.press ||
+    last.failure?.hasAnswer !== failure?.hasAnswer
   )
     setLast({failure, scope});
+  const press = failure?.press;
+  useEffect(() => () => press?.end(), [press]);
   if (!failure) return undefined;
-  const retry = () => {
-    const settled = read.refetch();
-    setLast({failure: {...failure, isPressed: true}, scope});
-    return settled;
-  };
+  const retry = () =>
+    new Promise<void>((end) => {
+      const press = {end};
+      setLast({failure: {...failure, press, hasAnswer: false}, scope});
+      const unread = section.reads.filter((one) => one.isError || one.fetchStatus === 'paused');
+      const answered = () =>
+        setLast((now) =>
+          now.failure?.press === press ? {...now, failure: {...now.failure, hasAnswer: true}} : now,
+        );
+      void Promise.allSettled([read, ...unread].map((one) => one.refetch())).then(answered);
+    });
   return {error: failure.error, retry};
 }

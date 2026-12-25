@@ -66,11 +66,10 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isPending, isError, error, fetchStatus, refetch} =
-    useGetAllBankConnections();
+  const {bankConnections, isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
-  const failure = useHeldFailure({isError, error, fetchStatus, refetch}, !connections);
+  const failure = useHeldFailure(connectionsRead, !connections);
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
   const known = reportingCurrencyKnown(reporting);
@@ -78,6 +77,7 @@ function HomeBody() {
   const sections = (band?: ReactNode) => (
     <HomeSections
       connections={connections}
+      connectionsRead={connectionsRead}
       failure={failure}
       known={known}
       band={band}

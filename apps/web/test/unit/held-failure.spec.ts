@@ -11,8 +11,11 @@ const LOADING = {isError: false, error: null, fetchStatus: 'fetching'} as const;
 const WAITING = {isError: false, error: null, fetchStatus: 'paused'} as const;
 const AT_REST = {isError: false, error: null, fetchStatus: 'idle'} as const;
 
-const left = (error: unknown) => ({error, isPressed: false});
-const pressed = (error: unknown) => ({error, isPressed: true});
+const PRESS = {end: () => undefined};
+const left = (error: unknown) => ({error, press: null, hasAnswer: false});
+const pressed = (error: unknown) => ({error, press: PRESS, hasAnswer: false});
+
+const settled = (error: unknown) => ({error, press: PRESS, hasAnswer: true});
 
 test.each([
   {when: 'a first read loads', read: LOADING, held: null, shows: null},
@@ -32,7 +35,7 @@ test.each([
   {
     when: 'a pressed read fails again',
     read: FAILED_AGAIN,
-    held: pressed(SERVER),
+    held: settled(SERVER),
     shows: left(NEWER),
   },
   {
@@ -93,9 +96,43 @@ test.each([
     held: left(WISP_UNREACHABLE),
     shows: null,
   },
-  {when: 'a pressed read comes to rest', read: AT_REST, held: pressed(DEVICE_OFFLINE), shows: null},
-])('$when', ({read, held, shows, online = true}) => {
-  const failure = failureOf(read, held, online);
+  {
+    when: 'a parent has not yet passed on that a failed read was pressed',
+    read: FAILED,
+    held: pressed(SERVER),
+    shows: pressed(SERVER),
+  },
+  {
+    when: 'a parent has not yet passed on that a waiting read loads',
+    read: AT_REST,
+    held: pressed(DEVICE_OFFLINE),
+    shows: pressed(DEVICE_OFFLINE),
+  },
+  {
+    when: 'another read of the section waits without a press',
+    read: AT_REST,
+    others: [WAITING],
+    held: null,
+    shows: null,
+  },
+  {
+    when: 'the reported read answers a press before the others',
+    read: AT_REST,
+    others: [LOADING],
+    held: settled(DEVICE_OFFLINE),
+    shows: settled(DEVICE_OFFLINE),
+  },
+  {
+    when: 'another read of a pressed section waits',
+    read: AT_REST,
+    others: [WAITING],
+    online: false,
+    held: pressed(SERVER),
+    shows: pressed(DEVICE_OFFLINE),
+  },
+  {when: 'a pressed read has settled', read: AT_REST, held: settled(DEVICE_OFFLINE), shows: null},
+])('$when', ({read, others = [], held, shows, online = true}) => {
+  const failure = failureOf(read, others, held, online);
   expect(failure?.error).toBe(shows?.error);
-  expect(failure?.isPressed).toBe(shows?.isPressed);
+  expect(failure?.press).toBe(shows?.press);
 });
