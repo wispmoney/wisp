@@ -124,7 +124,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='pinned-paper top-0 z-10 pb-1.5'>
+        <div className='pinned-paper top-0 z-10 pb-1.5 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))] [--pinned-rise:calc(var(--spacing-hairline)*-1)]'>
           <SearchField
             label={label}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}

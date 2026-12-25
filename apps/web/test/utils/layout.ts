@@ -92,10 +92,16 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
+/** WebKit: blends the next pixels into a picture that starts or ends between two device pixels. */
 export async function bandAcross(bar: Locator, past = 12) {
   const {x, y, width, height} = await boxOf(bar);
-  const from = Math.max(0, x - past);
-  return bar.page().screenshot({clip: {x: from, y, width: width + 2 * past, height}});
+  const scale = await bar.evaluate(() => devicePixelRatio);
+  const wholePixel = (at: number) => Math.floor(at * scale) / scale;
+  const [left, top] = [wholePixel(Math.max(0, x - past)), wholePixel(y)];
+  const [right, bottom] = [wholePixel(x + width + past), wholePixel(y + height)];
+  return bar
+    .page()
+    .screenshot({clip: {x: left, y: top, width: right - left, height: bottom - top}});
 }
 
 export async function pastTheCover(inside: Locator, rows: Locator) {
@@ -125,18 +131,19 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
   );
 }
 
-/** WebKit: scrolls to what took focus in the next frame. */
+/** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {
-    const frame = () => new Promise(requestAnimationFrame);
+    const inReach = (control: Element) => {
+      const {x, y, width, height} = control.getBoundingClientRect();
+      return control.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    };
     const missed: (string | null)[] = [];
     for (const control of all) {
       (control as HTMLElement).focus();
-      await frame();
-      await frame();
-      const {x, y, width, height} = control.getBoundingClientRect();
-      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-      if (!hit || !control.contains(hit)) missed.push(control.ariaLabel ?? control.textContent);
+      for (let frames = 0; frames < 2 || (frames < 30 && !inReach(control)); frames += 1)
+        await new Promise(requestAnimationFrame);
+      if (!inReach(control)) missed.push(control.ariaLabel ?? control.textContent);
     }
     return missed;
   });
