@@ -1,4 +1,4 @@
-import type {BrowserContext, Page} from '@playwright/test';
+import type {BrowserContext, Page, Route} from '@playwright/test';
 import type {
   BankConnectionAspsp,
   BankLogo,
@@ -416,13 +416,15 @@ test('when the connection drops while Home first loads, each section that has no
 }) => {
   await bankData(homeBankData());
   await page.clock.setFixedTime(HOME_NOW);
+  let isDropped = true;
+  const drop = (route: Route) => (isDropped ? route.abort() : route.fallback());
   const releases = await Promise.all(
     [
       '**/bank-transactions/review-counts',
       '**/bank-transactions/stands-out?**',
       '**/recurring-series?**',
       '**/bank-transactions?**',
-    ].map((url) => holdRequests(page, url, {then: (route) => route.abort()})),
+    ].map((url) => holdRequests(page, url, {then: drop})),
   );
   try {
     await page.goto('/');
@@ -440,6 +442,7 @@ test('when the connection drops while Home first loads, each section that has no
   const again = latest.getByRole('button', {name: /^Try(ing)? again/});
   await again.press('Enter');
   await expect(again).toHaveAccessibleName('Trying again…');
+  isDropped = false;
   const reads = [
     await holdRequests(page, '**/bank-transactions?**'),
     await holdRequests(page, '**/bank-transactions/stands-out?**'),
