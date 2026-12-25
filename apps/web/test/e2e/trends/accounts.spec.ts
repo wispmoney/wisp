@@ -7,7 +7,15 @@ import {expectAccessible} from '../../utils/accessibility';
 import {staggerHome} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
-import {byCategory, groupBy, listedDates, showTab, spent, spentFigure} from '../../utils/trends';
+import {
+  byCategory,
+  chosenAddress,
+  groupBy,
+  listedDates,
+  showTab,
+  spent,
+  spentFigure,
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -78,9 +86,7 @@ for (const width of [390, 1440])
     await expect(amount).toHaveText('€965.00');
   });
 
-test('the account chooser counts only the ticked accounts, and Cash flow says it knows all accounts only', async ({
-  page,
-}) => {
+test('the account chooser counts only the ticked accounts', async ({page}) => {
   await page.goto('/trends?period=2026-09-01');
   await expect(spent(page).amount).toHaveText('€1,180.70');
   await chooser(page).click();
@@ -89,7 +95,16 @@ test('the account chooser counts only the ticked accounts, and Cash flow says it
   await choices.getByRole('button', {name: 'Show 1 account'}).click();
   await expect(spentFigure(page)).toContainText('€0.00');
   await expect(page.getByRole('main')).toContainText('No spending in this period.');
+  expect(accountsOf(page)).toHaveLength(1);
+});
 
+test('Cash flow says it knows all accounts only, and offers the month for all of them', async ({
+  page,
+}) => {
+  await page.goto('/trends');
+  await page.getByRole('button', {name: 'Leave out Savings'}).click();
+  await expect(chooser(page)).toHaveAccessibleName('Accounts, 1 chosen');
+  await page.goto(`/trends?period=2026-09-01&${chosenAddress(accountsOf(page)!)}`);
   await showTab(page, 'Cash flow').click();
   const unknown = page.getByRole('region', {name: 'No cash flow for this choice yet'});
   await expect(unknown).toContainText(
