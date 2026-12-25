@@ -302,10 +302,10 @@ for (const [currency, rate] of [
         await at(page, async () => {
           await expect(calendarDay(page, '2026-11-12')).toBeEnabled();
           await expect.poll(cut, `${width}px`).toEqual([]);
-          for (const words of ['Today', /^1( Nov)?$/])
+          for (const words of ['Today', /^1( Nov)?$/, /Nov$/])
             await expect(
               calendarDay(page, '2026-11-01').getByText(words, {exact: true}),
-            ).toBeVisible();
+            ).toBeInViewport({ratio: 0.9});
         });
       }
     await expect(calendarDay(page, '2026-11-12')).toHaveAccessibleName(
