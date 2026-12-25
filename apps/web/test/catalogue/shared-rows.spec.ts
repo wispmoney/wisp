@@ -2,9 +2,16 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
 import {openCatalogue as openSections} from '../utils/catalogue';
-import {atLargeText, atUsualText, bandAcross, boxOf, layoutShifts} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  bandAcross,
+  boxOf,
+  layoutShifts,
+} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
-import {coloursIn} from '../utils/pixels';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -657,11 +664,15 @@ test('a scroll bar stands over the pinned heading it runs past', async ({page}) 
   const [bar, heading] = [await boxOf(thumb), await boxOf(area.locator('[data-group-heading]'))];
   expect(bar.y).toBeLessThan(heading.y + heading.height);
   expect(bar.x).toBeLessThan(heading.x + heading.width + 12);
-  const isOnTop = await thumb.evaluate((element) => {
-    const {x, y, width} = element.getBoundingClientRect();
-    return document.elementFromPoint(x + width / 2, y + 8) === element;
+  await animationsSettled(area);
+  const paper = await tokenOf(page, 'paper');
+  const across = await coloursIn(page, {
+    x: Math.ceil(bar.x),
+    y: Math.round(bar.y + bar.height / 2),
+    width: Math.floor(bar.width),
+    height: 1,
   });
-  expect(isOnTop).toBe(true);
+  expect(across.filter((colour) => isLike(colour, paper))).toEqual([]);
 });
 
 for (const width of [390, 1440])
