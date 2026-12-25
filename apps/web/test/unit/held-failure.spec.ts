@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {OFFLINE, failureOf} from '../../src/hooks/use-held-failure';
+import {DEVICE_OFFLINE, WISP_UNREACHABLE, failureOf} from '../../src/hooks/use-held-failure';
 
 const SERVER = new Error('Server error');
 const NEWER = new Error('Newer server error');
@@ -35,32 +35,65 @@ test.each([
     held: pressed(SERVER),
     shows: left(NEWER),
   },
-  {when: 'a first read waits offline', read: WAITING, held: null, shows: left(OFFLINE)},
+  {
+    when: 'a first read waits offline',
+    read: WAITING,
+    online: false,
+    held: null,
+    shows: left(DEVICE_OFFLINE),
+  },
   {
     when: 'a failed read waits offline by itself',
     read: WAITING,
+    online: false,
     held: left(SERVER),
-    shows: left(OFFLINE),
+    shows: left(DEVICE_OFFLINE),
   },
   {
     when: 'a failed read waits offline after a press',
     read: WAITING,
+    online: false,
     held: pressed(SERVER),
-    shows: pressed(OFFLINE),
+    shows: pressed(DEVICE_OFFLINE),
   },
   {
     when: 'the connection returns without a press',
     read: LOADING,
-    held: left(OFFLINE),
+    held: left(DEVICE_OFFLINE),
     shows: null,
   },
   {
     when: 'the connection returns after a press',
     read: LOADING,
-    held: pressed(OFFLINE),
-    shows: pressed(OFFLINE),
+    held: pressed(DEVICE_OFFLINE),
+    shows: pressed(DEVICE_OFFLINE),
   },
-  {when: 'a pressed read comes to rest', read: AT_REST, held: pressed(OFFLINE), shows: null},
-])('$when', ({read, held, shows}) => {
-  expect(failureOf(read, held)).toEqual(shows);
+  {
+    when: 'a first read waits because Wisp is unreachable',
+    read: WAITING,
+    held: null,
+    shows: left(WISP_UNREACHABLE),
+  },
+  {
+    when: 'the device goes offline while Wisp is unreachable',
+    read: WAITING,
+    online: false,
+    held: pressed(WISP_UNREACHABLE),
+    shows: pressed(DEVICE_OFFLINE),
+  },
+  {
+    when: 'the device is back while a pressed read still waits',
+    read: WAITING,
+    held: pressed(DEVICE_OFFLINE),
+    shows: pressed(DEVICE_OFFLINE),
+  },
+  {
+    when: 'Wisp answers again without a press',
+    read: LOADING,
+    held: left(WISP_UNREACHABLE),
+    shows: null,
+  },
+  {when: 'a pressed read comes to rest', read: AT_REST, held: pressed(DEVICE_OFFLINE), shows: null},
+])('$when', ({read, held, shows, online = true}) => {
+  expect(failureOf(read, held, online)).toEqual(shows);
 });

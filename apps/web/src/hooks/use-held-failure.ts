@@ -3,7 +3,9 @@ import {useState} from 'react';
 
 import {NetworkError} from '@/utils/api';
 
-export const OFFLINE = new NetworkError();
+export const DEVICE_OFFLINE = new NetworkError();
+export const WISP_UNREACHABLE = new NetworkError();
+const isWaiting = (error: unknown) => error === DEVICE_OFFLINE || error === WISP_UNREACHABLE;
 
 export type Failure = {error: unknown; retry: () => unknown};
 
@@ -19,11 +21,15 @@ export type HeldFailure = {error: unknown; isPressed: boolean};
 export function failureOf(
   {isError, error, fetchStatus}: ReadState,
   held: HeldFailure | null,
+  isDeviceOnline: boolean,
 ): HeldFailure | null {
   const isPressed = fetchStatus !== 'idle' && held !== null && held.isPressed;
-  if (fetchStatus === 'paused') return {error: OFFLINE, isPressed};
+  if (fetchStatus === 'paused') {
+    if (!isDeviceOnline) return {error: DEVICE_OFFLINE, isPressed};
+    return isPressed && isWaiting(held.error) ? held : {error: WISP_UNREACHABLE, isPressed};
+  }
   if (isError) return {error, isPressed};
-  const isHeld = held !== null && (held.isPressed || held.error !== OFFLINE);
+  const isHeld = held !== null && (held.isPressed || !isWaiting(held.error));
   return fetchStatus === 'fetching' && isHeld ? held : null;
 }
 
@@ -36,7 +42,8 @@ export function useHeldFailure(
     failure: null,
     scope,
   });
-  const failure = missing ? failureOf(read, last.scope === scope ? last.failure : null) : null;
+  const held = last.scope === scope ? last.failure : null;
+  const failure = missing ? failureOf(read, held, navigator.onLine) : null;
   if (
     last.scope !== scope ||
     last.failure?.error !== failure?.error ||
