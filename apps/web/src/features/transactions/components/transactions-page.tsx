@@ -359,7 +359,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       data-testid='transactions-toolbar'
       inert={picking || undefined}
       className={cn(
-        'pinned-paper -top-(--under-lid) z-20 mt-hairline pt-[calc(--spacing(2)-var(--spacing-hairline))] pb-1 short:top-auto',
+        'pinned-paper -top-(--under-lid) z-20 pt-2.25 pb-0.75 [--pinned-rise:0px] short:top-auto',
         picking && '*:opacity-80',
       )}
     >
