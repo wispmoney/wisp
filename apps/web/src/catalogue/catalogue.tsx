@@ -697,7 +697,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Quiet, beside others, and the page you are on'>
             <div className='flex flex-wrap gap-x-6'>
-              <TextLink look='quiet' data-sample='link-quiet' to='/'>
+              <TextLink look='quiet' data-sample='link-quiet' to='/privacy'>
                 Privacy notice
               </TextLink>
               <TextLink look='quiet' data-sample='link-quiet-current' aria-current='page' to='/'>
@@ -706,15 +706,17 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='In a list of sections: default, hover, focus'>
-            <ListAnchor data-sample='link-list' href='#stores'>
-              What Wisp stores
-            </ListAnchor>
-            <ListAnchor data-sample='link-list-hover' data-force='hover' href='#uses'>
-              Why Wisp uses your data
-            </ListAnchor>
-            <ListAnchor data-sample='link-list-focus' data-force='focus' href='#stays'>
-              How long data stays
-            </ListAnchor>
+            <div className='flex flex-col gap-3'>
+              <ListAnchor data-sample='link-list' href='#stores'>
+                What Wisp stores
+              </ListAnchor>
+              <ListAnchor data-sample='link-list-hover' data-force='hover' href='#uses'>
+                Why Wisp uses your data
+              </ListAnchor>
+              <ListAnchor data-sample='link-list-focus' data-force='focus' href='#stays'>
+                How long data stays
+              </ListAnchor>
+            </div>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>
