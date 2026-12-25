@@ -725,6 +725,7 @@
   --spacing-pair: 7cqi;
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
   --spacing-side-height: calc(var(--spacing-below-chrome) - 48px);
+  --spacing-side-scroll: calc(var(--spacing-side-height) + 20px);
   --spacing-page: 680px;
   --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;
