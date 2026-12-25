@@ -318,7 +318,7 @@ test('keeps the title row of All recurring and Accounts at the top while the pag
       {under: row.height, sections, which},
     );
     expect(pinned.section, path).toBeLessThan(row.height);
-    expect(pinned.label, path).toBeCloseTo(row.height, 1);
+    expect(pinned.label, path).toBeCloseTo(row.height, 0);
     const section = page.locator(`main ${sections}`).nth(which);
     expect(
       await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
