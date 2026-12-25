@@ -42,12 +42,7 @@ import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
 import {noData} from '../utils/no-data';
-import {
-  breakdownRooms,
-  hasTrendsRows,
-  rememberTrendsRows,
-  trendsRows,
-} from '../utils/remembered-rows';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {type ShownPeriod, comparedName, comparisonOf, comparisonsOf} from '../utils/shown-period';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
@@ -137,15 +132,13 @@ export function SpendingReport({
 
   const hasChanges = period.interval === 'month';
   const hasSettled = (answer: unknown, failure: unknown) => Boolean(answer ?? failure);
-  const isOpen = useInOrder(round, [
+  const above = wide ? round : `${by} ${round}`;
+  const isOpen = useInOrder(above, [
     hasSettled(grouped.data, groupedFailure) && hasSettled(spending, categoriesFailure),
     grouping.isByFinal && hasSettled(oneOffs.data, oneOffsFailure),
     !hasChanges || hasSettled(changes.data, changesFailure),
   ]);
-  const [arrival] = useState(round);
-  const [hasRooms] = useState(() => hasTrendsRows([breakdownRooms[by].height, 'oneOffsHeight']));
-  const isPlaced = (section: number) =>
-    (hasRooms && round === arrival) || (isOpen(section - 1) && grouping.isByFinal);
+  const isPlaced = (section: number) => isOpen(section - 1) && grouping.isByFinal;
   usePageContent(pace !== undefined && spending !== undefined);
 
   const showsAll = useShowAll(`${by} ${round}`);
@@ -222,7 +215,6 @@ export function SpendingReport({
           isPlaced={wide || isPlaced(1)}
           count={remembered.oneOffs}
           columns={2}
-          height={remembered.oneOffsHeight}
         />
       )}
       {hasChanges &&
@@ -248,7 +240,6 @@ export function SpendingReport({
             isPlaced={isPlaced(2)}
             count={remembered.changes}
             columns={2}
-            height={remembered.changesHeight}
           />
         ))}
       {isOpen(2) && (

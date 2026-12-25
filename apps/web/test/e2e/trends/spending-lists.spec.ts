@@ -1,15 +1,24 @@
 import type {Page} from '@playwright/test';
 
-import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
+import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {mockPeriodLists, oneOffPurchase, seriesLine} from '../../data/home-history.data';
-import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
+import {
+  GYM,
+  periodListsBankData,
+  tagSpendingBankData,
+  withRows,
+} from '../../data/spending-bank-data.data';
 import {expect, test, transactionDetails} from '../../fixtures';
-import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {countAfterToasts} from '../../utils/toasts';
 import {
+  type BankData,
+  byTag,
   choosePeriod,
   spentFigure as figure,
+  groupBy,
   listedDates,
   openTrends,
   shownPeriod,
@@ -122,15 +131,15 @@ for (const {name, read} of [
     await expect(changes(page).getByRole('listitem')).toHaveCount(3);
   });
 
-for (const {width, by, count} of [
-  {width: 1440, by: 'category', count: 5},
-  {width: 390, by: 'category', count: 5},
-  {width: 1440, by: 'merchant', count: 7},
-  {width: 390, by: 'merchant', count: 7},
-  {width: 1440, by: 'tag', count: 2},
-  {width: 390, by: 'tag', count: 2},
+for (const {width, by, count, headings} of [
+  {width: 1440, by: 'category', count: 5, headings: 1},
+  {width: 390, by: 'category', count: 5, headings: 0},
+  {width: 1440, by: 'merchant', count: 7, headings: 1},
+  {width: 390, by: 'merchant', count: 7, headings: 0},
+  {width: 1440, by: 'tag', count: 2, headings: 1},
+  {width: 390, by: 'tag', count: 2, headings: 0},
 ])
-  test(`at ${width}px the headings stand where they were while the next visit by ${by} loads, and each figure waits for its own answer`, async ({
+  test(`at ${width}px the next visit by ${by} shows only the headings with nothing unknown above them, and nothing readable moves when its answers come`, async ({
     page,
     bankData,
   }) => {
@@ -150,6 +159,7 @@ for (const {width, by, count} of [
       return {height: list.height, tops: [heading.y, purchases.y, bills.y]};
     };
     const loaded = await places();
+    await recordPlaces(page);
 
     const releases: (() => void)[] = [];
     for (const read of [
@@ -163,12 +173,16 @@ for (const {width, by, count} of [
     try {
       await page.reload();
       await expect(page.getByText(`Loading spending by ${by}`)).toBeAttached();
-      expect(await places()).toEqual(loaded);
+      expect(await boxOf(grouped.getByRole('heading'))).toMatchObject({y: loaded.tops[0]});
+      await expect(oneOffs(page)).toHaveCount(headings);
+      await expect(changes(page)).toHaveCount(0);
     } finally {
       for (const release of releases) release();
     }
     await expect(list).toHaveCount(count);
+    await expect(changes(page).getByRole('listitem')).toHaveCount(3);
     expect(await places()).toEqual(loaded);
+    expect(await movedPlaces(page)).toEqual([]);
   });
 
 test('on a phone, stepping to another month shows the heading of a list once what stands above it is there', async ({
@@ -211,6 +225,26 @@ test('on a phone, stepping to another month shows the heading of a list once wha
   await expect(changes(page).getByRole('listitem')).toHaveCount(1);
 });
 
+test('on a phone, the lists below wait as grey while another grouping loads above them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01');
+  await expect(changes(page).getByRole('listitem')).toHaveCount(3);
+  const release = await holdRequests(page, '**/merchants/ranking?**');
+  try {
+    await groupBy(page, 'Merchant').click();
+    await expect(page.getByText('Loading spending by merchant')).toBeAttached();
+    await expect(oneOffs(page)).toHaveCount(0);
+    await expect(changes(page)).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
+  await expect(changes(page).getByRole('listitem')).toHaveCount(3);
+});
+
 test('on a phone, going back by keyboard keeps each control clear of the pinned header', async ({
   page,
   bankData,
@@ -237,3 +271,61 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
   expect(covered.length).toBeGreaterThan(10);
   expect(covered.filter((by) => by > 0)).toEqual([]);
 });
+
+async function openUnevenPeriods(page: Page, bankData: BankData) {
+  await page.clock.install({time: HOME_NOW});
+  const purchases = [
+    paid('2026-04-20', '-1500.00', 'Example Boat', 'SHOPPING'),
+    paid('2026-10-20', '-1500.00', 'Example Piano', 'SHOPPING'),
+    paid('2026-11-04', '-1500.00', 'Example Sofa', 'SHOPPING'),
+  ];
+  await bankData(withRows(tagSpendingBankData(), ...purchases));
+  await recordPlaces(page);
+  (
+    await staggerHome(page, [
+      ['**/bank-transactions/one-off-purchases?**', 50],
+      ['**/recurring-series/changes?**', 100],
+      ['**/bank-transactions/period-spending?**', 500],
+      ['**/tags/spending?**', 700],
+    ])
+  ).release();
+  return async () => {
+    await expect(oneOffs(page).getByRole('listitem')).not.toHaveCount(0);
+    await expectLoaded(page);
+    return movedPlaces(page);
+  };
+}
+
+for (const {width, height} of [
+  {width: 390, height: 844},
+  {width: 768, height: 1024},
+]) {
+  for (const by of ['category', 'tag'])
+    test(`at ${width} x ${height} nothing readable by ${by} moves when the period seen last was longer, shorter or empty`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height});
+      const movedOnceLoaded = await openUnevenPeriods(page, bankData);
+      for (const month of ['2026-10', '2026-11', '2026-04', '2026-10']) {
+        await page.goto(`/trends?period=${month}-01&by=${by}`);
+        expect(await movedOnceLoaded(), month).toEqual([]);
+      }
+    });
+
+  test(`at ${width} x ${height} nothing readable moves when the page loads again with the full list open`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height});
+    const movedOnceLoaded = await openUnevenPeriods(page, bankData);
+    await page.goto('/trends?period=2026-10-01&by=tag');
+    await byTag(page).getByRole('button', {name: 'All 12 tags'}).click();
+    await expect(byTag(page).getByRole('listitem')).toHaveCount(12);
+    await page.reload();
+    expect(await movedOnceLoaded()).toEqual([]);
+    await expect(byTag(page).getByRole('listitem')).toHaveCount(12);
+  });
+}
