@@ -390,7 +390,7 @@ ruleTester.run('design/restyle', design.rules.restyle, {
     {
       name: 'a core component placed by margin, grid, flex, width and alignment',
       options: restyleOptions,
-      code: `${core} const a = <Button className='-mx-2 ml-auto w-full max-w-64 min-w-0 flex-1 self-start justify-self-end col-start-1 text-center tabular-nums wide:hidden' />;`,
+      code: `${core} const a = <Button className='-mx-2 ml-auto w-full max-w-64 min-w-0 min-h-0 flex-1 self-start justify-self-end col-start-1 text-center tabular-nums wide:hidden' />;`,
     },
     {
       name: 'a part an exception names, in the look it names',
@@ -407,14 +407,28 @@ ruleTester.run('design/restyle', design.rules.restyle, {
       options: restyleOptions,
       code: `${core} const A = ({className, look}) => <Button className={cn(look === 'text-ink' && 'invisible', className)} />;`,
     },
+    {
+      name: 'the entry of a constant that places, beside entries that set a look',
+      options: restyleOptions,
+      code: `${core} const L = {place: 'ml-2', look: 'text-ink', row: {place: 'mt-2', look: 'p-2'}} as const;
+        const KEY = 'place';
+        const a = <><Button className={L.place} /><Button className={L.row.place} />
+          <Button className={L['place']} /><Button className={L[KEY]} />
+          <Button className={L.row[on ? 'place' : KEY]} /></>;`,
+    },
+    {
+      name: 'a focus variant that shows or places',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='group-focus-within:visible focus-visible:z-10' />;`,
+    },
   ],
   invalid: [
     {
       name: 'every kind of look',
       options: restyleOptions,
-      code: `${core} const a = <Button className='min-h-0 wide:px-6 text-button-long bg-surface border-b rounded-field focus-visible:-outline-offset-2 underline' />;`,
+      code: `${core} const a = <Button className='min-h-11 wide:px-6 text-button-long bg-surface border-b rounded-field focus-visible:-outline-offset-2 underline' />;`,
       errors: [
-        setsLook('min-h-0', 'least size'),
+        setsLook('min-h-11', 'least size'),
         setsLook('wide:px-6', 'padding'),
         setsLook('text-button-long', 'type'),
         setsLook('bg-surface', 'colour'),
@@ -434,6 +448,17 @@ ruleTester.run('design/restyle', design.rules.restyle, {
         setsLook('text-ink-quiet', 'colour', 'QuietAnchor'),
         setsLook('text-positive', 'colour', 'QuietAnchor'),
         setsLook('text-ink', 'colour', 'QuietAnchor'),
+      ],
+    },
+    {
+      name: 'every entry an unknown key can reach, and only those',
+      options: restyleOptions,
+      code: `${core} const L = {quiet: 'text-ink', tones: {good: 'text-positive', bad: 'text-negative'}};
+        const A = ({tone}) => <Button className={cn(L.tones[tone], 'focus-visible:bg-surface')} />;`,
+      errors: [
+        setsLook('text-positive', 'colour'),
+        setsLook('text-negative', 'colour'),
+        setsLook('focus-visible:bg-surface', 'focus'),
       ],
     },
     {

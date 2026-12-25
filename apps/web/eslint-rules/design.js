@@ -329,7 +329,7 @@ const LOOKS = [
   ['focus', /^(?:focus-|outline(?:-|$))/],
   ['border', /^(?:border|divide)(?:-|$)/],
   ['corner', /^rounded(?:-|$)/],
-  ['least size', /^min-(?:h-|w-(?!0$))/],
+  ['least size', /^min-[hw]-(?!0$)/],
   ['padding', PADDING_LOOK],
   ['line', LINE_LOOK],
   ['colour', COLOUR_LOOK],
@@ -346,12 +346,13 @@ const SET_VALUE = [
 
 function lookOf(token) {
   const {variants, utility} = parseClass(token);
-  if (variants.some((variant) => /^(?:group-|peer-)?focus/.test(variant))) return 'focus';
-  if (/^text-/.test(utility)) {
-    if (TEXT_PLACING.test(utility)) return undefined;
-    return isTextColour(utility) ? 'colour' : 'type';
-  }
-  return [...LOOKS, ...SET_VALUE].find(([, pattern]) => pattern.test(utility))?.[0];
+  const isFocused = variants.some((variant) => /^(?:group-|peer-)?focus/.test(variant));
+  if (TEXT_PLACING.test(utility)) return undefined;
+  const textLook = isTextColour(utility) ? 'colour' : 'type';
+  const look = /^text-/.test(utility)
+    ? textLook
+    : [...LOOKS, ...SET_VALUE].find(([, pattern]) => pattern.test(utility))?.[0];
+  return look && isFocused ? 'focus' : look;
 }
 
 function variableNamed(scope, name) {
@@ -378,17 +379,42 @@ function returnedBy(fn) {
   });
 }
 
-function classTexts(node, sourceCode, seen = new Set()) {
+function definitionOf({name}, scope) {
+  const [written] = variableNamed(scope, name)?.defs ?? [];
+  if (written?.type === 'FunctionName') return written.node;
+  return written?.type === 'Variable' && written.node.id.type === 'Identifier'
+    ? written.node.init
+    : undefined;
+}
+
+const bare = (node) => (/^TS\w+Expression$/.test(node?.type ?? '') ? bare(node.expression) : node);
+
+function keysOf(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Literal') return [String(node.value)];
+  if (node?.type === 'Identifier') return keysOf(definitionOf(node, scope), scope);
+  if (node?.type !== 'ConditionalExpression') return undefined;
+  const [first, second] = [node.consequent, node.alternate].map((one) => keysOf(one, scope));
+  return first && second && [...first, ...second];
+}
+
+function reachedBy(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Identifier') return reachedBy(definitionOf(node, scope), scope);
+  if (node?.type !== 'MemberExpression') return node ? [node] : [];
+  const keys = node.computed ? keysOf(node.property, scope) : [node.property.name];
+  return reachedBy(node.object, scope)
+    .flatMap(({properties = []}) => properties)
+    .filter(({key}) => key && (!keys || keys.includes(key.name ?? String(key.value))))
+    .flatMap(({value}) => reachedBy(value, scope));
+}
+
+function classTexts(given, sourceCode, seen = new Set()) {
+  const node = bare(given);
   if (!node || seen.has(node)) return [];
   seen.add(node);
   const texts = (...nodes) => nodes.flatMap((one) => classTexts(one, sourceCode, seen));
-  const definition = (name) => {
-    const [written] = variableNamed(sourceCode.getScope(node), name)?.defs ?? [];
-    if (written?.type === 'FunctionName') return written.node;
-    return written?.type === 'Variable' && written.node.id.type === 'Identifier'
-      ? written.node.init
-      : undefined;
-  };
+  const scope = sourceCode.getScope(node);
   switch (node.type) {
     case 'Literal':
       return typeof node.value === 'string' ? [node.value] : [];
@@ -398,9 +424,6 @@ function classTexts(node, sourceCode, seen = new Set()) {
         ...texts(...node.expressions),
       ];
     case 'JSXExpressionContainer':
-    case 'TSAsExpression':
-    case 'TSSatisfiesExpression':
-    case 'TSNonNullExpression':
       return texts(node.expression);
     case 'ConditionalExpression':
       return texts(node.consequent, node.alternate);
@@ -408,16 +431,13 @@ function classTexts(node, sourceCode, seen = new Set()) {
       return node.operator === '&&' ? texts(node.right) : texts(node.left, node.right);
     case 'ArrayExpression':
       return texts(...node.elements);
-    case 'ObjectExpression':
-      return texts(...node.properties.map(({value}) => value));
     case 'MemberExpression':
-      return texts(node.object);
     case 'Identifier':
-      return texts(definition(node.name));
+      return texts(...reachedBy(node, scope));
     case 'CallExpression': {
       if (node.callee.type !== 'Identifier') return [];
       if (node.callee.name === 'cn') return texts(...node.arguments);
-      const called = definition(node.callee.name);
+      const called = definitionOf(node.callee, scope);
       return /Function/.test(called?.type ?? '') ? texts(...returnedBy(called)) : [];
     }
     default:
