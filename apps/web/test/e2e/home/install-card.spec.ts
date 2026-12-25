@@ -4,7 +4,8 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {nextFrames} from '../../utils/bank-refresh';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -96,6 +97,8 @@ test.describe('Installing Wisp on an iPhone', () => {
     const clear = steps.getByRole('button', {name: 'Clear search'});
     await clear.click();
     await expect(clear).toHaveCount(0);
+    await nextFrames(page);
+    await animationsSettled(steps);
     await expect(steps).toBeVisible();
     await page.mouse.click(410, 8);
     await expect(steps).toBeHidden();
