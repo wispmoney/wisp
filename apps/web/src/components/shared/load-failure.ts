@@ -5,12 +5,11 @@ import {useState} from 'react';
 
 import {HttpError, NetworkError} from '@/utils/api';
 
-export const failedAtLabel = (time: number) =>
-  format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
+export const momentLabel = (time: number) => format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
 
 export function FailedAt() {
   const [failedAt] = useState(() => Date.now());
-  return failedAtLabel(failedAt);
+  return momentLabel(failedAt);
 }
 
 const failureKeys = new WeakMap<object, number>();

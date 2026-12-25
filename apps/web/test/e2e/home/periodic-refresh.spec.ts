@@ -2,9 +2,9 @@ import type {Page, Request} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, expect, home, sidebar, test, transactionList} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
-import {boxOf, expectLoaded, visibleText} from '../../utils/layout';
+import {boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
@@ -67,6 +67,10 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
 });
 
 const homeFigure = (page: Page) => home(page).figure;
+const septemberFigure = (page: Page) => spentFigure(page, 'September 2026');
+const anyStaleLine = (page: Page) =>
+  page.getByRole('status').filter({hasText: /^Couldn't update/, visible: true});
+const staleLine = (page: Page) => anyStaleLine(page).filter({hasText: /· from 13:00$/});
 const firstRow = (page: Page) => transactionList(page).rows.filter({visible: true}).first();
 
 for (const {width, name, path, figures} of [
@@ -90,9 +94,7 @@ for (const {width, name, path, figures} of [
     const headings = page.getByRole('heading').filter({visible: true});
     const places = async () => Promise.all((await headings.all()).slice(0, 3).map(boxOf));
     const before = await places();
-    const line = page
-      .getByRole('status')
-      .filter({hasText: /^Couldn't update · from 13:00$/, visible: true});
+    const line = staleLine(page);
 
     isFailing = true;
     await runClock(page, 31_000);
@@ -109,6 +111,93 @@ for (const {width, name, path, figures} of [
     expect(await places()).toEqual(before);
     await expect(sidebar(page).navigation).toBeVisible();
   });
+
+for (const {name, path, read, shown} of [
+  {name: 'payments coming up', path: '/', read: 'recurring-series', shown: homeFigure},
+  {
+    name: 'merchants',
+    path: '/trends?period=2026-09&by=merchant',
+    read: 'merchants',
+    shown: septemberFigure,
+  },
+])
+  test(`a failed refresh of ${name}, which are not saved for offline use, says from when the figures are`, async ({
+    page,
+  }) => {
+    await page.clock.install({time: HOME_NOW});
+    let isFailing = false;
+    await rateLimited(page, new RegExp(`^${API_URL}/${read}`), {when: () => isFailing});
+    await page.goto(path);
+    await expect(shown(page)).toBeVisible();
+    await expectLoaded(page);
+    isFailing = true;
+    await runClock(page, 31_000);
+    await expect(staleLine(page)).toHaveCount(1);
+  });
+
+const readsPage = (first: boolean) => (request: Request) => {
+  const index = new URL(request.url()).searchParams.get('pagination[pageIndex]');
+  return index !== null && (index === '0') === first;
+};
+
+async function openLongList(page: Page) {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.clock.install({time: HOME_NOW});
+  await page.goto('/transactions');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(50);
+  await expectLoaded(page);
+  return rows;
+}
+
+test('after a failed refresh, loading more rows leaves the line and its time, until all of the list is read again', async ({
+  page,
+}) => {
+  let isFailing = false;
+  await rateLimited(page, `${API_URL}/bank-transactions?**`, {
+    when: (request) => isFailing && readsPage(true)(request),
+  });
+  const rows = await openLongList(page);
+  isFailing = true;
+  await runClock(page, 61_000);
+  await refocus(page);
+  await expect(staleLine(page)).toHaveCount(1);
+
+  await expect(async () => {
+    await wheelPage(page.getByRole('main'), 3000);
+    await expect(rows).toHaveCount(100, {timeout: 1000});
+  }).toPass();
+  await expect(staleLine(page)).toHaveCount(1);
+
+  isFailing = false;
+  await runClock(page, 31_000);
+  await refocus(page);
+  await expect(staleLine(page)).toHaveCount(0);
+});
+
+test('rows that fail to load further down say nothing about the figures, also while the list refreshes', async ({
+  page,
+}) => {
+  await rateLimited(page, `${API_URL}/bank-transactions?**`, {when: readsPage(false)});
+  await openLongList(page);
+  await expect(async () => {
+    await wheelPage(page.getByRole('main'), 3000);
+    await expect(transactionList(page).loadFailure).toBeVisible({timeout: 1000});
+  }).toPass();
+  await expect(anyStaleLine(page)).toHaveCount(0);
+
+  const release = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
+    when: readsPage(true),
+  });
+  try {
+    await runClock(page, 31_000);
+    await refocus(page);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    expect(await countAfterToasts(page, anyStaleLine(page))).toBe(0);
+  } finally {
+    release();
+  }
+});
 
 test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
   page,

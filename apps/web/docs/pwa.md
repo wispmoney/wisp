@@ -24,7 +24,8 @@ A request that gets no answer takes the app offline only if the health check fai
 
 - "Can't reach Wisp" takes the place of a page only while there is none to show. A login, sign-up or reset page that is open stays, with what was typed, while the session is checked again (`src/app.tsx`).
 - A page that breaks shows its screen inside the app (`src/components/shared/layout/broken-page.tsx`); an error outside every page shows it alone. The error tracker gets the error either way (`onCaughtError` in `src/main.tsx`).
-- The line for old figures reads the saved bank data that the open page shows (`src/components/shell/app-state-line.tsx`). A screen adds nothing for it, as long as it keeps its figures when a refresh fails.
+- The line for old figures (`src/components/shell/app-state-line.tsx`) looks at the bank data the open page shows: offline at what is saved, and after a failed refresh at every read under the roots of `isBankData` (`src/features/banking/api/invalidate-bank-derived-data.ts`), where a new read of bank data goes anyway. A screen adds nothing for it, as long as it keeps its figures when a refresh fails.
+- A list that loads page by page counts as refreshed only when all of it is read again. Loading its next page changes nothing, whether that works or fails (`src/utils/last-refresh.ts`).
 
 ## Offline shell
 
