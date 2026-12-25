@@ -82,9 +82,9 @@ export function SpendingReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
-  const grouping = useGrouping(search.by);
-  const {by} = grouping;
   const isVisitInTime = useIsInTime('visit');
+  const grouping = useGrouping(search.by, isVisitInTime);
+  const {by} = grouping;
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
   const merchants = useMerchants(today, choice, by === 'merchant');

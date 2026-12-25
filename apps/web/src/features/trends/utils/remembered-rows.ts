@@ -1,4 +1,4 @@
-import {readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
+import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
 
 const PAGE = 'trends';
 const FIRST = {
@@ -18,3 +18,5 @@ export const trendsRows = () => readRowCounts(PAGE, FIRST);
 
 export const rememberTrendsRows = (counts: Partial<typeof FIRST>) =>
   rememberRowCounts(PAGE, counts);
+
+export const hasTrendsRows = (sections: (keyof typeof FIRST)[]) => hasRowCounts(PAGE, sections);

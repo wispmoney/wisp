@@ -5,7 +5,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {SectionHeading} from '@/components/core/section-heading';
-import {Tabs} from '@/components/core/tabs';
+import {Tabs, TabsBone} from '@/components/core/tabs';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -45,7 +45,7 @@ export function Breakdown({
   period,
   choice,
   comparison,
-  grouping: {by, offersTags},
+  grouping: {by, offersTags, isKnown},
   spending,
   merchants,
   tags,
@@ -106,14 +106,14 @@ export function Breakdown({
     <section aria-label={`By ${by}`} data-opener-part='breakdown'>
       <SectionHeading title={`By ${by}`} />
       <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
-        <Tabs
+        {isKnown ? (<Tabs
           label='Group by'
           value={by}
           onValueChange={(next) =>
             onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'))
           }
           items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}
-        />
+        />) : <TabsBone />}
       </div>
       {content()}
     </section>
