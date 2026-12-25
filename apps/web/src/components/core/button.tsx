@@ -104,22 +104,32 @@ export function ButtonLink({
   );
 }
 
+const INLINE_LINK = {
+  'data-variant': 'inline',
+  className:
+    'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
+} as const;
+
 export function InlineLink({
   className,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {children: ReactNode}) {
   return (
-    <Link
-      data-variant='inline'
-      className={cn(
-        'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
-        className,
-      )}
-      {...props}
-    >
+    <Link {...INLINE_LINK} className={cn(INLINE_LINK.className, className)} {...props}>
       <span>{children}</span>
     </Link>
+  );
+}
+
+export function InlineAnchor({
+  children,
+  ...props
+}: Omit<ComponentProps<'a'>, 'href' | 'className'> & {href: string}) {
+  return (
+    <a {...INLINE_LINK} {...props}>
+      <span>{children}</span>
+    </a>
   );
 }
 

@@ -1,3 +1,5 @@
+import {within} from './within';
+
 export const startFont = (family: string) =>
   document.fonts.load(`1em "${family}"`).then(
     () => undefined,
@@ -5,7 +7,4 @@ export const startFont = (family: string) =>
   );
 
 export const startFontWithin = (family: string, limitMs: number) =>
-  Promise.race([
-    startFont(family),
-    new Promise<void>((resolve) => window.setTimeout(resolve, limitMs)),
-  ]);
+  within(limitMs, startFont(family));

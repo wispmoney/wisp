@@ -2087,6 +2087,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {
+      sample: 'link-inline-address',
+      both: {textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'link-button',
       both: {height: 48, borderRadius: '999px'},
       wide: {height: 40, borderRadius: '8px'},

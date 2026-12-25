@@ -70,6 +70,9 @@ const PAGES_WITHOUT_INTER = [
   '/verify-email',
   '/reset-password',
   '/reminder-off',
+  '/help',
+  '/privacy',
+  '/terms',
 ];
 
 const rootElement = document.getElementById('root');

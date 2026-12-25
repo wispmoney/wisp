@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
-import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
+import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
@@ -410,7 +410,11 @@ function LinkRows() {
           <InlineLink data-sample='link-inline' to='/'>
             connect a bank
           </InlineLink>{' '}
-          to see payments here.
+          to see payments here. Email{' '}
+          <InlineAnchor data-sample='link-inline-address' href='mailto:user@example.com'>
+            user@example.com
+          </InlineAnchor>{' '}
+          with questions.
         </p>
         <div className='pt-6'>
           <ButtonLink data-sample='link-button' to='/'>
