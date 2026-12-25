@@ -45,7 +45,7 @@ export function Breakdown({
   period,
   choice,
   comparison,
-  grouping: {by, offersTags, isKnown},
+  grouping: {by, offersTags, isKnown, isByKnown, sectionName},
   spending,
   merchants,
   tags,
@@ -77,6 +77,8 @@ export function Breakdown({
   const count = remembered[ROWS[by]];
   const hasMore = by !== 'category' && count > TOP_ROWS;
   const content = () => {
+    if (!isByKnown)
+      return <LoadingRows label='Loading your spending' count={remembered.categories} />;
     if (isShown && rows[by]) return rows[by];
     if (isShown && failure) {
       if (by === 'category' && hasTotalFailed)
@@ -103,8 +105,8 @@ export function Breakdown({
     ? ['category', 'merchant', 'tag']
     : ['category', 'merchant'];
   return (
-    <section aria-label={`By ${by}`} data-opener-part='breakdown'>
-      <SectionHeading title={`By ${by}`} />
+    <section aria-label={sectionName} data-opener-part='breakdown'>
+      <SectionHeading title={isByKnown ? sectionName : <WordBone className='w-36' />} />
       <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
         {isKnown ? (
           <Tabs

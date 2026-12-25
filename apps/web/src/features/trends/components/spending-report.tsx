@@ -84,7 +84,7 @@ export function SpendingReport({
   const connections = useGetAllBankConnections();
   const isVisitInTime = useIsInTime('visit');
   const grouping = useGrouping(search.by, isVisitInTime);
-  const {by} = grouping;
+  const {by, sectionName} = grouping;
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
   const merchants = useMerchants(today, choice, by === 'merchant');
@@ -319,7 +319,7 @@ export function SpendingReport({
           breakdown
         ))
       }
-      sideLabel={search.merchant ? 'Merchant' : `By ${by}`}
+      sideLabel={search.merchant ? 'Merchant' : sectionName}
     />
   );
 }

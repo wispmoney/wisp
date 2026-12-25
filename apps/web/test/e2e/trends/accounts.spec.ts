@@ -1,14 +1,16 @@
 import type {Page} from '@playwright/test';
+import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
 import {TRIP, periodListsBankData, tagged} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {staggerHome} from '../../utils/api-mocks';
+import {holdRequests, staggerHome} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {
   byCategory,
+  categoryRows,
   chosenAddress,
   groupBy,
   listedDates,
@@ -165,34 +167,89 @@ for (const {width, by, text} of [
     expect(await visit(), 'next visit').toEqual([]);
   });
 
-for (const width of [390, 1440])
-  test(`at ${width}px a first visit shows no word beside the total before the note on a late account, and no tab before it is known whether there are tags`, async ({
+const newcomer = (...transactions: TestBankTransactionInput[]) => ({
+  accounts: [{transactionsFetchedThrough: '2026-10-14', transactions}],
+});
+const kiosk = paid('2026-10-01', '-5.00', 'Example Kiosk', 'EATING_OUT');
+const tabsOn = async (page: Page) =>
+  (await placedOn(page)).filter(({what}) => /: button (Category|Merchant|Tag)$/.test(what));
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px a first visit shows no word beside the total before the note on a late account`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.install({time: OCTOBER_NOW});
+    await recordPlaces(page);
+    (await staggerHome(page, STAGGER)).release();
+    await page.goto('/trends');
+    await expect(spentFigure(page)).toContainText('Savings has no data after 2 Oct');
+    await expectLoaded(page);
+    const besideTotal = (await placedOn(page)).filter(({what}) =>
+      what.startsWith('Spent in October 2026: '),
+    );
+    const note = besideTotal.find(({what}) => what.includes('no data after'))!;
+    expect(besideTotal.filter(({frame}) => frame < note.frame)).toEqual([]);
+    expect(await movedPlaces(page)).toEqual([]);
+  });
+
+  test(`at ${width}px a first visit shows the tabs together once the tags are known`, async ({
     page,
     bankData,
   }) => {
-    test.setTimeout(20_000);
-    await bankData({
-      accounts: [
-        {
-          transactionsFetchedThrough: '2026-10-14',
-          transactions: [tagged(paid('2026-10-01', '-5.00', 'Example Kiosk', 'EATING_OUT'), TRIP)],
-        },
-      ],
-    });
+    await bankData(newcomer(tagged(kiosk, TRIP)));
     await page.setViewportSize({width, height: 900});
     await page.clock.install({time: OCTOBER_NOW});
     await recordPlaces(page);
     (await staggerHome(page, [...STAGGER, ['**/tags', 1100]])).release();
     await page.goto('/trends');
     await expect(groupBy(page, 'Tag')).toBeVisible();
-    await expect(spentFigure(page)).toContainText('Savings has no data after 2 Oct');
     await expectLoaded(page);
-    const placed = await placedOn(page);
-    const besideTotal = placed.filter(({what}) => what.startsWith('Spent in October 2026: '));
-    const note = besideTotal.find(({what}) => what.includes('no data after'))!;
-    expect(besideTotal.filter(({frame}) => frame < note.frame)).toEqual([]);
-    const tabs = placed.filter(({what}) => /: button (Category|Merchant|Tag)$/.test(what));
+    const tabs = await tabsOn(page);
     expect(tabs.map(({places}) => places.length)).toEqual([1, 1, 1]);
     expect(new Set(tabs.map(({frame}) => frame)).size).toBe(1);
-    expect(await movedPlaces(page)).toEqual([]);
   });
+}
+
+for (const width of [390, 1000, 1440])
+  test(`at ${width}px an address by tag of an owner without tags shows no tab or heading until that is known, and the categories from the start on the next visit`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.install({time: OCTOBER_NOW});
+    await recordPlaces(page);
+    const {state, release} = await staggerHome(page, [...STAGGER, ['**/tags', 1300]]);
+    const visit = async () => {
+      await page.goto('/trends?by=tag');
+      await expect(categoryRows(page).first()).toBeVisible();
+      await expect.poll(() => state.pending).toBe(0);
+      await expectLoaded(page);
+      await expect(groupBy(page, 'Tag')).toHaveCount(0);
+      const placed = await placedOn(page);
+      expect(placed.filter(({what}) => /h2 By (merchant|tag)$|button Tag$/.test(what))).toEqual([]);
+      expect((await tabsOn(page)).map(({places}) => places.length)).toEqual([1, 1]);
+    };
+    try {
+      release();
+      await visit();
+      await visit();
+    } finally {
+      release();
+    }
+  });
+
+test('while the tags do not answer, an address by tag shows its tabs after two seconds', async ({
+  page,
+}) => {
+  await page.clock.install({time: OCTOBER_NOW});
+  const release = await holdRequests(page, '**/tags');
+  try {
+    await page.goto('/trends?by=tag');
+    await expect(spent(page).amount).toBeVisible();
+    await expect(page.getByRole('tablist', {name: 'Group by'})).toHaveCount(0);
+    await page.clock.fastForward(2000);
+    await expect(groupBy(page, 'Tag')).toHaveAttribute('aria-selected', 'true');
+  } finally {
+    release();
+  }
+});
