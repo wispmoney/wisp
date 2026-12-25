@@ -15,7 +15,14 @@ export function placeOf(shown: HTMLElement) {
   const all = focusable();
   const next = all.find((element) => follows(shown, element));
   const before = all.filter((element) => follows(element, shown)).pop();
+  const section = shown.closest('section[aria-label]');
+  const name = section?.getAttribute('aria-label') ?? null;
+  const isInSection = (element: Element) =>
+    name !== null && element.closest('section[aria-label]')?.getAttribute('aria-label') === name;
+  const startsSection = section !== null && !(before && section.contains(before));
   return () => {
+    const first = startsSection && focusable().find(isInSection);
+    if (first) return first;
     if (!before?.isConnected) return next;
     return focusable().find((element) => follows(before, element)) ?? before;
   };
