@@ -43,7 +43,9 @@ async function openWalk(page: Page) {
   return walk;
 }
 
-const placesOf = (walk: ReturnType<typeof categorizeWalk>) =>
+type Walk = ReturnType<typeof categorizeWalk>;
+
+const placesOf = (walk: Walk) =>
   Promise.all(
     [
       walk.header,
@@ -182,7 +184,7 @@ test('the end says which payments it could not confirm, and names no category fo
   await walk.onTop(/^Eating out/).click();
   await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
   await pressUntil(walk.next, walk.merchant('City Transit'));
-  const end = walk.root.getByRole('heading', {name: '2 payments to check', exact: true});
+  const end = walk.root.getByRole('heading', {name: '2 payments not confirmed', exact: true});
   await pressUntil(walk.skip, end);
   const unconfirmed = "Example MarketCouldn't confirm whether the change was saved · 2 payments";
   const places = walk.whereItWent.getByRole('listitem');
@@ -192,6 +194,31 @@ test('the end says which payments it could not confirm, and names no category fo
   await expect(places).toHaveText([unconfirmed, /City Transit\s*Groceries/]);
   await expect(end).toBeVisible();
 });
+
+for (const [others, went, firstPress] of [
+  ['skipped', 'Uncategorized', (walk: Walk) => walk.skip],
+  ['categorized', 'Groceries', (walk: Walk) => walk.onTop(/^Groceries/)],
+] as const)
+  test(`beside ${others} payments, the end counts the one it could not confirm`, async ({page}) => {
+    const walk = await openWalk(page);
+    await firstPress(walk).click();
+    await expect(walk.merchant('City Transit')).toBeVisible();
+    await loseReplies(page, SAVE, {times: 2});
+    await pressUntil(
+      walk.onTop(/^Groceries/),
+      walk.root.getByRole('alert').filter({hasText: NOT_CONFIRMED}),
+    );
+    const end = walk.root.getByRole('heading', {name: '1 payment not confirmed', exact: true});
+    await pressUntil(walk.skip, end);
+    const places = walk.whereItWent.getByRole('listitem');
+    await expect(places).toHaveCount(2);
+    await expect(places.filter({hasText: 'Example Market'})).toHaveText(
+      new RegExp(`${went} · 2 payments$`),
+    );
+    await expect(places.filter({hasText: 'City Transit'})).toHaveText(
+      /Couldn't confirm whether the change was saved$/,
+    );
+  });
 
 test('a save sent again and refused leaves its payments in the category they had', async ({
   page,

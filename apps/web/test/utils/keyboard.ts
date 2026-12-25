@@ -9,6 +9,22 @@ export async function tabTo(control: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') 
   await expect(control).toBeFocused();
 }
 
+export async function chooseByKeyboard(
+  {more, menu}: {more: Locator; menu: Locator},
+  choice: Locator,
+) {
+  const {keyboard} = more.page();
+  await more.focus();
+  await keyboard.press('Enter');
+  await menu.waitFor();
+  const key = (await menu.getAttribute('role')) === 'menu' ? 'ArrowDown' : 'Tab';
+  await expect(async () => {
+    await keyboard.press(key);
+    await expect(choice).toBeFocused({timeout: 100});
+  }).toPass({intervals: [0]});
+  await keyboard.press('Enter');
+}
+
 const STOPS = 20;
 const SCROLL_SETTLES_MS = 500;
 

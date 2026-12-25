@@ -18,7 +18,7 @@ export function transactionList(page: Page) {
     title,
     header: title.locator('xpath=..'),
     toolbar: filters.locator('xpath=../..'),
-    more: main.getByRole('button', {name: 'More', exact: true}),
+    more: transactionsMenu(page).more,
     filters,
     rows,
     day,

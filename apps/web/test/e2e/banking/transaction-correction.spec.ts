@@ -27,6 +27,7 @@ import {
   pastTheCover,
   scrollUnderFinger,
 } from '../../utils/layout';
+import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   BAKERY,
@@ -175,6 +176,7 @@ for (const viewport of [
     await transactionList(page).rows.first().click();
     const details = transactionDetails(page);
     await animationsSettled(details.root);
+    const seen = await watchSteps(details.root);
     await details.category.click();
     await expect(details.step).toHaveText('Category');
     const last = details.root.getByRole('option').last();
@@ -184,6 +186,10 @@ for (const viewport of [
     await expect(last).toBeFocused();
     await animationsSettled(details.root);
     await expect(last).toBeInViewport({ratio: 0.9});
+    await details.back.click();
+    await expect(details.step).toHaveText('Transaction');
+    await animationsSettled(details.root);
+    expect(await seen()).toEqual({from: ['right', 'right', 'left', 'left'], most: 1});
   });
 
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({

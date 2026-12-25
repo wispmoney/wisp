@@ -47,7 +47,7 @@ export function Done({
   };
   const heading = () => {
     if (walk.unconfirmed.length > 0)
-      return `${countLabel(walk.unconfirmed.length, 'payment')} to check`;
+      return `${countLabel(walk.unconfirmed.length, 'payment')} not confirmed`;
     return skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done';
   };
   return (

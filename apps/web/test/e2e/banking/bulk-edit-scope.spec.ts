@@ -77,7 +77,6 @@ test('while the list of another filter loads nothing can be selected, and then A
     await list.search.fill('Bookshop');
     await expect.poll(() => release.held.length).toBe(1);
     await expect(list.rows).toHaveCount(3);
-    await expect(bulk.start).toBeDisabled();
     await rowParts(list.rows.first()).root.hover();
     const circle = await boxOf(rowParts(list.rows.first()).select);
     await page.mouse.click(circle.x + circle.width / 2, circle.y + circle.height / 2);
@@ -92,7 +91,7 @@ test('while the list of another filter loads nothing can be selected, and then A
     release();
   }
   await expect(list.rows).toHaveCount(7);
-  await bulk.start.click();
+  await bulk.start();
   await bulk.all.click();
   await expect(bulk.count).toHaveText('7 selected');
 });
@@ -112,7 +111,7 @@ test('Back to another filter while a sheet is open closes it with its selection 
   await expect(list.rows).toHaveCount(3);
   await list.search.fill('Bookshop');
   await expect(list.rows).toHaveCount(7);
-  await bulk.start.click();
+  await bulk.start();
   await bulk.all.click();
   await bulk.totals.click();
   await expect(bulk.save).toHaveAccessibleName('Leave out 7 transactions');
@@ -120,7 +119,7 @@ test('Back to another filter while a sheet is open closes it with its selection 
   await expect(bulk.sheet).toHaveCount(0);
   await expect(bulk.bar).toHaveCount(0);
   await expect(list.rows).toHaveCount(3);
-  await bulk.start.click();
+  await bulk.start();
   await expect(bulk.count).toHaveText('0 selected');
   await expect(bulk.sheet).toHaveCount(0);
   expect(writes).toEqual([]);
@@ -133,7 +132,7 @@ test('a sheet for everything that matches counts a transaction that arrives whil
   await withTransactions(bankData, payments(3, 'Example Cafe'));
   await page.goto('/transactions?search=Cafe');
   const bulk = bulkEditing(page);
-  await bulk.start.click();
+  await bulk.start();
   await bulk.all.click();
   await bulk.totals.click();
   await expect(bulk.save).toHaveAccessibleName('Leave out 3 transactions');
@@ -158,7 +157,7 @@ test('an edit that changes nothing keeps Undo for the one before it, in the toas
   const bulk = bulkEditing(page);
   const toast = notice(page);
   const tagFirstTwo = async () => {
-    await bulk.start.click();
+    await bulk.start();
     for (const index of [0, 1]) await rowParts(rows.nth(index)).open.click();
     await bulk.chooseTag(TRIP.name);
     await bulk.save.click();
@@ -201,7 +200,7 @@ for (const {under, address, matching, already} of [
     await page.goto(`/transactions${address(tags.find(({name}) => name === WORK.name)!.id)}`);
     const bulk = bulkEditing(page);
     await expect(transactionList(page).rows).toHaveCount(50);
-    await bulk.start.click();
+    await bulk.start();
     await bulk.all.click();
     const release = await holdRequests(page, /\/bank-transactions\/totals\?.*tagIds/);
     try {
@@ -228,7 +227,7 @@ test('a new tag whose answer is slow does not replace the tag chosen meanwhile',
   );
   await page.goto('/transactions');
   const bulk = bulkEditing(page);
-  await bulk.start.click();
+  await bulk.start();
   await rowParts(transactionList(page).rows.first()).open.click();
   await bulk.tag.click();
   const search = page.getByRole('combobox', {name: 'Find or add a tag'});
@@ -272,7 +271,7 @@ for (const {when, ready} of [
     );
     await page.goto('/transactions');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
+    await bulk.start();
     await rowParts(transactionList(page).rows.first()).open.click();
     await bulk.chooseTag(WORK.name);
     const creating = await holdRequests(page, '**/tags', {method: 'POST'});
@@ -321,7 +320,7 @@ for (const width of [320, 390, 1280])
       );
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
-      await bulk.start.click();
+      await bulk.start();
       for (const index of [0, 1])
         await rowParts(transactionList(page).rows.nth(index)).open.click();
       return bulk;
@@ -354,7 +353,7 @@ for (const width of [320, 390, 1280])
       ]);
       await page.goto('/transactions?uncategorized=true');
       const bulk = bulkEditing(page);
-      await bulk.start.click();
+      await bulk.start();
       await bulk.all.click();
       await bulk.chooseCategory('Groceries');
       await bulk.similar.click();
@@ -413,7 +412,7 @@ for (const width of [320, 390, 1000, 1440])
       const bulk = bulkEditing(page);
       const search = page.getByRole('combobox', {name: 'Find or add a tag'});
       const places = placesIn(bulk.sheet, bulk.save, search);
-      await bulk.start.click();
+      await bulk.start();
       await bulk.all.click();
       await at(page, async () => {
         await bulk.tag.click();
@@ -447,7 +446,7 @@ for (const {width, category, count, size} of [
       await withTransactions(bankData, payments(2, 'Example Cafe'));
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
-      await bulk.start.click();
+      await bulk.start();
       await rowParts(transactionList(page).rows.first()).open.click();
       return bulk;
     };

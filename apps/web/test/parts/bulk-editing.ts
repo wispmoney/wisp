@@ -19,7 +19,12 @@ export function bulkEditing(page: Page) {
     totals: bar.getByRole('button', {name: /^(Leave out|Count again)$/}),
     state: bar.getByRole('button', {name: /^(Saving…|Checking…|Couldn't confirm|Offline)/}),
     checkAgain: bar.getByRole('button', {name: "Couldn't confirm · Check again"}),
-    start: page.getByRole('main').getByRole('button', {name: 'Select', exact: true}),
+    start: async () => {
+      const {open, select} = transactionsMenu(page);
+      await open();
+      await select.click();
+      await bar.waitFor();
+    },
     sheet,
     save,
     closeSheet: async () => {
@@ -44,11 +49,13 @@ export function transactionsMenu(page: Page) {
   const menu = page
     .getByRole('dialog', {name: 'Transactions'})
     .or(page.getByRole('menu', {name: 'Transactions'}));
+  const more = page.getByRole('main').getByRole('button', {name: 'More', exact: true});
   const item = (name: string) =>
     menu.getByRole('button', {name}).or(menu.getByRole('menuitem', {name}));
   return {
     menu,
-    open: () => page.getByRole('main').getByRole('button', {name: 'More', exact: true}).click(),
+    more,
+    open: () => more.click(),
     sort: item('Sort by'),
     select: item('Select transactions'),
     exportView: item('Export this view'),

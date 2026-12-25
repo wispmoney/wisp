@@ -197,6 +197,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(walk.merchant('Example Employer')).toBeVisible();
     await pressUntil(walk.previous, walk.merchant('City Transit'));
     await expect(walk.onTop(/^Travel/)).toHaveAttribute('aria-pressed', 'true');
+    await expect(walk.onTop(/^Travel/)).toBeInViewport({ratio: 0.9});
     await expect(walk.next).toBeVisible();
     expect(filings).toHaveLength(2);
     await walk.allCategories.click();

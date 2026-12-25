@@ -5,10 +5,15 @@ import {scrollerOf} from '@/utils/scroller-of';
 
 type StepMovementProps = {
   step: string;
-  home?: string;
+  place: number;
   placesItself?: boolean;
   className?: string;
   children: ReactNode;
+};
+
+const MOVES_IN = {
+  on: 'motion-safe:slide-in-from-right-3',
+  back: 'motion-safe:slide-in-from-left-3',
 };
 
 // Chromium: carries a running scroll on into new content, unless its box was gone for a moment.
@@ -21,40 +26,45 @@ function endRunningScroll(scroller: HTMLElement) {
 
 export function StepMovement({
   step,
-  home,
+  place,
   placesItself = false,
   className,
   children,
 }: StepMovementProps) {
-  const [first, setFirst] = useState<string | null>(step);
-  if (first !== null && first !== step) setFirst(null);
-  const hasMoved = first === null;
-  const isHome = step === home;
+  const [shown, setShown] = useState<{
+    step: string;
+    place: number;
+    way: keyof typeof MOVES_IN | null;
+  }>({step, place, way: null});
+  if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
+  const {way} = shown;
   const view = useRef<HTMLElement>(null);
-  const homeTop = useRef(0);
+  const tops = useRef(new Map<string, number>());
   const placed = useCallback(
     (self: HTMLDivElement | null) => {
       view.current = self && scrollerOf(self);
       return () => {
-        if (isHome && self) homeTop.current = scrollerOf(self)?.scrollTop ?? 0;
+        if (self) tops.current.set(step, scrollerOf(self)?.scrollTop ?? 0);
       };
     },
-    [isHome],
+    [step],
   );
   useLayoutEffect(() => {
     const scroller = view.current;
-    if (!hasMoved || !scroller) return;
-    if (!isHome && !placesItself) endRunningScroll(scroller);
-    scroller.scrollTop = isHome ? homeTop.current : 0;
-  }, [step, hasMoved, isHome, placesItself]);
+    if (!way || !scroller) return;
+    if (way === 'back' || !placesItself) endRunningScroll(scroller);
+    scroller.scrollTop = tops.current.get(step) ?? 0;
+  }, [step, way, placesItself]);
   return (
     <div
       key={step}
       ref={placed}
       data-step
       className={cn(
-        hasMoved &&
-          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in motion-safe:slide-in-from-right-3',
+        way && [
+          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
+          MOVES_IN[way],
+        ],
         className,
       )}
     >

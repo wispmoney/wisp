@@ -107,7 +107,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     total,
     totals,
     totalsPlaceholder,
-    totalsFailed,
+    totalsRead,
     dayTotals,
     isFiltered,
     filters,
@@ -115,7 +115,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
   const labels = useBankTransactionFilterLabels(filters, today);
-  const {reviewCounts} = useGetBankTransactionReviewCounts();
+  const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
   const dismissWaitingNote = useDismissWaitingNote();
@@ -127,7 +127,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
-  const startButton = useRef<HTMLButtonElement>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
   const endPicking = () => {
     setBulkSheet((sheet) => sheet && {...sheet, open: false});
@@ -253,6 +252,12 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
+  const totalsFailure = useHeldFailure(
+    totalsRead,
+    totals === undefined || totalsRead.isPlaceholderData,
+    {scope: JSON.stringify(filters)},
+  );
+  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -299,20 +304,41 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   const metaStart = () => {
-    if (isFiltered)
-      return totals && !totalsFailed && !totalsPlaceholder && settled && !noMatches ? (
-        <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
-      ) : null;
+    if (isFiltered) {
+      if (!settled || noMatches) return null;
+      if (totalsFailure)
+        return (
+          <FailedLoad
+            size='line'
+            title="Couldn't load the totals"
+            failure={totalsFailure}
+            className='min-w-0 flex-1 py-0'
+          />
+        );
+      return (
+        totals &&
+        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+      );
+    }
     if (uncategorized > 0)
       return (
         <Button variant='text' onClick={showUncategorized}>
           {uncategorized.toLocaleString()} uncategorized
         </Button>
       );
+    if (countsFailure)
+      return (
+        <FailedLoad
+          size='line'
+          title="Couldn't load what's uncategorized"
+          failure={countsFailure}
+          className='min-w-0 flex-1 py-0'
+        />
+      );
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
       return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
-    return reviewCounts.waiting > 0 ? null : <span>{ALL_CATEGORIZED}</span>;
+    return <span>{ALL_CATEGORIZED}</span>;
   };
 
   const canWidenDates =
@@ -359,7 +385,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       data-testid='transactions-toolbar'
       inert={picking || undefined}
       className={cn(
-        'pinned-paper -top-(--under-lid) z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+        'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
         picking && '*:opacity-80',
       )}
     >
@@ -405,7 +431,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           isEmpty={rows.length === 0}
           canSelect={isListCurrent}
           disabled={picking}
-          onSelect={() => requestAnimationFrame(() => pickNone(startButton.current))}
+          onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
           order={sortLabel(sort)}
           onSort={openSorting}
         />
@@ -523,17 +549,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               filters.baseAmount !== 'MISSING' &&
               !wide && <MissingAmounts totals={totals} />}
             {categorize}
-            {rows.length > 0 && (
-              <Button
-                variant='text'
-                className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
-                ref={startButton}
-                disabled={!isListCurrent}
-                onClick={(event) => pickNone(event.currentTarget)}
-              >
-                Select
-              </Button>
-            )}
           </div>
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
             <Card
@@ -574,7 +589,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
     <ViewTotals
       inactive={picking}
-      totals={totalsFailed ? undefined : totals}
+      totals={totalsFailure ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
@@ -682,7 +697,7 @@ function MoreMenu({
   isEmpty: boolean;
   canSelect: boolean;
   disabled: boolean;
-  onSelect: () => void;
+  onSelect: (opener: HTMLElement | null) => void;
   order: string;
   onSort: (opener: HTMLElement | null) => void;
 }) {
@@ -713,7 +728,11 @@ function MoreMenu({
       >
         {SORT_BY}
       </MenuItem>
-      <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>
+      <MenuItem
+        icon={<ListChecks />}
+        disabled={isEmpty || !canSelect}
+        onSelect={() => onSelect(trigger.current)}
+      >
         Select transactions
       </MenuItem>
       <MenuItem
