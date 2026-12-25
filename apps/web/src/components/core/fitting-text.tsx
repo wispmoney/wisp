@@ -3,7 +3,7 @@ import {useLayoutEffect, useRef, useState} from 'react';
 type FittingCandidate = {text: string; cutAt?: string};
 export type FittingTexts = readonly [FittingCandidate, ...FittingCandidate[]];
 
-export function FittingText({texts}: {texts: FittingTexts}) {
+export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?: boolean}) {
   const line = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState(0);
   const needed = texts.map(({text, cutAt = text}) => cutAt);
@@ -14,15 +14,15 @@ export function FittingText({texts}: {texts: FittingTexts}) {
     const measure = () => {
       const room = element.getBoundingClientRect().width;
       const fits = candidates.findIndex((text) => text.getBoundingClientRect().width <= room);
-      setAt(fits < 0 ? candidates.length - 1 : fits);
+      setAt(fits < 0 ? candidates.length - Number(!whole) : fits);
     };
     measure();
     const observer = new ResizeObserver(measure);
     for (const watched of [element, ...candidates]) observer.observe(watched);
     return () => observer.disconnect();
-  }, [key]);
+  }, [key, whole]);
   const full = texts[0].text;
-  const shown = texts[Math.min(at, texts.length - 1)].text;
+  const shown = texts[whole ? at : Math.min(at, texts.length - 1)]?.text ?? '';
   return (
     <span ref={line} className='relative block overflow-hidden'>
       {shown !== full && <span className='sr-only'>{full}</span>}

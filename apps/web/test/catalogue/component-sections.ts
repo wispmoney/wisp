@@ -3,6 +3,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Soft button': ['buttons'],
   'Text link': ['buttons'],
   'Text button': ['buttons'],
+  'Note button': ['buttons'],
   'Button inside a sentence': ['buttons'],
   'Header button': ['buttons'],
   'Icon button': ['icon-buttons'],

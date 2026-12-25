@@ -83,9 +83,9 @@ export function PageColumns({main, side, sideLabel, className}: PageColumnsProps
       {side && (
         <aside
           aria-label={sideLabel}
-          className='hidden wide:sticky wide:top-6 wide:flex wide:min-w-0 wide:flex-col wide:self-start wide:border-l wide:border-rule wide:pl-columns'
+          className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'
         >
-          {side}
+          <div className='sticky top-6 flex flex-col'>{side}</div>
         </aside>
       )}
     </div>

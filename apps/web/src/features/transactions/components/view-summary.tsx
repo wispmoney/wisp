@@ -1,7 +1,7 @@
-import {Link} from '@tanstack/react-router';
 import type {BankTransactionTotals} from '@wisp/contracts';
 import {Download} from 'lucide-react';
 
+import {InlineLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
 import {IconButton} from '@/components/core/icon-button';
 import {Row, RowLine} from '@/components/core/row';
@@ -23,14 +23,14 @@ export function MissingAmounts({totals}: {totals: Totals}) {
   const missing = totals.excluded.missingBaseAmount;
   if (!totals.baseCurrency || missing === 0) return null;
   return (
-    <Link
+    <InlineLink
+      look='note'
       to='/transactions'
       search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
       data-testid='missing-base-amounts-link'
-      className='hit-area rounded-focus text-ink-quiet underline-offset-4 focus-inside hit-side hover:text-ink hover:underline'
     >
       {missingAmountsLabel(missing, totals.baseCurrency)}
-    </Link>
+    </InlineLink>
   );
 }
 

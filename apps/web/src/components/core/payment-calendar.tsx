@@ -26,18 +26,21 @@ type PaymentCalendarProps = {
   onChoose: (date: string | undefined) => void;
   lit?: string;
   onLight?: (date: string | undefined) => void;
+  waits?: 'every-day' | 'past-days';
 };
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MOST_MARKS = {grid: 3, strip: 2} as const;
 
 const DAY =
-  'group/day relative flex min-w-0 flex-col items-center font-text tabular-nums transition-colors duration-press focus-outside focus-ring disabled:cursor-default';
+  'group/day relative flex min-w-0 flex-col items-center font-text tabular-nums transition-[background-color,color,scale,opacity] duration-press press focus-ring disabled:cursor-default';
 
 const FILLS = {
+  waits: 'bg-surface motion-safe:animate-breathe [&>*]:invisible',
   empty: 'text-ink-quiet',
-  due: 'bg-surface text-ink hover:bg-day-lit active:bg-day-lit data-lit:bg-day-lit',
-  chosen: 'bg-action text-on-action forced-colors:border forced-colors:border-forced-edge',
+  due: 'bg-surface text-ink focus-inside hover:bg-day-lit data-lit:bg-day-lit',
+  chosen:
+    'focus-outside bg-action text-on-action forced-colors:border forced-colors:border-forced-edge',
 } as const;
 
 const LOOKS = {
@@ -60,12 +63,12 @@ function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
   return (
     <span className='flex min-h-cell-mark items-center justify-center -space-x-1.5'>
       {shown.map((mark, index) => (
-        <span key={index} className='rounded-round ring-2 ring-paper'>
+        <span key={index} className='rounded-full ring-2 ring-paper'>
           {mark}
         </span>
       ))}
       {more > 0 && (
-        <span className='grid h-cell-mark min-w-cell-mark place-items-center rounded-round bg-paper px-0.5 text-count text-ink-soft ring-2 ring-paper'>
+        <span className='grid h-cell-mark min-w-cell-mark place-items-center rounded-full bg-paper px-0.5 text-count text-ink-soft ring-2 ring-paper'>
           +{more}
         </span>
       )}
@@ -74,7 +77,7 @@ function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
 }
 
 export function PaymentCalendar(props: PaymentCalendarProps) {
-  const {label, from, to, today, payments, chosen, onChoose, lit, onLight} = props;
+  const {label, from, to, today, payments, chosen, onChoose, lit, onLight, waits} = props;
   const look = useWide() ? 'grid' : 'strip';
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
@@ -127,10 +130,13 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
       .filter(Boolean)
       .join(', ');
     let fill: keyof typeof FILLS = 'empty';
-    if (payment) fill = day === chosen ? 'chosen' : 'due';
+    const isWaiting = waits === 'every-day' || (waits === 'past-days' && day < today);
+    if (isWaiting) fill = 'waits';
+    else if (payment) fill = day === chosen ? 'chosen' : 'due';
     const button = {
       type: 'button',
       'data-day': day,
+      'aria-hidden': isWaiting || undefined,
       'data-lit': (payment && lit === day) || undefined,
       'aria-pressed': payment ? day === chosen : undefined,
       disabled: !payment,
@@ -183,17 +189,18 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         <span aria-hidden className='contents'>
           <span
             className={cn(
-              'flex items-center gap-1 text-chip whitespace-nowrap',
+              'flex h-lh flex-wrap items-center justify-center gap-x-1 overflow-hidden text-chip',
               isToday && 'text-action group-aria-pressed/day:text-on-action',
             )}
           >
             {payment?.isLate && <LateIcon />}
-            {isToday && 'Today '}
-            {isFirst || (index === 0 && !isToday) ? format(date, 'd MMM') : number}
+            {isToday && <span>Today</span>}
+            <span>{number}</span>
+            {(isFirst || (index === 0 && !isToday)) && <span>{format(date, 'MMM')}</span>}
           </span>
           {marks}
           <span className='min-h-lh w-full text-pin'>
-            {payment?.amount && <FittingText texts={payment.amount} />}
+            {payment?.amount && <FittingText whole texts={payment.amount} />}
           </span>
         </span>
       </button>
@@ -208,6 +215,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           role='group'
           aria-label={label}
           data-payment-calendar='strip'
+          aria-busy={waits ? true : undefined}
           tabIndex={pressable.length > 0 ? -1 : 0}
           className='relative no-scrollbar flex snap-x snap-proximity scroll-px-edge gap-0.75 overflow-x-auto overscroll-x-contain px-edge py-1.25 focus-inside *:snap-start'
         >
@@ -232,6 +240,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         role='group'
         aria-label={label}
         data-payment-calendar='grid'
+        aria-busy={waits ? true : undefined}
         className='grid grid-cols-7 gap-day-gap text-center'
       >
         {days.map(cell)}

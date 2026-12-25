@@ -16,6 +16,7 @@ export type Measured = Partial<{
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
+  borderBottomWidth: number;
   outlineStyle: string;
   outlineWidth: number;
   outlineOffset: number;
@@ -34,6 +35,7 @@ export type Painted = Partial<{
   color: string;
   backgroundColor: string;
   borderTopColor: string;
+  borderBottomColor: string;
   outlineColor: string;
   textDecorationColor: string;
 }>;
@@ -63,6 +65,8 @@ const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', dark
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
+const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
+const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 
@@ -117,7 +121,7 @@ export const COLOURS: Record<string, Themed> = {
   'ink-quiet': INK_QUIET,
   paper: PAPER,
   surface: SURFACE,
-  rule: {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'},
+  rule: RULE,
   action: ACTION,
   'on-action': PAPER,
   tint: TINT,
@@ -598,6 +602,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-busy-middle', part: ':scope > span:first-child', both: {opacity: '0'}},
     {sample: 'text-busy-middle', part: ':scope > span:last-child', both: {position: 'absolute'}},
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
+  ],
+  'Note button': [
+    {
+      sample: 'note',
+      both: {
+        height: 44,
+        columnGap: 6,
+        paddingLeft: 0,
+        fontSize: 13.44,
+        textDecorationLine: 'none',
+      },
+      wide: {height: 34},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'note', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'note-hover', both: {textDecorationLine: 'underline'}, ...paint('color', INK)},
+    {sample: 'note-focus', part: '::after', both: {outlineStyle: 'solid'}},
   ],
   'Button inside a sentence': [
     {
@@ -1977,15 +1998,45 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar-focus',
       part: '[data-day="2026-06-22"]',
-      both: {outlineStyle: 'solid', outlineWidth: 2},
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: -2},
       ...paint('outlineColor', ACTION),
     },
     {
-      sample: 'payment-calendar-loading',
+      sample: 'payment-calendar-chosen-focus',
+      part: '[data-day="2026-06-22"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-lit',
+      part: '[data-day="2026-06-22"]',
+      ...paint('backgroundColor', DAY_LIT),
+    },
+    {
+      sample: 'payment-calendar',
+      part: '[data-day="2026-07-01"] .ring-2:last-child',
+      both: {height: 23, borderRadius: '3.35544e+07px'},
+      wide: {borderRadius: '3.35544e+07px'},
+    },
+    {
+      sample: 'payment-calendar-waits-past-days',
+      part: '[data-day="2026-06-17"]',
+      both: {height: 89},
+      wide: {height: 87.3},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'payment-calendar-waits-past-days',
+      part: '[data-day="2026-06-22"]',
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'payment-calendar-waits-every-day',
       part: '[data-day="2026-06-22"]',
       both: {height: 89},
       wide: {height: 87.3},
-      ...paint('backgroundColor', TRANSPARENT),
+      ...paint('backgroundColor', SURFACE),
     },
   ],
   'Facts and settings': [
@@ -2185,6 +2236,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'link-inline',
       both: {textDecorationLine: 'underline'},
       ...paint('color', ACTION),
+    },
+    {
+      sample: 'link-inline-note',
+      both: {textDecorationLine: 'none'},
+      ...paint('color', INK_QUIET),
     },
     {
       sample: 'link-inline-address',
@@ -2510,11 +2566,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'row-second-long', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-second-gives-way', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
     {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {
+      sample: 'page-title-row',
+      part: 'header',
+      both: {position: 'sticky', borderBottomWidth: 1},
+      ...paint('borderBottomColor', TRANSPARENT),
+    },
+    {
+      sample: 'page-title-row-stuck',
+      part: 'header',
+      both: {borderBottomWidth: 1},
+      ...paint('borderBottomColor', RULE),
+    },
     {
       sample: 'page-phone-row',
       part: ':has(> [data-phone-row])',

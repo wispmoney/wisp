@@ -426,6 +426,12 @@ function LinkRows() {
           </InlineAnchor>{' '}
           with questions.
         </p>
+        <p className='pt-6 font-text text-meta text-ink-quiet'>
+          Left over €120.00 ·{' '}
+          <InlineLink data-sample='link-inline-note' look='note' to='/'>
+            2 amounts not converted yet
+          </InlineLink>
+        </p>
         <div className='pt-6'>
           <ButtonLink data-sample='link-button' to='/'>
             Add data

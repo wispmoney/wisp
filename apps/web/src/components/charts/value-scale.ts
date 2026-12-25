@@ -1,4 +1,4 @@
-import {formatWholeMoney, getFormatter} from '@/utils/money';
+import {formatCompactMoney, formatWholeMoney} from '@/utils/money';
 
 export const PLOT_WIDTH = 1000;
 export const PLOT_HEIGHT = 178;
@@ -74,18 +74,10 @@ export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
   return runs;
 }
 
-const compactMoney = (cents: number, currency: string, maximumFractionDigits: number) =>
-  getFormatter(`axis:${currency}:${maximumFractionDigits}`, {
-    style: 'currency',
-    currency,
-    notation: 'compact',
-    maximumFractionDigits,
-  })
-    .format(cents / 100)
-    .replace(/K$/, 'k');
-
 export function axisLabels(ticks: readonly number[], currency: string, wide: boolean) {
-  const short = ticks.map((cents) => compactMoney(cents, currency, 1));
-  const isExact = ticks.every((cents, i) => compactMoney(cents, currency, 9) === short[i]);
+  const short = ticks.map((cents) => formatCompactMoney(cents / 100, currency));
+  const isExact = ticks.every(
+    (cents, i) => formatCompactMoney(cents / 100, currency, 9) === short[i],
+  );
   return isExact && !wide ? short : ticks.map((cents) => formatWholeMoney(cents / 100, currency));
 }

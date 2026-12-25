@@ -121,7 +121,6 @@ const TEST_ID_REASONS = {
     'balance-line',
     'left-over-bar',
     'money-flow-band',
-    'recurring-bar-segment',
     'usual-line',
   ],
   'a hidden file input, which has no role': ['bank-import-file-input'],

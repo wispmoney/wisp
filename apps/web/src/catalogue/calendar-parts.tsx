@@ -29,11 +29,15 @@ const PAYMENTS = new Map([
   ['2026-06-18', due(1, [{text: '€9.99'}])],
   ['2026-06-22', due(2, [{text: '€55.11'}])],
   ['2026-06-25', due(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
-  ['2026-07-01', due(12, [{text: '€123,456.78'}, {text: '€123,457'}, {text: '€123.5K'}])],
+  [
+    '2026-07-01',
+    due(12, [{text: '€123,456.78'}, {text: '€123,457'}, {text: '€123.5k'}, {text: '123.5k'}]),
+  ],
   ['2026-07-17', due(1, [{text: '€30.00'}])],
 ]);
 
 const RANGE = {label: 'Payment days', from: FROM, to: TO, today: TODAY};
+const TWO_WEEKS = {...RANGE, to: '2026-06-28'};
 
 function Demo({sample, starts}: {sample: string; starts?: string}) {
   const [chosen, setChosen] = useState(starts);
@@ -64,13 +68,46 @@ export function CalendarParts() {
               parts='[data-day="2026-06-22"]'
               force={force}
             >
-              <PaymentCalendar {...RANGE} payments={PAYMENTS} onChoose={nothing} />
+              <PaymentCalendar {...TWO_WEEKS} payments={PAYMENTS} onChoose={nothing} />
             </ForcedWithin>
           </Specimen>
         ))}
-        <Specimen state='Before the payments are known'>
-          <div data-sample='payment-calendar-loading'>
-            <PaymentCalendar {...RANGE} payments={NO_PAYMENTS} onChoose={nothing} />
+        <Specimen state='Focus on a chosen day'>
+          <ForcedWithin
+            data-sample='payment-calendar-chosen-focus'
+            parts='[data-day="2026-06-22"]'
+            force='focus'
+          >
+            <PaymentCalendar
+              {...TWO_WEEKS}
+              payments={PAYMENTS}
+              chosen='2026-06-22'
+              onChoose={nothing}
+            />
+          </ForcedWithin>
+        </Specimen>
+        <Specimen state='A day marked from its payment in the list'>
+          <div data-sample='payment-calendar-lit'>
+            <PaymentCalendar
+              {...TWO_WEEKS}
+              payments={PAYMENTS}
+              onChoose={nothing}
+              lit='2026-06-22'
+            />
+          </div>
+        </Specimen>
+        <Specimen state='Before the payments are known: the first day known, then not'>
+          <div className='flex flex-col gap-8'>
+            {(['past-days', 'every-day'] as const).map((waits) => (
+              <div key={waits} data-sample={`payment-calendar-waits-${waits}`}>
+                <PaymentCalendar
+                  {...TWO_WEEKS}
+                  payments={NO_PAYMENTS}
+                  onChoose={nothing}
+                  waits={waits}
+                />
+              </div>
+            ))}
           </div>
         </Specimen>
       </div>

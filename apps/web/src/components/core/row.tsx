@@ -11,6 +11,7 @@ type Drawing = {
   title: ReactNode;
   value?: ReactNode;
   secondValue?: ReactNode;
+  secondValueGivesWay?: boolean;
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
@@ -23,7 +24,7 @@ type Drawing = {
 
 type ListLook = Omit<Drawing, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
-type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue'>;
+type FreeLook = Omit<Drawing, 'lead' | 'cells' | 'secondValue' | 'secondValueGivesWay'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     ({look?: 'list'} & ListLook) | ({look: 'wrapped' | 'ruled'} & FreeLook)
@@ -71,6 +72,8 @@ export function PendingTitle({children}: {children: ReactNode}) {
   );
 }
 
+const SECOND_LINE =
+  'text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft';
 const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
 const ONE_LINE = 'flex flex-wrap content-center';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
@@ -113,6 +116,7 @@ function drawList({
   detail,
   value,
   secondValue,
+  secondValueGivesWay = false,
   incoming = false,
   lead,
   cells,
@@ -123,6 +127,30 @@ function drawList({
       {value}
     </span>
   );
+  if (secondValueGivesWay)
+    return {
+      className: cn(LINE, 'flex py-1'),
+      children: (
+        <>
+          {leading}
+          <span className='min-w-0 flex-1'>
+            <span className='flex flex-wrap items-baseline justify-between gap-x-row-gap'>
+              <span className='relative min-w-0 flex-1 basis-title-room truncate'>{title}</span>
+              {amount}
+            </span>
+            <span
+              className={cn(
+                'mt-0.75 flex h-lh flex-wrap gap-x-row-gap overflow-hidden *:min-w-0',
+                SECOND_LINE,
+              )}
+            >
+              <span>{detail}</span>
+              {secondValue && <span className='ml-auto whitespace-nowrap'>{secondValue}</span>}
+            </span>
+          </span>
+        </>
+      ),
+    };
   return {
     className: cn(
       LINE,
@@ -152,7 +180,8 @@ function drawList({
             {detail && (
               <span
                 className={cn(
-                  'mt-0.75 block truncate text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft',
+                  'mt-0.75 block truncate',
+                  SECOND_LINE,
                   NARROW.detail,
                   lead !== undefined && NARROW.afterLead,
                   cells && 'wide:hidden',
@@ -181,7 +210,8 @@ function drawList({
             {amount}
             <span
               className={cn(
-                'mt-0.75 text-detail whitespace-nowrap text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft',
+                'mt-0.75 whitespace-nowrap',
+                SECOND_LINE,
                 detail && (lead === undefined ? NARROW.secondValue : NARROW.secondValueUnderValue),
                 cells && 'wide:-mt-px wide:leading-none',
               )}
@@ -221,7 +251,8 @@ function drawFree({
         {detail && (
           <span
             className={cn(
-              'block text-detail text-pretty wrap-anywhere text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3.5 [&_svg]:icon-stroke [&_svg]:align-[-0.15em]',
+              'block text-pretty wrap-anywhere [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3.5 [&_svg]:icon-stroke [&_svg]:align-[-0.15em]',
+              SECOND_LINE,
               look === 'ruled' ? 'mt-0.5' : 'mt-0.75',
             )}
           >
@@ -279,6 +310,7 @@ function draw<Rest>({
   detail,
   value,
   secondValue,
+  secondValueGivesWay,
   incoming,
   lead,
   cells,
@@ -292,6 +324,7 @@ function draw<Rest>({
     title,
     value,
     secondValue,
+    secondValueGivesWay,
     incoming,
     leading,
     detail,

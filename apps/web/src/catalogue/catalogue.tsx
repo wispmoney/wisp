@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleQuestionMark,
   CircleSlash2,
   House,
   Inbox,
@@ -37,7 +38,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {PageColumns, PageFrame, TitleRow} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -827,6 +828,30 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
+        <h3 className='pt-8 pb-3 font-text text-row'>Note</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='note' variant='note' trailingIcon={<CircleQuestionMark />}>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='note-hover' data-force='hover' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='note-focus' data-force='focus' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-force='press' variant='note'>
+              5 payments · Next 30 days
+            </Button>
+          </Specimen>
+        </Specimens>
+
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
           <Specimen state='Default'>
@@ -1328,6 +1353,19 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='A detail that stays whole: the second value goes first'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-second-gives-way'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail={<span className='whitespace-nowrap'>Expected 3 Oct · 12 days late</span>}
+                value='−€23.40'
+                secondValue='Higher than usual'
+                secondValueGivesWay
+              />
+            </div>
+          </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>
             <Row
               data-sample='row-cells'
@@ -1377,6 +1415,20 @@ export function Catalogue() {
                   sideLabel='Side column'
                 />
               </PageFrame>
+            </div>
+          </Specimen>
+          <Specimen state='Page title row, at rest and with the page scrolled under it'>
+            <div className='flex flex-col gap-3'>
+              <div data-sample='page-title-row'>
+                <TitleRow>
+                  <GroupHeading title='Title' />
+                </TitleRow>
+              </div>
+              <div data-sample='page-title-row-stuck' className='*:first:fixed *:first:-top-4'>
+                <TitleRow>
+                  <GroupHeading title='Title' />
+                </TitleRow>
+              </div>
             </div>
           </Specimen>
           <Specimen state="Page columns: the phone's row, up to 1000 px">
