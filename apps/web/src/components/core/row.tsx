@@ -28,10 +28,12 @@ type Drawing = {
 type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue'>;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
+export type RowDetail =
+  {detail?: ReactNode; wholeDetail?: undefined} | {detail?: undefined; wholeDetail: FittingTexts};
 type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
-    | ({look?: 'list'; wholeDetail?: FittingTexts} & ListLook)
+    | ({look?: 'list'} & ListLook & RowDetail)
     | ({look: 'wrapped' | 'ruled'; wholeDetail?: undefined; secondValue?: undefined} & FreeLook)
   );
 
@@ -214,7 +216,9 @@ function drawList({
                     ],
               )}
             >
-              <span data-second-value>{secondValue}</span>
+              <span data-second-value className='inline-block'>
+                {secondValue}
+              </span>
             </span>
           </span>
         ) : (

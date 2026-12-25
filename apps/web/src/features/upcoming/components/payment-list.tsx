@@ -1,10 +1,10 @@
 import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {CalendarDays, CircleAlert} from 'lucide-react';
-import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
+import type {RowDetail} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
 import {StateBlock} from '@/components/core/state-block';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
@@ -61,18 +61,20 @@ export function PaymentList({
 }: PaymentListProps) {
   const {late, waiting, coming, later, paid, unconverted} = schedule;
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
-  const itemRow = (item: MonthItem) => {
+  const detailOf = (item: MonthItem): RowDetail => {
+    if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
     const banks = awaited(item);
-    const {series, date, kind, cents} = item;
-    let detail: ReactNode = RECURRING_CADENCE_LABELS[series.cadence];
-    if (banks.length > 0) detail = <FittingText texts={noDataYet(banks)} />;
+    if (banks.length > 0) return {detail: <FittingText texts={noDataYet(banks)} />};
+    return {detail: RECURRING_CADENCE_LABELS[item.series.cadence]};
+  };
+  const itemRow = (item: MonthItem) => {
+    const {series, date, cents} = item;
     return (
       <SeriesRow
         key={item.id}
         rows={rows}
         series={series}
-        detail={detail}
-        wholeDetail={kind === 'late' ? lateDetail(date, today) : undefined}
+        {...detailOf(item)}
         amount={itemAmount(item, currency)}
         hint={cents === null ? NOT_COUNTED : priceHint(series)}
         lit={lit === date}

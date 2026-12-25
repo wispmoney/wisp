@@ -32,7 +32,7 @@
   }
 }
 @custom-variant folded-row {
-  @container rows (width < 17.5rem) {
+  @container rows (width < --theme(--container-phone)) {
     @slot;
   }
   &:is([data-folded], [data-folded] *) {

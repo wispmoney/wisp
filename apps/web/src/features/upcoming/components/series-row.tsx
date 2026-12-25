@@ -1,9 +1,7 @@
 import type {RecurringSeries} from '@wisp/contracts';
 import {Check} from 'lucide-react';
-import type {ReactNode} from 'react';
 
-import type {FittingTexts} from '@/components/core/fitting-text';
-import {Row} from '@/components/core/row';
+import {Row, type RowDetail} from '@/components/core/row';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import {cn} from '@/utils/cn';
 
@@ -19,22 +17,19 @@ const TONES = {attention: 'text-attention', positive: 'text-positive'} as const;
 export function SeriesRow({
   rows,
   series,
-  detail,
-  wholeDetail,
   amount,
   hint,
   look = 'usual',
   lit = false,
+  ...detail
 }: {
   rows: SeriesRows;
   series: RecurringSeries;
-  detail?: ReactNode;
-  wholeDetail?: FittingTexts;
   amount: string;
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';
   lit?: boolean;
-}) {
+} & RowDetail) {
   const isQuiet = look !== 'usual';
   return (
     <li data-series-key={series.key} className='@container/rows relative min-h-row'>
@@ -53,8 +48,7 @@ export function SeriesRow({
           </span>
         }
         title={<span className={cn(isQuiet && 'text-ink-quiet')}>{series.name}</span>}
-        detail={detail}
-        wholeDetail={wholeDetail}
+        {...detail}
         incoming={!isQuiet && series.direction === 'INCOME'}
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}
         secondValue={hint && <span className={cn(hint.tone && TONES[hint.tone])}>{hint.text}</span>}
