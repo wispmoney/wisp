@@ -54,11 +54,14 @@ export function SearchList(props: SearchListProps) {
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
   const list = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const showChosen = () =>
-      list.current
-        ?.querySelector('[role="option"][aria-selected="true"]')
+    const showChosen = () => {
+      if (!search.current || getComputedStyle(search.current).position !== 'sticky') return;
+      list
+        .current!.querySelector('[role="option"][aria-selected="true"]')
         ?.scrollIntoView({block: 'nearest'});
+    };
     // Safari: scrolls to a newly focused element only after its focus event.
     return afterLayerFocus(list.current!, () => requestAnimationFrame(showChosen));
   }, []);
@@ -133,7 +136,10 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='pinned-paper top-0 z-10 pb-1.5 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))] [--pinned-rise:calc(var(--spacing-hairline)*-1)]'>
+        <div
+          ref={search}
+          className='pinned-paper top-0 z-10 pb-1.5 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))] [--pinned-rise:calc(var(--spacing-hairline)*-1)] whole:static'
+        >
           <SearchField
             label={label}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}

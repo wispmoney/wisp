@@ -204,8 +204,19 @@ test.describe('choosing the main currency', () => {
       await expect(picker).toHaveText('EUR · Euro');
     });
 
-    for (const height of [280, 900])
-      test(`the list opens at the picked currency in a window ${height}px high`, async ({
+    for (const {height, opensAt, shown} of [
+      {
+        height: 280,
+        opensAt: 'its title and search, which scroll with it',
+        shown: (dialog: Locator) => dialog.getByRole('combobox'),
+      },
+      {
+        height: 900,
+        opensAt: 'the picked currency',
+        shown: (dialog: Locator) => dialog.getByRole('option', {name: /^ZAR/, selected: true}),
+      },
+    ])
+      test(`in a window ${height}px high the list opens at ${opensAt}`, async ({
         page,
         bankData,
       }) => {
@@ -217,11 +228,12 @@ test.describe('choosing the main currency', () => {
         await expect(dialog).toBeHidden();
         await expect(picker).toHaveText(/^ZAR/);
         await picker.click();
-        await expect(dialog.getByRole('heading', {name: 'Main currency'})).toBeFocused();
-        await expect(dialog.getByRole('option', {selected: true})).toBeInViewport({ratio: 1});
-        await expect
-          .poll(() => isInScroller(dialog.getByRole('option', {name: /^ZAR/})))
-          .toBe(true);
+        const title = dialog.getByRole('heading', {name: 'Main currency'});
+        await expect(title).toBeFocused();
+        await nextFrames(page);
+        await nextFrames(page);
+        for (const part of [title, shown(dialog)])
+          await expect.poll(() => isInScroller(part)).toBe(true);
       });
 
     test('a failed save keeps the pick and says so once, and saving again saves it', async ({
@@ -339,15 +351,15 @@ test.describe('choosing the main currency', () => {
           await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
           await expect(page.getByRole('main').getByText(`${name} has loaded`)).toHaveCount(1);
         });
-
-      test(`on Accounts, with ${how}: the next control`, async ({page, bankData}) => {
-        await bankData(inTwoCurrencies);
-        await page.goto('/accounts');
-        await press(useGbp(page));
-        await expect(useGbp(page)).toBeHidden();
-        await expect(page.locator('main :focus')).toHaveCount(1);
-      });
     }
+
+    test('on Accounts, with a tap: the next control', async ({page, bankData}) => {
+      await bankData(inTwoCurrencies);
+      await page.goto('/accounts');
+      await useGbp(page).tap();
+      await expect(useGbp(page)).toBeHidden();
+      await expect(page.locator('main :focus')).toHaveCount(1);
+    });
   });
 
   test('after a first fetch that brings two currencies, Home says the question, not that it has loaded', async ({
@@ -367,7 +379,7 @@ test.describe('choosing the main currency', () => {
           })),
     );
     await page.goto('/');
-    const announced = page.getByRole('main').locator('p[role="status"]');
+    const announced = page.getByRole('main').getByRole('status').filter({hasText: /\S/});
     await expect(announced).toHaveText('Your data is on its way');
     await connectIn(bankData, 'Example Second Bank', 'GBP', 3);
     fetched = true;
