@@ -115,7 +115,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
   const labels = useBankTransactionFilterLabels(filters, today);
-  const {reviewCounts} = useGetBankTransactionReviewCounts();
+  const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
   const dismissWaitingNote = useDismissWaitingNote();
@@ -257,6 +257,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     totals === undefined || totalsRead.isPlaceholderData,
     {scope: JSON.stringify(filters)},
   );
+  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -325,10 +326,19 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           {uncategorized.toLocaleString()} uncategorized
         </Button>
       );
+    if (countsFailure)
+      return (
+        <FailedLoad
+          size='line'
+          title="Couldn't load what's uncategorized"
+          failure={countsFailure}
+          className='min-w-0 flex-1 py-0'
+        />
+      );
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
       return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
-    return reviewCounts.waiting > 0 ? null : <span>{ALL_CATEGORIZED}</span>;
+    return <span>{ALL_CATEGORIZED}</span>;
   };
 
   const canWidenDates =

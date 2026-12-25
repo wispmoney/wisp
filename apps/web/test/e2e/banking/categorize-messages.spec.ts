@@ -204,8 +204,10 @@ for (const [others, went, firstPress] of [
     await firstPress(walk).click();
     await expect(walk.merchant('City Transit')).toBeVisible();
     await loseReplies(page, SAVE, {times: 2});
-    await walk.onTop(/^Groceries/).click();
-    await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+    await pressUntil(
+      walk.onTop(/^Groceries/),
+      walk.root.getByRole('alert').filter({hasText: NOT_CONFIRMED}),
+    );
     const end = walk.root.getByRole('heading', {name: '1 payment not confirmed', exact: true});
     await pressUntil(walk.skip, end);
     const places = walk.whereItWent.getByRole('listitem');

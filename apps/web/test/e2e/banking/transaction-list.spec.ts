@@ -25,6 +25,7 @@ const HISTORY_TOTALS =
 const SHOPPING_TOTALS =
   'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;
+const REVIEW_COUNTS = /\/bank-transactions\/review-counts$/;
 const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
@@ -687,6 +688,7 @@ for (const [screen, viewport] of Object.entries({
       await main.getByRole('button', {name: 'Try again'}).click();
       await expect(main.getByRole('button', {name: 'Trying again…'})).toBeFocused();
       await expect(failure).toBeVisible();
+      await expect(summary).toHaveCount(0);
       await expect(totals.getByText('€')).toHaveCount(0);
     } finally {
       release();
@@ -695,3 +697,28 @@ for (const [screen, viewport] of Object.entries({
     await expect(failure).toHaveCount(0);
     expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
   });
+
+test('review counts that fail to load say so in their line until Try again brings them, and no row moves', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await bankData({
+    accounts: [{transactions: [shopRow(0, '2026-11-10', {category: 'NEEDS_REVIEW'})]}],
+  });
+  await page.clock.setFixedTime(TODAY);
+  let failing = true;
+  await errorReply(page, REVIEW_COUNTS, {status: 404, when: () => failing});
+  await page.goto('/transactions');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(1);
+  const main = page.getByRole('main');
+  const failure = main.getByRole('alert').filter({hasText: "Couldn't load what's uncategorized."});
+  await expect(failure).toBeVisible();
+  const before = await boxOf(rows.first());
+  failing = false;
+  await main.getByRole('button', {name: 'Try again'}).click();
+  await expect(main.getByRole('button', {name: '1 uncategorized', exact: true})).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
+});
