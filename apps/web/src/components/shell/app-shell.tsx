@@ -34,7 +34,7 @@ export function AppShell({children}: {children: ReactNode}) {
       <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle [--ring-room:0px] motion-reduce:transition-none max-wide:[--ring-room:--spacing(0.5)] max-md:has-[[data-frame-slot]:not(:empty)]:[--ring-room:0px] md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
         <AppStateLine
           place='strip'
-          className='scroll-lid-paper mx-auto min-h-[calc(var(--spacing-page-top)-var(--ring-room))] w-full max-w-page shrink-0 px-edge group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6'
+          className='scroll-lid-paper mx-auto flex min-h-[calc(var(--spacing-page-top)-var(--ring-room))] w-full max-w-page shrink-0 px-edge *:-mb-(--ring-room) group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6'
         />
         <AppPhoneHeader />
         <ScrollArea

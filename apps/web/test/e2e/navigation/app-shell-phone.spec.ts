@@ -75,8 +75,12 @@ const dockPlace = async (page: Page) => {
 };
 
 const phoneFrame = async (page: Page) => {
-  const scroller = await boxOf(pageScroller(page));
-  return {top: scroller.y, below: page.viewportSize()!.height - (scroller.y + scroller.height)};
+  const scroller = pageScroller(page);
+  const {y, height} = await boxOf(scroller);
+  const top = await scroller.evaluate(
+    (element) => element.querySelector('[aria-hidden]')!.getBoundingClientRect().bottom,
+  );
+  return {top, below: page.viewportSize()!.height - (y + height)};
 };
 
 for (const {width, side, below} of [
@@ -331,13 +335,15 @@ test.describe('on a touch phone', () => {
     bankData,
     context,
   }) => {
-    const {scroller} = await phoneTransactions(page, bankData);
+    await phoneTransactions(page, bankData);
+    const {top} = await phoneFrame(page);
     await context.setOffline(true);
     const offline = page.getByRole('status').filter({hasText: /^Offline/, visible: true});
     await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d · Can't save changes$/);
     await expect(offline).toBeInViewport({ratio: 1});
     const {y, height} = await boxOf(offline);
-    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual(y + height);
+    expect(top).toBeGreaterThanOrEqual(y + height);
+    expect((await phoneFrame(page)).top).toBe(top);
     await context.setOffline(false);
   });
 
@@ -366,7 +372,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await boxOf(pageScroller(page))).y).toBe(STATE_LINE);
+    expect((await phoneFrame(page)).top).toBe(STATE_LINE);
     await context.setOffline(true);
     await expect(
       page.getByRole('status').filter({hasText: /^Offline/, visible: true}),
