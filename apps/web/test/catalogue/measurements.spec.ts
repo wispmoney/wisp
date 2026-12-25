@@ -320,6 +320,13 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
     });
 });
 
+test('grey rows keep room for both of their lines at 150% text', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openCatalogue(page, {sections: ['loading']});
+  const shape = page.locator('[data-sample="bones"] [data-bone-row] > span').first();
+  await atLargeText(page, async () => expect((await boxOf(shape)).height).toBeCloseTo(63, 0));
+});
+
 for (const text of [atUsualText, atLargeText])
   test(`the small dock has its icons in the middle and no names ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
     page,

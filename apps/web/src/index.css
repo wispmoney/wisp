@@ -639,7 +639,7 @@
   --spacing-ring-gap: calc(var(--focus-width) + 3px);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
-  --spacing-bone-strip: 42px;
+  --spacing-bone-strip: 2.625rem;
   --spacing-bone-mark: 38px;
   --spacing-sheet-header: 53px;
   --spacing-popover-header: 44px;
