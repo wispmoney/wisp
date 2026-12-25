@@ -71,7 +71,7 @@
   },
   "src/components/shared/layout/phone-frame.tsx": {
     "design/values": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/shared/layout/phone-sub-page-bar.tsx": {
