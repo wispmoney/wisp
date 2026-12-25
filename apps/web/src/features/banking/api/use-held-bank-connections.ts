@@ -6,10 +6,9 @@ import {useGetAllBankConnections} from './use-get-all-bank-connections';
 export function useHeldBankConnections() {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isError, isPending} = savedDataStatus({...query, data: bankConnections});
-  const failure = useHeldFailure({
-    ...query,
-    isError,
-    data: isError ? undefined : bankConnections,
-  });
+  const failure = useHeldFailure(
+    {...query, isError, data: bankConnections},
+    {countsFailedRefresh: true},
+  );
   return {bankConnections, failure, isPending: isPending && !failure};
 }

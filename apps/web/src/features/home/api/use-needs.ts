@@ -84,9 +84,9 @@ function useRemindersFailure(
   reminders: ReturnType<typeof useImportReminders>,
 ): Failure | undefined {
   const [read, other] = imports.state === 'unknown' ? [imports, reminders] : [reminders, imports];
-  const failure = useHeldFailure(
-    {...read, data: read.isError ? undefined : read.data},
-    {section: {missing: !reminders.isSuccess, reads: [other]}},
-  );
+  const failure = useHeldFailure(read, {
+    countsFailedRefresh: true,
+    section: {missing: !reminders.isSuccess, reads: [other]},
+  });
   return imports.state === 'off' ? undefined : failure;
 }

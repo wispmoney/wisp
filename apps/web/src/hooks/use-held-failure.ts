@@ -50,9 +50,11 @@ export function useHeldFailure(
   read: ReadOfData,
   {
     scope = '',
+    countsFailedRefresh = false,
     section = NOTHING_ELSE,
   }: {
     scope?: string;
+    countsFailedRefresh?: boolean;
     section?: {missing: boolean; reads: Read[]};
   } = {},
 ): Failure | undefined {
@@ -61,7 +63,8 @@ export function useHeldFailure(
     scope,
   });
   const held = last.scope === scope ? last.failure : null;
-  const missing = read.data === undefined || read.isPlaceholderData;
+  const missing =
+    read.data === undefined || read.isPlaceholderData || (countsFailedRefresh && read.isError);
   const failure =
     missing || section.missing
       ? failureOf(missing ? read : LOADED, section.reads, held, navigator.onLine)
