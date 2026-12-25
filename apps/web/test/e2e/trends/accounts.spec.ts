@@ -4,7 +4,7 @@ import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {boxOf, layoutShifts} from '../../utils/layout';
-import {byCategory, listedDates, showTab, spent} from '../../utils/trends';
+import {byCategory, listedDates, showTab, spent, spentFigure} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -78,7 +78,7 @@ test('the account chooser counts only the ticked accounts, and Cash flow says it
   const choices = page.getByRole('dialog', {name: 'Accounts'});
   await choices.getByRole('button', {name: /^Current account/}).click();
   await choices.getByRole('button', {name: 'Show 1 account'}).click();
-  await expect(spent(page).amount).toHaveText('€0.00');
+  await expect(spentFigure(page)).toContainText('€0.00');
   await expect(page.getByRole('main')).toContainText('No spending in this period.');
 
   await showTab(page, 'Cash flow').click();

@@ -33,7 +33,7 @@ import type {
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
-import {reportScope} from './report-scope.data';
+import {askedPeriod, reportScope} from './report-scope.data';
 
 export const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 const homeScope = (from: string, through: string | null) =>
@@ -538,6 +538,39 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
+  const yearPaceOf = (asOf: string, period: string): ScopedSpendingPace => {
+    const year = period.slice(0, 4);
+    const months = monthsBetween(`${year}-01`, `${year}-12`);
+    const days = months.reduce((total, month) => total + daysIn(month), 0);
+    const known = months.filter((month) => month >= firstMonth && `${month}-01` <= asOf);
+    const daily = months
+      .filter((month) => `${month}-01` <= asOf)
+      .flatMap((month) => {
+        const through = month === asOf.slice(0, 7) ? Number(asOf.slice(8)) : daysIn(month);
+        const spent = known.includes(month)
+          ? cumulativeOf(month, through)
+          : Array<number>(through).fill(0);
+        return spent.map((cumulative, index) => cumulative - (spent[index - 1] ?? 0));
+      });
+    let total = 0;
+    return {
+      ...paceOf(asOf),
+      interval: 'year',
+      start: `${year}-01-01`,
+      end: `${year}-12-31`,
+      daysInMonth: days,
+      daily: daily.map((spending, index) => ({
+        day: index + 1,
+        spending: money(spending),
+        cumulative: money((total += spending)),
+      })),
+      spending: money(total),
+      usual: null,
+      comparisons: {previous: null, lastYear: null},
+      scope: homeScope(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`),
+    };
+  };
+
   const coverageOf = (asOf: string): DataCoverage => {
     const from = new Date(`${asOf}T00:00:00Z`);
     from.setUTCDate(from.getUTCDate() - 29);
@@ -564,6 +597,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     totalsBetween,
     periodSpendingOf,
     paceOf,
+    yearPaceOf,
     coverageOf,
     breakdown: {
       year: {
@@ -723,8 +757,7 @@ export async function mockPeriodLists(
   },
 ) {
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const interval = params(route).get('interval') as ScopedOneOffPurchases['interval'];
-    const start = params(route).get('period')!;
+    const {interval, period: start} = askedPeriod(params(route));
     return fulfillJson<ScopedOneOffPurchases>(route, {
       ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
       purchases: purchases(interval, start),
@@ -732,7 +765,7 @@ export async function mockPeriodLists(
     });
   });
   await page.route('**/recurring-series/changes?**', (route) => {
-    const month = params(route).get('month')!;
+    const month = askedPeriod(params(route)).period.slice(0, 7);
     return fulfillJson<RecurringChanges>(route, {month, changes: changes(month)});
   });
 }
@@ -801,10 +834,10 @@ export function rankingPage(
   merchants: MerchantRankingItem[],
   query: URLSearchParams,
 ): ScopedMerchantRanking {
-  const period = query.get('period') ?? '';
+  const {interval, period} = askedPeriod(query);
   return {
     baseCurrency: 'EUR',
-    interval: (query.get('interval') ?? 'month') as ScopedMerchantRanking['interval'],
+    interval,
     start: period,
     end: period,
     through: period,
@@ -919,22 +952,21 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
     fulfillJson<ScopedBankTransactionCashFlow>(route, history.flow),
   );
-  await page.route('**/bank-transactions/period-spending?**', (route) =>
-    fulfillJson<ScopedPeriodSpending>(
+  await page.route('**/bank-transactions/period-spending?**', (route) => {
+    const {interval, period} = askedPeriod(params(route));
+    return fulfillJson<ScopedPeriodSpending>(
       route,
-      history.periodSpendingOf(
-        params(route).get('interval') as ScopedPeriodSpending['interval'],
-        params(route).get('period')!,
-        params(route).get('asOf')!,
-      ),
-    ),
-  );
-  await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    fulfillJson<ScopedSpendingPace>(
+      history.periodSpendingOf(interval, period, params(route).get('asOf')!),
+    );
+  });
+  await page.route('**/bank-transactions/spending-pace?**', (route) => {
+    const {interval, period} = askedPeriod(params(route));
+    const asOf = params(route).get('asOf')!;
+    return fulfillJson<ScopedSpendingPace>(
       route,
-      history.paceOf(params(route).get('asOf')!, params(route).get('scope[period]') ?? undefined),
-    ),
-  );
+      interval === 'year' ? history.yearPaceOf(asOf, period) : history.paceOf(asOf, period || asOf),
+    );
+  });
   await page.route('**/bank-connections/coverage?**', (route) =>
     fulfillJson<DataCoverage>(route, history.coverageOf(params(route).get('asOf')!)),
   );

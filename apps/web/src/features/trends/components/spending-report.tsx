@@ -197,7 +197,6 @@ export function SpendingReport({
         <section
           aria-label={`Spent in ${period.name}`}
           data-opener-part={PART}
-          data-testid='spending'
           className='@container'
         >
           {notesAbove}
@@ -351,7 +350,7 @@ function TotalLabel({
   const missing = pace?.excluded.missingBaseAmount ?? 0;
   return (
     <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet'>
-      <p data-testid='spent-label'>{label()}</p>
+      <p>{label()}</p>
       {pace && through && missing > 0 && (
         <TextLink
           look='quiet'

@@ -27,9 +27,9 @@ export const spentFigure = (page: Page, period?: string) =>
 export function spent(page: Page) {
   const figure = spentFigure(page);
   return {
-    label: figure.getByTestId('spent-label'),
-    amount: figure.getByTestId('spending-figure'),
-    delta: figure.getByTestId('spending-delta'),
+    label: figure.getByRole('paragraph').filter({hasText: /^Spent/}),
+    amount: figure.getByRole('link', {name: /^Spending up to and including /}),
+    delta: figure.getByRole('paragraph').filter({hasText: /\b(than|as|with) |^No data for /}),
     chart: figure.getByRole('slider', {name: 'Spending up to and including the day'}),
   };
 }
@@ -77,7 +77,7 @@ export async function choosePeriod(
   length: 'Week' | 'Month' | 'Quarter' | 'Year',
   back = 0,
 ) {
-  await page.getByTestId('period-button').click();
+  await page.getByRole('button', {name: /^Period, /}).click();
   const choices = page.getByRole('dialog', {name: 'Period'});
   await choices.getByRole('tab', {name: length}).click();
   for (let step = 0; step < back; step++)
@@ -87,7 +87,7 @@ export async function choosePeriod(
 }
 
 export async function chooseDays(page: Page, from: string, to: string) {
-  await page.getByTestId('period-button').click();
+  await page.getByRole('button', {name: /^Period, /}).click();
   const choices = page.getByRole('dialog', {name: 'Period'});
   await choices.getByRole('tab', {name: 'Custom'}).click();
   await choices.getByLabel('From').fill(from);

@@ -3,6 +3,7 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
+import {asksForAllAccounts} from '../../data/report-scope.data';
 import {expect, home, onlyMainAccount, sidebar, test} from '../../fixtures';
 import {
   type MockMatch,
@@ -377,7 +378,7 @@ test('when Spending fails and another month is chosen, Spending loads that month
 });
 
 const isMonthOfAll = (query: URLSearchParams) =>
-  query.has('scope[period]') && !query.has('scope[bankAccountIds][]');
+  query.has('scope[period]') && asksForAllAccounts(query);
 
 for (const {all, answer} of [
   {all: 'has not answered', answer: holdRequests},
@@ -401,7 +402,7 @@ for (const {all, answer} of [
 test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
   page,
 }) => {
-  const forAll = (request: Request) => !paceQuery(request).has('scope[bankAccountIds][]');
+  const forAll = (request: Request) => asksForAllAccounts(paceQuery(request));
   await page.goto('/');
   await expect(home(page).figure).toHaveText('€1,700.50');
   const url = await onlyMainAccount(page);

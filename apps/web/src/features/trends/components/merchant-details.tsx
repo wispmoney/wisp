@@ -25,7 +25,11 @@ export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
   return (
-    <div ref={column} tabIndex={-1} className='max-h-side-height overflow-y-auto outline-none'>
+    <div
+      ref={column}
+      tabIndex={-1}
+      className='-ml-3 max-h-side-height overflow-y-auto px-3 outline-none'
+    >
       <MerchantPanel id={id} onClose={onClose} />
     </div>
   );

@@ -79,6 +79,26 @@ test('All merchants lists every merchant in place, keeping the first ten where t
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
 });
 
+test('while the merchants load again, their list keeps the room of ten rows and the button for the rest', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const list = byMerchant(page).getByRole('listitem');
+  await expect(list).toHaveCount(10);
+  const {height} = await boxOf(byMerchant(page));
+  const release = await holdRequests(page, '**/merchants/ranking?**');
+  try {
+    await page.reload();
+    await expect(page.getByText('Loading spending by merchant')).toBeAttached();
+    expect((await boxOf(byMerchant(page))).height).toBeCloseTo(height, 0);
+  } finally {
+    release();
+  }
+  await expect(list).toHaveCount(10);
+});
+
 test('a merchant takes the panel, says when it could not load, and closing returns to its row in the full list', async ({
   page,
   bankData,

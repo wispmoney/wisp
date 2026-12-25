@@ -309,7 +309,7 @@ test.describe('notes and tags', () => {
       await page.goto('/trends?period=2026-10-01&by=tag');
       const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
       await expect(tagged).toHaveCount(1);
-      await expect(tagged).toContainText(/^Italy100%€319/);
+      await expect(tagged).toContainText(/^Italy100%€318\.50/);
       const italy = await tagId(page, 'Italy');
       const listRequest = page.waitForRequest(
         (request) =>

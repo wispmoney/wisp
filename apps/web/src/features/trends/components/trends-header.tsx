@@ -92,7 +92,6 @@ export function TrendsHeader({
             trailingIcon={<ChevronDown aria-hidden />}
             aria-haspopup='dialog'
             aria-label={`Period, ${nameOf(period)}`}
-            data-testid='period-button'
             onClick={(event) => open('period', event.currentTarget)}
           >
             <WidestLabel labels={longestNames(period, nameOf, today)} className='text-center'>
