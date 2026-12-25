@@ -8,35 +8,35 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchSpending} from '../api/use-prefetch-spending';
-import type {InsightsSearch} from '../types/trends-search';
-import {insightsPeriod, spendingComparison, spendingPeriod} from '../utils/spending-period';
+import type {TrendsSearch} from '../types/trends-search';
+import {spendingComparison, spendingPeriod, trendsPeriod} from '../utils/spending-period';
 import {CashFlowTab} from './cash-flow-tab';
 import {MerchantDetails} from './merchant-details';
 import {PeriodStepper} from './period-controls';
 import {SpendingTab} from './spending-tab';
-import {InsightsGate} from './trends-gate';
+import {TrendsGate} from './trends-gate';
 
 type PageProps = {
-  search: InsightsSearch;
-  onChange: (next: Partial<InsightsSearch>) => void;
+  search: TrendsSearch;
+  onChange: (next: Partial<TrendsSearch>) => void;
   onMerchantClose: () => void;
 };
 
-export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
+export function TrendsPage({search, onChange, onMerchantClose}: PageProps) {
   return (
     <>
       {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
       <TooltipProvider delayDuration={300}>
         <AppBodyLayout>
-          <InsightsGate
+          <TrendsGate
             title={
               <PageHeader>
                 <h1 className='text-page-title'>Trends</h1>
               </PageHeader>
             }
           >
-            <InsightsReport search={search} onChange={onChange} />
-          </InsightsGate>
+            <TrendsReport search={search} onChange={onChange} />
+          </TrendsGate>
         </AppBodyLayout>
       </TooltipProvider>
       <MerchantDetails id={search.merchant} onClose={onMerchantClose} />
@@ -44,13 +44,13 @@ export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
   );
 }
 
-function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange'>) {
+function TrendsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange'>) {
   const today = useLocalDate();
   const {history} = useHistoryMonths(today);
   const period = spendingPeriod(search.period, today);
   const comparison = spendingComparison(search.compare, period);
   const prefetch = usePrefetchSpending(today);
-  const setPeriod = (at: string) => onChange({period: insightsPeriod(at)});
+  const setPeriod = (at: string) => onChange({period: trendsPeriod(at)});
   const cash = search.tab === 'cash';
   const setComparison = (next: SpendingComparison) =>
     onChange({compare: next === 'usual' ? undefined : next});
@@ -65,7 +65,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             today={today}
             onChange={setPeriod}
             onAboutToChange={(at) => {
-              if (!cash) prefetch.period(spendingPeriod(insightsPeriod(at), today), search.by);
+              if (!cash) prefetch.period(spendingPeriod(trendsPeriod(at), today), search.by);
             }}
           />
         </div>

@@ -6,14 +6,14 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 
 import {usePrefetchSpending} from '../api/use-prefetch-spending';
-import type {InsightsSearch} from '../types/trends-search';
-import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import type {TrendsSearch} from '../types/trends-search';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {CategorySpending} from './category-spending';
 import {MerchantSpending} from './merchant-spending';
 import {TagSpending} from './tag-spending';
 
-type Grouping = 'category' | NonNullable<InsightsSearch['by']>;
+type Grouping = 'category' | NonNullable<TrendsSearch['by']>;
 
 export function GroupedSpending({
   spending,
@@ -29,18 +29,18 @@ export function GroupedSpending({
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
-  search: InsightsSearch;
-  onChange: (next: Pick<InsightsSearch, 'by'>) => void;
+  search: TrendsSearch;
+  onChange: (next: Pick<TrendsSearch, 'by'>) => void;
 }) {
   const prefetch = usePrefetchSpending(today);
-  const aboutToGroup = (next: InsightsSearch['by']) => ({
+  const aboutToGroup = (next: TrendsSearch['by']) => ({
     onPointerEnter: () => prefetch.grouping(period, next),
     onFocus: () => prefetch.grouping(period, next),
   });
   const {tags, isError: tagsUnknown} = useGetTags();
-  const [hadTags] = useState(() => insightsRows().tags > 0);
+  const [hadTags] = useState(() => trendsRows().tags > 0);
   useEffect(() => {
-    if (tags) rememberInsightsRows({tags: tags.length});
+    if (tags) rememberTrendsRows({tags: tags.length});
   }, [tags]);
   const offersTags = tags ? tags.length > 0 : hadTags || tagsUnknown || search.by === 'tag';
   const by: Grouping = search.by === 'tag' && !offersTags ? 'category' : (search.by ?? 'category');

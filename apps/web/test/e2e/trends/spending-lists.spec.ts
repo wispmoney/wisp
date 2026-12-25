@@ -11,7 +11,7 @@ import {
   choosePeriod,
   spentFigure as figure,
   listedDates,
-  openInsights,
+  openTrends,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -24,7 +24,7 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, periodListsBankData(), '/trends?period=2026-03');
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03');
 
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Desk20 Mar · Shopping€240.40',
@@ -86,7 +86,7 @@ test('a month with no one-off purchase and no change in its bills shows neither 
       (read) => page.waitForResponse(read),
     ),
   );
-  await openInsights(
+  await openTrends(
     page,
     bankData,
     cashFlowBankData({spending: () => ({HOUSING_AND_UTILITIES: 1200})}),
@@ -142,7 +142,7 @@ for (const {width, by, count} of [
     await page.setViewportSize({width, height: 900});
     const grouped = page.getByRole('region', {name: `By ${by}`});
     const list = grouped.getByRole('listitem');
-    await openInsights(page, bankData, periodListsBankData(), `/trends?period=2026-03&by=${by}`);
+    await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03&by=${by}`);
     await expect(list).toHaveCount(count);
     await expect(changes(page).getByRole('listitem')).toHaveCount(3);
     const places = async () => {

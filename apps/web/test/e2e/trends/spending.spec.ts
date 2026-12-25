@@ -30,7 +30,7 @@ import {
   spentFigure as figure,
   groupBy,
   listedDates,
-  openInsights,
+  openTrends,
   pickComparison,
   categoryRows as rows,
   shownPeriod,
@@ -46,7 +46,7 @@ test('stepping back month by month puts each month in the address with its spend
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, cashFlowBankData(), '/trends');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends');
 
   await expect(page.getByRole('radio', {name: 'Spending'})).toBeChecked();
   await expect(figure(page)).toHaveText('Spent so far, to 5 Nov€1,200About the same as usual');
@@ -75,7 +75,7 @@ test('the next month, a changed comparison and an opened category each stay in t
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, cashFlowBankData(), '/trends?period=2026-03');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-03');
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(page).toHaveURL('/trends?period=2026-04');
@@ -127,7 +127,7 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(
+  await openTrends(
     page,
     bankData,
     cashFlowBankData({spending: manyCategories}),
@@ -175,7 +175,7 @@ test('a category with nothing spent is in no list, and the donut names it when i
         ? {HOUSING_AND_UTILITIES: 1200, SHOPPING: 290}
         : {HOUSING_AND_UTILITIES: 1200, SHOPPING: 200, GROCERIES: 500},
   });
-  await openInsights(page, bankData, data, '/trends?period=2026-10');
+  await openTrends(page, bankData, data, '/trends?period=2026-10');
 
   await expect(centre(page)).toHaveText('Biggest changeGroceries−€500');
   await expect(page.getByText('Biggest change: Groceries, −€500')).toHaveCount(1);
@@ -191,7 +191,7 @@ test('a month whose data stops early counts the same days on a category’s page
     spending: (month) =>
       month === '2026-10' ? {HOUSING_AND_UTILITIES: 1200, GROCERIES: 30} : {GROCERIES: 500},
   });
-  await openInsights(
+  await openTrends(
     page,
     bankData,
     withRows(data, paid('2026-10-25', '-10.00', 'Example Market', 'GROCERIES')),
@@ -244,7 +244,7 @@ test('files imported without a balance keep every month and year of their transa
     syncedAt: '2026-11-05T11:00:00.000Z',
     accounts: accounts.map(({balance: _balance, ...account}) => account),
   };
-  await openInsights(page, bankData, data, '/trends?period=2025-01');
+  await openTrends(page, bankData, data, '/trends?period=2025-01');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.click();
   await expect(page).toHaveURL('/trends?period=2024-12');
@@ -259,7 +259,7 @@ test.describe('on a touch screen', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
   test('the first tap on a slice shows it and the second opens it', async ({page, bankData}) => {
-    await openInsights(page, bankData, cashFlowBankData(), '/trends?period=2026-10');
+    await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-10');
     const box = await boxOf(donut(page));
     const tap = () => page.touchscreen.tap(box.x + box.width * 0.92, box.y + box.height * 0.5);
     await tap();
@@ -275,7 +275,7 @@ test('a year adds up its months, compares through the same day, and opens its ca
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, cashFlowBankData(), '/trends?period=2025-08&compare=lastYear');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2025-08&compare=lastYear');
 
   await expect(figure(page)).toHaveText(
     'Spent€2,000Not enough history to compare with August 2024',
@@ -318,7 +318,7 @@ test('in a short window the choice of periods scrolls to the whole year', async 
   bankData,
 }) => {
   await page.setViewportSize({width: 1280, height: 280});
-  await openInsights(page, bankData, cashFlowBankData(), '/trends?period=2026-09');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-09');
   await shownPeriod(page, 'September 2026').click();
   const choice = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = choice.getByRole('radio', {name: 'All of 2026'});
@@ -331,7 +331,7 @@ test('in a short window the choice of periods scrolls to the whole year', async 
 });
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
-  await openInsights(page, bankData, cashFlowBankData(), '/trends?period=2024-11');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2024-11');
   await expect(page.getByRole('region', {name: 'No data for November 2024'})).toContainText(
     'Your data starts on 1 December 2024.',
   );
@@ -378,7 +378,7 @@ for (const {address, shows} of [
   {address: '?period=2025', shows: '2025'},
 ])
   test(`the address ${address} opens ${shows}`, async ({page, bankData}) => {
-    await openInsights(page, bankData, cashFlowBankData(), `/trends${address}`);
+    await openTrends(page, bankData, cashFlowBankData(), `/trends${address}`);
     await expect(shownPeriod(page, shows)).toBeVisible();
     await expect(page.getByRole('region', {name: `Spent in ${shows}`})).toContainText('€');
     await expect(rows(page).first()).toContainText('Housing and utilities');
@@ -481,7 +481,7 @@ test('an address that groups by tag opens categories for an owner without tags',
   page,
   bankData,
 }) => {
-  await openInsights(page, bankData, cashFlowBankData(), '/trends?by=tag');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?by=tag');
   await expect(rows(page).first()).toContainText('Housing and utilities');
   await expect(groupBy(page, 'Category')).toBeChecked();
   await expect(groupBy(page, 'Tag')).toHaveCount(0);

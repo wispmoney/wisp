@@ -5,7 +5,7 @@ import {usePageContent} from '@/components/shared/page-status';
 import {LoadErrorState} from '@/components/shared/state-message';
 
 import {usePeriodSpending} from '../api/use-period-spending';
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import {noData} from '../utils/no-data';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {GroupedSpending} from './grouped-spending';
@@ -25,9 +25,9 @@ export function SpendingTab({
   period: SpendingPeriod;
   comparison: SpendingComparison;
   onCompare: (comparison: SpendingComparison) => void;
-  search: InsightsSearch;
+  search: TrendsSearch;
   today: string;
-  onChange: (next: Partial<InsightsSearch>) => void;
+  onChange: (next: Partial<TrendsSearch>) => void;
 }) {
   const {spending, isError, error, refetch} = usePeriodSpending(
     period.interval,

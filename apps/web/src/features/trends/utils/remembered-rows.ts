@@ -15,7 +15,7 @@ const FIRST = {
 
 export type RowsShown = 'oneOffs' | 'changes';
 
-export const insightsRows = () => readRowCounts(PAGE, FIRST);
+export const trendsRows = () => readRowCounts(PAGE, FIRST);
 
-export const rememberInsightsRows = (counts: Partial<typeof FIRST>) =>
+export const rememberTrendsRows = (counts: Partial<typeof FIRST>) =>
   rememberRowCounts(PAGE, counts);

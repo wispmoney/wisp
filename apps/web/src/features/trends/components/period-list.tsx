@@ -3,7 +3,7 @@ import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 import {PageSection} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
 
-import {type RowsShown, insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import {type RowsShown, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {SpendingList, SpendingListLoading} from './spending-rows';
 
 export function PeriodList({
@@ -19,13 +19,13 @@ export function PeriodList({
   rows: ReactNode[] | undefined;
   failure: {error: unknown; retry: () => unknown} | undefined;
 }) {
-  const [remembered] = useState(insightsRows);
+  const [remembered] = useState(trendsRows);
   const list = useRef<HTMLDivElement>(null);
   const count = rows?.length;
   useLayoutEffect(() => {
     if (count === undefined) return;
     const height = Math.round(list.current?.offsetHeight ?? 0);
-    rememberInsightsRows({[remember]: count, [`${remember}Height`]: height});
+    rememberTrendsRows({[remember]: count, [`${remember}Height`]: height});
   }, [count, remember]);
 
   if (rows?.length === 0) return null;

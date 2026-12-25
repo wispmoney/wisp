@@ -11,7 +11,7 @@ const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
 
 const tab = z.literal('cash').optional().catch(undefined);
 
-export const insightsSearchSchema = z.object({
+export const trendsSearchSchema = z.object({
   tab,
   period: z
     .union([z.string().regex(MONTH_PATTERN), year])
@@ -22,9 +22,9 @@ export const insightsSearchSchema = z.object({
   merchant: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional().catch(undefined),
 });
 
-export type InsightsSearch = z.infer<typeof insightsSearchSchema>;
+export type TrendsSearch = z.infer<typeof trendsSearchSchema>;
 
-export const insightsSubPageSearchSchema = z.object({
+export const trendsSubPageSearchSchema = z.object({
   period: z
     .union([z.string().regex(CATEGORY_PERIOD_PATTERN), year])
     .optional()
@@ -33,4 +33,4 @@ export const insightsSubPageSearchSchema = z.object({
   tab,
 });
 
-export type InsightsSubPageSearch = z.infer<typeof insightsSubPageSearchSchema>;
+export type TrendsSubPageSearch = z.infer<typeof trendsSubPageSearchSchema>;

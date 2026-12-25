@@ -10,7 +10,7 @@ import {
   dragFingerDown,
   expectNoHorizontalOverflow,
 } from '../../utils/layout';
-import {openInsights, shownPeriod} from '../../utils/trends';
+import {openTrends, shownPeriod} from '../../utils/trends';
 
 test.use({
   viewport: {width: 320, height: 850},
@@ -245,7 +245,7 @@ test('Trends period and comparison choices are finger-sized and select quietly',
   page,
   bankData,
 }) => {
-  await openInsights(page, bankData, cashFlowBankData(), '/trends');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
@@ -295,7 +295,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
     'Touches are sent through Chromium CDP.',
   );
   await page.setViewportSize({width: 320, height: 400});
-  await openInsights(page, bankData, cashFlowBankData(), '/trends');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends');
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});

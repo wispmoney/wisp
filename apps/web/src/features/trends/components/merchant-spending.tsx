@@ -8,10 +8,10 @@ import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
 import {toCents} from '@/utils/money';
 
 import {useMerchantSpending} from '../api/use-merchant-spending';
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import {logoSliceColor} from '../utils/logo-slice-color';
 import {noDataYet} from '../utils/no-data';
-import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
@@ -33,11 +33,11 @@ export function MerchantSpending({
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
-  search: InsightsSearch;
+  search: TrendsSearch;
 }) {
   const [logoStyle] = useMerchantLogoStyle();
   const {all, showAll, listRef} = useShowAll();
-  const [remembered] = useState(() => insightsRows().merchants);
+  const [remembered] = useState(() => trendsRows().merchants);
   const {ranking, isError, error, refetch} = useMerchantSpending(
     period.interval,
     period.start,
@@ -45,7 +45,7 @@ export function MerchantSpending({
   );
   const count = ranking?.total ?? 0;
   useEffect(() => {
-    if (count > 0) rememberInsightsRows({merchants: count});
+    if (count > 0) rememberTrendsRows({merchants: count});
   }, [count]);
 
   if (isError)

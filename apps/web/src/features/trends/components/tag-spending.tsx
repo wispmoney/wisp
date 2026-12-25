@@ -11,7 +11,7 @@ import {toCents} from '@/utils/money';
 
 import {useTagSpending} from '../api/use-tag-spending';
 import {noDataYet} from '../utils/no-data';
-import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {isShare, sharedTotal, tagArcColor} from '../utils/spending-slices';
@@ -34,13 +34,13 @@ export function TagSpending({
   comparison: SpendingComparison;
   today: string;
 }) {
-  const [remembered] = useState(() => insightsRows().tagRows);
+  const [remembered] = useState(() => trendsRows().tagRows);
   const byTag = useTagSpending(period.interval, period.start, today);
   const count = byTag.spending?.tags.length ?? 0;
   const {all, showAll, listRef} = useShowAll();
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
-    if (count > 0) rememberInsightsRows({tagRows: count});
+    if (count > 0) rememberTrendsRows({tagRows: count});
   }, [count]);
   if (byTag.isError)
     return (

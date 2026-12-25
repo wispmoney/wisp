@@ -10,7 +10,7 @@ import {API_URL} from '../fixtures';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
-export async function openInsights(
+export async function openTrends(
   page: Page,
   bankData: BankData,
   data: TestBankDataRequest,

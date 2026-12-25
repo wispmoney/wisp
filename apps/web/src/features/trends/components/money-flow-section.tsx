@@ -6,8 +6,8 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {formatMonth} from '@/utils/month';
 
 import {useMoneyFlow} from '../api/use-money-flow';
-import type {InsightsSearch} from '../types/trends-search';
-import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import type {TrendsSearch} from '../types/trends-search';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {type SpendingPeriod, shiftPeriod} from '../utils/spending-period';
 import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';
 
@@ -25,7 +25,7 @@ export function MoneyFlowSection({
   drawn: SpendingPeriod | null | undefined;
   failure: {error: Error | null; retry: () => unknown} | undefined;
   covered: boolean;
-  compare: InsightsSearch['compare'];
+  compare: TrendsSearch['compare'];
   today: string;
 }) {
   const month = period.interval === 'month';
@@ -76,14 +76,14 @@ function DrawnFlow({
   today,
 }: {
   period: SpendingPeriod;
-  compare: InsightsSearch['compare'];
+  compare: TrendsSearch['compare'];
   today: string;
 }) {
   const {flow, currency, isError, error, refetch} = useMoneyFlow(period, today);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (flow && ref.current)
-      rememberInsightsRows({moneyFlow: Math.round(ref.current.getBoundingClientRect().height)});
+      rememberTrendsRows({moneyFlow: Math.round(ref.current.getBoundingClientRect().height)});
   }, [flow]);
   if (isError) return <FlowFailed error={error} onRetry={refetch} />;
   if (flow === undefined) return <Loading />;
@@ -101,7 +101,7 @@ function DrawnFlow({
 }
 
 function Loading() {
-  const [height] = useState(() => insightsRows().moneyFlow);
+  const [height] = useState(() => trendsRows().moneyFlow);
   return (
     <div aria-busy='true' className='overflow-hidden pt-4' style={{height}}>
       <LoadingLabel>Loading where your money went</LoadingLabel>

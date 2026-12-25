@@ -21,7 +21,7 @@ import {
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useHistoryMonths} from '../api/use-history-months';
-import {insightsRows} from '../utils/remembered-rows';
+import {trendsRows} from '../utils/remembered-rows';
 
 const FILLS_IN: readonly FillsIn[] = [
   {
@@ -43,7 +43,7 @@ const FILLS_IN: readonly FillsIn[] = [
 
 type GateProps = {title: ReactNode; children: ReactNode};
 
-export function InsightsGate(props: GateProps) {
+export function TrendsGate(props: GateProps) {
   return (
     <WaitingPage name='Trends'>
       <Gate {...props} />
@@ -78,7 +78,7 @@ function Gate({title, children}: GateProps) {
         waiting={instead(
           <>
             <DataOnItsWay page='Trends' connections={connections.filter(isOnFirstFetch)} />
-            <StillSection title='By category' count={insightsRows().categories} />
+            <StillSection title='By category' count={trendsRows().categories} />
           </>,
         )}
       >

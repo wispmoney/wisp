@@ -13,8 +13,8 @@ import {
 } from '@/features/banking/utils/bank-transaction-category-meta';
 import {toCents} from '@/utils/money';
 
-import type {InsightsSubPageSearch} from '../types/trends-search';
-import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
+import type {TrendsSubPageSearch} from '../types/trends-search';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
 import {NEUTRAL_SLICE_COLOR, sharedTotal, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
@@ -27,12 +27,12 @@ export function CategorySpending({
 }: {
   spending: ScopedPeriodSpending | undefined;
   comparison: SpendingComparison;
-  search: InsightsSubPageSearch;
+  search: TrendsSubPageSearch;
 }) {
-  const [remembered] = useState(() => insightsRows().categories);
+  const [remembered] = useState(() => trendsRows().categories);
   const count = spending?.categories.length ?? 0;
   useEffect(() => {
-    if (count > 0) rememberInsightsRows({categories: count});
+    if (count > 0) rememberTrendsRows({categories: count});
   }, [count]);
   if (!spending)
     return <SpendingSharesLoading count={remembered} label='Loading spending by category' />;

@@ -22,7 +22,7 @@ import {
   categoryRows,
   centreOf,
   groupBy,
-  openInsights,
+  openTrends,
   pickComparison,
 } from '../../utils/trends';
 
@@ -36,7 +36,7 @@ test('grouping by merchant stays in the address and lists the merchants by share
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, shopsBankData(), '/trends?period=2026-10');
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10');
   await expect(page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio')).toHaveText([
     'Category',
     'Merchant',
@@ -71,7 +71,7 @@ test('All merchants lists every merchant in place, keeping the first ten where t
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, shopsBankData(), '/trends?period=2026-10&by=merchant');
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
   const all = byMerchant(page).getByRole('button', {name: `All ${SHOP_COUNT} merchants`});
   const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
@@ -90,7 +90,7 @@ test('a merchant opens beside the full list, says when it could not load, and cl
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, shopsBankData(), '/trends?period=2026-10&by=merchant');
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
   await byMerchant(page)
     .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
@@ -186,7 +186,7 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, tagSpendingBankData(), '/trends');
+  await openTrends(page, bankData, tagSpendingBankData(), '/trends');
   await groupBy(page, 'Tag').click();
   await expect(page).toHaveURL('/trends?by=tag');
   const list = byTag(page).getByRole('listitem');
@@ -236,7 +236,7 @@ test('the ring shows what is tagged, not the only tag listed, when a refund canc
     tagged(paid('2026-11-02', '-240.00', 'Example Hotel', 'TRAVEL'), TRIP, GIFT),
     tagged(paid('2026-11-03', '240.00', 'Example Return', 'REFUND'), GIFT),
   );
-  await openInsights(page, bankData, data, '/trends?by=tag');
+  await openTrends(page, bankData, data, '/trends?by=tag');
   const centre = centreOf(byTag(page));
   await expect(byTag(page).getByRole('listitem')).toHaveText([/^Lisbon trip/]);
   await expect(centre).toHaveText('Tagged€0');
@@ -254,7 +254,7 @@ test('the ring shows what is tagged when one refund cancels every tag out', asyn
     tagged(paid('2026-11-02', '-60.00', 'Example Florist', 'GIFTS_AND_DONATIONS'), GIFT),
     tagged(paid('2026-11-03', '60.00', 'Example Return', 'REFUND'), TRIP, GIFT),
   );
-  await openInsights(page, bankData, data, '/trends?by=tag');
+  await openTrends(page, bankData, data, '/trends?by=tag');
   await expect(centreOf(byTag(page))).toHaveText('Tagged€605% of spending');
   await expect(byTag(page).getByText('No tagged spending in this period.')).toHaveCount(0);
 });
@@ -284,7 +284,7 @@ test('a month of refunds only shows what is tagged without a share', async ({pag
     tagged(paid('2026-11-02', '110.00', 'Example Return', 'REFUND'), TRIP),
     tagged(paid('2026-11-03', '40.00', 'Example Return', 'REFUND'), WORK),
   );
-  await openInsights(page, bankData, data, '/trends?by=tag');
+  await openTrends(page, bankData, data, '/trends?by=tag');
   await expect(byTag(page).getByRole('listitem')).toHaveCount(2);
   await expect(centreOf(byTag(page))).toHaveText('Tagged−€150');
 });

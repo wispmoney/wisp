@@ -17,7 +17,7 @@ import {cn} from '@/utils/cn';
 import {signed, wholeCents} from '@/utils/format';
 import {formatMonth} from '@/utils/month';
 
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import {type CashFlowMonth, type LeftOverScale, leftOverScale} from '../utils/cash-flow-months';
 
 export const PLOT = 'h-44';
@@ -36,7 +36,7 @@ export function LeftOverBars({
   usual: number | null;
   currency: string | null;
   isChosen: (month: string) => boolean;
-  searchOf: (month: string) => InsightsSearch;
+  searchOf: (month: string) => TrendsSearch;
 }) {
   const {ref, width} = useWidth();
   const [active, setActive] = useState<string | null>(null);
@@ -286,7 +286,7 @@ function MonthLink({
   onActive,
 }: {
   label: string;
-  search: InsightsSearch;
+  search: TrendsSearch;
   active: boolean;
   onActive: (active: boolean) => void;
 }) {

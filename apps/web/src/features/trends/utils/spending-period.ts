@@ -8,7 +8,7 @@ import {format, parseISO} from 'date-fns';
 
 import {formatMonth, monthDates, shiftMonth} from '@/utils/month';
 
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 
 export type SpendingPeriod = {
   interval: BreakdownInterval;
@@ -22,7 +22,7 @@ export type SpendingPeriod = {
 const currentAt = (interval: BreakdownInterval, today: string) =>
   today.slice(0, interval === 'month' ? 7 : 4);
 
-export function spendingPeriod(asked: InsightsSearch['period'], today: string): SpendingPeriod {
+export function spendingPeriod(asked: TrendsSearch['period'], today: string): SpendingPeriod {
   const interval = typeof asked === 'number' ? 'year' : 'month';
   const current = currentAt(interval, today);
   const at = asked === undefined || String(asked) > current ? current : String(asked);
@@ -42,12 +42,12 @@ export function shiftPeriod({interval, at}: SpendingPeriod, steps: number) {
   return interval === 'month' ? shiftMonth(at, steps) : String(Number(at) + steps);
 }
 
-export function insightsPeriod(at: string): InsightsSearch['period'] {
+export function trendsPeriod(at: string): TrendsSearch['period'] {
   return at.length === 4 ? Number(at) : at;
 }
 
 export function spendingComparison(
-  compare: InsightsSearch['compare'],
+  compare: TrendsSearch['compare'],
   {interval}: SpendingPeriod,
 ): SpendingComparison {
   return compare === undefined || (compare === 'lastYear' && interval === 'year')

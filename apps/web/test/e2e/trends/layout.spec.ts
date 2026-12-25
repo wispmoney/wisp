@@ -29,9 +29,9 @@ import {
 import {
   FREE_TEXT,
   HUGE_CHANGE,
-  worstInsights,
   worstRanking,
   worstTags,
+  worstTrends,
 } from '../../data/home-worst-case.data';
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
@@ -89,7 +89,7 @@ test.describe('with worst-case data', () => {
     }) => {
       await page.setViewportSize({width, height: 1000});
       await storeTheme(page, theme);
-      await mockSyntheticHome(page, {history: worstInsights()});
+      await mockSyntheticHome(page, {history: worstTrends()});
       await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
       await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
         fulfillJson<ScopedMerchantRanking>(
@@ -129,7 +129,7 @@ test.describe('with worst-case data', () => {
   }
 });
 
-const insightsMerchant = (id: string, name: string, spent: string, count: number) => ({
+const trendsMerchant = (id: string, name: string, spent: string, count: number) => ({
   id,
   name,
   kind: 'MERCHANT' as const,
@@ -141,21 +141,21 @@ const insightsMerchant = (id: string, name: string, spent: string, count: number
 });
 
 const WORST_MERCHANTS = [
-  insightsMerchant(
+  trendsMerchant(
     MARKET_ID,
     'Example Długoszewska-Przykładowa Catering & Events International Holdings',
     '123456789.01',
     1,
   ),
-  insightsMerchant(
+  trendsMerchant(
     `k_${'a7'.repeat(16)}`,
     'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV',
     '9876543.21',
     1284,
   ),
-  insightsMerchant(`k_${'b8'.repeat(16)}`, 'Jo', '0.01', 1),
-  insightsMerchant(`k_${'c9'.repeat(16)}`, 'Example Landlord', '1200.00', 12),
-  insightsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
+  trendsMerchant(`k_${'b8'.repeat(16)}`, 'Jo', '0.01', 1),
+  trendsMerchant(`k_${'c9'.repeat(16)}`, 'Example Landlord', '1200.00', 12),
+  trendsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
 ];
 
 const WORST_CHANGES = FREE_TEXT.map((name, index): RecurringChange => {
@@ -184,8 +184,8 @@ const mockMarket = (page: Page, merchant: MerchantGroup) =>
     fulfillJson<MerchantGroup>(route, merchant),
   );
 
-async function mockWorstInsights(page: Page) {
-  await mockSyntheticHome(page, {history: worstInsights()});
+async function mockWorstTrends(page: Page) {
+  await mockSyntheticHome(page, {history: worstTrends()});
   await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
   await mockApi<MerchantGroupsResponse>(page, '**/merchants?**', {
     baseCurrency: 'EUR',
@@ -328,7 +328,7 @@ async function expectSpendingTabFits(
   expect.soft((await boxOf(purchase)).height).toBe(60);
   expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
   await expectFits(page, theme, width);
-  await capture(`insights-spending-${view}`);
+  await capture(`trends-spending-${view}`);
   await expectPhoneHeading(page, width);
   const inside = async () => {
     expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
@@ -358,7 +358,7 @@ async function expectCashFlowTabFits(
   await expect(page.getByTestId('balance-line')).toBeVisible();
   await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
   await expectFits(page, theme, width);
-  await capture(`insights-cash-flow-${view}`);
+  await capture(`trends-cash-flow-${view}`);
   const inside = async () => {
     await readLastMonth(months, month, width);
     expect.soft(await outside(months, 'li, li span')).toEqual([]);
@@ -382,7 +382,7 @@ async function expectMerchantFits(page: Page, layout: Layout, id: string, mercha
   await expect(details.getByRole('heading', {name: merchant})).toBeVisible();
   await expectLoaded(details);
   await animationsSettled(details);
-  await capture('insights-merchant');
+  await capture('trends-merchant');
   await expectTheme(page, theme);
   await expectOnCard(details);
   await expectNoHorizontalOverflow(page);
@@ -406,7 +406,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     await expect(merchants.getByRole('button', {name: /Example/}).first()).toBeVisible();
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
-    await capture(`insights-category-${address.split('=')[1] ?? '12m'}`);
+    await capture(`trends-category-${address.split('=')[1] ?? '12m'}`);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenAmounts(page)).toEqual([]);
     await expectPhoneTargets(page, width);
@@ -429,7 +429,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   expect(errors).toEqual([]);
 }
 
-const INSIGHTS_LAYOUTS = [
+const TRENDS_LAYOUTS = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
   {width: 1024, theme: 'light'},
@@ -443,19 +443,19 @@ const INSIGHTS_LAYOUTS = [
 const streaming = (bookingDate: string, amount: string) =>
   paid(bookingDate, amount, 'Example Streaming', 'ENTERTAINMENT');
 
-const demoInsights = () =>
+const demoTrends = () =>
   withRows(
     standingOutHome(),
     ...monthsBetween('2026-04', '2026-10').map((month) => streaming(`${month}-03`, '-9.99')),
     streaming('2026-11-03', '-12.99'),
   );
 
-for (const {width, theme} of INSIGHTS_LAYOUTS) {
+for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
     const layout: Layout = {name: 'demo', extreme: 'year', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
-      await bankData(demoInsights());
+      await bankData(demoTrends());
       await page.clock.setFixedTime(HOME_NOW);
     });
 
@@ -479,7 +479,7 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
     test.use(MOCKED);
     const layout: Layout = {name: 'worst-case', extreme: 'month', width, theme};
 
-    test.beforeEach(({page}) => mockWorstInsights(page));
+    test.beforeEach(({page}) => mockWorstTrends(page));
 
     for (const spending of SPENDING_VIEWS)
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
@@ -539,7 +539,7 @@ const LAST_DATE = '2026-10-28';
 const withoutCountedPayment = (counted: number, figures: Partial<MerchantGroup>) => {
   const [{name}] = WORST_MERCHANTS;
   const merchant: MerchantGroup = {
-    ...insightsMerchant(MARKET_ID, name, '0.00', 12345),
+    ...trendsMerchant(MARKET_ID, name, '0.00', 12345),
     lastDate: LAST_DATE,
     baseCurrency: 'EUR',
     paid: '0.00',
@@ -603,7 +603,7 @@ test.describe('a merchant without a counted payment', () => {
     for (const {what, merchant, headline, caption, facts} of WORST_HEADLINES)
       test(`with ${what} fits at ${width}px`, async ({page}) => {
         await page.setViewportSize({width, height: 1000});
-        await mockWorstInsights(page);
+        await mockWorstTrends(page);
         await mockMarket(page, merchant);
         await page.goto(`/trends?merchant=${MARKET_ID}`);
         const details = merchantDetails(page, width);
@@ -632,7 +632,7 @@ test.describe('a merchant without a counted payment', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 1000});
-      await mockWorstInsights(page);
+      await mockWorstTrends(page);
       await mockMarket(page, {...withoutCountedPayment(0, {}), variants: []});
       await page.goto(`/trends?merchant=${MARKET_ID}`);
       const details = merchantDetails(page, width);
