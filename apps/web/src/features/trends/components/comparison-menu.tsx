@@ -37,7 +37,7 @@ export function ComparisonMenu({
       aria-label={`Compared with ${comparisonName(period, value)}. Change`}
     >
       {comparisonName(period, value)}
-      <ChevronDown aria-hidden='true' className='text-muted-foreground' />
+      <ChevronDown aria-hidden='true' className='text-ink-quiet' />
     </Button>
   );
   if (isMobile)

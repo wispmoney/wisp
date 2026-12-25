@@ -681,11 +681,6 @@
       "count": 17
     }
   },
-  "src/features/trends/components/comparison-menu.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/trends/components/left-over-bars.tsx": {
     "design/values": {
       "count": 17
