@@ -174,6 +174,7 @@ test('an unconfirmed save fixes the ticks and the choice, a second press sends t
 test('the end says which payments it could not confirm, and names no category for them', async ({
   page,
 }) => {
+  test.slow();
   const walk = await openWalk(page);
   await walk.onTop(/^Groceries/).click();
   await expect(walk.merchant('City Transit')).toBeVisible();
@@ -182,7 +183,7 @@ test('the end says which payments it could not confirm, and names no category fo
   await walk.onTop(/^Eating out/).click();
   await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
   await pressUntil(walk.next, walk.merchant('City Transit'));
-  const end = walk.root.getByRole('heading', {name: '2 payments to check', exact: true});
+  const end = walk.root.getByRole('heading', {name: '2 payments not confirmed', exact: true});
   await pressUntil(walk.skip, end);
   const unconfirmed = "Example MarketCouldn't confirm whether the change was saved · 2 payments";
   const places = walk.whereItWent.getByRole('listitem');
@@ -191,6 +192,18 @@ test('the end says which payments it could not confirm, and names no category fo
   await walk.onTop(/^Groceries/).click();
   await expect(places).toHaveText([unconfirmed, /City Transit\s*Groceries/]);
   await expect(end).toBeVisible();
+
+  await places.getByRole('button', {name: /Example Market/}).click();
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('heading', {name: 'All done'})).toBeVisible();
+  await loseReplies(page, SAVE, {times: 2});
+  await places.getByRole('button', {name: /City Transit/}).click();
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+  await pressUntil(
+    walk.next,
+    walk.root.getByRole('heading', {name: '1 payment not confirmed', exact: true}),
+  );
 });
 
 test('a save sent again and refused leaves its payments in the category they had', async ({
