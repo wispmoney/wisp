@@ -565,13 +565,13 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Long label in a narrow place, a count, and why it is off'>
             <div className='@container flex w-60 flex-col gap-2'>
-              <Button data-sample='primary-long' label='long'>
+              <Button data-sample='primary-long' labelLook='long'>
                 Change 6 transactions
               </Button>
-              <Button data-sample='primary-count' label='count'>
+              <Button data-sample='primary-count' labelLook='count'>
                 Show 6 transactions
               </Button>
-              <Button data-sample='primary-why-off' label='why-off' disabled>
+              <Button data-sample='primary-why-off' labelLook='why-off' disabled>
                 Connect to save
               </Button>
             </div>

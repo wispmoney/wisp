@@ -35,7 +35,7 @@ export function CommitButton({
   return (
     <div className={cn('@container relative w-full', className)}>
       <Button
-        label={offline ? 'why-off' : 'long'}
+        labelLook={offline ? 'why-off' : 'long'}
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled || offline}
