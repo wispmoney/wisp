@@ -203,6 +203,7 @@ export function useFileImport(place: ImportPlace) {
       if (next && !openRef.current) {
         firstRunRef.current = place.isFirstRun();
         setFirstRunState(firstRunRef.current);
+        putImported(null);
       }
       openRef.current = next;
       setOpenState(next);
@@ -225,6 +226,17 @@ export function useFileImport(place: ImportPlace) {
     [show],
   );
 
+  const announceFailure = useCallback(
+    (failure: Exclude<ImportFailure, {kind: 'question'}>, check: () => void) => {
+      if (showsCurrent() || (failure.kind === 'failed' && failure.toasted)) return;
+      notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+        id: NOTICE_IDS.failed,
+        action: {label: 'Check', run: check},
+      });
+    },
+    [showsCurrent],
+  );
+
   const showFailure = useCallback(
     (
       failure: Exclude<ImportFailure, {kind: 'question'}>,
@@ -238,13 +250,9 @@ export function useFileImport(place: ImportPlace) {
         refused: files.map(({name}) => name),
       };
       advance(refused);
-      if (!showsCurrent() && !(failure.kind === 'failed' && failure.toasted))
-        notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
-          id: NOTICE_IDS.failed,
-          action: {label: 'Check', run: () => reopen(refused)},
-        });
+      announceFailure(failure, () => reopen(refused));
     },
-    [advance, reopen, showsCurrent],
+    [advance, announceFailure, reopen],
   );
 
   const showFailed = useCallback(
@@ -387,15 +395,9 @@ export function useFileImport(place: ImportPlace) {
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
           const kept = {...found, names, failure};
           advance(kept);
-          if (!showsCurrent() && !(failure.kind === 'failed' && failure.toasted))
-            notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
-              id: NOTICE_IDS.failed,
-              action: {
-                label: 'Check',
-                run: () =>
-                  currentRef.current === kept ? showFound(kept) : reopen(currentRef.current),
-              },
-            });
+          announceFailure(failure, () =>
+            currentRef.current === kept ? showFound(kept) : reopen(currentRef.current),
+          );
           return;
         }
         showFailed(error, files);
@@ -403,6 +405,7 @@ export function useFileImport(place: ImportPlace) {
     },
     [
       advance,
+      announceFailure,
       importFiles,
       mapper,
       nameAccounts,
@@ -536,12 +539,13 @@ export function useFileImport(place: ImportPlace) {
   const importDropped = useCallback(
     (files: File[]) => {
       setOpen(true);
+      putImported(null);
       if (BUSY.includes(currentRef.current.kind)) return setStep(currentRef.current);
       notice.close(NOTICE_IDS.failed);
       setBankId(null);
       void run(files);
     },
-    [run, setBankId, setOpen, setStep],
+    [putImported, run, setBankId, setOpen, setStep],
   );
 
   const miss = useCallback(() => {

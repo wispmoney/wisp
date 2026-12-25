@@ -4,7 +4,9 @@ import {type ReactNode, useLayoutEffect, useRef} from 'react';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
+import {HoldRoom} from './hold-room';
 import {IconButton} from './icon-button';
+import {marksPageFoot} from './page-marks';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
 
@@ -59,7 +61,11 @@ export function StepFrame({
           <StepMovement step={step} className='flex flex-1 flex-col'>
             {children}
           </StepMovement>
-          {quiet && <footer className='step-quiet'>{quiet}</footer>}
+          {quiet && (
+            <footer ref={marksPageFoot} className='step-quiet'>
+              {quiet}
+            </footer>
+          )}
         </main>
       </div>
     </ScrollArea>
@@ -99,24 +105,31 @@ export function StepPage({
       <div className='step-lead'>
         {art && <div className='step-art'>{art}</div>}
         {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
-        <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
-          <div>
-            <h1 ref={heading} tabIndex={-1} className={TITLE}>
-              {title}
-            </h1>
-            {intro && <div className={INTRO}>{intro}</div>}
-          </div>
-          {room && (
-            <div aria-hidden className='invisible'>
-              <div className={TITLE}>{room.title}</div>
-              <div className={INTRO}>{room.intro}</div>
-            </div>
-          )}
-        </div>
+        <HoldRoom
+          room={
+            room
+              ? [
+                  <>
+                    <div className={TITLE}>{room.title}</div>
+                    <div className={INTRO}>{room.intro}</div>
+                  </>,
+                ]
+              : []
+          }
+        >
+          <h1 ref={heading} tabIndex={-1} className={TITLE}>
+            {title}
+          </h1>
+          {intro && <div className={INTRO}>{intro}</div>}
+        </HoldRoom>
       </div>
       <div className='step-body'>
         {children}
-        {foot && <div className='step-foot'>{foot}</div>}
+        {foot && (
+          <div ref={marksPageFoot} className='step-foot'>
+            {foot}
+          </div>
+        )}
       </div>
     </div>
   );

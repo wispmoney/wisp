@@ -1695,6 +1695,17 @@
   }
 }
 
+[data-page-foot] [data-notices] {
+  @media (width < 1000px) {
+    --spacing-notice-lift: var(--spacing-dock-gap);
+  }
+  @media (width < 1000px) and (height >= 480px) {
+    --spacing-notice-lift: calc(
+      var(--page-foot) + var(--spacing-dock-gap) - env(safe-area-inset-bottom)
+    );
+  }
+}
+
 [data-selecting] [data-notices] {
   @variant not-short {
     --spacing-notice-lift: calc(

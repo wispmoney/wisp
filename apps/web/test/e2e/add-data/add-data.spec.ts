@@ -1,6 +1,8 @@
 import type {Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
 import {
   API_URL,
   accountsPage,
@@ -13,8 +15,9 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {holdRequests, mockFileImportOff} from '../../utils/api-mocks';
-import {expectLoaded} from '../../utils/layout';
+import {holdRequests, mockBankConnections, mockFileImportOff} from '../../utils/api-mocks';
+import {CHECKING, created, importSummary, mockFileImport} from '../../utils/file-import';
+import {animationsSettled, boxOf, expectLoaded} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 
@@ -53,6 +56,10 @@ async function withImportOn(page: Page, load: () => Promise<unknown>) {
 const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => page.goto(path));
 
 const LOST = "Choose your file again. The page reloaded, and chosen files aren't kept.";
+const PHONES = [
+  {width: 390, height: 844},
+  {width: 320, height: 700},
+];
 const PICKER = 'Which bank is the file from?';
 
 async function chooseTwoFiles(page: Page) {
@@ -246,9 +253,64 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
-    await expect(toasts(page).filter({hasText: 'Imported 2 files'})).toBeVisible();
+    const said = toasts(page).filter({hasText: 'Imported 2 files'});
+    await expect(said).toBeVisible();
     await expect(heading('Imported 1 file')).toBeVisible();
+    for (const size of PHONES) {
+      await page.setViewportSize(size);
+      await animationsSettled(root);
+      const [box, button] = await Promise.all([
+        boxOf(said),
+        boxOf(root.getByRole('button', {name: 'Done'})),
+      ]);
+      expect(box.y + box.height).toBeLessThanOrEqual(button.y);
+    }
     expect(release.held).toHaveLength(1);
+  });
+
+  test('a file dropped after answers about duplicates were saved in the background opens on the page', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    const summary = importSummary({rowsDoubtful: 1});
+    await mockFileImport(page, {
+      imports: [summary],
+      doubtfulRows: [
+        {
+          id: '00000000-0000-4000-8000-000000000801',
+          bankAccountId: CHECKING.id,
+          row: fileRow({date: '2026-10-01', amount: '-12.50', description: 'Example Shop'}),
+          candidates: [],
+          importedTransactionId: null,
+        },
+      ],
+      uploads: [created(importSummary({filesCount: 1}))],
+    });
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading} = addDataPage(page);
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await root.getByRole('button', {name: /212 new/}).click();
+    await root.getByRole('button', {name: 'Review 1 possible duplicate'}).click();
+    await root.getByText("It's a new transaction").click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`);
+    const answered = page.waitForResponse((response) => response.url().endsWith('/resolve'));
+    try {
+      await root.getByRole('button', {name: 'Save answer'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+    } finally {
+      release();
+    }
+    await (await answered).finished();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expectLoaded(page);
+    await statementImport(page).drop(page.getByRole('main'), [
+      {name: 'example-statement.xml', content: STATEMENT},
+    ]);
+    await expect(heading('Check before you import')).toBeVisible();
   });
 
   test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({

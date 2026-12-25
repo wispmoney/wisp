@@ -37,3 +37,26 @@ const followLayers = (listener: () => void) => {
 };
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
+
+const pageFeet = new Set<HTMLElement>();
+let footSizes: ResizeObserver | undefined;
+
+function measureFeet() {
+  const root = document.documentElement;
+  const height = [...pageFeet].reduce((sum, foot) => sum + foot.offsetHeight, 0);
+  root.toggleAttribute('data-page-foot', pageFeet.size > 0);
+  root.style.setProperty('--page-foot', `${height}px`);
+}
+
+export function marksPageFoot(foot: HTMLElement | null) {
+  if (!foot) return;
+  footSizes ??= new ResizeObserver(measureFeet);
+  pageFeet.add(foot);
+  footSizes.observe(foot);
+  measureFeet();
+  return () => {
+    pageFeet.delete(foot);
+    footSizes?.unobserve(foot);
+    measureFeet();
+  };
+}
