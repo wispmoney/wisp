@@ -11,6 +11,7 @@ import {
   add,
   answer,
   back,
+  doubt,
   file,
   pass,
   paymentsLeft,
@@ -143,7 +144,7 @@ it('counts what is left, and an unticked payment as skipped', () => {
   expect([at(walk), paymentsLeft(walk), paymentsSkipped(walk)]).toEqual(['b', 2, 3]);
   expect(whereItWent(walk, walk.steps[0])).toEqual([
     ['GROCERIES', 1],
-    [null, 1],
+    ['left', 1],
   ]);
 });
 
@@ -152,7 +153,21 @@ it('counts the saved part of a step as done and only the rest as skipped', () =>
   expect([at(walk), paymentsSkipped(walk)]).toEqual(['b', 3]);
   expect(whereItWent(walk, walk.steps[0])).toEqual([
     ['GROCERIES', 1],
-    [null, 1],
+    ['left', 1],
+  ]);
+});
+
+it('never counts a payment whose save was not confirmed as filed or skipped', () => {
+  const again = doubt(back(answer(walkOf(), 'GROCERIES', ['a1', 'a2'])), ['a2']);
+  expect(whereItWent(again, again.steps[0])).toEqual([
+    ['GROCERIES', 1],
+    ['unconfirmed', 1],
+  ]);
+  const first = pass(doubt(walkOf(), ['a1', 'a2']));
+  expect(paymentsSkipped(first)).toBe(2);
+  expect(whereItWent(first, first.steps[0])).toEqual([['unconfirmed', 2]]);
+  expect(whereItWent(file(first, 'SHOPPING', ['a1', 'a2']), first.steps[0])).toEqual([
+    ['SHOPPING', 2],
   ]);
 });
 

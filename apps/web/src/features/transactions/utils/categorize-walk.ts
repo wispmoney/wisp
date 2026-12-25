@@ -86,15 +86,20 @@ export const paymentsIn = (walk: Walk) => countOf(walk.steps);
 export const paymentsLeft = (walk: Walk) =>
   countOf(walk.steps.filter((step) => isOpen(walk, step)));
 
-export const paymentsSkipped = ({steps, filed}: Walk) =>
-  steps.flatMap(({payments}) => payments).filter(({id}) => !filed[id]).length;
+export const paymentsSkipped = ({steps, filed, unconfirmed}: Walk) =>
+  steps.flatMap(({payments}) => payments).filter(({id}) => !filed[id] && !unconfirmed.includes(id))
+    .length;
 
-export function whereItWent({answers, filed}: Walk, {id, payments}: CategorizeStep) {
+export type Place = BankTransactionCategory | 'unconfirmed' | 'left';
+
+const PLACES_LAST: Place[] = ['unconfirmed', 'left'];
+
+export function whereItWent({answers, filed, unconfirmed}: Walk, {id, payments}: CategorizeStep) {
   const ids = new Set([...payments.map((payment) => payment.id), ...(answers[id]?.ticked ?? [])]);
-  const counts = new Map<BankTransactionCategory | null, number>();
+  const counts = new Map<Place, number>();
   for (const payment of ids) {
-    const category = filed[payment] ?? null;
-    counts.set(category, (counts.get(category) ?? 0) + 1);
+    const place = unconfirmed.includes(payment) ? 'unconfirmed' : (filed[payment] ?? 'left');
+    counts.set(place, (counts.get(place) ?? 0) + 1);
   }
-  return [...counts].sort(([a], [b]) => Number(a === null) - Number(b === null));
+  return [...counts].sort(([a], [b]) => PLACES_LAST.indexOf(a) - PLACES_LAST.indexOf(b));
 }

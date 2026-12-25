@@ -1,7 +1,7 @@
-import type {BankTransactionCategory} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef} from 'react';
 
 import {Row} from '@/components/core/row';
+import {UNCONFIRMED_SAVE} from '@/features/banking/api/use-correction-attempt';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
@@ -9,13 +9,15 @@ import {
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 
 import type {CategorizeList} from '../../api/every-transaction';
-import {type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';
+import {type Place, type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';
 import {CategoryChoiceMark} from '../details/category-step';
 
 const LEFT_AS: Record<CategorizeList, string> = {
   uncategorized: 'Uncategorized',
   waiting: 'Waiting',
 };
+
+const markOf = (place: Place) => (place === 'left' || place === 'unconfirmed' ? null : place);
 
 export function Done({
   walk,
@@ -39,8 +41,14 @@ export function Done({
     .sort(
       (a, b) => Number(Boolean(walk.answers[a.step.id])) - Number(Boolean(walk.answers[b.step.id])),
     );
-  const nameOf = (category: BankTransactionCategory | null) =>
-    category ? formatBankTransactionCategory(category) : LEFT_AS[list];
+  const nameOf = (place: Place) => {
+    if (place === 'left') return LEFT_AS[list];
+    return place === 'unconfirmed' ? UNCONFIRMED_SAVE : formatBankTransactionCategory(place);
+  };
+  const heading = () => {
+    if (skipped > 0) return `${countLabel(skipped, 'payment')} skipped`;
+    return walk.unconfirmed.length > 0 ? UNCONFIRMED_SAVE : 'All done';
+  };
   return (
     <section aria-labelledby='categorize-done' className='pt-8 wide:pt-6'>
       <h3
@@ -49,7 +57,7 @@ export function Done({
         tabIndex={-1}
         className='pb-3 font-display text-heading text-ink outline-none'
       >
-        {skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done'}
+        {heading()}
       </h3>
       {failedRead && <div className='pb-3'>{failedRead}</div>}
       <ul aria-label='What went where'>
@@ -57,13 +65,13 @@ export function Done({
           <li key={step.id}>
             <Row
               look='wrapped'
-              leading={<CategoryChoiceMark category={places[0][0]} />}
+              leading={<CategoryChoiceMark category={markOf(places[0][0])} />}
               title={resolveBankTransactionDisplayTitle(step.payments[0])}
               detail={places
-                .map(([category, count]) =>
+                .map(([place, count]) =>
                   step.payments.length === 1 && places.length === 1 && count === 1
-                    ? nameOf(category)
-                    : `${nameOf(category)} · ${countLabel(count, 'payment')}`,
+                    ? nameOf(place)
+                    : `${nameOf(place)} · ${countLabel(count, 'payment')}`,
                 )
                 .join(', ')}
               onClick={() => onStep(at)}

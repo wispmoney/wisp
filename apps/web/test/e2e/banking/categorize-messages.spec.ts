@@ -171,6 +171,26 @@ test('an unconfirmed save fixes the ticks and the choice, a second press sends t
   await expect(walk.merchant('City Transit')).toBeVisible();
 });
 
+test('the end says which payments it could not confirm, and names no category for them', async ({
+  page,
+}) => {
+  const walk = await openWalk(page);
+  await walk.onTop(/^Groceries/).click();
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await pressUntil(walk.previous, walk.merchant('Example Market'));
+  await loseReplies(page, SAVE, {times: 2});
+  await walk.onTop(/^Eating out/).click();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
+  await pressUntil(walk.next, walk.merchant('City Transit'));
+  await walk.onTop(/^Groceries/).click();
+  const unknown = "Couldn't confirm whether the change was saved";
+  await expect(walk.root.getByRole('heading', {name: unknown})).toBeVisible();
+  await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
+    `Example Market${unknown} · 2 payments`,
+    /City Transit\s*Groceries/,
+  ]);
+});
+
 for (const {outcome, answer, message} of [
   {
     outcome: 'is refused',
