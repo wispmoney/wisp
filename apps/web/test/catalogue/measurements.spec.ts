@@ -485,6 +485,8 @@ async function hitAreas(page: Page) {
             )
               clippedBy = parent.tagName;
           }
+          const yields = (one: Element) => getComputedStyle(one).isolation === 'auto';
+          const yieldsToWords = yields(control);
           const shrunkByPress = control.matches('[data-force~="press"]');
           const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
           const edges = {
@@ -496,7 +498,12 @@ async function hitAreas(page: Page) {
           const missedAt = shrunkByPress
             ? []
             : Object.entries(edges)
-                .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
+                .filter(([, [x, y]]) => {
+                  const taker = document.elementFromPoint(x, y);
+                  const owner = taker?.closest('button, a');
+                  const isShared = yieldsToWords && owner && yields(owner);
+                  return !control.contains(taker) && !isShared;
+                })
                 .map(([edge]) => edge);
           const name =
             control.dataset.sample ??
@@ -512,7 +519,7 @@ async function hitAreas(page: Page) {
             top: hit.top + scrollY,
             bottom: hit.bottom + scrollY,
             shrunkByPress,
-            yieldsToWords: border.isolation === 'auto',
+            yieldsToWords,
             clippedBy,
             missedAt,
           };

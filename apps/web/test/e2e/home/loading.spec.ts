@@ -224,7 +224,7 @@ const recordPlaces = (page: Page) =>
           one.closest('[aria-hidden="true"]')
         )
           continue;
-        if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent!)) continue;
+        if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent)) continue;
         const name = `${region}: ${one.localName} ${one.textContent}`;
         const nth = (seen.get(name) ?? 0) + 1;
         seen.set(name, nth);
@@ -299,6 +299,15 @@ const movedPlaces = (page: Page) =>
     }),
   );
 
+const firstFrames = (page: Page) =>
+  page.evaluate(() => {
+    const placed = [...window.__placed.values()];
+    return {
+      heading: placed.find(({what}) => what === 'Needs you: h2 Needs you')!.frame,
+      figure: placed.find(({what}) => /^Spending: a .*€/.test(what))!.frame,
+    };
+  });
+
 const NOTES_STAGGER: [string, number][] = [
   ['**/bank-connections', 100],
   ['**/bank-transactions/spending-pace?**', 900],
@@ -352,6 +361,8 @@ for (const width of [390, 1440])
       await openNextMorning(page);
       await expect(home(page).heldBack).toBeVisible();
       expect(await movedPlaces(page)).toEqual([]);
+      const {heading, figure} = await firstFrames(page);
+      expect(heading, 'the sections stand there before the figures').toBeLessThan(figure);
 
       await page.evaluate(() => localStorage.clear());
       await page.reload();
@@ -383,9 +394,8 @@ test('when no account is behind any more, the room of the notes closes once, as 
 
   const placed = await page.evaluate(() => [...window.__placed.values()]);
   const income = placed.find(({what}) => what === 'Spending: span Income');
-  const figure = placed.find(({what}) => /^Spending: a .*€/.test(what));
   expect(income?.places).toHaveLength(2);
-  expect(income?.moved).toEqual([figure?.frame]);
+  expect(income?.moved).toEqual([(await firstFrames(page)).figure]);
 });
 
 test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
