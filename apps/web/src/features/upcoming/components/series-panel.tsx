@@ -42,7 +42,7 @@ export function SeriesPanel({
   if (hasRail)
     return (
       panel && (
-        <DetailsRail label='Recurring payment' takesRoom={false} onClose={onClose}>
+        <DetailsRail label='Recurring payment' onClose={onClose}>
           {panel}
         </DetailsRail>
       )

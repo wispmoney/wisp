@@ -245,7 +245,7 @@ test('starts the title and the first line under it at the same heights on Upcomi
   await page.setViewportSize({width: 1440, height: 800});
   await addHistory(page, bankData);
   await page.goto('/upcoming');
-  await expect(page.getByRole('region', {name: /^Left to pay/})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Bills in the next 30 days'})).toBeVisible();
   await expectLoaded(page);
   const upcoming = await titleAndFirstLine(page);
   expect(upcoming).not.toBeNull();

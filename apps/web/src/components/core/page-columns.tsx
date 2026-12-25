@@ -1,4 +1,4 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {PhoneFrameTop} from '@/components/shared/layout/phone-frame';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
@@ -54,12 +54,13 @@ function PhoneRow({children}: {children: ReactNode}) {
   );
 }
 
-export function TitleRow({children}: {children: ReactNode}) {
+export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: ReactNode}) {
   const [marker, stuck] = useScrolledAbove();
   return (
     <>
       <div ref={marker} aria-hidden />
       <header
+        ref={ref}
         data-testid='page-title-row'
         data-stuck={stuck || undefined}
         className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change data-stuck:border-rule short:top-auto'

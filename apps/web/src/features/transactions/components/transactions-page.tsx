@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
@@ -22,6 +22,7 @@ import {Button} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
+import {GroupTop} from '@/components/core/group-top';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
@@ -352,10 +353,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     );
   };
 
-  const groupTop = useRef<HTMLDivElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const searchLine = (
     <div
-      ref={groupTop}
+      ref={setToolbar}
       data-testid='transactions-toolbar'
       inert={picking || undefined}
       className={cn('pinned-paper top-0 z-20 pt-2 pb-1 short:top-auto', picking && '*:opacity-80')}
@@ -505,7 +506,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <>
         {header}
         {searchLine}
-        <GroupTop of={groupTop}>
+        <GroupTop below={toolbar}>
           <div
             inert={picking || undefined}
             className={cn(
@@ -641,31 +642,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         />
       )}
     </>
-  );
-}
-
-function GroupTop({
-  of,
-  children,
-}: {
-  of: React.RefObject<HTMLDivElement | null>;
-  children: ReactNode;
-}) {
-  const [top, setTop] = useState(0);
-  useEffect(() => {
-    const line = of.current;
-    if (!line) return;
-    const observer = new ResizeObserver(() => setTop(line.offsetHeight));
-    observer.observe(line);
-    return () => observer.disconnect();
-  }, [of]);
-  return (
-    <div
-      className='[--group-top:var(--toolbar-height)] short:[--group-top:0px]'
-      style={{'--toolbar-height': `${top}px`} as React.CSSProperties}
-    >
-      {children}
-    </div>
   );
 }
 
