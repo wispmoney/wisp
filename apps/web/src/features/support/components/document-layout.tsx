@@ -1,7 +1,7 @@
-import {Link, useNavigate} from '@tanstack/react-router';
-import {type MouseEvent, type ReactNode, useContext, useEffect} from 'react';
+import {type ParsedLocation, useNavigate, useRouter} from '@tanstack/react-router';
+import {type MouseEvent, type ReactNode, useContext, useEffect, useRef} from 'react';
 
-import {InlineAnchor} from '@/components/core/button';
+import {InlineAnchor, QuietAnchor, TextLink} from '@/components/core/button';
 import {Fold} from '@/components/core/fold';
 import {PageFrame} from '@/components/core/page-columns';
 import {ScrollArea} from '@/components/core/scroll-area';
@@ -9,9 +9,11 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {cn} from '@/utils/cn';
+import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {SUPPORT_EMAIL} from '../constants';
+import {useHeldPlace} from '../hooks/use-held-place';
 
 type DocumentPath = '/help' | '/privacy' | '/terms';
 
@@ -32,7 +34,34 @@ const sectionId = ({id, title}: DocumentSection) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-const focusSection = (id: string) => document.getElementById(id)?.focus({preventScroll: true});
+const focusInPlace = (element: HTMLElement | null | undefined) =>
+  element?.focus({preventScroll: true});
+const focusSection = (id: string) => focusInPlace(document.getElementById(id));
+
+const entryIndex = ({state}: ParsedLocation) => state.__TSR_index ?? 0;
+
+function useFocusOnBack() {
+  const router = useRouter();
+  const list = useRef<HTMLElement>(null);
+  const fold = useRef<HTMLElement>(null);
+
+  useEffect(
+    () =>
+      router.subscribe('onRendered', ({fromLocation, toLocation, pathChanged, hashChanged}) => {
+        if (!fromLocation || pathChanged || !hashChanged) return;
+        const wentBack = entryIndex(toLocation) < entryIndex(fromLocation);
+        const chosen = list.current?.querySelector<HTMLElement>(`[href="#${fromLocation.hash}"]`);
+        // Chrome: going back to an address with a hash moves the focus to its section, just after this event.
+        requestAnimationFrame(() => {
+          if (wentBack && chosen && isShown(chosen)) focusInPlace(chosen);
+          else if (toLocation.hash) focusSection(toLocation.hash);
+          else focusInPlace(fold.current?.querySelector('button'));
+        });
+      }),
+    [router],
+  );
+  return {list, fold};
+}
 
 export function DocumentLayout({
   current,
@@ -48,6 +77,8 @@ export function DocumentLayout({
   sections: DocumentSection[];
 }) {
   const isInApp = useContext(InAppContext);
+  const content = useHeldPlace();
+  const {list, fold} = useFocusOnBack();
 
   useEffect(() => {
     focusSection(decodeURIComponent(window.location.hash.slice(1)));
@@ -56,7 +87,7 @@ export function DocumentLayout({
   return (
     <div
       className={cn(
-        'bg-paper font-text text-ink',
+        'bg-paper font-text text-ink [overflow-anchor:none]',
         !isInApp && 'min-h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
       )}
     >
@@ -73,11 +104,15 @@ export function DocumentLayout({
 
         <div className='mt-4 wide:mt-8 wide:grid wide:grid-cols-[minmax(--spacing(52),1fr)_minmax(0,--spacing(170))_minmax(0,1fr)] wide:gap-columns'>
           <div className='max-wide:hidden'>
-            <nav aria-label={CONTENTS} className='not-short:sticky not-short:top-6'>
+            <nav
+              ref={list}
+              aria-label={CONTENTS}
+              className='flex flex-col not-short:sticky not-short:top-0 not-short:-my-6 not-short:max-h-below-chrome not-short:py-6'
+            >
               <p className='text-group text-ink-quiet'>{CONTENTS}</p>
               <ScrollArea
                 label={CONTENTS}
-                className='-mx-hit-side mt-1 not-short:max-h-side-height'
+                className='-mx-hit-side mt-1 min-h-0'
                 viewportClassName='px-hit-side'
               >
                 <SectionLinks sections={sections} />
@@ -86,7 +121,7 @@ export function DocumentLayout({
           </div>
 
           <div className='min-w-0'>
-            <article aria-labelledby='document-title'>
+            <article ref={content} aria-labelledby='document-title'>
               <h1
                 id='document-title'
                 className='font-display text-access-title text-balance wrap-anywhere'
@@ -97,7 +132,11 @@ export function DocumentLayout({
                 {intro}
               </div>
               {notice}
-              <nav aria-label={CONTENTS} className='mt-6 border-b border-rule wide:hidden'>
+              <nav
+                ref={fold}
+                aria-label={CONTENTS}
+                className='mt-6 border-b border-rule wide:hidden'
+              >
                 <Fold title={CONTENTS}>
                   <SectionLinks sections={sections} />
                 </Fold>
@@ -124,18 +163,15 @@ function DocumentLinks({current}: {current: DocumentPath}) {
   return (
     <nav aria-label='Wisp pages' className='flex flex-wrap gap-x-6'>
       {DOCUMENTS.map(({to, label}) => (
-        <Link
+        <TextLink
           key={to}
+          look='quiet'
           to={to}
           aria-current={to === current ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-link items-center rounded-focus transition-[color,scale,opacity] duration-press',
-            'hit-area press text-link text-ink-quiet focus-inside hit-side hover:text-action',
-            'aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-action aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8',
-          )}
+          className='aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-action aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8'
         >
           {label}
-        </Link>
+        </TextLink>
       ))}
     </nav>
   );
@@ -155,13 +191,13 @@ function SectionLinks({sections}: {sections: DocumentSection[]}) {
         const id = sectionId(section);
         return (
           <li key={id}>
-            <a
+            <QuietAnchor
               href={`#${id}`}
               onClick={open(id)}
-              className='hit-area flex min-h-link press items-center rounded-focus py-1 text-copy text-pretty wrap-anywhere text-ink-soft transition-[color,scale,opacity] duration-press focus-inside hit-side hover:text-action'
+              className='flex py-1 text-copy text-pretty wrap-anywhere text-ink-soft'
             >
               {section.title}
-            </a>
+            </QuietAnchor>
           </li>
         );
       })}

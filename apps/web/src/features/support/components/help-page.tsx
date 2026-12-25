@@ -3,7 +3,6 @@ import type {LinkProps} from '@tanstack/react-router';
 import {InlineAnchor, TextLink} from '@/components/core/button';
 
 import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS, SUPPORT_EMAIL} from '../constants';
-import {useHoldBelow} from '../hooks/use-hold-below';
 import {DocumentLayout, type DocumentSection} from './document-layout';
 import {OfficialAddresses} from './official-addresses';
 import {SupportBanner} from './support-banner';
@@ -163,17 +162,12 @@ const SECTIONS: DocumentSection[] = [
 ];
 
 export function HelpPage() {
-  const bannerPlace = useHoldBelow();
   return (
     <DocumentLayout
       current='/help'
       title='Help'
       intro={<p>Each answer links to the screen where you do it.</p>}
-      notice={
-        <div ref={bannerPlace} className='flow-root'>
-          <SupportBanner className='mt-6' />
-        </div>
-      }
+      notice={<SupportBanner className='mt-6' />}
       sections={SECTIONS}
     />
   );

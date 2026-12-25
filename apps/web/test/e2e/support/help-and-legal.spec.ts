@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {SupportBanner} from '@wisp/contracts';
+import {SUPPORT_BANNER_MAX_LENGTH, type SupportBanner} from '@wisp/contracts';
 
 import {createVerifiedAccount, expect, logIn, settingsDialog, test} from '../../fixtures';
 import {
@@ -11,6 +11,7 @@ import {
   slowReplies,
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   atLargeText,
   boxOf,
@@ -24,19 +25,22 @@ import {
 
 const BANNER = 'Imports are slow today. Your data is safe, and replies may take an extra day.';
 
-const LONG_BANNER = `${'Some banks take longer than usual to send new transactions. '.repeat(7).trim()}\n\nYou can leave your account connected.\nNo need to import a file.`;
+const LONG_BANNER = 'You can leave your account connected.\n\nNo need to import a file.\n'.padEnd(
+  SUPPORT_BANNER_MAX_LENGTH,
+  'Some banks take longer than usual. ',
+);
 
 function mockBanner(page: Page, text: string) {
   return mockApi<SupportBanner>(page, '**/support-banner', {text});
 }
 
+const fold = (page: Page) => page.getByRole('button', {name: 'On this page'});
+const openFold = (page: Page) => fold(page).click();
+const expectNoFold = (page: Page) => expect(fold(page)).toBeHidden();
+
 const VIEWPORTS = [
-  {width: 1280, openContents: async () => {}},
-  {
-    width: 390,
-    openContents: (page: Page) =>
-      page.getByText('On this page', {exact: true}).filter({visible: true}).click(),
-  },
+  {width: 1280, openContents: expectNoFold},
+  {width: 390, openContents: openFold},
 ];
 
 for (const {width, openContents} of VIEWPORTS) {
@@ -111,14 +115,14 @@ const scrollBy = (page: Page, by: number) =>
     (by) => (document.querySelector('[data-page-scroller]') ?? window).scrollBy(0, by),
     by,
   );
-const fold = (page: Page) => page.getByRole('button', {name: 'On this page'});
-const openFold = (page: Page) => fold(page).click();
-const expectNoFold = (page: Page) => expect(fold(page)).toBeHidden();
+const sectionLink = (page: Page, name: string) =>
+  contents(page).getByRole('link', {name, exact: true});
 const enter = async (link: Locator) => {
   await link.evaluate((element: HTMLElement) => element.focus({preventScroll: true}));
   await link.page().keyboard.press('Enter');
 };
 const HEADER_ROOM = 120;
+const FOCUS_ROOM = 8;
 
 for (const {visitor, isSignedIn} of [
   {visitor: 'signed out', isSignedIn: false},
@@ -148,11 +152,27 @@ for (const {visitor, isSignedIn} of [
       }
     });
 
-    for (const {width, openList} of [
-      {width: 390, openList: openFold},
-      {width: 1000, openList: expectNoFold},
+    for (const {width, openList, focusAfterBack} of [
+      {
+        width: 390,
+        openList: openFold,
+        focusAfterBack: {
+          'In short': (page: Page) => section(page, 'In short'),
+          'How long data stays': (page: Page) => section(page, 'How long data stays'),
+          start: fold,
+        },
+      },
+      {
+        width: 1440,
+        openList: expectNoFold,
+        focusAfterBack: {
+          'In short': (page: Page) => sectionLink(page, 'How long data stays'),
+          'How long data stays': (page: Page) => sectionLink(page, 'In short'),
+          start: (page: Page) => sectionLink(page, 'How long data stays'),
+        },
+      },
     ])
-      test(`at ${width}px, a chosen section opens at the top with the focus, and going back and forward returns to each place`, async ({
+      test(`at ${width}px, a chosen section opens at the top with the focus, and going back and forward returns to each place and to the link that was chosen`, async ({
         page,
       }) => {
         await page.setViewportSize({width, height: 700});
@@ -160,7 +180,7 @@ for (const {visitor, isSignedIn} of [
         const short = section(page, 'In short');
         await openList(page);
         const choose = async (name: string) => {
-          await enter(contents(page).getByRole('link', {name, exact: true}));
+          await enter(sectionLink(page, name));
           const chosen = section(page, name);
           await expect(chosen).toBeFocused();
           await expect.poll(async () => Math.round((await boxOf(chosen)).y)).toBeGreaterThan(0);
@@ -186,15 +206,19 @@ for (const {visitor, isSignedIn} of [
         await page.goBack();
         await expect(page).toHaveURL(/#in-short$/);
         await expectPlace(atShort);
+        await expect(focusAfterBack['In short'](page)).toBeFocused();
         await page.goBack();
         await expect(page).toHaveURL(/#how-long-data-stays$/);
         await expectPlace(atStays);
+        await expect(focusAfterBack['How long data stays'](page)).toBeFocused();
         await page.goBack();
         await expect(page).toHaveURL(/\/privacy$/);
         await expectPlace(atStart);
+        await expect(focusAfterBack.start(page)).toBeFocused();
         await page.goForward();
         await expect(page).toHaveURL(/#how-long-data-stays$/);
         await expectPlace(atStays);
+        await expect(section(page, 'How long data stays')).toBeFocused();
 
         await page.goto('/help');
         await page.goto('/privacy#how-long-data-stays');
@@ -209,42 +233,100 @@ for (const {visitor, isSignedIn} of [
         await expectPlace(left);
       });
 
-    test('the official-addresses link in every email opens that section of Help and keeps it in place when the banner arrives late', async ({
+    test('the official-addresses link in every email opens that section of Help', async ({
       page,
     }) => {
-      const release = await holdRequests(page, '**/support-banner', {
-        then: (route) => fulfillJson<SupportBanner>(route, {text: LONG_BANNER}),
-      });
-      try {
-        await page.goto('/help#official-addresses');
-        const official = section(page, 'Is this email or link really from Wisp?');
-        const heading = official.getByRole('heading');
-        await expect(official).toBeFocused();
-        await expect(heading).toBeInViewport({ratio: 1});
-        for (const [name, href] of [
-          ['wispmoney.com', 'https://wispmoney.com'],
-          ['app.wispmoney.com', 'https://app.wispmoney.com'],
-          ['no-reply@wispmoney.com', 'mailto:no-reply@wispmoney.com'],
-          ['support@wispmoney.com', 'mailto:support@wispmoney.com'],
-        ])
-          await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute(
-            'href',
-            href,
-          );
-        await expect(official).toContainText(
-          "Wisp never asks for your bank password. You log in to your bank only on your bank's own site.",
-        );
-        await expectBankConnectionLine(official);
-
-        const before = await boxOf(heading);
-        release();
-        await expect(page.getByRole('main').getByRole('status')).toBeVisible();
-        await expect.poll(async () => (await boxOf(heading)).y - before.y).toBeLessThan(1);
-        expect(Math.abs((await boxOf(heading)).y - before.y)).toBeLessThan(1);
-      } finally {
-        release();
-      }
+      await page.goto('/help#official-addresses');
+      const official = section(page, 'Is this email or link really from Wisp?');
+      const heading = official.getByRole('heading');
+      await expect(official).toBeFocused();
+      await expect(heading).toBeInViewport({ratio: 1});
+      for (const [name, href] of [
+        ['wispmoney.com', 'https://wispmoney.com'],
+        ['app.wispmoney.com', 'https://app.wispmoney.com'],
+        ['no-reply@wispmoney.com', 'mailto:no-reply@wispmoney.com'],
+        ['support@wispmoney.com', 'mailto:support@wispmoney.com'],
+      ])
+        await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
+      await expect(official).toContainText(
+        "Wisp never asks for your bank password. You log in to your bank only on your bank's own site.",
+      );
+      await expectBankConnectionLine(official);
     });
+
+    for (const width of [390, 1280])
+      for (const {address, name, late, typefaces} of [
+        {
+          address: '/help#i-forgot-my-password',
+          name: 'I forgot my password',
+          late: 'the banner and the typefaces arrive',
+          typefaces: ['**/*.woff2'],
+        },
+        {
+          address: '/help#official-addresses',
+          name: 'Is this email or link really from Wisp?',
+          late: 'the banner arrives',
+          typefaces: [],
+        },
+        {
+          address: '/privacy#how-long-data-stays',
+          name: 'How long data stays',
+          late: 'the typefaces arrive',
+          typefaces: ['**/*.woff2'],
+        },
+      ])
+        test(`at ${width}px, ${address} stays in place when ${late} late`, async ({page}) => {
+          await page.setViewportSize({width, height: 800});
+          const releases = [
+            await holdRequests(page, '**/support-banner', {
+              then: (route) => fulfillJson<SupportBanner>(route, {text: LONG_BANNER}),
+            }),
+            ...(await Promise.all(typefaces.map((url) => holdRequests(page, url)))),
+          ];
+          const release = () => releases.forEach((one) => one());
+          try {
+            await page.goto(address, {waitUntil: 'commit'});
+            const opened = section(page, name);
+            await expect(opened).toBeFocused();
+            const place = async () => (await boxOf(opened)).y;
+            const before = await place();
+            release();
+            await page.waitForFunction(() =>
+              ['Geist Variable', 'Newsreader Variable'].every((family) =>
+                [...document.fonts].some(
+                  (font) => font.family.includes(family) && font.status === 'loaded',
+                ),
+              ),
+            );
+            await expect(
+              page.getByRole('status').filter({hasText: 'You can leave your account connected.'}),
+            ).toHaveCount(address.startsWith('/help') ? 1 : 0);
+            await nextFrames(page);
+            expect(Math.abs((await place()) - before)).toBeLessThan(2);
+          } finally {
+            release();
+          }
+        });
+
+    for (const {width, height} of [
+      {width: 1000, height: 800},
+      {width: 1280, height: 720},
+    ])
+      test(`at ${width} by ${height}px and 150% text, the list of sections scrolls to its whole last entry`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width, height});
+        await page.goto('/privacy');
+        await expect(contents(page)).toBeVisible();
+        await atLargeText(page, async () => {
+          await scrollBy(page, 2000);
+          const last = sectionLink(page, 'Changes to this notice');
+          await last.focus();
+          await expect(last).toBeInViewport({ratio: 0.97});
+          const {y, height: tall} = await boxOf(last);
+          expect(y + tall + FOCUS_ROOM).toBeLessThanOrEqual(height);
+        });
+      });
   });
 
 test('from 1000px the list of sections stays in view, down to its last entry in a low window', async ({
@@ -333,10 +415,14 @@ for (const [what, text] of [
     await atLargeText(page, check);
   });
 
-test('a support banner the operator set shows on Help logged out', async ({page}) => {
-  await mockBanner(page, BANNER);
-  await page.goto('/help');
-  await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
+test('the Privacy notice and Terms fit a 320px phone, also at 150% text', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 700});
+  for (const path of ['/privacy', '/terms']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await atLargeText(page, () => expectNoHorizontalOverflow(page));
+  }
 });
 
 test('a support banner the operator set shows atop the Settings sections and on Help', async ({
