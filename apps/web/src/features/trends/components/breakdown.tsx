@@ -4,8 +4,10 @@ import {type ReactNode, type SyntheticEvent, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
+import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Tabs, TabsBone} from '@/components/core/tabs';
+import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -56,6 +58,7 @@ export function Breakdown({
   showsAll,
   onGroup,
 }: BreakdownProps) {
+  const wide = useWide();
   const prefetch = usePrefetchReport(today);
   const [remembered] = useState(trendsRows);
   const readAhead = ({target}: SyntheticEvent) => {
@@ -105,7 +108,11 @@ export function Breakdown({
     ? ['category', 'merchant', 'tag']
     : ['category', 'merchant'];
   return (
-    <section aria-label={sectionName} data-opener-part='breakdown'>
+    <section
+      aria-label={sectionName}
+      data-opener-part='breakdown'
+      className='wide:flex wide:max-h-side-height wide:flex-col short:max-h-none'
+    >
       <SectionHeading title={isByKnown ? sectionName : <WordBone className='w-36' />} />
       <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
         {isKnown ? (
@@ -121,7 +128,19 @@ export function Breakdown({
           <TabsBone />
         )}
       </div>
-      {content()}
+      {wide ? (
+        <ScrollArea
+          key={`${by} ${period.start} ${period.end}`}
+          label={`Spending by ${by}`}
+          data-side-scroller=''
+          className='-mx-3 min-h-0 flex-1'
+          viewportClassName='px-3 pb-3'
+        >
+          {content()}
+        </ScrollArea>
+      ) : (
+        content()
+      )}
     </section>
   );
 }

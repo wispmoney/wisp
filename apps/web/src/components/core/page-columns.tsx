@@ -1,17 +1,8 @@
-import {
-  type CSSProperties,
-  type ComponentProps,
-  type ReactNode,
-  type Ref,
-  useRef,
-  useState,
-} from 'react';
+import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {PhoneFrameTop} from '@/components/shared/layout/phone-frame';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
-
-import {useMeasured} from './use-measured';
 
 type PageColumnsProps = {
   ref?: Ref<HTMLDivElement>;
@@ -82,22 +73,9 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
 }
 
 export function SideColumn({label, children}: {label?: string; children: ReactNode}) {
-  const side = useRef<HTMLElement>(null);
-  const [room, setRoom] = useState(0);
-  useMeasured(
-    side,
-    'side',
-    () => [],
-    ({offsetHeight}) => setRoom(offsetHeight),
-  );
   return (
     <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
-      <aside
-        ref={side}
-        aria-label={label}
-        className='pinned-if-whole flex flex-col'
-        style={{'--side-room': `${room}px`} as CSSProperties}
-      >
+      <aside aria-label={label} className='sticky top-6 flex flex-col'>
         {children}
       </aside>
     </div>

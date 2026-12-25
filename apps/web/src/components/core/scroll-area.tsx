@@ -9,6 +9,7 @@ const COARSE_POINTER =
 type ScrollAreaProps = {
   label: string;
   'data-popup-body'?: boolean;
+  'data-side-scroller'?: string;
   className?: string;
   viewportClassName?: string;
   children?: ReactNode;
@@ -28,7 +29,7 @@ export function ScrollArea({
         aria-label={label}
         {...props}
         className={cn(
-          'overflow-auto overscroll-contain focus-ring focus-inside focus-visible:z-31',
+          'overflow-auto focus-ring focus-inside focus-visible:z-31',
           className,
           viewportClassName,
         )}
@@ -42,7 +43,7 @@ export function ScrollArea({
         role='group'
         aria-label={label}
         className={cn(
-          'min-h-0 flex-1 overscroll-contain rounded-[inherit] outline-none',
+          'min-h-0 flex-1 rounded-[inherit] outline-none data-has-overflow-y:overscroll-contain',
           viewportClassName,
         )}
       >

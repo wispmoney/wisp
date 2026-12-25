@@ -20,6 +20,7 @@ import {
   atLargeText,
   boxOf,
   expectLoaded,
+  pageScrollSettled,
   pageScroller,
   setTextSize,
   watchRows,
@@ -304,14 +305,17 @@ test('a merchant’s details end at the same height with larger text', async ({p
   await atLargeText(page, async () => expect(await room()).toBeCloseTo(usual, 0));
 });
 
-const cutBy = (frame: Locator) =>
-  frame.evaluate((within) => {
-    const RING = 4;
+const rowsBeside = (page: Page, by: string) => page.getByRole('group', {name: `Spending by ${by}`});
+
+const scrollTop = (scroller: Locator) => scroller.evaluate((one) => Math.round(one.scrollTop));
+
+const cutBy = (frame: Locator, ring: number) =>
+  frame.evaluate((within, RING) => {
     const [box, view] = [document.activeElement!, within].map((one) => one.getBoundingClientRect());
     return Math.max(0, view.top + RING - box.top, box.bottom + RING - view.bottom);
-  });
+  }, ring);
 
-test('by keyboard every tab and row of a breakdown higher than the window is whole, coming from above and from below', async ({
+test('by keyboard every tab and row of a breakdown higher than the window is whole', async ({
   page,
   bankData,
 }) => {
@@ -321,16 +325,20 @@ test('by keyboard every tab and row of a breakdown higher than the window is who
   const rows = byMerchant(page).getByRole('listitem').getByRole('link');
   await expect(rows).toHaveCount(10);
   await expectLoaded(page);
+  const beside = rowsBeside(page, 'merchant');
+  const more = byMerchant(page).getByRole('button', {name: `All ${SHOP_COUNT} merchants`});
   await groupBy(page, 'Merchant').focus();
+  await page.keyboard.press('Tab');
+  await expect(beside).toBeFocused();
   for (let row = 0; row < 10; row++) {
     await page.keyboard.press('Tab');
     await expect(rows.nth(row)).toBeFocused();
-    expect(await cutBy(pageScroller(page)), `row ${row + 1}`).toBe(0);
+    expect(await cutBy(beside, 0), `row ${row + 1}`).toBeLessThan(1);
   }
-  await page.getByRole('link', {name: 'Every transaction in October'}).focus();
   await page.keyboard.press('Tab');
-  await expect(groupBy(page, 'Merchant')).toBeFocused();
-  expect(await cutBy(pageScroller(page)), 'the tab').toBe(0);
+  await expect(more).toBeFocused();
+  expect(await cutBy(beside, 4), 'the button').toBeLessThan(1);
+  expect(await cutBy(pageScroller(page), 0), 'the button, in the window').toBe(0);
 });
 
 test('by keyboard the last button of a merchant’s details is whole with its outline', async ({
@@ -344,7 +352,7 @@ test('by keyboard the last button of a merchant’s details is whole with its ou
   const more = details.getByRole('button', {name: 'Load more'});
   await expect(more).toBeVisible();
   await more.focus();
-  expect(await cutBy(details.getByRole('group', {name: 'Merchant details'}))).toBe(0);
+  expect(await cutBy(details.getByRole('group', {name: 'Merchant details'}), 4)).toBe(0);
 });
 
 async function openFullList(page: Page) {
@@ -414,6 +422,46 @@ test('a merchant opened while a slow next page loads closes onto the full list i
   }
 });
 
+for (const [width, height] of [
+  [1440, 720],
+  [1000, 700],
+])
+  test(`at ${width} x ${height} the tabs stay where they are on a scrolled page while the groupings change, and the last row can be reached beside them`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
+    await expect(categoryRows(page).first()).toBeVisible();
+    await expectLoaded(page);
+    await spent(page).label.hover();
+    await page.mouse.wheel(0, 60);
+    await pageScrollSettled(page);
+    const pageTop = await scrollTop(pageScroller(page));
+    const tabs = page.getByRole('tablist', {name: 'Group by'});
+    const {y} = await boxOf(tabs);
+    for (const [name, region] of [
+      ['Merchant', byMerchant(page)],
+      ['Tag', byTag(page)],
+    ] as const) {
+      await groupBy(page, name).click();
+      const more = region.getByRole('button', {name: /^All /});
+      await expect(more).toBeVisible();
+      expect((await boxOf(tabs)).y, name).toBeCloseTo(y, 0);
+      await region.getByRole('listitem').first().hover();
+      await page.mouse.wheel(0, 900);
+      await expect(more).toBeInViewport({ratio: 1});
+      expect((await boxOf(tabs)).y, `${name}, scrolled to its end`).toBeCloseTo(y, 0);
+      expect(await scrollTop(pageScroller(page))).toBe(pageTop);
+      await groupBy(page, 'Category').click();
+      await expect(categoryRows(page).first()).toBeInViewport({ratio: 1});
+      expect((await boxOf(tabs)).y, `Category after ${name}`).toBeCloseTo(y, 0);
+    }
+    await categoryRows(page).first().hover();
+    await page.mouse.wheel(0, -60);
+    await expect.poll(() => scrollTop(pageScroller(page)), 'over rows that all fit').toBe(0);
+  });
+
 test('Settings over the page leaves the full list open behind it and after it closes', async ({
   page,
   bankData,
@@ -432,9 +480,6 @@ test('Settings over the page leaves the full list open behind it and after it cl
   expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
 });
 
-const scrollTop = (page: Page) =>
-  pageScroller(page).evaluate((scroller) => Math.round(scroller.scrollTop));
-
 test('Close keeps the place in the full list, also with another day picked meanwhile', async ({
   page,
   bankData,
@@ -446,7 +491,7 @@ test('Close keeps the place in the full list, also with another day picked meanw
   await page.mouse.wheel(0, 900);
   const row = list.nth(20).getByRole('link');
   await row.hover();
-  const before = await scrollTop(page);
+  const before = await scrollTop(rowsBeside(page, 'merchant'));
   expect(before).toBeGreaterThan(0);
   await row.click();
   const details = merchantDetails(page);
@@ -456,7 +501,7 @@ test('Close keeps the place in the full list, also with another day picked meanw
   await details.getByRole('button', {name: 'Close merchant'}).click();
   await expect(row).toBeFocused();
   await expect(spent(page).label).toHaveText('Spent, to 30 Oct');
-  expect(await scrollTop(page)).toBe(before);
+  expect(await scrollTop(rowsBeside(page, 'merchant'))).toBe(before);
 });
 
 test('Back from a tag’s transactions returns to the full list, where it was, with focus on that tag', async ({
@@ -472,14 +517,14 @@ test('Back from a tag’s transactions returns to the full list, where it was, w
   await list.first().hover();
   await page.mouse.wheel(0, 300);
   await eleventh.hover();
-  const before = await scrollTop(page);
+  const before = await scrollTop(rowsBeside(page, 'tag'));
   expect(before).toBeGreaterThan(0);
   await eleventh.click();
   await expect(page).toHaveURL(/\/transactions\?/);
   await page.goBack();
   await expect(list).toHaveCount(12);
   await expect(eleventh).toBeFocused();
-  expect(await scrollTop(page)).toBe(before);
+  expect(await scrollTop(rowsBeside(page, 'tag'))).toBe(before);
 
   await page.goto('/');
   await page.goto('/trends?period=2026-10-01&by=tag');
@@ -512,13 +557,13 @@ test('on a phone, Back from a one-off purchase returns to it under the full list
   await list.first().hover();
   await page.mouse.wheel(0, 20_000);
   await purchase.hover();
-  const before = await scrollTop(page);
+  const before = await scrollTop(pageScroller(page));
   await purchase.click();
   await expect(page).toHaveURL(/\/transactions/);
   await page.goBack();
   await expect(list).toHaveCount(SHOP_COUNT);
   await expect(purchase).toBeFocused();
-  expect(await scrollTop(page)).toBe(before);
+  expect(await scrollTop(pageScroller(page))).toBe(before);
 });
 
 test('grouping by tag shows how much of the period is tagged and each tag’s share and change, and opens a tag’s transactions in the period', async ({

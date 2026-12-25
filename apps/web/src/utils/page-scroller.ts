@@ -6,6 +6,11 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
+const sideScroller = () =>
+  document.querySelector<HTMLElement>(
+    '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
+  );
+
 let stopKeeping: (() => void) | null = null;
 
 export function keepInPlace(row: HTMLElement) {
@@ -44,17 +49,22 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
   if (row) keepInPlace(row);
 }
 
-const pageScrollTops = new Map<string, number>();
-let heldScrollTop: number | undefined;
+type Tops = {page: number | undefined; side?: number};
+const scrollTops = new Map<string, Tops>();
+let heldTops: Tops | undefined;
 
 export function holdPageScroll() {
-  heldScrollTop = pageScroller()?.scrollTop;
+  heldTops = {page: pageScroller()?.scrollTop};
+}
+
+function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
+  if (scroller && top !== undefined) scroller.scrollTop = top;
 }
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
 export function holdScrollOf(location: ParsedLocation) {
-  heldScrollTop = pageScrollTops.get(entryKey(location));
+  heldTops = scrollTops.get(entryKey(location));
 }
 
 // TanStack Router: its scroll restoration carries every scroller's position over to the next entry.
@@ -73,15 +83,15 @@ export function keepPageScrollForBack(router: {
     const key = entryKey(fromLocation);
     if (savedWhileLeaving.has(key)) return;
     savedWhileLeaving.add(key);
-    pageScrollTops.set(key, scroller.scrollTop);
+    scrollTops.set(key, {page: scroller.scrollTop, side: sideScroller()?.scrollTop});
   });
   router.subscribe('onRendered', ({toLocation, pathChanged}) => {
     savedWhileLeaving.clear();
-    const held = pathChanged ? undefined : heldScrollTop;
-    const top = held ?? (traversed ? pageScrollTops.get(entryKey(toLocation)) : undefined);
+    const held = pathChanged ? undefined : heldTops;
+    const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
-    heldScrollTop = undefined;
-    const scroller = pageScroller();
-    if (scroller && top !== undefined) scroller.scrollTop = top;
+    heldTops = undefined;
+    scrollTo(pageScroller(), tops?.page);
+    scrollTo(sideScroller(), tops?.side);
   });
 }
