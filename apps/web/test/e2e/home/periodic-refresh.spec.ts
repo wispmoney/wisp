@@ -95,7 +95,7 @@ for (const {width, name, path, figures} of [
       .filter({hasText: /^Couldn't update · from 13:00$/, visible: true});
 
     isFailing = true;
-    await runClock(page, 65_000);
+    await runClock(page, 31_000);
     await refocus(page);
     await expect(line).toHaveCount(1);
     await expect(line).toBeInViewport({ratio: 1});
@@ -103,7 +103,7 @@ for (const {width, name, path, figures} of [
     expect(await visibleText(figures(page))).toBe(read);
 
     isFailing = false;
-    await runClock(page, 65_000);
+    await runClock(page, 31_000);
     await refocus(page);
     await expect(line).toHaveCount(0);
     expect(await places()).toEqual(before);

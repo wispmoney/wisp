@@ -11,6 +11,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {holdRequests, loseConnection} from '../../utils/api-mocks';
+import {runClock} from '../../utils/clock';
 import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
 import {refocus, unreachableHeading} from '../../utils/saved-data';
 
@@ -71,6 +72,7 @@ test.describe('opening Wisp while it is out of reach', () => {
     page,
   }) => {
     await storeTheme(page, 'dark');
+    await page.clock.install();
     let isGone = true;
     for (const endpoint of ['accounts/me', 'health'])
       await loseConnection(page, `${API_URL}/${endpoint}`, {when: () => isGone});
@@ -92,7 +94,8 @@ test.describe('opening Wisp while it is out of reach', () => {
     }
     await expect(tryAgain).not.toHaveAttribute('aria-busy');
     isGone = false;
-    await expect(loginForm(page).heading).toBeVisible({timeout: 15_000});
+    await runClock(page, 10_000);
+    await expect(loginForm(page).heading).toBeVisible();
     await expect(sidebar(page).navigation).toHaveCount(0);
   });
 });
