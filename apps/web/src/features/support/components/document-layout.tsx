@@ -47,7 +47,7 @@ export function DocumentLayout({
   sections: DocumentSection[];
 }) {
   const isInApp = useContext(InAppContext);
-  const page = useKeptPlace();
+  const page = useKeptPlace(CONTENTS);
 
   return (
     <div

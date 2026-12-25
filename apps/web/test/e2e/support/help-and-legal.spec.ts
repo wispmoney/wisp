@@ -193,8 +193,14 @@ for (const {visitor, isSignedIn} of [
         await choose('How long data stays');
         await scrollBy(page, 200);
         await choose('How long data stays');
-        expect(await place()).toBe(atStays);
+        await expect.poll(async () => layoutShifts(atStays, await place())).toEqual([]);
 
+        await page.goBack();
+        await expectLeft('#in-short', atShort, sectionLink(page, 'How long data stays'));
+        await page.goForward();
+        await expectLeft('#how-long-data-stays', atStays, stays);
+        await page.keyboard.press('Tab');
+        await expect(section(page, 'Your rights').getByRole('link').first()).toBeFocused();
         await page.goBack();
         await expectLeft('#in-short', atShort, sectionLink(page, 'How long data stays'));
         await page.goBack();
@@ -218,8 +224,6 @@ for (const {visitor, isSignedIn} of [
         await page.goBack();
         await expectReading();
         await expect(pageLink(page, 'Terms')).toBeFocused();
-        await focusInPlace(stays);
-        await expectReading();
         await page.goBack();
         await expect(page).toHaveURL(/\/privacy$/);
         await page.goBack();
@@ -232,8 +236,25 @@ for (const {visitor, isSignedIn} of [
         ).toBeFocused();
         await page.goForward();
         await expectReading();
-        await expect(stays).toBeFocused();
+        await expect(pageLink(page, 'Terms')).toBeFocused();
       });
+
+    test('the support address in the footer has the focus again after going back, not the same address in a section', async ({
+      page,
+    }) => {
+      await page.goto('/help');
+      const address = page.getByRole('main').getByRole('link', {name: 'support@wispmoney.com'});
+      await address.last().evaluate((link) => {
+        link.addEventListener('click', (event) => event.preventDefault());
+      });
+      await enter(address.last());
+      await page.evaluate(() => {
+        window.location.hash = 'i-forgot-my-password';
+      });
+      await expectAtTop(page, 'I forgot my password');
+      await page.goBack();
+      await expect(address.last()).toBeFocused();
+    });
 
     for (const {width, openContents} of VIEWPORTS)
       test(`at ${width}px, going forward to a section after a reload opens it at the top with the focus`, async ({
