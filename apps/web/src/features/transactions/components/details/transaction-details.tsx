@@ -43,6 +43,16 @@ const TITLES: Record<Step, string> = {
   history: 'Merchant history',
 };
 
+const PLACES: Record<Step, number> = {
+  details: 0,
+  category: 1,
+  review: 2,
+  note: 1,
+  tags: 1,
+  totals: 1,
+  history: 1,
+};
+
 export type DraftKind = 'note' | 'tags';
 
 export type Draft = {
@@ -324,7 +334,7 @@ function DetailsSession({
       <div data-testid='transaction-details'>
         <StepMovement
           step={step}
-          home='details'
+          place={PLACES[step]}
           placesItself={step === 'category'}
           className='relative flex flex-col'
         >
