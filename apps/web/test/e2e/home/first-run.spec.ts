@@ -197,6 +197,43 @@ test.describe('First run', () => {
       await expect(addDataSheet(page).root).toHaveCount(0);
     });
 
+  for (const {tab, path, answers} of [
+    {tab: 'Spending', path: '/trends', answers: ['period-spending', 'one-off-purchases']},
+    {tab: 'Cash flow', path: '/trends?tab=cash', answers: ['cash-flow', 'balance-trend']},
+  ])
+    test(`an empty Trends, on ${tab}, keeps one loading shape until its page stands`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const main = page.getByRole('main');
+      const shape = async () => ({
+        headings: await main.getByRole('heading').allTextContents(),
+        loading: await main.locator('[aria-busy="true"]').count(),
+      });
+      const reads = await holdRequests(page, /\/bank-transactions\//);
+      const imports = await holdRequests(page, IMPORTS, {method: 'GET'});
+      try {
+        const answered = Promise.all(
+          [...answers, 'bank-connections'].map((read) =>
+            page.waitForResponse((response) => response.url().includes(`/${read}`)),
+          ),
+        );
+        await page.goto(path);
+        await expect(main.getByRole('heading', {name: 'Trends', exact: true})).toBeVisible();
+        await expect.poll(async () => (await shape()).loading).toBeGreaterThan(1);
+        const before = await shape();
+        reads();
+        await answered;
+        await nextFrames(page);
+        expect(await shape()).toEqual(before);
+      } finally {
+        reads();
+        imports();
+      }
+      await expect(main.getByRole('heading', {name: /^See where your money goes/})).toBeVisible();
+      await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
+    });
+
   test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
     page,
     freshAccount: _account,

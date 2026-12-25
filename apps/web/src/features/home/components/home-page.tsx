@@ -7,15 +7,14 @@ import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
-import {useAddData} from '@/features/add-data/use-add-data';
 import {useAskedImport} from '@/features/add-data/use-asked-import';
+import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
   awaitingFirstFetch,
   isOnFirstFetch,
   onFirstFetch,
-  withData,
 } from '@/features/banking/utils/first-fetch';
 import {
   reportingCurrencyKnown,
@@ -72,18 +71,14 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isPending, ...connectionsRead} = useGetAllBankConnections();
+  const {isPending, ...connectionsRead} = useGetAllBankConnections();
   useAskedImport({isHomeSettled: !isPending});
-  const {awaitsImportAnswer} = useAddData();
-  const answered = bankConnections?.filter(isConnectedBank);
-  const isEmpty = answered !== undefined && withData(answered).length === 0;
-  const isEmptyHeld = isEmpty && awaitsImportAnswer;
-  const connections = isEmptyHeld ? undefined : answered;
-  const known = reportingCurrencyKnown(reporting) && !isEmptyHeld;
+  const {isEmpty, isHeld, connections} = useStartData();
+  const known = reportingCurrencyKnown(reporting) && !isHeld;
   const failure = useHeldFailure(connectionsRead, !connections, {
     section: {missing: !connections || !known, reads: [reporting]},
   });
-  if (isEmpty && !isEmptyHeld) return <NoDataHome />;
+  if (isEmpty) return <NoDataHome />;
 
   const {data: settings} = reporting;
   const band = bandOf(known ? settings : undefined);
