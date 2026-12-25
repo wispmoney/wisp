@@ -28,14 +28,14 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are slightly heavier than body text, to read as pressable.
-- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents. Screen readers always get the full amount.
+- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
 
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - Corners are rounder on phones and tighter on desktop.
-- A pinned part covers what passes under it, also past its sides (`pinned-paper`); the part above a scroll area covers its first pixel row (`scroll-lid-paper`): `src/index.css`.
+- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). A scroll area starts a hairline under the part above it (`under-lid`), hiding the seam: `src/index.css`.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
@@ -61,7 +61,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A task with steps changes the content of its one sheet; a new step fades in from the right, at its top. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px. It is as wide as its text. One shows at a time, for four seconds, or six for a failure, a warning or one with an action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. A failure, a warning and a waiting message have an icon.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, a warning or one with an action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page itself can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
@@ -69,7 +69,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
-- Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
+- Light actions (Select, Clear) are coloured text. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen. Its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, unlike hover.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
