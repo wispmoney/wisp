@@ -296,7 +296,7 @@ function PropertyRows() {
         </div>
       </Specimen>
       <Specimen state='The same header in a low window'>
-        <div className='h-74 layer-view' data-sample='steady-low'>
+        <div className='layer-view h-74' data-sample='steady-low'>
           <SteadyIdentity
             mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
             title={LONG_NAME}

@@ -211,16 +211,12 @@ function CategorizeVisit({
         <Done
           walk={walk}
           list={list}
-          failedRead={
-            failure && <FailedLoad showsCode title={NOT_LOADED} failure={failure} />
-          }
+          failedRead={failure && <FailedLoad showsCode title={NOT_LOADED} failure={failure} />}
           onStep={(at) => move({...walk, at})}
         />
       );
     if (failure)
-      return (
-        <FailedLoad size='page' titleAs='h3' showsCode title={NOT_LOADED} failure={failure} />
-      );
+      return <FailedLoad size='page' titleAs='h3' showsCode title={NOT_LOADED} failure={failure} />;
     return (
       <>
         <SteadyIdentityBones />
