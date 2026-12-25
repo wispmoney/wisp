@@ -23,6 +23,7 @@ import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
+import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
 
@@ -1195,6 +1196,18 @@ export function FormParts() {
       </Chapter>
       <Chapter id='form-messages' title='Messages in a form'>
         <MessageParts />
+      </Chapter>
+      <Chapter id='support-banner' title='Support banner'>
+        <Specimens>
+          <Specimen state='One line'>
+            <div data-sample='support-banner'>
+              <BannerText>Imports are slow today.</BannerText>
+            </div>
+          </Specimen>
+          <Specimen state='Line breaks and a long word'>
+            <BannerText>{`Imports are slow today.\n\nYou can wait.\n${UNBROKEN}`}</BannerText>
+          </Specimen>
+        </Specimens>
       </Chapter>
       <Chapter id='failures' title='Failures in a sheet and confirmations'>
         <Specimens>

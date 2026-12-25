@@ -525,6 +525,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
     {
+      sample: 'link-quiet',
+      both: {height: 44, fontSize: 14.8, textDecorationLine: 'none'},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'link-quiet-hover', ...paint('color', ACTION)},
+    {sample: 'link-quiet-focus', part: '::after', ...FOCUS_INSIDE},
+    {
       sample: 'link-text-focus',
       part: '::after',
       ...FOCUS_INSIDE,
@@ -1585,6 +1593,25 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=alert]',
       both: {fontSize: 12.64, height: 18.95},
       ...paint('color', COLOURS.negative),
+    },
+  ],
+  'Support banner': [
+    {
+      sample: 'support-banner',
+      part: '[role=status]',
+      both: {paddingTop: 16, paddingLeft: 16, columnGap: 12},
+    },
+    {
+      sample: 'support-banner',
+      part: 'p',
+      both: {fontFamily: GEIST},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'support-banner',
+      part: 'svg',
+      both: {width: 18, height: 18},
+      ...paint('color', ATTENTION),
     },
   ],
   'Message in a form': [

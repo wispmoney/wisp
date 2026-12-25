@@ -410,7 +410,10 @@ function LinkRows() {
           <InlineLink data-sample='link-inline' to='/'>
             connect a bank
           </InlineLink>{' '}
-          to see payments here. Email{' '}
+          to see payments here.
+        </p>
+        <p className='pt-6 font-text text-copy text-ink'>
+          Email{' '}
           <InlineAnchor data-sample='link-inline-address' href='mailto:user@example.com'>
             user@example.com
           </InlineAnchor>{' '}

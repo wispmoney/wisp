@@ -6,7 +6,10 @@ import {useSupportBanner} from '../api/use-support-banner';
 
 export function SupportBanner({className}: {className?: string}) {
   const text = useSupportBanner().data?.text;
-  if (!text) return null;
+  return text ? <BannerText className={className}>{text}</BannerText> : null;
+}
+
+export function BannerText({className, children}: {className?: string; children: string}) {
   return (
     <div
       role='status'
@@ -19,7 +22,7 @@ export function SupportBanner({className}: {className?: string}) {
         <Megaphone aria-hidden className='size-4.5 icon-stroke' />
       </span>
       <p className='min-w-0 flex-1 text-pretty wrap-anywhere whitespace-pre-line text-ink'>
-        {text}
+        {children}
       </p>
     </div>
   );

@@ -4,7 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PRESSABLE, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
+import {PRESSABLE, QUIET_LOOK, TEXT_LOOK, TEXT_STATES, TEXT_VARIANT} from './text-look';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
@@ -57,19 +57,22 @@ const WAITS_AT = {
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
-export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
-  return (
-    <Link
-      className={cn(
-        'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
-        PRESSABLE,
-        TEXT_LOOK,
-        'hover:underline',
-        className,
-      )}
-      {...props}
-    />
-  );
+const TEXT_LINK = cn(
+  'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
+  PRESSABLE,
+);
+const LINK_LOOKS = {action: cn(TEXT_LOOK, 'hover:underline'), quiet: QUIET_LOOK} as const;
+
+export function TextLink({
+  look = 'action',
+  className,
+  ...props
+}: LinkComponentProps<'a'> & {look?: keyof typeof LINK_LOOKS}) {
+  return <Link className={cn(TEXT_LINK, LINK_LOOKS[look], className)} {...props} />;
+}
+
+export function QuietAnchor({className, ...props}: ComponentProps<'a'> & {href: string}) {
+  return <a className={cn(TEXT_LINK, QUIET_LOOK, className)} {...props} />;
 }
 
 export function ButtonLink({

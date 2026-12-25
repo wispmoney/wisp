@@ -27,7 +27,7 @@ import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, LinkEnd, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkEnd, QuietAnchor, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -694,6 +694,19 @@ export function Catalogue() {
             <TextLink data-force='press' to='/'>
               Merchant history
             </TextLink>
+          </Specimen>
+          <Specimen state='Quiet, beside or in a list of others'>
+            <div className='flex flex-wrap gap-x-6'>
+              <TextLink look='quiet' data-sample='link-quiet' to='/'>
+                Privacy notice
+              </TextLink>
+              <QuietAnchor data-sample='link-quiet-hover' data-force='hover' href='#terms'>
+                Terms
+              </QuietAnchor>
+              <QuietAnchor data-sample='link-quiet-focus' data-force='focus' href='#help'>
+                Help
+              </QuietAnchor>
+            </div>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>
