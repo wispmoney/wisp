@@ -122,7 +122,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           </ScrollArea>
         )}
         <div className='relative flex min-h-0 min-w-0 flex-col'>
-          <header className='flex h-14 shrink-0 items-center gap-1 pl-4 max-md:h-12 max-md:pl-1'>
+          <header className='scroll-lid-card flex h-14 shrink-0 items-center gap-1 pl-4 max-md:h-12 max-md:pl-1'>
             {section && (isMobile || form) && (
               <Button
                 variant='ghost'
@@ -180,7 +180,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               ),
             }}
           >
-            <div ref={setHead} className='shrink-0'>
+            <div ref={setHead} className='scroll-lid-card shrink-0'>
               {section && <SupportBanner className='mx-6 mt-2 mb-4 w-auto max-md:mx-4' />}
               <div ref={setTop} hidden={!!form} className='px-6 not-empty:pt-2 max-md:px-4' />
             </div>

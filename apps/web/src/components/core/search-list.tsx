@@ -28,7 +28,7 @@ export type SearchItem = {
 };
 
 const PINNED =
-  'pinned-paper top-(--above-search,0px) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))]';
+  'pinned-paper top-(--above-search,0px) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))] [--pinned-rise:calc(var(--spacing-hairline)*-1)]';
 
 type Folded = {
   label: string;

@@ -56,10 +56,10 @@ const STEP_OPENER = 'button, a, input, [role="option"]';
 const openPanels: HTMLElement[] = [];
 
 const HEADER: Record<Presentation, string> = {
-  sheet: 'min-h-sheet-header justify-center mb-1.25',
-  popover: 'min-h-popover-header justify-center mb-1.5',
-  panel: 'min-h-panel-header gap-3 mb-2.5',
-  dialog: 'min-h-sheet-header justify-center mb-1.25',
+  sheet: 'min-h-sheet-header justify-center mb-1.25 [--lid-gap:--spacing(1.25)]',
+  popover: 'min-h-popover-header justify-center mb-1.5 [--lid-gap:--spacing(1.5)]',
+  panel: 'min-h-panel-header gap-3 mb-2.5 [--lid-gap:--spacing(2.5)]',
+  dialog: 'min-h-sheet-header justify-center mb-1.25 [--lid-gap:--spacing(1.25)]',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
@@ -138,7 +138,10 @@ export function LayerHeader({
   return (
     <header
       aria-hidden={decorative || undefined}
-      className={cn('relative flex shrink-0 items-center', HEADER[presentation])}
+      className={cn(
+        'scroll-lid-paper flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
+        HEADER[presentation],
+      )}
     >
       {onBack && (
         <IconButton
@@ -181,7 +184,10 @@ function Progress({value, className}: {value: number; className: string}) {
     <div
       aria-hidden
       data-progress
-      className={cn('pointer-events-none h-0.5 shrink-0 overflow-hidden bg-rule', className)}
+      className={cn(
+        'pointer-events-none scroll-lid-paper h-0.5 shrink-0 overflow-hidden bg-rule',
+        className,
+      )}
     >
       <div
         className='h-full origin-left bg-action transition-transform duration-enter ease-settle motion-reduce:transition-none'

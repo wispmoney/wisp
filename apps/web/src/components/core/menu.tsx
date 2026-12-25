@@ -123,7 +123,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
               />
               <div
                 data-popup-body
-                className='-mx-bleed min-h-0 flex-1 overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside whole:flex-none whole:overscroll-auto'
+                className='-mx-bleed min-h-0 flex-1 overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
               >
                 {children}
               </div>

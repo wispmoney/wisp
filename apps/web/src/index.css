@@ -1322,23 +1322,33 @@
   }
 }
 
+@utility scroll-lid-* {
+  --lid-on: --value(--color-*);
+  --lid-drop: calc(var(--lid-gap, 0px) + var(--spacing-hairline));
+  position: relative;
+  z-index: 30;
+  background-color: var(--lid-on);
+  box-shadow:
+    calc(var(--lid-past, 0px) * -1) var(--lid-drop) var(--lid-on),
+    var(--lid-past, 0px) var(--lid-drop) var(--lid-on);
+}
+
 @utility pinned-* {
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
-  --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
     calc(var(--pinned-cover) * -1) 0 var(--pinned-on),
     var(--pinned-cover) 0 var(--pinned-on),
-    calc(var(--pinned-cover) * -1) var(--pinned-by) var(--pinned-on),
-    var(--pinned-cover) var(--pinned-by) var(--pinned-on);
+    calc(var(--pinned-cover) * -1) var(--pinned-rise, 0px) var(--pinned-on),
+    var(--pinned-cover) var(--pinned-rise, 0px) var(--pinned-on);
   @media (forced-colors: active) {
     &::before,
     &::after {
       content: '';
       position: absolute;
-      inset-block: var(--pinned-by) 0;
+      inset-block: var(--pinned-rise, 0px) 0;
       width: var(--pinned-cover);
       z-index: -1;
       background-color: inherit;
@@ -1400,7 +1410,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    z-index: 20;
+    z-index: 31;
     border-radius: inherit;
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);

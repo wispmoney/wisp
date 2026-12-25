@@ -28,14 +28,14 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are slightly heavier than body text, to read as pressable.
-- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
+- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents. Screen readers always get the full amount.
 - Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
 
 ## Space and shape
 
-- Space separates before lines do, and lines before boxes. A box means one thing you can act on, never inside another box.
+- Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - Corners are rounder on phones and tighter on desktop.
-- A pinned part covers everything that passes under it, also past its sides: `pinned-*` (such as `pinned-paper`) in `src/index.css`.
+- A pinned part covers what passes under it, also past its sides (`pinned-paper`); the part above a scroll area covers its first pixel row (`scroll-lid-paper`): `src/index.css`.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
@@ -50,7 +50,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
 - **The dock shrinks from 58 to 52 px** after 42 px of scrolling down, past the first 108 px: names fade, icons move to the middle, counts stay. Scrolling up 32 px, coming within 72 px of the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. With reduced motion the dock keeps its size. Distances: `src/components/shell/use-shrink-while-scrolling.ts`; sizes: `src/index.css`.
 - **The highlight slides** to the open page's tab, from where it is if pressed midway; with reduced motion, or from a page without a tab, at once.
-- **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills the panel and leaves the list where it was.
+- **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills it and leaves the list where it was.
 - The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
