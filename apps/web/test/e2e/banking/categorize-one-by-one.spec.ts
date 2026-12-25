@@ -378,20 +378,23 @@ test.describe('on a touch phone', () => {
   });
 });
 
-test('Categorize keeps open over a reload with what is left, and closes from its button, Escape, a press outside and Back', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+test('Categorize keeps open over a reload with what is left', async ({page, bankData}) => {
   await bankData(market());
   const walk = await openFromList(page, DESKTOP);
-  const {categorize, rows} = transactionList(page);
   await walk.onTop(/^Shopping/).click();
   await expect(walk.merchant('City Transit')).toBeVisible();
   await page.reload();
   await expect(walk.left).toHaveText('3 payments left');
   await expect(walk.merchant('City Transit')).toBeVisible();
+});
 
+test('Categorize closes from its button, Escape, a press outside and Back, and focus returns to what opened it', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(market());
+  const walk = await openFromList(page, DESKTOP);
+  const {categorize, rows} = transactionList(page);
   const closings = [
     () => walk.close.click(),
     () => page.keyboard.press('Escape'),
@@ -402,10 +405,10 @@ test('Categorize keeps open over a reload with what is left, and closes from its
     await close();
     await expect(walk.root).toHaveCount(0);
     await expect(filterChip(page, 'Uncategorized')).toBeVisible();
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(6);
     await expect(categorize).toBeFocused();
     await categorize.click();
-    await expect(walk.merchant('City Transit')).toBeVisible();
+    await expect(walk.merchant(MARKET)).toBeVisible();
   }
 });
 
