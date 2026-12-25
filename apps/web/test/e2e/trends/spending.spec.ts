@@ -666,10 +666,24 @@ test('an address that groups by tag opens categories for an owner without tags',
   await expect(groupBy(page, 'Tag')).toHaveCount(0);
 });
 
-test('Tag is offered while the tags can’t be read', async ({page, bankData}) => {
+test('Tag is offered while the tags can’t be read, also when there were none before', async ({
+  page,
+  bankData,
+}) => {
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  await rateLimited(page, '**/tags', {body: {statusCode: 429, message: 'Too Many Requests'}});
+  let failing = true;
+  await rateLimited(page, '**/tags', {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
   await page.goto('/trends');
+  await expect(groupBy(page, 'Tag')).toBeVisible();
+  failing = false;
+  await page.reload();
+  await expect(groupBy(page, 'Category')).toBeVisible();
+  await expect(groupBy(page, 'Tag')).toHaveCount(0);
+  failing = true;
+  await page.reload();
   await expect(groupBy(page, 'Tag')).toBeVisible();
 });

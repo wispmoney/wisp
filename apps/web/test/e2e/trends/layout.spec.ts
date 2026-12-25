@@ -307,6 +307,11 @@ const merchantDetails = (page: Page, width: number) =>
     ? page.getByRole('complementary', {name: 'Merchant', exact: true})
     : page.getByRole('dialog', {name: 'Merchant', exact: true});
 
+const scrolledDetails = (page: Page, width: number) =>
+  width >= 1024
+    ? merchantDetails(page, width).getByRole('group', {name: 'Merchant details'})
+    : merchantDetails(page, width);
+
 async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
   if (width > 320) await expectNoHorizontalOverflow(page);
 }
@@ -407,7 +412,7 @@ async function expectMerchantFits(page: Page, layout: Layout, id: string, mercha
   if (width < 1000) await expectOnCard(details);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);
+  expect.soft(await outside(scrolledDetails(page, width), 'button, a, h2, dd')).toEqual([]);
   expect(errors).toEqual([]);
 }
 
@@ -661,7 +666,11 @@ test.describe('a merchant without a counted payment', () => {
         const fits = async () => {
           await expectNoHorizontalOverflow(page);
           expect.soft(await brokenWords(header.getByText(headline, {exact: true}))).toEqual([]);
-          expect.soft(await outside(details, 'button, a, h2, header p, dd, li span')).toEqual([]);
+          expect
+            .soft(
+              await outside(scrolledDetails(page, width), 'button, a, h2, header p, dd, li span'),
+            )
+            .toEqual([]);
         };
         await fits();
         expect.soft(await brokenAmounts(page)).toEqual([]);

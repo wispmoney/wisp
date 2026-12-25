@@ -1,12 +1,19 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
+import {mockPeriodLists, oneOffPurchase, seriesLine} from '../../data/home-history.data';
 import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
 import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {choosePeriod, spentFigure as figure, listedDates, openTrends} from '../../utils/trends';
+import {
+  choosePeriod,
+  spentFigure as figure,
+  listedDates,
+  openTrends,
+  shownPeriod,
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -163,3 +170,41 @@ for (const {width, by, count} of [
     await expect(list).toHaveCount(count);
     expect(await places()).toEqual(loaded);
   });
+
+test('on a phone, stepping to another month shows the heading of a list once what stands above it is there', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await mockPeriodLists(page, {
+    purchases: (_, month) =>
+      ['a1', 'b2', 'c3'].slice(month === '2026-03-01' ? 0 : 2).map((id) => oneOffPurchase(id, {})),
+    changes: () => [
+      {
+        kind: 'NEW_SERIES',
+        series: seriesLine('a1'.repeat(16), 'Example Gym', '20.50'),
+        firstDate: '2026-02-20',
+        amount: '20.50',
+      },
+    ],
+  });
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-02-01');
+  await expect(changes(page).getByRole('listitem')).toHaveCount(1);
+  const releaseSpending = await holdRequests(page, '**/bank-transactions/period-spending?**');
+  const releaseOneOffs = await holdRequests(page, '**/bank-transactions/one-off-purchases?**');
+  try {
+    await page.getByRole('button', {name: 'Next month'}).click();
+    await expect(shownPeriod(page, 'Mar 2026')).toBeVisible();
+    await expect(page.getByText('Loading spending by category')).toBeAttached();
+    await expect(oneOffs(page)).toHaveCount(0);
+    await expect(changes(page)).toHaveCount(0);
+    releaseSpending();
+    await expect(oneOffs(page).getByRole('heading')).toBeVisible();
+    await expect(changes(page)).toHaveCount(0);
+  } finally {
+    releaseSpending();
+    releaseOneOffs();
+  }
+  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
+  await expect(changes(page).getByRole('listitem')).toHaveCount(1);
+});

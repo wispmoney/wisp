@@ -14,7 +14,8 @@ import {
 } from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
-import {boxOf} from '../../utils/layout';
+import {nextFrames} from '../../utils/bank-refresh';
+import {atLargeText, boxOf, pageScroller, watchRows} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byMerchant,
@@ -215,27 +216,171 @@ for (const {width, height} of [
     await expect(details).toHaveCount(0);
   });
 
-test('Escape puts a picked day away before it closes a merchant’s details', async ({
+const merchantDetails = (page: Page) =>
+  page.getByRole('complementary', {name: 'Merchant', exact: true});
+
+test('Escape puts a picked day away before it closes a merchant’s details, and the day stays away', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openTrends(
+    page,
+    bankData,
+    shopsBankData(),
+    '/trends?period=2026-10-01&by=merchant&day=2026-10-30',
+  );
+  const first = byMerchant(page).getByRole('listitem').first().getByRole('link');
+  const details = merchantDetails(page);
+  const {chart, label} = spent(page);
+  await expect(label).toHaveText('Spent, to 30 Oct');
+  await first.click();
+  await expect(details).toBeVisible();
+  await expect(label).toHaveText('Spent, to 30 Oct');
+  await chart.focus();
+  await page.keyboard.down('Escape');
+  await expect(label).toHaveText('Spent');
+  await expect(details).toBeVisible();
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await expect(details).toHaveCount(0);
+  await expect(first).toBeFocused();
+  await expect(label).toHaveText('Spent');
+  await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
+});
+
+test('Close keeps the day picked beside a merchant’s details, and Back brings back the day from before them', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
-  const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
+  const first = byMerchant(page).getByRole('listitem').first().getByRole('link');
+  const details = merchantDetails(page);
   const {chart, label} = spent(page);
+  await first.click();
+  await expect(details).toBeVisible();
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(label).toHaveText('Spent, to 30 Oct');
-  await page.keyboard.press('Escape');
-  await expect(label).toHaveText('Spent');
-  await expect(details).toBeVisible();
-  await page.keyboard.press('Escape');
+  await details.getByRole('button', {name: 'Close merchant'}).click();
   await expect(details).toHaveCount(0);
+  await expect(first).toBeFocused();
+  await expect(label).toHaveText('Spent, to 30 Oct');
+
+  await first.click();
+  await expect(details).toBeVisible();
+  await chart.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(label).toHaveText('Spent, to 29 Oct');
+  await page.goBack();
+  await expect(details).toHaveCount(0);
+  await expect(label).toHaveText('Spent, to 30 Oct');
+});
+
+test('a merchant’s details end at the same height with larger text', async ({page, bankData}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const details = merchantDetails(page);
+  await expect(details.getByRole('region', {name: 'Transactions'})).toBeVisible();
+  const room = async () => {
+    const [around, panel] = [
+      await boxOf(details),
+      await boxOf(details.getByRole('group', {name: 'Merchant details'})),
+    ];
+    return panel.y + panel.height - around.y;
+  };
+  const usual = await room();
+  await atLargeText(page, async () => expect(await room()).toBeCloseTo(usual, 0));
+});
+
+async function openFullList(page: Page) {
+  const list = byMerchant(page).getByRole('listitem');
+  await byMerchant(page)
+    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
+    .click();
+  await expect(list).toHaveCount(SHOP_COUNT);
+  return list;
+}
+
+test('while a slow next page loads, the full list and the picked day stay as they are', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  await openFullList(page);
+  const {chart, label} = spent(page);
+  await chart.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(/day=2026-10-30/);
+  const seen = await watchRows(byMerchant(page));
+  const release = await holdRequests(page, '**/assets/accounts-*.js');
+  try {
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Accounts'})
+      .click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(page).toHaveURL('/accounts');
+    await nextFrames(page);
+    await expect(label).toHaveText('Spent, to 30 Oct');
+    await chart.press('ArrowLeft');
+    await expect(label).toHaveText('Spent, to 29 Oct');
+    await expect(page).toHaveURL('/accounts');
+    expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+  await expect(page).toHaveURL('/accounts');
+});
+
+test('Settings over the page leaves the full list open behind it and after it closes', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  await openFullList(page);
+  const seen = await watchRows(byMerchant(page));
+  await page.getByRole('link', {name: 'Settings', exact: true}).click();
+  const settings = page.getByRole('dialog', {name: 'Settings'});
+  await expect(settings).toBeVisible();
+  await nextFrames(page);
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await nextFrames(page);
+  expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
 });
 
 const scrollTop = (page: Page) =>
-  page.locator('[data-page-scroller]').evaluate((scroller) => Math.round(scroller.scrollTop));
+  pageScroller(page).evaluate((scroller) => Math.round(scroller.scrollTop));
+
+test('Close keeps the place in the full list, also with another day picked meanwhile', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 700});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const list = await openFullList(page);
+  await list.first().hover();
+  await page.mouse.wheel(0, 900);
+  const row = list.nth(20).getByRole('link');
+  await row.hover();
+  const before = await scrollTop(page);
+  expect(before).toBeGreaterThan(0);
+  await row.click();
+  const details = merchantDetails(page);
+  await expect(details).toBeVisible();
+  await spent(page).chart.press('ArrowLeft');
+  await expect(page).toHaveURL(/day=2026-10-30/);
+  await details.getByRole('button', {name: 'Close merchant'}).click();
+  await expect(row).toBeFocused();
+  await expect(spent(page).label).toHaveText('Spent, to 30 Oct');
+  expect(await scrollTop(page)).toBe(before);
+});
 
 test('Back from a tag’s transactions returns to the full list, where it was, with focus on that tag', async ({
   page,

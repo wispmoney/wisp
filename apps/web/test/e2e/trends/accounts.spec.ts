@@ -129,12 +129,19 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/spending-pace?**', 900],
 ];
 
-for (const {width, by, text} of [
-  {width: 390, by: 'category', text: '100%'},
-  {width: 390, by: 'merchant', text: '150%'},
-  {width: 1440, by: 'category', text: '100%'},
+const PERIOD_SPENDING = '**/bank-transactions/period-spending?**';
+const TOTAL = '**/bank-transactions/spending-pace?**';
+const TAG_SPENDING = '**/tags/spending?**';
+
+for (const {width, by, text, last, late} of [
+  {width: 390, by: 'category', text: '100%', last: 'the total', late: TOTAL},
+  {width: 390, by: 'merchant', text: '150%', last: 'the total', late: TOTAL},
+  {width: 1440, by: 'category', text: '100%', last: 'the total', late: TOTAL},
+  {width: 320, by: 'category', text: '150%', last: 'the categories', late: PERIOD_SPENDING},
+  {width: 390, by: 'tag', text: '100%', last: 'the tags', late: '**/tags'},
+  {width: 320, by: 'tag', text: '100%', last: 'their spending', late: TAG_SPENDING},
 ])
-  test(`at ${width}px and ${text} text nothing readable by ${by} moves on a first visit or the next one, with the total answering last`, async ({
+  test(`at ${width}px and ${text} text nothing readable by ${by} moves on a first visit or the next one, with ${last} answering last`, async ({
     page,
     bankData,
   }) => {
@@ -144,7 +151,9 @@ for (const {width, by, text} of [
     await page.setViewportSize({width, height: 900});
     await page.clock.install({time: OCTOBER_NOW});
     await recordPlaces(page);
-    (await staggerHome(page, STAGGER)).release();
+    (
+      await staggerHome(page, [...STAGGER.filter(([read]) => read !== late), [late, 900]])
+    ).release();
     const url = `/trends?period=2026-03-01&by=${by}`;
     const visit = async () => {
       await page.goto(url);

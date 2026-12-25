@@ -3,7 +3,7 @@ import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
-import {showTab, shownPeriod} from '../../utils/trends';
+import {leftOverFigure, showTab, shownPeriod, spent} from '../../utils/trends';
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
 const LONG_MERCHANT = 'Long Merchant Name';
@@ -170,4 +170,34 @@ for (const {width, details, close} of [
     await close(page, panel);
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
+  });
+
+for (const how of ['keyboard', 'mouse', 'touch'] as const)
+  test.describe(`by ${how}`, () => {
+    test.use({hasTouch: how === 'touch'});
+
+    test(`the pressed Spending or Cash flow tab keeps the focus, also after Back, by ${how}`, async ({
+      page,
+    }) => {
+      await page.goto('/trends?period=2026-08-01');
+      const press = {
+        keyboard: async (tab: Locator) => {
+          await tab.focus();
+          await page.keyboard.press('Enter');
+        },
+        mouse: (tab: Locator) => tab.click(),
+        touch: (tab: Locator) => tab.tap(),
+      }[how];
+      const [spending, cash] = [showTab(page, 'Spending'), showTab(page, 'Cash flow')];
+      await expect(spent(page).label).toBeVisible();
+      await press(cash);
+      await expect(leftOverFigure(page)).toBeVisible();
+      await expect(cash).toBeFocused();
+      await press(spending);
+      await expect(spent(page).label).toBeVisible();
+      await expect(spending).toBeFocused();
+      await page.goBack();
+      await expect(leftOverFigure(page)).toBeVisible();
+      await expect(spending).toBeFocused();
+    });
   });
