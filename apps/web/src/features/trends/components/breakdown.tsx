@@ -15,8 +15,8 @@ import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {TrendsSearch} from '../types/trends-search';
 import {trendsRows} from '../utils/remembered-rows';
 import type {ShownPeriod} from '../utils/shown-period';
-import type {Grouping, useGrouping} from '../utils/use-grouping';
-import {type ShowsAll, TOP_ROWS} from '../utils/use-show-all';
+import type {Grouping, useGrouping} from '../hooks/use-grouping';
+import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 import {BreakdownText, CategoryRows, MerchantRows, TagRows} from './breakdown-rows';
 
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};

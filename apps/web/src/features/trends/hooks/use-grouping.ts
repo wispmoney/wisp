@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 
 import type {TrendsSearch} from '../types/trends-search';
-import {rememberTrendsRows, trendsRows} from './remembered-rows';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 
 export type Grouping = 'category' | 'merchant' | 'tag';
 
