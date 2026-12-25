@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {categoryMark} from '../utils/bank-transaction-category-meta';
 import {toBankTransactionCategory} from '../utils/formatters';
-import {LogoImage, MerchantLogoTile} from './merchant-logo-tile';
+import {MerchantLogoTile} from './merchant-logo-tile';
 
 type Marked = Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowTreatment'>;
 
@@ -15,6 +15,8 @@ const LOGO_SIZE = {
   cell: 'size-cell-mark',
   preview: 'size-preview-mark',
 } as const;
+
+export const logoSize = (size: keyof typeof LOGO_SIZE) => cn(LOGO_SIZE[size], 'border-0');
 
 export function CategoryMark({
   transaction,
@@ -40,15 +42,9 @@ export function MerchantMark({
   size?: keyof typeof LOGO_SIZE;
 }) {
   if (transaction.merchantLogoUrl)
-    return (
-      <MerchantLogoTile transaction={transaction} className={cn(LOGO_SIZE[size], 'border-0')} />
-    );
+    return <MerchantLogoTile transaction={transaction} className={logoSize(size)} />;
   return <CategoryMark transaction={transaction} size={size} />;
 }
-
-export const LogoMark = ({src, size = 'row'}: {src: string; size?: keyof typeof LOGO_SIZE}) => (
-  <LogoImage src={src} className={cn(LOGO_SIZE[size], 'border-0')} />
-);
 
 export function SeriesMark({
   series: {merchantLogoUrl, category, direction},

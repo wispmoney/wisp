@@ -4,13 +4,14 @@ import {useState} from 'react';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {Mark} from '@/components/core/mark';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
-import {LogoMark} from '@/features/banking/components/merchant-mark';
+import {LogoImage} from '@/features/banking/components/merchant-logo-tile';
+import {logoSize} from '@/features/banking/components/merchant-mark';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
-import {SAMPLE_LOGOS, type SampleLogo, sampleLogoUrl} from './sample-logos';
+import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 
 const ICONS = [Zap, House, Tv, Dumbbell, ShoppingBasket];
-const LOGOS = Object.keys(SAMPLE_LOGOS) as SampleLogo[];
+const LOGOS: SampleLogo[] = ['stripes', 'diamond', 'steps', 'moons', 'corner'];
 const FROM = '2026-06-16';
 const TODAY = '2026-06-18';
 const TO = '2026-07-17';
@@ -39,13 +40,14 @@ const PAYMENTS = new Map([
   ['2026-07-17', due(1, [{text: '€30.00'}])],
 ]);
 
+const logoMarks = (logos: SampleLogo[]) =>
+  logos.map((logo, index) => (
+    <LogoImage key={index} src={sampleLogoUrl(logo)} className={logoSize('cell')} />
+  ));
+
 function withLogos(count: number, amount: FittingTexts, isLate = false): PaymentDay {
-  return {
-    ...due(count, amount, isLate),
-    marks: Array.from({length: count}, (_, index) => (
-      <LogoMark key={index} src={sampleLogoUrl(LOGOS[index % LOGOS.length])} size='cell' />
-    )),
-  };
+  const logos = Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]);
+  return {...due(count, amount, isLate), marks: logoMarks(logos)};
 }
 
 const WITH_LOGOS = new Map([
