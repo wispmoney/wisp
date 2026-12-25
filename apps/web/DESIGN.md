@@ -61,7 +61,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A task with steps changes the content of its one sheet; a new step fades in from the right, at its top. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
-- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise, none with reduced motion, and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
+- A short message is one bar in the ink colour, above the dock or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps the side of its button it opened on.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
@@ -96,12 +96,13 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
+- A payment calendar is a month grid from 1000 px, a date strip below. Only days with payments can be pressed, which narrows only the list.
 
 ## States
 
 Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls come at once, and nothing readable moves: on a visit with nothing saved, what may still move is a grey shape, 2 seconds at most. That is Upcoming's days, and Home's lower sections while notes on missing data may come; there Income and Left over come with the figures. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
+- **Loading** has the shape of what is coming. Headings and controls come at once, and nothing readable moves: on a visit with nothing saved, only grey shapes may move, 2 seconds at most. That is Upcoming's days, and Home's lower sections while notes on missing data may come; there Income and Left over come with the figures. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
@@ -125,7 +126,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; others are in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason.
 - Browser tests check measurements, sideways overflow, contrast and accessibility.
 - A change updates value, component, catalogue and expected measurement together.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark, `?logged-out` for a message's place without the dock, `?section=buttons,tabs` for those sections alone). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
