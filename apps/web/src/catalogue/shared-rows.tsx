@@ -13,7 +13,7 @@ import {
   ShoppingBasket,
   TriangleAlert,
 } from 'lucide-react';
-import {type ComponentProps, type ReactNode, useId, useState} from 'react';
+import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
 import {Button, ButtonLink, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
@@ -22,12 +22,14 @@ import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldBones} from '@/components/core/fold';
+import {FullPageMessage} from '@/components/core/full-page-message';
 import {IDENTITY_MARK, Identity, IdentityBones} from '@/components/core/identity';
 import {Mark} from '@/components/core/mark';
 import {PropertyControl, PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {StateBlock} from '@/components/core/state-block';
+import {StateLine} from '@/components/core/state-line';
 import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
@@ -704,6 +706,15 @@ function PageStates() {
           />
         </div>
       </Specimen>
+      <Specimen state='The whole window'>
+        <div data-sample='full-page'>
+          <FullPageMessage
+            title="Can't reach Wisp"
+            detail="You're offline. Connect to the internet, then try again."
+            action={<Button width='content'>Try again</Button>}
+          />
+        </div>
+      </Specimen>
       <Specimen state='In a section'>
         <div data-sample='section-state'>
           <StateBlock
@@ -718,6 +729,48 @@ function PageStates() {
       <Specimen state='Long text'>
         <StateBlock icon={<CloudOff />} title={UNBROKEN} detail={LONG_NAME} note={UNBROKEN} />
       </Specimen>
+    </Specimens>
+  );
+}
+
+const STATE_LINE_PLACES = [
+  {place: 'bar', where: 'in the top bar', narrow: 'w-56'},
+  {place: 'strip', where: "above a phone's title", narrow: 'w-72'},
+] as const;
+
+function StateLines() {
+  return (
+    <Specimens>
+      {STATE_LINE_PLACES.map(({place, where, narrow}) => (
+        <Fragment key={place}>
+          <Specimen state={`Offline ${where}, with the time of the figures`}>
+            <div data-sample={`state-line-${place}`}>
+              <StateLine
+                look='offline'
+                place={place}
+                parts={['updated 13:00', "Can't save changes"]}
+              />
+            </div>
+          </Specimen>
+          <Specimen state={`Offline ${where}, with nothing saved`}>
+            <StateLine look='offline' place={place} parts={["Can't save changes"]} />
+          </Specimen>
+          <Specimen state={`A refresh failed on another day, ${where}`}>
+            <div data-sample={`state-line-${place}-stale`}>
+              <StateLine look='stale' place={place} parts={['from 12 Nov, 13:00']} />
+            </div>
+          </Specimen>
+          <Specimen state={`Offline ${where}, with little room`}>
+            <div data-sample={`state-line-${place}-narrow`} className={narrow}>
+              <StateLine
+                look='offline'
+                place={place}
+                parts={['updated 12 Nov, 13:00', "Can't save changes"]}
+              />
+            </div>
+          </Specimen>
+        </Fragment>
+      ))}
     </Specimens>
   );
 }
@@ -758,6 +811,9 @@ export function SharedRows() {
       </Chapter>
       <Chapter id='empty' title='Empty and page states'>
         <PageStates />
+      </Chapter>
+      <Chapter id='state-lines' title='Line for old figures'>
+        <StateLines />
       </Chapter>
     </>
   );

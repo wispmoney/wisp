@@ -4,9 +4,9 @@
 
 The build emits `manifest.webmanifest` from `pwaManifestPlugin` in `vite.config.ts`, using `VITE_BASE_PATH` for `id`, `start_url`, `scope` and every icon `src`. It overwrites `public/manifest.webmanifest`, which is a root-path copy for `vite dev`. Icon lists come from `config/app-icons.ts` (`PWA_ICONS` for the manifest, `PAGE_ICONS` for `index.html`). When changing names, colours or icons, change the plugin and `config/app-icons.ts`, and keep `public/manifest.webmanifest` in step.
 
-The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo and icons). `icon-192.png` is also the push notification icon.
+The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo and icons). `icon-192.png` is also the push notification icon. `mark-light.svg` and `mark-dark.svg` serve only `public/browser-check.js`, which can't use the app's build. An installed app shows new icons only once the browser updates it, which can take days, or after it is installed again.
 
-The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme; on a phone the signed-in app puts its paper colour ahead of them (`src/components/shared/layout/content-theme-color.tsx`), since its page takes that colour there. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
+The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme and both in the page's paper colour; once the app runs, both take the paper of the theme chosen in Wisp (`src/providers/theme.provider.tsx`). Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
 
 `index.html` links icons and the manifest with `%BASE_URL%`, so they follow `base`. `id` is set explicitly: without it the browser derives the app identity from `start_url`, and two apps on one origin would share an identity.
 
@@ -19,6 +19,13 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 ## Offline state
 
 A request that gets no answer takes the app offline only if the health check fails too (`src/utils/api.ts`), so one blocked address costs only its own part of the screen. The session check and an unfinished logout, which every request needs, do so at once. An answer to a request sent before going offline doesn't bring the app back: each return reloads everything, so the failing request would loop.
+
+## When a page can't be shown
+
+- "Can't reach Wisp" takes the place of a page only while there is none to show. A login, sign-up or reset page that is open stays, with what was typed, while the session is checked again (`src/app.tsx`).
+- A page that breaks shows its screen inside the app (`src/components/shared/layout/broken-page.tsx`); an error outside every page shows it alone. The error tracker gets the error either way (`onCaughtError` in `src/main.tsx`).
+- The line for old figures (`src/components/shell/app-state-line.tsx`) looks at the bank data the open page shows: offline at what is saved, and after a failed refresh at every read under the roots of `isBankData` (`src/features/banking/api/invalidate-bank-derived-data.ts`). A screen adds nothing for it if it keeps its figures when a refresh fails.
+- A list counts as refreshed only when read again whole, not when its next page loads or one of its rows changes; offline and saved data go by that time too, which is set together with the data (`src/utils/last-refresh.ts`). A save's answer that is a whole read goes through `storeAnswer` and counts as a refresh.
 
 ## Offline shell
 

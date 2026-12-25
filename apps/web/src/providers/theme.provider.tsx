@@ -1,5 +1,6 @@
-import {ReactNode, useEffect, useState} from 'react';
+import {ReactNode, useLayoutEffect, useState} from 'react';
 
+import {useIsWide} from '@/hooks/use-is-wide';
 import {Theme, ThemeContext} from '@/providers/theme-context';
 import {readStorage, writeStorage} from '@/utils/storage';
 
@@ -18,7 +19,9 @@ export function ThemeProvider({
     () => (readStorage('local', storageKey) as Theme) || defaultTheme,
   );
 
-  useEffect(() => {
+  const isWide = useIsWide();
+
+  useLayoutEffect(() => {
     const root = window.document.documentElement;
 
     root.classList.remove('light', 'dark');
@@ -34,6 +37,12 @@ export function ThemeProvider({
 
     root.classList.add(theme);
   }, [theme]);
+
+  useLayoutEffect(() => {
+    const paper = getComputedStyle(document.documentElement).getPropertyValue('--color-paper');
+    for (const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))
+      tag.content = paper.trim();
+  }, [theme, isWide]);
 
   const value = {
     theme,

@@ -1,19 +1,16 @@
 import {tooManyRequestsMessage} from '@wisp/contracts';
-import {format, isToday} from 'date-fns';
 import {CloudOff, WifiOff} from 'lucide-react';
 import {useState} from 'react';
 
 import {DEVICE_OFFLINE} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError} from '@/utils/api';
+import {momentLabel} from '@/utils/day-labels';
 
 const isDeviceOffline = (error: unknown) => !navigator.onLine || error === DEVICE_OFFLINE;
 
-export const failedAtLabel = (time: number) =>
-  format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
-
 export function FailedAt() {
   const [failedAt] = useState(() => Date.now());
-  return failedAtLabel(failedAt);
+  return momentLabel(failedAt);
 }
 
 const failureKeys = new WeakMap<object, number>();

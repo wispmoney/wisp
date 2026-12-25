@@ -132,6 +132,7 @@ export const COLOURS: Record<string, Themed> = {
   positive: POSITIVE,
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
   attention: ATTENTION,
+  'sample-brand': {light: '#9244b3', dark: '#d298f0', lightWide: '#9244b3', darkWide: '#d298f0'},
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
@@ -760,6 +761,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'wordmark', both: {height: 35}},
   ],
+  Symbol: [
+    {sample: 'symbol-link', both: {width: 32, height: 32}},
+    {sample: 'symbol-message', both: {width: 64, height: 64}},
+    {sample: 'symbol-splash', both: {width: 80, height: 80}},
+  ],
+  'Line for old figures': [
+    ...['bar', 'bar-stale', 'strip', 'strip-stale'].map((sample) => ({
+      sample: `state-line-${sample}`,
+      part: '[data-state-line]',
+      both: {height: 16, fontSize: 12.8, fontWeight: '420'},
+      ...paint('color', INK_QUIET),
+    })),
+    {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
+    {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
+    {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
+    {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
+  ],
   Card: [
     {
       sample: 'card',
@@ -1085,6 +1103,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
+    {
+      sample: 'full-page',
+      part: 'h1',
+      both: {fontFamily: NEWSREADER, fontSize: 22.24},
+      ...paint('color', INK),
+    },
     {sample: 'section-state', part: ':scope > div', both: {paddingTop: 24, paddingBottom: 16}},
     {
       sample: 'section-state',
@@ -2384,12 +2408,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
-    {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 16}, wide: {paddingTop: 36}},
+    {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
     {
       sample: 'page-phone-row',
       part: ':has(> [data-phone-row])',
-      both: {paddingTop: 16, paddingLeft: 20.01},
+      both: {paddingTop: 0, paddingLeft: 20.01},
       wide: {height: 0, paddingTop: 0, paddingLeft: 64},
     },
     {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},

@@ -27,6 +27,8 @@ import {
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
+const STATE_LINE = 16;
+
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -296,7 +298,7 @@ test.describe('on a touch phone', () => {
     bankData,
   }) => {
     const {scroller, scrollTop} = await phoneTransactions(page, bankData);
-    expect(await phoneFrame(page)).toEqual({top: 0, below: 0});
+    expect(await phoneFrame(page)).toEqual({top: STATE_LINE, below: 0});
     const dock = await dockPlace(page);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
@@ -332,7 +334,7 @@ test.describe('on a touch phone', () => {
     const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
     const offline = page.getByRole('status').filter({hasText: /^Offline/, visible: true});
-    await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d$/);
+    await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d · Can't save changes$/);
     await expect(offline).toBeInViewport({ratio: 1});
     const {y, height} = await boxOf(offline);
     expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual(y + height);
@@ -345,7 +347,7 @@ test.describe('on a touch phone', () => {
   }) => {
     const {scroller, rows} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, below: 0});
+    await expect.poll(() => phoneFrame(page)).toEqual({top: STATE_LINE, below: 0});
     await expect(async () => {
       await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
       await expect(rows.last()).toBeInViewport({ratio: 1, timeout: 500});
@@ -364,7 +366,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await boxOf(pageScroller(page))).y).toBe(0);
+    expect((await boxOf(pageScroller(page))).y).toBe(STATE_LINE);
     await context.setOffline(true);
     await expect(
       page.getByRole('status').filter({hasText: /^Offline/, visible: true}),
@@ -408,7 +410,7 @@ for (const width of [768, 999])
     await expectLoaded(page);
     const status = page
       .getByRole('status')
-      .filter({hasText: /^Offline · updated \d\d:\d\d$/, visible: true});
+      .filter({hasText: /^Offline · updated \d\d:\d\d · Can't save changes$/, visible: true});
     await context.setOffline(true);
     await expect(status).toBeVisible();
     expect(await statusPlace(status)).toEqual({readable: true, covers: []});
@@ -613,7 +615,7 @@ test("the manifest names no theme colour, leaving an installed app's navigation 
   expect(manifest).not.toHaveProperty('theme_color');
 });
 
-test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme", async ({
+test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme and in a theme chosen against the phone's", async ({
   page,
   bankData,
 }) => {
@@ -640,6 +642,12 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
+  await storeTheme(page, 'light');
+  await page.reload();
+  await expectTheme(page, 'light');
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  const {status, shown} = await statusBar(page);
+  expect(status, 'light on a dark phone').toBe(shown);
 });
 
 const statusBar = (page: Page) =>

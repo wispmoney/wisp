@@ -1,9 +1,9 @@
 import {ArrowLeft} from 'lucide-react';
-import {type ReactNode, useEffect, useId, useRef, useState} from 'react';
+import {type ReactNode, useContext, useEffect, useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Wordmark} from '@/components/core/wordmark';
-import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
+import {InAppContext} from '@/components/shared/layout/in-app';
 import {cn} from '@/utils/cn';
 
 type AccessStepProps = {
@@ -58,9 +58,9 @@ function AccessStep({title, intro, children}: AccessStepProps) {
 }
 
 export function AccessPage({onBack, ...step}: AccessStepProps & {onBack?: () => void}) {
+  const isInApp = useContext(InAppContext);
   return (
-    <div data-testid='auth-page' data-access-page='' className='min-h-dvh bg-paper text-ink'>
-      <ContentThemeColor />
+    <div data-testid='auth-page' className='min-h-dvh bg-paper text-ink'>
       <div className='access-page'>
         <header className='flex h-access-top shrink-0 items-center'>
           {onBack ? (
@@ -68,7 +68,7 @@ export function AccessPage({onBack, ...step}: AccessStepProps & {onBack?: () => 
               Back
             </Button>
           ) : (
-            <Wordmark />
+            !isInApp && <Wordmark />
           )}
         </header>
         <AccessStep key={step.title} {...step} />

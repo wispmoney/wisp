@@ -1,9 +1,4 @@
 {
-  "src/app.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/components/charts/balance-chart.tsx": {
     "design/values": {
       "count": 3
@@ -84,11 +79,6 @@
       "count": 4
     }
   },
-  "src/components/shared/layout/secure-connection-required.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
   "src/components/shared/layout/sub-page-back-link.tsx": {
     "design/values": {
       "count": 5
@@ -112,11 +102,6 @@
   "src/components/shared/note-line.tsx": {
     "design/values": {
       "count": 3
-    }
-  },
-  "src/components/shared/offline-status.tsx": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/components/shared/page-section.tsx": {
@@ -643,11 +628,6 @@
       "count": 7
     }
   },
-  "src/features/settings/components/merchant-logo-style-switcher.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/settings/components/name-change-form.tsx": {
     "design/values": {
       "count": 2
@@ -705,7 +685,7 @@
   },
   "src/features/support/components/document-layout.tsx": {
     "design/values": {
-      "count": 25
+      "count": 24
     }
   },
   "src/features/support/components/help-page.tsx": {

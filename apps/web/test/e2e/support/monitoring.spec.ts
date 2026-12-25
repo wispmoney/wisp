@@ -8,7 +8,7 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {mockApi, outsideService} from '../../utils/api-mocks';
+import {mockApi, outsideService, pageCodeThrows} from '../../utils/api-mocks';
 
 test.use({viewport: {width: 1280, height: 900}});
 
@@ -132,6 +132,33 @@ test('an error goes to the tracker named by the server, with its code, route tem
       userAgent,
     ].filter((value) => stored.includes(value)),
   ).toEqual([]);
+});
+
+test('a page that breaks shows its message, and its error goes to the tracker without its text', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
+    dsn: `https://e2e0web0key@errors.example.test/2`,
+  });
+  const sent: string[] = [];
+  await outsideService(page, `${TRACKER}/**`, async (route) => {
+    sent.push(route.request().postData() ?? '');
+    await route.fulfill({status: 200});
+  });
+  await pageCodeThrows(page, '**/assets/upcoming-*.js', "new RangeError('Example Shop 12.50')");
+  const started = page.waitForResponse('**/error-tracking');
+  await page.goto('/');
+  await started;
+  await page
+    .getByRole('navigation', {name: 'Primary'})
+    .getByRole('link', {name: 'Upcoming'})
+    .click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('This page stopped working');
+  await expect
+    .poll(() => sent.filter((envelope) => envelope.includes('RangeError')).length)
+    .toBe(1);
+  expect(sent.join()).not.toContain('Example Shop');
 });
 
 test("a signed-in page load's speed samples go to the API under the route it opened on", async ({

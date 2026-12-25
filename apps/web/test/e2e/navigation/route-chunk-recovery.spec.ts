@@ -47,7 +47,7 @@ async function expectDepartureTo(page: Page, documents: string[]) {
 }
 
 async function expectFailureMessage(page: Page) {
-  const message = page.getByText('Something went wrong!', {exact: true});
+  const message = page.getByRole('heading', {level: 1, name: 'This page stopped working'});
   await expect(message).toBeVisible();
   expect(await countAfterToasts(page, message)).toBe(1);
 }

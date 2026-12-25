@@ -296,6 +296,7 @@
   --color-spending: #c13360;
   --color-usual: #887782;
   --color-grid: #e7dde1;
+  --color-sample-brand: #9244b3;
   --color-bloom-start: #9244b3;
   --color-bloom-end: #ad365f;
   --color-bloom-glow: #eea15e;
@@ -361,6 +362,14 @@
   --text-message--line-height: 1.25;
   --text-message--letter-spacing: -0.01em;
   --text-message--font-weight: 420;
+  --text-message-bar: min(var(--text-message), (100cqi - 20px) / 15.5);
+  --text-message-bar--line-height: var(--text-message--line-height);
+  --text-message-bar--letter-spacing: var(--text-message--letter-spacing);
+  --text-message-bar--font-weight: var(--text-message--font-weight);
+  --text-message-strip: min(var(--text-message), (100cqi - 20px) / 18.5);
+  --text-message-strip--line-height: var(--text-message--line-height);
+  --text-message-strip--letter-spacing: var(--text-message--letter-spacing);
+  --text-message-strip--font-weight: var(--text-message--font-weight);
   --text-amount: 0.96rem;
   --text-amount--line-height: 1.23;
   --text-amount--letter-spacing: -0.025em;
@@ -620,6 +629,7 @@
   --spacing-inline-action: 22px;
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
+  --spacing-state-dot: 1em;
   --spacing-focus-outset: 2px;
   --spacing-focus-offset: var(--spacing-focus-outset);
   --spacing-hit-side: 0.375rem;
@@ -686,7 +696,7 @@
   --spacing-pair: 7cqi;
   --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
   --spacing-page: 680px;
-  --spacing-page-top: 16px;
+  --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -766,6 +776,10 @@
   --spacing-portfolio-mark: 36px;
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
+  --spacing-symbol: 64px;
+  --spacing-symbol-splash: 80px;
+  --spacing-symbol-link: 32px;
+  --spacing-message: 24rem;
   --spacing-access-top: 54px;
   --spacing-access-column: 394px;
   --spacing-access-side: 36px;
@@ -1891,7 +1905,6 @@
   :root {
     --swatch-light: var(--grey-1);
     --swatch-dark: var(--grey-dark-3);
-    --swatch-midnight: var(--midnight-9);
   }
 
   .swatch-system {
@@ -2078,11 +2091,8 @@
     @apply border-border;
   }
   html {
-    @apply bg-background;
-  }
-  html:has([data-app-shell], [data-access-page]),
-  [data-app-shell] {
     --color-background: var(--color-paper);
+    @apply bg-background;
   }
   /* Safari: on macOS, ::-webkit-scrollbar makes the overlay scrollbar permanent. */
   @media (width >= --theme(--breakpoint-md)) {
@@ -2358,6 +2368,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
     --color-grid: #383136;
+    --color-sample-brand: #d298f0;
     --color-bloom-start: #d298f0;
     --color-bloom-end: #ffb7a3;
     --color-bloom-glow: #fd876d;

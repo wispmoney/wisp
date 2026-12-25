@@ -1,5 +1,5 @@
 import {createAsyncStoragePersister} from '@tanstack/query-async-storage-persister';
-import {type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
+import {type Query, type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
 import {
   type PersistQueryClientOptions,
   type PersistRetryer,
@@ -13,6 +13,7 @@ import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {lastRefreshOf} from '@/utils/last-refresh';
 import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {readStorage, writeStorage} from '@/utils/storage';
@@ -83,6 +84,14 @@ export function createOfflinePersistence(
 ): Omit<PersistQueryClientOptions, 'queryClient'> {
   const cache = queryClient.getQueryCache();
   const isShown = ({queryHash}: SavedQuery) => !!cache.get(queryHash)?.getObserversCount();
+  const readAt = ({
+    queryHash,
+    queryKey,
+    state,
+  }: Pick<Query, 'queryHash' | 'queryKey' | 'state'>) => {
+    const query = isSavedBankData({queryKey}) && cache.get(queryHash);
+    return query ? lastRefreshOf(query).readAt : state.dataUpdatedAt;
+  };
   const isKept = (query: SavedQuery) =>
     savedQueryRoots.get(query.queryKey[0]) === 'kept' || isShown(query);
 
@@ -183,7 +192,13 @@ export function createOfflinePersistence(
       const queries = withinBudget(
         client.clientState.queries.map((query) => ({
           ...query,
-          state: {...query.state, status: 'success', error: null, fetchFailureReason: null},
+          state: {
+            ...query.state,
+            dataUpdatedAt: readAt(query),
+            status: 'success',
+            error: null,
+            fetchFailureReason: null,
+          },
         })),
       );
       serializedAccountId = (queries.find(isAccountQuery)?.state.data as Account | undefined)?.id;
@@ -200,7 +215,7 @@ export function createOfflinePersistence(
         savedQueryRoots.has(query.queryKey[0]) &&
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
-        withinOfflineLimit(query.state.dataUpdatedAt),
+        withinOfflineLimit(readAt(query)),
     },
   };
 }
