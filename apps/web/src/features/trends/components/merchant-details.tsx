@@ -24,9 +24,13 @@ export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
     <div
       ref={column}
       tabIndex={-1}
-      className='-mt-5 -ml-3 flex max-h-side-scroll flex-col outline-none'
+      className='-mt-side-lead -ml-3 flex max-h-side-scroll flex-col outline-none'
     >
-      <ScrollArea label='Merchant details' className='min-h-0 flex-1' viewportClassName='px-3 pt-5'>
+      <ScrollArea
+        label='Merchant details'
+        className='min-h-0 flex-1'
+        viewportClassName='px-3 pt-side-lead'
+      >
         <MerchantPanel id={id} onClose={onClose} />
       </ScrollArea>
     </div>

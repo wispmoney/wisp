@@ -16,9 +16,11 @@ export function useGrouping(asked: TrendsSearch['by'], isVisitInTime: boolean) {
   useEffect(() => {
     if (count !== undefined) rememberTrendsRows({tags: count});
   }, [count]);
-  const found = count === undefined ? remembered : count > 0;
-  const isKnown = found !== undefined || isError || !isVisitInTime;
-  const offersTags = found ?? (isError || asked === 'tag');
+  const isAnswered = count !== undefined || isError;
+  const unanswered = isError || remembered;
+  const found = count === undefined ? unanswered : count > 0;
+  const isKnown = found !== undefined || !isVisitInTime;
+  const offersTags = found ?? asked === 'tag';
   const by: Grouping = asked === 'tag' && !offersTags ? 'category' : (asked ?? 'category');
   const isByKnown = isKnown || asked !== 'tag';
   return {
@@ -26,6 +28,7 @@ export function useGrouping(asked: TrendsSearch['by'], isVisitInTime: boolean) {
     offersTags,
     isKnown,
     isByKnown,
+    isByFinal: asked !== 'tag' || isAnswered,
     sectionName: isByKnown ? `By ${by}` : 'Your spending',
   };
 }

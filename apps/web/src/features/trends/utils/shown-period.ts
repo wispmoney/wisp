@@ -92,7 +92,7 @@ export const calendarSearch = (period: CalendarPeriod) =>
     ? ({interval: 'year', period: `${period}-01-01`} as const)
     : {period: `${period}-01`};
 
-export function trendsPeriod(search: TrendsSearch, {today, startDay}: Calendar) {
+export function periodOnTab(search: TrendsSearch, {today, startDay}: Calendar) {
   if (search.tab !== 'cash' || !search.period?.endsWith('-01'))
     return {period: shownPeriod(search, {today, startDay}), startDay};
   const calendar = {today, startDay: 1};
