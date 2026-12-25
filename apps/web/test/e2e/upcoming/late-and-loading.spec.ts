@@ -179,7 +179,7 @@ const movedTexts = (page: Page) =>
       .map(([name, places]) => `${name}: ${places.join(' ')}`),
   );
 
-for (const {width, visits, wait, title} of [
+for (const {width, visits, wait, title, search = ''} of [
   {width: 1440, visits: [[ENERGY, PHONE], [PHONE]], wait: 0, title: 'a late bill, then paid'},
   {width: 390, visits: [[ENERGY, PHONE], [PHONE]], wait: 0, title: 'a late bill, then paid'},
   {
@@ -188,6 +188,13 @@ for (const {width, visits, wait, title} of [
     wait: 3000,
     title: 'after 3 seconds each, nothing late, then an older late bill',
   },
+  ...[390, 1440].map((width) => ({
+    width,
+    visits: [[ENERGY, PHONE]],
+    wait: 0,
+    title: 'a chosen day',
+    search: '?day=2026-10-20',
+  })),
 ])
   test(`the calendar waits for the payments and no words move at ${width}px: ${title}`, async ({
     page,
@@ -203,7 +210,7 @@ for (const {width, visits, wait, title} of [
         .filter({visible: true})
         .last();
       try {
-        await page.goto('/upcoming');
+        await page.goto(`/upcoming${search}`);
         await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
         await page.evaluate(async (ms) => {
           await document.fonts.ready;
