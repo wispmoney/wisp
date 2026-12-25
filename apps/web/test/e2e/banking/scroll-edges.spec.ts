@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test, transactionRow} from '../../fixtures';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, scrollPlace} from '../../utils/layout';
 import {coloursIn} from '../../utils/pixels';
 
 const A_TENTH = 25.5;
@@ -26,19 +26,8 @@ test.beforeEach(async ({page, bankData}) => {
   await page.clock.setFixedTime(TODAY);
 });
 
-const viewOf = (inside: Locator) =>
-  inside.evaluate((element) => {
-    let view = element.parentElement!;
-    while (
-      !/auto|scroll/.test(getComputedStyle(view).overflowY) ||
-      view.scrollHeight <= view.clientHeight
-    )
-      view = view.parentElement!;
-    return {y: view.getBoundingClientRect().y, scrollTop: view.scrollTop};
-  });
-
 async function changeAboveEdge(page: Page, pinned: Locator, turn: number) {
-  const {y} = await viewOf(pinned);
+  const {contentTop: y} = await scrollPlace(pinned);
   const {x} = await boxOf(pinned);
   const dots = await page.evaluate(() => devicePixelRatio);
   const top = Math.floor(y / WHOLE_PIXELS_EVERY) * WHOLE_PIXELS_EVERY;
@@ -52,7 +41,7 @@ async function changeAboveEdge(page: Page, pinned: Locator, turn: number) {
   for (let step = 0; step < STEPS; step++) {
     await page.mouse.wheel(0, turn);
     const now = await edge();
-    places.add((await viewOf(pinned)).scrollTop);
+    places.add((await scrollPlace(pinned)).scrolled);
     for (const [i, pixel] of now.entries())
       for (const [at, channel] of pixel.entries())
         change = Math.max(change, Math.abs(channel - before[i][at]));
@@ -89,7 +78,7 @@ for (const {viewport, deviceScaleFactor} of [
       await row.hover();
       await page.mouse.wheel(0, 400);
       const search = page.getByRole('searchbox', {name: 'Search transactions'});
-      await expect.poll(async () => (await viewOf(search)).scrollTop).toBeGreaterThan(300);
+      await expect.poll(async () => (await scrollPlace(search)).scrolled).toBeGreaterThan(300);
       await animationsSettled(page.getByRole('main'));
       expect(await changeAboveEdge(page, search, 7)).toBeLessThan(A_TENTH);
     });

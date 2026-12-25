@@ -484,12 +484,14 @@ export const scrollPlace = (locator: Locator) =>
     let scroller = element.parentElement;
     while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
       scroller = scroller.parentElement;
-    const {scrollTop, scrollWidth, clientWidth} = scroller ?? document.documentElement;
-    const area = (scroller ?? document.documentElement).getBoundingClientRect();
+    const view = scroller ?? document.documentElement;
+    const {scrollTop, scrollWidth, clientWidth} = view;
+    const area = view.getBoundingClientRect();
     const box = element.getBoundingClientRect();
     return {
       inView: box.top >= area.top - 1 && box.bottom <= area.bottom + 1,
       scrolled: scrollTop,
+      contentTop: area.top + parseFloat(getComputedStyle(view).paddingTop),
       sideways: scrollWidth - clientWidth,
     };
   });
