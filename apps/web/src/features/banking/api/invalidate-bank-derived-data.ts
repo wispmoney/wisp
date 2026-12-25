@@ -14,6 +14,9 @@ const DERIVED_ROOTS: readonly unknown[] = [
   bankQueryKeys.reportingCurrency,
 ].map(([root]) => root);
 
+export const isBankData = ({queryKey: [root]}: Pick<Query, 'queryKey'>) =>
+  root === bankQueryKeys.connections[0] || DERIVED_ROOTS.includes(root);
+
 type Refreshed = {exceptTransactionId?: string};
 
 const derivedExcept =

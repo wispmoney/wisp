@@ -9,6 +9,7 @@ import {
   getSessionSignal,
   isReportedElsewhere,
 } from '@/utils/api';
+import {storeAnswer} from '@/utils/last-refresh';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {forgetLastBulkEdit} from './last-bulk-edit';
@@ -103,7 +104,7 @@ export async function writeTransactions<Result>(
     const updated = stored?.(result);
     const dropped = await dropReadsInFlight(queryClient, ids);
     if (updated) {
-      queryClient.setQueryData(bankQueryKeys.transaction(updated.id), updated);
+      storeAnswer(queryClient, bankQueryKeys.transaction(updated.id), updated);
       replaceListedTransaction(
         queryClient,
         updated,

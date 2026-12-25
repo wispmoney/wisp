@@ -395,6 +395,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
   {fg: 'action', on: GROUNDS, min: GRAPHIC, job: 'the focus outline'},
   {fg: 'spending', on: ['paper'], min: GRAPHIC, job: 'the spending line'},
   {fg: 'usual', on: ['paper'], min: GRAPHIC, job: 'the usual line'},
+  {fg: 'paper', on: ['sample-brand'], min: GRAPHIC, job: 'the made-up merchant’s icon'},
 ];
 
 for (const context of CONTEXTS) {

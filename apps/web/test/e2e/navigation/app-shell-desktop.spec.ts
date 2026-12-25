@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 
+import {HOME_NOW} from '../../data/home-bank-data.data';
 import {
   accountsPage,
   addDataSheet,
@@ -13,12 +14,15 @@ import {
 import {addHistory} from '../../utils/app-shell';
 import {
   animationsSettled,
+  atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
   pageColumn,
   pageScroller,
   smallTargets,
+  stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -284,18 +288,49 @@ test.describe('the top bar', () => {
     expect({x: label.x, width: label.width}).toEqual({x: homeItem.x, width: homeItem.width});
   });
 
-  test('says when Wisp is offline', async ({page, context}) => {
-    await page.goto('/');
-    await expect(home(page).figure).toBeVisible();
-    await expectLoaded(page);
-    await context.setOffline(true);
-    await expect(
-      sidebar(page)
-        .topBar.getByRole('status')
-        .filter({hasText: /^Offline/}),
-    ).toBeVisible();
-    await context.setOffline(false);
-  });
+  for (const {width, at, text} of [
+    {width: 1000, at: atUsualText, text: 'usual'},
+    {width: 1000, at: atLargeText, text: '150%'},
+    {width: 1440, at: atLargeText, text: '150%'},
+  ])
+    test(`offline at ${width}px with ${text} text, the top bar says since when and what is off, whole and clear of the navigation`, async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await page.goto('/');
+      await expect(home(page).figure).toBeVisible();
+      await expectLoaded(page);
+      const {topBar, item, settings} = sidebar(page);
+      await page.clock.setFixedTime(new Date(HOME_NOW.getTime() + 2 * 86_400_000));
+      await context.setOffline(true);
+      const words = topBar.getByRole('status').locator('[data-state-line]');
+      await at(page, async () => {
+        await expect(words).toHaveText(
+          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
+        );
+        const [line, bar, last, profile, icon] = await Promise.all(
+          [words, topBar, item('Accounts'), settings, words.locator('svg')].map(boxOf),
+        );
+        expect(line.y).toBeGreaterThanOrEqual(bar.y);
+        expect(line.y + line.height).toBeLessThanOrEqual(bar.y + bar.height);
+        expect(line.x).toBeGreaterThanOrEqual(last.x + last.width);
+        expect(line.x + line.width).toBeLessThanOrEqual(profile.x);
+        const written = await stateLines(words);
+        expect(written.length).toBeLessThanOrEqual(2);
+        for (const {text: said, right} of written) {
+          expect(said.trim()).not.toMatch(/^·|·$/);
+          expect(right).toBeCloseTo(line.x + line.width, 0);
+        }
+        expect(icon.x + icon.width).toBeLessThanOrEqual(written[0].left);
+        expect(written[0].left - icon.x - icon.width).toBeLessThan(12);
+        expect(Math.abs(icon.y + icon.height / 2 - written[0].middle)).toBeLessThan(1);
+        const letters = await words.evaluate((e) =>
+          Number.parseFloat(getComputedStyle(e).fontSize),
+        );
+        expect(icon.height / letters).toBeCloseTo(1.28, 1);
+      });
+    });
 });
 
 test('crossing 1000px either way swaps the top bar and the dock and keeps the open page and its scroll place', async ({

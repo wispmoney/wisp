@@ -1,4 +1,4 @@
-import {addDays, format, parseISO} from 'date-fns';
+import {addDays, format, isToday, parseISO} from 'date-fns';
 
 export const daysAfter = (date: string, days: number) =>
   format(addDays(parseISO(date), days), 'yyyy-MM-dd');
@@ -9,6 +9,8 @@ export const hasFourDigitYear = (date: string) => /^\d{4}-/.test(date);
 export const dayLabel = (date: string) => format(parseISO(date), 'd MMM');
 
 export const longDayLabel = (date: string) => format(parseISO(date), 'd MMMM');
+
+export const momentLabel = (time: number) => format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
 
 export function rangeLabel(from: string, to: string) {
   const start = parseISO(from);

@@ -3,10 +3,12 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/newsreader/opsz.css';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
+import {CatchBoundary} from '@tanstack/react-router';
 import {isModuleNotFoundError} from '@tanstack/router-core';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
+import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
 import {preloadSettings} from '@/features/settings/utils/settings-address';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
@@ -92,9 +94,13 @@ if (!('locks' in navigator)) {
   void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());
 
   const appRoot = (
-    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-      <App />
-    </PersistQueryClientProvider>
+    <ThemeProvider storageKey='vite-ui-theme'>
+      <CatchBoundary getResetKey={() => null} errorComponent={BrokenApp}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+          <App />
+        </PersistQueryClientProvider>
+      </CatchBoundary>
+    </ThemeProvider>
   );
   const {pathname} = router.state.location;
   if (!PAGES_WITHOUT_INTER.includes(pathname)) void startFont('Inter Variable');
