@@ -1,20 +1,14 @@
-import {readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
+import {readKnownSizes, saveKnownSize} from '@/utils/known-sizes';
 
-const PAGE = 'stats';
+export type SectionPart = 'returning' | 'sources' | 'aiSpend' | 'banks' | 'speed';
 
-const FIRST = {
-  returning: 195,
-  sources: 215,
-  aiSpend: 270,
-  banks: 495,
-  speed: 190,
-};
-export type SectionPart = keyof typeof FIRST;
-
-const USUAL_TEXT = 16;
+const nameOf = (part: SectionPart) => `stats.${part}`;
 const textSize = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
-export const roomOf = (part: SectionPart) => `${readRowCounts(PAGE, FIRST)[part] / USUAL_TEXT}rem`;
+export function knownRoom(part: SectionPart) {
+  const size = readKnownSizes()[nameOf(part)];
+  return size > 0 ? `${size}rem` : undefined;
+}
 
 export const rememberRoom = (part: SectionPart, height: number) =>
-  rememberRowCounts(PAGE, {[part]: Math.ceil((height * USUAL_TEXT) / textSize())});
+  saveKnownSize(nameOf(part), Math.ceil((height / textSize()) * 10_000) / 10_000);

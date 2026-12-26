@@ -10,13 +10,21 @@ import {
 import {format} from 'date-fns';
 import type {ComponentProps, ReactNode} from 'react';
 
-import {DataTable} from '@/components/core/data-table';
-import {Meter} from '@/components/core/meter';
+import {DataTable, TableBones} from '@/components/core/data-table';
+import {WordBone} from '@/components/core/line-bone';
+import {Meter, ShareBar} from '@/components/core/meter';
 import {dayLabel} from '@/utils/day-labels';
 import {formatCurrency} from '@/utils/format-currency';
 import {parseCalendarDate} from '@/utils/month';
 
-import {Empty, Part, ReadSection, type SectionPlace, type SectionRead} from './stats-section';
+import {
+  Empty,
+  Part,
+  PartBones,
+  ReadSection,
+  type SectionPlace,
+  type SectionRead,
+} from './stats-section';
 
 const KIND_LABELS: Record<AiCallKind, string> = {
   CATEGORIZE: 'Categorizing',
@@ -50,6 +58,16 @@ export function AiSpendSection({
       what='the AI spend'
       read={read}
       place={place}
+      bones={
+        <>
+          <div className='flex flex-col gap-2'>
+            <WordBone className='w-64 text-stat' />
+            <ShareBar share={0} />
+            <WordBone className='w-48 text-detail' />
+          </div>
+          <TableBones count={4} />
+        </>
+      }
     >
       {(spend) => <AiSpend spend={spend} />}
     </ReadSection>
@@ -98,6 +116,18 @@ function AiSpend({spend}: {spend: OperatorAiSpend}) {
   );
 }
 
+const BANK_PARTS = {
+  requests: {title: 'Tell us your bank requests'},
+  layouts: {
+    title: 'Saved layouts',
+    description: 'Column layouts that account owners confirmed, grouped by the bank they chose.',
+  },
+  misses: {
+    title: 'Missed built-in layouts',
+    description: "Files from a verified bank that none of that bank's layouts could read.",
+  },
+};
+
 export function BanksSection({
   read,
   place,
@@ -113,11 +143,14 @@ export function BanksSection({
       what='the banks'
       read={read}
       place={place}
+      bones={Object.values(BANK_PARTS).map((part) => (
+        <PartBones key={part.title} {...part} />
+      ))}
     >
       {({requests, layouts, misses}) => (
         <>
           <BankTable
-            title='Tell us your bank requests'
+            {...BANK_PARTS.requests}
             empty='No requests yet.'
             isWide
             head={['Bank', 'Countries', 'Requests', 'Accounts', 'PDF only']}
@@ -133,8 +166,7 @@ export function BanksSection({
             }))}
           />
           <BankTable
-            title='Saved layouts'
-            description='Column layouts that account owners confirmed, grouped by the bank they chose.'
+            {...BANK_PARTS.layouts}
             empty='No saved layouts yet.'
             head={['Bank', 'Layouts', 'Accounts']}
             rows={layouts.map((bank) => ({
@@ -143,8 +175,7 @@ export function BanksSection({
             }))}
           />
           <BankTable
-            title='Missed built-in layouts'
-            description="Files from a verified bank that none of that bank's layouts could read."
+            {...BANK_PARTS.misses}
             empty='No missed files.'
             head={['Bank', 'Files', 'Accounts', 'Latest']}
             rows={misses.map((bank) => ({
@@ -197,6 +228,12 @@ export function SpeedSection({
       what='the speed'
       read={read}
       place={place}
+      bones={
+        <>
+          <WordBone className='w-48 text-meta' />
+          <TableBones count={4} />
+        </>
+      }
     >
       {(speed) => <Speed speed={speed} />}
     </ReadSection>

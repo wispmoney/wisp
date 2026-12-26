@@ -7,7 +7,7 @@ import {WordBone} from '@/components/core/line-bone';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {Failure} from '@/hooks/use-held-failure';
 
-import {type SectionPart, rememberRoom, roomOf} from '../utils/section-rooms';
+import {type SectionPart, knownRoom, rememberRoom} from '../utils/section-rooms';
 
 export type SectionRead<T> = {data: T | undefined; failure: Failure | undefined};
 export type SectionPlace = 'later' | 'next' | 'open';
@@ -46,25 +46,21 @@ export function LaterSection({children}: {children: ReactNode}) {
   );
 }
 
-function KeptRoom({
-  part,
-  isLoaded,
-  children,
-}: {
-  part: SectionPart;
-  isLoaded: boolean;
-  children: ReactNode;
-}) {
-  const content = useRef<HTMLDivElement>(null);
-  const [room] = useState(() => roomOf(part));
-  useEffect(() => {
-    if (isLoaded) rememberRoom(part, content.current!.getBoundingClientRect().height);
-  }, [part, isLoaded]);
+function SectionRoom({part, children}: {part: SectionPart; children: ReactNode}) {
+  const [height] = useState(() => knownRoom(part));
   return (
-    <div style={{minHeight: room}}>
-      <div ref={content} className='flex flex-col gap-4'>
-        {children}
-      </div>
+    <div style={{height}} className='flex flex-col gap-4 overflow-clip'>
+      {children}
+    </div>
+  );
+}
+
+function MeasuredContent({part, children}: {part: SectionPart; children: ReactNode}) {
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => rememberRoom(part, content.current!.getBoundingClientRect().height), [part]);
+  return (
+    <div ref={content} className='flex flex-col gap-4'>
+      {children}
     </div>
   );
 }
@@ -94,7 +90,7 @@ export function ReadSection<T>({
   place,
   what,
   description,
-  bones = <TableBones count={4} />,
+  bones,
   children,
   ...words
 }: Omit<StatsSectionProps, 'children' | 'isRead'> & {
@@ -102,21 +98,24 @@ export function ReadSection<T>({
   read: SectionRead<T>;
   place: SectionPlace;
   what: string;
-  bones?: ReactNode;
+  bones: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   const isLoaded = place === 'open' && data !== undefined;
+  const room = <SectionRoom part={part}>{bones}</SectionRoom>;
   const content = () => {
-    if (isLoaded) return children(data);
-    if (place !== 'open') return bones;
-    if (!failure) return <Empty>Loads with the chart above.</Empty>;
-    return <FailedLoad title={`Couldn't load ${what}`} failure={failure} />;
+    if (isLoaded) return <MeasuredContent part={part}>{children(data)}</MeasuredContent>;
+    if (place !== 'open') return room;
+    return (
+      <HoldRoom room={[room]}>
+        {failure ? (
+          <FailedLoad title={`Couldn't load ${what}`} failure={failure} />
+        ) : (
+          <Empty>Loads with the chart above.</Empty>
+        )}
+      </HoldRoom>
+    );
   };
-  const room = (
-    <KeptRoom part={part} isLoaded={isLoaded}>
-      {content()}
-    </KeptRoom>
-  );
   if (place === 'later') return <LaterSection>{room}</LaterSection>;
   return (
     <StatsSection
@@ -128,7 +127,7 @@ export function ReadSection<T>({
         </StaleLine>
       }
     >
-      {room}
+      {content()}
     </StatsSection>
   );
 }
@@ -154,5 +153,22 @@ export function Part({
       )}
       {children}
     </section>
+  );
+}
+
+export function PartBones({title, description}: {title: string; description?: string}) {
+  return (
+    <div className='flex flex-col gap-1'>
+      <HoldRoom
+        room={[
+          <Part key='words' title={title} description={description}>
+            {null}
+          </Part>,
+        ]}
+      >
+        <WordBone className='mt-2 w-40 text-row' />
+      </HoldRoom>
+      <TableBones count={2} />
+    </div>
   );
 }

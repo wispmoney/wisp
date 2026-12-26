@@ -3,9 +3,10 @@ import {useState} from 'react';
 
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
 import {axisLabels, valueScale} from '@/components/charts/value-scale';
-import {DataTable} from '@/components/core/data-table';
+import {DataTable, TableBones} from '@/components/core/data-table';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
+import {WordBone} from '@/components/core/line-bone';
 import {ShareBar} from '@/components/core/meter';
 import {SelectField} from '@/components/core/select-field';
 import {dayLabel, daysAfter} from '@/utils/day-labels';
@@ -133,9 +134,26 @@ export function ReturningSection({read, place}: {read: StatsRead; place: Section
       what='the stats'
       read={read}
       place={place}
+      bones={<ReturningBones />}
     >
       {(stats) => <ReturningBars rows={rowsOf(stats)} />}
     </ReadSection>
+  );
+}
+
+function ReturningBones() {
+  return (
+    <div>
+      <div className='flex flex-col gap-3'>
+        {Array.from({length: 4}, (_, index) => (
+          <div key={index} className='flex flex-col gap-1.5'>
+            <WordBone className='w-36 text-meta' />
+            <ShareBar share={0} />
+          </div>
+        ))}
+      </div>
+      <WordBone className='mt-2 w-16 text-axis' />
+    </div>
   );
 }
 
@@ -182,6 +200,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
       what='the stats'
       read={read}
       place={place}
+      bones={<TableBones count={5} />}
     >
       {(stats) => (
         <DataTable

@@ -44,6 +44,7 @@ import {
   expectOwnFonts,
   expectTheme,
   layoutShifts,
+  pageScroller,
   storeTheme,
 } from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
@@ -368,23 +369,21 @@ for (const [width, percent] of [
     await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
     await expect(page.getByRole('table', {name: 'Speed per page'})).toBeVisible();
     await expectLoaded(page);
-    const parts = page.getByRole('region');
-    const title = page.getByRole('heading', {name: 'Stats', level: 1});
-    const places = async () => {
-      const {y} = await boxOf(title);
-      return Object.fromEntries(
-        await parts.evaluateAll(
-          (all, top) =>
-            all
-              .filter((part) => part.matches('main > * > section, main section[data-read]'))
-              .map((part) => [
-                part.getAttribute('aria-label'),
-                part.getBoundingClientRect().top - top,
-              ]),
-          y,
+    const places = () =>
+      pageScroller(page).evaluate((scroller) =>
+        Object.fromEntries(
+          [
+            'section[data-read]',
+            'section[aria-label="Not counted"]',
+            'section[aria-label="Latest changes"]',
+          ]
+            .flatMap((parts) => [...scroller.querySelectorAll(parts)])
+            .map((part) => [
+              part.getAttribute('aria-label')!,
+              part.getBoundingClientRect().top + scroller.scrollTop,
+            ]),
         ),
-      ) as Record<string, number>;
-    };
+      );
     let isBroken = true;
     for (const path of ['stats', 'ai-spend', 'banks', 'web-vitals', 'settings'])
       await stackSetting(page, `**/operator/${path}`, (route) =>
@@ -395,7 +394,7 @@ for (const [width, percent] of [
     await expect(retries).toHaveCount(5);
     await expectLoaded(page);
     const failed = await places();
-    expect(Object.keys(failed)).toHaveLength(7);
+    expect(Object.keys(failed)).toHaveLength(9);
     isBroken = false;
     for (let left = 4; left >= 0; left--) {
       await retries.first().click();
@@ -574,7 +573,7 @@ test('the not-counted control says only whether the email matched an account', a
   await expect(page.getByRole('table', {name: 'Counts by source'})).toBeVisible();
   isBroken = false;
   await page.getByRole('main').getByRole('button', {name: 'Try again'}).click();
-  await expect(stale).toHaveCount(0);
+  await expect(stale).toBeHidden();
   await page.getByRole('button', {name: 'Count again'}).click();
   await expect(answer).toHaveText('Counted again.');
 
@@ -656,7 +655,7 @@ test('the operator sets the daily sign-up limit, and a failed save keeps what wa
   await expect(limit).toHaveValue('30');
   isReadBroken = false;
   await controls.getByRole('button', {name: 'Try again'}).click();
-  await expect(controls.getByText("Couldn't update the controls.")).toHaveCount(0);
+  await expect(controls.getByText("Couldn't update the controls.")).toBeHidden();
 
   await context.setOffline(true);
   await expect(part.getByRole('status')).toHaveText('Offline · Connect to save');
