@@ -109,13 +109,15 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Settings
 
-- Settings is a dialog over a page (`src/features/settings/utils/settings-address.ts`). `/settings/<section>` redirects to the page underneath with `?settings=<section>`, masked so the address bar keeps the first form. That page is the one the person was on, or Home on a fresh arrival; a phone shows Home once Settings closes.
-- Opening adds a history entry, so Back closes it; switching sections replaces it. Links stay plain `<Link to='/settings/<section>'>`. Sections are registered in `src/features/settings/sections.ts`; unshipped ones aren't listed, announced ones show as disabled "Coming soon" rows.
-- A form replaces its section's content through `useSettingsForm().open({title, content}, event.currentTarget)`; Cancel and success call `close()`, which closes only the form that called it. `src/features/settings/components/name-change-form.tsx` is the pattern.
+- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections and their addresses are registered in `src/features/settings/sections.ts`. Link to them with a plain `<Link to='/settings/<section>'>`.
+- On a phone each step is one Back step: form, section, list, page of origin. From 1000 px, changing section replaces the entry, so one Back leaves from any section.
+- Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there after a reload too. The screens that sign someone in are never an origin; without one, leaving goes Home.
+- Pages unmount while Settings is open. A page keeps what the address doesn't hold in its history entry's scroll position or in `useEntryDraft` (`src/hooks/use-entry-draft.ts`), which holds typed text in memory only.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx` and open it with `useSettingsForm().open({form}, event.currentTarget)`; Cancel and success call `close()`. A reload or Forward opens it empty at its first step.
 - A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out, Back and links included, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes first and its setup steps below. The create action sits in the list's heading line, also when the list is empty. Row buttons name their item (`Revoke <name>`).
-- Only the list scrolls (`src/features/settings/components/pinned-settings.tsx`). While loading, headings and actions stand over as many rows as the list last had on this device (`src/features/settings/components/list-bones.tsx`).
+- A long list's heading and its action stay in view as the page scrolls, except in a short window (`src/components/shared/scrolling-group.tsx`). While loading, they stand over as many rows as the list last had on this device (`src/components/shared/list-bones.tsx`).
 - The AI tool logos are Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
 ## Copy

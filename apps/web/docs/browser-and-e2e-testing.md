@@ -65,7 +65,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Sessions, polling and offline
 
 - A rendered row does not prove every authenticated request has finished: a late rolling-session `Set-Cookie` can restore cookies removed by `context.clearCookies()`. To test that race, hold a real response from `route.fetch()` across the cookie removal before `route.fulfill({response})`, and assert the protected request returns 401. Delaying `route.continue()` sends an unauthenticated request and cannot test it.
-- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
+- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, for one) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
 - Chromium too sends a worker-controlled page's requests past `page.route`: specs mocking after load block service workers.
@@ -81,7 +81,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 - Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
-- `test/e2e/settings/dialog-focus.spec.ts` dismisses every settings drawer with Escape and Cancel; extend that loop for drawer regressions.
+- `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and Cancel; extend that loop for a new one.
 - Notices cover controls near the bottom of the window, above the dock below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
