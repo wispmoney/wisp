@@ -40,7 +40,7 @@ export function useHomePeriod(search: HomeSearch) {
         isAsked
           ? {search: {day}}
           : {
-              search: {day, ...(day ? periodSearch(query) : NO_PERIOD)},
+              search: {...(day ? periodSearch(query) : NO_PERIOD), day},
               state: {isPeriodOfDay: day ? true : undefined},
             },
   };

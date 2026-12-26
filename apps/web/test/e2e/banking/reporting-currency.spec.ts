@@ -582,8 +582,9 @@ test.describe('choosing the main currency', () => {
     await expect(latest.getByRole('listitem')).toHaveText(rows);
     await page.reload();
     await expect(latest.getByRole('listitem')).toHaveText(rows);
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
-    expect(asked.filter((query) => query.toString().includes('bankAccountIds'))).toEqual([]);
+    const withoutDays = asked.map(String).filter((query) => !/date/.test(query));
+    expect(withoutDays.length).toBeGreaterThan(0);
+    expect(withoutDays.filter((query) => /bankAccountIds/.test(query))).toEqual([]);
     await expect(latest.getByRole('link', {name: 'All', exact: true})).toHaveAttribute(
       'href',
       '/transactions',

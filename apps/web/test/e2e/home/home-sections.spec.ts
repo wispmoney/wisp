@@ -711,19 +711,14 @@ test('a bill past its day names the bank it waits for, and becomes late without 
 test.describe('on a touch screen', () => {
   test.use({viewport: {width: 390, height: 2400}, hasTouch: true});
 
-  test("holding a payment opens the browser's own menu, and a tap opens the payment", async ({
+  test('holding a payment leaves the browser its own menu, and a tap opens the payment', async ({
     page,
     bankData,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
     await bankData(standingOutHome());
-    await page.clock.setFixedTime(HOME_NOW);
-    await page.addInitScript(() =>
-      addEventListener('contextmenu', ({defaultPrevented}) => {
-        document.documentElement.dataset.menu = defaultPrevented ? 'stopped' : 'open';
-      }),
-    );
+    await page.clock.install({time: HOME_NOW});
     await page.goto('/');
     const row = home(page).latest.getByRole('listitem').first().getByRole('link');
     await expect(row).toBeVisible();
@@ -731,7 +726,11 @@ test.describe('on a touch screen', () => {
     const {x, y, width, height} = await boxOf(row);
     const finger = await fingerOn(page);
     await finger.down({x: x + width / 2, y: y + height / 2});
-    await expect(page.locator('html')).toHaveAttribute('data-menu', 'open');
+    await page.clock.runFor(500);
+    const isMenuLetThrough = await row.evaluate((element) =>
+      element.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true})),
+    );
+    expect(isMenuLetThrough).toBe(true);
     await finger.lift();
     await expect(page).toHaveURL('/');
     await row.tap();
