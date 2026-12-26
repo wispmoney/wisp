@@ -230,19 +230,27 @@ const manyAccounts = (count: number) => ({
   })),
 });
 
-for (const {accounts, width, text} of [
+for (const {accounts, width, text, seen = [], visit = 'a first visit'} of [
   {accounts: 2, width: 1440, text: '100%'},
   {accounts: 12, width: 1440, text: '100%'},
   {accounts: 12, width: 1000, text: '150%'},
+  {accounts: 12, width: 1440, text: '100%', seen: [390], visit: 'the first wide visit'},
 ])
-  test(`at ${width}px and ${text} text, on a first visit with ${accounts} accounts whose balance comes last, nothing readable moves`, async ({
+  test(`at ${width}px and ${text} text, on ${visit} with ${accounts} accounts whose balance comes last, nothing readable moves`, async ({
     page,
     bankData,
   }) => {
     test.setTimeout(20_000);
     await bankData(manyAccounts(accounts - 1));
-    await page.setViewportSize({width, height: 900});
     await setTextSize(page, text);
+    await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
+    for (const earlier of seen) {
+      await page.setViewportSize({width: earlier, height: 900});
+      await page.goto('/');
+      await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+      await expectLoaded(page.getByRole('main'));
+    }
+    await page.setViewportSize({width, height: 900});
     await recordPlaces(page);
     const staggered = await staggerHome(page, [['**/bank-connections', 3500]]);
     try {

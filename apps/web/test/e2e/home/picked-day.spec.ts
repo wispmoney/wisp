@@ -255,6 +255,12 @@ for (const {width, text} of [
     expect(await resized()).toEqual([]);
     expect(asked[asked.length - 1]).toBe('2026-10-01');
     expect(asked.length).toBeLessThan(5);
+
+    const heading = latest(page).getByRole('heading');
+    const {y} = await boxOf(heading);
+    await page.mouse.click(...(await across(page, 4)));
+    await expect(nothingThatDay(page)).toBeVisible();
+    expect(layoutShifts(y, (await boxOf(heading)).y)).toEqual([]);
   });
 
 for (const width of [390, 1440])
