@@ -213,7 +213,6 @@ for (const theme of THEMES) {
       });
 
       test('meets WCAG 2.2 AA', async ({page}) => {
-        test.slow();
         await openCatalogue(page, {theme});
         await expectAccessible(page);
       });
