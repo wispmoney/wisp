@@ -85,7 +85,7 @@ function PanelBones() {
         <PropertyHeader
           kind={{icon: Repeat, label: 'Recurring payment'}}
           amount={<TextBone className='w-[5em]' />}
-          tile={<Bone className='size-7 rounded-full' />}
+          tile={<Bone className='size-7 shrink-0 rounded-full' />}
           title={<TextBone className='w-[9em]' />}
           caption={<TextBone className='w-[10em]' />}
         />
