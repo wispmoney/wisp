@@ -109,10 +109,10 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Settings
 
-- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections and their addresses are registered in `src/features/settings/sections.ts`. Link to them with a plain `<Link to='/settings/<section>'>`.
+- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link to them with a plain `<Link>`.
 - On a phone each step is one Back step: form, section, list, page of origin. From 1000 px, changing section replaces the entry, so one Back leaves from any section.
-- Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there after a reload too. The screens that sign someone in are never an origin; without one, leaving goes Home.
-- Pages unmount while Settings is open. A page keeps what the address doesn't hold in its history entry's scroll position or in `useEntryDraft` (`src/hooks/use-entry-draft.ts`), which holds typed text in memory only.
+- Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there after a reload too; without one, it goes Home.
+- Pages unmount while Settings is open. Text typed but not yet in the address is kept in memory by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
 - A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx` and open it with `useSettingsForm().open({form}, event.currentTarget)`; Cancel and success call `close()`. A reload or Forward opens it empty at its first step.
 - A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out, Back and links included, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
