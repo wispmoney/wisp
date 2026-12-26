@@ -55,13 +55,13 @@ type ChartRoomProps = {loadingIn?: undefined} | {loadingIn: string; bars: number
 
 export function ChartRoom(props: ChartRoomProps) {
   if (props.loadingIn !== undefined)
-    return <LoadingBars count={props.bars} currency={props.loadingIn} />;
+    return <PlotBones count={props.bars} currency={props.loadingIn} />;
   return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
 }
 
 const BONE_HEIGHTS = [56, 72, 48, 64, 80, 52, 68, 60, 44, 76, 58, 70];
 
-function LoadingBars({count, currency}: {count: number; currency: string}) {
+function PlotBones({count, currency}: {count: number; currency: string}) {
   return (
     <PlotFrame ticks={[]} y={() => 0} currency={currency}>
       <div aria-hidden data-bar-bones='' className='flex items-end'>

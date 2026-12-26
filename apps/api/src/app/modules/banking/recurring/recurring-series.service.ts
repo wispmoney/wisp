@@ -615,7 +615,12 @@ export class RecurringSeriesService {
 		const detected = [...found, ...(await this.readKept(accountId, lost, found))];
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
 		const answered = assignDecisions(detected, cancellations, cancelledSeries);
-		const cancellationsBySeries = assignDecisions(detected, cancellations.filter(isCancelled), cancelledSeries);
+		const cancellationsBySeries = new Map(
+			[...answered].flatMap(([key, answers]) => {
+				const cancelled = answers.filter(isCancelled);
+				return cancelled.length > 0 ? [[key, cancelled]] : [];
+			}),
+		);
 		return {
 			detected: detected.filter(({key}) => hidesBySeries.has(key) || answered.has(key) || !retail.has(key)),
 			hidesBySeries,
