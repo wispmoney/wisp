@@ -64,7 +64,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps the side of its button it opened on.
+- A popover keeps the side of its button it opened on. A second press on that button closes it.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
 ## Controls
