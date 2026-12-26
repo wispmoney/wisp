@@ -1,4 +1,4 @@
-import type {ComponentProps, FormEvent, ReactNode} from 'react';
+import {type ComponentProps, type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -12,14 +12,23 @@ type StepFormProps = Pick<ComponentProps<'form'>, 'onSubmit'> & {
   children?: ReactNode;
 };
 
-const holdRoom = ({currentTarget}: FormEvent<HTMLFormElement>) => {
-  for (const part of currentTarget.querySelectorAll<HTMLElement>('[data-failed]'))
-    part.style.minHeight = `${heightOf(part)}px`;
-};
+function useProblemsKeepRoom<E extends HTMLElement>() {
+  const problems = useRef<E>(null);
+  useLayoutEffect(() => {
+    const parts = problems.current!.querySelectorAll<HTMLElement>('[data-failed]');
+    const observer = new ResizeObserver(() => {
+      for (const part of parts) part.style.minHeight = `${heightOf(part)}px`;
+    });
+    for (const part of parts) observer.observe(part);
+    return () => observer.disconnect();
+  });
+  return problems;
+}
 
 export function StepForm({message, messageId, action, children, onSubmit}: StepFormProps) {
+  const form = useProblemsKeepRoom<HTMLFormElement>();
   return (
-    <form onInputCapture={holdRoom} onSubmitCapture={holdRoom} onSubmit={onSubmit} noValidate>
+    <form ref={form} onSubmit={onSubmit} noValidate>
       {children && <div className='flex flex-col gap-5.25'>{children}</div>}
       <FormMessage id={messageId} message={message} />
       {action}
@@ -44,8 +53,9 @@ type StepLinksProps = {children: ReactNode} & (
 
 export function StepLinks({note, keepsNoteRoom = false, message, children}: StepLinksProps) {
   const hasNoteRoom = keepsNoteRoom || note !== undefined;
+  const links = useProblemsKeepRoom<HTMLDivElement>();
   return (
-    <div>
+    <div ref={links}>
       {hasNoteRoom && <div className='min-h-17 pb-5'>{note}</div>}
       {message !== undefined && <FormMessage message={message} />}
       <div

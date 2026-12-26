@@ -10,7 +10,7 @@ import {
   test,
 } from '../../fixtures';
 import {resetLinkFor} from '../../utils/access-pages';
-import {holdRequests, loseConnection, worstCaseReply} from '../../utils/api-mocks';
+import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
@@ -369,7 +369,7 @@ test.describe('Pages for people who are not logged in', () => {
     [1440, '100%'],
     [320, '150%'],
   ] satisfies [number, string][])
-    test(`a code refused again moves nothing, also while its answer is awaited, at ${width}px and ${text} text`, async ({
+    test(`a refused code keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
       page,
       request,
     }) => {
@@ -379,7 +379,7 @@ test.describe('Pages for people who are not logged in', () => {
       await settled(page, 'Enter your code');
       const {code} = loginForm(page);
       const button = page.locator('form button[type=submit]');
-      const places = async () => [await boxOf(code), await boxOf(button)];
+      const places = async () => [await boxOf(page.getByRole('textbox')), await boxOf(button)];
       const refused = page.getByRole('alert').filter({hasText: "That code didn't work."});
       const atRest = await places();
       await code.fill('000000');
@@ -388,6 +388,12 @@ test.describe('Pages for people who are not logged in', () => {
       await expectLoaded(page);
       const refusedAt = await places();
       expect(refusedAt[0].y).toBeGreaterThan(atRest[0].y);
+
+      for (const kind of ['Use a backup code', 'Use your authenticator app']) {
+        await page.getByRole('button', {name: kind}).click();
+        await expect(refused).toBeHidden();
+        expect(layoutShifts(refusedAt, await places()), kind).toEqual([]);
+      }
 
       const pressAgain = async () => {
         const release = await holdRequests(page, '**/auth/login', {times: 1});
@@ -403,10 +409,32 @@ test.describe('Pages for people who are not logged in', () => {
         await expectLoaded(page);
         expect(layoutShifts(refusedAt, await places())).toEqual([]);
       };
-      await pressAgain();
       await code.fill('111111');
       await pressAgain();
+      await pressAgain();
     });
+
+  test('at 320px with large text a refused resend keeps its room at the next press and when the email is sent', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: HEIGHT});
+    await setTextSize(page, '150%');
+    await requestReset(page, EmailUtils.uniqueAddress());
+    await settled(page, 'Check your email');
+    const resend = page.locator('.page-lines').getByRole('button').first();
+    const atRest = await boxOf(resend);
+    await rateLimited(page, '**/auth/reset-password/request', {times: 1});
+    await resend.click();
+    const refused = page.getByRole('alert').filter({hasText: /\S/});
+    await expect(refused).toBeVisible();
+    await expectLoaded(page);
+    const refusedAt = await boxOf(resend);
+    expect(refusedAt.y).toBeGreaterThan(atRest.y);
+    await resend.click();
+    await expect(refused).toBeHidden();
+    await expect(resend).toHaveText(/Link sent/);
+    expect(layoutShifts(refusedAt, await boxOf(resend))).toEqual([]);
+  });
 
   test('a title shrinks by 15% at most to fit one line, also with large text', async ({page}) => {
     await page.setViewportSize({width: 320, height: HEIGHT});
