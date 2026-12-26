@@ -1,10 +1,8 @@
 import type {FormMessageContent} from '@/components/core/form-message';
 import {HttpError, NetworkError} from '@/utils/api';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
+import {saveFailureText} from '@/utils/save-failure';
 
-const asFailure = (text: string): FormMessageContent => ({kind: 'failure', text});
-
-export const accessFailureRoom = (message: string) => saveFailureTexts(message).map(asFailure);
+export const asFailure = (text: string): FormMessageContent => ({kind: 'failure', text});
 
 export function accessFailure(
   error: unknown,

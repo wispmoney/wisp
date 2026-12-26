@@ -1,18 +1,18 @@
 import {verificationCodeInvalidMessage} from '@wisp/contracts';
-import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {type FormEvent, useEffect, useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {CodeField, PasswordField} from '@/components/core/field';
-import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import type {FormMessageContent} from '@/components/core/form-message';
+import {StepForm} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 
 import {useVerifyEmail} from '../../api/use-verify-email';
 import {VERIFICATION_CODE} from '../../types/email-verify.dto';
-import {accessFailureRoom, signUpFailure} from '../../utils/access-failure';
+import {asFailure, signUpFailure} from '../../utils/access-failure';
 import {AccountForPasswordManager} from '../account-for-password-manager';
 
 const CONFIRM_FAILED = "Couldn't confirm your email. Try again.";
-const CONFIRM_ROOM = accessFailureRoom(CONFIRM_FAILED);
 
 type VerifyEmailFormProps = {
   email: string;
@@ -27,6 +27,7 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
   const [password, setPassword] = useState(rememberedPassword ?? '');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const [isRefused, setRefused] = useState(false);
+  const messageId = useId();
   const refusal = verificationCodeInvalidMessage({asksPassword});
   const clearProblems = () => {
     setRefused(false);
@@ -39,8 +40,10 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
       {email, code, password, quiet},
       {
         onError: (error) => {
-          if (errorCode(error, ['verification_code_invalid'])) setRefused(true);
-          else setFailure(signUpFailure(error, CONFIRM_FAILED));
+          if (errorCode(error, ['verification_code_invalid'])) {
+            setRefused(true);
+            if (asksPassword) setFailure(asFailure(refusal));
+          } else setFailure(signUpFailure(error, CONFIRM_FAILED));
         },
       },
     );
@@ -59,47 +62,51 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <div className='flex flex-col gap-5'>
-        <CodeField
-          label='6-digit verification code'
-          value={code}
-          onValueChange={(value) => {
-            setCode(value);
-            clearProblems();
-          }}
-          failure={{text: isRefused ? refusal : undefined, room: [refusal]}}
-          refused={isRefused}
+    <StepForm
+      onSubmit={onSubmit}
+      message={failure}
+      messageId={messageId}
+      action={
+        <Button
+          type='submit'
           busy={isPending}
-          data-testid='input-otp'
-        />
-        {asksPassword && (
-          <div>
-            <AccountForPasswordManager email={email} />
-            <PasswordField
-              label='Password'
-              hint='The password you chose when you signed up.'
-              autoComplete='current-password'
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                clearProblems();
-              }}
-              busy={isPending}
-            />
-          </div>
-        )}
-      </div>
-      <FormMessage message={failure} room={CONFIRM_ROOM} />
-      <Button
-        type='submit'
+          busyLabel='Verifying…'
+          disabled={!VERIFICATION_CODE.test(code) || !password}
+          data-testid='verify-button'
+        >
+          Verify email
+        </Button>
+      }
+    >
+      <CodeField
+        label='6-digit verification code'
+        value={code}
+        onValueChange={(value) => {
+          setCode(value);
+          clearProblems();
+        }}
+        failure={{text: isRefused && !asksPassword ? refusal : undefined}}
+        {...(isRefused && asksPassword && {'aria-invalid': true, 'aria-describedby': messageId})}
+        refused={isRefused}
         busy={isPending}
-        busyLabel='Verifying…'
-        disabled={!VERIFICATION_CODE.test(code) || !password}
-        data-testid='verify-button'
-      >
-        Verify email
-      </Button>
-    </form>
+        data-testid='input-otp'
+      />
+      {asksPassword && (
+        <div>
+          <AccountForPasswordManager email={email} />
+          <PasswordField
+            label='Password'
+            hintBeside='The password you chose when you signed up.'
+            autoComplete='current-password'
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearProblems();
+            }}
+            busy={isPending}
+          />
+        </div>
+      )}
+    </StepForm>
   );
 }
