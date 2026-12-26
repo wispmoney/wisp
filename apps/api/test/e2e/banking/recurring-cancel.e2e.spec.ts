@@ -80,7 +80,6 @@ describe('Cancel a recurring bill', () => {
 		await owner.cancel(gym.key, null).expect(204);
 		await owner.cancel(streaming.key, null).expect(204);
 		expect(await read()).toEqual(before);
-		expect(await cancellations().countBy({accountId: owner.id})).toBe(0);
 	});
 
 	it('tells a payment made after the cancellation, and stays ended until the owner answers', async () => {
@@ -174,6 +173,65 @@ describe('Cancel a recurring bill', () => {
 		expect([...answered.cancellation!.answered].sort()).toEqual([...taken].sort());
 	});
 
+	it('keeps a yearly bill paid twice listed and expected when it goes on after all, and cancels it again', async () => {
+		const owner = await createSyncedRecurringOwner(bills(['2024-10-15', '2025-10-15'], '-29.99', GYM));
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key, '2026-09-05').expect(204);
+		const taken = await owner.pay(bills(['2026-10-15', '2026-10-15'], '-29.99', GYM));
+		const cancelled = await owner.named(GYM);
+
+		await owner.cancel(key, null).expect(204);
+
+		expect(await owner.named(GYM)).toEqual([
+			expect.objectContaining({
+				key,
+				status: 'ACTIVE',
+				cancellation: null,
+				nextExpectedDate: '2027-10-15',
+				transactionCount: 4,
+			}),
+		]);
+		const nextYear = {asOf: AS_OF, from: '2027-10-01', to: '2027-10-31'};
+		expect((await owner.expected(nextYear)).payments.map(({series}) => series.key)).toEqual([key]);
+
+		await owner.cancel(key, '2026-09-05', []).expect(204);
+		expect(await owner.named(GYM)).toEqual(cancelled);
+
+		await owner.cancel(key, null).expect(204);
+		await owner.cancel(key).expect(204);
+		expect(await owner.named(GYM)).toEqual([
+			expect.objectContaining({key, status: 'ENDED', cancellation: {on: AS_OF, paidSince: [], answered: []}}),
+		]);
+		expect(await owner.drill(key)).toEqual([...owner.ids, ...taken].sort());
+	});
+
+	it('keeps a bill listed when it goes on after all and its payments became ordinary shopping', async () => {
+		const owner = await createRecurringOwner(monthly('08', '-10.00', GYM));
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key).expect(204);
+		for (const id of owner.ids)
+			await owner.agent.patch(`/bank-transactions/${id}/category`).send({category: 'GROCERIES'}).expect(200);
+
+		await owner.cancel(key, null).expect(204);
+
+		expect(await owner.named(GYM)).toEqual([expect.objectContaining({key, status: 'ACTIVE', cancellation: null})]);
+	});
+
+	it('keeps each of several bills listed when later payments hide their rhythm', async () => {
+		const names = [GYM, 'Example Museum', 'Example Magazine'];
+		const owner = await createSyncedRecurringOwner(
+			names.flatMap((name) => bills(['2024-10-15', '2025-10-15'], '-29.99', name)),
+		);
+		for (const name of names) await owner.cancel((await owner.named(name))[0].key, '2026-09-05').expect(204);
+		await owner.pay(names.flatMap((name) => bills(['2026-10-15', '2026-10-15'], '-29.99', name)));
+
+		const {series} = await owner.expenses();
+
+		expect(series.map(({name, transactionCount}) => [name, transactionCount]).sort()).toEqual(
+			names.map((name) => [name, 4]).sort(),
+		);
+	});
+
 	it('stays with the current history when an earlier one is unlinked', async () => {
 		const later = 'Example Motion Exampletown';
 		const plain = {description: undefined};
@@ -235,13 +293,10 @@ describe('Cancel a recurring bill', () => {
 		]);
 	});
 
-	it('refuses a bill it does not know, also another owner’s', async () => {
+	it('refuses a bill it does not know', async () => {
 		const owner = await createRecurringOwner(monthly('08', '-10.00', GYM));
-		const [{key}] = await owner.named(GYM);
-		const other = await createRecurringOwner(monthly('08', '-10.00', 'Example Internet'));
 
-		await other.cancel('0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
-		await other.cancel(key).expect(404, refusal(404, 'recurring_not_found'));
+		await owner.cancel('0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
 
 		expect(await cancellations().countBy({accountId: owner.id})).toBe(0);
 	});

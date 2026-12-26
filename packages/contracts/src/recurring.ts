@@ -41,7 +41,7 @@ export type RecurringSeriesHiddenUpdate = {
 export type RecurringSeriesCancelledUpdate = {
 	/**
 	 * The client's local date on the day the owner cancelled the bill. The bill counts as ended from then on, whatever is
-	 * paid later. `null` takes the cancellation back. Only a bill can be cancelled.
+	 * paid later. `null` takes the cancellation back, and the bill stays listed. Only a bill can be cancelled.
 	 */
 	cancelledOn: string | null;
 	/**

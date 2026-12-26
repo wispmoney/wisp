@@ -23,7 +23,7 @@ export class AddRecurringSeriesCancellations20261226120000 implements MigrationI
 					{name: 'accountId', type: 'uuid'},
 					{name: 'seriesKey', type: 'varchar', length: '32'},
 					{name: 'transactionIds', type: 'uuid', isArray: true, default: "'{}'"},
-					{name: 'cancelledOn', type: 'date'},
+					{name: 'cancelledOn', type: 'date', isNullable: true},
 					{name: 'createdAt', type: 'timestamptz', default: 'now()'},
 					{name: 'updatedAt', type: 'timestamptz', default: 'now()'},
 				],

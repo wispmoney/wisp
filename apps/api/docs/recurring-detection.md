@@ -137,7 +137,7 @@ Once names or accounts are linked, the price and due date come from the payments
 
 ## What is found but not listed
 
-Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden or cancelled it: then it stays listed. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a decided series keeps its payments is in `docs/derived-data-writes.md`.
+Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had decided on it. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a decided series keeps its payments is in `docs/derived-data-writes.md`.
 
 ## When the stored result is reused
 
@@ -150,7 +150,7 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 A later payment is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments seen (`answered`), so one the bank sends afterwards is told too. Later goes by `date`, not arrival. Payments after the common covered day are told too.
 
-When later payments hide the rhythm of a short history, the bill stays listed with them (`keptCancelledSeries`).
+"It goes on after all" is stored too (`cancelledOn` null). A bill with either answer stays listed when later payments hide its rhythm (`keptSeries`).
 
 A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find.
 

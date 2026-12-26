@@ -192,12 +192,15 @@ describe('Export all data', () => {
 		await app
 			.get(DataSource)
 			.getRepository(RecurringSeriesCancellation)
-			.insert({
-				accountId: owner.id,
-				seriesKey: 'example-series',
-				transactionIds: [garage.id],
-				cancelledOn: '2026-10-17',
-			});
+			.insert([
+				{
+					accountId: owner.id,
+					seriesKey: 'example-series',
+					transactionIds: [garage.id],
+					cancelledOn: '2026-10-17',
+				},
+				{accountId: owner.id, seriesKey: 'other-series', transactionIds: [garage.id], cancelledOn: null},
+			]);
 
 		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
 		const refused = await owner.agent
@@ -271,6 +274,7 @@ describe('Export all data', () => {
 		expect(data.recurringPayments).toEqual({
 			hidden: [],
 			cancelled: [expect.objectContaining({transactionIds: [garage.id], cancelledOn: '2026-10-17'})],
+			goingOn: [{seriesKey: 'other-series', transactionIds: [garage.id], createdAt: expect.any(String)}],
 			unlinked: [],
 		});
 		expect(data.transactions).toHaveLength(6);

@@ -58,7 +58,7 @@ import {
 	cancelledSeries,
 	decideOnSeries,
 	decidedSeries,
-	keptCancelledSeries,
+	keptSeries,
 } from './recurring-series-decisions';
 import {
 	type DetectedRecurringSeries,
@@ -114,6 +114,10 @@ export type RecurringBills = {
 	shownInAccounts: DetectedRecurringSeries[];
 };
 
+type Cancelled = RecurringSeriesCancellation & {cancelledOn: string};
+
+const isCancelled = (answer: RecurringSeriesCancellation): answer is Cancelled => answer.cancelledOn !== null;
+
 type Continuation = {
 	linked: boolean;
 	older: UndatedRecurringSeries;
@@ -141,7 +145,7 @@ type Detection = {
 type ReadState = {
 	detected: UndatedRecurringSeries[];
 	hidesBySeries: Map<string, RecurringSeriesHide[]>;
-	cancellationsBySeries: Map<string, RecurringSeriesCancellation[]>;
+	cancellationsBySeries: Map<string, Cancelled[]>;
 	continuationBySeries: Map<string, Continuation>;
 	unlinkIds: Set<string>;
 };
@@ -491,12 +495,14 @@ export class RecurringSeriesService {
 		{cancelledOn, answered = []}: RecurringSeriesCancelledUpdate,
 	): Promise<void> {
 		const {detected, series} = await this.findSeries(accountId, seriesKey);
-		if (cancelledOn !== null && series.direction !== 'EXPENSE')
+		if (series.direction !== 'EXPENSE')
 			throw invalidRequest([{field: 'cancelledOn', rule: 'Only a bill can be cancelled.'}]);
 		await this.cancellationRepository.manager.transaction(async (manager) => {
 			await lockOwner(manager, accountId);
-			if (cancelledOn === null) return decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, null);
-			const since = await this.paymentsAfter(accountId, series.transactionIds, cancelledOn, manager);
+			const since =
+				cancelledOn === null
+					? []
+					: await this.paymentsAfter(accountId, series.transactionIds, cancelledOn, manager);
 			const unanswered = new Set(since.map(({id}) => id).filter((id) => !answered.includes(id)));
 			const transactionIds = series.transactionIds.filter((id) => !unanswered.has(id));
 			await decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, {cancelledOn, transactionIds});
@@ -600,13 +606,12 @@ export class RecurringSeriesService {
 		]);
 		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);
 		const lost = cancellations.filter((decision) => !cancelledSeries(found, decision));
-		const detected = [...found, ...(await this.keptSeries(accountId, lost, found))];
+		const detected = [...found, ...(await this.readKept(accountId, lost, found))];
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
-		const cancellationsBySeries = assignDecisions(detected, cancellations, cancelledSeries);
+		const answered = assignDecisions(detected, cancellations, cancelledSeries);
+		const cancellationsBySeries = assignDecisions(detected, cancellations.filter(isCancelled), cancelledSeries);
 		return {
-			detected: detected.filter(
-				({key}) => hidesBySeries.has(key) || cancellationsBySeries.has(key) || !retail.has(key),
-			),
+			detected: detected.filter(({key}) => hidesBySeries.has(key) || answered.has(key) || !retail.has(key)),
 			hidesBySeries,
 			cancellationsBySeries,
 			continuationBySeries: continuations,
@@ -614,29 +619,28 @@ export class RecurringSeriesService {
 		};
 	}
 
-	private async keptSeries(
+	private async readKept(
 		accountId: Account['id'],
 		lost: readonly RecurringSeriesCancellation[],
 		detected: readonly UndatedRecurringSeries[],
 	): Promise<UndatedRecurringSeries[]> {
+		if (lost.length === 0) return [];
+		const rows = await selectColumns(
+			this.candidateRows(accountId, this.bankTransactionRepository)
+				.andWhere(
+					`transaction.merchantKey IN (
+						SELECT decided."merchantKey" FROM "bank_transactions" decided
+						WHERE decided."id" = ANY(:decidedIds) AND ${ownedBankAccountSql(':accountId', 'decided."bankAccountId"')}
+					)`,
+					{decidedIds: lost.flatMap(({transactionIds}) => transactionIds), accountId},
+				)
+				.orderBy('transaction.bookingDate', 'ASC')
+				.addOrderBy('transaction.id', 'ASC'),
+			CANDIDATE_COLUMNS,
+		).getRawMany<CandidateRow>();
+		const candidates = inferRecurringIdentities(rows.map(withParsedCents));
 		const kept: UndatedRecurringSeries[] = [];
-		for (const decision of lost) {
-			const rows = await selectColumns(
-				this.candidateRows(accountId, this.bankTransactionRepository)
-					.andWhere(
-						`transaction.merchantKey IN (
-							SELECT decided."merchantKey" FROM "bank_transactions" decided
-							WHERE decided."id" = ANY(:decidedIds) AND ${ownedBankAccountSql(':accountId', 'decided."bankAccountId"')}
-						)`,
-						{decidedIds: decision.transactionIds, accountId},
-					)
-					.orderBy('transaction.bookingDate', 'ASC')
-					.addOrderBy('transaction.id', 'ASC'),
-				CANDIDATE_COLUMNS,
-			).getRawMany<CandidateRow>();
-			const candidates = inferRecurringIdentities(rows.map(withParsedCents));
-			kept.push(...keptCancelledSeries(decision, candidates, [...detected, ...kept]));
-		}
+		for (const decision of lost) kept.push(...keptSeries(decision, candidates, [...detected, ...kept]));
 		return kept;
 	}
 

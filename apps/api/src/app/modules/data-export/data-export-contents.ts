@@ -35,7 +35,7 @@ export async function buildDataExport(
 		bankAccounts,
 		tags,
 		hidden,
-		cancelled,
+		cancellations,
 		unlinked,
 		fileLayouts,
 		imports,
@@ -121,7 +121,14 @@ export async function buildDataExport(
 			status: pending ? 'pending' : 'booked',
 		})),
 		tags,
-		recurringPayments: {hidden, cancelled, unlinked},
+		recurringPayments: {
+			hidden,
+			cancelled: cancellations.filter(({cancelledOn}) => cancelledOn !== null),
+			goingOn: cancellations
+				.filter(({cancelledOn}) => cancelledOn === null)
+				.map(({cancelledOn: _cancelledOn, ...answer}) => answer),
+			unlinked,
+		},
 		fileLayouts,
 		imports,
 		notificationSettings: pushPreferences.map(({accountId: _accountId, ...preferences}) => preferences),
