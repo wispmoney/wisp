@@ -120,7 +120,7 @@ export function scheduleOf(
     const month = own(thisMonth);
     const window = own(coming);
     return {
-      paidSince: series.filter((one) => !one.hidden && paidSince(one).length > 0),
+      paidSince: series.filter((one) => paidSince(one).length > 0),
       late: month.filter(({kind}) => kind === 'late'),
       waiting: month.filter(({kind, date}) => kind === 'coming' && date < today),
       coming: window,

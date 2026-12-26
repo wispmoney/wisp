@@ -110,7 +110,7 @@ export function PaymentList({
               series={series}
               detail={paidSinceDetail(series, today)}
               amount={paidSinceAmount(series)}
-              action={<PaidSinceAnswers series={series} asOf={today} />}
+              action={<PaidSinceAnswers series={series} />}
             />
           ))}
         </PaymentGroup>

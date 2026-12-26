@@ -80,8 +80,8 @@ export function recurringOf(agent: TestAgent) {
 		named: async (name: string, asOf?: string): Promise<RecurringSeries[]> =>
 			byName((await expenses(asOf)).series, name),
 		hide: (key: string, hidden = true) => agent.patch(`/recurring-series/${key}/hidden`).send({hidden}),
-		cancel: (key: string, cancelledOn: string | null = AS_OF) =>
-			agent.patch(`/recurring-series/${key}/cancelled`).send({cancelledOn}),
+		cancel: (key: string, cancelledOn: string | null = AS_OF, answered?: string[]) =>
+			agent.patch(`/recurring-series/${key}/cancelled`).send({cancelledOn, answered}),
 		link: (key: string, linked: boolean) => agent.patch(`/recurring-series/${key}/continuation`).send({linked}),
 		drill,
 		detail: async (transactionId: string, asOf = AS_OF) =>

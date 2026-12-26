@@ -146,12 +146,17 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 ## When the owner cancelled a bill
 
-"I cancelled this" is for bills only and says the payments stop, where hiding says they go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`), so nothing is expected, late or left to pay. What it paid this month stays counted.
+"I cancelled this" is for bills only: the payments stop, where hidden ones go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`); what it paid this month stays counted.
 
-A later payment never brings it back quietly: it is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. A payment counts as later by the day it was made (`date`), not the day it arrived. An earlier card payment booked later is no warning, nor is one on the same day. Payments after the common covered day are told too.
+A later payment never brings it back quietly: it is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments they saw (`answered`), so one the bank sends afterwards is told too. Later means made (`date`) after that day, not arrived after it. Payments after the common covered day are told too.
 
-A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find. When an earlier history is unlinked, it stays with the current one.
+A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find. After an unlink it stays with the current history.
 
 ## When the owner decides on a series
 
-Two decisions on a series must not race: lock the owner's account row (`SELECT id FROM accounts WHERE id = $1 FOR UPDATE`) inside the write transaction, re-read the decision state and return 409 when it changed. Test with two simultaneous requests (`Promise.all`) asserting exactly one success and one stored row.
+Two decisions on a series must not race: lock the owner's account row (`SELECT id FROM accounts WHERE id = $1 FOR UPDATE`) in the write transaction, then re-read the decisions.
+
+- **Hide and cancel** set a state (`decideOnSeries`): two equal ones both succeed and leave one row.
+- **Link and unlink** depend on the state that was read: return 409 when it changed.
+
+Test both with two simultaneous requests (`Promise.all`).

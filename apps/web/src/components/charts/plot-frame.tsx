@@ -54,6 +54,25 @@ export function ChartRoom() {
   return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
 }
 
+const BONE_HEIGHTS = [56, 72, 48, 64, 80, 52, 68, 60, 44, 76, 58, 70];
+
+export function BarBones({count, currency}: {count: number; currency: string}) {
+  return (
+    <PlotFrame ticks={[]} y={() => 0} currency={currency}>
+      <div aria-hidden data-bar-bones='' className='flex items-end'>
+        {Array.from({length: count}, (_, index) => (
+          <span key={index} className='flex h-full flex-1 items-end justify-center'>
+            <span
+              className='w-[72%] max-w-10 bg-bone motion-safe:animate-breathe'
+              style={{height: `${BONE_HEIGHTS[index % BONE_HEIGHTS.length]}%`}}
+            />
+          </span>
+        ))}
+      </div>
+    </PlotFrame>
+  );
+}
+
 export function GridLines({
   ticks,
   y,

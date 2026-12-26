@@ -1,11 +1,20 @@
 import type {Page} from '@playwright/test';
-import type {RecurringSeriesCancelledUpdate, ScopedRecurringSeriesLists} from '@wisp/contracts';
+import type {
+  RecurringSeriesCancelledUpdate,
+  RecurringSeriesHiddenUpdate,
+  ScopedRecurringSeriesLists,
+} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {toasts} from '../../utils/toasts';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   cancelSwitch,
   closeDetails,
@@ -40,7 +49,7 @@ const bills = () =>
     ),
   ]);
 
-async function cancelOn(page: Page, name: string, cancelledOn: string) {
+async function cancelOn(page: Page, name: string, cancelledOn: string, {hidden = false} = {}) {
   const lists = await page.request.get(`${API_URL}/recurring-series?asOf=${AS_OF}`, {
     headers: APP_ORIGIN_HEADERS,
   });
@@ -51,6 +60,11 @@ async function cancelOn(page: Page, name: string, cancelledOn: string) {
     headers: APP_ORIGIN_HEADERS,
   });
   expect(saved.status()).toBe(204);
+  const shown = await page.request.patch(`${API_URL}/recurring-series/${key}/hidden`, {
+    data: {hidden} satisfies RecurringSeriesHiddenUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(shown.status()).toBe(204);
 }
 
 for (const width of [390, 1280]) {
@@ -82,7 +96,9 @@ for (const width of [390, 1280]) {
       } finally {
         release();
       }
-      await expect(toasts(page)).toContainText("Couldn't mark this as cancelled. Try again.");
+      const failed = page.getByText("Couldn't mark this as cancelled. Try again.");
+      await expect(toasts(page).filter({has: failed})).toBeVisible();
+      expect(await countAfterToasts(page, failed.filter({visible: true}))).toBe(1);
       await expect(say).toBeEnabled();
       await toasts(page).getByRole('button', {name: 'Close'}).click();
       await page.unroute('**/recurring-series/*/cancelled');
@@ -118,7 +134,7 @@ for (const width of [390, 1280]) {
       await expect(properties(page).first()).toHaveText('ExpectedSat 10 Oct · 5 days late');
     });
 
-    test('a payment after the person cancelled a bill is told with that payment, and either answer settles it', async ({
+    test('a payment after the person cancelled a bill is told on Upcoming with that payment until they say it was the last one', async ({
       page,
     }) => {
       await cancelOn(page, STREAMING, '2026-10-01');
@@ -127,22 +143,78 @@ for (const width of [390, 1280]) {
       await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
       await expect(row(taken, STREAMING)).toContainText('€14.99');
       await expectNoHorizontalOverflow(page);
+      const asked = await boxOf(row(taken, STREAMING));
+      await page.context().setOffline(true);
+      await expect(taken).toContainText('Offline\u00a0· Connect to change this');
+      await expect(taken.getByRole('button', {name: 'It was the last one'})).toBeHidden();
+      expect(layoutShifts(asked, await boxOf(row(taken, STREAMING)))).toEqual([]);
+      await page.context().setOffline(false);
       await taken.getByRole('button', {name: 'It was the last one'}).click();
       await expect(taken).toBeHidden();
       await toasts(page).getByRole('button', {name: 'Undo'}).click();
       await expect(taken).toBeVisible();
+      await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
+    });
 
+    test('the details of a cancelled bill paid after that ask about it, say when an answer was not saved, and take it on Try again', async ({
+      page,
+    }) => {
+      await cancelOn(page, STREAMING, '2026-10-01');
+      await page.goto('/upcoming');
+      const taken = section(page, 'Paid after you cancelled');
       await row(taken, STREAMING).getByRole('button').first().click();
       const warning = detail(page).locator('[data-paid-since]');
       await expect(warning).toContainText(
         'You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.',
       );
-      await warning.getByRole('button', {name: 'It goes on after all'}).click();
+      const lastOne = warning.getByRole('button', {name: 'It was the last one'});
+      await animationsSettled(detail(page));
+      const before = await boxOf(warning);
+      const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
+        then: (route) => fulfillError(route, 500),
+      });
+      await lastOne.click();
+      try {
+        await expect(warning.getByRole('button', {name: 'Saving…'})).toBeVisible();
+        await expect(cancelSwitch(page)).toBeChecked();
+        await expect(cancelSwitch(page)).toBeDisabled();
+      } finally {
+        release();
+      }
+      const failed = page.getByText("Couldn't mark this as cancelled. Try again.");
+      await expect(warning.getByRole('status')).toContainText('Try again.');
+      const tryAgain = warning.getByRole('button', {name: 'Try again'});
+      await expect(tryAgain).toBeFocused();
+      await expect(cancelSwitch(page)).toHaveAccessibleDescription(/^It has ended/);
+      expect(await countAfterToasts(page, failed.filter({visible: true}))).toBe(1);
+      expect(layoutShifts(before, await boxOf(warning))).toEqual([]);
+      await page.unroute('**/recurring-series/*/cancelled');
+      await tryAgain.click();
       await expect(warning).toBeHidden();
+      await expect(detail(page)).toContainText('Cancelled 1 Oct');
+      await expect(cancelSwitch(page)).toBeChecked();
+
+      await cancelSwitch(page).click();
       await expect(cancelSwitch(page)).not.toBeChecked();
       await expect(properties(page).first()).toHaveText('Next paymentTue 3 Nov · in 19 days');
       await closeDetails(page);
       await expect(row(section(page, 'Tuesday 3 November'), STREAMING)).toBeVisible();
+    });
+
+    test('a hidden bill the person cancelled is told too when it was paid after that, and goes on when they say so', async ({
+      page,
+    }) => {
+      await cancelOn(page, STREAMING, '2026-10-01', {hidden: true});
+      await page.goto('/upcoming');
+      const taken = section(page, 'Paid after you cancelled');
+      await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
+      await page.getByRole('tab', {name: 'Income'}).click();
+      const bills = page.getByRole('tab', {name: 'Bills'});
+      await expect(bills).toHaveAccessibleName(/1 paid after you cancelled/);
+      await bills.click();
+      await taken.getByRole('button', {name: 'It goes on after all'}).click();
+      await expect(taken).toBeHidden();
+      await expect(toasts(page)).toContainText(`${STREAMING} is no longer marked as cancelled.`);
     });
   });
 }

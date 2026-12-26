@@ -44,6 +44,11 @@ export type RecurringSeriesCancelledUpdate = {
 	 * paid later. `null` takes the cancellation back. Only a bill can be cancelled.
 	 */
 	cancelledOn: string | null;
+	/**
+	 * Every payment dated after `cancelledOn` the owner has answered with "It was the last one": those move from
+	 * `paidSince` to `answered`. The list replaces the stored one; left out, it is empty.
+	 */
+	answered?: string[];
 };
 
 /** `PATCH /recurring-series/:key/continuation` body. */
@@ -91,8 +96,13 @@ export type RecurringPaidSince = {id: string; date: string; amount: string};
 export type RecurringCancellation = {
 	/** The day they said so. */
 	on: string;
-	/** Oldest first, also ones after the day the lists count through. Empty while nothing was taken since. */
+	/**
+	 * The payments since that the owner hasn't answered yet, oldest first, also ones after the day the lists count
+	 * through.
+	 */
 	paidSince: RecurringPaidSince[];
+	/** Ids of the payments since that the owner answered. */
+	answered: string[];
 };
 
 /**
@@ -353,6 +363,7 @@ export const recurringSeriesHiddenUpdateSchema = z.object({
 }) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;
 export const recurringSeriesCancelledUpdateSchema = z.object({
 	cancelledOn: calendarDate().nullable(),
+	answered: z.array(z.uuid()).optional(),
 }) satisfies z.ZodType<RecurringSeriesCancelledUpdate>;
 export const recurringContinuationUpdateSchema = z.object({
 	linked: z.boolean(),

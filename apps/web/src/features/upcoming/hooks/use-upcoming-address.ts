@@ -67,6 +67,18 @@ export function useUpcomingAddress(search: RecurringSearch) {
     router.history.go(openedAt - 1 - index);
   };
 
+  const leaveOpened = (
+    openedAt: 'seriesOpenedAt' | 'allRecurringOpenedAt',
+    next: Partial<RecurringSearch>,
+    {changesEntry = false} = {},
+  ) => {
+    const {state} = router.history.location;
+    const own = state[openedAt];
+    if (own !== undefined) return goBackTo(own, next, {changesEntry});
+    const later = state.seriesOpenedAt ?? state.paymentOpenedAt;
+    goBackTo(later, next, {changesEntry: true});
+  };
+
   const openerNow = useCallback((key: string | undefined) => {
     const {button = null, place = 0} = opener.current ?? {};
     if (button?.isConnected) return button;
@@ -127,17 +139,14 @@ export function useUpcomingAddress(search: RecurringSearch) {
     opener.current ??= {button: null, place: 0};
     keepRowInView(ROWS, openerNow(series));
     holdPageScroll();
-    goBackTo(router.history.location.state.seriesOpenedAt, {
-      series: undefined,
-      payment: undefined,
-    });
+    leaveOpened('seriesOpenedAt', {series: undefined, payment: undefined});
   };
 
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     opener.current = null;
     if (series) holdPageScroll();
-    goBackTo(
-      router.history.location.state.seriesOpenedAt,
+    leaveOpened(
+      'seriesOpenedAt',
       {series: undefined, payment: undefined, ...next},
       {changesEntry: true},
     );
@@ -154,7 +163,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
 
   const leaveAll = () => {
     opener.current = null;
-    goBackTo(router.history.location.state.allRecurringOpenedAt, {
+    leaveOpened('allRecurringOpenedAt', {
       view: undefined,
       series: undefined,
       payment: undefined,

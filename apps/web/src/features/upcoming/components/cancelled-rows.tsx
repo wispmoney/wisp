@@ -1,21 +1,21 @@
 import type {RecurringSeries} from '@wisp/contracts';
 
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
-import {cancelled} from '../utils/cancelling';
-import {CancelAnswer, CancelledAnswers} from './cancelled-answers';
+import {cancel} from '../utils/series-change';
+import {Answers, CancelAnswer, CancelledAnswers} from './cancelled-answers';
 
-type RowActionProps = {series: RecurringSeries; asOf: string};
-
-export function SayCancelled({series, asOf}: RowActionProps) {
-  const updates = useUpdateRecurringSeries();
+export function SayCancelled({series, asOf}: {series: RecurringSeries; asOf: string}) {
+  const updates = useUpdateRecurringSeries(series);
   return (
-    <CancelAnswer change={cancelled(series, asOf)} updates={updates}>
-      I cancelled this
-    </CancelAnswer>
+    <Answers>
+      <CancelAnswer change={cancel(series, asOf)} updates={updates}>
+        I cancelled this
+      </CancelAnswer>
+    </Answers>
   );
 }
 
-export function PaidSinceAnswers(props: RowActionProps) {
-  const updates = useUpdateRecurringSeries();
-  return <CancelledAnswers {...props} updates={updates} />;
+export function PaidSinceAnswers({series}: {series: RecurringSeries}) {
+  const updates = useUpdateRecurringSeries(series);
+  return <CancelledAnswers series={series} updates={updates} />;
 }

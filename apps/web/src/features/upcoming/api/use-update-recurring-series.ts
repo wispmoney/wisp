@@ -1,101 +1,44 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {
-  RecurringContinuationUpdate,
-  RecurringSeriesCancelledUpdate,
-  RecurringSeriesHiddenUpdate,
-} from '@wisp/contracts';
-import {useState} from 'react';
+import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import {useCallback, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {HttpError, api, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
-import {saveFailureText} from '@/utils/save-failure';
+import {useFailureReport} from '@/hooks/use-failure-report';
+import {useLocalDate} from '@/hooks/use-local-date';
+import {HttpError, api} from '@/utils/api';
 
-import type {Cancelling} from '../utils/cancelling';
+import {relinkedSeries} from '../utils/relinked-series';
+import {
+  type ChangeKind,
+  type SeriesChange,
+  failedText,
+  failedTexts,
+  inverseOf,
+  requestOf,
+  savedText,
+} from '../utils/series-change';
 
-export type SeriesChange =
-  | {kind: 'hidden'; key: string; hidden: boolean}
-  | {kind: 'linked'; key: string; linked: boolean; previousName: string}
-  | Cancelling;
+export type SavePlace = ChangeKind | 'answer';
 
-export type SaveFailure = {change: SeriesChange; text: string};
+type Save = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
 
-function request(change: SeriesChange) {
-  const url = `/recurring-series/${change.key}`;
-  switch (change.kind) {
-    case 'hidden':
-      return {
-        url: `${url}/hidden`,
-        body: {hidden: change.hidden} satisfies RecurringSeriesHiddenUpdate,
-      };
-    case 'linked':
-      return {
-        url: `${url}/continuation`,
-        body: {linked: change.linked} satisfies RecurringContinuationUpdate,
-      };
-    case 'cancelled':
-      return {
-        url: `${url}/cancelled`,
-        body: {cancelledOn: change.on} satisfies RecurringSeriesCancelledUpdate,
-      };
-  }
-}
-
-function inverse(change: SeriesChange): SeriesChange {
-  switch (change.kind) {
-    case 'hidden':
-      return {...change, hidden: !change.hidden};
-    case 'linked':
-      return {...change, linked: !change.linked};
-    case 'cancelled':
-      return {...change, on: change.before, before: change.on};
-  }
-}
-
-const undoId = (change: SeriesChange) =>
-  change.kind === 'linked'
-    ? `recurring-linked-${change.previousName}`
-    : `recurring-${change.kind}-${change.key}`;
-
-function message(change: SeriesChange) {
-  switch (change.kind) {
-    case 'hidden':
-      return change.hidden ? 'Hidden from recurring payments.' : 'Counted as recurring again.';
-    case 'linked':
-      return change.linked
-        ? `Linked with ${change.previousName} again.`
-        : `Unlinked from ${change.previousName}.`;
-    case 'cancelled':
-      return change.on
-        ? `${change.name} is marked as cancelled.`
-        : `${change.name} is no longer marked as cancelled.`;
-  }
-}
-
-export function failureOf(change: SeriesChange) {
-  switch (change.kind) {
-    case 'hidden':
-      return change.hidden
-        ? "Couldn't hide this recurring payment. Try again."
-        : "Couldn't count this as recurring again. Try again.";
-    case 'linked':
-      return change.linked
-        ? `Couldn't link with ${change.previousName}. Try again.`
-        : `Couldn't unlink from ${change.previousName}. Try again.`;
-    case 'cancelled':
-      return change.on
-        ? "Couldn't mark this as cancelled. Try again."
-        : "Couldn't take back the cancellation. Try again.";
-  }
-}
-
-export function useUpdateRecurringSeries({
-  showsFailures = () => false,
-}: {showsFailures?: () => boolean} = {}) {
+export function useUpdateRecurringSeries(series: RecurringSeries) {
   const queryClient = useQueryClient();
-  const [failed, setFailed] = useState<SaveFailure | null>(null);
-  const refresh = (change: SeriesChange) =>
+  const today = useLocalDate();
+  const listedSeries = () => {
+    const lists = queryClient.getQueryData<RecurringSeriesLists>(recurringQueryKeys.lists(today));
+    return lists ? [...lists.expenses.series, ...lists.income.series] : [];
+  };
+  const failures = {
+    hidden: useFailureReport(failedTexts('hidden', series)),
+    linked: useFailureReport(failedTexts('linked', series)),
+    cancelled: useFailureReport(failedTexts('cancelled', series)),
+    answer: useFailureReport(failedTexts('cancelled', series)),
+  };
+  const [answered, setAnswered] = useState<SeriesChange | null>(null);
+  const refresh = ({change}: Save) =>
     Promise.all([
       queryClient.invalidateQueries({
         queryKey: recurringQueryKeys.root,
@@ -103,38 +46,58 @@ export function useUpdateRecurringSeries({
       }),
       queryClient.invalidateQueries({queryKey: dashboardQueryKeys.standsOutRoot}),
     ]);
-  const {mutateAsync, isPending, variables} = useMutation<void, HttpError, SeriesChange>({
-    mutationFn: async (change) => {
-      const {url, body} = request(change);
+  const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Save>({
+    mutationFn: async ({change, target}) => {
+      const {url, body} = requestOf(change, target);
       await api.patch<void>(url, body, {failsInPlace: true});
     },
-    onSuccess: (_, change) => refresh(change),
-    onError: (_, change) => void refresh(change),
+    onSuccess: (_, save) => refresh(save),
+    onError: (_, save) => void refresh(save),
   });
 
-  const save = async (change: SeriesChange, undoable: boolean) => {
-    setFailed(null);
+  const save = async (next: Save, isUndo: boolean) => {
+    const {change} = next;
+    const known = new Set(listedSeries().map(({key}) => key));
+    if (next.place === 'answer') setAnswered(change);
+    const fail = failures[next.place].attempt(failedText(change));
     try {
-      await mutateAsync(change);
+      await mutateAsync(next);
     } catch (error) {
-      if (wasToasted(error)) return;
-      if (showsFailures()) setFailed({change, text: saveFailureText(error, failureOf(change))});
-      else if (!reportedAsOfflineOrRateLimit(error)) notice.failure(failureOf(change));
+      fail(error);
       return;
     }
-    const id = undoId(change);
+    const id = `recurring-${change.kind}-${change.series.key}`;
+    const undo = () => {
+      const listed = listedSeries();
+      const target =
+        listed.find(({key}) => key === change.series.key) ??
+        relinkedSeries(change.series, listed, known) ??
+        change.series;
+      return save({change: inverseOf(change), target, place: change.kind}, true);
+    };
     notice.close(id);
-    notice(
-      message(change),
-      undoable ? {id, action: {label: 'Undo', run: () => save(inverse(change), false)}} : {},
-    );
+    notice(savedText(change), isUndo ? {} : {id, action: {label: 'Undo', run: undo}});
   };
 
+  const {trackOpen: trackHidden} = failures.hidden;
+  const {trackOpen: trackLinked} = failures.linked;
+  const {trackOpen: trackCancelled} = failures.cancelled;
+  const {trackOpen: trackAnswer} = failures.answer;
+  const trackOpen = useCallback(
+    (open: boolean) => {
+      for (const track of [trackHidden, trackLinked, trackCancelled, trackAnswer]) track(open);
+    },
+    [trackHidden, trackLinked, trackCancelled, trackAnswer],
+  );
+
   return {
-    update: (change: SeriesChange) => save(change, true),
+    update: (change: SeriesChange, place: SavePlace = change.kind) =>
+      save({change, target: change.series, place}, false),
     isPending,
     saving: isPending ? (variables ?? null) : null,
-    failed,
+    failures,
+    failedAnswer: failures.answer.failed ? answered : null,
+    trackOpen,
   };
 }
 

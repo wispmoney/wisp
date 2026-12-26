@@ -9,7 +9,7 @@ import {formatBankTransactionCompactDate} from '../../../src/features/banking/ut
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
-import {atLargeText, boxOf, scrollUnderFinger} from '../../utils/layout';
+import {atLargeText, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -315,7 +315,7 @@ for (const width of [390, 1280]) {
     const link = eighth.getByRole('link');
     const id = newest(8)[7];
     await wheelDetailsTo(page, eighth, 120);
-    const top = (await boxOf(eighth)).y;
+    const place = await boxOf(eighth);
     const release = await holdRequests(page, `**/bank-transactions/${id}`);
     const payment = page.getByRole('button', {name: 'Close transaction details'});
     try {
@@ -330,17 +330,34 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', {name: 'Back to recurring payment'}).click();
     await expect(page).not.toHaveURL(/[?&]payment=/);
     await expect(link).toBeFocused();
-    expect((await boxOf(eighth)).y).toBeCloseTo(top, 0);
+    expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
 
     await link.press('Enter');
     await expect(payment).toBeVisible();
     await page.goBack();
     await expect(link).toBeFocused();
-    expect((await boxOf(eighth)).y).toBeCloseTo(top, 0);
+    expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
     await page.goBack();
     await expect(detail(page)).toBeHidden();
     await expect(page).toHaveURL(/\/upcoming$/);
     await expect(row(page, longHistory).first().getByRole('button').first()).toBeFocused();
+  });
+
+  test(`at ${width}px closing a payment opened from a link to its recurring payment leaves Upcoming, and Back returns to the page before`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await openLongHistory(page, bankData);
+    const link = page.url();
+    await page.goto('/accounts');
+    await page.goto(link);
+    await listedPayments(page, longHistory).first().getByRole('link').click();
+    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(page).toHaveURL(/\/upcoming$/);
+    await expect(detail(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/accounts$/);
   });
 }
 

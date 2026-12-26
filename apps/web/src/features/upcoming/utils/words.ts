@@ -9,10 +9,13 @@ import {parseCalendarDate} from '@/utils/month';
 
 import {sumCents} from './schedule';
 
+export const OFFLINE = 'Offline\u00a0· Connect to change this';
+
 export const paymentsLabel = (count: number) => countLabel(count, 'payment');
 export const windowCount = (count: number, direction: RecurringSeriesDirection) =>
   `${countLabel(count, direction === 'INCOME' ? 'payment' : 'bill')} in the next 30 days`;
 
+export const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
 export const monthName = (date: string) => format(parseCalendarDate(date), 'MMMM');
 
 const withYearUnless = (date: string, today: string, pattern: string) =>

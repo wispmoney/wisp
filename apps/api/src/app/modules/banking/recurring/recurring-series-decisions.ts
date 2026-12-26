@@ -1,11 +1,13 @@
-import type {EntityManager} from 'typeorm';
+import {type EntityManager, In} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
 import {ownedBankAccountSql} from '../owned-rows-sql';
+import {RecurringSeriesCancellation} from './recurring-series-cancellation.entity';
 import type {UndatedRecurringSeries} from './recurring-series-detection';
+import {RecurringSeriesHide} from './recurring-series-hide.entity';
 
 const DECISION_TABLES = {
 	hidden: 'recurring_series_hides',
@@ -14,6 +16,26 @@ const DECISION_TABLES = {
 type SeriesDecision = keyof typeof DECISION_TABLES;
 
 type Decided = {seriesKey: string; transactionIds: string[]};
+
+const DECISIONS = {
+	hidden: {entity: RecurringSeriesHide, find: decidedSeries},
+	cancelled: {entity: RecurringSeriesCancellation, find: cancelledSeries},
+} as const;
+
+export async function decideOnSeries(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	decided: SeriesDecision,
+	detected: readonly UndatedRecurringSeries[],
+	seriesKey: string,
+	next: Partial<RecurringSeriesCancellation> | null,
+): Promise<void> {
+	const {entity, find} = DECISIONS[decided];
+	const stored = await manager.find(entity, {where: {accountId: ownerId}});
+	const superseded = assignDecisions(detected, stored, find).get(seriesKey) ?? [];
+	if (superseded.length > 0) await manager.delete(entity, {id: In(superseded.map(({id}) => id)), accountId: ownerId});
+	if (next) await manager.insert(entity, {...next, accountId: ownerId, seriesKey});
+}
 
 export async function replaceDecidedSeriesPayments(
 	manager: EntityManager,
@@ -98,16 +120,23 @@ type FindDecided = (
 	decision: Decided,
 ) => UndatedRecurringSeries | undefined;
 
-export const decidedSeries: FindDecided = (detected, decision) =>
-	detected.find(({key}) => key === decision.seriesKey) ?? seriesSharingMostPayments(detected, decision);
+export function decidedSeries(
+	detected: readonly UndatedRecurringSeries[],
+	decision: Decided,
+): UndatedRecurringSeries | undefined {
+	return detected.find(({key}) => key === decision.seriesKey) ?? seriesSharingMostPayments(detected, decision);
+}
 
-export const cancelledSeries: FindDecided = (detected, decision) => {
+export function cancelledSeries(
+	detected: readonly UndatedRecurringSeries[],
+	decision: Decided,
+): UndatedRecurringSeries | undefined {
 	const latest = decision.transactionIds.at(-1);
 	return (
 		detected.find(({transactionIds}) => latest !== undefined && transactionIds.includes(latest)) ??
 		decidedSeries(detected, decision)
 	);
-};
+}
 
 export function assignDecisions<Decision extends Decided>(
 	detected: readonly UndatedRecurringSeries[],

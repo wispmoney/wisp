@@ -23,6 +23,7 @@ import {
 import {
   amount,
   calendar,
+  cancelSwitch,
   closeButton,
   detail as detailOf,
   figureOf,
@@ -179,8 +180,32 @@ async function readChartOf(page: Page, series: RecurringSeries) {
   expect.soft(layoutShifts(before.height, (await boxOf(amount(page))).height)).toEqual([]);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  await chart.press('Escape');
-  await expect(amount(page)).toHaveText(/about/);
+}
+
+async function readPaidSince(
+  page: Page,
+  all: RecurringSeries[],
+  width: number,
+  large: (check: () => Promise<void>) => Promise<void>,
+) {
+  const cancelled = all.find(({cancellation}) => cancellation?.paidSince.length);
+  if (!cancelled) return;
+  if (width < 1000) await page.keyboard.press('Escape');
+  await seriesRow(page, cancelled).getByRole('button').first().click();
+  await expect(detailOf(page)).toContainText(cancelled.name);
+  const warning = detailOf(page).locator('[data-paid-since]');
+  const fits = async () => {
+    await expect(warning.getByText(/^You cancelled this on 28 Dec 2025\./)).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(warning.getByRole('button', {name: 'It goes on after all'})).toBeInViewport({
+      ratio: 1,
+    });
+    await expectNoHorizontalOverflow(page);
+    expect.soft(await brokenAmounts(page)).toEqual([]);
+  };
+  await fits();
+  await large(fits);
 }
 
 async function loadAllPayments(
@@ -316,6 +341,7 @@ async function expectDetailsFit(
   expect.soft(await cutProperties(page)).toEqual([]);
   await readChartOf(page, counted);
   await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+  await readPaidSince(page, all, width, withDetailsAtLargeText);
   await loadAllPayments(page, data, width, withDetailsAtLargeText);
 
   expect(errors).toEqual([]);
@@ -495,39 +521,30 @@ for (const width of [1440, 390]) {
     const release = await holdRequests(page, '**/bank-transactions?**', {
       when: (request) => new URL(request.url()).searchParams.has('filter[recurringSeriesKey]'),
     });
-    const details = page.getByRole('region', {name: 'Recurring payment details'});
-    const parts = () =>
-      details.evaluate((root) => {
-        const top = root.getBoundingClientRect().top;
-        const box = (selector: string) => {
-          const {y, height} = root.querySelector(selector)!.getBoundingClientRect();
-          return {y: y - top, height};
-        };
-        const loading = root.querySelector('[aria-label="Loading payments chart"]');
-        return {
-          chart: box(
-            loading
-              ? '[aria-label="Loading payments chart"]'
-              : 'section[aria-labelledby="payment-chart-heading"]',
-          ),
-          facts: box('dl'),
-          payments: box('#series-payments-heading'),
-          firstRow: box(
-            loading ? 'ul[aria-label="Loading payments"] > li' : 'ul[aria-label^="Payments"] > li',
-          ).y,
-        };
-      });
+    const details = detailOf(page);
+    const rows = details
+      .getByRole('status', {name: 'Loading payments'})
+      .or(details.getByRole('list', {name: /^Payments to /}));
+    const parts = async () => ({
+      chart: await boxOf(details.getByRole('region', {name: /^Last \d+ payments$/})),
+      facts: await boxOf(details.locator('[data-facts]')),
+      switches: await boxOf(cancelSwitch(page)),
+      rows: (await boxOf(rows)).y,
+    });
     let before;
     try {
       await page.goto(`/upcoming?series=${variable.key}`);
-      await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
+      await expect(details.getByText('Loading payments chart')).toBeAttached();
+      await expect(details.locator('[data-bar-bones]')).toBeVisible();
+      await expect(details.getByRole('status', {name: 'Loading payments'})).toBeAttached();
       await page.evaluate(() => document.fonts.ready);
       await animationsSettled(details);
       before = await parts();
     } finally {
       release();
     }
-    await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
+    await expect(paymentChart(page)).toBeVisible();
+    await expect(details.getByRole('list', {name: /^Payments to /})).toBeVisible();
     expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }

@@ -331,6 +331,24 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
         lastDate: '2026-03-03',
       }),
       recurringSeries({
+        key: key(19),
+        name: 'Example International Broadcasting Company B.V. Television Department',
+        typicalAmount: '98765.43',
+        latestAmount: '98765.43',
+        monthlyEquivalent: '98765.43',
+        status: 'ENDED',
+        lastDate: '2026-10-10',
+        cancellation: {
+          on: '2025-12-28',
+          paidSince: ['2026-08-10', '2026-09-10', '2026-10-10'].map((date, index) => ({
+            id: `00000000-0000-4000-8000-0000000004${index}0`,
+            date,
+            amount: '98765.43',
+          })),
+          answered: [],
+        },
+      }),
+      recurringSeries({
         key: key(17),
         name: 'Example Hidden Transfer',
         hidden: true,

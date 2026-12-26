@@ -37,8 +37,14 @@ export function paymentPoints(
 
 export const chartTitle = (count: number) => `Last ${count} payments`;
 
-export const pointsShown = ({transactionCount}: RecurringSeries) =>
-  Math.min(MOST_POINTS, transactionCount);
+export function pointsShown(
+  {amountKind, transactionCount}: RecurringSeries,
+  points: readonly PaymentPoint[] | undefined,
+) {
+  if (amountKind !== 'VARIABLE') return 0;
+  const count = points?.length ?? Math.min(MOST_POINTS, transactionCount);
+  return count < 2 ? 0 : count;
+}
 
 export function chartSummary(series: RecurringSeries, points: readonly PaymentPoint[]) {
   const amounts = points.map(({cents}) => cents);

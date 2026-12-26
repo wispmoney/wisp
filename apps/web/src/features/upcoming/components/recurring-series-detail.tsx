@@ -2,12 +2,15 @@ import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {ChartRoom} from '@/components/charts/plot-frame';
+import {BarBones, ChartRoom} from '@/components/charts/plot-frame';
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {Figure} from '@/components/core/figure';
+import {Figure, FigureRoom} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {FormMessage} from '@/components/core/form-message';
+import {GivesWay} from '@/components/core/gives-way';
 import {Identity} from '@/components/core/identity';
+import {LineBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
@@ -27,6 +30,7 @@ import {
 } from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {drawTransaction} from '@/features/transactions/components/transaction-drawing';
+import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -39,7 +43,7 @@ import type {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, pointsShown} from '../utils/payment-points';
-import {paymentsLabel, shortDay} from '../utils/words';
+import {monthYear, paymentsLabel, shortDay} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
@@ -48,7 +52,6 @@ const FIRST_ROWS = 10;
 const RISE = {warning: 'text-attention', success: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
-const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
 
 export type ShownPayments = ReturnType<typeof useListedTransactions> & {
   query: ReturnType<typeof useGetRecurringPayments>;
@@ -94,6 +97,7 @@ export function RecurringSeriesDetail({
       ?.focus({preventScroll: true});
   }, [pressedRef]);
   const [picked, setPicked] = useState<number | null>(null);
+  const charted = pointsShown(series, payments.query.data && points);
   const point = picked === null ? undefined : points[picked];
   const figure = (cents: number) => signed(series, centsMoney(cents, series.currency));
   const usual = signed(series, formatAmount(series));
@@ -120,10 +124,10 @@ export function RecurringSeriesDetail({
       {paidSince(series).length > 0 && (
         <PaidSinceCancelling series={series} asOf={asOf} updates={updates} />
       )}
-      {series.amountKind === 'VARIABLE' ? (
+      {charted > 0 && (
         <ChartSection
-          series={series}
-          points={points}
+          count={charted}
+          currency={series.currency}
           payments={payments}
           chartFailure={chartFailure}
         >
@@ -137,9 +141,8 @@ export function RecurringSeriesDetail({
             />
           )}
         </ChartSection>
-      ) : (
-        <PriceHistory series={series} />
       )}
+      <PriceHistory series={series} />
       <SeriesFacts series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
       <SeriesSwitches series={series} asOf={asOf} updates={updates} />
       <PaymentRows
@@ -180,8 +183,12 @@ function PaidSinceCancelling({
         message={{
           kind: 'warning',
           title: 'Money was still taken',
-          text: paidSinceSentence(series, asOf),
-          action: <CancelledAnswers series={series} asOf={asOf} updates={updates} />,
+          text: (
+            <GivesWay failure={updates.failures.answer.inPlace} announced={false}>
+              {paidSinceSentence(series, asOf)}
+            </GivesWay>
+          ),
+          action: <CancelledAnswers series={series} updates={updates} />,
         }}
       />
     </div>
@@ -189,21 +196,20 @@ function PaidSinceCancelling({
 }
 
 function ChartSection({
-  series,
-  points,
+  count,
+  currency,
   payments: {query, failure},
   chartFailure,
   children,
 }: {
-  series: RecurringSeries;
-  points: PaymentPoint[];
+  count: number;
+  currency: string;
   payments: ShownPayments;
   chartFailure: Failure | undefined;
   children: ReactNode;
 }) {
-  const count = query.data ? points.length : pointsShown(series);
-  if (count < 2) return null;
   const isDrawn = Boolean(query.data && children);
+  const isLoading = !failure && !chartFailure;
   return (
     <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
       {isDrawn ? (
@@ -211,15 +217,21 @@ function ChartSection({
       ) : (
         <div className='grid *:col-start-1 *:row-start-1'>
           <div>
-            <div className='min-h-control pb-1.5' />
-            <ChartRoom />
+            <div className='flex min-h-control items-center pb-1.5'>
+              {isLoading && <LineBone className='h-3 w-40' />}
+            </div>
+            {isLoading ? <BarBones count={count} currency={currency} /> : <ChartRoom />}
             <div className='min-h-link' />
           </div>
-          {failure && <PaymentsFailed failure={failure} />}
+          {failure && (
+            <p className='py-3 text-detail text-ink-quiet'>
+              The chart appears once the payments load
+            </p>
+          )}
           {!failure && chartFailure && (
             <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
           )}
-          {!failure && !chartFailure && (
+          {isLoading && (
             <p role='status' className='sr-only'>
               Loading payments chart
             </p>
@@ -229,10 +241,6 @@ function ChartSection({
     </PropertyGroup>
   );
 }
-
-const PaymentsFailed = ({failure}: {failure: Failure}) => (
-  <FailedLoad titleAs='h3' showsCode title="Couldn't load payments" failure={failure} />
-);
 
 function PriceHistory({series}: {series: RecurringSeries}) {
   const runs = series.priceHistory;
@@ -362,11 +370,12 @@ function WhenDue({
     return (
       <PropertyRow
         label='Expected'
+        oneLine
         value={
           <>
             {weekday(date)}
             <span className='block min-h-lh text-ink-quiet'>
-              {banks.length > 0 && noDataYet(banks)[0].text}
+              {banks.length > 0 && <FittingText texts={noDataYet(banks)} />}
             </span>
           </>
         }
@@ -398,7 +407,7 @@ function PaymentRows({
   const isIncome = series.direction === 'INCOME';
   const pages = query.data?.pages;
   const total = pages?.[pages.length - 1].total ?? series.transactionCount;
-  const failsHere = failure && series.amountKind !== 'VARIABLE';
+  const {items, longest} = useListedAmounts(listed);
   return (
     <PropertyGroup
       title='Payments'
@@ -413,39 +422,43 @@ function PaymentRows({
           <RowBones count={Math.min(FIRST_ROWS, total)} />
         </div>
       )}
-      {failsHere && <PaymentsFailed failure={failure} />}
+      {failure && (
+        <FailedLoad titleAs='h3' showsCode title="Couldn't load payments" failure={failure} />
+      )}
       {query.data && (
         <>
-          <ul
-            aria-label={`Payments ${isIncome ? 'from' : 'to'} ${series.name}`}
-            className='flex flex-col'
-          >
-            {listed.map((transaction) => (
-              <li
-                key={transaction.id}
-                data-transaction-id={transaction.id}
-                className='@container/rows min-h-row'
-              >
-                <RowLink
-                  look='list'
-                  to='/transactions'
-                  search={{recurringSeriesKey: series.key, transactionId: transaction.id}}
-                  onClick={(event) => {
-                    if (opensNewTab(event)) return;
-                    event.preventDefault();
-                    onOpen(transaction.id);
-                  }}
-                  leading={<MerchantMark transaction={transaction} />}
-                  {...drawTransaction({
-                    transaction,
-                    account: null,
-                    second: undefined,
-                    dateInDetail: formatBankTransactionCompactDate(transaction.date),
-                  })}
-                />
-              </li>
-            ))}
-          </ul>
+          <FigureRoom as='column' longest={longest}>
+            <ul
+              aria-label={`Payments ${isIncome ? 'from' : 'to'} ${series.name}`}
+              className='flex flex-col'
+            >
+              {items.map(({transaction, second}) => (
+                <li
+                  key={transaction.id}
+                  data-transaction-id={transaction.id}
+                  className='@container/rows min-h-row'
+                >
+                  <RowLink
+                    look='list'
+                    to='/transactions'
+                    search={{recurringSeriesKey: series.key, transactionId: transaction.id}}
+                    onClick={(event) => {
+                      if (opensNewTab(event)) return;
+                      event.preventDefault();
+                      onOpen(transaction.id);
+                    }}
+                    leading={<MerchantMark transaction={transaction} />}
+                    {...drawTransaction({
+                      transaction,
+                      account: null,
+                      second,
+                      dateInDetail: formatBankTransactionCompactDate(transaction.date),
+                    })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </FigureRoom>
           <ListEnd
             pages={more}
             loaded={listed.length}

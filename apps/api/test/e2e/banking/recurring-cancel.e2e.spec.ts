@@ -54,7 +54,7 @@ describe('Cancel a recurring bill', () => {
 		await owner.cancel(streaming.key).expect(204);
 
 		const after = await read();
-		const cancellation = {on: AS_OF, paidSince: []};
+		const cancellation = {on: AS_OF, paidSince: [], answered: []};
 		expect(byName(after.expenses.series, GYM)).toEqual([
 			{
 				...gym,
@@ -94,14 +94,21 @@ describe('Cancel a recurring bill', () => {
 			key,
 			status: 'ENDED',
 			transactionCount: 6,
-			cancellation: {on: '2026-10-05', paidSince: [{id: taken, date: '2026-10-16', amount: '29.99'}]},
+			cancellation: {
+				on: '2026-10-05',
+				paidSince: [{id: taken, date: '2026-10-16', amount: '29.99'}],
+				answered: [],
+			},
 		};
 		expect(await owner.named(GYM)).toEqual([expect.objectContaining(warned)]);
 		expect((await owner.expenses()).monthlyTotal).toBe('0.00');
 
-		await owner.cancel(key, '2026-10-17').expect(204);
+		await owner.cancel(key, '2026-10-05', [taken]).expect(204);
 		expect(await owner.named(GYM)).toEqual([
-			expect.objectContaining({status: 'ENDED', cancellation: {on: '2026-10-17', paidSince: []}}),
+			expect.objectContaining({
+				status: 'ENDED',
+				cancellation: {on: '2026-10-05', paidSince: [], answered: [taken]},
+			}),
 		]);
 		expect(await cancellations().countBy({accountId: owner.id})).toBe(1);
 		await owner.cancel(key, '2026-10-05').expect(204);
@@ -127,9 +134,23 @@ describe('Cancel a recurring bill', () => {
 				status: 'ENDED',
 				transactionCount: 6,
 				lastDate: '2026-10-14',
-				cancellation: {on: '2026-10-12', paidSince: []},
+				cancellation: {on: '2026-10-12', paidSince: [], answered: []},
 			}),
 		]);
+	});
+
+	it('tells a payment the bank sends after the answer, also one made before the answered one', async () => {
+		const owner = await createSyncedRecurringOwner(monthly('15', '-29.99', GYM).slice(0, 4));
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key, '2026-09-05').expect(204);
+		const [answered] = await owner.pay([bill('2026-10-15', '-29.99', GYM)]);
+		await owner.cancel(key, '2026-09-05', [answered]).expect(204);
+
+		await owner.pay([bill('2026-09-15', '-29.99', GYM)]);
+
+		const [gym] = await owner.named(GYM);
+		expect(gym).toMatchObject({status: 'ENDED', cancellation: {on: '2026-09-05', answered: [answered]}});
+		expect(gym.cancellation!.paidSince.map(({date}) => date)).toEqual(['2026-09-15']);
 	});
 
 	it('stays with the current history when an earlier one is unlinked', async () => {
@@ -169,17 +190,38 @@ describe('Cancel a recurring bill', () => {
 		expect(await cancellations().countBy({accountId: owner.id})).toBe(1);
 	});
 
-	it('refuses income, a day that is none, and a bill it does not know', async () => {
+	it.each([
+		['a day that is none', {cancelledOn: '2026-02-30'}],
+		['no day', {}],
+		['a payment that is no id', {cancelledOn: AS_OF, answered: ['first']}],
+	])('refuses %s', async (_, body) => {
+		const owner = await createRecurringOwner(monthly('08', '-10.00', GYM));
+		const [{key}] = await owner.named(GYM);
+
+		await owner.agent.patch(`/recurring-series/${key}/cancelled`).send(body).expect(400);
+
+		expect(await cancellations().countBy({accountId: owner.id})).toBe(0);
+	});
+
+	it('refuses income', async () => {
 		const owner = await createRecurringOwner(monthly('25', '2000.00', 'Example Employer', {category: 'INCOME'}));
 		const [{key}] = (await owner.income()).series;
 
 		await owner.cancel(key).expect(400);
-		await owner.cancel(key, '2026-02-30').expect(400);
-		await owner.agent.patch(`/recurring-series/${key}/cancelled`).send({}).expect(400);
-		await owner.cancel('0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
 
 		expect((await owner.income()).series).toEqual([
 			expect.objectContaining({status: 'ACTIVE', cancellation: null}),
 		]);
+	});
+
+	it('refuses a bill it does not know, also another owner’s', async () => {
+		const owner = await createRecurringOwner(monthly('08', '-10.00', GYM));
+		const [{key}] = await owner.named(GYM);
+		const other = await createRecurringOwner(monthly('08', '-10.00', 'Example Internet'));
+
+		await other.cancel('0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
+		await other.cancel(key).expect(404, refusal(404, 'recurring_not_found'));
+
+		expect(await cancellations().countBy({accountId: owner.id})).toBe(0);
 	});
 });

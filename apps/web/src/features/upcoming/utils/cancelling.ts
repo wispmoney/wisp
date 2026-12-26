@@ -4,32 +4,8 @@ import {formatMoney, toCents} from '@/utils/money';
 
 import {paymentsLabel, shortDay} from './words';
 
-export type Cancelling = {
-  kind: 'cancelled';
-  key: string;
-  name: string;
-  on: string | null;
-  before: string | null;
-};
-
-const change = ({key, name, cancellation}: RecurringSeries, on: string | null): Cancelling => ({
-  kind: 'cancelled',
-  key,
-  name,
-  on,
-  before: cancellation?.on ?? null,
-});
-
 export const paidSince = ({cancellation}: RecurringSeries): RecurringPaidSince[] =>
   cancellation?.paidSince ?? [];
-
-export const cancelled = (series: RecurringSeries, today: string) =>
-  change(
-    series,
-    paidSince(series).reduce((latest, {date}) => (date > latest ? date : latest), today),
-  );
-
-export const goesOn = (series: RecurringSeries) => change(series, null);
 
 const total = (payments: RecurringPaidSince[]) =>
   payments.reduce((cents, {amount}) => cents + toCents(amount), 0) / 100;

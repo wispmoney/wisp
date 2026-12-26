@@ -5,12 +5,13 @@ import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 export function useFailureReport(
-  message: string,
+  messages: string | readonly [string, ...string[]],
   {
     toastId,
     toast: toastText,
   }: {toastId?: string; toast?: {title: string; description: string}} = {},
 ) {
+  const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
   const [text, setText] = useState<string>();
   useEffect(
@@ -27,21 +28,28 @@ export function useFailureReport(
     if (open) setText(undefined);
   }, []);
 
-  const attempt = useCallback(() => {
-    const opening = openingRef.current;
-    setText(undefined);
-    return (error: unknown) => {
-      if (wasToasted(error)) return;
-      if (opening && openingRef.current === opening) setText(saveFailureText(error, message));
-      else if (!reportedAsOfflineOrRateLimit(error))
-        notice.failure(toastText?.title ?? message, {
-          id: toastId,
-          description: toastText?.description,
-        });
-    };
-  }, [message, toastId, toastText]);
+  const attempt = useCallback(
+    (said: string = message) => {
+      const opening = openingRef.current;
+      setText(undefined);
+      return (error: unknown) => {
+        if (wasToasted(error)) return;
+        if (opening && openingRef.current === opening) setText(saveFailureText(error, said));
+        else if (!reportedAsOfflineOrRateLimit(error))
+          notice.failure(toastText?.title ?? said, {
+            id: toastId,
+            description: toastText?.description,
+          });
+      };
+    },
+    [message, toastId, toastText],
+  );
 
-  const inPlace = useMemo(() => ({text, room: saveFailureTexts(message)}), [message, text]);
+  const longer = others.join('\n');
+  const inPlace = useMemo(() => {
+    const [first, ...rest] = saveFailureTexts(message);
+    return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
+  }, [message, longer, text]);
 
   return {failed: text !== undefined, inPlace, giveWay, trackOpen, attempt};
 }

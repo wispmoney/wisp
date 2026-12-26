@@ -24,7 +24,7 @@ import {
 	type ScopedRecurringSeriesLists,
 	type ScopedRecurringSummary,
 } from '@wisp/contracts';
-import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
+import {type EntityManager, In, Repository, type SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
@@ -53,7 +53,7 @@ import {type ContinuationPair, findContinuationPairs} from './recurring-continua
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {inferRecurringIdentities} from './recurring-payee-identity';
 import {RecurringSeriesCancellation} from './recurring-series-cancellation.entity';
-import {assignDecisions, cancelledSeries, decidedSeries} from './recurring-series-decisions';
+import {assignDecisions, cancelledSeries, decideOnSeries, decidedSeries} from './recurring-series-decisions';
 import {
 	type DetectedRecurringSeries,
 	type RecurringCandidate,
@@ -272,31 +272,47 @@ export class RecurringSeriesService {
 		cancellationsBySeries: ReadState['cancellationsBySeries'],
 	): Promise<Map<string, RecurringCancellation>> {
 		const cancelled = detected.flatMap(({key, transactionIds}) => {
-			const [on] = (cancellationsBySeries.get(key) ?? [])
+			const decisions = cancellationsBySeries.get(key) ?? [];
+			const [on] = decisions
 				.map(({cancelledOn}) => cancelledOn)
 				.sort()
 				.reverse();
-			return on ? [{key, on, transactionIds}] : [];
+			const known = new Set(decisions.flatMap((decision) => decision.transactionIds));
+			return on ? [{key, on, known, transactionIds}] : [];
 		});
 		if (cancelled.length === 0) return new Map();
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await this.paymentsAfter(
+			accountId,
+			cancelled.flatMap(({transactionIds}) => transactionIds),
+			cancelled.map(({on}) => on).sort()[0],
+		);
+		return new Map(
+			cancelled.map(({key, on, known, transactionIds}) => {
+				const own = new Set(transactionIds);
+				const since = rows.filter(({id, date}) => own.has(id) && date > on);
+				const paidSince = since
+					.filter(({id}) => !known.has(id))
+					.map(({id, date, amountCents}) => ({id, date, amount: formatCents(BigInt(amountCents))}));
+				return [key, {on, paidSince, answered: since.map(({id}) => id).filter((id) => known.has(id))}];
+			}),
+		);
+	}
+
+	private paymentsAfter(
+		accountId: Account['id'],
+		ids: readonly string[],
+		day: string,
+		manager: EntityManager = this.bankTransactionRepository.manager,
+	): Promise<{id: string; date: string; amountCents: string}[]> {
+		return createOwnerScopedQuery(manager.getRepository(BankTransaction), accountId)
 			.select('transaction.id', 'id')
 			.addSelect('"transaction"."date"::text', 'date')
 			.addSelect('ROUND(ABS("transaction"."amount") * 100)::text', 'amountCents')
-			.andWhere('transaction.id = ANY(:ids)', {ids: cancelled.flatMap(({transactionIds}) => transactionIds)})
-			.andWhere('transaction.date > :first', {first: cancelled.map(({on}) => on).sort()[0]})
+			.andWhere('transaction.id = ANY(:ids)', {ids})
+			.andWhere('transaction.date > :day', {day})
 			.orderBy('transaction.date', 'ASC')
 			.addOrderBy('transaction.id', 'ASC')
 			.getRawMany<{id: string; date: string; amountCents: string}>();
-		return new Map(
-			cancelled.map(({key, on, transactionIds}) => {
-				const own = new Set(transactionIds);
-				const paidSince = rows
-					.filter(({id, date}) => own.has(id) && date > on)
-					.map(({id, date, amountCents}) => ({id, date, amount: formatCents(BigInt(amountCents))}));
-				return [key, {on, paidSince}];
-			}),
-		);
 	}
 
 	async countedDay(owner: CoverageOwner, asOf: string): Promise<string> {
@@ -458,50 +474,26 @@ export class RecurringSeriesService {
 		const {detected, series} = await this.findSeries(accountId, seriesKey);
 		await this.hideRepository.manager.transaction(async (manager) => {
 			await lockOwner(manager, accountId);
-			const hides = await manager.find(RecurringSeriesHide, {where: {accountId}});
-			const superseded = assignDecisions(detected, hides, decidedSeries).get(seriesKey) ?? [];
-			if (superseded.length > 0) {
-				await manager.delete(
-					RecurringSeriesHide,
-					superseded.map(({id}) => id),
-				);
-			}
-			if (hidden) {
-				await manager.insert(RecurringSeriesHide, {
-					accountId,
-					seriesKey,
-					transactionIds: series.transactionIds,
-				});
-			}
+			const {transactionIds} = series;
+			await decideOnSeries(manager, accountId, 'hidden', detected, seriesKey, hidden ? {transactionIds} : null);
 		});
 	}
 
 	async updateCancelled(
 		accountId: Account['id'],
 		seriesKey: string,
-		{cancelledOn}: RecurringSeriesCancelledUpdate,
+		{cancelledOn, answered = []}: RecurringSeriesCancelledUpdate,
 	): Promise<void> {
 		const {detected, series} = await this.findSeries(accountId, seriesKey);
 		if (cancelledOn !== null && series.direction !== 'EXPENSE')
 			throw invalidRequest([{field: 'cancelledOn', rule: 'Only a bill can be cancelled.'}]);
 		await this.cancellationRepository.manager.transaction(async (manager) => {
 			await lockOwner(manager, accountId);
-			const cancellations = await manager.find(RecurringSeriesCancellation, {where: {accountId}});
-			const superseded = assignDecisions(detected, cancellations, cancelledSeries).get(seriesKey) ?? [];
-			if (superseded.length > 0) {
-				await manager.delete(
-					RecurringSeriesCancellation,
-					superseded.map(({id}) => id),
-				);
-			}
-			if (cancelledOn !== null) {
-				await manager.insert(RecurringSeriesCancellation, {
-					accountId,
-					seriesKey,
-					transactionIds: series.transactionIds,
-					cancelledOn,
-				});
-			}
+			if (cancelledOn === null) return decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, null);
+			const since = await this.paymentsAfter(accountId, series.transactionIds, cancelledOn, manager);
+			const unanswered = new Set(since.map(({id}) => id).filter((id) => !answered.includes(id)));
+			const transactionIds = series.transactionIds.filter((id) => !unanswered.has(id));
+			await decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, {cancelledOn, transactionIds});
 		});
 	}
 
@@ -525,10 +517,10 @@ export class RecurringSeriesService {
 				throw recurringError(409, 'recurring_changed');
 			}
 			if (continuation.saved.length > 0) {
-				await manager.delete(
-					RecurringContinuationUnlink,
-					continuation.saved.map(({id}) => id),
-				);
+				await manager.delete(RecurringContinuationUnlink, {
+					id: In(continuation.saved.map(({id}) => id)),
+					accountId,
+				});
 			}
 			if (!linked) {
 				await manager.insert(RecurringContinuationUnlink, {

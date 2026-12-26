@@ -9,6 +9,7 @@ import {
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
+  layoutShifts,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
@@ -109,10 +110,7 @@ const valueTicks = (page: Page) =>
   detail(page).locator('[data-chart-axis] > span').filter({visible: true, hasText: /^€/});
 const bars = (page: Page) => paymentChart(page).locator('[data-bar]');
 
-const placesOf = async (...rows: Locator[]) =>
-  (await Promise.all(rows.map(boxOf))).map(({x, y, width, height}) =>
-    [x, y, width, height].map(Math.round),
-  );
+const placesOf = (...rows: Locator[]) => Promise.all(rows.map(boxOf));
 
 async function pressBar(page: Page, index: number) {
   await animationsSettled(detail(page));
@@ -229,9 +227,7 @@ for (const viewport of [
       );
       await chart.press('End');
       await expect(amount(page)).toHaveText('€160.00');
-      expect(await placesOf(chart)).toEqual(chartPlace);
-      await chart.press('Escape');
-      await expect(amount(page)).toHaveText('about €79');
+      expect(layoutShifts(chartPlace, await placesOf(chart))).toEqual([]);
 
       const table = await openTable(page, 6);
       await expect(table).toHaveText([
@@ -245,8 +241,11 @@ for (const viewport of [
         'Usually€78.50',
       ]);
       await page.getByRole('button', {name: 'Back', exact: true}).click();
-      await expect(chart).toBeVisible();
-      await closeDetails(page);
+      await pressBar(page, 2);
+      await expect(amount(page)).toHaveText('€48.00');
+      await chart.press('Escape');
+      await expect(detail(page)).toBeHidden();
+      await expect(row(section(page, 'Late'), 'Example Energy')).toBeVisible();
     });
 
     test('a late bill with changing amounts states when it was due, what it usually costs and that its latest payment was higher', async ({
@@ -341,6 +340,16 @@ for (const viewport of [
       await expect(detail(page)).toContainText('Example Old PlanMonthly · Services · Ended€30.00');
       await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
       await closeDetails(page);
+    });
+
+    test('a bill in another currency lists its payments with their amount in the main currency', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      await openSeries(page, 'Example App Store');
+      const listed = detail(page).getByRole('list', {name: 'Payments to Example App Store'});
+      await expect(listed.getByRole('listitem').first()).toContainText('-$9.99');
+      await expect(listed.getByRole('listitem').first()).toContainText('-€9.19');
     });
 
     test('a bill with one price states what it costs a year and lists no price history', async ({
@@ -494,6 +503,26 @@ for (const {undoUnlinking, ...viewport} of [
       await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
     });
 
+    test('Undo takes a cancellation back after the earlier history was unlinked', async ({
+      page,
+    }) => {
+      await openMotion(page);
+      await cancelSwitch(page).click();
+      await expect(cancelSwitch(page)).toHaveAccessibleDescription(/^It has ended/);
+      await joinedSwitch(page).click();
+      await expect(joinedSwitch(page)).not.toBeChecked();
+      await expect(cancelSwitch(page)).toBeChecked();
+      await closeDetails(page);
+      await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd.');
+      await toasts(page).getByRole('button', {name: 'Close'}).click();
+      await expect(toasts(page)).toContainText('is marked as cancelled.');
+      await toasts(page).getByRole('button', {name: 'Undo'}).click();
+      await expect(toasts(page)).toContainText('is no longer marked as cancelled.');
+      await openSeries(page, 'Example Motion Exampletown');
+      await expect(cancelSwitch(page)).not.toBeChecked();
+      await expect(properties(page).first()).toHaveText('Next paymentThu 12 Nov · in 28 days');
+    });
+
     test('hides a joined series', async ({page}) => {
       await openMotion(page);
       await expect(joinedSwitch(page)).toBeChecked();
@@ -554,7 +583,7 @@ for (const width of [320, 1280]) {
         await expect(hide).toHaveAttribute('aria-disabled', 'true');
         await expect(cancelSwitch(page)).toBeDisabled();
         await expect(hide).toBeFocused();
-        expect(await places()).toEqual(before);
+        expect(layoutShifts(before, await places())).toEqual([]);
         await page.keyboard.press('Space');
         await expect(hide).toBeChecked();
       } finally {
@@ -569,8 +598,12 @@ for (const width of [320, 1280]) {
         hide.getByText("Couldn't hide this recurring payment. Try again."),
       ).toBeInViewport();
       await expect(hide).toBeFocused();
-      expect(await places()).toEqual(before);
+      expect(layoutShifts(before, await places())).toEqual([]);
       await expect(toasts(page)).toBeHidden();
+      await cancelSwitch(page).click();
+      await expect(cancelSwitch(page)).toBeChecked();
+      await expect(hide).toBeEnabled();
+      await expect(hide).toHaveAccessibleDescription(/Couldn't hide this recurring payment/);
       await expectNoHorizontalOverflow(page);
     });
 
@@ -579,7 +612,7 @@ for (const width of [320, 1280]) {
     await expect(hide).toBeChecked();
     await expect(hide).toHaveAccessibleDescription("It goes on, but isn't counted as recurring");
     await closeDetails(page);
-    await expect(toasts(page)).toContainText('Hidden from recurring payments.');
+    await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
   });
 }
 
@@ -610,7 +643,7 @@ test('over a phone’s list, a saved switch is told once its sheet has closed', 
   await openSeries(page, 'Example Gym');
   await hideSwitch(page).click();
   await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
-  const message = page.getByText('Hidden from recurring payments.');
+  const message = page.getByText('Hidden from recurring payments.').filter({visible: true});
   expect(await countAfterToasts(page, message)).toBe(0);
   await closeDetails(page);
   await expect(message).toBeVisible();
@@ -628,7 +661,7 @@ test('offline, the switches are off and say why', async ({page, context, bankDat
     await expect(control).toBeDisabled();
     await expect(control).toHaveAccessibleDescription('Offline\u00a0· Connect to change this');
   }
-  expect(await placesOf(cancelSwitch(page))).toEqual(before);
+  expect(layoutShifts(before, await placesOf(cancelSwitch(page)))).toEqual([]);
   await context.setOffline(false);
   await expect(hideSwitch(page)).toBeEnabled();
 });

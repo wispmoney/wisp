@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {expect} from '../fixtures';
-import {animationsSettled, isInScroller} from './layout';
+import {animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
@@ -56,6 +56,7 @@ export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
     if (!isThere) await page.mouse.wheel(0, by);
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
+  await placeSettled(target);
 }
 
 export async function openSeries(page: Page, name: string) {

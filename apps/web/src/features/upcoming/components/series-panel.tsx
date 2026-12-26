@@ -95,9 +95,10 @@ function Session({
       latest.current = {...latest.current, open: false};
     };
   }, [open, paymentId]);
-  const updates = useUpdateRecurringSeries({
-    showsFailures: () => latest.current.open && latest.current.paymentId === null,
-  });
+  const updates = useUpdateRecurringSeries(series);
+  const {trackOpen} = updates;
+  const isShown = open && paymentId === null;
+  useEffect(() => trackOpen(isShown), [trackOpen, isShown]);
   const pressedRef = useRef<PressedPayment | null>(null);
 
   const Table = loading.content?.PaymentTable;

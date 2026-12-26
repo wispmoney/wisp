@@ -1,25 +1,41 @@
 import type {RecurringSeries} from '@wisp/contracts';
-import {useRef} from 'react';
+import {type ReactNode, useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {placeOf, useRetry} from '@/components/core/use-retry';
 import {useIsOnline} from '@/hooks/use-connection';
+import {cn} from '@/utils/cn';
 
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
-import {type Cancelling, cancelled, goesOn} from '../utils/cancelling';
+import {type SeriesChange, goesOn, isAskedOn, wasTheLast} from '../utils/series-change';
+import {OFFLINE} from '../utils/words';
 
-type AnswersProps = {series: RecurringSeries; asOf: string; updates: SeriesUpdates};
-
-export function CancelledAnswers({series, asOf, updates}: AnswersProps) {
+export function CancelledAnswers({
+  series,
+  updates,
+}: {
+  series: RecurringSeries;
+  updates: SeriesUpdates;
+}) {
   return (
-    <>
-      <CancelAnswer change={cancelled(series, asOf)} updates={updates}>
+    <Answers>
+      <CancelAnswer change={wasTheLast(series)} updates={updates}>
         It was the last one
       </CancelAnswer>
       <CancelAnswer change={goesOn(series)} updates={updates}>
         It goes on after all
       </CancelAnswer>
-    </>
+    </Answers>
+  );
+}
+
+export function Answers({children}: {children: ReactNode}) {
+  const isOnline = useIsOnline();
+  return (
+    <span className='grid items-center *:col-start-1 *:row-start-1'>
+      <span className={cn('flex flex-wrap gap-x-6', !isOnline && 'invisible')}>{children}</span>
+      {!isOnline && <span className='text-detail text-ink-quiet'>{OFFLINE}</span>}
+    </span>
   );
 }
 
@@ -28,23 +44,26 @@ const placeAfterQuestion = (button: HTMLElement) =>
 
 export function CancelAnswer({
   change,
-  updates: {update, isPending, saving},
+  updates: {update, isPending, saving, failedAnswer},
   children,
 }: {
-  change: Cancelling;
+  change: SeriesChange;
   updates: SeriesUpdates;
   children: string;
 }) {
   const isOnline = useIsOnline();
   const button = useRef<HTMLButtonElement>(null);
-  const {retry: save} = useRetry(button, () => update(change), placeAfterQuestion);
-  const isSaving = saving?.kind === 'cancelled' && (saving.on === null) === (change.on === null);
+  const {retry: save} = useRetry(button, () => update(change, 'answer'), placeAfterQuestion);
+  const isOwn = (other: SeriesChange | null | undefined) =>
+    other?.kind === change.kind && isAskedOn(other) === isAskedOn(change);
+  const isSaving = saving?.place === 'answer' && isOwn(saving.change);
   return (
     <Button
       ref={button}
       variant='text'
       busy={isSaving}
       busyLabel='Saving…'
+      failed={isOwn(failedAnswer)}
       disabled={!isOnline || (isPending && !isSaving)}
       onClick={save}
     >
