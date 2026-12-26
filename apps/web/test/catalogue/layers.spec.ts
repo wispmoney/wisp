@@ -96,6 +96,22 @@ async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y:
 
 const noticeWidths: Record<string, number[]> = {phone: [PHONE.width, 320], wide: [WIDE.width]};
 
+test('a press where the button of an open popover is closes it from its second step too', async ({
+  page,
+}) => {
+  await page.setViewportSize(WIDE);
+  await openCatalogue(page);
+  const opener = page.locator('[data-sample="filters-open"]');
+  await opener.click();
+  await layer(page).locator('[data-sample="filters-category"]').click();
+  await expect(title(page)).toHaveText('Category');
+  await animationsSettled(layer(page));
+  const {x, y, width, height} = await boxOf(opener);
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(layer(page)).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
