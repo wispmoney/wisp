@@ -100,26 +100,29 @@ const USUAL_TEXT_PX = 16;
 function TitleWords({children}: {children: string}) {
   const line = useRef<HTMLSpanElement>(null);
   const [scale, setScale] = useState(1);
+  const [endFits, setEndFits] = useState(true);
   const words = children.split(' ');
-  const last = words.slice(-2).join(' ');
-  const before = words.slice(0, -2).join(' ');
+  const end = words.slice(-2).join(' ');
   const alwaysLeavesOneAlone = words.length < 4;
+  const measured = alwaysLeavesOneAlone ? children : end;
   useMeasured(
     line,
-    alwaysLeavesOneAlone ? children : null,
+    measured,
     (element) => [...element.children],
-    (element, [whole]) => {
-      const fits = widthOf(element) / widthOf(whole);
+    (element, [copy]) => {
+      const fits = widthOf(element) / widthOf(copy);
+      setEndFits(fits >= 1);
       const text = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const least = LEAST_SCALE * Math.min(1, USUAL_TEXT_PX / text);
-      setScale(fits >= 1 || fits < least ? 1 : Math.floor(fits * 1000) / 1000);
+      const shrinks = alwaysLeavesOneAlone && fits < 1 && fits >= least;
+      setScale(shrinks ? Math.floor(fits * 1000) / 1000 : 1);
     },
   );
   return (
     <>
       <span ref={line} aria-hidden className='invisible absolute inset-0 overflow-hidden'>
         <span
-          data-title={children}
+          data-title={measured}
           className='absolute whitespace-nowrap after:content-[attr(data-title)]'
         />
       </span>
@@ -130,11 +133,11 @@ function TitleWords({children}: {children: string}) {
         )}
         style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
       >
-        {alwaysLeavesOneAlone ? (
+        {alwaysLeavesOneAlone || !endFits ? (
           children
         ) : (
           <>
-            {before} <span className='inline-block'>{last}</span>
+            {words.slice(0, -2).join(' ')} <span className='inline-block'>{end}</span>
           </>
         )}
       </span>
