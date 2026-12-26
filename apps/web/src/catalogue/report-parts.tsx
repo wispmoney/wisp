@@ -1,9 +1,11 @@
 import type {ReportPeriodQuery} from '@wisp/contracts';
-import {addDays, format, subMonths, subWeeks} from 'date-fns';
+import {addDays, format, parseISO, subMonths, subWeeks} from 'date-fns';
 import {type ComponentProps, useState} from 'react';
 
+import {LoadingBars} from '@/components/charts/bars-frame';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
-import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
+import type {PeriodBar} from '@/components/charts/period-bar';
+import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
@@ -168,12 +170,27 @@ const EVERY_STATE = monthBars([null, [98_000], [112_050], null, [84_020], [120_0
     bar.key === '2026-06' && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
 );
 
+const PAYMENTS = (
+  [
+    ['2026-08-03', 1_240],
+    ['2026-08-31', 1_310],
+    ['2026-10-02', 2_999],
+  ] as const
+).map(([day, cents]): PeriodBar => ({
+  key: day,
+  tick: format(parseISO(day), 'MMM'),
+  name: format(parseISO(day), 'd MMM yyyy'),
+  state: 'complete',
+  values: [cents],
+}));
+
 const BARS: {
   state: string;
   bars: PeriodBar[] | undefined;
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
   by?: BarsProps['by'];
+  onTable?: BarsProps['onTable'];
 }[] = [
   {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
   {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
@@ -203,6 +220,14 @@ const BARS: {
     series: [OUT, IN],
     usual: {label: 'Average month', cents: 214_000},
   },
+  {
+    state: 'Payments, two in one month',
+    bars: PAYMENTS,
+    series: [{label: 'Paid', tone: 'out'}],
+    usual: {label: 'Usually', cents: 1_310},
+    by: 'payment',
+    onTable: () => undefined,
+  },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
 ];
 
@@ -211,7 +236,8 @@ function BarsSpecimen({
   series = [OUT],
   usual,
   by = 'month',
-}: Pick<BarsProps, 'bars' | 'usual'> & Partial<Pick<BarsProps, 'series' | 'by'>>) {
+  onTable,
+}: Pick<BarsProps, 'bars' | 'usual' | 'onTable'> & Partial<Pick<BarsProps, 'series' | 'by'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
     <PeriodBars
@@ -223,8 +249,9 @@ function BarsSpecimen({
       onPick={setRead}
       currency='EUR'
       label='Spending by period'
-      linkLabel='Show transactions'
+      linkLabel={by === 'payment' ? undefined : 'Show transactions'}
       by={by}
+      onTable={onTable}
     />
   );
 }
@@ -393,6 +420,17 @@ export function ReportParts() {
               </div>
             </Specimen>
           ))}
+          <Specimen state='While payments load'>
+            <div data-bars='While payments load'>
+              <LoadingBars
+                count={6}
+                series={[{label: 'Paid', tone: 'out'}]}
+                usual={{label: 'Usually', cents: 1_310}}
+                currency='EUR'
+                by='payment'
+              />
+            </div>
+          </Specimen>
           <Specimen state='The same names in another year'>
             <AnotherYear />
           </Specimen>

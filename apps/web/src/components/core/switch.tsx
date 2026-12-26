@@ -13,18 +13,57 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   mark?: ReactNode;
   action?: ReactNode;
   failure?: FailureInPlace;
+  lineRoom?: string;
 } & (
-    | {loading: true; checked?: undefined; onCheckedChange?: undefined; disabled?: undefined}
+    | {
+        loading: true;
+        checked?: undefined;
+        onCheckedChange?: undefined;
+        disabled?: undefined;
+        saving?: undefined;
+        whyOff?: undefined;
+      }
     | {
         loading?: false;
         checked: boolean;
         onCheckedChange: (checked: boolean) => void;
         disabled?: boolean;
+        saving?: boolean;
+        whyOff?: string;
       }
   );
 
 const ROW = 'flex w-full items-center gap-2.5 text-left font-text text-ink';
 const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
+
+const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
+
+const SAVING = 'Saving…';
+
+function InsteadOf({
+  said,
+  room,
+  children,
+}: {
+  said: string | undefined;
+  room: string | undefined;
+  children: ReactNode;
+}) {
+  if (said === undefined && room === undefined) return children;
+  return (
+    <span className='grid *:col-start-1 *:row-start-1'>
+      <span className={said === undefined ? undefined : 'invisible'}>{children}</span>
+      {room && (
+        <span
+          aria-hidden
+          data-words={room}
+          className='invisible after:content-[attr(data-words)]'
+        />
+      )}
+      {said !== undefined && <span>{said}</span>}
+    </span>
+  );
+}
 
 const NOT_LOADED = Symbol('not loaded');
 
@@ -50,6 +89,9 @@ export function Switch({
   checked,
   onCheckedChange,
   disabled,
+  saving = false,
+  whyOff,
+  lineRoom,
   ...data
 }: SwitchProps) {
   const id = useId();
@@ -63,13 +105,20 @@ export function Switch({
       <LineBone className='h-[1lh] w-40' />
     </>
   ) : (
-    detail
+    <InsteadOf said={saving ? SAVING : whyOff} room={lineRoom}>
+      {detail}
+    </InsteadOf>
   );
-  const name = <span id={labelId}>{label}</span>;
-  const described = [line && detailId, failure?.text && failureId].filter(Boolean).join(' ');
+  const name = (
+    <span id={labelId} className={DIMMED_WHILE_OFF}>
+      {label}
+    </span>
+  );
+  const hasLine = Boolean(waitsFor ?? detail ?? whyOff) || saving;
+  const described = [hasLine && detailId, failure?.text && failureId].filter(Boolean).join(' ');
   const words = (
     <>
-      {mark}
+      {mark && <span className={DIMMED_WHILE_OFF}>{mark}</span>}
       <span className='min-w-0 flex-1'>
         <span className='block text-row text-pretty wrap-anywhere'>
           {failure ? (
@@ -80,7 +129,7 @@ export function Switch({
             name
           )}
         </span>
-        {line && (
+        {hasLine && (
           <span
             id={detailId}
             className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'
@@ -105,13 +154,15 @@ export function Switch({
         id={id}
         checked={checked}
         onCheckedChange={(next: boolean) => onCheckedChange?.(next)}
-        disabled={disabled}
+        disabled={disabled || whyOff !== undefined}
+        readOnly={saving}
+        aria-disabled={saving || undefined}
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
         aria-describedby={described || undefined}
         {...data}
-        className={cn('group/switch row-surface outline-none disabled:opacity-50', ROW, padding)}
+        className={cn('group/switch row-surface outline-none', ROW, padding)}
       >
         {words}
         <span
@@ -119,6 +170,7 @@ export function Switch({
           data-switch-track
           className={cn(
             TRACK,
+            DIMMED_WHILE_OFF,
             'bg-ink-quiet p-0.75 transition-colors duration-change group-data-checked/switch:bg-action forced-colors:outline-1 forced-colors:outline-forced-edge forced-colors:outline-solid',
           )}
         >
@@ -141,12 +193,15 @@ export function Switch({
           <label
             htmlFor={id}
             aria-hidden
-            className={cn('min-w-0 flex-1 self-stretch', !disabled && !loading && 'cursor-pointer')}
+            className={cn(
+              'min-w-0 flex-1 self-stretch',
+              !disabled && !whyOff && !loading && 'cursor-pointer',
+            )}
           />
         </div>
       )}
       <span role='status' className='sr-only font-text'>
-        {changed}
+        {saving ? SAVING : changed}
       </span>
       {failure && (
         <span role='alert' className='sr-only font-text'>

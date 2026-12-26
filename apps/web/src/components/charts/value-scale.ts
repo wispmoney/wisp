@@ -1,5 +1,7 @@
 import {formatCompactMoney, formatWholeMoney} from '@/utils/money';
 
+import {axisTicks} from './chart-axis';
+
 export const PLOT_WIDTH = 1000;
 export const PLOT_HEIGHT = 178;
 const PIN_ROOM = 41;
@@ -34,9 +36,15 @@ export function valueScale(
   const max = Math.max(Math.ceil(high / step) * step, min + step * 3);
   const ticks = Array.from({length: Math.round((max - min) / step) + 1}, (_, i) => min + i * step);
   const base = Math.min(max, Math.max(min, 0));
-  const y = (cents: number) =>
-    PLOT_HEIGHT - PLOT_BOTTOM - ((PLOT_HEIGHT - top - PLOT_BOTTOM) * (cents - min)) / (max - min);
-  return {ticks, base, y};
+  return {ticks, base, y: placeBetween(min, max, top)};
+}
+
+const placeBetween = (min: number, max: number, top: number) => (cents: number) =>
+  PLOT_HEIGHT - PLOT_BOTTOM - ((PLOT_HEIGHT - top - PLOT_BOTTOM) * (cents - min)) / (max - min);
+
+export function paymentScale(values: readonly number[], top: number) {
+  const ticks = axisTicks(0, Math.max(0, ...values)).map((amount) => Math.round(amount * 100));
+  return {ticks, y: placeBetween(ticks[0], ticks[ticks.length - 1], top)};
 }
 
 export const indexScale = (count: number) => (index: number) =>

@@ -1,7 +1,13 @@
 import type {Locator, Page, Request} from '@playwright/test';
 import type {ErrorTrackingConfig, RecurringSeries} from '@wisp/contracts';
 
-import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
+import {
+  SLOW_BANK,
+  mockRecurringPage,
+  recurringLists,
+  recurringSeries,
+  worstCaseRecurring,
+} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {
   errorReply,
@@ -12,14 +18,24 @@ import {
   outsideService,
 } from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
-import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
   calendarDay,
+  closeButton,
   detail,
   doneThisMonth,
   figureOf,
   leftThisMonth,
+  paymentChart,
   row,
   section,
 } from '../../utils/upcoming';
@@ -33,6 +49,7 @@ test.use({
 const TODAY = '2026-10-15';
 const LISTS = '**/recurring-series?**';
 const EXPECTED = '**/recurring-series/expected?**';
+const PAYMENTS = '**/bank-transactions?**';
 
 const bill = (
   index: number,
@@ -564,7 +581,7 @@ for (const {width, isUnder} of [
     const line = late.getByText('Expected 24 Sep · 21 days late');
     await expect(line).toBeInViewport({ratio: 0.9});
     expect((await boxOf(line)).width).toBeGreaterThan(100);
-    await expect(late.getByRole('button')).toHaveAccessibleName(/€19,870,000–€125,340,000/);
+    await expect(late.getByRole('button').first()).toHaveAccessibleName(/€19,870,000–€125,340,000/);
     await expect(late.getByText('€19,870,000–€125,340,000')).not.toBeInViewport({ratio: 0.1});
     const [amount, words] = [await boxOf(late.getByText('about €46')), await boxOf(line)];
     expect(amount.y + amount.height <= words.y + 1).toBe(isUnder);
@@ -587,47 +604,124 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
   await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
 });
 
+for (const [kind, series] of [
+  ['with one price', {}],
+  ['with changing amounts', {amountKind: 'VARIABLE'}],
+  ['with changing amounts and one payment', {amountKind: 'VARIABLE', transactionCount: 1}],
+] as const)
+  test(`the payments of a bill ${kind} that fail to load say so once, and load after Try again`, async ({
+    page,
+  }) => {
+    await mockRecurringPage(
+      page,
+      recurringLists([
+        bill(1, 'Example Phone', '2026-10-20', {
+          ...series,
+          amountRange: {low: '20.00', high: '40.00'},
+        }),
+      ]),
+    );
+    let isGone = true;
+    await errorReply(page, PAYMENTS, {
+      when: () => isGone,
+      status: 404,
+      body: {statusCode: 404, message: 'Recurring payment not found.'},
+    });
+    await page.goto('/upcoming');
+    await row(page, 'Example Phone').getByRole('button').click();
+    const failed = page.getByText(/^Couldn't load (payments|the chart)/);
+    await expect(failed).toBeVisible();
+    expect(await countAfterToasts(page, failed)).toBe(1);
+    isGone = false;
+    await detail(page).getByRole('button', {name: 'Try again'}).click();
+    await expect(detail(page).getByRole('list', {name: 'Payments to Example Phone'})).toBeVisible();
+    await expect(failed).toHaveCount(0);
+  });
+
+for (const text of [atUsualText, atLargeText])
+  test(`at 320px${text === atLargeText ? ' with large text' : ''}, the name of a bank without data comes into its own room`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 900});
+    await mockRecurringPage(page, worstCaseRecurring());
+    const release = await holdRequests(page, '**/bank-connections/coverage?**');
+    try {
+      await page.goto('/upcoming');
+      await row(page, 'ExampleWasserversorgungs').first().getByRole('button').click();
+      await text(page, async () => {
+        await animationsSettled(detail(page));
+        const facts = detail(page).locator('[data-facts]');
+        const before = await boxOf(facts);
+        release();
+        const said = facts
+          .getByText(`No data yet from ${SLOW_BANK}`, {exact: true})
+          .filter({visible: true});
+        await expect(said).toBeVisible();
+        const isWhole = await said.evaluate((element) => {
+          const words = document.createRange();
+          words.selectNodeContents(element);
+          const room = element.closest('[data-facts]')!.getBoundingClientRect();
+          return [...words.getClientRects()].every(
+            ({left, right, bottom}) =>
+              left >= room.left && right <= room.right && bottom <= room.bottom,
+          );
+        });
+        expect(isWhole).toBe(true);
+        expect(layoutShifts(before, await boxOf(facts))).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
+    } finally {
+      release();
+    }
+  });
+
 const PANEL = '**/assets/series-panel-content-*.js';
 const isPageUrl = (url: URL) => url.pathname === '/upcoming';
 const isPageAsked = (request: Request) =>
   request.method() === 'HEAD' && isPageUrl(new URL(request.url()));
-const openedPanel = (page: Page, width: number) =>
-  width < 1000
-    ? page.getByRole('dialog', {name: 'Example Phone'})
-    : page.getByRole('complementary', {name: 'Recurring payment'});
+const VARYING = bill(1, 'Example Phone', '2026-10-20', {
+  amountKind: 'VARIABLE',
+  amountRange: {low: '20.00', high: '40.00'},
+});
 
 for (const width of [390, 1440]) {
-  test(`at ${width}px a payment pressed early opens its panel at once in grey, with the focus in it, then with its details`, async ({
+  test(`at ${width}px a payment pressed early opens with its details and the focus in it, and its chart comes into its own room`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 844});
-    await mockRecurringPage(page, recurringLists([PHONE]));
+    await mockRecurringPage(page, recurringLists([VARYING]));
     const release = await holdRequests(page, PANEL);
     await page.goto('/upcoming');
     await row(page, 'Example Phone').getByRole('button').click();
-    const panel = openedPanel(page, width);
-    const close = panel.getByRole('button', {name: 'Close details'});
+    const panel = detail(page);
+    const usually = panel.locator('[data-facts]').getByText('Usually');
+    let before;
     try {
-      await expect(panel.getByRole('status', {name: 'Loading recurring payment'})).toBeVisible();
+      await expect(panel).toContainText('Next payment');
+      await expect(panel.getByRole('status', {name: 'Loading payments'})).toBeHidden();
+      await expect(panel.getByText('Loading payments chart')).toBeAttached();
       await expect
         .poll(() => panel.evaluate((shown) => shown.contains(document.activeElement)))
         .toBe(true);
-      await close.focus();
+      await animationsSettled(panel);
+      before = await boxOf(usually);
+      await closeButton(page).focus();
     } finally {
       release();
     }
-    await expect(detail(page)).toContainText('Example Phone');
-    await expect(close).toBeFocused();
-    await close.click();
+    await expect(paymentChart(page)).toBeVisible();
+    expect(layoutShifts(before, await boxOf(usually))).toEqual([]);
+    await expect(closeButton(page)).toBeFocused();
+    await closeButton(page).click();
     await expect(panel).toBeHidden();
     await expect(row(page, 'Example Phone').getByRole('button')).toBeFocused();
   });
 
-  test(`at ${width}px a panel whose code fails leaves the page usable, and says so with Try again once a payment is opened`, async ({
+  test(`at ${width}px a chart whose code fails leaves the page and the payment usable, and says so with Try again once a payment is opened`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 844});
-    await mockRecurringPage(page, recurringLists([PHONE]));
+    await mockRecurringPage(page, recurringLists([VARYING]));
     await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
       dsn: 'https://e2e0web0key@errors.example.test/2',
     });
@@ -645,15 +739,15 @@ for (const width of [390, 1440]) {
     await calendarDay(page, '2026-10-20').click();
     await expect(section(page, 'Tuesday 20 October')).toBeVisible();
     await row(page, 'Example Phone').getByRole('button').click();
-    const panel = openedPanel(page, width);
-    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    const panel = detail(page);
+    await expect(panel.getByText("Couldn't load the chart")).toBeVisible();
 
     const tryAgain = panel.getByRole('button', {name: 'Try again'});
     const unreachable = page.waitForEvent('requestfailed', isPageAsked);
     await tryAgain.click();
     await unreachable;
     await expect(tryAgain).toBeEnabled();
-    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    await expect(panel.getByText("Couldn't load the chart")).toBeVisible();
     expect(reports).toEqual([]);
     await page.unroute(isPageUrl);
 
@@ -663,22 +757,22 @@ for (const width of [390, 1440]) {
     try {
       await tryAgain.click();
       await asked;
-      await panel.getByRole('button', {name: 'Close details'}).click();
+      await closeButton(page).click();
       await expect(panel).toBeHidden();
     } finally {
       release();
     }
     await answered;
     await row(page, 'Example Phone').getByRole('button').click();
-    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    await expect(panel.getByText("Couldn't load the chart")).toBeVisible();
     await expect.poll(() => reports.length).toBe(1);
     expect(documents).toEqual(['/upcoming']);
 
     await tryAgain.click();
     await expect.poll(() => documents).toEqual(['/upcoming', '/upcoming']);
-    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    await expect(panel.getByText("Couldn't load the chart")).toBeVisible();
     await page.unroute(PANEL);
     await panel.getByRole('button', {name: 'Try again'}).click();
-    await expect(detail(page)).toContainText('Example Phone');
+    await expect(paymentChart(page)).toBeVisible();
   });
 }

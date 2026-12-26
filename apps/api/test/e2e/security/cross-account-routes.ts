@@ -513,6 +513,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
+		route: 'patch /recurring-series/:key/cancelled',
+		request: (a) => ({path: `/recurring-series/${a.seriesKey}/cancelled`, body: {cancelledOn: null}}),
+		status: 404,
+	},
+	{
 		route: 'patch /recurring-series/:key/continuation',
 		request: (a) => ({path: `/recurring-series/${a.seriesKey}/continuation`, body: {linked: true}}),
 		status: 404,

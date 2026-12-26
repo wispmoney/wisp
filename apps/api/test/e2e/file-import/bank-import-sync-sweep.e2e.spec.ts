@@ -1,6 +1,7 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
@@ -34,10 +35,14 @@ describe('Bank sync sweeps of imported rows', () => {
 	jest.setTimeout(60_000);
 
 	const seriesHides = () => getApp().get(DataSource).getRepository(RecurringSeriesHide);
+	const seriesCancellations = () => getApp().get(DataSource).getRepository(RecurringSeriesCancellation);
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a hidden series the recurring job didn't find.
-	const hideSeries = (accountId: string, transactionIds: string[]) =>
-		seriesHides().save({accountId, seriesKey: 'example-sweep-series', transactionIds});
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a hidden and cancelled series the recurring job didn't find.
+	const decideOnSeries = async (accountId: string, transactionIds: string[]) => {
+		const decision = {accountId, seriesKey: 'example-sweep-series', transactionIds};
+		await seriesHides().insert(decision);
+		await seriesCancellations().insert({...decision, cancelledOn: '2026-04-20'});
+	};
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here bank rows whose imported twins no sync took over.
 	const storeBankRowsBesideTwins = (
@@ -106,7 +111,7 @@ describe('Bank sync sweeps of imported rows', () => {
 			.send({transactionIds: [storedPharmacy.id, storedEdge.id], tagId: pocketTag.id})
 			.expect(200);
 		const elsewhere = '00000000-0000-4000-8000-000000000001';
-		const hide = await hideSeries(ownerId, [kiosk1.id, pocket.id, edge.id, elsewhere]);
+		await decideOnSeries(ownerId, [kiosk1.id, pocket.id, edge.id, elsewhere]);
 
 		const delivered = [
 			bookedPayment('provider-sweep-salary', '900.00', '2026-03-01', 'Example Employer', {
@@ -176,11 +181,12 @@ describe('Bank sync sweeps of imported rows', () => {
 		});
 		await agent.post(undoPath(tagged.undoId)).expect(200, {restored: 1, skipped: 1});
 		expect((await agent.get(`/bank-transactions/${storedPharmacy.id}`).expect(200)).body.tags).toEqual([pocketTag]);
-		expect((await seriesHides().findOneByOrFail({id: hide.id})).transactionIds).toEqual([
-			kioskSynced.id,
-			storedEdge.id,
-			elsewhere,
-		]);
+		for (const decisions of [seriesHides(), seriesCancellations()])
+			expect((await decisions.findOneByOrFail({accountId: ownerId})).transactionIds).toEqual([
+				kioskSynced.id,
+				storedEdge.id,
+				elsewhere,
+			]);
 		expect(await importTables().transactions.findOneByOrFail({id: storedEdge.id})).toMatchObject({
 			category: null,
 			ownTransferOverride: null,

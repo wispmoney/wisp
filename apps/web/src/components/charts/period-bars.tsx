@@ -1,59 +1,37 @@
-import {ChevronRight} from 'lucide-react';
-import {type MouseEvent, type RefObject, useId, useRef, useState} from 'react';
+import {type MouseEvent, type MouseEventHandler, useId, useRef, useState} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
-import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
-import {LineBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
-import {BAR_EDGE, barPath, barPlaces} from './bar-shapes';
+import {barPath, barPlaces} from './bar-shapes';
+import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
+import {
+  type BarSeries,
+  type BarsLook,
+  PERIODS,
+  type PeriodBar,
+  STATE_WORDS,
+  TONE,
+  barLook,
+  edgeOf,
+  isKnown,
+  nameOf,
+} from './period-bar';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {ReportTable} from './report-table';
 import {useRowPlaces} from './use-row-places';
-import {PLOT_HEIGHT, valueScale} from './value-scale';
+import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
-export type BarState = 'complete' | 'so-far' | 'partly-covered';
+type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> &
+  BarsLook & {bars: PeriodBar[] | undefined; onTable?: () => void};
 
-export type PeriodBar = {key: string; tick: string; name: string} & (
-  {state: BarState; values: readonly number[]; link?: ChartLink} | {state: 'no-data'}
-);
-
-export type BarSeries = {label: string; tone: 'out' | 'in'};
-
-type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> & {
-  bars: PeriodBar[] | undefined;
-  series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
-  usual?: {label: string; cents: number | null};
-  currency: string;
-  linkLabel: string;
-  by: keyof typeof PERIODS;
-};
-
-const TONE = {out: 'var(--color-spending)', in: 'var(--color-positive)'} as const;
-const PERIODS = {
-  week: {title: 'Week by week', name: 'Week'},
-  month: {title: 'Month by month', name: 'Month'},
-} as const;
-const STATE_WORDS = {
-  complete: '',
-  'so-far': 'so far',
-  'partly-covered': 'some days missing',
-} as const;
-const LONGEST_NAME = '28 Sep – 4 Oct 2026';
-const LARGEST_ROOM_CENTS = 99_999_999;
 const BAR_TOP = 8;
-const MARK = {width: 8, height: 12};
-
-type Known = Exclude<PeriodBar, {state: 'no-data'}>;
-const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data';
 
 export function PeriodBars({
   bars,
@@ -62,6 +40,7 @@ export function PeriodBars({
   currency,
   linkLabel,
   by,
+  onTable,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
@@ -70,64 +49,44 @@ export function PeriodBars({
   const bar = bars?.[reading.at];
   const known = (bars ?? []).filter(isKnown);
   const values = known.flatMap(({values}) => values);
-  const scale = valueScale([...values, usual?.cents ?? 0], {top: BAR_TOP});
-  const line = {series, currency, linkLabel};
-  const widest: PeriodBar = {
-    key: 'widest',
-    tick: '',
-    name: LONGEST_NAME,
-    state: 'partly-covered',
-    values: series.map(() => -Math.max(LARGEST_ROOM_CENTS, ...values.map(Math.abs))),
-    link: {to: '/'},
+  const reached = [...values, usual?.cents ?? 0];
+  const scale =
+    by === 'payment' ? paymentScale(reached, BAR_TOP) : valueScale(reached, {top: BAR_TOP});
+  const look = {series, usual, currency, linkLabel, by};
+  const openTable: MouseEventHandler<HTMLButtonElement> = (event) => {
+    if (onTable) return onTable();
+    setOpener(event.currentTarget);
+    setTableOpen(true);
   };
   return (
-    <div className='@container font-text'>
-      <HoldRoom room={[<BarReading key='widest' bar={widest} {...line} />]}>
+    <>
+      <BarsFrame
+        {...look}
+        values={values}
+        bar={bar}
+        isLoading={!bars}
+        soFar={known.some(({state}) => state === 'so-far')}
+        linkRef={link}
+        onTable={bars && bars.length > 0 ? openTable : undefined}
+      >
         {bars ? (
-          <div data-chart-reading=''>
-            <BarReading bar={bar} linkRef={link} {...line} />
-          </div>
+          <PlotFrame ticks={scale.ticks} y={scale.y} currency={currency}>
+            <BarsPlot
+              {...reading}
+              {...scale}
+              bars={bars}
+              series={series}
+              usual={usual?.cents ?? null}
+              namesOnce={by === 'payment'}
+              valueText={bar ? spokenBar(bar, series, usual, currency) : ''}
+              onOpen={() => link.current?.click()}
+            />
+          </PlotFrame>
         ) : (
-          <span className='flex min-h-control items-center'>
-            <LineBone className='h-3 w-40' />
-          </span>
+          <ChartRoom />
         )}
-      </HoldRoom>
-      {bars ? (
-        <PlotFrame ticks={scale.ticks} y={scale.y} currency={currency}>
-          <BarsPlot
-            {...reading}
-            {...scale}
-            bars={bars}
-            series={series}
-            usual={usual?.cents ?? null}
-            valueText={bar ? spokenBar(bar, series, usual, currency) : ''}
-            onOpen={() => link.current?.click()}
-          />
-        </PlotFrame>
-      ) : (
-        <ChartRoom />
-      )}
-      <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        <HoldRoom room={[<Legend key='full' series={series} usual={usual?.label} soFar />]}>
-          <Legend
-            series={series}
-            usual={usual?.label}
-            soFar={known.some(({state}) => state === 'so-far')}
-          />
-        </HoldRoom>
-        <Button
-          variant='text'
-          disabled={!bars || bars.length === 0}
-          onClick={(event) => {
-            setOpener(event.currentTarget);
-            setTableOpen(true);
-          }}
-        >
-          {PERIODS[by].title}
-        </Button>
-      </div>
-      {bars && (
+      </BarsFrame>
+      {bars && !onTable && (
         <Layer
           open={tableOpen}
           title={PERIODS[by].title}
@@ -135,22 +94,16 @@ export function PeriodBars({
           onClose={() => setTableOpen(false)}
         >
           <BarsTable
+            {...look}
             caption={reading.label}
-            periodLabel={PERIODS[by].name}
             bars={bars}
-            series={series}
-            usual={usual}
-            currency={currency}
             onFollow={() => setTableOpen(false)}
           />
         </Layer>
       )}
-    </div>
+    </>
   );
 }
-
-const nameOf = (bar: PeriodBar) =>
-  isKnown(bar) && STATE_WORDS[bar.state] ? `${bar.name}, ${STATE_WORDS[bar.state]}` : bar.name;
 
 function spokenBar(
   bar: PeriodBar,
@@ -168,53 +121,13 @@ function spokenBar(
   ].join(', ');
 }
 
-function BarReading({
-  bar,
-  series,
-  currency,
-  linkLabel,
-  linkRef,
-}: {
-  bar: PeriodBar | undefined;
-  series: readonly BarSeries[];
-  currency: string;
-  linkLabel: string;
-  linkRef?: RefObject<HTMLAnchorElement | null>;
-}) {
-  const known = bar && isKnown(bar) ? bar : undefined;
-  return (
-    <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
-      <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
-        {bar && <span>{nameOf(bar)}</span>}{' '}
-        {known ? (
-          known.values.map((cents, i) => (
-            <span key={series[i].label}>
-              {series.length > 1 && `${series[i].label} `}
-              <b className='font-semibold text-ink'>
-                <MoneyWords size='control'>{centsMoney(cents, currency)}</MoneyWords>
-              </b>
-            </span>
-          ))
-        ) : (
-          <span>No data</span>
-        )}
-      </p>
-      {known?.link && (
-        <TextLink ref={linkRef} {...known.link}>
-          {linkLabel}
-          <ChevronRight aria-hidden />
-        </TextLink>
-      )}
-    </div>
-  );
-}
-
 function BarsPlot({
   bars,
   series,
   usual,
   ticks,
   y,
+  namesOnce,
   ...reading
 }: ReadingAreaProps & {
   bars: PeriodBar[];
@@ -222,6 +135,7 @@ function BarsPlot({
   usual: number | null;
   ticks: number[];
   y: (cents: number) => number;
+  namesOnce: boolean;
 }) {
   const ids = useId();
   const row = useRef<HTMLDivElement>(null);
@@ -230,6 +144,9 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
+  const isNamed = (at: number) =>
+    at >= 0 &&
+    !(namesOnce && at > 0 && bars[labels[at].index]?.tick === bars[labels[at - 1].index]?.tick);
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
   const places = barPlaces(width, bars.length, series.length);
@@ -314,7 +231,8 @@ function BarsPlot({
         className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
       >
         {bars.map(({key, tick}, index) => {
-          const placed = labels.find((label) => label.index === index);
+          const at = labels.findIndex((label) => label.index === index);
+          const placed = isNamed(at) ? labels[at] : undefined;
           return (
             <span
               key={key}
@@ -345,16 +263,6 @@ function BarsPlot({
   );
 }
 
-const edgeOf = (state: BarState) => (state === 'complete' ? 0 : BAR_EDGE);
-
-function barLook(state: BarState, tone: BarSeries['tone'], ids: string) {
-  const colour = TONE[tone];
-  if (state === 'complete') return {fill: colour};
-  const edge = {stroke: colour, strokeWidth: BAR_EDGE};
-  if (state === 'so-far') return {...edge, fill: colour, fillOpacity: 0.14};
-  return {...edge, fill: `url(#${ids}-${tone})`};
-}
-
 function StripedPattern({id, colour}: {id: string; colour: string}) {
   return (
     <pattern
@@ -369,74 +277,24 @@ function StripedPattern({id, colour}: {id: string; colour: string}) {
   );
 }
 
-function BarMark({state, tone}: {state: 'complete' | 'so-far'; tone: BarSeries['tone']}) {
-  const {width, height} = MARK;
-  return (
-    <svg aria-hidden data-bar-mark={state} width={width} height={height} className='shrink-0'>
-      <path
-        {...barLook(state, tone, '')}
-        d={barPath({left: 0, width}, height - edgeOf(state) / 2, 0, edgeOf(state))}
-      />
-    </svg>
-  );
-}
-
-function Legend({
-  series,
-  usual,
-  soFar,
-}: {
-  series: readonly BarSeries[];
-  usual: string | undefined;
-  soFar: boolean;
-}) {
-  return (
-    <ul className='flex flex-wrap gap-x-4 text-detail text-ink-quiet *:flex *:items-center *:gap-1.5'>
-      {series.length > 1 &&
-        series.map(({label, tone}) => (
-          <li key={label}>
-            <BarMark state='complete' tone={tone} />
-            {label}
-          </li>
-        ))}
-      {usual && (
-        <li>
-          <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
-          {usual}
-        </li>
-      )}
-      {soFar && (
-        <li>
-          <BarMark state='so-far' tone='out' />
-          So far
-        </li>
-      )}
-    </ul>
-  );
-}
-
-function BarsTable({
+export function BarsTable({
   caption,
-  periodLabel,
+  by,
   bars,
   series,
   usual,
   currency,
   onFollow,
-}: {
+}: Omit<BarsLook, 'linkLabel'> & {
   caption: string;
-  periodLabel: string;
   bars: PeriodBar[];
-  series: readonly BarSeries[];
-  usual: PeriodBarsProps['usual'];
-  currency: string;
-  onFollow: () => void;
+  onFollow?: () => void;
 }) {
   const money = (cents: number) => centsMoney(cents, currency);
   const follows = ({onClick, ...link}: ChartLink): ChartLink => ({
     ...link,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-      if (!opensNewTab(event)) onFollow();
+      if (!opensNewTab(event)) onFollow?.();
       onClick?.(event);
     },
   });
@@ -445,7 +303,7 @@ function BarsTable({
   return (
     <ReportTable
       caption={caption}
-      names={{label: periodLabel, room: 'period'}}
+      names={{label: PERIODS[by].name, room: 'period'}}
       columns={series.map(({label}) => label)}
       longest={longestOf([money(0), usualText ?? '', ...texts].map((text) => ({text})))}
       rows={[

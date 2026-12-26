@@ -173,11 +173,12 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 
 // apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
 // after GRACE_DAYS more.
-export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRecurringSeries {
-	const status: RecurringSeriesStatus = today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
+export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled = false): DetectedRecurringSeries {
+	const isOver = today > addDays(entry.nextExpectedDate, GRACE_DAYS);
+	const status: RecurringSeriesStatus = isCancelled || isOver ? 'ENDED' : 'ACTIVE';
 	const flags: RecurringSeriesFlag[] = [];
 	if (status === 'ACTIVE' && today > entry.nextExpectedDate) flags.push('LATE');
-	if (status === 'ACTIVE' && entry.higherThanUsual) flags.push('HIGHER_THAN_USUAL');
+	if (!isOver && entry.higherThanUsual) flags.push('HIGHER_THAN_USUAL');
 	const paidThisMonth = entry.paidMonthlyEquivalent !== null && entry.lastDate.slice(0, 7) === today.slice(0, 7);
 	return {
 		...entry,

@@ -681,9 +681,17 @@ function SwitchRows() {
         <Switch
           data-sample='switch-saving'
           label='Weekly summary'
-          detail='Saving…'
+          detail='Sent on Monday'
           checked
-          disabled
+          saving
+          onCheckedChange={nothing}
+        />
+        <Switch
+          data-sample='switch-why-off'
+          label='Weekly summary'
+          detail='Sent on Monday'
+          checked
+          whyOff='Offline · Connect to change this'
           onCheckedChange={nothing}
         />
         <Switch

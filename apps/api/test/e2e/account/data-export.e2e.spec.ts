@@ -13,6 +13,7 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 import {DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from '@modules/data-export/data-export-queue.constants';
 import {DataExport as DataExportRow} from '@modules/data-export/data-export.entity';
 import {DATA_EXPORT_READY_SUBJECT} from '@modules/data-export/data-export.service';
@@ -188,6 +189,19 @@ describe('Export all data', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
+		await app
+			.get(DataSource)
+			.getRepository(RecurringSeriesCancellation)
+			.insert([
+				{
+					accountId: owner.id,
+					seriesKey: 'example-series',
+					transactionIds: [garage.id],
+					cancelledOn: '2026-10-17',
+				},
+				{accountId: owner.id, seriesKey: 'other-series', transactionIds: [garage.id], cancelledOn: null},
+			]);
+
 		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
 		const refused = await owner.agent
 			.post('/data-exports')
@@ -257,6 +271,12 @@ describe('Export all data', () => {
 			),
 		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
+		expect(data.recurringPayments).toEqual({
+			hidden: [],
+			cancelled: [expect.objectContaining({transactionIds: [garage.id], cancelledOn: '2026-10-17'})],
+			goingOn: [{seriesKey: 'other-series', transactionIds: [garage.id], createdAt: expect.any(String)}],
+			unlinked: [],
+		});
 		expect(data.transactions).toHaveLength(6);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
 			amount: '-30.00',

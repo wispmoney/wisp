@@ -8,6 +8,8 @@ type Awaited = Pick<MonthItem, 'kind' | 'date'> & {
   series: Pick<MonthItem['series'], 'bankAccountId'>;
 };
 
+type BankOf = (bankAccountId: string) => string | undefined;
+
 export function awaitedBanks(
   {kind, date, series: {bankAccountId}}: Awaited,
   {
@@ -19,15 +21,24 @@ export function awaitedBanks(
     today: string;
     covered: readonly Pick<DataCoverageAccount, 'bankAccountId' | 'coveredThrough'>[];
     heldBackBy: ReportScope['heldBackBy'];
-    bankOf: (bankAccountId: string) => string | undefined;
+    bankOf: BankOf;
   },
 ): string[] {
   if (kind !== 'coming' || date >= today) return [];
   const own = covered.find((account) => account.bankAccountId === bankAccountId);
   if (!own) return [];
   const isOwnBehind = own.coveredThrough === null || own.coveredThrough < date;
-  const behind = isOwnBehind ? [own] : heldBackBy;
-  const banks = behind.map((account) => bankOf(account.bankAccountId));
+  return namesOf(isOwnBehind ? [own] : heldBackBy, bankOf);
+}
+
+export const awaitableBanks = (
+  own: Awaited['series'],
+  heldBackBy: ReportScope['heldBackBy'],
+  bankOf: BankOf,
+) => [[own], heldBackBy].map((behind) => namesOf(behind, bankOf)).filter(({length}) => length > 0);
+
+function namesOf(behind: readonly {bankAccountId: string}[], bankOf: BankOf): string[] {
+  const banks = behind.map(({bankAccountId}) => bankOf(bankAccountId));
   return banks.every((bank) => bank !== undefined) ? [...new Set(banks)] : [];
 }
 

@@ -10,6 +10,7 @@ const SIZES = {
   effect: 'size-effect-mark',
   preview: 'size-preview-mark',
   target: 'size-target-mark',
+  identity: 'size-identity-mark wide:size-identity-mark-wide',
   way: 'size-way-mark',
 } as const;
 

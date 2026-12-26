@@ -8,8 +8,8 @@ import type {
 import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {atLargeText, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -17,12 +17,13 @@ import {filterChip} from '../../utils/transaction-filters';
 import {
   closeDetails,
   detail,
-  hideSwitch,
   monthLabels,
   openSeries,
+  paymentChart,
   properties,
   row,
   showAllRecurring,
+  wheelDetailsTo,
 } from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
@@ -62,15 +63,20 @@ const listedIds = (page: Page, name: string) =>
     rows.map((row) => (row as HTMLElement).dataset.transactionId),
   );
 
-async function expectMonthLabelsApart(page: Page) {
-  await animationsSettled(detail(page));
+async function expectMonthLabelsFit(page: Page) {
+  const chart = await boxOf(paymentChart(page));
+  const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
   const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
-  const chart = await boxOf(detail(page).locator('svg.recharts-surface'));
-  for (const [at, box] of labels.slice(1).entries())
-    expect(box.x).toBeGreaterThan(labels[at].x + labels[at].width);
-  expect(labels[0].x).toBeGreaterThanOrEqual(chart.x);
+  const middle = ({x, width}: {x: number; width: number}) => x + width / 2;
+  for (const [at, box] of labels.entries()) {
+    if (at > 0) expect(box.x).toBeGreaterThan(labels[at - 1].x + labels[at - 1].width);
+    const nearest = Math.min(...bars.map((bar) => Math.abs(middle(bar) - middle(box))));
+    const isAtEdge = box.x <= chart.x + 1 || box.x + box.width >= chart.x + chart.width - 1;
+    if (!isAtEdge) expect(nearest).toBeLessThan(2);
+  }
+  expect(labels[0].x).toBeGreaterThanOrEqual(chart.x - 1);
   expect(labels[labels.length - 1].x + labels[labels.length - 1].width).toBeLessThanOrEqual(
-    chart.x + chart.width,
+    chart.x + chart.width + 1,
   );
 }
 
@@ -88,7 +94,6 @@ const histories = [
     ),
     year: '€288',
     months: ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
-    more: false,
   },
   {
     kind: 'a bill paid a few days late into the next month',
@@ -101,7 +106,6 @@ const histories = [
     ]),
     year: '€108',
     months: ['Jun', 'Jul', 'Aug', 'Sep'],
-    more: false,
   },
   {
     kind: 'a four-weekly bill',
@@ -123,8 +127,7 @@ const histories = [
       ),
     ),
     year: '€312',
-    months: ['Apr', 'Jun', 'Aug', 'Oct'],
-    more: false,
+    months: ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'],
   },
   {
     kind: 'a bill with months missing over more than a year',
@@ -154,8 +157,7 @@ const histories = [
       ),
     ),
     year: '€132',
-    months: ['Oct 25', 'Mar 26', 'Jun 26', 'Sep 26'],
-    more: true,
+    months: ['Aug 25', 'Jan 26', 'Mar 26', 'May 26', 'Jul 26', 'Sep 26'],
   },
   {
     kind: 'a yearly bill paid early once',
@@ -167,11 +169,10 @@ const histories = [
     ]),
     year: '€13',
     months: ['Jan 24', 'Jan 25', 'Jan 26'],
-    more: false,
   },
 ];
 
-for (const {kind, name, rows, year, months, more} of histories) {
+for (const {kind, name, rows, year, months} of histories) {
   test(`drills ${kind} through to exactly its payments`, async ({page, bankData}) => {
     const ids = await addSeries(bankData, rows);
     await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
@@ -182,20 +183,20 @@ for (const {kind, name, rows, year, months, more} of histories) {
     await expect(properties(page).filter({hasText: 'Per year'})).toHaveText(
       `Per yearabout ${year}`,
     );
-    await expect(
-      detail(page).getByRole('img', {name: new RegExp(`^${rows.length} payments from`)}),
-    ).toBeVisible();
+    await expect(paymentChart(page)).toHaveAccessibleName(
+      new RegExp(`^${rows.length} payments from`),
+    );
     await expect(monthLabels(page)).toHaveText(months);
-    await expectMonthLabelsApart(page);
-    const newest = [...ids].reverse().slice(0, 10);
-    await expect(listedPayments(page, name)).toHaveCount(newest.length);
-    expect(await listedIds(page, name)).toEqual(newest);
+    await expectMonthLabelsFit(page);
+    await atLargeText(page, () => expectMonthLabelsFit(page));
+    const newest = [...ids].reverse();
+    await expect(listedPayments(page, name).first()).toBeVisible();
+    expect(await listedIds(page, name)).toEqual(
+      newest.slice(0, await listedPayments(page, name).count()),
+    );
     await expect(listedPayments(page, name).first()).toContainText(
       formatBankTransactionCompactDate(rows[rows.length - 1].bookingDate),
     );
-    await expect(detail(page).getByRole('button', {name: 'Load more'})).toBeVisible({
-      visible: more,
-    });
 
     await detail(page)
       .getByRole('link', {name: `All ${rows.length}`, exact: true})
@@ -216,9 +217,12 @@ const openPayment = (page: Page) =>
     .getByRole('complementary', {name: 'Recurring payment'})
     .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
 
+let later: Awaited<ReturnType<typeof failLaterPages>>;
+
 async function openLongHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+  prepare = () => Promise.resolve(),
 ) {
   const rows = payments(
     longHistory,
@@ -227,6 +231,7 @@ async function openLongHistory(
   );
   const ids = await addSeries(bankData, rows);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await prepare();
   await page.goto('/upcoming');
   await openSeries(page, longHistory);
   return (count: number) => [...ids].reverse().slice(0, count);
@@ -238,9 +243,9 @@ test('a long history states its yearly cost and charts its last 12 payments', as
 }) => {
   await openLongHistory(page, bankData);
   await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
-  await expect(detail(page).getByRole('img', {name: /^12 payments from/})).toBeVisible();
+  await expect(paymentChart(page)).toHaveAccessibleName(/^12 payments from/);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
-  await expectMonthLabelsApart(page);
+  await expectMonthLabelsFit(page);
 });
 
 test('a varying bill from a statement file that gives only value dates charts every payment', async ({
@@ -266,70 +271,110 @@ test('a varying bill from a statement file that gives only value dates charts ev
   await showAllRecurring(page);
   await openSeries(page, longHistory);
   await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
-  await expect(
-    detail(page).getByRole('img', {name: /^6 payments from 10 May to 10 Oct,/}),
-  ).toBeVisible();
+  await expect(paymentChart(page)).toHaveAccessibleName(/^6 payments from 10 May to 10 Oct,/);
 });
 
-test('a long history lists its newest ten payments and loads the rest page by page', async ({
+test('a long history lists its newest payments and loads the rest while scrolling, with the focus kept', async ({
   page,
   bankData,
 }) => {
   const newest = await openLongHistory(page, bankData);
   const listed = listedPayments(page, longHistory);
-  await expect(listed).toHaveCount(10);
-  expect(await listedIds(page, longHistory)).toEqual(newest(10));
-
+  await expect(listed.first()).toBeAttached();
   await expect(detail(page).getByRole('link', {name: 'All 35', exact: true})).toBeVisible();
+  expect(await listed.count()).toBeLessThanOrEqual(20);
 
-  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
-  for (const count of [20, 30, 35]) {
-    await loadMore.click();
-    await expect(listed).toHaveCount(count);
-    expect(await listedIds(page, longHistory)).toEqual(newest(count));
-  }
-  await expect(loadMore).toBeHidden();
+  const first = listed.first().getByRole('link');
+  await first.focus();
+  await wheelDetailsTo(page, detail(page).getByText('All 35 payments'), 1500);
+  await expect(listed).toHaveCount(35);
+  expect(await listedIds(page, longHistory)).toEqual(newest(35));
+  await expect(first).toBeFocused();
 });
 
-test('All 35 opens every payment in Transactions, and Back shows the recurring payment with its first ten again', async ({
+test('All 35 opens every payment in Transactions, and Back shows the recurring payment again', async ({
   page,
   bankData,
 }) => {
   await openLongHistory(page, bankData);
-  const listed = listedPayments(page, longHistory);
-  await detail(page).getByRole('button', {name: 'Load more'}).click();
-  await expect(listed).toHaveCount(20);
   await detail(page).getByRole('link', {name: 'All 35', exact: true}).click();
   await expect(transactionList(page).rows.filter({hasText: longHistory})).toHaveCount(35);
   await page.goBack();
   await expect(detail(page)).toContainText(longHistory);
-  await expect(listed).toHaveCount(10);
+  await expect(listedPayments(page, longHistory).first()).toBeVisible();
 });
 
-test('a listed payment opens at its address, and Back returns focus to it', async ({
+for (const width of [390, 1280]) {
+  test(`at ${width}px a listed payment opens at its address, Back returns to it in the same place, and Back again closes the recurring payment`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const newest = await openLongHistory(page, bankData);
+    const eighth = listedPayments(page, longHistory).nth(7);
+    const link = eighth.getByRole('link');
+    const id = newest(8)[7];
+    await wheelDetailsTo(page, eighth, 120);
+    const place = await boxOf(eighth);
+    const release = await holdRequests(page, `**/bank-transactions/${id}`);
+    const payment = page.getByRole('button', {name: 'Close transaction details'});
+    try {
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&payment=${id}`));
+      await expect(detail(page)).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(payment).toBeVisible();
+
+    await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+    await expect(page).not.toHaveURL(/[?&]payment=/);
+    await expect(link).toBeFocused();
+    expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
+
+    await link.press('Enter');
+    await expect(payment).toBeVisible();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
+    await page.goBack();
+    await expect(detail(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/upcoming$/);
+    await expect(row(page, longHistory).first().getByRole('button').first()).toBeFocused();
+  });
+
+  test(`at ${width}px closing a payment opened from a link to its recurring payment leaves Upcoming, and Back returns to the page before`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await openLongHistory(page, bankData);
+    const link = page.url();
+    await page.goto('/accounts');
+    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+    await page.goto(link);
+    await listedPayments(page, longHistory).first().getByRole('link').click();
+    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(page).toHaveURL(/\/upcoming$/);
+    await expect(detail(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+}
+
+test('a listed payment pressed for a new tab opens there in Transactions', async ({
   page,
   bankData,
 }) => {
-  const newest = await openLongHistory(page, bankData);
-  const listed = listedPayments(page, longHistory);
-  await expect(listed).toHaveCount(10);
-  const last = listed.last();
-  const lastId = newest(10)[9];
-  const release = await holdRequests(page, `**/bank-transactions/${lastId}`);
-  const lastLink = last.getByRole('link');
-  const payment = openPayment(page);
-  await lastLink.click();
-  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
-  await expect(page).toHaveURL(new RegExp(`[?&]payment=${lastId}`));
-  try {
-    await expect(payment).toContainText('-€11.00');
-  } finally {
-    release();
-  }
-  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await openLongHistory(page, bankData);
+  const opened = page.context().waitForEvent('page');
+  await listedPayments(page, longHistory)
+    .first()
+    .getByRole('link')
+    .click({modifiers: ['ControlOrMeta']});
+  await expect(await opened).toHaveURL(/\/transactions\?.*transactionId=/);
   await expect(page).not.toHaveURL(/[?&]payment=/);
   await expect(detail(page)).toBeVisible();
-  await expect(lastLink).toBeFocused();
 });
 
 test('a listed payment stays open after a reload, and Back still returns to the recurring payment', async ({
@@ -357,105 +402,64 @@ test('a link to a payment that is not a transaction opens the recurring payment 
   await expect(page).not.toHaveURL(/[?&]payment=/);
 });
 
-test('details open on a wide screen become a sheet on a phone that scrolls down to the oldest listed payment', async ({
+test('details open on a wide screen become a sheet on a phone that a finger scrolls to the oldest payment', async ({
   page,
   bankData,
+  browserName,
 }) => {
   await openLongHistory(page, bankData);
-  await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
-  const listed = listedPayments(page, longHistory);
   await page.setViewportSize({width: 390, height: 844});
+  const sheet = page.getByRole('dialog', {name: 'Recurring payment'});
+  await expect(sheet).toContainText(longHistory);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
-  const sheet = page.getByRole('dialog');
-  await expect(listed).toHaveCount(10);
-  const oldest = listed.last();
-  await expect
-    .poll(async () => {
-      const {y, height} = await boxOf(sheet);
-      return Math.round(y + height);
-    })
-    .toBeLessThanOrEqual(844 + 1);
-  await expect(oldest).not.toBeInViewport();
-  const box = await boxOf(sheet);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (let step = 0; step < 10; step++) await page.mouse.wheel(0, 600);
-  await expect(oldest).toBeInViewport();
+  const oldest = listedPayments(page, longHistory).filter({hasText: '3 Dec 2023'});
+  const area = {x: 0, y: 200, width: 390, height: 600};
+  await expect(async () => {
+    await scrollUnderFinger(page, area, browserName);
+    await expect(oldest).toBeInViewport({timeout: 100});
+  }).toPass({timeout: 8000, intervals: [100]});
+  await expect(sheet).toBeVisible();
 });
 
-test('a later page of a recurring payment’s payments that fails keeps the listed ones and tries that page again', async ({
+test('the wheel scrolls the sheet to its oldest payment', async ({page, bankData}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openLongHistory(page, bankData);
+  const oldest = listedPayments(page, longHistory).filter({hasText: '3 Dec 2023'});
+  await page.mouse.move(195, 500);
+  await expect(async () => {
+    await page.mouse.wheel(0, 1500);
+    await expect(oldest).toBeInViewport({timeout: 100});
+  }).toPass({timeout: 8000, intervals: [100]});
+});
+
+test('a later page of payments that fails keeps the listed ones and waits for Try again', async ({
   page,
   bankData,
 }) => {
-  const name = 'Example Insurance';
-  const ids = await addSeries(
-    bankData,
-    payments(
-      name,
-      'INSURANCE',
-      monthsFrom(2023, 2, 3, 45).map((date) => [date, '-9.00']),
-    ),
-  );
-  const newest = (count: number) => [...ids].reverse().slice(0, count);
-  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  const releaseLast = await holdRequests(page, '**/bank-transactions?**', {
-    when: (request) => new URL(request.url()).searchParams.get('pagination[pageIndex]') === '2',
+  const newest = await openLongHistory(page, bankData, async () => {
+    later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
+      const index = params.get('pagination[pageIndex]');
+      return params.has('filter[recurringSeriesKey]') && index !== '0' ? index : null;
+    });
   });
-  const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
-    const index = params.get('pagination[pageIndex]');
-    return index === '0' ? null : index;
-  });
-  await page.goto('/upcoming');
-  await openSeries(page, name);
-  const listed = listedPayments(page, name);
-  await expect(listed).toHaveCount(10);
-  await expect(detail(page).getByRole('link', {name: 'All 45', exact: true})).toBeVisible();
-  await detail(page).getByRole('button', {name: 'Load more'}).click();
+  const listed = listedPayments(page, longHistory);
+  const tryAgain = detail(page).getByRole('button', {name: 'Try again'});
+  await wheelDetailsTo(page, tryAgain, 1500);
+  await expect(detail(page).getByText(/^Too many requests/)).toBeVisible();
   await expect(listed).toHaveCount(20);
-  expect(await listedIds(page, name)).toEqual(newest(20));
-  await expectFailedPageRetried(detail(page), listed, later, {loaded: 20, after: 30});
-  expect(await listedIds(page, name)).toEqual(newest(30));
-  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
-  await loadMore.click();
-  await expect(listed).toHaveCount(40);
-  try {
-    await loadMore.click();
-    await expect(loadMore).toHaveAttribute('aria-busy', 'true');
-    await expect(listed).toHaveCount(40);
-  } finally {
-    releaseLast();
-  }
-  await expect(listed).toHaveCount(45);
-  expect(await listedIds(page, name)).toEqual(newest(45));
-  await expect(loadMore).toBeHidden();
-});
+  const asked = later.pages.length;
+  await page.mouse.wheel(0, -3000);
+  await expect(tryAgain).not.toBeInViewport();
+  await wheelDetailsTo(page, tryAgain, 1500);
+  expect(later.pages).toHaveLength(asked);
+  await expect(toasts(page)).toBeHidden();
 
-test('a later page that fails is told once, so a closed message stays closed and Undo of hiding shows', async ({
-  page,
-  bankData,
-}) => {
-  const name = 'Example Insurance';
-  const dates = monthsFrom(2025, 2, 3, 21).map((date): [string, string] => [date, '-9.00']);
-  await addSeries(bankData, payments(name, 'INSURANCE', dates));
-  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await failLaterPages(page, '**/bank-transactions?**', (params) => {
-    const index = params.get('pagination[pageIndex]');
-    return index === '0' ? null : index;
-  });
-  await page.goto('/upcoming');
-  await openSeries(page, name);
-  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
-  await loadMore.click();
-  await expect(listedPayments(page, name)).toHaveCount(20);
-  await loadMore.click();
-  const failure = toasts(page).filter({hasText: "Couldn't load more."});
-  await expect(failure).toBeVisible();
-  await toasts(page).getByRole('button', {name: 'Close'}).click();
-  await expect(failure).toBeHidden();
-
-  await hideSwitch(page).click();
-  await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
-  await expect(hideSwitch(page)).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText("Couldn't load more."))).toBe(0);
+  later.failing = false;
+  await tryAgain.click();
+  await expect(tryAgain).toBeHidden();
+  await wheelDetailsTo(page, detail(page).getByText('All 35 payments'), 1500);
+  await expect(listed).toHaveCount(35);
+  expect(await listedIds(page, longHistory)).toEqual(newest(35));
 });
 
 test('opens a series as a removable filter on the transactions list', async ({page, bankData}) => {

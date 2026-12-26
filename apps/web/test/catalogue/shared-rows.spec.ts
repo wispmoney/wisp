@@ -172,7 +172,7 @@ test("a failed load says you're offline when the device is, in every size and wi
   );
 });
 
-test('a row of facts takes no focus; a row to press, a fold and a switch take it once each', async ({
+test('a row of facts takes no focus; a row to press, a fold and a switch take it once each, also while saving, but not when off', async ({
   page,
 }) => {
   await openCatalogue(page);
@@ -212,7 +212,13 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', {name: 'Rename'})).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(sample(page, 'switch-saving')).not.toBeFocused();
+  const saving = sample(page, 'switch-saving');
+  await expect(saving).toBeFocused();
+  await expect(saving).toHaveAccessibleDescription('Saving…');
+  await page.keyboard.press('Space');
+  await expect(saving).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(sample(page, 'switch-why-off')).not.toBeFocused();
 });
 
 test('saving a value in place says so without moving its row', async ({page}) => {

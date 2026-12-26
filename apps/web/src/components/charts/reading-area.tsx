@@ -58,7 +58,7 @@ export function ReadingArea({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter') return onOpen?.();
     if (event.key === 'Escape') {
-      if (!isPicked) return;
+      if (!isPicked || event.currentTarget.closest('[data-layer]')) return;
       event.preventDefault();
       return onPick(null);
     }

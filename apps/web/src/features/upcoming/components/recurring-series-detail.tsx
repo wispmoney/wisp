@@ -1,264 +1,271 @@
-import {Link} from '@tanstack/react-router';
-import type {BankTransaction, RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
-import {differenceInCalendarMonths, format} from 'date-fns';
-import {Repeat} from 'lucide-react';
-import {useState} from 'react';
+import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
+import {format} from 'date-fns';
+import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {ChartTable} from '@/components/charts/chart-table';
-import {
-  PanelBarChart,
-  type PanelChartNote,
-  PanelChartTitle,
-} from '@/components/charts/panel-bar-chart';
-import {PANEL_CHART_HEIGHTS} from '@/components/charts/panel-chart-heights';
-import {LoadMore} from '@/components/shared/load-more';
-import {Bone, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
-import {
-  PropertyHeader,
-  PropertyList,
-  PropertyRow,
-  PropertyTitle,
-} from '@/components/shared/property-list';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {SwitchRow} from '@/components/shared/switch-row';
-import {TextAction} from '@/components/shared/text-action';
-import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
-import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+import {LoadingBars} from '@/components/charts/bars-frame';
+import {TextLink} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {Figure, FigureRoom} from '@/components/core/figure';
+import {FormMessage} from '@/components/core/form-message';
+import {GivesWay} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
+import {Identity} from '@/components/core/identity';
+import {ListEnd} from '@/components/core/list-end';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {RowLink} from '@/components/core/row';
+import {RowBones} from '@/components/core/row-bones';
+import {describeFailure} from '@/components/shared/load-failure';
+import type {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
+import {MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
+import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {
-  formatBankTransactionCompactDate,
-  formatBankTransactionDate,
-} from '@/features/banking/utils/formatters';
-import {
-  chartMonth,
   formatAmount,
   formatRelativeDays,
   riseTone,
   signed,
 } from '@/features/banking/utils/recurring-format';
+import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {drawTransaction} from '@/features/transactions/components/transaction-drawing';
+import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
+import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {longestOf} from '@/utils/figure-text';
+import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
+import {scrollerOf} from '@/utils/scroller-of';
 
-import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
-import type {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
+import type {useGetRecurringPayments} from '../api/use-get-recurring-payments';
+import type {SeriesUpdates} from '../api/use-update-recurring-series';
+import {paidSince, paidSinceSentence} from '../utils/cancelling';
+import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
+import {monthYear, paymentsLabel, shortDay} from '../utils/words';
+import {CancelledAnswers} from './cancelled-answers';
+import type {PaymentChart} from './payment-chart';
+import {SeriesSwitches} from './series-switches';
 
-const CHART_SIZE = 12;
+const FIRST_ROWS = 10;
+const RISE = {warning: 'text-attention', success: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
-const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
 
-const TONE_CLASS = {success: 'text-success', warning: 'text-warning'} as const;
+export type ShownPayments = ReturnType<typeof useListedTransactions> & {
+  query: ReturnType<typeof useGetRecurringPayments>;
+  failure: Failure | undefined;
+};
+
+export type PanelBanks = {
+  now: (item: MonthItem) => string[];
+  possible: (item: MonthItem) => string[][];
+};
+export type PressedPayment = {id: string; top: number};
 
 export function RecurringSeriesDetail({
+  pressedRef,
   series,
   baseCurrency,
   asOf,
-  updating: {update, isPending: busy, saving},
+  awaited,
+  payments,
+  points,
+  updates,
+  chart: {Chart, failure: chartFailure},
+  onTable,
   onOpenPayment,
 }: {
+  pressedRef: RefObject<PressedPayment | null>;
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
-  updating: ReturnType<typeof useUpdateRecurringSeries>;
-  onOpenPayment: (transactionId: string) => void;
+  awaited: PanelBanks;
+  payments: ShownPayments;
+  points: PaymentPoint[];
+  updates: SeriesUpdates;
+  chart: {Chart: typeof PaymentChart | undefined; failure: Failure | undefined};
+  onTable: () => void;
+  onOpenPayment: (id: string) => void;
 }) {
-  const query = useGetRecurringPayments(series.key);
-  const {loaded: transactions, listed, more} = useListedTransactions(query);
-  const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
-  const income = series.direction === 'INCOME';
-  const variable = series.amountKind === 'VARIABLE';
-  const ended = series.status === 'ENDED';
-  const late = series.flags.includes('LATE');
-  const nextLabel = late ? 'Expected' : 'Next payment';
-  const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
-  const category = categoryLabel(series.category ?? '');
-  const {continuation} = series;
-  const hidden = saving?.kind === 'hidden' ? saving.hidden : series.hidden;
-  const linked = saving?.kind === 'linked' ? saving.linked : !!continuation?.linked;
-  const points = variable && query.data ? chartPoints(series, transactions) : [];
-  const [inspected, setInspected] = useState<number | null>(null);
-  const shown = inspected === null ? undefined : points[inspected];
-  const figure = (amount: number) => signed(series, formatMoney(amount, series.currency));
-  const headline = signed(series, formatAmount(series));
-  const widest = Math.max(headline.length, ...points.map(({amount}) => figure(amount).length));
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!pressedRef.current) return;
+    const {id, top} = pressedRef.current;
+    pressedRef.current = null;
+    const scroller = scrollerOf(root.current!);
+    if (scroller) scroller.scrollTop = top;
+    root
+      .current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`)
+      ?.focus({preventScroll: true});
+  }, [pressedRef]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const charted = pointsShown(series, payments.query.data && points);
+  const point = picked === null ? undefined : points[picked];
+  const figure = (cents: number) => signed(series, centsMoney(cents, series.currency));
+  const usual = signed(series, formatAmount(series));
+  const longest = longestOf(
+    [usual, ...points.map(({cents}) => figure(cents))].map((text) => ({text})),
+  );
 
   return (
-    <div className='@container grid grid-cols-1 gap-6'>
-      <PropertyHeader
-        kind={{icon: Repeat, label: 'Recurring payment'}}
-        amount={shown ? figure(shown.amount) : headline}
-        longAmount={widest > 12}
-        amountClassName={cn(income && 'text-success')}
-        tile={<SeriesTile series={series} className='size-7' />}
-        title={<PropertyTitle>{series.name}</PropertyTitle>}
-        caption={[RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
-          .filter(Boolean)
-          .join(' · ')}
-      />
-
-      {variable && query.isPending && (
-        <div role='img' aria-label='Loading payments chart' className='grid grid-cols-1 gap-2'>
-          <p className='flex min-h-7 items-center text-card-title'>
-            <TextBone className='w-[8em]' />
-          </p>
-          <Bone className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')} />
-        </div>
-      )}
-      {variable ? (
-        <PaymentChart
-          series={series}
-          points={points}
-          note={shown && {when: `On ${formatBankTransactionCompactDate(shown.date)}`}}
-          onInspect={setInspected}
-        />
-      ) : (
-        <PriceHistory series={series} />
-      )}
-
-      <div className='grid grid-cols-1'>
-        <PropertyList>
-          <PropertyRow label={ended ? 'Latest payment' : nextLabel}>
-            {ended ? (
-              <span className='truncate'>{weekday(series.lastDate)}</span>
-            ) : (
-              <span className={cn('truncate', late && 'text-warning')}>
-                {weekday(series.nextExpectedDate)}
-                <span className={cn(!late && 'text-muted-foreground')}>
-                  {' · '}
-                  {formatRelativeDays(series.nextExpectedDate, asOf)}
-                </span>
-              </span>
-            )}
-          </PropertyRow>
-          {variable ? (
-            <PropertyRow label='Usually'>
-              <span className='truncate numeric'>
-                {formatWholeMoney(series.typicalAmount, series.currency)}
-              </span>
-            </PropertyRow>
-          ) : (
-            <PropertyRow label={income ? 'Amount' : 'Price'}>
-              <span className='truncate numeric'>
-                {formatMoney(series.typicalAmount, series.currency)}
-              </span>
-            </PropertyRow>
-          )}
-          {series.flags.includes('HIGHER_THAN_USUAL') && !ended && (
-            <PropertyRow label='Latest payment'>
-              <span className={cn('flex min-w-0', TONE_CLASS[riseTone(series)])}>
-                <span className='numeric whitespace-nowrap'>
-                  {formatMoney(series.latestAmount, series.currency)}
-                </span>
-                <span className='truncate'>{'\u00a0· higher than usual'}</span>
-              </span>
-            </PropertyRow>
-          )}
-          {yearly !== null && (
-            <PropertyRow label='Per year'>
-              <span className='truncate numeric'>
-                {variable && 'about '}
-                {formatWholeMoney(yearly, baseCurrency)}
-              </span>
-            </PropertyRow>
-          )}
-          <PropertyRow label='Payments'>
-            <span className='truncate'>
-              {series.transactionCount}
-              <span className='text-muted-foreground'> since {monthYear(series.firstDate)}</span>
-            </span>
-          </PropertyRow>
-        </PropertyList>
-        <SwitchRow
-          flush
-          label={
-            income
-              ? 'Hide from recurring income and totals'
-              : 'Hide from recurring bills and totals'
-          }
-          checked={hidden}
-          onCheckedChange={(next) =>
-            !busy && void update({kind: 'hidden', key: series.key, hidden: next})
-          }
-        />
-        {continuation && (
-          <SwitchRow
-            flush
-            label={`Count ${continuation.previousName} as the same payment`}
-            checked={linked}
-            onCheckedChange={(next) =>
-              !busy &&
-              void update({
-                kind: 'linked',
-                key: series.key,
-                linked: next,
-                previousName: continuation.previousName,
-              })
+    <div ref={root} className='flex flex-col'>
+      <Identity
+        mark={<SeriesMark series={series} size='identity' />}
+        title={series.name}
+        caption={
+          <SameRoom
+            room={
+              series.direction === 'EXPENSE'
+                ? [captionOf({...series, status: 'ENDED', cancellation: cancelledOn(asOf)}, asOf)]
+                : []
             }
-          />
-        )}
-      </div>
-
-      <section aria-labelledby='series-payments-heading'>
-        <div className='flex min-h-7 items-center justify-between gap-3'>
-          <h3 id='series-payments-heading' className='text-card-title'>
-            Payments
-          </h3>
-          <TextAction asChild className='-my-1 -mr-2 max-sm:-my-3 pointer-coarse:-my-3'>
-            <Link to='/transactions' search={{recurringSeriesKey: series.key}}>
-              All {total}
-            </Link>
-          </TextAction>
-        </div>
-        {query.isPending && (
-          <ul role='status' aria-label='Loading payments' className='-mx-3 mt-1'>
-            <TileRowsSkeleton count={3} />
-          </ul>
-        )}
-        {!query.data && query.isError && (
-          <LoadErrorState
-            size='section'
-            className='mt-1'
-            title="Couldn't load payments"
-            error={query.error}
-            onRetry={() => query.refetch()}
-          />
-        )}
-        {query.data && (
-          <ul
-            aria-label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
-            className='-mx-4 mt-1 divide-y divide-border/60'
-            // TanStack Router: a Link skips its navigation for a click whose default is already prevented.
-            onClickCapture={(event) => {
-              if (opensNewTab(event)) return;
-              const id =
-                event.target instanceof Element &&
-                event.target.closest('li')?.getAttribute('data-transaction-id');
-              if (!id) return;
-              event.preventDefault();
-              onOpenPayment(id);
-            }}
           >
-            {listed.map((transaction) => (
-              <li key={transaction.id} data-transaction-id={transaction.id}>
-                <TransactionListRow
-                  transaction={transaction}
-                  inset='flush'
-                  link={{
-                    to: '/transactions',
-                    search: {recurringSeriesKey: series.key, transactionId: transaction.id},
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {query.data && <LoadMore query={more} />}
-      </section>
+            {captionOf(series, asOf)}
+          </SameRoom>
+        }
+        amount={
+          <Figure
+            size='figure'
+            longest={longest}
+            className={series.direction === 'INCOME' ? 'text-positive' : 'text-ink'}
+          >
+            {point ? figure(point.cents) : usual}
+          </Figure>
+        }
+      />
+      {paidSince(series).length > 0 && (
+        <PaidSinceCancelling series={series} asOf={asOf} updates={updates} />
+      )}
+      {charted > 0 && (
+        <ChartSection
+          count={charted}
+          series={series}
+          payments={payments}
+          chartFailure={chartFailure}
+        >
+          {Chart && (
+            <Chart
+              series={series}
+              points={points}
+              picked={picked}
+              onPick={setPicked}
+              onTable={onTable}
+            />
+          )}
+        </ChartSection>
+      )}
+      <PriceHistory series={series} />
+      <SeriesFacts series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
+      <SeriesSwitches series={series} asOf={asOf} updates={updates} />
+      <PaymentRows
+        series={series}
+        payments={payments}
+        onOpen={(id) => {
+          pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+          onOpenPayment(id);
+        }}
+      />
     </div>
+  );
+}
+
+const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
+
+function SameRoom({room, children}: {room: string[]; children: string}) {
+  return (
+    <span className='grid *:col-start-1 *:row-start-1'>
+      <span>{children}</span>
+      {room.map((words) => (
+        <span
+          key={words}
+          aria-hidden
+          data-words={words}
+          className='invisible after:content-[attr(data-words)]'
+        />
+      ))}
+    </span>
+  );
+}
+
+function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
+  const ended = cancellation ? `Cancelled ${shortDay(cancellation.on, asOf)}` : 'Ended';
+  return [
+    RECURRING_CADENCE_LABELS[cadence],
+    categoryLabel(category ?? ''),
+    status === 'ENDED' && ended,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function PaidSinceCancelling({
+  series,
+  asOf,
+  updates,
+}: {
+  series: RecurringSeries;
+  asOf: string;
+  updates: SeriesUpdates;
+}) {
+  return (
+    <div data-paid-since='' className='pb-3'>
+      <FormMessage
+        message={{
+          kind: 'warning',
+          title: 'Money was still taken',
+          text: (
+            <GivesWay failure={updates.failures.answer.inPlace} announced={false}>
+              {paidSinceSentence(series, asOf)}
+            </GivesWay>
+          ),
+          action: <CancelledAnswers series={series} updates={updates} />,
+        }}
+      />
+    </div>
+  );
+}
+
+function ChartSection({
+  count,
+  series,
+  payments: {query, failure},
+  chartFailure,
+  children,
+}: {
+  count: number;
+  series: RecurringSeries;
+  payments: ShownPayments;
+  chartFailure: Failure | undefined;
+  children: ReactNode;
+}) {
+  const isDrawn = Boolean(query.data && children);
+  const isLoading = !failure && !chartFailure;
+  return (
+    <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
+      {isDrawn ? (
+        children
+      ) : (
+        <div className='grid *:col-start-1 *:row-start-1'>
+          <div aria-hidden={!isLoading} className={cn(!isLoading && 'invisible')}>
+            <LoadingBars {...drawingOf(series)} count={count} />
+          </div>
+          {failure && (
+            <p className='py-3 text-detail text-ink-quiet'>
+              The chart appears once the payments load
+            </p>
+          )}
+          {!failure && chartFailure && (
+            <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
+          )}
+          {isLoading && (
+            <p role='status' className='sr-only'>
+              Loading payments chart
+            </p>
+          )}
+        </div>
+      )}
+    </PropertyGroup>
   );
 }
 
@@ -266,122 +273,247 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   const runs = series.priceHistory;
   if (!runs || runs.length < 2) return null;
   const newest = [...runs].reverse();
-  const period = (run: RecurringPriceRun, latest: boolean) => {
-    if (latest && series.status !== 'ENDED') return `Since ${monthYear(run.from)}`;
-    return monthYear(run.from) === monthYear(run.to)
-      ? monthYear(run.from)
-      : `${monthYear(run.from)} to ${monthYear(run.to)}`;
+  const period = ({from, to}: RecurringPriceRun, goesOn: boolean) => {
+    const [first, last] = [monthYear(from), monthYear(to)];
+    if (goesOn) return `Since ${first}`;
+    return first === last ? first : `${first} to ${last}`;
   };
   return (
-    <section aria-labelledby='price-history-heading'>
-      <h3 id='price-history-heading' className='text-card-title'>
-        {series.direction === 'INCOME' ? 'Amount history' : 'Price history'}
-      </h3>
-      <ol className='mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3'>
-        {newest.map((run, index) => {
-          const before = newest[index + 1];
-          const change = before ? toCents(run.amount) - toCents(before.amount) : 0;
-          return (
-            <li
-              key={run.from}
-              className='col-span-3 grid min-h-11 grid-cols-subgrid items-center border-b border-border/60 py-1.5'
-            >
-              <span className='text-body-small text-muted-foreground'>
-                {period(run, index === 0)} · {run.count} {run.count === 1 ? 'payment' : 'payments'}
-              </span>
-              <span className='text-right numeric text-body whitespace-nowrap'>
+    <PropertyGroup
+      title={series.direction === 'INCOME' ? 'Amount history' : 'Price history'}
+      data-price-history=''
+    >
+      {newest.map((run, index) => {
+        const before = newest[index + 1];
+        const change = before ? toCents(run.amount) - toCents(before.amount) : 0;
+        return (
+          <PropertyRow
+            key={run.from}
+            label={
+              <>
+                <SameRoom
+                  room={index === 0 ? [true, false].map((goesOn) => period(run, goesOn)) : []}
+                >
+                  {period(run, index === 0 && series.status !== 'ENDED')}
+                </SameRoom>
+                <span className='block text-detail'>{paymentsLabel(run.count)}</span>
+              </>
+            }
+            value={
+              <span className='block text-right tabular-nums'>
                 {formatMoney(run.amount, series.currency)}
-              </span>
-              <span
-                className={cn(
-                  'text-right numeric text-body-small whitespace-nowrap',
-                  'text-muted-foreground',
-                  change > 0 && TONE_CLASS[riseTone(series)],
+                {change !== 0 && (
+                  <span
+                    className={cn(
+                      'block text-detail',
+                      change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet',
+                    )}
+                  >
+                    {change > 0 ? '+' : '−'}
+                    {centsMoney(Math.abs(change), series.currency)}
+                  </span>
                 )}
-              >
-                {change !== 0 &&
-                  `${change > 0 ? '+' : '−'}${formatMoney(Math.abs(change) / 100, series.currency)}`}
               </span>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+            }
+          />
+        );
+      })}
+    </PropertyGroup>
   );
 }
 
-type PaymentPoint = {date: string; month: string; amount: number; index: number};
-
-function chartPoints(series: RecurringSeries, transactions: BankTransaction[]): PaymentPoint[] {
-  return transactions
-    .slice(0, CHART_SIZE)
-    .reverse()
-    .flatMap((tx) => {
-      const date = tx.bookingDate ?? tx.date;
-      return date
-        ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
-        : [];
-    })
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((point, index) => ({...point, index}));
-}
-
-function PaymentChart({
+function SeriesFacts({
   series,
-  points,
-  note,
-  onInspect,
+  baseCurrency,
+  asOf,
+  awaited,
 }: {
   series: RecurringSeries;
-  points: PaymentPoint[];
-  note: PanelChartNote | undefined;
-  onInspect: (index: number | null) => void;
+  baseCurrency: string | null;
+  asOf: string;
+  awaited: PanelBanks;
 }) {
-  if (points.length < 2) return null;
-  const first = points[0];
-  const last = points[points.length - 1];
-  const monthFormat =
-    differenceInCalendarMonths(
-      parseCalendarDate(`${last.month}-01`),
-      parseCalendarDate(`${first.month}-01`),
-    ) >= 12
-      ? 'MMM yy'
-      : 'MMM';
-  const every = Math.ceil(points.length / (monthFormat === 'MMM' ? 6 : 4));
-  const labelled = points.filter(({index}) => (points.length - 1 - index) % every === 0);
-  const ticks = labelled
-    .filter((point, at) => at === 0 || labelled[at - 1].month !== point.month)
-    .map(({index}) => index);
-  const amounts = points.map(({amount}) => amount);
-
+  const {currency, typicalAmount, monthlyEquivalent, flags} = series;
+  const isVariable = series.amountKind === 'VARIABLE';
+  const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
   return (
-    <section aria-labelledby='payment-chart-heading' className='grid grid-cols-1 gap-2'>
-      <PanelChartTitle
-        id='payment-chart-heading'
-        title={`Last ${points.length} payments`}
-        note={note}
+    <PropertyGroup data-facts=''>
+      <WhenDue series={series} asOf={asOf} awaited={awaited} />
+      {isVariable ? (
+        <PropertyRow label='Usually' value={formatWholeMoney(typicalAmount, currency)} />
+      ) : (
+        <PropertyRow label={price} value={formatMoney(typicalAmount, currency)} />
+      )}
+      {flags.includes('HIGHER_THAN_USUAL') && (
+        <PropertyRow
+          label='Latest payment'
+          value={
+            <span className={RISE[riseTone(series)]}>
+              {formatMoney(series.latestAmount, currency)} · higher than usual
+            </span>
+          }
+        />
+      )}
+      {monthlyEquivalent !== null && (
+        <PropertyRow
+          label='Per year'
+          value={`${isVariable ? 'about ' : ''}${formatWholeMoney(Number(monthlyEquivalent) * 12, baseCurrency)}`}
+        />
+      )}
+      <PropertyRow
+        label='Payments'
+        value={
+          <>
+            {series.transactionCount}
+            <span className='text-ink-quiet'> since {monthYear(series.firstDate)}</span>
+          </>
+        }
       />
-      <PanelBarChart
-        rows={points.map(({amount}) => ({amount}))}
-        series={[{key: 'amount', tone: series.direction === 'INCOME' ? 'in' : 'out'}]}
-        currency={series.currency}
-        label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...amounts), series.currency)} and ${formatMoney(Math.max(...amounts), series.currency)}. The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}. The table below lists every payment.`}
-        xLabel={(index) => format(parseCalendarDate(`${points[index].month}-01`), monthFormat)}
-        xTicks={ticks}
-        usual={Number(series.typicalAmount)}
-        onInspect={onInspect}
-      />
-      <ChartTable
-        caption={`Last ${points.length} payments`}
-        columns={['Date', 'Amount']}
-        rows={points.map(({date, amount, index}) => ({
-          key: String(index),
-          cells: [
-            formatBankTransactionDate(date),
-            signed(series, formatMoney(amount, series.currency)),
-          ],
-        }))}
-      />
-    </section>
+    </PropertyGroup>
+  );
+}
+
+function WhenDue({
+  series,
+  asOf,
+  awaited,
+}: {
+  series: RecurringSeries;
+  asOf: string;
+  awaited: PanelBanks;
+}) {
+  const {nextExpectedDate: date, lastDate, status, direction, cancellation} = series;
+  const isPast = date < asOf;
+  const isEnded = status === 'ENDED';
+  const isLate = series.flags.includes('LATE');
+  const relative = formatRelativeDays(date, asOf);
+  const latest = <PropertyRow label='Latest payment' value={weekday(lastDate)} />;
+  const late = (
+    <PropertyRow
+      label='Expected'
+      value={
+        <span className='text-attention'>
+          {weekday(date)} · {relative}
+        </span>
+      }
+    />
+  );
+  const waitingFor = (banks: string[]) => (
+    <PropertyRow
+      label='Expected'
+      value={
+        <>
+          {weekday(date)}
+          <span className='block min-h-lh text-ink-quiet'>
+            {banks.length > 0 && noDataYet(banks)[0].text}
+          </span>
+        </>
+      }
+    />
+  );
+  const next = (
+    <PropertyRow
+      label='Next payment'
+      value={
+        <>
+          {weekday(date)}
+          <span className='text-ink-quiet'> · {relative}</span>
+        </>
+      }
+    />
+  );
+  const item: MonthItem = {id: series.key, series, date, kind: 'coming', cents: null};
+  const shown = () => {
+    if (isEnded) return latest;
+    if (isLate) return late;
+    return isPast ? waitingFor(awaited.now(item)) : next;
+  };
+  const isWaitable = isPast && !isLate;
+  const running = [
+    isPast ? late : next,
+    ...(isWaitable ? awaited.possible(item) : []).map(waitingFor),
+  ];
+  const room = [
+    ...(direction === 'EXPENSE' ? [latest] : []),
+    ...(isEnded && !cancellation ? [] : running),
+  ];
+  return <HoldRoom room={room}>{shown()}</HoldRoom>;
+}
+
+function PaymentRows({
+  series,
+  payments: {query, listed, more, failure},
+  onOpen,
+}: {
+  series: RecurringSeries;
+  payments: ShownPayments;
+  onOpen: (id: string) => void;
+}) {
+  const isIncome = series.direction === 'INCOME';
+  const pages = query.data?.pages;
+  const total = pages?.[pages.length - 1].total ?? series.transactionCount;
+  const {items, longest} = useListedAmounts(listed);
+  return (
+    <PropertyGroup
+      title='Payments'
+      action={
+        <TextLink to='/transactions' search={{recurringSeriesKey: series.key}}>
+          All {total.toLocaleString()}
+        </TextLink>
+      }
+    >
+      {!query.data && !failure && (
+        <div role='status' aria-label='Loading payments'>
+          <RowBones count={Math.min(FIRST_ROWS, total)} />
+        </div>
+      )}
+      {failure && (
+        <FailedLoad titleAs='h3' showsCode title="Couldn't load payments" failure={failure} />
+      )}
+      {query.data && (
+        <>
+          <FigureRoom as='column' longest={longest}>
+            <ul
+              aria-label={`Payments ${isIncome ? 'from' : 'to'} ${series.name}`}
+              className='flex flex-col'
+            >
+              {items.map(({transaction, second}) => (
+                <li
+                  key={transaction.id}
+                  data-transaction-id={transaction.id}
+                  className='@container/rows min-h-row'
+                >
+                  <RowLink
+                    look='list'
+                    to='/transactions'
+                    search={{recurringSeriesKey: series.key, transactionId: transaction.id}}
+                    onClick={(event) => {
+                      if (opensNewTab(event)) return;
+                      event.preventDefault();
+                      onOpen(transaction.id);
+                    }}
+                    leading={<MerchantMark transaction={transaction} />}
+                    {...drawTransaction({
+                      transaction,
+                      account: null,
+                      second,
+                      dateInDetail: formatBankTransactionCompactDate(transaction.date),
+                    })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </FigureRoom>
+          <ListEnd
+            pages={more}
+            loaded={listed.length}
+            total={total}
+            pageSize={FIRST_ROWS}
+            noun='payments'
+            failure={more.isFetchNextPageError ? describeFailure(more.error).description : null}
+          />
+        </>
+      )}
+    </PropertyGroup>
   );
 }

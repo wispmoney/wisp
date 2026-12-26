@@ -1409,6 +1409,9 @@ export function Catalogue() {
             <Mark data-sample='mark-effect' size='effect' icon={<ShoppingBasket />} />
             <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
           </Specimen>
+          <Specimen state='Mark at the top of details'>
+            <Mark data-sample='mark-identity' size='identity' icon={<ShoppingBasket />} />
+          </Specimen>
           <Specimen state='Mark beside a category name in a table'>
             <Mark data-sample='mark-cell' size='cell' icon={<ShoppingBasket />} />
           </Specimen>

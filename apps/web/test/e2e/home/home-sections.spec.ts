@@ -31,6 +31,7 @@ import {
   roomAroundLetters,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {detail} from '../../utils/upcoming';
 
 const sectionNames = (page: Page) =>
   page
@@ -272,9 +273,9 @@ test('a line about a recurring payment opens it, and hiding the payment there ta
   const standsOut = home(page).section('Stands out this month');
   const mobile = standsOut.getByRole('link', {name: /^Example Mobile went up/});
   await mobile.click();
-  const detail = page.getByRole('region', {name: 'Recurring payment details'});
-  await expect(detail).toContainText('Example Mobile');
-  await detail.getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
+  const details = detail(page);
+  await expect(details).toContainText('Example Mobile');
+  await details.getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
   await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
   await sidebar(page).link('Home').click();
   await expect(standsOut.getByRole('listitem')).toHaveCount(3);
