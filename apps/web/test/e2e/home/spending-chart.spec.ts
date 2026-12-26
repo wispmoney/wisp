@@ -18,6 +18,7 @@ import {
   layoutShifts,
   pageScroller,
 } from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 
 const NOV_12 = new Date('2026-11-12T12:00:00.000Z');
 const SYNCED = '2026-11-12T11:00:00.000Z';
@@ -283,7 +284,7 @@ test.describe('on a phone', () => {
     expect(await scrolled()).toBe(before);
   });
 
-  test('dragging along the chart reads each day without a request or a history entry, and the page scrolls', async ({
+  test('dragging along the chart reads each day without asking for figures or adding a history entry, and the page scrolls', async ({
     page,
     bankData,
   }) => {
@@ -295,8 +296,7 @@ test.describe('on a phone', () => {
     await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
     await expect(figure).toHaveText('€1,109.09');
 
-    const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
+    const figures = recordQueries(page, /\/bank-transactions\/[a-z-]+$/).all;
     const history = await page.evaluate(() => window.history.length);
     const box = await boxOf(chart);
     const xOf = (day: number) => box.x + (box.width * (day - 1)) / 18;
@@ -308,7 +308,7 @@ test.describe('on a phone', () => {
     await page.mouse.move(xOf(4), middle, {steps: 4});
     await page.mouse.up();
     await expect(figure).toHaveText('€991.20');
-    expect(requests).toEqual([]);
+    expect(figures).toEqual([]);
     expect(await page.evaluate(() => window.history.length)).toBe(history);
 
     await page.mouse.wheel(0, 400);

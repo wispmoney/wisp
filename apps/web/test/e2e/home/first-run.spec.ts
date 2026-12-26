@@ -120,9 +120,7 @@ async function checkAndImport(sheet: Locator) {
 }
 
 async function expectImportedRows(page: Page) {
-  const latest = page
-    .getByRole('main')
-    .getByRole('region', {name: 'Latest transactions', exact: true});
+  const {latest} = home(page);
   await expect(latest.getByRole('listitem')).toHaveCount(3);
   await expect(latest).toContainText('Example Cafe');
 }
