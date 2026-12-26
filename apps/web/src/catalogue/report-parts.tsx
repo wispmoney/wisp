@@ -2,9 +2,10 @@ import type {ReportPeriodQuery} from '@wisp/contracts';
 import {addDays, format, parseISO, subMonths, subWeeks} from 'date-fns';
 import {type ComponentProps, useState} from 'react';
 
+import {LoadingBars} from '@/components/charts/bars-frame';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
-import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
-import {ChartRoom} from '@/components/charts/plot-frame';
+import type {PeriodBar} from '@/components/charts/period-bar';
+import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
@@ -421,7 +422,13 @@ export function ReportParts() {
           ))}
           <Specimen state='While payments load'>
             <div data-bars='While payments load'>
-              <ChartRoom loadingIn='EUR' bars={6} />
+              <LoadingBars
+                count={6}
+                series={[{label: 'Paid', tone: 'out'}]}
+                usual={{label: 'Usually', cents: 1_310}}
+                currency='EUR'
+                by='payment'
+              />
             </div>
           </Specimen>
           <Specimen state='The same names in another year'>

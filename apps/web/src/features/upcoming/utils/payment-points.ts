@@ -35,6 +35,17 @@ export function paymentPoints(
   }));
 }
 
+export const drawingOf = ({direction, currency, typicalAmount}: RecurringSeries) => ({
+  by: 'payment' as const,
+  series: [
+    direction === 'INCOME'
+      ? ({label: 'Received', tone: 'in'} as const)
+      : ({label: 'Paid', tone: 'out'} as const),
+  ] as const,
+  usual: {label: 'Usually', cents: toCents(typicalAmount)},
+  currency,
+});
+
 export const chartTitle = (count: number) => `Last ${count} payments`;
 
 export function pointsShown(

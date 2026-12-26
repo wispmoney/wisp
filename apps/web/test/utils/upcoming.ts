@@ -37,7 +37,8 @@ export async function closeDetails(page: Page) {
   await expect(page).not.toHaveURL(/[?&]series=/);
 }
 
-export const properties = (page: Page) => detail(page).locator('[data-facts] dl');
+export const properties = (page: Page) =>
+  detail(page).locator('[data-facts] dl').filter({visible: true});
 export const hideSwitch = (page: Page) =>
   detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'});
 export const cancelSwitch = (page: Page) =>

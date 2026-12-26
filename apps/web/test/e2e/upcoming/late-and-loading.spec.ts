@@ -653,7 +653,9 @@ for (const text of [atUsualText, atLargeText])
         const facts = detail(page).locator('[data-facts]');
         const before = await boxOf(facts);
         release();
-        const said = facts.getByText(`No data yet from ${SLOW_BANK}`, {exact: true});
+        const said = facts
+          .getByText(`No data yet from ${SLOW_BANK}`, {exact: true})
+          .filter({visible: true});
         await expect(said).toBeVisible();
         const isWhole = await said.evaluate((element) => {
           const words = document.createRange();

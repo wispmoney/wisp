@@ -13,6 +13,7 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   mark?: ReactNode;
   action?: ReactNode;
   failure?: FailureInPlace;
+  lineRoom?: string;
 } & (
     | {
         loading: true;
@@ -39,12 +40,27 @@ const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/s
 
 const SAVING = 'Saving…';
 
-function InsteadOf({said, children}: {said: string | undefined; children: ReactNode}) {
-  if (said === undefined) return children;
+function InsteadOf({
+  said,
+  room,
+  children,
+}: {
+  said: string | undefined;
+  room: string | undefined;
+  children: ReactNode;
+}) {
+  if (said === undefined && room === undefined) return children;
   return (
     <span className='grid *:col-start-1 *:row-start-1'>
-      <span className='invisible'>{children}</span>
-      <span>{said}</span>
+      <span className={said === undefined ? undefined : 'invisible'}>{children}</span>
+      {room && (
+        <span
+          aria-hidden
+          data-words={room}
+          className='invisible after:content-[attr(data-words)]'
+        />
+      )}
+      {said !== undefined && <span>{said}</span>}
     </span>
   );
 }
@@ -75,6 +91,7 @@ export function Switch({
   disabled,
   saving = false,
   whyOff,
+  lineRoom,
   ...data
 }: SwitchProps) {
   const id = useId();
@@ -88,7 +105,9 @@ export function Switch({
       <LineBone className='h-[1lh] w-40' />
     </>
   ) : (
-    <InsteadOf said={saving ? SAVING : whyOff}>{detail}</InsteadOf>
+    <InsteadOf said={saving ? SAVING : whyOff} room={lineRoom}>
+      {detail}
+    </InsteadOf>
   );
   const name = (
     <span id={labelId} className={DIMMED_WHILE_OFF}>

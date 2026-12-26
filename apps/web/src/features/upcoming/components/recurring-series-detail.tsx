@@ -2,14 +2,14 @@ import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {ChartRoom} from '@/components/charts/plot-frame';
+import {LoadingBars} from '@/components/charts/bars-frame';
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
 import {GivesWay} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
 import {Identity} from '@/components/core/identity';
-import {LineBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
@@ -41,7 +41,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 import type {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
-import {type PaymentPoint, chartTitle, pointsShown} from '../utils/payment-points';
+import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
 import {monthYear, paymentsLabel, shortDay} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
@@ -113,7 +113,17 @@ export function RecurringSeriesDetail({
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
         title={series.name}
-        caption={captionOf(series, asOf)}
+        caption={
+          <SameRoom
+            room={
+              series.direction === 'EXPENSE'
+                ? [captionOf({...series, status: 'ENDED', cancellation: cancelledOn(asOf)}, asOf)]
+                : []
+            }
+          >
+            {captionOf(series, asOf)}
+          </SameRoom>
+        }
         amount={
           <Figure
             size='figure'
@@ -130,7 +140,7 @@ export function RecurringSeriesDetail({
       {charted > 0 && (
         <ChartSection
           count={charted}
-          currency={series.currency}
+          series={series}
           payments={payments}
           chartFailure={chartFailure}
         >
@@ -157,6 +167,24 @@ export function RecurringSeriesDetail({
         }}
       />
     </div>
+  );
+}
+
+const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
+
+function SameRoom({room, children}: {room: string[]; children: string}) {
+  return (
+    <span className='grid *:col-start-1 *:row-start-1'>
+      <span>{children}</span>
+      {room.map((words) => (
+        <span
+          key={words}
+          aria-hidden
+          data-words={words}
+          className='invisible after:content-[attr(data-words)]'
+        />
+      ))}
+    </span>
   );
 }
 
@@ -200,13 +228,13 @@ function PaidSinceCancelling({
 
 function ChartSection({
   count,
-  currency,
+  series,
   payments: {query, failure},
   chartFailure,
   children,
 }: {
   count: number;
-  currency: string;
+  series: RecurringSeries;
   payments: ShownPayments;
   chartFailure: Failure | undefined;
   children: ReactNode;
@@ -219,12 +247,8 @@ function ChartSection({
         children
       ) : (
         <div className='grid *:col-start-1 *:row-start-1'>
-          <div>
-            <div className='flex min-h-control items-center pb-1.5'>
-              {isLoading && <LineBone className='h-3 w-40' />}
-            </div>
-            {isLoading ? <ChartRoom loadingIn={currency} bars={count} /> : <ChartRoom />}
-            <div className='min-h-link' />
+          <div aria-hidden={!isLoading} className={cn(!isLoading && 'invisible')}>
+            <LoadingBars {...drawingOf(series)} count={count} />
           </div>
           {failure && (
             <p className='py-3 text-detail text-ink-quiet'>
@@ -249,9 +273,9 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   const runs = series.priceHistory;
   if (!runs || runs.length < 2) return null;
   const newest = [...runs].reverse();
-  const period = ({from, to}: RecurringPriceRun, isLatest: boolean) => {
+  const period = ({from, to}: RecurringPriceRun, goesOn: boolean) => {
     const [first, last] = [monthYear(from), monthYear(to)];
-    if (isLatest && series.status !== 'ENDED') return `Since ${first}`;
+    if (goesOn) return `Since ${first}`;
     return first === last ? first : `${first} to ${last}`;
   };
   return (
@@ -267,7 +291,11 @@ function PriceHistory({series}: {series: RecurringSeries}) {
             key={run.from}
             label={
               <>
-                {period(run, index === 0)}
+                <SameRoom
+                  room={index === 0 ? [true, false].map((goesOn) => period(run, goesOn)) : []}
+                >
+                  {period(run, index === 0 && series.status !== 'ENDED')}
+                </SameRoom>
                 <span className='block text-detail'>{paymentsLabel(run.count)}</span>
               </>
             }
@@ -316,7 +344,7 @@ function SeriesFacts({
       ) : (
         <PropertyRow label={price} value={formatMoney(typicalAmount, currency)} />
       )}
-      {flags.includes('HIGHER_THAN_USUAL') && series.status !== 'ENDED' && (
+      {flags.includes('HIGHER_THAN_USUAL') && (
         <PropertyRow
           label='Latest payment'
           value={
@@ -354,56 +382,62 @@ function WhenDue({
   asOf: string;
   awaited: PanelBanks;
 }) {
-  const {nextExpectedDate: date} = series;
-  if (series.status === 'ENDED')
-    return <PropertyRow label='Latest payment' value={weekday(series.lastDate)} />;
-  if (series.flags.includes('LATE'))
-    return (
-      <PropertyRow
-        label='Expected'
-        value={
-          <span className='text-attention'>
-            {weekday(date)} · {formatRelativeDays(date, asOf)}
+  const {nextExpectedDate: date, lastDate, status, direction, cancellation} = series;
+  const isPast = date < asOf;
+  const isEnded = status === 'ENDED';
+  const isLate = series.flags.includes('LATE');
+  const relative = formatRelativeDays(date, asOf);
+  const latest = <PropertyRow label='Latest payment' value={weekday(lastDate)} />;
+  const late = (
+    <PropertyRow
+      label='Expected'
+      value={
+        <span className='text-attention'>
+          {weekday(date)} · {relative}
+        </span>
+      }
+    />
+  );
+  const waitingFor = (banks: string[]) => (
+    <PropertyRow
+      label='Expected'
+      value={
+        <>
+          {weekday(date)}
+          <span className='block min-h-lh text-ink-quiet'>
+            {banks.length > 0 && noDataYet(banks)[0].text}
           </span>
-        }
-      />
-    );
-  if (date < asOf) {
-    const item: MonthItem = {id: series.key, series, date, kind: 'coming', cents: null};
-    const banks = awaited.now(item);
-    return (
-      <PropertyRow
-        label='Expected'
-        value={
-          <>
-            {weekday(date)}
-            <span className='grid min-h-lh grid-cols-1 text-ink-quiet *:col-start-1 *:row-start-1 *:min-w-0'>
-              <span>{banks.length > 0 && noDataYet(banks)[0].text}</span>
-              {awaited.possible(item).map((possible, index) => (
-                <span
-                  key={index}
-                  aria-hidden
-                  data-words={noDataYet(possible)[0].text}
-                  className='invisible after:content-[attr(data-words)]'
-                />
-              ))}
-            </span>
-          </>
-        }
-      />
-    );
-  }
-  return (
+        </>
+      }
+    />
+  );
+  const next = (
     <PropertyRow
       label='Next payment'
       value={
         <>
           {weekday(date)}
-          <span className='text-ink-quiet'> · {formatRelativeDays(date, asOf)}</span>
+          <span className='text-ink-quiet'> · {relative}</span>
         </>
       }
     />
   );
+  const item: MonthItem = {id: series.key, series, date, kind: 'coming', cents: null};
+  const shown = () => {
+    if (isEnded) return latest;
+    if (isLate) return late;
+    return isPast ? waitingFor(awaited.now(item)) : next;
+  };
+  const isWaitable = isPast && !isLate;
+  const running = [
+    isPast ? late : next,
+    ...(isWaitable ? awaited.possible(item) : []).map(waitingFor),
+  ];
+  const room = [
+    ...(direction === 'EXPENSE' ? [latest] : []),
+    ...(isEnded && !cancellation ? [] : running),
+  ];
+  return <HoldRoom room={room}>{shown()}</HoldRoom>;
 }
 
 function PaymentRows({

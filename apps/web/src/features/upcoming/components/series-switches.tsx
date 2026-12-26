@@ -36,6 +36,7 @@ export function SeriesSwitches({
         checked={own ? isAskedOn(own) : isOn}
         saving={own !== null}
         disabled={isPending && !own}
+        lineRoom={OFFLINE}
         whyOff={isOnline || own ? undefined : OFFLINE}
         failure={failures[kind].inPlace}
         onCheckedChange={(on) => void update(changeTo(on))}

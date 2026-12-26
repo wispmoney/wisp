@@ -1,10 +1,10 @@
 import type {RecurringSeries} from '@wisp/contracts';
 
-import {BarsTable, type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
+import type {PeriodBar} from '@/components/charts/period-bar';
+import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
-import {toCents} from '@/utils/money';
 
-import {type PaymentPoint, chartSummary, chartTitle} from '../utils/payment-points';
+import {type PaymentPoint, chartSummary, chartTitle, drawingOf} from '../utils/payment-points';
 
 type ChartProps = {series: RecurringSeries; points: PaymentPoint[]};
 
@@ -16,17 +16,6 @@ const barsOf = (points: readonly PaymentPoint[]) =>
     state: 'complete',
     values: [cents],
   }));
-
-const drawingOf = ({direction, currency, typicalAmount}: RecurringSeries) => ({
-  by: 'payment' as const,
-  series: [
-    direction === 'INCOME'
-      ? ({label: 'Received', tone: 'in'} as const)
-      : ({label: 'Paid', tone: 'out'} as const),
-  ] as const,
-  usual: {label: 'Usually', cents: toCents(typicalAmount)},
-  currency,
-});
 
 export function PaymentChart({
   series,

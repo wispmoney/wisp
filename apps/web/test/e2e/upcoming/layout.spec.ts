@@ -506,8 +506,11 @@ for (const {width, text} of [
   });
 }
 
-for (const width of [1440, 390]) {
-  test(`while a recurring payment's payments load at ${width}px, its chart and rows land where their placeholders were`, async ({
+for (const {width, text} of [1440, 1000, 390, 320].flatMap((width) => [
+  {width, text: atUsualText},
+  {width, text: atLargeText},
+])) {
+  test(`while a recurring payment's payments load at ${width}px${text === atLargeText ? ' with large text' : ''}, its chart and rows land where their placeholders were`, async ({
     page,
     bankData,
   }) => {
@@ -531,20 +534,22 @@ for (const width of [1440, 390]) {
       switches: await boxOf(cancelSwitch(page)),
       rows: (await boxOf(rows)).y,
     });
-    let before;
     try {
       await page.goto(`/upcoming?series=${variable.key}`);
-      await expect(details.getByText('Loading payments chart')).toBeAttached();
-      await expect(details.locator('[data-bar-bones]')).toBeVisible();
-      await expect(details.getByRole('status', {name: 'Loading payments'})).toBeAttached();
-      await page.evaluate(() => document.fonts.ready);
-      await animationsSettled(details);
-      before = await parts();
+      await text(page, async () => {
+        await expect(details.getByText('Loading payments chart')).toBeAttached();
+        await expect(details.locator('[data-bar-bones]')).toBeVisible();
+        await expect(details.getByRole('status', {name: 'Loading payments'})).toBeAttached();
+        await page.evaluate(() => document.fonts.ready);
+        await animationsSettled(details);
+        const before = await parts();
+        release();
+        await expect(paymentChart(page)).toBeVisible();
+        await expect(details.getByRole('list', {name: /^Payments to /})).toBeVisible();
+        expect(layoutShifts(before, await parts())).toEqual([]);
+      });
     } finally {
       release();
     }
-    await expect(paymentChart(page)).toBeVisible();
-    await expect(details.getByRole('list', {name: /^Payments to /})).toBeVisible();
-    expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }

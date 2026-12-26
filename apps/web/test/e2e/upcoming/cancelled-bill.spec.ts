@@ -6,11 +6,17 @@ import type {
 } from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
+import {
+  mockRecurringPage,
+  recurringLists,
+  recurringSeries,
+  worstCaseRecurring,
+} from '../../data/recurring.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -33,6 +39,7 @@ import {
 const AS_OF = '2026-10-15';
 const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 const ENERGY = 'Example Energy';
+const OFFLINE = 'Offline\u00a0· Connect to change this';
 const STREAMING = 'Example Streaming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -149,7 +156,7 @@ for (const width of [390, 1280]) {
       await expectLoaded(page);
       const asked = await boxOf(row(taken, STREAMING));
       await page.context().setOffline(true);
-      await expect(taken).toContainText('Offline\u00a0· Connect to change this');
+      await expect(taken.getByText(OFFLINE)).toBeVisible();
       await expect(taken.getByRole('button', {name: 'It was the last one'})).toBeHidden();
       expect(layoutShifts(asked, await boxOf(row(taken, STREAMING)))).toEqual([]);
       await page.context().setOffline(false);
@@ -246,6 +253,8 @@ const takenOn = (days: string[], answered: string[] = []) => {
 test.describe('when an answer about a cancelled bill is not saved', () => {
   test.use({viewport: {width: 1280, height: 844}, storageState: {cookies: [], origins: []}});
 
+  test.beforeEach(({page}) => page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`)));
+
   for (const {place, open} of [
     {place: 'on Upcoming', open: (page: Page) => section(page, 'Paid after you cancelled')},
     {
@@ -269,8 +278,7 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
       await warning.getByRole('button', {name: 'It was the last one'}).click();
       await mockRecurringPage(page, takenOn(['2026-10-03', '2026-10-10']));
       refuse();
-      const listed = section(page, 'Paid after you cancelled');
-      await expect(listed).toContainText('2 payments, latest 10 Oct');
+      await expect(warning).toContainText('10 Oct');
 
       const save = await holdRequests(page, cancelling, {
         then: (route) => route.fulfill({status: 204}),
@@ -279,10 +287,86 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
       await mockRecurringPage(page, takenOn(['2026-10-10'], ['2026-10-03']));
       save();
 
-      await expect(listed).toContainText('Paid 10 Oct');
+      await expect(warning).not.toContainText(/2 payments|3 Oct/);
+      await expect(warning).toContainText('10 Oct');
       await expect(warning.getByRole('button', {name: 'It was the last one'})).toBeVisible();
       expect(save.held.map((request) => request.postDataJSON() as unknown)).toEqual([
         {cancelledOn: '2026-10-01', answered: ['00000000-0000-4000-8000-000020261003']},
       ]);
     });
+
+  for (const width of [320, 1000]) {
+    test(`at ${width}px with large text, a late row keeps its size when the connection goes`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      const late = recurringSeries({
+        key: 'b'.repeat(32),
+        name: ENERGY,
+        nextExpectedDate: '2026-10-10',
+        flags: ['LATE'],
+        thisMonth: {paid: [], due: [{date: '2026-10-10', amount: '30.00', late: true}]},
+      });
+      await mockRecurringPage(page, recurringLists([late]));
+      await page.goto('/upcoming');
+      const asked = row(section(page, 'Late'), ENERGY);
+      await atLargeText(page, async () => {
+        await expectLoaded(page);
+        const before = await boxOf(asked);
+        await page.context().setOffline(true);
+        await expect(asked.getByText(OFFLINE)).toBeVisible();
+        expect((await boxOf(asked)).height).toBe(before.height);
+      });
+    });
+
+    test(`at ${width}px with large text, cancelling a bill and taking it back moves no switch`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      const lists = worstCaseRecurring();
+      const waiting = {
+        ...lists.expenses.series.find(({name}) => name.startsWith('ExampleWasser'))!,
+        category: 'HOUSING_AND_UTILITIES' as const,
+        latestAmount: '2345.60',
+        flags: ['HIGHER_THAN_USUAL' as const],
+        priceHistory: [
+          {amount: '1000.00', from: '2025-09-13', to: '2026-03-13', count: 7},
+          {amount: '1234.56', from: '2026-04-13', to: '2026-09-13', count: 6},
+        ],
+      };
+      const cancelled = {
+        ...waiting,
+        status: 'ENDED' as const,
+        cancellation: {on: AS_OF, paidSince: [], answered: []},
+      };
+      await mockRecurringPage(page, recurringLists([waiting]));
+      await page.goto('/upcoming');
+      await row(page, waiting.name).getByRole('button').first().click();
+      const said = cancelSwitch(page);
+      const place = async () =>
+        (await boxOf(said)).y - (await boxOf(detail(page).getByText(waiting.name).first())).y;
+      await atLargeText(page, async () => {
+        await expect(
+          detail(page)
+            .getByText(/^No data yet from/)
+            .filter({visible: true}),
+        ).toBeVisible();
+        await animationsSettled(detail(page));
+        const before = await place();
+        const save = await holdRequests(page, '**/recurring-series/*/cancelled', {
+          then: (route) => route.fulfill({status: 204}),
+        });
+        save();
+        await mockRecurringPage(page, recurringLists([cancelled]));
+        await said.click();
+        await expect(properties(page).first()).toContainText('Latest payment');
+        expect(await place()).toBeCloseTo(before, 0);
+
+        await mockRecurringPage(page, recurringLists([waiting]));
+        await said.click();
+        await expect(properties(page).first()).toContainText('Expected');
+        expect(await place()).toBeCloseTo(before, 0);
+      });
+    });
+  }
 });

@@ -34,7 +34,12 @@ export function Answers({children}: {children: ReactNode}) {
   return (
     <span className='grid items-center *:col-start-1 *:row-start-1'>
       <span className={cn('flex flex-wrap gap-x-6', !isOnline && 'invisible')}>{children}</span>
-      {!isOnline && <span className='text-detail text-ink-quiet'>{OFFLINE}</span>}
+      <span
+        aria-hidden={isOnline}
+        className={cn('text-detail text-ink-quiet', isOnline && 'invisible')}
+      >
+        {OFFLINE}
+      </span>
     </span>
   );
 }
