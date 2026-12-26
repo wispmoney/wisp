@@ -8,19 +8,18 @@ import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
-import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
 
 import type {RecurringSearch} from '../types/recurring-search';
 import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
-import {type Schedule, itemsOn, windowOf} from '../utils/schedule';
+import {type KindSchedule, type Schedule, itemsOn, windowOf} from '../utils/schedule';
 import {dayName, dayTotal} from '../utils/words';
 import {PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
 import type {SeriesRows} from './series-row';
 import {TotalNote} from './total-note';
-import {UpcomingFrame} from './upcoming-frame';
+import {type PanelPlace, UpcomingFrame} from './upcoming-frame';
 import type {TitleProps} from './upcoming-title';
 
 const KINDS = [
@@ -42,9 +41,17 @@ export type SchedulePageProps = {
   title: TitleProps;
   awaited: (item: MonthItem) => string[];
   rows: SeriesRows;
-  hidesList: boolean;
+  side: PanelPlace;
   panel?: ReactNode;
 };
+
+const alertOf = ({late, paidSince}: KindSchedule) =>
+  [
+    late.length > 0 && `${late.length} late`,
+    paidSince.length > 0 && `${paidSince.length} paid after you cancelled`,
+  ]
+    .filter(Boolean)
+    .join(', ') || undefined;
 
 function ListBones() {
   return (
@@ -70,7 +77,7 @@ export function SchedulePage({
   title,
   awaited,
   rows,
-  hidesList,
+  side,
   panel,
 }: SchedulePageProps) {
   const wide = useWide();
@@ -125,8 +132,8 @@ export function SchedulePage({
         )
       : undefined;
   const kinds = KINDS.map(({value, label}) => {
-    const late = value === direction ? 0 : (schedule?.[value].late.length ?? 0);
-    return {value, label, alert: late > 0 ? `${late} late` : undefined};
+    const own = value === direction ? undefined : schedule?.[value];
+    return {value, label, alert: own && alertOf(own)};
   });
   const onDay = own && day ? itemsOn(own, day) : [];
 
@@ -134,13 +141,14 @@ export function SchedulePage({
     <>
       <UpcomingFrame
         title={title}
+        panel={side}
         side={
           wide && (
             <ScrollArea
               key={`${direction} ${day}`}
               isBesidePage
               label='Expected payments'
-              className={cn('-mx-3 max-h-side-height short:max-h-none', hidesList && 'invisible')}
+              className='-mx-3 max-h-side-height short:max-h-none'
               viewportClassName='px-3'
             >
               {payments}

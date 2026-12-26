@@ -18,6 +18,8 @@ import {daysAfter} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 import {shiftMonth} from '@/utils/month';
 
+import {paidSince} from './cancelling';
+
 export const WINDOW_DAYS = 30;
 const MONTHS_AHEAD = 12;
 
@@ -29,6 +31,7 @@ export const windowOf = (today: string) => ({
 export type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
 
 export type KindSchedule = {
+  paidSince: RecurringSeries[];
   late: MonthItem[];
   waiting: MonthItem[];
   coming: MonthItem[];
@@ -111,12 +114,13 @@ export function scheduleOf(
 
   const kindOf = (
     direction: RecurringSeriesDirection,
-    {thisMonth: {remaining}, unconvertedCount}: RecurringSeriesList,
+    {series, thisMonth: {remaining}, unconvertedCount}: RecurringSeriesList,
   ): KindSchedule => {
     const own = (items: MonthItem[]) => items.filter(({series}) => series.direction === direction);
     const month = own(thisMonth);
     const window = own(coming);
     return {
+      paidSince: series.filter((one) => !one.hidden && paidSince(one).length > 0),
       late: month.filter(({kind}) => kind === 'late'),
       waiting: month.filter(({kind, date}) => kind === 'coming' && date < today),
       coming: window,

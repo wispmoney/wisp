@@ -14,17 +14,38 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   action?: ReactNode;
   failure?: FailureInPlace;
 } & (
-    | {loading: true; checked?: undefined; onCheckedChange?: undefined; disabled?: undefined}
+    | {
+        loading: true;
+        checked?: undefined;
+        onCheckedChange?: undefined;
+        disabled?: undefined;
+        saving?: undefined;
+        whyOff?: undefined;
+      }
     | {
         loading?: false;
         checked: boolean;
         onCheckedChange: (checked: boolean) => void;
         disabled?: boolean;
+        saving?: boolean;
+        whyOff?: string;
       }
   );
 
 const ROW = 'flex w-full items-center gap-2.5 text-left font-text text-ink';
 const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
+
+const SAVING = 'Saving…';
+
+function InsteadOf({said, children}: {said: string | undefined; children: ReactNode}) {
+  if (said === undefined) return children;
+  return (
+    <span className='grid *:col-start-1 *:row-start-1'>
+      <span className='invisible'>{children}</span>
+      <span>{said}</span>
+    </span>
+  );
+}
 
 const NOT_LOADED = Symbol('not loaded');
 
@@ -50,6 +71,8 @@ export function Switch({
   checked,
   onCheckedChange,
   disabled,
+  saving = false,
+  whyOff,
   ...data
 }: SwitchProps) {
   const id = useId();
@@ -63,10 +86,11 @@ export function Switch({
       <LineBone className='h-[1lh] w-40' />
     </>
   ) : (
-    detail
+    <InsteadOf said={saving ? SAVING : whyOff}>{detail}</InsteadOf>
   );
   const name = <span id={labelId}>{label}</span>;
-  const described = [line && detailId, failure?.text && failureId].filter(Boolean).join(' ');
+  const hasLine = Boolean(waitsFor ?? detail ?? whyOff) || saving;
+  const described = [hasLine && detailId, failure?.text && failureId].filter(Boolean).join(' ');
   const words = (
     <>
       {mark}
@@ -80,7 +104,7 @@ export function Switch({
             name
           )}
         </span>
-        {line && (
+        {hasLine && (
           <span
             id={detailId}
             className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'
@@ -105,13 +129,19 @@ export function Switch({
         id={id}
         checked={checked}
         onCheckedChange={(next: boolean) => onCheckedChange?.(next)}
-        disabled={disabled}
+        disabled={disabled || whyOff !== undefined}
+        readOnly={saving}
+        aria-disabled={saving || undefined}
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
         aria-describedby={described || undefined}
         {...data}
-        className={cn('group/switch row-surface outline-none disabled:opacity-50', ROW, padding)}
+        className={cn(
+          'group/switch row-surface outline-none disabled:opacity-50 aria-disabled:opacity-50',
+          ROW,
+          padding,
+        )}
       >
         {words}
         <span
@@ -141,12 +171,15 @@ export function Switch({
           <label
             htmlFor={id}
             aria-hidden
-            className={cn('min-w-0 flex-1 self-stretch', !disabled && !loading && 'cursor-pointer')}
+            className={cn(
+              'min-w-0 flex-1 self-stretch',
+              !disabled && !whyOff && !loading && 'cursor-pointer',
+            )}
           />
         </div>
       )}
       <span role='status' className='sr-only font-text'>
-        {changed}
+        {saving ? SAVING : changed}
       </span>
       {failure && (
         <span role='alert' className='sr-only font-text'>

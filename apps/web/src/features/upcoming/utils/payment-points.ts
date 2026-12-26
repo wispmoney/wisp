@@ -1,0 +1,53 @@
+import type {BankTransaction, RecurringSeries} from '@wisp/contracts';
+import {differenceInCalendarMonths, format} from 'date-fns';
+
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {chartMonth} from '@/features/banking/utils/recurring-format';
+import {centsMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
+
+const MOST_POINTS = 12;
+
+export type PaymentPoint = {id: string; date: string; tick: string; cents: number};
+
+const firstOf = (month: string) => parseCalendarDate(`${month}-01`);
+
+export function paymentPoints(
+  series: RecurringSeries,
+  transactions: readonly BankTransaction[],
+): PaymentPoint[] {
+  const paid = transactions
+    .slice(0, MOST_POINTS)
+    .flatMap(({id, bookingDate, date: made, amount}) => {
+      const date = bookingDate ?? made;
+      if (!date) return [];
+      return [{id, date, month: chartMonth(date, series), cents: Math.abs(toCents(amount))}];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (paid.length === 0) return [];
+  const months = differenceInCalendarMonths(
+    firstOf(paid[paid.length - 1].month),
+    firstOf(paid[0].month),
+  );
+  return paid.map(({month, ...point}) => ({
+    ...point,
+    tick: format(firstOf(month), months >= 12 ? 'MMM yy' : 'MMM'),
+  }));
+}
+
+export const chartTitle = (count: number) => `Last ${count} payments`;
+
+export const pointsShown = ({transactionCount}: RecurringSeries) =>
+  Math.min(MOST_POINTS, transactionCount);
+
+export function chartSummary(series: RecurringSeries, points: readonly PaymentPoint[]) {
+  const amounts = points.map(({cents}) => cents);
+  const [first, last] = [points[0], points[points.length - 1]];
+  const day = formatBankTransactionCompactDate;
+  return [
+    `${points.length} payments from ${day(first.date)} to ${day(last.date)},`,
+    `between ${centsMoney(Math.min(...amounts), series.currency)}`,
+    `and ${centsMoney(Math.max(...amounts), series.currency)}.`,
+    `The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}.`,
+  ].join(' ');
+}

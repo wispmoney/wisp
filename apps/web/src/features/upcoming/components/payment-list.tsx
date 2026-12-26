@@ -12,6 +12,7 @@ import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {formatMoney} from '@/utils/money';
 
+import {paidSinceAmount, paidSinceDetail} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
 import {type KindSchedule, groupBy, itemsOn} from '../utils/schedule';
 import {
@@ -24,6 +25,7 @@ import {
   signedCents,
   signedTotal,
 } from '../utils/words';
+import {PaidSinceAnswers, SayCancelled} from './cancelled-rows';
 import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
 
@@ -62,7 +64,7 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {waiting, coming, later, paid, leftCents, unconverted} = schedule;
+  const {paidSince, waiting, coming, later, paid, leftCents, unconverted} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
@@ -82,6 +84,10 @@ export function PaymentList({
         amount={itemAmount(item, currency)}
         hint={cents === null ? NOT_COUNTED : priceHint(series)}
         lit={lit === date}
+        action={
+          item.kind === 'late' &&
+          direction === 'EXPENSE' && <SayCancelled series={series} asOf={today} />
+        }
       />
     );
   };
@@ -91,6 +97,24 @@ export function PaymentList({
 
   return (
     <div className='flex flex-col gap-2.75'>
+      {paidSince.length > 0 && (
+        <PaymentGroup
+          title='Paid after you cancelled'
+          icon={<CircleAlert aria-hidden />}
+          tone='attention'
+        >
+          {paidSince.map((series) => (
+            <SeriesRow
+              key={series.key}
+              rows={rows}
+              series={series}
+              detail={paidSinceDetail(series, today)}
+              amount={paidSinceAmount(series)}
+              action={<PaidSinceAnswers series={series} asOf={today} />}
+            />
+          ))}
+        </PaymentGroup>
+      )}
       {late.length > 0 && (
         <PaymentGroup
           title='Late'

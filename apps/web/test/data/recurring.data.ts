@@ -45,6 +45,7 @@ export function recurringSeries(
     priceChange: null,
     priceHistory: null,
     hidden: false,
+    cancellation: null,
     continuation: null,
     amountRange: null,
     recentPayments: [],

@@ -693,11 +693,6 @@
       "count": 8
     }
   },
-  "src/features/upcoming/components/recurring-series-detail.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
   "src/query-client.ts": {
     "layers/imports": {
       "count": 1

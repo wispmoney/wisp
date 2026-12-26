@@ -50,6 +50,10 @@ function comingUp(bills: RecurringSeries[], today: string) {
     );
 }
 
+const fullDay = (date: string) => format(parseCalendarDate(date), 'd MMM yyyy');
+const endOf = ({cancellation, lastDate}: RecurringSeries) =>
+  cancellation ? `cancelled ${fullDay(cancellation.on)}` : `last paid ${fullDay(lastDate)}`;
+
 function Costs({total, children}: {total: ReactNode; children: ReactNode}) {
   return (
     <section aria-label={COST} className='pt-3 font-text text-meta text-ink-quiet tabular-nums'>
@@ -181,7 +185,7 @@ export function AllRecurring({
                           key={one.key}
                           rows={rows}
                           series={one}
-                          detail={`${RECURRING_CADENCE_LABELS[one.cadence]} · last paid ${format(parseCalendarDate(one.lastDate), 'd MMM yyyy')}`}
+                          detail={`${RECURRING_CADENCE_LABELS[one.cadence]} · ${endOf(one)}`}
                           amount={signed(one, formatMoney(one.latestAmount, one.currency))}
                           look='past'
                         />

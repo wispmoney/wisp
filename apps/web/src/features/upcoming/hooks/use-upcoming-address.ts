@@ -73,10 +73,11 @@ export function useUpcomingAddress(search: RecurringSearch) {
     return rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ?? pageTitle();
   }, []);
 
-  const returnFocus = useCallback(() => {
-    const target = openerNow(shown.current);
-    target?.focus({preventScroll: true});
-  }, [openerNow]);
+  const seriesOpener = useCallback(() => openerNow(shown.current), [openerNow]);
+  const returnFocus = useCallback(
+    () => seriesOpener()?.focus({preventScroll: true}),
+    [seriesOpener],
+  );
 
   useEffect(() => {
     if (shown.current && !series && opener.current) returnFocus();
@@ -149,6 +150,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     change,
     openSeries,
     closeSeries,
+    seriesOpener,
     returnFocus,
     show,
     openAll,

@@ -18,7 +18,7 @@ import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {ReportTable} from './report-table';
 import {useRowPlaces} from './use-row-places';
-import {PLOT_HEIGHT, valueScale} from './value-scale';
+import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
 export type BarState = 'complete' | 'so-far' | 'partly-covered';
 
@@ -33,14 +33,16 @@ type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> & {
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
   usual?: {label: string; cents: number | null};
   currency: string;
-  linkLabel: string;
+  linkLabel?: string;
   by: keyof typeof PERIODS;
+  onTable?: () => void;
 };
 
 const TONE = {out: 'var(--color-spending)', in: 'var(--color-positive)'} as const;
 const PERIODS = {
   week: {title: 'Week by week', name: 'Week'},
   month: {title: 'Month by month', name: 'Month'},
+  payment: {title: 'Payment by payment', name: 'Date'},
 } as const;
 const STATE_WORDS = {
   complete: '',
@@ -62,6 +64,7 @@ export function PeriodBars({
   currency,
   linkLabel,
   by,
+  onTable,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
@@ -70,7 +73,9 @@ export function PeriodBars({
   const bar = bars?.[reading.at];
   const known = (bars ?? []).filter(isKnown);
   const values = known.flatMap(({values}) => values);
-  const scale = valueScale([...values, usual?.cents ?? 0], {top: BAR_TOP});
+  const reached = [...values, usual?.cents ?? 0];
+  const scale =
+    by === 'payment' ? paymentScale(reached, BAR_TOP) : valueScale(reached, {top: BAR_TOP});
   const line = {series, currency, linkLabel};
   const widest: PeriodBar = {
     key: 'widest',
@@ -78,7 +83,7 @@ export function PeriodBars({
     name: LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => -Math.max(LARGEST_ROOM_CENTS, ...values.map(Math.abs))),
-    link: {to: '/'},
+    link: linkLabel ? {to: '/'} : undefined,
   };
   return (
     <div className='@container font-text'>
@@ -101,6 +106,7 @@ export function PeriodBars({
             bars={bars}
             series={series}
             usual={usual?.cents ?? null}
+            namesOnce={by === 'payment'}
             valueText={bar ? spokenBar(bar, series, usual, currency) : ''}
             onOpen={() => link.current?.click()}
           />
@@ -120,6 +126,7 @@ export function PeriodBars({
           variant='text'
           disabled={!bars || bars.length === 0}
           onClick={(event) => {
+            if (onTable) return onTable();
             setOpener(event.currentTarget);
             setTableOpen(true);
           }}
@@ -127,7 +134,7 @@ export function PeriodBars({
           {PERIODS[by].title}
         </Button>
       </div>
-      {bars && (
+      {bars && !onTable && (
         <Layer
           open={tableOpen}
           title={PERIODS[by].title}
@@ -136,7 +143,7 @@ export function PeriodBars({
         >
           <BarsTable
             caption={reading.label}
-            periodLabel={PERIODS[by].name}
+            by={by}
             bars={bars}
             series={series}
             usual={usual}
@@ -178,7 +185,7 @@ function BarReading({
   bar: PeriodBar | undefined;
   series: readonly BarSeries[];
   currency: string;
-  linkLabel: string;
+  linkLabel?: string;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
   const known = bar && isKnown(bar) ? bar : undefined;
@@ -215,6 +222,7 @@ function BarsPlot({
   usual,
   ticks,
   y,
+  namesOnce,
   ...reading
 }: ReadingAreaProps & {
   bars: PeriodBar[];
@@ -222,6 +230,7 @@ function BarsPlot({
   usual: number | null;
   ticks: number[];
   y: (cents: number) => number;
+  namesOnce: boolean;
 }) {
   const ids = useId();
   const row = useRef<HTMLDivElement>(null);
@@ -230,6 +239,9 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
+  const isNamed = (at: number) =>
+    at >= 0 &&
+    !(namesOnce && at > 0 && bars[labels[at].index]?.tick === bars[labels[at - 1].index]?.tick);
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
   const places = barPlaces(width, bars.length, series.length);
@@ -314,7 +326,8 @@ function BarsPlot({
         className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
       >
         {bars.map(({key, tick}, index) => {
-          const placed = labels.find((label) => label.index === index);
+          const at = labels.findIndex((label) => label.index === index);
+          const placed = isNamed(at) ? labels[at] : undefined;
           return (
             <span
               key={key}
@@ -415,9 +428,9 @@ function Legend({
   );
 }
 
-function BarsTable({
+export function BarsTable({
   caption,
-  periodLabel,
+  by,
   bars,
   series,
   usual,
@@ -425,18 +438,18 @@ function BarsTable({
   onFollow,
 }: {
   caption: string;
-  periodLabel: string;
+  by: keyof typeof PERIODS;
   bars: PeriodBar[];
   series: readonly BarSeries[];
   usual: PeriodBarsProps['usual'];
   currency: string;
-  onFollow: () => void;
+  onFollow?: () => void;
 }) {
   const money = (cents: number) => centsMoney(cents, currency);
   const follows = ({onClick, ...link}: ChartLink): ChartLink => ({
     ...link,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-      if (!opensNewTab(event)) onFollow();
+      if (!opensNewTab(event)) onFollow?.();
       onClick?.(event);
     },
   });
@@ -445,7 +458,7 @@ function BarsTable({
   return (
     <ReportTable
       caption={caption}
-      names={{label: periodLabel, room: 'period'}}
+      names={{label: PERIODS[by].name, room: 'period'}}
       columns={series.map(({label}) => label)}
       longest={longestOf([money(0), usualText ?? '', ...texts].map((text) => ({text})))}
       rows={[
