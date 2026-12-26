@@ -5,6 +5,8 @@ import {type ComponentProps, useState} from 'react';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
+import {DataTable, TableBones} from '@/components/core/data-table';
+import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {CoverageNotes, ReportNotes} from '@/features/banking/components/report-notes';
@@ -14,7 +16,7 @@ import {HttpError} from '@/utils/api';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
-import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
+import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const SPENT = [
   95000, 95000, 95000, 99120, 101120, 101120, 101120, 104010, 104010, 104010, 110410, 108910,
@@ -365,6 +367,12 @@ function AccountSpecimen({
   );
 }
 
+const TABLE_ROWS = [
+  {key: 'long', cells: [LONG_NAME, '1,284', '$18.90']},
+  {key: 'unbroken', cells: [UNBROKEN, '14', '$4.50']},
+  {key: 'short', cells: ['Checks', '0', '$0.00']},
+] as const;
+
 export function ReportParts() {
   return (
     <>
@@ -395,6 +403,64 @@ export function ReportParts() {
           ))}
           <Specimen state='The same names in another year'>
             <AnotherYear />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+      <Chapter id='data-tables' title='Tables and meters'>
+        <Specimens>
+          <Specimen state='Long names wrap'>
+            <div data-sample='data-table'>
+              <DataTable label='Use and cost' head={['Use', 'Calls', 'Cost']} rows={TABLE_ROWS} />
+            </div>
+          </Specimen>
+          <Specimen state='Wide, scrolls sideways where it has no room'>
+            <div data-sample='data-table-wide'>
+              <DataTable
+                isWide
+                label='Use and cost, wide'
+                head={['Use', 'Calls', 'Cost']}
+                rows={TABLE_ROWS}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Short names stay on one line'>
+            <div data-sample='data-table-short'>
+              <DataTable
+                names='short'
+                label='Sign-ups by week'
+                head={['Week', 'Sign-ups']}
+                rows={[{key: 'week', cells: ['Week of 5 Oct', '18']}]}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Loading'>
+            <div data-sample='table-bones'>
+              <TableBones count={3} />
+            </div>
+          </Specimen>
+          <Specimen state='Meter'>
+            <div data-sample='meter'>
+              <Meter label='Used' value={23} max={100} valueText='23 of 100' tone='usual' />
+            </div>
+          </Specimen>
+          <Specimen state='Meter, a problem'>
+            <div data-sample='meter-problem'>
+              <Meter
+                label='Nearly full'
+                value={130}
+                max={100}
+                valueText='130 of 100'
+                tone='problem'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Share beside its own number, and none'>
+            <div data-sample='share-bar'>
+              <ShareBar share={0.4} />
+            </div>
+            <div data-sample='share-bar-none' className='pt-3'>
+              <ShareBar share={0} />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>

@@ -1177,6 +1177,43 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
   ],
+  'Data table': [
+    {
+      sample: 'data-table',
+      part: 'tbody th',
+      both: {fontFamily: GEIST, fontSize: 13.44, fontWeight: '400', textAlign: 'left'},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'data-table',
+      part: 'tbody td',
+      both: {textAlign: 'right', paddingLeft: 16},
+    },
+    {
+      sample: 'data-table',
+      part: 'thead tr',
+      both: {fontSize: 12.8, borderBottomWidth: 1},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'data-table-wide', part: 'table', both: {width: 440}, wide: {width: 564}},
+    {sample: 'data-table-short', part: 'tbody tr', both: {height: 37.15}},
+    {sample: 'table-bones', part: '.border-b', both: {height: 37.15}},
+  ],
+  Meter: [
+    {sample: 'meter', part: '[role=meter] > span', both: {height: 5}},
+    {
+      sample: 'meter',
+      part: '[role=meter] > span > span',
+      ...paint('backgroundColor', COLOURS['ink-faint']),
+    },
+    {
+      sample: 'meter-problem',
+      part: '[role=meter] > span > span',
+      ...paint('backgroundColor', COLOURS.negative),
+    },
+    {sample: 'share-bar', part: 'span > span', ...paint('backgroundColor', COLOURS['ink-faint'])},
+    {sample: 'share-bar-none', part: 'span > span', both: {width: 0}},
+  ],
   'Period and account choosers': [
     {
       sample: SHEET,
