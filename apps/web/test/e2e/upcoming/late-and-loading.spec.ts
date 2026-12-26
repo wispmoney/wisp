@@ -702,7 +702,7 @@ for (const width of [390, 1440]) {
     await page.goto('/upcoming');
     await row(page, 'Example Phone').getByRole('button').click();
     const panel = detail(page);
-    const usually = panel.locator('[data-facts]').getByText('Usually');
+    const usually = panel.locator('[data-facts]').getByText('Usually').filter({visible: true});
     let before;
     try {
       await expect(panel).toContainText('Next payment');
