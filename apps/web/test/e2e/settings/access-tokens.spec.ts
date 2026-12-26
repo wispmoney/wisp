@@ -56,6 +56,11 @@ async function createToken(page: Page, name: string, password: string) {
   return (await response.json()) as CreatedPersonalAccessToken;
 }
 
+const lifetimesOf = (page: Page) =>
+  page
+    .getByRole('menuitemradio')
+    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio'));
+
 async function createInDialog(page: Page, password: string) {
   await page.goto('/settings/integrations');
   const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
@@ -63,7 +68,7 @@ async function createInDialog(page: Page, password: string) {
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill(password);
   await dialog.getByRole('button', {name: /^Expiration/}).click();
-  await page.getByRole('menuitemradio', {name: '1 year', exact: true}).click();
+  await lifetimesOf(page).filter({hasText: '1 year'}).click();
   const createdResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
@@ -151,13 +156,12 @@ for (const {device, width, minTouchHeight, drawer} of [
     const expiration = dialog.getByRole('button', {name: /^Expiration/});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
-    const list = page.getByRole('menu');
-    const lifetimes = list.getByRole('menuitemradio');
+    const lifetimes = lifetimesOf(page);
     await expect(lifetimes).toHaveText(['30 days', '90 days', '1 year', 'No expiration']);
     await expect(lifetimes.nth(1)).toHaveAttribute('aria-checked', 'true');
     await expect(lifetimes.nth(1)).toBeFocused();
     await lifetimes.nth(2).click();
-    await expect(list).toBeHidden();
+    await expect(lifetimes).toHaveCount(0);
     await expect(expiration).toHaveText('1 year');
     await expect(expiration).toBeFocused();
     const creating = page.waitForRequest(

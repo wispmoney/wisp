@@ -107,8 +107,9 @@ for (const drawer of drawers) {
       const trigger = drawer.trigger(page);
       await expect(trigger).toBeVisible();
       await trigger.focus();
+      const title = page.locator('[data-settings] h1');
       const readPlacement = async () => ({
-        y: Math.round((await boxOf(trigger)).y),
+        y: Math.round((await boxOf(title)).y),
         background: await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
       });
       const before = await readPlacement();
@@ -231,9 +232,10 @@ const settled = (list: Locator) => {
 };
 
 // Chromium: touch input reaches the page only through its DevTools protocol.
-async function flingByTouch(page: Page, list: Locator, browserName: string) {
+async function flingByTouch(page: Page, picker: Locator, browserName: string) {
   if (browserName !== 'chromium') return;
-  const box = await boxOf(list);
+  const list = picker.getByRole('listbox');
+  const box = await boxOf(picker);
   const touch = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
   const y = box.y + box.height - 20;
@@ -270,7 +272,7 @@ for (const {name, viewport} of [
     await page.mouse.wheel(0, -3000);
     await expect.poll(() => scrollTopOf(list)).toBe(0);
 
-    await flingByTouch(page, list, browserName);
+    await flingByTouch(page, picker, browserName);
 
     await list.hover();
     await page.mouse.wheel(0, 3000);

@@ -64,7 +64,9 @@ async function openExpirationSelect(page: Page) {
 }
 
 const expirationOption = (page: Page, name: string) =>
-  page.getByRole('menuitemradio', {name, exact: true});
+  page
+    .getByRole('menuitemradio', {name, exact: true})
+    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true}));
 
 const roomToSpare = (date: Locator) =>
   date.evaluate((input: HTMLInputElement) => {
@@ -438,7 +440,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
     await expect(expiration).toBeDisabled();
     const box = await boxOf(expiration);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(page.getByRole('dialog', {name: 'Expiration'})).toHaveCount(0);
     await expect(expiration).toHaveText(selectedExpiration);
     expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
       [],

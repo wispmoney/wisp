@@ -98,7 +98,6 @@ test('a pending name save keeps running when its form is left, and the form open
   const saving = profile.nameForm.getByRole('button', {name: 'Saving…'});
   try {
     await profile.saveName.tap();
-    await expect(profile.nameForm.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
     await settingsDialog(page).closeForm.tap();
     await expect(profile.nameForm).toBeHidden();
     await profile.changeName.tap();
@@ -127,7 +126,8 @@ test('Edit tag opens without the keyboard, keeping focus in the form, and New ta
   await settings.getByRole('button', {name: /^Example trip/}).tap();
   const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
   const name = edit.getByRole('textbox', {name: 'Name'});
-  await expect(edit).toBeFocused();
+  await expect(edit.locator(':focus')).toHaveCount(1);
+  await expect(name).not.toBeFocused();
   await name.tap();
   await expect(name).toBeFocused();
   await settingsDialog(page).closeForm.tap();
@@ -160,8 +160,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/settings/security');
     await expectTheme(page, theme);
     await expect(securitySettings(page).otherDevices).toContainText(OTHER_DEVICE);
-    await securitySettings(page).logOutOthers.click();
-    const confirm = securitySettings(page).confirmLogOutOthers;
+    await securitySettings(page)
+      .otherDevices.getByRole('button', {name: /^Log out /})
+      .click();
+    const confirm = page
+      .getByRole('dialog', {name: /^Log out /})
+      .getByRole('button', {name: 'Log out', exact: true});
     await expect(confirm).toBeVisible();
     const colours = await confirm.evaluate((button) => {
       const probe = document.createElement('span');

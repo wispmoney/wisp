@@ -3,7 +3,11 @@ import {type ReactNode, useId} from 'react';
 import {GroupHeading} from '@/components/shared/property-list';
 
 export function StickyHeading({children}: {children: ReactNode}) {
-  return <div className='pinned-paper top-(--group-top,0px) z-10 short:top-auto'>{children}</div>;
+  return (
+    <div className='pinned-paper top-(--group-top,0px) z-10 -mt-1 pt-1 short:top-auto'>
+      {children}
+    </div>
+  );
 }
 
 export function ScrollingGroup({
