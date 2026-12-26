@@ -44,7 +44,7 @@ import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
-import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
+import type {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 
 const CHART_SIZE = 12;
 
@@ -57,14 +57,15 @@ export function RecurringSeriesDetail({
   series,
   baseCurrency,
   asOf,
+  updating: {update, isPending: busy, saving},
   onOpenPayment,
 }: {
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
+  updating: ReturnType<typeof useUpdateRecurringSeries>;
   onOpenPayment: (transactionId: string) => void;
 }) {
-  const {update, isPending: busy, saving} = useUpdateRecurringSeries();
   const query = useGetRecurringPayments(series.key);
   const {loaded: transactions, listed, more} = useListedTransactions(query);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
@@ -86,7 +87,7 @@ export function RecurringSeriesDetail({
   const widest = Math.max(headline.length, ...points.map(({amount}) => figure(amount).length));
 
   return (
-    <div className='@container grid grid-cols-1 gap-6' aria-busy={busy || undefined}>
+    <div className='@container grid grid-cols-1 gap-6'>
       <PropertyHeader
         kind={{icon: Repeat, label: 'Recurring payment'}}
         amount={shown ? figure(shown.amount) : headline}

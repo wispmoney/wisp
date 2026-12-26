@@ -16,6 +16,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useHasRail} from '@/hooks/use-has-rail';
 
+import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {usePanelContent} from '../hooks/use-panel-content';
 
 type PanelProps = {
@@ -107,6 +108,7 @@ function PanelBones() {
 
 function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPayment}: PanelProps) {
   const {content, failure} = usePanelContent();
+  const updating = useUpdateRecurringSeries();
   const returnTo = useRef<{id: string; scrollTop: number} | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const viewport = () =>
@@ -137,7 +139,11 @@ function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPaym
           ref={listRef}
           className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-dock-band))]'
         >
-          <section aria-label='Recurring payment details' className='relative'>
+          <section
+            aria-label='Recurring payment details'
+            aria-busy={updating.isPending || undefined}
+            className='relative'
+          >
             <PanelCornerButton
               action='close'
               place='inset'
@@ -149,6 +155,7 @@ function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPaym
                 series={series}
                 baseCurrency={baseCurrency}
                 asOf={asOf}
+                updating={updating}
                 onOpenPayment={openPayment}
               />
             )}
