@@ -23,6 +23,7 @@ Tests sign up their own accounts and can run in parallel. CI runs one worker per
 ## Choosing what to run locally
 
 - When Home gains a query, add its mock to the worst-case `mockSyntheticHome` (`test/data/home-history.data.ts`), its delay to `STAGGER` in `test/e2e/home/loading.spec.ts` and its empty answer to `mockEmptyHome` (`test/utils/api-mocks.ts`). After a row layout change, run the specs that grep finds for `boxOf(` on it.
+- After a change to the catalogue or a core part, run `npx playwright test test/catalogue/measurements.spec.ts --project=catalogue -g "320px"`, which checks both themes.
 - Test mode never queues currency conversion: after a reporting-currency change, "recalculating" holds until the next `bankData` call converts.
 - The stack has no push keys: Notifications tests use `withPushKey`. A spec mocking reads on a real-data page sets `serviceWorkers: 'block'`, or the offline shell answers some reads before `page.route`.
 - Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers, shared layout or `src/components/ui`) or to reproduce a CI failure the logs do not explain.

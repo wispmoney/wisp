@@ -25,7 +25,7 @@ type FindOrAddTagProps = {
 
 export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: FindOrAddTagProps) {
   const {tags, ...read} = useGetTags();
-  const readFailure = useHeldFailure(read, tags === undefined);
+  const readFailure = useHeldFailure({...read, data: tags});
   const {createTag, isPending} = useCreateTag();
   const online = useIsOnline();
   const [query, setQuery] = useState('');

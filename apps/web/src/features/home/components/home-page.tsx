@@ -71,9 +71,12 @@ function HomeBody() {
   const connectionsRead = useGetAllBankConnections();
   const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
   const known = reportingCurrencyKnown(reporting) && !isHeld;
-  const failure = useHeldFailure(connectionsRead, !connections, {
-    section: {missing: !connections || !known, reads: [reporting]},
-  });
+  const failure = useHeldFailure(
+    {...connectionsRead, data: connections},
+    {
+      section: {missing: !connections || !known, reads: [reporting]},
+    },
+  );
   if (isEmpty) return <NoDataHome />;
 
   const {data: settings} = reporting;

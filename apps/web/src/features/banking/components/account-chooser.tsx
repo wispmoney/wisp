@@ -77,13 +77,14 @@ export function AccountChooser({
       }
     >
       {failure && (
-        <FailedLoad
-          title="Couldn't load bank accounts"
-          titleAs='h3'
-          showsCode
-          failure={failure}
-          className='py-3'
-        />
+        <div className='py-3'>
+          <FailedLoad
+            title="Couldn't load bank accounts"
+            titleAs='h3'
+            showsCode
+            failure={failure}
+          />
+        </div>
       )}
       {!failure && accounts?.length === 0 && (
         <StateBlock

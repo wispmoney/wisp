@@ -48,7 +48,7 @@ export function HistoryStep({
   const {merchant} = useGetMerchant(merchantGroupId);
   const {rowAccount} = useActiveBankAccounts();
   const pages = useGetMerchantTransactions(merchantGroupId);
-  const failure = useHeldFailure(pages, pages.data === undefined);
+  const failure = useHeldFailure(pages);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? merchant?.count ?? 0;
   return (

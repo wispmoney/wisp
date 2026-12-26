@@ -116,11 +116,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     label: merchant.name,
     mark: <MerchantMark merchant={merchant} size='choice' />,
   }));
-  const failure = useHeldFailure(
-    merchants,
-    merchants.data === undefined || merchants.isPlaceholderData,
-    {scope: search},
-  );
+  const failure = useHeldFailure(merchants, {scope: search});
   return (
     <SearchList
       label='Find merchant'
@@ -248,14 +244,8 @@ export function AccountPane({filters, onChange}: PaneProps) {
   const [fills] = useState(isPending || failure !== undefined);
   if (failure)
     return (
-      <div data-fills>
-        <FailedLoad
-          title="Couldn't load bank accounts"
-          titleAs='h3'
-          showsCode
-          failure={failure}
-          className='py-3'
-        />
+      <div data-fills className='py-3'>
+        <FailedLoad title="Couldn't load bank accounts" titleAs='h3' showsCode failure={failure} />
       </div>
     );
   if (isPending)
@@ -313,7 +303,7 @@ export function TypePane({filters, onChange}: PaneProps) {
             many
             checked={state === true}
             aria-pressed={state}
-            className={cn(isInternalMovementKind(value) && 'pl-8')}
+            isPartOfAbove={isInternalMovementKind(value)}
             onClick={() => onChange({cashFlows: orNone(toggledCashFlows(selected, value))})}
           >
             {CASH_FLOW_LABELS[value]}
@@ -326,7 +316,7 @@ export function TypePane({filters, onChange}: PaneProps) {
 
 export function TagsPane({filters, onChange}: PaneProps) {
   const {tags, ...read} = useGetTags();
-  const failure = useHeldFailure(read, tags === undefined);
+  const failure = useHeldFailure({...read, data: tags});
   return (
     <SearchList
       multiple

@@ -127,7 +127,10 @@ export function BankConnected({
     isIncomplete: (connections, isLoadedThisPage) =>
       !isLoadedThisPage || newestOf(connections, bank) === undefined,
   });
-  const failure = useHeldFailure(read, !isLoadedThisPage);
+  const failure = useHeldFailure({
+    ...read,
+    data: isLoadedThisPage ? bankConnections : undefined,
+  });
   const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
   const state = connection ? SYNC_STATES[connection.syncStatus] : 'reading';
   const name = bank?.name ?? connection?.aspspName ?? 'Your bank';

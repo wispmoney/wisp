@@ -45,7 +45,7 @@ type MenuProps = {
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  step?: {title: string; content: ReactNode; onBack: () => void} | null;
+  step?: {title: string; content: (close: () => void) => ReactNode; onBack: () => void} | null;
   children: ReactNode;
 };
 
@@ -86,7 +86,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
         >
           <StepMovement step={step?.title ?? title} place={step ? 1 : 0}>
             {step ? (
-              step.content
+              step.content(() => setOpen(false))
             ) : (
               <SheetMenu
                 value={{

@@ -17,7 +17,7 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
@@ -26,6 +26,7 @@ import {FullPageMessage} from '@/components/core/full-page-message';
 import {
   Identity,
   IdentityBones,
+  MarkRoom,
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
@@ -284,11 +285,20 @@ function PropertyRows() {
           <IdentityBones />
         </div>
       </Specimen>
+      <Specimen state='The room its mark takes'>
+        <div data-sample='mark-room'>
+          <MarkRoom>
+            <Mark size='identity' icon={<ShoppingBasket />} />
+          </MarkRoom>
+        </div>
+      </Specimen>
       <Specimen state='Header that keeps its height from step to step'>
-        {[
-          ['steady', 'Example Market', '−€11.71'],
-          ['steady-long', LONG_NAME, '−IDR 1,234,567,890.12'],
-        ].map(([sample, title, amount]) => (
+        {(
+          [
+            ['steady', 'Example Market', '−€11.71'],
+            ['steady-long', LONG_NAME, '−IDR 1,234,567,890.12'],
+          ] as const
+        ).map(([sample, title, amount]) => (
           <div key={sample} data-sample={sample}>
             <SteadyIdentity
               mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
@@ -327,6 +337,13 @@ function PropertyRows() {
     </Specimens>
   );
 }
+
+const linkRows = (titles: string[]) =>
+  titles.map((title) => (
+    <li key={title}>
+      <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
+    </li>
+  ));
 
 function LinkRows() {
   return (
@@ -369,7 +386,20 @@ function LinkRows() {
           icon={<Check />}
           iconTone='positive'
         />
-        <RowLink to='/' title='Salary' value='+€2,826.01' incoming />
+        <RowLink
+          data-sample='row-link-incoming'
+          to='/'
+          title='Salary'
+          value='+€2,826.01'
+          incoming
+        />
+        <RowLink
+          data-sample='row-link-quiet'
+          to='/'
+          title='Example Shop'
+          icon={<Check />}
+          iconTone='quiet'
+        />
         <RowLink
           data-sample='row-link-list'
           look='list'
@@ -378,6 +408,16 @@ function LinkRows() {
           title='Example Market'
           detail='Daily spending'
           value='−€11.71'
+        />
+        <RowLink
+          data-sample='row-link-second'
+          look='list'
+          to='/'
+          leading={BASKET}
+          title='Example Market'
+          detail='Daily spending'
+          value='−$12.80'
+          secondValue='−€11.71'
         />
       </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
@@ -424,7 +464,13 @@ function LinkRows() {
           title='Recurring payment'
           detail='Monthly · Next expected 18 Jul 2026'
         />
-        <Row look='ruled' title='Merchant history' detail='All accounts' onClick={nothing} />
+        <Row
+          data-sample='row-ruled-press'
+          look='ruled'
+          title='Merchant history'
+          detail='All accounts'
+          onClick={nothing}
+        />
         <div data-sample='row-ruled-loading'>
           <RuledRowBones />
         </div>
@@ -433,12 +479,13 @@ function LinkRows() {
         <Specimen state='Two columns where there is room'>
           <div data-sample='row-list'>
             <RowList label='Merchants' columns={2}>
-              {['Example Shop', 'Example Market', 'City Transit', LONG_NAME].map((title) => (
-                <li key={title}>
-                  <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
-                </li>
-              ))}
+              {linkRows(['Example Shop', 'Example Market', 'City Transit', LONG_NAME])}
             </RowList>
+          </div>
+        </Specimen>
+        <Specimen state='One column'>
+          <div data-sample='row-list-single'>
+            <RowList label='Categories'>{linkRows(['Groceries', LONG_NAME])}</RowList>
           </div>
         </Specimen>
       </div>
@@ -685,6 +732,21 @@ function FailedLoads() {
           />
         </div>
       </Specimen>
+      <Specimen state='One line in a row'>
+        <div data-sample='failed-line-in-row'>
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't load the totals"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='The room a failed line needs, before it is known to fail'>
+        <div data-sample='failed-line-room'>
+          <FailedLineRoom title="Couldn't load the totals" />
+        </div>
+      </Specimen>
       <Specimen state='In a section'>
         <div data-sample='failed-section'>
           <FailedLoad
@@ -694,6 +756,15 @@ function FailedLoads() {
           >
             <Button variant='text'>Close</Button>
           </FailedLoad>
+        </div>
+      </Specimen>
+      <Specimen state='In a panel, beside its close button'>
+        <div data-sample='failed-beside-close'>
+          <FailedLoad
+            isBesideClose
+            title="Couldn't load this payment"
+            failure={{error: REFUSED, retry: waits}}
+          />
         </div>
       </Specimen>
       <Specimen state='A whole page'>
@@ -800,6 +871,7 @@ function PageStates() {
             title="Can't reach Wisp"
             detail="You're offline. Connect to the internet, then try again."
             action={<Button width='content'>Try again</Button>}
+            note='Code 503'
           />
         </div>
       </Specimen>

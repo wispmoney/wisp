@@ -312,6 +312,206 @@ const bans = {
   },
 };
 
+const CORE_IMPORT = /(?:^@\/|\/)components\/core\/[\w-]+$/;
+const TYPE_LOOK =
+  /^(?:font|leading|tracking)-|^(?:not-)?italic$|^(?:upper|lower|normal-)case$|^capitalize$/;
+const LINE_LOOK =
+  /^(?:no-)?underline$|^(?:line-through|overline)$|^(?:underline-offset|decoration)-/;
+const TEXT_PLACING =
+  /^text-(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+const COLOUR_LOOK = new RegExp(
+  `^(?:${COLOUR.filter((name) => !name.startsWith('border') && name !== 'outline').join('|')})(?:-|$)`,
+);
+const PADDING_LOOK = new RegExp(
+  `^(?:${SPACING.filter((name) => name.startsWith('p')).join('|')})-`,
+);
+const LOOKS = [
+  ['focus', /^(?:focus-|outline(?:-|$))/],
+  ['border', /^(?:border|divide)(?:-|$)/],
+  ['corner', /^rounded(?:-|$)/],
+  ['least size', /^min-[hw]-(?!0$)/],
+  ['padding', PADDING_LOOK],
+  ['line', LINE_LOOK],
+  ['colour', COLOUR_LOOK],
+  ['type', TYPE_LOOK],
+];
+// Tailwind: `[--text-row:…]` changes what a named class draws, and `[color:…]` sets a property.
+const SET_VALUE = [
+  ['type', /^\[(?:--(?:text|font|leading|tracking)-|font|line-height|letter-spacing)/],
+  ['colour', /^\[(?:--color-|color|background)/],
+  ['corner', /^\[(?:--radius-|border-(?:[a-z]+-)*radius)/],
+  ['border', /^\[border/],
+  ['padding', /^\[padding/],
+];
+
+function lookOf(token) {
+  const {variants, utility} = parseClass(token);
+  const isFocused = variants.some((variant) => /^(?:group-|peer-)?focus/.test(variant));
+  if (TEXT_PLACING.test(utility)) return undefined;
+  const textLook = isTextColour(utility) ? 'colour' : 'type';
+  const look = /^text-/.test(utility)
+    ? textLook
+    : [...LOOKS, ...SET_VALUE].find(([, pattern]) => pattern.test(utility))?.[0];
+  return look && isFocused ? 'focus' : look;
+}
+
+function variableNamed(scope, name) {
+  for (let at = scope; at; at = at.upper) {
+    const found = at.set.get(name);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function returnedBy(fn) {
+  if (fn.body.type !== 'BlockStatement') return [fn.body];
+  return fn.body.body.flatMap((statement) => {
+    if (statement.type === 'ReturnStatement') return statement.argument ? [statement.argument] : [];
+    if (statement.type !== 'IfStatement') return [];
+    return [statement.consequent, statement.alternate].flatMap((branch) =>
+      branch
+        ? returnedBy({
+            body:
+              branch.type === 'BlockStatement' ? branch : {type: 'BlockStatement', body: [branch]},
+          })
+        : [],
+    );
+  });
+}
+
+function definitionOf({name}, scope) {
+  const [written] = variableNamed(scope, name)?.defs ?? [];
+  if (written?.type === 'FunctionName') return written.node;
+  return written?.type === 'Variable' && written.node.id.type === 'Identifier'
+    ? written.node.init
+    : undefined;
+}
+
+const bare = (node) => (/^TS\w+Expression$/.test(node?.type ?? '') ? bare(node.expression) : node);
+
+function keysOf(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Literal') return [String(node.value)];
+  if (node?.type === 'Identifier') return keysOf(definitionOf(node, scope), scope);
+  if (node?.type !== 'ConditionalExpression') return undefined;
+  const [first, second] = [node.consequent, node.alternate].map((one) => keysOf(one, scope));
+  return first && second && [...first, ...second];
+}
+
+const entryOf = ([index, value]) => ({key: {value: index}, value});
+
+function reachedBy(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Identifier') return reachedBy(definitionOf(node, scope), scope);
+  if (node?.type === 'ConditionalExpression')
+    return [node.consequent, node.alternate].flatMap((one) => reachedBy(one, scope));
+  if (node?.type !== 'MemberExpression') return node ? [node] : [];
+  const keys = node.computed ? keysOf(node.property, scope) : [node.property.name];
+  return reachedBy(node.object, scope)
+    .flatMap(({properties, elements = []}) => properties ?? Object.entries(elements).map(entryOf))
+    .filter(({key}) => key && (!keys || keys.includes(key.name ?? String(key.value))))
+    .flatMap(({value}) => reachedBy(value, scope));
+}
+
+function classTexts(given, sourceCode, seen = new Set()) {
+  const node = bare(given);
+  if (!node || seen.has(node)) return [];
+  seen.add(node);
+  const texts = (...nodes) => nodes.flatMap((one) => classTexts(one, sourceCode, seen));
+  const scope = sourceCode.getScope(node);
+  switch (node.type) {
+    case 'Literal':
+      return typeof node.value === 'string' ? [node.value] : [];
+    case 'TemplateLiteral':
+      return [
+        ...node.quasis.map(({value}) => value.cooked ?? value.raw),
+        ...texts(...node.expressions),
+      ];
+    case 'JSXExpressionContainer':
+      return texts(node.expression);
+    case 'ConditionalExpression':
+      return texts(node.consequent, node.alternate);
+    case 'LogicalExpression':
+      return node.operator === '&&' ? texts(node.right) : texts(node.left, node.right);
+    case 'ArrayExpression':
+      return texts(...node.elements);
+    case 'MemberExpression':
+    case 'Identifier':
+      return texts(...reachedBy(node, scope));
+    case 'CallExpression': {
+      if (node.callee.type !== 'Identifier') return [];
+      if (node.callee.name === 'cn') return texts(...node.arguments);
+      const called = definitionOf(node.callee, scope);
+      return /Function/.test(called?.type ?? '') ? texts(...returnedBy(called)) : [];
+    }
+    default:
+      return [];
+  }
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+const restyle = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'A core component sets its own look; a screen only places it.'},
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          reasons: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              properties: {
+                components: {type: 'array', items: {type: 'string'}},
+                looks: {type: 'array', items: {type: 'string'}},
+              },
+              required: ['components', 'looks'],
+              additionalProperties: false,
+            },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      look: '\'{{value}}\' changes the {{look}} of {{component}} where it is used: give {{component}} a variant or prop in its own file, with its sample on the catalogue page. Margin, grid, flex and width may stay here (apps/web/docs/frontend-conventions.md, "Components"). Disabling this rule is not a fix.',
+    },
+  },
+  create(context) {
+    const allowed = Object.values(context.options[0]?.reasons ?? {});
+    const core = new Map();
+    const mayLook = (component, look) =>
+      allowed.some(({components, looks}) => components.includes(component) && looks.includes(look));
+    return {
+      ImportDeclaration(node) {
+        if (!CORE_IMPORT.test(node.source.value)) return;
+        for (const {type, local, imported} of node.specifiers)
+          if (type === 'ImportSpecifier') core.set(local.name, imported.name);
+      },
+      JSXOpeningElement(node) {
+        const component = node.name.type === 'JSXIdentifier' && core.get(node.name.name);
+        if (!component) return;
+        for (const attribute of node.attributes) {
+          if (
+            attribute.type !== 'JSXAttribute' ||
+            !/^className$|ClassName$/.test(attribute.name.name)
+          )
+            continue;
+          const tokens = classTexts(attribute.value, context.sourceCode).flatMap((text) =>
+            text.split(/\s+/),
+          );
+          for (const value of new Set(tokens)) {
+            const look = value && lookOf(value);
+            if (look && !mayLook(component, look))
+              context.report({node: attribute, messageId: 'look', data: {value, look, component}});
+          }
+        }
+      },
+    };
+  },
+};
+
 /** @type {import('eslint').Rule.RuleModule} */
 const exceptions = {
   meta: {
@@ -345,4 +545,4 @@ const exceptions = {
   },
 };
 
-export default {rules: {tokens, exceptions, bans, values}};
+export default {rules: {tokens, exceptions, bans, values, restyle}};

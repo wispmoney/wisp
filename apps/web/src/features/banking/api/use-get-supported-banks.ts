@@ -24,6 +24,7 @@ export const useGetSupportedBanks = (
   const {
     data: supportedBanks,
     dataUpdatedAt,
+    isPlaceholderData,
     isPending,
     isError,
     error,
@@ -35,5 +36,14 @@ export const useGetSupportedBanks = (
     if (isSessionRefused && !asArtwork) endExpiredSession();
   }, [isSessionRefused, asArtwork]);
 
-  return {supportedBanks, dataUpdatedAt, isPending, isError, error, fetchStatus, refetch};
+  return {
+    supportedBanks,
+    dataUpdatedAt,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 };

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import {type MouseEvent, useEffect, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, InlineAction} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
@@ -140,7 +140,6 @@ function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) 
       <div hidden={step === 2} className='flex flex-col gap-3'>
         <DateRange presets={PERIODS} value={dates} onChange={setDates} />
         <TextField
-          data-sample='filters-note'
           label='Note contains'
           value={note}
           onChange={(event) => setNote(event.target.value)}
@@ -393,24 +392,42 @@ function AlreadyOpenDemo() {
   );
 }
 
+function BackDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        data-sample='back-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Open a second step
+      </Button>
+      <Layer open={open} title='Category' opener={opener} onBack={close} onClose={close}>
+        <p className='text-copy text-ink-soft'>Back leads to the first step</p>
+      </Layer>
+    </>
+  );
+}
+
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
   {id: 'cafe', title: 'Example Café', detail: 'Eating out · 17 Jun', value: '−€4.20'},
   {id: 'long', title: LONG_NAME, detail: `${UNBROKEN} · 16 Jun`, value: '−€1,234,567.89'},
-];
+] as const;
 
 function TransactionBody() {
   const [note, setNote] = useState('');
   const [others, setOthers] = useState(false);
   return (
     <div className='flex flex-col gap-3'>
-      <TextField
-        data-sample='panel-note'
-        label='Note'
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      <TextField label='Note' value={note} onChange={(event) => setNote(event.target.value)} />
       <Switch
         label='Include other visits'
         detail='4 more at Example Shop'
@@ -446,21 +463,23 @@ function PanelDemo() {
           />
         ))}
       </div>
-      <div ref={setHost} data-sample='panel-host' className='min-h-0' />
-      <Layer
-        open={depth > 0}
-        title='Transaction'
-        opener={opener}
-        panel={host}
-        onClose={() => pop()}
-        action={
-          <Button variant='header' data-sample='panel-undo'>
-            Undo
-          </Button>
-        }
-      >
-        <TransactionBody key={openId} />
-      </Layer>
+      <div ref={setHost} className='min-h-0' />
+      {host && (
+        <Layer
+          open={depth > 0}
+          title='Transaction'
+          opener={opener}
+          panel={host}
+          onClose={() => pop()}
+          action={
+            <Button variant='header' data-sample='panel-undo'>
+              Undo
+            </Button>
+          }
+        >
+          <TransactionBody key={openId} />
+        </Layer>
+      )}
     </div>
   );
 }
@@ -488,18 +507,19 @@ function MenuDemo() {
         orders
           ? {
               title: 'Order',
-              content: SORTS.map((option) => (
-                <Choice
-                  key={option.value}
-                  checked={sort === option.value}
-                  onClick={() => {
-                    setSort(option.value);
-                    pop();
-                  }}
-                >
-                  {option.label}
-                </Choice>
-              )),
+              content: () =>
+                SORTS.map((option) => (
+                  <Choice
+                    key={option.value}
+                    checked={sort === option.value}
+                    onClick={() => {
+                      setSort(option.value);
+                      pop();
+                    }}
+                  >
+                    {option.label}
+                  </Choice>
+                )),
               onBack: () => setOrders(false),
             }
           : null
@@ -542,6 +562,32 @@ function MenuDemo() {
     </Menu>
   );
 }
+
+const MenuStepDemo = () => (
+  <Menu
+    title='Actions'
+    onOpenChange={() => undefined}
+    step={{
+      title: 'Order',
+      content: (close) =>
+        SORTS.map((option) => (
+          <Choice key={option.value} checked={option.value === 'newest'} onClick={close}>
+            {option.label}
+          </Choice>
+        )),
+      onBack: () => undefined,
+    }}
+    trigger={
+      <Button data-sample='menu-step-open' variant='soft'>
+        Open
+      </Button>
+    }
+  >
+    <MenuItem icon={<ArrowDownUp />} value='Newest first' opensDialog onSelect={() => undefined}>
+      Order
+    </MenuItem>
+  </Menu>
+);
 
 function FocusedMenuDemo() {
   const {depth, push, pop} = useHistorySteps('focused-menu');
@@ -806,6 +852,9 @@ function ListDemos() {
         </div>
       </Specimen>
       <Specimen state='Loading lines with a mark that lead on'>
+        <div data-sample='choice-bones-marked'>
+          <ChoiceBones marked label='Loading merchants…' count={2} />
+        </div>
         <div data-sample='choice-bones-leading-on'>
           <ChoiceBones leadsOn label='Loading banks…' count={2} />
         </div>
@@ -899,6 +948,11 @@ function ChoiceStates() {
       <Specimen state='Several, not ticked'>
         <Choice data-sample='choice-many-off' many checked={false}>
           Eating out
+        </Choice>
+      </Specimen>
+      <Specimen state='Part of the one above'>
+        <Choice data-sample='choice-part' many isPartOfAbove checked={false}>
+          Own transfers
         </Choice>
       </Specimen>
       <Specimen state='Long text'>
@@ -1276,7 +1330,18 @@ function FieldStates() {
         </div>
       </Specimen>
       <Specimen state='Disabled'>
-        <TextField label='Note' disabled defaultValue='Birthday present' />
+        <div data-sample='text-field-disabled'>
+          <TextField label='Note' disabled defaultValue='Birthday present' />
+        </div>
+      </Specimen>
+      <Specimen state='With an action beside its label'>
+        <div data-sample='text-field-action'>
+          <TextField
+            label='Email'
+            labelAction={<InlineAction>Use another</InlineAction>}
+            defaultValue='user@example.com'
+          />
+        </div>
       </Specimen>
       <Specimen state='Long text'>
         <TextField label={LONG_NAME} defaultValue={UNBROKEN} />
@@ -1289,6 +1354,15 @@ function FieldStates() {
       <Specimen state='Search, focus'>
         <div data-sample='search-focus'>
           <SearchField label='Search transactions' data-force='focus' />
+        </div>
+      </Specimen>
+      <Specimen state='Search with text to clear'>
+        <div data-sample='search-clear'>
+          <SearchField
+            label='Search transactions'
+            defaultValue='Example Shop'
+            onClear={() => undefined}
+          />
         </div>
       </Specimen>
       <Specimen state='Search, disabled'>
@@ -1355,6 +1429,17 @@ function DateRangeStates() {
               text: wrong.from && wrong.to && wrong.from > wrong.to ? WRONG_DATES : undefined,
               room: [WRONG_DATES],
             }}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='The first date is wrong'>
+        <div data-sample='date-range-wrong-from'>
+          <DateRange
+            presets={[]}
+            value={wrong}
+            onChange={setWrong}
+            wrong='from'
+            failure={{text: WRONG_DATES, room: [WRONG_DATES]}}
           />
         </div>
       </Specimen>
@@ -1464,11 +1549,23 @@ export function Interactive() {
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />
           </Specimen>
+          <Specimen state='Unfolded'>
+            <div data-sample='unfold-open'>
+              <Unfold open id='unfold-open'>
+                <Choice many checked>
+                  Example Shop
+                </Choice>
+              </Unfold>
+            </div>
+          </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
           </Specimen>
           <Specimen state='Named by the link that opened the page'>
             <AlreadyOpenDemo />
+          </Specimen>
+          <Specimen state='A step with Back'>
+            <BackDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />
@@ -1483,6 +1580,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Focus on the part of a menu that scrolls'>
             <FocusedMenuDemo />
+          </Specimen>
+          <Specimen state='A step in the sheet a menu is on a phone'>
+            <MenuStepDemo />
           </Specimen>
           <Specimen state='Select'>
             <SelectDemo />

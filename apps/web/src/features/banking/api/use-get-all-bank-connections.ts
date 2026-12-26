@@ -44,6 +44,7 @@ export const useGetAllBankConnections = ({
 } = {}) => {
   const {
     data: bankConnections,
+    isPlaceholderData,
     isPending,
     isError,
     error,
@@ -67,6 +68,7 @@ export const useGetAllBankConnections = ({
   return {
     bankConnections,
     isLoadedThisPage: loadedThisPage(dataUpdatedAt),
+    isPlaceholderData,
     isPending,
     isError,
     error,

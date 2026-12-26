@@ -82,7 +82,7 @@ export function Step({
     ...merchantTransactions(visitId, payment.merchantGroupId ?? ''),
     enabled: isMany && payment.merchantGroupId !== null,
   });
-  const failure = useHeldFailure(merchant, merchant.data === undefined);
+  const failure = useHeldFailure(merchant);
   const earlier = merchant.data ? alreadyIn(merchant.data, step) : [];
   const [wantsPayments, setWantsPayments] = useState(false);
   const looksUp = isMany && merchant.isPending && !failure && !merchant.isPaused;

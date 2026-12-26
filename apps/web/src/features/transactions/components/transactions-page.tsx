@@ -251,15 +251,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const status = savedDataStatus(pages);
   const failure = useHeldFailure(
     {...pages, isError: status.isError},
-    pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(
-    totalsRead,
-    totals === undefined || totalsRead.isPlaceholderData,
-    {scope: JSON.stringify(filters)},
-  );
-  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
+  const totalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const countsFailure = useHeldFailure({...countsRead, data: reviewCounts});
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -310,9 +305,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (isFiltered) {
       if (!settled || noMatches) return null;
       if (totalsFailure)
-        return (
-          <FailedLoad size='line' title={TOTALS_FAILED} failure={totalsFailure} className='py-0' />
-        );
+        return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
         totals &&
         !totalsPlaceholder && (
@@ -330,9 +323,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         </Button>
       );
     if (countsFailure)
-      return (
-        <FailedLoad size='line' title={COUNTS_FAILED} failure={countsFailure} className='py-0' />
-      );
+      return <FailedLoad size='line' isInRow title={COUNTS_FAILED} failure={countsFailure} />;
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
       return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
@@ -666,7 +657,6 @@ function MoreMenu({
   onSorting: (opener: HTMLElement | null) => void;
 }) {
   const wide = useWide();
-  const [open, setOpen] = useState(false);
   const [sorts, setSorts] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
@@ -675,20 +665,18 @@ function MoreMenu({
   return (
     <Menu
       title='Transactions'
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setSorts(false);
+      onOpenChange={(open) => {
+        if (open) setSorts(false);
       }}
       step={
         sorts
           ? {
               title: SORT_BY,
-              content: (
+              content: (close) => (
                 <SortPane
                   sort={sort}
                   onChange={(next) => {
-                    setOpen(false);
+                    close();
                     onSort(next);
                   }}
                 />

@@ -160,7 +160,7 @@ function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPaym
               />
             )}
             {failure && (
-              <FailedLoad title="Couldn't load this payment" failure={failure} className='pr-10' />
+              <FailedLoad title="Couldn't load this payment" failure={failure} isBesideClose />
             )}
             {!content && !failure && <PanelBones />}
           </section>

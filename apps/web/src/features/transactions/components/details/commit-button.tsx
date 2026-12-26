@@ -35,10 +35,7 @@ export function CommitButton({
   return (
     <div className={cn('@container relative w-full', className)}>
       <Button
-        className={cn(
-          'px-2 text-button-long',
-          offline && 'bg-surface text-ink-soft disabled:opacity-100',
-        )}
+        labelLook={offline ? 'why-off' : 'long'}
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled || offline}

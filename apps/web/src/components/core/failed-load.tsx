@@ -14,18 +14,19 @@ import {Button, InlineAction} from './button';
 import {StateBlock} from './state-block';
 import {useRetry} from './use-retry';
 
+type TitledLook = {
+  titleAs?: 'h1' | 'h2' | 'h3';
+  showsCode?: boolean;
+  children?: ReactNode;
+};
 type FailedLoadProps = {
   title: string;
   failure: Failure;
   className?: string;
 } & (
-  | {size: 'line'}
-  | {
-      size?: 'section' | 'page';
-      titleAs?: 'h1' | 'h2' | 'h3';
-      showsCode?: boolean;
-      children?: ReactNode;
-    }
+  | {size: 'line'; isInRow?: boolean}
+  | ({size: 'page'; isBesideClose?: undefined} & TitledLook)
+  | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
 );
 
 const LINE = 'font-text text-message text-pretty text-ink-soft';
@@ -52,7 +53,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
   const {retrying, tries, retry} = useRetry(root, failure.retry);
   if (look.size === 'line')
     return (
-      <div ref={root} className={cn('py-3.5', LINE, className)}>
+      <div ref={root} className={cn(LINE, !look.isInRow && 'py-3.5', className)}>
         <span key={tries} role='alert'>
           {loadFailureText(title, failure.error)}
         </span>
@@ -62,7 +63,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       </div>
     );
 
-  const {size = 'section', titleAs, showsCode = false, children} = look;
+  const {size = 'section', titleAs, showsCode = false, isBesideClose = false, children} = look;
   const {offline, description, code, icon: Icon} = describeFailure(failure.error);
   const words = offline ? "You're offline" : title;
   const note = showsCode && code && (
@@ -105,7 +106,14 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
     );
   const Title = titleAs ?? 'p';
   return (
-    <div ref={root} className={cn('flex flex-col items-start gap-1 font-text', className)}>
+    <div
+      ref={root}
+      className={cn(
+        'flex flex-col items-start gap-1 font-text',
+        isBesideClose && 'pr-10',
+        className,
+      )}
+    >
       <div role='alert' className='flex flex-col gap-1'>
         <Title className='font-text text-copy text-pretty wrap-anywhere text-ink'>{words}</Title>
         <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>

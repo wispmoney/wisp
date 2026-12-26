@@ -51,7 +51,7 @@ export function useUpcomingAnswers(
     lists,
     expected: both.data?.expected,
     read: own,
-    isMissing: listsOnly ? !lists : !both.data,
+    shown: listsOnly ? lists : both.data,
     isSettled:
       !!lists &&
       (listsOnly ? listsRead : both).isFetchedAfterMount &&
