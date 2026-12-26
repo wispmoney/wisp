@@ -179,26 +179,20 @@ export function PeriodBars({
   );
 }
 
+type FiguresOfBar = {
+  series: readonly BarSeries[];
+  beside: readonly BesideBars[];
+  at: number;
+  currency: string | null;
+};
+
 const nameOf = (bar: PeriodBar) =>
   isKnown(bar) && STATE_WORDS[bar.state] ? `${bar.name}, ${STATE_WORDS[bar.state]}` : bar.name;
 
 const wordsOf = (value: number, currency: string | null) =>
   currency === null ? formatWholeMoney(value, null) : centsMoney(value, currency);
 
-function figuresOf(
-  bar: PeriodBar | undefined,
-  {
-    series,
-    beside,
-    at,
-    currency,
-  }: {
-    series: readonly BarSeries[];
-    beside: readonly BesideBars[];
-    at: number;
-    currency: string | null;
-  },
-) {
+function figuresOf(bar: PeriodBar | undefined, {series, beside, at, currency}: FiguresOfBar) {
   if (!bar || !isKnown(bar)) return [];
   return [
     ...bar.values.map((value, i) => ({label: series[i].label, value})),
@@ -208,45 +202,29 @@ function figuresOf(
 
 function spokenBar(
   bar: PeriodBar,
-  {
-    series,
-    usual,
-    beside,
-    at,
-    currency,
-  }: Pick<PeriodBarsProps, 'series' | 'usual' | 'currency'> & {
-    beside: readonly BesideBars[];
-    at: number;
-  },
+  {usual, ...figures}: FiguresOfBar & Pick<PeriodBarsProps, 'usual'>,
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
   const compared = usual && usual.cents !== null;
   return [
     nameOf(bar),
-    ...figuresOf(bar, {series, beside, at, currency}).map(({label, words}) => `${label} ${words}`),
-    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, currency)}`] : []),
+    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${words}`),
+    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, figures.currency)}`] : []),
   ].join(', ');
 }
 
 function BarReading({
   bar,
-  series,
-  beside,
-  at,
-  currency,
   linkLabel,
   linkRef,
-}: {
+  ...shown
+}: FiguresOfBar & {
   bar: PeriodBar | undefined;
-  series: readonly BarSeries[];
-  beside: readonly BesideBars[];
-  at: number;
-  currency: string | null;
   linkLabel?: string;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
   const known = bar && isKnown(bar) ? bar : undefined;
-  const figures = figuresOf(bar, {series, beside, at, currency});
+  const figures = figuresOf(bar, shown);
   return (
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
