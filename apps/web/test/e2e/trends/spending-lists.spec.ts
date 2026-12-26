@@ -236,6 +236,9 @@ const answered = (page: Page, delay: number) =>
     ['**/tags/spending?**', delay],
   ]);
 
+// Playwright: scrolls a target out of the page's scroll padding before it clicks.
+const CLEAR_OF_FOCUS_ROOM = 19;
+
 async function openScrolledToTabs(page: Page, bankData: BankData) {
   const purchases = ['Example Boat', 'Example Piano', 'Example Sofa'].map((name) =>
     paid('2026-10-20', '-1500.00', name, 'SHOPPING'),
@@ -247,10 +250,10 @@ async function openScrolledToTabs(page: Page, bankData: BankData) {
   const tabs = page.getByRole('tablist', {name: 'Group by'});
   const header = await boxOf(page.locator('[data-opener-part="header"]'));
   const gap = async () => (await boxOf(tabs)).y - header.y - header.height;
-  await wheelPage(spent(page).label, (await gap()) - 8);
+  await wheelPage(spent(page).label, (await gap()) - CLEAR_OF_FOCUS_ROOM);
   expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(100);
   expect(await gap()).toBeGreaterThanOrEqual(0);
-  expect(await gap()).toBeLessThan(16);
+  expect(await gap()).toBeLessThan(2 * CLEAR_OF_FOCUS_ROOM);
 }
 
 const GROUPINGS = [
