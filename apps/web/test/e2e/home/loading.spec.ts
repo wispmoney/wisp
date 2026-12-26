@@ -3,6 +3,7 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
+import {asksForAllAccounts} from '../../data/report-scope.data';
 import {expect, home, onlyMainAccount, sidebar, test} from '../../fixtures';
 import {
   type MockMatch,
@@ -376,8 +377,28 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(home(page).figure).toHaveText('€2,101.50');
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, when only Spending fails, what follows keeps its place until Try again fills it in`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    let failing = true;
+    await refuse(page, PACE, () => failing);
+    await page.goto('/');
+    const {figure, section, spending} = home(page);
+    await expect(spending.getByRole('alert')).toContainText("Couldn't load this month's spending");
+    const below = section('Needs you');
+    await expect(below).toContainText('3 uncategorized');
+    await expectLoaded(page);
+    const {y} = await boxOf(below);
+    failing = false;
+    await spending.getByRole('button', {name: 'Try again'}).click();
+    await expect(figure).toHaveText('€1,700.50');
+    expect((await boxOf(below)).y).toBeCloseTo(y, 0);
+  });
+
 const isMonthOfAll = (query: URLSearchParams) =>
-  query.has('scope[period]') && !query.has('scope[bankAccountIds][]');
+  query.has('scope[period]') && asksForAllAccounts(query);
 
 for (const {all, answer} of [
   {all: 'has not answered', answer: holdRequests},
@@ -401,7 +422,7 @@ for (const {all, answer} of [
 test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
   page,
 }) => {
-  const forAll = (request: Request) => !paceQuery(request).has('scope[bankAccountIds][]');
+  const forAll = (request: Request) => asksForAllAccounts(paceQuery(request));
   await page.goto('/');
   await expect(home(page).figure).toHaveText('€1,700.50');
   const url = await onlyMainAccount(page);

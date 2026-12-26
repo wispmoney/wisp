@@ -5,6 +5,8 @@ import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
 
 type PageColumnsProps = {
+  ref?: Ref<HTMLDivElement>;
+  minHeight?: number;
   main: ReactNode;
   side?: ReactNode;
   sideLabel?: string;
@@ -71,22 +73,28 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
   );
 }
 
-export function PageColumns({main, side, sideLabel, className}: PageColumnsProps) {
+export function SideColumn({label, children}: {label?: string; children: ReactNode}) {
+  return (
+    <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
+      <aside aria-label={label} className='sticky top-6 flex flex-col'>
+        {children}
+      </aside>
+    </div>
+  );
+}
+
+export function PageColumns({ref, minHeight, main, side, sideLabel, className}: PageColumnsProps) {
   return (
     <div
+      ref={ref}
+      style={{minHeight}}
       className={cn(
         'wide:grid wide:grid-cols-[minmax(0,1.75fr)_minmax(var(--spacing-side),1fr)] wide:gap-columns',
         className,
       )}
     >
       <div className='min-w-0'>{main}</div>
-      {side && (
-        <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
-          <aside aria-label={sideLabel} className='sticky top-6 flex flex-col'>
-            {side}
-          </aside>
-        </div>
-      )}
+      {side && <SideColumn label={sideLabel}>{side}</SideColumn>}
     </div>
   );
 }

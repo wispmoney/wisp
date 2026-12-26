@@ -1,17 +1,25 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {RecurringChange, RecurringChanges, RecurringChangesQuery, RecurringSeriesLine} from '@wisp/contracts';
+import type {
+	PeriodScopable,
+	RecurringChange,
+	RecurringChanges,
+	RecurringChangesQuery,
+	RecurringSeriesLine,
+} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
+import {monthStart} from '../reports/calendar';
 import {type CoveredDays, DataCoverageService} from '../reports/data-coverage.service';
+import {type ReportOwner, ReportScopeService, reportCalendar, reportPeriod} from '../reports/report-scope.service';
 import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {priceChangeIn} from './recurring-changes';
 import {type DetectedRecurringSeries, earlierPaymentDay} from './recurring-series-detection';
-import {RecurringSeriesService} from './recurring-series.service';
+import {RecurringSeriesService, countedBy} from './recurring-series.service';
 
 @Injectable()
 export class RecurringChangesService {
@@ -20,25 +28,31 @@ export class RecurringChangesService {
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly dataCoverageService: DataCoverageService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	async getChanges({id: accountId}: Pick<Account, 'id'>, query: RecurringChangesQuery): Promise<RecurringChanges> {
-		const {month, asOf} = query;
-		if (`${month}-01` > asOf)
-			throw invalidRequest([{field: 'month', rule: "The month can't start after the given date."}]);
-		const [judgedAt, covered] = await Promise.all([
-			this.recurringSeriesService.countedDay({id: accountId}, asOf),
-			this.dataCoverageService.findCovered({id: accountId}, asOf),
+	async getChanges(
+		owner: ReportOwner,
+		{month, asOf, scope}: PeriodScopable<RecurringChangesQuery, 'month'>,
+	): Promise<RecurringChanges> {
+		const {id: accountId} = owner;
+		const calendar = reportCalendar(owner, scope);
+		const {start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
+		if (start > asOf) throw invalidRequest([{field: 'month', rule: "The month can't start after the given date."}]);
+		const [report, covered] = await Promise.all([
+			this.reportScopeService.scoped(owner, scope, asOf),
+			this.dataCoverageService.findCovered(owner, asOf),
 		]);
-		const {shown} = await this.recurringSeriesService.findBills(accountId, judgedAt);
-		const inMonth = (date: string) => date.startsWith(month);
-		const changed = shown.flatMap((entry) => {
-			const change = priceChangeIn(entry.priceHistory ?? [], inMonth);
+		const {bankAccountIds, through} = countedBy(report, asOf);
+		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, through, bankAccountIds);
+		const inPeriod = (date: string) => start <= date && date <= end;
+		const changed = shownInAccounts.flatMap((entry) => {
+			const change = priceChangeIn(entry.priceHistory ?? [], inPeriod);
 			return change ? [{entry, ...change}] : [];
 		});
 		const added = await this.findNew(
 			accountId,
-			shown.filter(({firstDate}) => inMonth(firstDate)),
+			shownInAccounts.filter(({firstDate}) => inPeriod(firstDate)),
 			covered,
 		);
 		const logos = await this.recurringSeriesService.latestPaymentLogos(accountId, [
@@ -46,7 +60,7 @@ export class RecurringChangesService {
 			...added,
 		]);
 		return {
-			month,
+			month: start.slice(0, 7),
 			changes: [
 				...changed.map(({entry, priceChange, amount}): RecurringChange => ({
 					kind: 'PRICE_CHANGE',

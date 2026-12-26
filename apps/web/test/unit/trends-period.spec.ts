@@ -1,0 +1,54 @@
+import {defaultParseSearch} from '@tanstack/react-router';
+import {expect, test} from 'vitest';
+
+import {trendsSearchSchema} from '../../src/features/trends/types/trends-search';
+import {
+  comparedName,
+  comparisonOf,
+  shownPeriod,
+} from '../../src/features/trends/utils/shown-period';
+
+const TODAY = {today: '2026-11-18', startDay: 1};
+const open = (address: string, calendar = TODAY) =>
+  shownPeriod(trendsSearchSchema.parse(defaultParseSearch(address)), calendar);
+
+test.each([
+  ['', '2026-11-01', '2026-11-30', 'November 2026'],
+  ['?period=2026-10-01', '2026-10-01', '2026-10-31', 'October 2026'],
+  ['?interval=week&period=2026-11-12', '2026-11-09', '2026-11-15', '9 – 15 Nov'],
+  ['?interval=quarter&period=2026-07-01', '2026-07-01', '2026-09-30', '1 Jul – 30 Sep'],
+  ['?interval=year&period=2025-01-01', '2025-01-01', '2025-12-31', '2025'],
+  ['?interval=custom&period=2026-10-05&to=2026-10-19', '2026-10-05', '2026-10-19', '5 – 19 Oct'],
+])('the address "%s" shows its period', (address, start, end, name) => {
+  expect(open(address)).toMatchObject({start, end, name});
+});
+
+test.each([
+  ['the old form of a month', '?period=2026-10'],
+  ['the old form of a year', '?period=2025'],
+  ['a day that does not exist', '?period=2026-02-31'],
+  ['a period that has not started', '?interval=quarter&period=2027-01-01'],
+  ['a range without its last day', '?interval=custom&period=2026-10-05'],
+  ['a range that ends before it starts', '?interval=custom&period=2026-10-05&to=2026-10-01'],
+])('%s opens this month', (_, address) => {
+  expect(open(address)).toMatchObject({start: '2026-11-01', interval: 'month'});
+});
+
+test('months follow the day the owner’s month starts on', () => {
+  expect(open('', {...TODAY, startDay: 25})).toMatchObject({
+    start: '2026-10-25',
+    end: '2026-11-24',
+    name: '25 Oct – 24 Nov',
+  });
+});
+
+test('a comparison a period doesn’t have becomes the first it has', () => {
+  expect(comparisonOf('lastYear', open('?interval=year&period=2025-01-01'))).toBe('usual');
+  expect(comparisonOf(undefined, open('?interval=custom&period=2026-10-05&to=2026-10-19'))).toBe(
+    'previous',
+  );
+  const quarter = open('?interval=quarter&period=2026-07-01');
+  expect(comparisonOf('lastYear', quarter)).toBe('lastYear');
+  expect(comparedName(quarter, 'lastYear', TODAY)).toBe('1 Jul – 30 Sep 2025');
+  expect(comparedName(open(''), 'previous', TODAY)).toBe('October');
+});

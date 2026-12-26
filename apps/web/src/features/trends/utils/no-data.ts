@@ -1,12 +1,10 @@
 import type {ScopedPeriodSpending} from '@wisp/contracts';
 
-import {type SpendingPeriod, formatDay} from './spending-period';
-
-export const noDataYet = (label: string) => `No data for ${label} yet`;
+import {formatDay} from './spending-period';
 
 export function noData(
   {firstDate, lastCoveredDay, through}: ScopedPeriodSpending,
-  {label, end}: SpendingPeriod,
+  {name: label, end}: {name: string; end: string},
 ) {
   if (firstDate !== null && end < firstDate)
     return {
@@ -17,7 +15,7 @@ export function noData(
   if (lastCoveredDay !== null && lastCoveredDay > end)
     return {title: `No data for ${label}`, detail: "Your data doesn't cover these days."};
   return {
-    title: noDataYet(label),
+    title: `No data for ${label} yet`,
     detail: lastCoveredDay
       ? `Your data ends on ${formatDay(lastCoveredDay, 'd MMMM yyyy')}.`
       : 'Your spending appears here once your transactions arrive.',

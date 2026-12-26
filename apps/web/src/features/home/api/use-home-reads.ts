@@ -2,15 +2,9 @@ import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {HomeReadQuery, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
+import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import {api} from '@/utils/api';
-
-export const FRESHNESS = {
-  refetchInterval: HOME_REFRESH_INTERVAL_MS,
-  staleTime: HOME_REFRESH_INTERVAL_MS,
-  refetchOnReconnect: 'always',
-} as const;
 
 const standsOutQueryOptions = (asOf: string) =>
   queryOptions({

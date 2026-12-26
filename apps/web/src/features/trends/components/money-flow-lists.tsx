@@ -3,7 +3,7 @@ import {wholeCents} from '@/utils/format';
 
 import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
 import {nodeColor, opens} from '../utils/money-flow-nodes';
-import {shareLabel} from '../utils/spending-slices';
+import {shareLabel} from '../utils/spending-shares';
 import {SideTotal} from './money-flow-diagram';
 import {type FlowLinks, NodeLink} from './money-flow-node';
 

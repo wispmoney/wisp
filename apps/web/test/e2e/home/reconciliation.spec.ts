@@ -157,7 +157,7 @@ for (const {accounts, chosen, figures, totals} of [
   });
 
 test('a category’s total in a month matches its transactions in Transactions', async ({page}) => {
-  await page.goto('/trends?period=2026-08');
+  await page.goto('/trends?period=2026-08-01');
   const row = page
     .getByRole('region', {name: 'By category'})
     .getByRole('listitem')
@@ -179,7 +179,7 @@ test('a category’s total in a month matches its transactions in Transactions',
 });
 
 test('an income source in a month matches its transactions in Transactions', async ({page}) => {
-  await page.goto('/trends?tab=cash&period=2026-08');
+  await page.goto('/trends?tab=cash&period=2026-08-01');
   const source = page
     .getByRole('region', {name: /^Where your money went/})
     .getByRole('link', {name: /Example Employer/});

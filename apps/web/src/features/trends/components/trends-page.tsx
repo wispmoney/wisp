@@ -1,110 +1,146 @@
-import type {SpendingComparison} from '@wisp/contracts';
+import {useNavigate, useRouter} from '@tanstack/react-router';
+import {useState} from 'react';
 
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
-import {PageHeader} from '@/components/shared/layout/page-header';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {GroupTop} from '@/components/core/group-top';
+import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
+import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
+import {useFocusOpener} from '@/hooks/use-opener';
+import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
+import {holdScrollOf} from '@/utils/page-scroller';
 
+import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
-import {usePrefetchSpending} from '../api/use-prefetch-spending';
-import type {InsightsSearch} from '../types/trends-search';
-import {insightsPeriod, spendingComparison, spendingPeriod} from '../utils/spending-period';
-import {CashFlowTab} from './cash-flow-tab';
-import {MerchantDetails} from './merchant-details';
-import {PeriodStepper} from './period-controls';
-import {SpendingTab} from './spending-tab';
-import {InsightsGate} from './trends-gate';
+import {usePrefetchReport} from '../api/use-prefetch-report';
+import {keptFullList} from '../hooks/use-show-all';
+import type {TrendsSearch} from '../types/trends-search';
+import {periodOnTab, periodSearch} from '../utils/shown-period';
+import {tabSearch} from '../utils/trends-links';
+import {CashFlowReport} from './cash-flow-report';
+import {MerchantSheet} from './merchant-details';
+import {SpendingReport} from './spending-report';
+import {TrendsGate} from './trends-gate';
+import {TrendsHeader, TrendsTitle} from './trends-header';
 
-type PageProps = {
-  search: InsightsSearch;
-  onChange: (next: Partial<InsightsSearch>) => void;
-  onMerchantClose: () => void;
-};
-
-export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
+export function TrendsPage({search}: {search: TrendsSearch}) {
+  const navigate = useNavigate({from: '/trends/'});
+  const router = useRouter();
+  const shown = useShownEntry();
+  const isNextLoading = useIsNextLoading();
+  const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
+    void navigate({
+      replace,
+      resetScroll: false,
+      search: (previous) => ({...(isNextLoading() ? search : previous), ...next}),
+      state: (previous) => keptFullList(isNextLoading() ? shown : previous),
+    });
+  const closeMerchant = () => {
+    if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});
+    const now = router.latestLocation;
+    const steps = shown.__TSR_index - 1 - now.state.__TSR_index;
+    if (steps >= 0) return;
+    const {day} = isNextLoading() ? search : (now.search as TrendsSearch);
+    const stop = router.history.subscribe(() => {
+      stop();
+      const {latestLocation} = router;
+      holdScrollOf(latestLocation);
+      void navigate({
+        replace: true,
+        resetScroll: false,
+        search: {...search, merchant: undefined, day},
+        state: {...latestLocation.state, ...keptFullList(shown)},
+      });
+    });
+    router.history.go(steps);
+  };
   return (
-    <>
-      {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
-      <TooltipProvider delayDuration={300}>
-        <AppBodyLayout>
-          <InsightsGate
-            title={
-              <PageHeader>
-                <h1 className='text-page-title'>Trends</h1>
-              </PageHeader>
-            }
-          >
-            <InsightsReport search={search} onChange={onChange} />
-          </InsightsGate>
-        </AppBodyLayout>
-      </TooltipProvider>
-      <MerchantDetails id={search.merchant} onClose={onMerchantClose} />
-    </>
+    <PageFrame className='mb-6'>
+      <TrendsGate title={<TrendsTitle />}>
+        <TrendsReport search={search} onChange={change} onMerchantClose={closeMerchant} />
+      </TrendsGate>
+      <MerchantSheet
+        id={search.tab === 'cash' ? undefined : search.merchant}
+        onClose={closeMerchant}
+      />
+    </PageFrame>
   );
 }
 
-function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange'>) {
+function TrendsReport({
+  search,
+  onChange,
+  onMerchantClose,
+}: {
+  search: TrendsSearch;
+  onChange: (next: Partial<TrendsSearch>) => void;
+  onMerchantClose: () => void;
+}) {
   const today = useLocalDate();
+  const ownStartDay = useMonthStartDay();
+  const {period, startDay} = periodOnTab(search, {today, startDay: ownStartDay});
+  const {accounts} = search;
+  const choice: ReportChoice = {accounts, period: period.query};
+  const isCash = search.tab === 'cash';
+  const categories = useCategories(today, choice, !isCash);
   const {history} = useHistoryMonths(today);
-  const period = spendingPeriod(search.period, today);
-  const comparison = spendingComparison(search.compare, period);
-  const prefetch = usePrefetchSpending(today);
-  const setPeriod = (at: string) => onChange({period: insightsPeriod(at)});
-  const cash = search.tab === 'cash';
-  const setComparison = (next: SpendingComparison) =>
-    onChange({compare: next === 'usual' ? undefined : next});
+  const firstMonth = history?.months[0];
+  const prefetch = usePrefetchReport(today);
+  useFocusOpener();
+  const [pinned, setPinned] = useState<HTMLElement | null>(null);
+  const [columns, setColumns] = useState<HTMLElement | null>(null);
+  const room = useKeptRoom(JSON.stringify([choice, today, isCash]));
+
+  const header = (
+    <TrendsHeader
+      ref={setPinned}
+      period={period}
+      today={today}
+      startDay={startDay}
+      firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
+      accounts={accounts}
+      tab={search.tab}
+      onPeriod={(next) => onChange({...periodSearch(next), day: undefined})}
+      onAccounts={(next) => onChange({accounts: next, day: undefined})}
+      onTab={(next) => onChange({...tabSearch(next, period, ownStartDay), day: undefined})}
+      onAboutToOpen={(next) => {
+        if (!isCash) prefetch.report({accounts, period: next.query}, search.by);
+      }}
+    />
+  );
   return (
-    <>
-      <PageHeader pinned wrap>
-        <h1 className='min-w-0 truncate text-page-title'>Trends</h1>
-        <div className='@container max-sm:-mr-3 max-sm:min-w-0 max-sm:grow max-sm:basis-44 sm:ml-2 sm:w-72'>
-          <PeriodStepper
-            period={period}
-            firstMonth={history?.months[0]}
-            today={today}
-            onChange={setPeriod}
-            onAboutToChange={(at) => {
-              if (!cash) prefetch.period(spendingPeriod(insightsPeriod(at), today), search.by);
-            }}
-          />
-        </div>
-        <ToggleGroup
-          type='single'
-          variant='segment'
-          size='segment'
-          value={cash ? 'cash' : 'spending'}
-          onValueChange={(next) => {
-            if (next) onChange({tab: next === 'cash' ? 'cash' : undefined});
-          }}
-          aria-label='Show'
-          className='shrink-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-auto'
-        >
-          <ToggleGroupItem value='spending'>Spending</ToggleGroupItem>
-          <ToggleGroupItem value='cash'>Cash flow</ToggleGroupItem>
-        </ToggleGroup>
-      </PageHeader>
-      <div className='mt-4 grid grid-cols-1 gap-6'>
-        {cash ? (
-          <CashFlowTab
-            period={period}
-            comparison={comparison}
-            compare={search.compare}
-            onCompare={setComparison}
-            today={today}
-          />
-        ) : (
-          <SpendingTab
-            key={period.at}
-            period={period}
-            comparison={comparison}
-            onCompare={setComparison}
-            search={search}
-            today={today}
-            onChange={onChange}
-          />
-        )}
-      </div>
-    </>
+    <PageColumns
+      ref={setColumns}
+      minHeight={room.minHeight}
+      className={isCash ? 'wide:grid-cols-1' : undefined}
+      main={
+        <>
+          {header}
+          <GroupTop below={pinned}>
+            <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
+              {isCash ? (
+                // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
+                <TooltipProvider delayDuration={300}>
+                  <CashFlowReport
+                    period={period}
+                    today={today}
+                    accounts={accounts}
+                    compare={search.compare}
+                    onChange={onChange}
+                  />
+                </TooltipProvider>
+              ) : (
+                <SpendingReport
+                  {...{columns, room, today, startDay, period, choice, search, categories}}
+                  {...{onChange, onMerchantClose}}
+                />
+              )}
+            </div>
+          </GroupTop>
+        </>
+      }
+    />
   );
 }

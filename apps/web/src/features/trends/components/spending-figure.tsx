@@ -5,7 +5,7 @@ import {toCents} from '@/utils/money';
 
 import {totalChange} from '../utils/spending-changes';
 import {type SpendingPeriod, countedDay} from '../utils/spending-period';
-import {ComparisonMenu} from './period-controls';
+import {ComparisonMenu} from './comparison-menu';
 import {FigureComparison, PeriodFigure} from './period-figure';
 
 export function SpendingFigure({
@@ -22,7 +22,7 @@ export function SpendingFigure({
   const counted = spending && countedDay(spending, period);
   return (
     <PeriodFigure
-      name={`Spent in ${period.label}`}
+      name={`Spent in ${period.name}`}
       label='Spent'
       counted={counted}
       figure={

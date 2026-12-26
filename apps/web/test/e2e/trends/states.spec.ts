@@ -28,9 +28,9 @@ test('Trends asks for a statement file before there is any data, at 320px', asyn
     page.getByRole('heading', {name: 'See where your money goes, from one bank statement'}),
   ).toBeVisible();
   await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
-  await expect(
-    page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
-  ).toHaveCount(3);
+  const fillsIn = page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem');
+  await expect(fillsIn).toHaveCount(3);
+  await expect(fillsIn.first()).toHaveText('Spending by categoryFor any period you choose');
   await expectNoHorizontalOverflow(page);
   await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
   await expect(

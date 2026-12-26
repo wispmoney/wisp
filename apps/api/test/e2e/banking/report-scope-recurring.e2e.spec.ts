@@ -1,4 +1,5 @@
 import type {
+	RecurringChanges,
 	ScopedRecurringExpectedPayments,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
@@ -133,6 +134,49 @@ describe('Recurring payments in the report scope', () => {
 			upcoming: [{name: 'Example Stream'}],
 			scope: {bankAccountIds: [second], from: '2026-10-01', through: AS_OF},
 		});
+	});
+
+	it('lists the price changes and new recurring payments of the chosen accounts, over the scope’s period', async () => {
+		const {agent, get, first, second, late} = await createRecurringOwner({
+			first: paid('Example Club', '16', [...Array<string>(5).fill('-12.00'), '-15.00']),
+			second: paid('Example Radio', '28', [...Array<string>(4).fill('-6.00'), '-9.00']),
+		});
+		const names = async (query: object) =>
+			(await get<RecurringChanges>(`${RECURRING}/changes`, query)).changes.map(({series}) => series.name);
+		const period = (interval: string, day: string, to?: string) => ({
+			'scope[interval]': interval,
+			'scope[period]': day,
+			...(to && {'scope[to]': to}),
+		});
+
+		expect(await names({month: '2026-09', asOf: AS_OF})).toEqual(['Example Radio']);
+		expect(await names({...scopedTo(first), month: '2026-10'})).toEqual(['Example Club']);
+		expect(await names({...scopedTo(second), month: '2026-10'})).toEqual([]);
+		expect(await names({...scopedTo(second), month: '2026-09'})).toEqual(['Example Radio']);
+		expect(await names({...scopedTo(first, late), month: '2026-10'})).toEqual([]);
+		expect(await names({...scopedTo(first, second), ...period('quarter', '2026-08-15')})).toEqual([
+			'Example Radio',
+		]);
+		expect(await names({...scopedTo(), ...period('custom', '2026-09-28', '2026-10-16')})).toEqual([
+			'Example Radio',
+		]);
+
+		await agent.patch('/accounts/me').send({monthStartDay: 25}).expect(200);
+		const october = {...scopedTo(first, second), ...period('month', '2026-10-01')};
+		expect(await get<RecurringChanges>(`${RECURRING}/changes`, october)).toMatchObject({
+			month: '2026-09',
+			changes: [
+				{kind: 'PRICE_CHANGE', series: {name: 'Example Club'}, priceChange: {since: '2026-10-16'}},
+				{kind: 'PRICE_CHANGE', series: {name: 'Example Radio'}, priceChange: {since: '2026-09-28'}},
+			],
+		});
+		expect(await names({...scopedTo(first, second), month: '2026-09'})).toEqual(['Example Club', 'Example Radio']);
+		expect(await names({month: '2026-09', asOf: AS_OF})).toEqual(['Example Radio']);
+
+		await agent
+			.get(`${RECURRING}/changes`)
+			.query({...october, month: '2026-10'})
+			.expect(400);
 	});
 
 	it('names one of the chosen accounts for a recurring payment that moved after the last counted day', async () => {

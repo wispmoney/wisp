@@ -1033,6 +1033,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {
+      sample: 'page-title',
+      part: 'h1',
+      both: {height: 44, fontSize: 31.04, paddingTop: 3.72},
+      wide: {height: 43.19, fontSize: 32, paddingTop: 3.84},
+      ...paint('color', INK),
+    },
+    {
       sample: 'section-heading',
       part: 'h2',
       both: {height: 30.3, fontSize: 22.8, paddingTop: 4.1},
@@ -1875,6 +1882,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
   ],
   Tabs: [
+    {
+      sample: 'tabs-bone',
+      part: ':scope > div',
+      both: {height: 50, borderRadius: '16px'},
+      wide: {height: 42, borderRadius: '9px'},
+      ...paint('backgroundColor', SURFACE),
+    },
     {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',

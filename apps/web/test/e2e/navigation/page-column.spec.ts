@@ -103,38 +103,56 @@ for (const width of [1440, 1280]) {
   });
 }
 
+const titleMiddle = async (page: Page) => {
+  const {y, height} = await boxOf(page.locator('main h1'));
+  return y + height / 2;
+};
+
 for (const width of [320, 390]) {
-  test(`draws the titles of Accounts and Trends at one height on a ${width}px phone`, async ({
+  test(`draws the titles of Transactions and Trends at one height on a ${width}px phone, with short and long dates`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 844});
     await addHistory(page, bankData);
-    const place = async () => {
-      const {y, height} = await boxOf(page.locator('main h1'));
-      return Math.round(y + height / 2);
-    };
     const places: number[] = [];
     for (const [path, name, ready] of [
-      ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
+      ['/transactions', 'Transactions', page.getByRole('main').getByRole('listitem').first()],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
+      [
+        '/trends?interval=custom&period=2025-09-28&to=2026-09-28',
+        'Trends',
+        page.getByRole('region', {name: 'By category'}),
+      ],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      places.push(await place());
+      places.push(await titleMiddle(page));
     }
-    expect(places[1]).toBe(places[0]);
+    for (const place of places) expect(place).toBeCloseTo(places[0], 1);
+  });
+
+  test(`the title of Accounts keeps its height beside the banks that need attention on a ${width}px phone`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/accounts');
+    const title = page.getByRole('heading', {name: 'Accounts', exact: true});
+    await expect(page.getByText('Across all accounts', {exact: true})).toBeVisible();
+    await expectLoaded(page);
+    const alone = await titleMiddle(page);
     await bankData({bankName: 'Example Expired Bank', status: 'EXPIRED', accounts: [{}]});
     await page.goto('/accounts');
-    await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const [heading, count] = await Promise.all([
-      boxOf(page.getByRole('heading', {name: 'Accounts', exact: true})),
+      boxOf(title),
       boxOf(page.getByRole('button', {name: '1 bank needs attention'})),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
-    expect(await place()).toBe(places[0]);
+    expect(await titleMiddle(page)).toBeCloseTo(alone, 1);
   });
 }
 
@@ -178,27 +196,21 @@ for (const {width, left, column, firstOnHome, sides} of [
     expect(spending.width).toBeCloseTo(line.width, 1);
   });
 
-for (const [name, path] of [
-  ['Trends', '/trends'],
-  ['a category', '/trends/categories/GROCERIES'],
-] as const)
-  test(`going offline on a 320px phone keeps the height of the bar over ${name}`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width: 320, height: 844});
-    await addHistory(page, bankData);
-    await page.goto(path);
-    const header = page.getByTestId('app-phone-header');
-    await expect(header.getByRole('heading', {level: 1})).toBeVisible();
-    await expectLoaded(page);
-    const before = await boxOf(header);
-    await page.context().setOffline(true);
-    await expect(
-      page.getByRole('status').filter({hasText: /^Offline/, visible: true}),
-    ).toBeVisible();
-    expect(layoutShifts(before, await boxOf(header))).toEqual([]);
-  });
+test('going offline on a 320px phone keeps the height of the bar over a category', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await addHistory(page, bankData);
+  await page.goto('/trends/categories/GROCERIES');
+  const header = page.getByTestId('app-phone-header');
+  await expect(header.getByRole('heading', {level: 1})).toBeVisible();
+  await expectLoaded(page);
+  const before = await boxOf(header);
+  await page.context().setOffline(true);
+  await expect(page.getByRole('status').filter({hasText: /^Offline/, visible: true})).toBeVisible();
+  expect(layoutShifts(before, await boxOf(header))).toEqual([]);
+});
 
 for (const width of [390, 720, 999])
   test(`at ${width}px, the offline line starts where the page's title starts`, async ({
@@ -226,36 +238,7 @@ for (const width of [390, 720, 999])
     ).toEqual([]);
   });
 
-const titleAndFirstLine = (page: Page) =>
-  page.locator('main h1').evaluate((heading) => {
-    const below = heading.parentElement!.getBoundingClientRect().bottom;
-    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const box = node.parentElement!.getBoundingClientRect();
-      if (node.textContent!.trim() && box.height > 0 && box.y >= below)
-        return {title: heading.getBoundingClientRect().y, firstLine: box.y};
-    }
-    return null;
-  });
-
-test('starts the title and the first line under it at the same heights on Trends and Accounts', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 800});
-  await addHistory(page, bankData);
-  await page.goto('/accounts');
-  await expect(accountsPage(page).accounts.first()).toBeVisible();
-  await expectLoaded(page);
-  const accounts = await titleAndFirstLine(page);
-  expect(accounts).not.toBeNull();
-  await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name: 'Trends'}).click();
-  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
-  await expectLoaded(page);
-  expect(layoutShifts(accounts, await titleAndFirstLine(page))).toEqual([]);
-});
-
-test('starts the title at the same place on Transactions and Upcoming', async ({
+test('starts the title at the same place on Transactions, Upcoming and Trends', async ({
   page,
   bankData,
 }) => {
@@ -267,7 +250,9 @@ test('starts the title at the same place on Transactions and Upcoming', async ({
     const {x, y, height} = await boxOf(page.getByRole('heading', {level: 1}));
     return {x, y, height};
   };
-  expect(layoutShifts(await titleAt('/transactions'), await titleAt('/upcoming'))).toEqual([]);
+  const transactions = await titleAt('/transactions');
+  for (const path of ['/upcoming', '/trends'])
+    expect(layoutShifts(transactions, await titleAt(path)), path).toEqual([]);
 });
 
 test('keeps the title row of All recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({

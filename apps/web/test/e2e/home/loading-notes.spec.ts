@@ -1,6 +1,7 @@
 import type {Page, Request} from '@playwright/test';
 
 import {HOME_NOW, lateSavingsHome, paid, standingOutHome} from '../../data/home-bank-data.data';
+import {asksForAllAccounts} from '../../data/report-scope.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -252,8 +253,7 @@ test('a bank new since the last visit is named in its note from the start', asyn
   await expectOneChange(page);
 });
 
-const ofAll = (request: Request) =>
-  !new URL(request.url()).searchParams.has('scope[bankAccountIds][]');
+const ofAll = (request: Request) => asksForAllAccounts(new URL(request.url()).searchParams);
 
 test('with accounts chosen, another month keeps the room of the notes until all accounts have answered for it', async ({
   page,
@@ -371,7 +371,7 @@ for (const {read, path, open, isAsked} of [
     read: 'the figures of all accounts',
     path: '/bank-transactions/spending-pace',
     open: onlyMainAccount,
-    isAsked: (query: URLSearchParams) => !query.has('scope[bankAccountIds][]'),
+    isAsked: asksForAllAccounts,
   },
 ])
   test(`when ${read} can't be read again the next morning, Spending shows the new figures before the last try, and nothing on Home moves`, async ({

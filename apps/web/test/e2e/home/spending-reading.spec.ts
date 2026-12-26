@@ -2,10 +2,13 @@ import type {Page} from '@playwright/test';
 
 import {
   OCTOBER_NOW,
+  cashFlowBankData,
   lateSavingsHome,
   oldAndNewAccountsHome,
+  paid,
   shortHistoryHome,
 } from '../../data/home-bank-data.data';
+import {withRows} from '../../data/spending-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -107,6 +110,33 @@ for (const {device, viewport} of [
         to: '2026-10-12',
       });
       await expect(spentSummary(page)).toContainText('-€15.00');
+
+      await page.goBack();
+      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await home(page)
+        .spending.getByRole('link', {name: /^Income/})
+        .click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      await page.goBack();
+      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+    });
+
+    test('Back from another month returns to the picked day', async ({page}) => {
+      await readCurrentAccount(page);
+      const {chart, delta, monthButton} = home(page);
+      await chart.focus();
+      await page.keyboard.press('Home');
+      await expect(delta).toHaveText('Same as usual Usual €950.00');
+      await monthButton.click();
+      const september = {name: 'September', exact: true};
+      await page
+        .getByRole('menuitemradio', september)
+        .or(page.getByRole('button', september))
+        .click();
+      await expect(page).toHaveURL(/[?&]period=/);
+      await expect(chart).not.toHaveAttribute('aria-valuetext', /^1 October/);
+      await page.goBack();
+      await expect(chart).toHaveAttribute('aria-valuetext', /^1 October/);
     });
 
     test('Day by day lists every day from the newest, opens the transactions behind a figure, and Back reads that day', async ({
@@ -343,4 +373,20 @@ test('leaving out an account that spent hundreds of thousands keeps the chart in
   await expect(figure).toHaveText('€1,109.09');
   await expect(largest).toHaveCount(0);
   expect(layoutShifts(before, await boxOf(chart))).toEqual([]);
+});
+
+test('an earlier month is compared with usual whole months, the days it doesn’t have included', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withRows(
+      cashFlowBankData({firstMonth: '2026-01', through: '2026-10-14'}),
+      paid('2026-03-31', '-300.00', 'Example Store', 'SHOPPING'),
+    ),
+  );
+  await page.goto('/?period=2026-04-01');
+  const {delta, figure} = home(page);
+  await expect(figure).toHaveText('€2,000.00');
+  await expect(delta).toHaveText('€600.00 less than usual Usual €2,600.00');
 });

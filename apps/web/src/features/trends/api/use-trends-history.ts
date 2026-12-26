@@ -4,7 +4,7 @@ import {historyFrom} from '@/utils/history';
 import {useFiguresAccepted} from './use-figures-accepted';
 import {useHistoryMonths} from './use-history-months';
 
-export function useInsightsHistory(today: string, to = today) {
+export function useTrendsHistory(today: string, to = today) {
   const {history, ...read} = useHistoryMonths(today);
   const {breakdown, isError, error, refetch} = useGetBankTransactionBreakdown(
     'month',

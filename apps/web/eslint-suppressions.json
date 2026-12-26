@@ -653,16 +653,6 @@
       "count": 17
     }
   },
-  "src/features/trends/components/category-spending.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/trends/components/grouped-spending.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/trends/components/left-over-bars.tsx": {
     "design/values": {
       "count": 17
@@ -671,11 +661,6 @@
   "src/features/trends/components/left-over-months.tsx": {
     "design/values": {
       "count": 1
-    }
-  },
-  "src/features/trends/components/merchant-spending.tsx": {
-    "design/values": {
-      "count": 4
     }
   },
   "src/features/trends/components/money-flow-diagram.tsx": {
@@ -698,11 +683,6 @@
       "count": 5
     }
   },
-  "src/features/trends/components/period-controls.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/features/trends/components/period-figure.tsx": {
     "design/values": {
       "count": 6
@@ -711,46 +691,6 @@
   "src/features/trends/components/period-picker.tsx": {
     "design/values": {
       "count": 8
-    }
-  },
-  "src/features/trends/components/recurring-changes.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/trends/components/spending-change.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/trends/components/spending-donut.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/trends/components/spending-rows.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/trends/components/tag-ring.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/trends/components/tag-spending.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/trends/components/trends-page.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/trends/utils/spending-row-classes.ts": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/upcoming/components/recurring-series-detail.tsx": {

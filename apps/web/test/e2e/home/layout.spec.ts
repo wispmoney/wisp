@@ -435,9 +435,9 @@ const shownBadge = (tab: Locator, {badge}: ShellData) =>
 async function openShell(page: Page, data: ShellData, width: number, theme: 'light' | 'dark') {
   await page.setViewportSize({width, height: 900});
   await storeTheme(page, theme);
-  await page.goto('/trends');
+  await page.goto('/accounts');
   await expectTheme(page, theme);
-  await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await capturePolish(page, `shell-${data.name}-${theme}-${width}.png`);
   await expect(page.getByText(data.badge, {exact: true}).locator('visible=true')).toBeVisible();

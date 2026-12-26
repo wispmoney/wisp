@@ -26,6 +26,20 @@ export async function watchPlaces(frame: Locator, items: Locator) {
   return () => seen.evaluate((places) => [...places]);
 }
 
+export async function watchRows(list: Locator) {
+  const seen = await list.evaluateHandle((root) => {
+    const lengths = new Set<string>();
+    const look = () => {
+      if (!root.isConnected) return void lengths.add('gone');
+      lengths.add(`${root.querySelectorAll('li').length} at ${root.getBoundingClientRect().y}`);
+      requestAnimationFrame(look);
+    };
+    look();
+    return lengths;
+  });
+  return () => seen.evaluate((lengths) => [...lengths]);
+}
+
 export const roomAroundLetters = (mark: Locator) =>
   mark.evaluate((element) => {
     const range = document.createRange();

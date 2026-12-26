@@ -63,7 +63,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
     await expect(bulkEditing(page).category).toBeVisible();
   },
   'the comparison menu on Trends': async (page) => {
-    await page.goto('/trends?period=2026-10');
+    await page.goto('/trends?period=2026-10-01');
     await page.getByRole('button', {name: /^Compare/}).click();
     await expect(page.getByRole('menuitemradio').first()).toBeVisible();
   },

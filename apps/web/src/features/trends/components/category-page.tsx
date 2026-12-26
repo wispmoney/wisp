@@ -23,6 +23,7 @@ import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {monthDates} from '@/utils/month';
@@ -31,12 +32,12 @@ import {useCategoryTransactions} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePeriodSpending} from '../api/use-period-spending';
-import {useInsightsHistory} from '../api/use-trends-history';
-import type {InsightsSearch, InsightsSubPageSearch} from '../types/trends-search';
+import {useTrendsHistory} from '../api/use-trends-history';
+import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {noData} from '../utils/no-data';
-import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
-import {insightsSearch, periodSearch} from '../utils/trends-links';
+import {spendingPeriod} from '../utils/spending-period';
+import {spendingSearch, subPagePeriod, trendsSearch} from '../utils/trends-links';
 import {
   calendarPeriod,
   formatPeriodSpan,
@@ -45,30 +46,25 @@ import {
 } from '../utils/trends-period';
 import {CategoryBars, CategoryBarsLoading} from './category-bars';
 import {PeriodPicker} from './period-picker';
-import {InsightsBackLink} from './trends-back-link';
-import {InsightsGate} from './trends-gate';
+import {TrendsBackLink} from './trends-back-link';
+import {TrendsGate} from './trends-gate';
 
 const TOP = 6;
 
-export function CategoryPage({
-  category,
-  search,
-}: {
-  category: string;
-  search: InsightsSubPageSearch;
-}) {
+export function CategoryPage({category, search}: {category: string; search: TrendsSubPageSearch}) {
+  const startDay = useMonthStartDay();
   const title = <CategoryTitle category={category} search={search} />;
   return (
     // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (
-          <InsightsGate title={title}>
+          <TrendsGate title={title}>
             <CategoryReport category={category} search={search} />
-          </InsightsGate>
+          </TrendsGate>
         ) : (
           <>
-            <InsightsBackLink search={search} title='Category not found' />
+            <TrendsBackLink search={search} title='Category not found' />
             <h1 className='mb-3 text-page-title max-md:hidden'>Category not found</h1>
             <StateMessage
               icon={FileQuestion}
@@ -76,7 +72,7 @@ export function CategoryPage({
               description='Check the address, or choose a category in Trends.'
             >
               <Button variant='outline' asChild>
-                <Link to='/trends' search={insightsSearch(search)}>
+                <Link to='/trends' search={trendsSearch(search, startDay)}>
                   Open Trends
                 </Link>
               </Button>
@@ -94,12 +90,12 @@ function CategoryTitle({
   span,
 }: {
   category: string;
-  search: InsightsSubPageSearch;
+  search: TrendsSubPageSearch;
   span?: string | null;
 }) {
   return (
     <header className='grid justify-items-start gap-1'>
-      <InsightsBackLink search={search} title={categoryLabel(category)} />
+      <TrendsBackLink search={search} title={categoryLabel(category)} />
       <div>
         <h1 className='text-page-title max-md:hidden'>{categoryLabel(category)}</h1>
         {span !== undefined && (
@@ -117,9 +113,10 @@ function CategoryReport({
   search,
 }: {
   category: BankTransactionCategoryFilterValue;
-  search: InsightsSubPageSearch;
+  search: TrendsSubPageSearch;
 }) {
   const today = useLocalDate();
+  const startDay = useMonthStartDay();
   const thisMonth = today.slice(0, 7);
   const {history} = useHistoryMonths(today);
   const navigate = useNavigate();
@@ -138,12 +135,12 @@ function CategoryReport({
   );
   const through = (calendar && counted.spending?.through) ?? lastDay;
   const waiting = !history || (!!calendar && !counted.spending);
-  const read = useInsightsHistory(today, through < lastDay ? through : undefined);
+  const read = useTrendsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
   usePageContent(categories !== null);
-  const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
-  const monthSearch = (month: string): InsightsSearch => ({
-    period: insightsPeriod(month),
+  const kept = {...subPagePeriod(period), compare: search.compare, tab: search.tab};
+  const monthSearch = (month: string): TrendsSearch => ({
+    ...spendingSearch(month, startDay),
     compare: search.compare,
   });
   const oneMonth = calendar?.interval === 'month';
@@ -156,7 +153,7 @@ function CategoryReport({
           router.buildLocation({
             to: '/trends/categories/$category',
             params: {category},
-            search: {...kept, ...periodSearch(year)},
+            search: {...kept, ...subPagePeriod(year)},
           }).href,
       })
     : null;
@@ -167,14 +164,14 @@ function CategoryReport({
         : {
             to: '/trends/categories/$category',
             params: {category},
-            search: {...kept, ...periodSearch(bar.key)},
+            search: {...kept, ...subPagePeriod(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
       to: '/trends/categories/$category',
       params: {category},
-      search: {...periodSearch(next), compare: search.compare, tab: search.tab},
+      search: {...subPagePeriod(next), compare: search.compare, tab: search.tab},
     });
   const span = waiting ? null : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
@@ -206,7 +203,7 @@ function CategoryReport({
     counted.spending &&
     noData(
       counted.spending,
-      spendingPeriod(insightsPeriod(calendar.interval === 'year' ? period : from), today),
+      spendingPeriod(calendar.interval === 'year' ? Number(period) : from, today),
     );
   const header = (
     <div className='grid gap-3'>
@@ -262,7 +259,7 @@ function CategoryReport({
             onSelect={(merchant) =>
               void navigate({
                 to: '/trends',
-                search: {...insightsSearch({...kept, tab: undefined}), merchant},
+                search: {...trendsSearch({...kept, tab: undefined}, startDay), merchant},
               })
             }
           />

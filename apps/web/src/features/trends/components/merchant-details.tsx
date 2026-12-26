@@ -1,28 +1,48 @@
-import {DetailsRail} from '@/components/shared/details-rail';
+import {useEffect, useRef} from 'react';
+
+import {ScrollArea} from '@/components/core/scroll-area';
+import {useWide} from '@/components/core/use-wide';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {ScrollArea as SheetScrollArea} from '@/components/ui/scroll-area';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
-import {useHasRail} from '@/hooks/use-has-rail';
+import {useEscape} from '@/hooks/use-escape';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
-export function MerchantDetails({id, onClose}: {id: string | undefined; onClose: () => void}) {
-  const hasRail = useHasRail();
+type MerchantDetailsProps = {id: string; onClose: () => void};
+
+export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!document.querySelector(':focus')) column.current?.focus({preventScroll: true});
+  }, [id]);
+  useEscape(onClose);
+  return (
+    <div
+      ref={column}
+      tabIndex={-1}
+      className='-mt-side-lead -ml-3 flex max-h-side-scroll flex-col outline-none'
+    >
+      <ScrollArea
+        isBesidePage
+        label='Merchant details'
+        className='min-h-0 flex-1'
+        viewportClassName='px-3 pt-side-lead pb-3'
+      >
+        <MerchantPanel id={id} onClose={onClose} />
+      </ScrollArea>
+    </div>
+  );
+}
+
+export function MerchantSheet({id, onClose}: {id: string | undefined; onClose: () => void}) {
+  const wide = useWide();
   const phone = useIsMobile();
+  if (wide) return null;
   const panel = id && <MerchantPanel id={id} onClose={onClose} />;
-  if (hasRail)
-    return (
-      panel && (
-        <DetailsRail label='Merchant' onClose={onClose}>
-          <ScrollArea className='min-h-0 flex-1'>
-            <div className='p-4'>{panel}</div>
-          </ScrollArea>
-        </DetailsRail>
-      )
-    );
   return (
     <ResponsiveDialog
       side
@@ -39,9 +59,9 @@ export function MerchantDetails({id, onClose}: {id: string | undefined; onClose:
             {panel}
           </div>
         ) : (
-          <ScrollArea className='min-h-0 flex-1'>
+          <SheetScrollArea className='min-h-0 flex-1'>
             <div className='p-6'>{panel}</div>
-          </ScrollArea>
+          </SheetScrollArea>
         )}
       </ResponsiveDialogContent>
     </ResponsiveDialog>

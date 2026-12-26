@@ -84,7 +84,7 @@ const PAGES: PageScan[] = [
   },
   {
     route: '/trends/',
-    visit: withHistory('/trends?period=2026-10', (page) => [
+    visit: withHistory('/trends?period=2026-10-01', (page) => [
       page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
     ]),
   },

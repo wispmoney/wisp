@@ -59,7 +59,7 @@ Code imports only from its own folder and from lower layers.
 ## Merchant logo tiles
 
 - Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
-- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Tiles and the merchant donut on Trends read the choice live.
+- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile reads the choice live.
 - A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized.
 - Missing or failed images show the fallback glyph. Failure is keyed to the full source URL: new versions recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
@@ -105,7 +105,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - New screens draw with `LineChart` and `PeriodBars` in `src/components/charts/`. Both take amounts in cents and a controlled reading: the screen holds which point is read, and null means the latest.
 - A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys sends no request and adds no history entry; opening the transactions does.
-- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. Once held on a ring's slice, it reads every way and the page stays still. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
+- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, its flow or category, and its accounts only when the person chose accounts on that screen. It never narrows to rows in the totals, and doesn't change after it is shown.
 
 ## Settings
@@ -138,7 +138,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refreshing goes by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
-- Home's figures poll together on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
+- Spending's reads on Home and Trends (the figures and the days covered) poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch. Other sections have a timer of their own.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly, as its retry drops the oldest view when a save throws.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Categorize reads under its own root, one key per opening: a changed currency drops those reads, a saved transaction doesn't.

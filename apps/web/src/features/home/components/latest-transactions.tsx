@@ -4,8 +4,8 @@ import {useLayoutEffect, useRef} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
+import {useOpenerLinks} from '@/hooks/use-opener';
 
-import {useHomeLinks} from '../hooks/use-home-opener';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
 
@@ -16,7 +16,7 @@ export function LatestTransactions({
   transactions: BankTransaction[];
   today: string;
 }) {
-  const linkFrom = useHomeLinks('latest');
+  const linkFrom = useOpenerLinks('latest');
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     rememberSectionCounts({latestRoom: roomOf(list.current)});
@@ -35,7 +35,7 @@ export function LatestTransactions({
 }
 
 export function AllTransactionsLink() {
-  const linkFrom = useHomeLinks('latest');
+  const linkFrom = useOpenerLinks('latest');
   return (
     <TextLink {...linkFrom('all', {to: '/transactions'})}>
       All

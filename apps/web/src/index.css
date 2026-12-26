@@ -757,7 +757,9 @@
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
-  --spacing-side-height: calc(var(--spacing-below-chrome) - 48px);
+  --spacing-side-height: calc(var(--spacing-below-chrome) - 3rem);
+  --spacing-side-lead: 1.25rem;
+  --spacing-side-scroll: calc(var(--spacing-side-height) + var(--spacing-side-lead));
   --spacing-page: 680px;
   --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;
@@ -2107,7 +2109,6 @@
     --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
     --data-in: var(--green-chart);
-    --data-brand-lightness: 0.56;
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -2191,7 +2192,6 @@
     --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
     --data-in: var(--green-dark-11);
-    --data-brand-lightness: 0.765;
 
     --categoryColor-housing: var(--hue-dark-housing);
     --categoryColor-home-improvement: var(--hue-dark-home-improvement);
@@ -2430,14 +2430,14 @@
     animation-delay: 100ms;
   }
 
-  [data-arrived] [data-tab-icon='insights'] path:not(:first-child) {
+  [data-arrived] [data-tab-icon='trends'] path:not(:first-child) {
     transform-origin: 50% 100%;
     animation: tab-bar-grow 220ms var(--ease-out) backwards;
   }
-  [data-arrived] [data-tab-icon='insights'] path:nth-child(3) {
+  [data-arrived] [data-tab-icon='trends'] path:nth-child(3) {
     animation-delay: 35ms;
   }
-  [data-arrived] [data-tab-icon='insights'] path:nth-child(2) {
+  [data-arrived] [data-tab-icon='trends'] path:nth-child(2) {
     animation-delay: 70ms;
   }
 

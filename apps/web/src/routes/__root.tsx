@@ -26,6 +26,7 @@ export const Route = createRootRouteWithContext<{
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => {
     void preloadSettings(location);
+    return {entry: location.state};
   },
 });
 

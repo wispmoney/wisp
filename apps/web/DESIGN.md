@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
-- A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
+- A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
@@ -90,8 +90,8 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 ## Charts
 
-- A solid line is what happened, a dashed line is usual, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger, except on a ring: held there, it reads all the way round and the page stays still. Arrow keys, Home and End read it too.
+- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
+- Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger. Arrow keys, Home and End read it too.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when the balance comes near it.
@@ -103,7 +103,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what is coming. Headings and controls come at once; only grey shapes may move. With nothing saved, Upcoming's days stay grey until its payments arrive. Home's lower sections do while notes on missing data may come, 2 seconds at most; Income and Left over come with the figures. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends.
+- **Loading** has the shape of what comes. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total, and Trends' tabs until known. Upcoming's days wait for its payments. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.

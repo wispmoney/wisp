@@ -154,7 +154,7 @@ export function oklab(hex: string) {
   ];
 }
 
-export function fromOklab([lightness, a, b]: number[]) {
+function fromOklab([lightness, a, b]: number[]) {
   const [l, m, s] = [
     lightness + 0.3963377774 * a + 0.2158037573 * b,
     lightness - 0.1055613458 * a - 0.0638541728 * b,
