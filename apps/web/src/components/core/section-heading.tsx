@@ -14,7 +14,7 @@ type SectionHeadingProps = {
 
 export function SectionHeading({title, note, action, id}: SectionHeadingProps) {
   const heading = (
-    <h2 id={id} className={cn('my-1.5 min-w-0', HEADING)}>
+    <h2 id={id} className={cn('min-h-11.5 min-w-0 content-center py-1.5', HEADING)}>
       {title}
     </h2>
   );

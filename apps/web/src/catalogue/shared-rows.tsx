@@ -19,7 +19,7 @@ import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/componen
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
-import {Figure} from '@/components/core/figure';
+import {Figure, FigureRoom} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldBones, FoldLine} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
@@ -41,6 +41,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {FillsInList} from '@/components/shared/fills-in-list';
+import {SpendingRow} from '@/features/banking/components/spending-row';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 
@@ -524,6 +525,43 @@ function LinkRows() {
           ))}
         </div>
       </Specimen>
+      <Specimen state='Spending by category: usual, nothing yet, long'>
+        <FigureRoom as='column' longest={{text: '€1,200.00'}} className='wide:w-1/2'>
+          <ul>
+            {(
+              [
+                ['spending-row', 'Groceries', '€85.00', false],
+                ['spending-row-quiet', 'Shopping', '€0.00', true],
+                ['spending-row-long', LONG_NAME, '€1,200.00', false],
+              ] as const
+            ).map(([sample, label, amount, quiet]) => (
+              <div key={sample} data-sample={sample}>
+                <SpendingRow
+                  link={{to: '/'}}
+                  opener={sample}
+                  onClick={() => undefined}
+                  mark={BASKET}
+                  label={label}
+                  amount={amount}
+                  widestAmount='€1,200.00'
+                  quiet={quiet}
+                />
+              </div>
+            ))}
+          </ul>
+        </FigureRoom>
+      </Specimen>
+      <Specimen state='A late payment'>
+        <div data-sample='row-late' className='wide:w-1/2'>
+          <RowLink
+            to='/'
+            leading={BASKET}
+            title='Example Energy'
+            detail={<span className='text-attention'>Late</span>}
+            value='€35.00'
+          />
+        </div>
+      </Specimen>
       <Specimen state='Links in text and as a button'>
         <p className='font-text text-copy text-ink'>
           Import a statement, or{' '}
@@ -758,6 +796,13 @@ function FailedLoads() {
         </div>
       </Specimen>
       <Specimen state='In a section'>
+        <div data-sample='failed-header' className='w-60'>
+          <FailedLoad
+            size='header'
+            title="Couldn't load your balance"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
         <div data-sample='failed-section'>
           <FailedLoad
             title="Couldn't load bank accounts"

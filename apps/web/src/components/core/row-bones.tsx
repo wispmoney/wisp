@@ -1,79 +1,30 @@
+import {Fragment, type ReactNode} from 'react';
+
 import {cn} from '@/utils/cn';
 
+import {Figure} from './figure';
 import {LineBone, WordBone} from './line-bone';
-import {
-  CELLS_ROW,
-  FOLDED_ROOM,
-  LEAD_COLUMNS,
-  LIST_COLUMNS,
-  ROW_ROOM,
-  WAY_ROOM,
-} from './row-columns';
+import {RowLine, RowShape} from './row';
+import {LIST_COLUMNS, WAY_ROOM} from './row-columns';
 
-type RowBonesProps = {
+type BoneGridProps = {
   count: number;
   columns?: keyof typeof LIST_COLUMNS;
-  cells?: boolean;
-  dated?: boolean;
-  lines?: 1 | 2;
-  end?: 'amount' | 'icon';
   still?: boolean;
-  largeMark?: boolean;
+  children: (index: number) => ReactNode;
 };
 
-function Bar({className}: {className: string}) {
+export function BoneGrid({count, columns = 1, still = false, children}: BoneGridProps) {
   return (
-    <span className={cn('inline-block h-[0.7em] max-w-full rounded-full bg-bone', className)} />
-  );
-}
-
-export function RowBones({
-  count,
-  columns = 1,
-  cells = false,
-  dated = false,
-  lines = 2,
-  end = 'amount',
-  still = false,
-  largeMark = false,
-}: RowBonesProps) {
-  return (
-    <div aria-hidden className={cn('@container grow', !still && 'motion-safe:animate-breathe')}>
-      <div className={cn('h-full auto-rows-fr', LIST_COLUMNS[columns])}>
+    <div aria-hidden className={cn('@container grow', still && '**:animate-none')}>
+      <div className={cn('h-full', LIST_COLUMNS[columns])}>
         {Array.from({length: count}, (_, index) => (
           <div
             key={index}
             data-bone-row
-            className='group/bone @container/rows flex flex-col justify-center'
+            className='@container/rows flex min-h-row flex-col justify-center'
           >
-            <div
-              className={cn(
-                'flex min-h-row items-center gap-x-row-gap text-row',
-                ROW_ROOM,
-                cells && CELLS_ROW,
-                dated && 'wide:hidden',
-                !largeMark && FOLDED_ROOM,
-              )}
-            >
-              <span
-                className={cn(
-                  'shrink-0 rounded-full bg-bone',
-                  largeMark ? 'size-way-mark' : 'size-mark',
-                )}
-              />
-              <span className='min-w-0 flex-1'>
-                <span className='block'>
-                  <Bar className='w-40 max-w-[48%] group-even/bone:max-w-[34%]' />
-                </span>
-                {lines === 2 && (
-                  <span className={cn('mt-0.75 block text-detail', cells && 'wide:hidden')}>
-                    <Bar className='w-48 max-w-[66%]' />
-                  </span>
-                )}
-              </span>
-              <Bar className={end === 'icon' ? 'w-4.25' : 'w-15'} />
-            </div>
-            {dated && <DatedCells />}
+            {children(index)}
           </div>
         ))}
       </div>
@@ -81,27 +32,79 @@ export function RowBones({
   );
 }
 
-function DatedCells() {
+export type RowWords = {
+  title: string;
+  detail?: string;
+  value?: string;
+  lead?: string;
+  cells?: [string, string];
+};
+
+const USUAL: RowWords[] = [
+  {title: 'Example Department Store', detail: 'Groceries · Example account', value: '€100.00'},
+  {title: 'Example Market', detail: 'Eating out · Example account', value: '€100.00'},
+];
+const CELLS: [string, string] = ['Eating out', 'Example account'];
+
+const wordsOf = (words: string | undefined) => words && <WordBone words={words} />;
+
+export function RowBones({
+  rows = USUAL,
+  look = 'list',
+  cells = false,
+  largeMark = false,
+  ...grid
+}: Omit<BoneGridProps, 'children'> & {
+  rows?: RowWords[];
+  look?: 'list' | 'wrapped';
+  cells?: boolean;
+  largeMark?: boolean;
+}) {
   return (
-    <div
-      className={cn(
-        'hidden items-center gap-x-row-gap text-row wide:grid',
-        ROW_ROOM,
-        CELLS_ROW,
-        LEAD_COLUMNS.cells,
-      )}
-    >
-      <span className='min-w-(--spacing-date) text-date'>
-        <Bar className='w-8' />
-      </span>
-      <span className='flex min-w-0 items-center gap-row-gap'>
-        <span className='size-mark shrink-0 rounded-full bg-bone' />
-        <Bar className='w-28' />
-      </span>
-      <Bar className='w-28' />
-      <Bar className='hidden w-24 roomy:inline-block' />
-      <Bar className='ml-auto w-15' />
-    </div>
+    <BoneGrid {...grid}>
+      {(index) => {
+        const {
+          title,
+          detail,
+          value,
+          lead,
+          cells: inCells = cells ? CELLS : undefined,
+        } = rows[index % rows.length];
+        const words = {
+          title: wordsOf(title),
+          detail: wordsOf(detail),
+          value: value && (
+            <Figure size='amount' longest={{text: value}}>
+              <WordBone words={value} />
+            </Figure>
+          ),
+        };
+        if (largeMark)
+          return (
+            <div className='**:text-transparent'>
+              <RowLine leading={<LineBone className='size-way-mark' />} {...words} />
+            </div>
+          );
+        return (
+          <RowShape
+            look={look}
+            leading={<LineBone className='size-mark' />}
+            {...words}
+            lead={wordsOf(lead)}
+            cells={
+              inCells && [
+                <Fragment key='first'>
+                  <LineBone className='size-cell-mark' />
+                  <span>{wordsOf(inCells[0])}</span>
+                </Fragment>,
+                <span key='second'>{wordsOf(inCells[1])}</span>,
+              ]
+            }
+            icon={value === undefined && <LineBone className='size-4.25' />}
+          />
+        );
+      }}
+    </BoneGrid>
   );
 }
 

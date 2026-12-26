@@ -46,7 +46,7 @@ import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/pa
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
@@ -79,6 +79,15 @@ import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
 
+const DATED_BONES: RowWords[] = [
+  {
+    lead: '30 Sep',
+    title: 'Example Market',
+    detail: '30 Sep · Groceries',
+    value: '-€100.00',
+    cells: ['Groceries', 'Example account'],
+  },
+];
 const BAR = {
   label: 'Sample selection',
   matching: 1284,
@@ -1953,16 +1962,26 @@ export function Catalogue() {
         </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
-            <RowBones count={2} dated />
+            <RowBones count={2} rows={DATED_BONES} />
           </div>
         </Specimen>
         <Specimen state='Of rows with one line'>
           <div data-sample='bones-line' className='wide:w-1/2'>
-            <RowBones count={2} lines={1} end='icon' />
+            <RowBones count={2} rows={[{title: 'Groceries', value: '€100.00'}]} />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows whose words wrap'>
+          <div data-sample='bones-wrapped' className='w-60'>
+            <RowBones
+              count={1}
+              columns={1}
+              look='wrapped'
+              rows={[{title: 'Example words that need a second line', detail: 'Example words'}]}
+            />
           </div>
         </Specimen>
         <Specimen state='Over words that are not known to come'>
-          <p data-sample='bones-over' className='text-row'>
+          <p data-sample='bones-over' className='font-text text-row'>
             <BoneOver>Example words</BoneOver>
           </p>
         </Specimen>
@@ -1973,6 +1992,18 @@ export function Catalogue() {
           <div data-sample='bones-chart' className='wide:w-1/2'>
             <ChartRoom loadingIn='EUR' />
           </div>
+        </Specimen>
+        <Specimen state='Rows of another shape, in the same grid'>
+          <div data-sample='bones-grid' className='wide:w-1/2'>
+            <BoneGrid count={2} columns={1} still>
+              {() => <WordBone words='Example words' />}
+            </BoneGrid>
+          </div>
+        </Specimen>
+        <Specimen state='As wide as words, on as many lines'>
+          <p data-sample='bones-words' className='w-40 font-text text-row'>
+            <WordBone words='Example words that need two lines' />
+          </p>
         </Specimen>
         <Specimen state='A shape, and a word in a line of text'>
           <div data-sample='bones-shape'>

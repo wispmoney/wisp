@@ -1101,11 +1101,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'section-heading-note',
       part: 'h2 + div',
-      both: {fontSize: 14.72},
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
       ...paint('color', INK_QUIET),
     },
     {sample: 'section-heading-note', part: ':scope > div', both: {height: 46}},
-    {sample: 'section-heading-note-below', part: ':scope > div', both: {height: 60}},
+    {
+      sample: 'section-heading-note-below',
+      part: ':scope > div',
+      both: {height: 64.48},
+      wide: {height: 65.73},
+    },
     {
       sample: 'share-bar',
       part: ':scope > div',
@@ -1276,11 +1282,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
-      part: '[data-bone-row] > div > span:first-child',
+      part: '[data-bone-row] .size-mark',
       both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
       ...paint('backgroundColor', BONE),
     },
+    {sample: 'bones', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
+    {sample: 'bones-words', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
+    {sample: 'bones-words', both: {height: 41.44}},
+    {sample: 'bones-grid', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
+    {sample: 'bones-wrapped', part: '[data-bone-row]', both: {height: 84}},
     {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
@@ -1579,7 +1590,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'label',
       both: {height: 46, borderRadius: '16px', columnGap: 10, paddingLeft: 12},
       wide: {height: 40, borderRadius: '12px'},
-      ...paints(paint('backgroundColor', BONE), paint('color', INK_QUIET)),
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_QUIET)),
     },
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
@@ -1635,7 +1646,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':has(> input)',
       both: {borderRadius: '16px', outlineStyle: 'solid', outlineWidth: 2},
       wide: {borderRadius: '12px'},
-      ...paints(paint('backgroundColor', BONE), paint('outlineColor', ACTION)),
+      ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
     },
     {
       sample: 'field-error',
@@ -1677,7 +1688,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-field]',
       both: {borderRadius: '16px', outlineStyle: 'solid', outlineWidth: 2},
       wide: {borderRadius: '12px'},
-      ...paints(paint('backgroundColor', BONE), paint('outlineColor', ACTION)),
+      ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
     },
     {
       sample: 'password-error',
@@ -1789,7 +1800,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 46, fontFamily: GEIST, fontSize: 16, borderRadius: '16px'},
       wide: {height: 40, fontSize: 14.72, borderRadius: '12px'},
-      ...paints(paint('backgroundColor', BONE), paint('color', INK)),
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
     {sample: 'select-field-saving', part: 'button > span', ...paint('color', INK_QUIET)},
@@ -2464,6 +2475,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
+    {sample: 'spending-row', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {sample: 'spending-row-quiet', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'spending-row-quiet',
+      part: '[class*="text-ink-quiet"]',
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'spending-row-long', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-late', part: '.text-attention', ...paint('color', ATTENTION)},
     {
       sample: 'row-link-incoming',
       part: ':scope > span > span:last-child',
@@ -2605,6 +2625,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 22, marginLeft: -6},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'failed-header',
+      part: '[role=alert]',
+      both: {fontFamily: GEIST, fontSize: 12.8},
+      ...paint('color', INK),
+    },
+    {sample: 'failed-header', part: 'button', both: {height: 24}, ...paint('color', ACTION)},
     {
       sample: 'failed-section',
       part: '[role=alert] > :first-child',
