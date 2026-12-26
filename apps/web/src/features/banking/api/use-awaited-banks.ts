@@ -55,9 +55,10 @@ export function useAwaitedBanks({
 
 export function useAwaitableBanks(scope: ReportScope | undefined) {
   const bankOf = useBankOf();
+  const {isPending} = useQuery({...bankConnectionsQueryOptions, refetchOnMount: false});
   return useCallback(
     ({series}: Pick<MonthItem, 'series'>) =>
-      awaitableBanks(series, scope?.heldBackBy ?? [], bankOf),
-    [scope, bankOf],
+      isPending ? undefined : awaitableBanks(series, scope?.heldBackBy ?? [], bankOf),
+    [scope, bankOf, isPending],
   );
 }

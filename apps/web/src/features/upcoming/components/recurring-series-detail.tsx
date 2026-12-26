@@ -59,7 +59,7 @@ export type ShownPayments = ReturnType<typeof useListedTransactions> & {
 
 export type PanelBanks = {
   now: (item: MonthItem) => string[];
-  possible: (item: MonthItem) => string[][];
+  possible: (item: MonthItem) => string[][] | undefined;
 };
 export type PressedPayment = {id: string; top: number};
 
@@ -157,16 +157,26 @@ export function RecurringSeriesDetail({
         </ChartSection>
       )}
       <PriceHistory series={series} />
-      <SeriesFacts series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
-      <SeriesSwitches series={series} asOf={asOf} updates={updates} />
-      <PaymentRows
-        series={series}
-        payments={payments}
-        onOpen={(id) => {
-          pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
-          onOpenPayment(id);
-        }}
-      />
+      {mayWait(series, asOf) && !awaited.possible(monthItem(series)) ? (
+        <PropertyGroup>
+          <div role='status' aria-label='Loading details'>
+            <RowBones count={FIRST_ROWS} />
+          </div>
+        </PropertyGroup>
+      ) : (
+        <>
+          <SeriesFacts series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
+          <SeriesSwitches series={series} asOf={asOf} updates={updates} />
+          <PaymentRows
+            series={series}
+            payments={payments}
+            onOpen={(id) => {
+              pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+              onOpenPayment(id);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -322,6 +332,19 @@ function SeriesFacts({
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
+  const isHigher = flags.includes('HIGHER_THAN_USUAL');
+  const [wasHigher, setWasHigher] = useState(isHigher);
+  if (isHigher && !wasHigher) setWasHigher(true);
+  const higher = (
+    <PropertyRow
+      label='Latest payment'
+      value={
+        <span className={RISE[riseTone(series)]}>
+          {formatMoney(series.latestAmount, currency)} · higher than usual
+        </span>
+      }
+    />
+  );
   return (
     <PropertyGroup data-facts=''>
       <WhenDue series={series} asOf={asOf} awaited={awaited} />
@@ -330,16 +353,7 @@ function SeriesFacts({
       ) : (
         <PropertyRow label={price} value={formatMoney(typicalAmount, currency)} />
       )}
-      {flags.includes('HIGHER_THAN_USUAL') && (
-        <PropertyRow
-          label='Latest payment'
-          value={
-            <span className={RISE[riseTone(series)]}>
-              {formatMoney(series.latestAmount, currency)} · higher than usual
-            </span>
-          }
-        />
-      )}
+      {isHigher && higher}
       {monthlyEquivalent !== null && (
         <PropertyRow
           label='Per year'
@@ -355,9 +369,25 @@ function SeriesFacts({
           </>
         }
       />
+      {wasHigher && !isHigher && (
+        <div aria-hidden className='invisible'>
+          {higher}
+        </div>
+      )}
     </PropertyGroup>
   );
 }
+
+const monthItem = (series: RecurringSeries): MonthItem => ({
+  id: series.key,
+  series,
+  date: series.nextExpectedDate,
+  kind: 'coming',
+  cents: null,
+});
+
+const mayWait = ({nextExpectedDate, flags, status, cancellation}: RecurringSeries, asOf: string) =>
+  nextExpectedDate < asOf && !flags.includes('LATE') && (status === 'ACTIVE' || !!cancellation);
 
 function WhenDue({
   series,
@@ -408,16 +438,15 @@ function WhenDue({
       }
     />
   );
-  const item: MonthItem = {id: series.key, series, date, kind: 'coming', cents: null};
+  const item = monthItem(series);
   const shown = () => {
     if (isEnded) return latest;
     if (isLate) return late;
     return isPast ? waitingFor(awaited.now(item)) : next;
   };
-  const isWaitable = isPast && !isLate;
   const running = [
     isPast ? late : next,
-    ...(isWaitable ? awaited.possible(item) : []).map(waitingFor),
+    ...((mayWait(series, asOf) && awaited.possible(item)) || []).map(waitingFor),
   ];
   const room = [
     ...(direction === 'EXPENSE' ? [latest] : []),
