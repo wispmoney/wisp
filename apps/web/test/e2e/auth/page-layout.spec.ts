@@ -1,90 +1,112 @@
-import type {Page} from '@playwright/test';
+import type {APIRequestContext, Page} from '@playwright/test';
 
-import {UNKNOWN_TOKEN} from '../../data/auth.data';
-import {expect, loginForm, signupForm, test} from '../../fixtures';
-import {errorReply, worstCaseReply} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {OTHER_PASSWORD, PASSWORD, UNKNOWN_TOKEN} from '../../data/auth.data';
+import {
+  createUnverifiedAccount,
+  createVerifiedAccount,
+  expect,
+  loginForm,
+  signupForm,
+  test,
+} from '../../fixtures';
+import {loseConnection, worstCaseReply} from '../../utils/api-mocks';
+import {EmailUtils} from '../../utils/email-utils';
+import {
+  animationsSettled,
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  gapBetween,
+  layoutShifts,
+} from '../../utils/layout';
+import {turnOnThroughApi} from '../../utils/two-factor';
 import {withSearchParams} from '../../utils/url';
 
 const WIDTHS = [320, 390, 1000, 1440];
 const HEIGHT = 800;
 const EMAIL = 'user@example.com';
-const PASSWORD = 'example-password';
 const RESET_LINK = withSearchParams('/reset-password', {token: UNKNOWN_TOKEN, email: EMAIL});
 
 const title = (page: Page, name: string) => page.getByRole('heading', {level: 1, name});
-const accepts = (page: Page, url: string) =>
-  worstCaseReply(page, url, (route) => route.fulfill({status: 204}));
 
-async function setNewPassword(page: Page) {
-  await page.goto(RESET_LINK);
-  await page.getByRole('textbox', {name: 'New password'}).fill(PASSWORD);
+async function setNewPassword(page: Page, link: string) {
+  await page.goto(link);
+  await page.getByRole('textbox', {name: 'New password'}).fill(OTHER_PASSWORD);
   await page.getByRole('button', {name: 'Reset password'}).click();
 }
 
-const PAGES: [name: string, open: (page: Page) => Promise<unknown>][] = [
+async function requestReset(page: Page, address: string) {
+  await page.goto('/reset-password');
+  await loginForm(page).email.fill(address);
+  await page.getByRole('button', {name: 'Send reset link'}).click();
+}
+
+async function openCodeStep(page: Page, request: APIRequestContext) {
+  const account = await createVerifiedAccount(request);
+  await turnOnThroughApi(request, account.password);
+  await loginForm(page).logIn(account.email, account.password);
+}
+
+type Open = (page: Page, request: APIRequestContext) => Promise<unknown>;
+
+const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ['Log in to Wisp', (page) => page.goto('/login')],
   ['Create your account', (page) => page.goto('/signup')],
-  [
-    'Enter your code',
-    async (page) => {
-      await errorReply(page, '**/auth/login', {
-        status: 401,
-        body: {statusCode: 401, message: 'Example', code: 'two_factor_required'},
-      });
-      await loginForm(page).logIn(EMAIL, PASSWORD);
-    },
-  ],
+  ['Enter your code', openCodeStep],
   [
     'Check your email',
     (page) => page.goto(withSearchParams('/verify-email', {email: EMAIL, code: '123456'})),
   ],
   ['Reset your password', (page) => page.goto('/reset-password')],
-  [
-    'Check your email',
-    async (page) => {
-      await accepts(page, '**/auth/reset-password/request');
-      await page.goto('/reset-password');
-      await loginForm(page).email.fill(EMAIL);
-      await page.getByRole('button', {name: 'Send reset link'}).click();
-    },
-  ],
+  ['Check your email', (page) => requestReset(page, EmailUtils.uniqueAddress())],
   ['Choose a new password', (page) => page.goto(RESET_LINK)],
   [
     'Password reset successful',
-    async (page) => {
-      await accepts(page, '**/auth/reset-password/verify');
-      await setNewPassword(page);
+    async (page, request) => {
+      const {email} = await createVerifiedAccount(request);
+      await requestReset(page, email);
+      await expect(title(page, 'Check your email')).toBeVisible();
+      const link = () => EmailUtils.getResetPasswordLink(email);
+      await expect.poll(link).not.toBe('');
+      await setNewPassword(page, await link());
     },
   ],
-  [
-    "This link doesn't work or has expired",
-    async (page) => {
-      await page.unroute('**/auth/reset-password/verify');
-      await setNewPassword(page);
-    },
-  ],
+  ["This link doesn't work or has expired", (page) => setNewPassword(page, RESET_LINK)],
   ['Turn off this reminder?', (page) => page.goto(`/reminder-off#${UNKNOWN_TOKEN}`)],
   [
     'The reminder is off',
     async (page) => {
-      await accepts(page, '**/import-reminders/unsubscribe');
+      await worstCaseReply(page, '**/import-reminders/unsubscribe', (route) =>
+        route.fulfill({status: 204}),
+      );
       await page.getByRole('button', {name: 'Turn off reminder'}).click();
     },
+    [],
   ],
+  ["This link doesn't work", (page) => page.goto('/reminder-off')],
 ];
-const titleLines = (page: Page) =>
+const FIRST_CONTROL = '.step-body :is([data-field], button, a)';
+
+const wordsAlone = (page: Page) =>
   page.locator('h1').evaluate((heading) => {
-    const words = document.createRange();
-    words.selectNodeContents(heading);
-    return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size;
+    const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const lines = new Map<number, string[]>();
+    for (let text = texts.nextNode(); text; text = texts.nextNode())
+      for (const {0: word, index} of text.nodeValue!.matchAll(/\S+/g)) {
+        const place = document.createRange();
+        place.setStart(text, index);
+        place.setEnd(text, index + word.length);
+        const line = Math.round(place.getBoundingClientRect().bottom / 10);
+        lines.set(line, [...(lines.get(line) ?? []), word]);
+      }
+    return [...lines.values()].filter((words) => words.length === 1).flat();
   });
 
-const top = async (page: Page, part: string) =>
-  Math.round((await boxOf(page.locator(part).first())).y * 10) / 10;
+const top = async (page: Page, part: string) => (await boxOf(page.locator(part).first())).y;
 
 async function settled(page: Page, name: string) {
   await expect(title(page, name)).toBeVisible();
+  await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(page.locator('main'));
 }
@@ -92,6 +114,7 @@ async function settled(page: Page, name: string) {
 async function formPlaces(page: Page) {
   const form = page.locator('form');
   await expect(form).toBeVisible();
+  await expectLoaded(page);
   await animationsSettled(page.locator('main'));
   const parts = [
     page.locator('h1'),
@@ -106,41 +129,37 @@ async function formPlaces(page: Page) {
     }),
   );
 }
-const tops = (places: {top: number}[]) => places.map(({top: y}) => Math.round(y * 10) / 10);
 
 test.describe('Pages for people who are not logged in', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
 
-  test('every title and right part starts at one height, with Help in the top row', async ({
+  test('every title and first control starts at one height, with no word alone and Help in the top row', async ({
     page,
+    request,
   }) => {
     test.slow();
-    const seen = new Map<number, Set<number>>(WIDTHS.map((width) => [width, new Set()]));
-    const parts = new Set<number>();
-    const lines = new Map<string, number>();
-    for (const [name, open] of PAGES) {
-      await open(page);
+    const starts = new Map<string, number>();
+    const expectStart = async (part: string, selector: string, name: string) => {
+      const y = await top(page, selector);
+      starts.set(part, starts.get(part) ?? y);
+      expect(layoutShifts(starts.get(part), y), `${part}: ${name}`).toEqual([]);
+    };
+    for (const [name, open, besides = [1000, 1440]] of PAGES) {
+      await open(page, request);
       await settled(page, name);
       await expect(page.locator('header').getByRole('link', {name: 'Help'})).toBeVisible();
       for (const width of WIDTHS) {
         await page.setViewportSize({width, height: HEIGHT});
-        seen.get(width)!.add(await top(page, 'h1'));
         await expectNoHorizontalOverflow(page);
+        expect(await wordsAlone(page), `${name} at ${width}px`).toEqual([]);
+        await expectStart(`title at ${width}px`, 'h1', name);
       }
-      for (const width of [1000, 1440]) {
+      for (const width of besides) {
         await page.setViewportSize({width, height: HEIGHT});
-        parts.add(await top(page, '.step-body'));
-        lines.set(`${name} at ${width}px`, await titleLines(page));
+        await expectStart(`first control at ${width}px`, FIRST_CONTROL, name);
       }
     }
-    for (const [width, starts] of seen) expect([...starts], `${width}px`).toHaveLength(1);
-    expect(parts.size).toBe(1);
-    expect([...lines].filter(([, count]) => count > 1)).toEqual([
-      ['Password reset successful at 1000px', 2],
-      ["This link doesn't work or has expired at 1000px", 2],
-      ["This link doesn't work or has expired at 1440px", 2],
-    ]);
   });
 
   test('switching between login and sign-up moves no title, field, button or link', async ({
@@ -150,12 +169,29 @@ test.describe('Pages for people who are not logged in', () => {
       await page.setViewportSize({width, height: HEIGHT});
       await page.goto('/login');
       await settled(page, 'Log in to Wisp');
-      const login = tops(await formPlaces(page));
+      const login = await formPlaces(page);
       const ribbon = await boxOf(page.locator('.ribbon-edge svg'));
       await loginForm(page).signUp.click();
       await settled(page, 'Create your account');
-      expect(tops(await formPlaces(page)), `${width}px`).toEqual(login);
-      expect(await boxOf(page.locator('.ribbon-edge svg'))).toEqual(ribbon);
+      expect(layoutShifts(login, await formPlaces(page)), `${width}px`).toEqual([]);
+      expect(layoutShifts(ribbon, await boxOf(page.locator('.ribbon-edge svg')))).toEqual([]);
+    }
+  });
+
+  test('on a phone of any height the ribbon spans the width above the title', async ({page}) => {
+    await page.goto('/login');
+    await settled(page, 'Log in to Wisp');
+    for (const [width, height] of [
+      [320, 568],
+      [390, 660],
+      [390, HEIGHT],
+      [430, 932],
+    ]) {
+      await page.setViewportSize({width, height});
+      const ribbon = await boxOf(page.locator('.ribbon-edge svg'));
+      expect(layoutShifts({x: 0, width}, {x: ribbon.x, width: ribbon.width})).toEqual([]);
+      expect(ribbon.y + ribbon.height).toBeLessThanOrEqual(await top(page, 'h1'));
+      expect(ribbon.y).toBeGreaterThanOrEqual((await boxOf(page.locator('header'))).height);
     }
   });
 
@@ -177,78 +213,141 @@ test.describe('Pages for people who are not logged in', () => {
         await page.goto(address);
         await expect(page.locator('h1')).toBeVisible();
         await expect(page.locator('.ribbon-edge')).toBeHidden();
-        places.push(tops(await formPlaces(page)));
+        places.push(await formPlaces(page));
       }
-      expect(places[1]).toEqual(places[0]);
-      expect(places[0][0]).toBeLessThan(100);
+      expect(layoutShifts(places[0], places[1])).toEqual([]);
+      expect(places[0][0].top).toBeLessThan(100);
     }
   });
 
+  test('the code step keeps its field in view in a low window with large text', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width: 390, height: 300});
+    await page.addInitScript(() =>
+      addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '150%';
+      }),
+    );
+    await openCodeStep(page, request);
+    await settled(page, 'Enter your code');
+    await expect(loginForm(page).code).toBeFocused();
+    await expect(loginForm(page).code).toBeInViewport({ratio: 1});
+  });
+
   for (const width of [390, 1440])
-    test(`login, sign-up and choosing a password keep the same gaps at ${width}px`, async ({
-      page,
-    }) => {
+    test(`forms and links keep the same gaps on every page at ${width}px`, async ({page}) => {
       await page.setViewportSize({width, height: HEIGHT});
       const gaps = [];
-      for (const address of ['/login', '/signup', RESET_LINK]) {
-        await page.goto(address);
-        await expect(page.locator('form')).toBeVisible();
-        const places = await formPlaces(page);
-        const [links, button, ...fields] = places.slice(1).reverse();
+      for (const [name, open] of [
+        ['Log in to Wisp', (one) => one.goto('/login')],
+        ['Create your account', (one) => one.goto('/signup')],
+        ['Reset your password', (one) => one.goto('/reset-password')],
+        ["This link doesn't work or has expired", (one) => setNewPassword(one, RESET_LINK)],
+      ] satisfies [string, (one: Page) => Promise<unknown>][]) {
+        await open(page);
+        await settled(page, name);
+        const button = page.locator('.step-body [data-variant=primary]');
+        const field = page.locator('[data-field]').last();
         gaps.push({
-          toButton: Math.round(button.top - fields[0].bottom),
-          toLinks: Math.round(links.top - button.bottom),
+          name,
+          toLinks: Math.round(await gapBetween(button, page.locator('.page-lines').last())),
+          ...((await field.count()) > 0 && {
+            toButton: Math.round(await gapBetween(field, button)),
+          }),
         });
       }
-      expect(gaps[0].toButton).toBe(32);
-      expect(gaps).toEqual([gaps[0], gaps[0], gaps[0]]);
+      expect(gaps).toEqual([
+        {name: 'Log in to Wisp', toButton: 32, toLinks: 68},
+        {name: 'Create your account', toButton: 32, toLinks: 68},
+        {name: 'Reset your password', toButton: 32, toLinks: 32},
+        {name: "This link doesn't work or has expired", toLinks: 32},
+      ]);
     });
 
   for (const width of [320, 390, 1440])
-    test(`a failure of one line uses the room that is there at ${width}px`, async ({page}) => {
+    test(`a failure of one line uses the room that is there at ${width}px`, async ({
+      page,
+      request,
+    }) => {
       await page.setViewportSize({width, height: HEIGHT});
+      const {email} = await createUnverifiedAccount(request);
       await page.goto('/login');
       const login = loginForm(page);
-      const loginAtRest = tops(await formPlaces(page));
-      await errorReply(page, '**/auth/login', {
-        status: 401,
-        body: {statusCode: 401, message: 'Example', code: 'invalid_credentials'},
-      });
-      await login.submitWith(EMAIL, PASSWORD);
+      const loginAtRest = await formPlaces(page);
+      await login.submitWith(email, `${PASSWORD}-wrong`);
       const refused = page.getByRole('alert').filter({hasText: 'The email or password is wrong.'});
       await expect(refused).toBeVisible();
       const [line, button] = [await boxOf(refused), await boxOf(login.submit)];
       expect(line.y + line.height).toBeLessThanOrEqual(button.y);
-      expect(tops(await formPlaces(page))).toEqual(loginAtRest);
+      expect(layoutShifts(loginAtRest, await formPlaces(page))).toEqual([]);
 
       await page.goto('/signup');
       const signUp = signupForm(page);
-      const signUpAtRest = tops(await formPlaces(page));
+      const signUpAtRest = await formPlaces(page);
       await signUp.signUp({email: EMAIL, password: '123'});
       await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
-      expect(tops(await formPlaces(page))).toEqual(signUpAtRest);
-      await errorReply(page, '**/auth/signup', {
-        status: 400,
-        body: {statusCode: 400, message: 'Example', code: 'disposable_email'},
-      });
-      await signUp.signUp({email: EMAIL});
+      expect(layoutShifts(signUpAtRest, await formPlaces(page))).toEqual([]);
+      await signUp.signUp({email: 'someone@yopmail.com'});
       await expect(page.getByText("That's a disposable address.")).toBeVisible();
-      expect(tops(await formPlaces(page))).toEqual(signUpAtRest);
+      expect(layoutShifts(signUpAtRest, await formPlaces(page))).toEqual([]);
+
+      await page.goto(`/reminder-off#${UNKNOWN_TOKEN}`);
+      await settled(page, 'Turn off this reminder?');
+      const turnOff = page.locator('.step-body').getByRole('button');
+      const askedAt = await boxOf(turnOff);
+      await loseConnection(page, '**/import-reminders/unsubscribe');
+      await turnOff.click();
+      await expect(page.getByRole('alert').filter({hasText: /\S/})).toBeVisible();
+      await expectLoaded(page);
+      expect(layoutShifts(askedAt, await boxOf(turnOff))).toEqual([]);
     });
 
-  test('at 320px a problem that does not fit beside "Forgot your password?" goes under the field', async ({
+  test('at 320px a problem that does not fit beside "Forgot your password?" goes under the field and moves the page once, never by typing', async ({
     page,
+    request,
   }) => {
     await page.setViewportSize({width: 320, height: HEIGHT});
     await page.goto('/login');
-    const {password, submit} = loginForm(page);
-    const [, , , button] = tops(await formPlaces(page));
+    const {email, password, submit} = loginForm(page);
+    const [, , , atRest] = await formPlaces(page);
     await loginForm(page).submitWith(EMAIL, '123');
     const problem = page.getByRole('alert').filter({hasText: 'Too short.'});
     await expect(problem).toBeVisible();
     await expect(password).toHaveAccessibleDescription('Too short. Must be at least 8 characters.');
     expect((await boxOf(problem)).y).toBeGreaterThan((await boxOf(password)).y);
-    expect((await boxOf(submit)).y).toBeGreaterThan(button);
+    expect((await boxOf(submit)).y).toBeGreaterThan(atRest.top);
+    const answered = await formPlaces(page);
+    await password.fill(PASSWORD);
+    await expect(problem).toBeHidden();
+    expect(layoutShifts(answered, await formPlaces(page))).toEqual([]);
+
+    await email.fill((await createUnverifiedAccount(request)).email);
+    await password.fill(`${PASSWORD}-wrong`);
+    await submit.click();
+    await expect(
+      page.getByRole('alert').filter({hasText: 'The email or password is wrong.'}),
+    ).toBeVisible();
+    const refused = await formPlaces(page);
+    await password.fill('1');
+    await expect(page.getByRole('alert').filter({hasText: /\S/})).toHaveCount(0);
+    expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
+  });
+
+  test('fields keep one gap at 320px, also where a hint does not fit beside its label', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: HEIGHT});
+    const gaps = [];
+    for (const address of ['/login', withSearchParams('/verify-email', {email: EMAIL})]) {
+      await page.goto(address);
+      const [, first, second] = await formPlaces(page);
+      gaps.push(second.top - first.bottom);
+    }
+    expect(layoutShifts(gaps[0], gaps[1])).toEqual([]);
+    const hint = page.getByText('The password you chose when you signed up.');
+    expect((await boxOf(hint)).y).toBeGreaterThan((await boxOf(loginForm(page).password)).y);
   });
 
   test('Help keeps the typed email on sign-up and password reset', async ({page}) => {
@@ -260,6 +359,7 @@ test.describe('Pages for people who are not logged in', () => {
       await signupForm(page).email.fill(EMAIL);
       await loginForm(page).help.click();
       await expect(page).toHaveURL('/help');
+      await expect(title(page, 'Help')).toBeVisible();
       await page.goBack();
       await expect(title(page, name)).toBeVisible();
       await expect(signupForm(page).email).toHaveValue(EMAIL);
@@ -267,29 +367,35 @@ test.describe('Pages for people who are not logged in', () => {
   });
 });
 
-test('titles stand where Add data has them: its first page on a phone, its steps on a computer', async ({
+test('titles stand where Add data has them: its first page on a phone, its second on a computer, where the first keeps a lower title under a larger ribbon', async ({
   page,
   freshAccount: _account,
   browser,
 }) => {
   const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
+  const titleAt = async (one: Page, url: string) => {
+    await one.goto(url);
+    await expect(one.locator('h1')).toBeVisible();
+    await expectLoaded(one);
+    await animationsSettled(one.locator('main'));
+    return top(one, 'h1');
+  };
   try {
     const loginPage = await signedOut.newPage();
-    for (const [width, address] of [
-      [390, '/add-data'],
-      [1440, '/add-data?step=find'],
-    ] as const) {
-      for (const [one, url] of [
-        [page, address],
-        [loginPage, '/login'],
-      ] as const) {
-        await one.setViewportSize({width, height: HEIGHT});
-        await one.goto(url);
-        await expect(one.locator('h1')).toBeVisible();
-        await animationsSettled(one.locator('main'));
-      }
-      expect(await top(loginPage, 'h1'), `${width}px`).toBeCloseTo(await top(page, 'h1'), 0);
+    const inTurn = [];
+    for (const width of [390, 1440]) {
+      for (const one of [page, loginPage]) await one.setViewportSize({width, height: HEIGHT});
+      const login = await titleAt(loginPage, '/login');
+      const [first, second] = [
+        await titleAt(page, '/add-data'),
+        await titleAt(page, '/add-data?step=find'),
+      ];
+      inTurn.push({login, first, second});
     }
+    const [phone, computer] = inTurn;
+    expect(layoutShifts(phone.login, phone.first)).toEqual([]);
+    expect(layoutShifts(computer.login, computer.second)).toEqual([]);
+    expect(computer.first).toBeGreaterThan(computer.login);
   } finally {
     await signedOut.close();
   }

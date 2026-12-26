@@ -87,6 +87,11 @@ export class EmailUtils {
     return match ? match[1] : '';
   }
 
+  static async getResetPasswordLink(recipientEmail: string) {
+    const message = await this.findEmailByRecipient(recipientEmail);
+    return this.extractResetPasswordLink(message?.Text);
+  }
+
   static extractCode(body?: string) {
     if (!body) return '';
     const match = body.match(/^(\d{6})\s*$/m);

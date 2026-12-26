@@ -60,8 +60,7 @@ async function requestReset(page: Page, address: string) {
 
 async function openResetLink(page: Page, address: string) {
   await requestReset(page, address);
-  const resetLink = async () =>
-    EmailUtils.extractResetPasswordLink((await EmailUtils.findEmailByRecipient(address))?.Text);
+  const resetLink = () => EmailUtils.getResetPasswordLink(address);
   await expect.poll(resetLink).not.toBe('');
   await page.goto(await resetLink());
 }
@@ -180,7 +179,7 @@ test.describe('Password Reset', () => {
 
       await page.clock.install();
       await resend.press('Enter');
-      await expectResent(resend, 'Link sent');
+      await expectResent(resend);
       await skipClock(page, 60_000);
       await expect(resend).toHaveAccessibleName('Resend email');
       await expect(resend).toBeEnabled();

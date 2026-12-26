@@ -108,9 +108,9 @@ test.describe('Email Verification', () => {
       const {resend} = verifyEmailForm(page);
       await animationsSettled(page.locator('main'));
       const places = await watchPlaces(page.locator('h1'), page.locator('main button, main input'));
-      await resend.click();
+      await resend.press('Enter');
 
-      await expectResent(resend, 'Email sent');
+      await expectResent(resend);
       expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
     });
@@ -124,7 +124,7 @@ test.describe('Email Verification', () => {
         body: {statusCode: 500, message: 'Internal server error'},
       });
 
-      await verifyEmailForm(page).resend.click();
+      await verifyEmailForm(page).resend.press('Enter');
 
       await expectSaidOnce(
         page,

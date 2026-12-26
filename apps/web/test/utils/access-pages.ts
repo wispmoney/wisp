@@ -14,9 +14,10 @@ export async function expectSaidOnce(page: Page, said: Locator) {
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 }
 
-export const RESEND = /^(Resend email|Sending…|(Email|Link) sent|Resend in \d+s)$/;
+export const RESEND = /^(Resend email|Sending…|Link sent|Resend in \d+s)$/;
 
-export async function expectResent(resend: Locator, sent: string) {
+export async function expectResent(resend: Locator) {
+  const sent = 'Link sent';
   await expect(resend).toHaveAccessibleName(sent);
   await expect(resend.locator('svg')).toBeVisible();
   await expect(resend.page().getByRole('status').filter({hasText: sent})).toBeAttached();

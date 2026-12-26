@@ -1,29 +1,15 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  AUTH_ERROR_MESSAGES,
-  type TwoFactorEnableRequest,
-  type TwoFactorSetup,
-  type TwoFactorSetupRequest,
-} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  addDataPage,
-  expect,
-  home,
-  loginForm,
-  settingsDialog,
-  test,
-} from '../../fixtures';
+import {addDataPage, expect, home, loginForm, settingsDialog, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {authenticatorCode} from '../../utils/two-factor';
+import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 async function expectWrongPasswordOnce(form: Locator) {
   const message = 'That password is wrong. Enter your current password.';
@@ -56,20 +42,6 @@ async function edgeColours(qrCode: Locator) {
       return `rgb(${r}, ${g}, ${b})`;
     });
   }, png);
-}
-
-async function turnOnThroughApi(page: Page, password: string) {
-  const setup = await page.request.post(`${API_URL}/auth/two-factor/setup`, {
-    data: {password} satisfies TwoFactorSetupRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  const {secret} = (await setup.json()) as TwoFactorSetup;
-  const enabled = await page.request.post(`${API_URL}/auth/two-factor/enable`, {
-    data: {code: authenticatorCode(secret)} satisfies TwoFactorEnableRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  expect(enabled.ok()).toBe(true);
-  return secret;
 }
 
 function securityParts(page: Page) {
@@ -266,7 +238,7 @@ test.describe('Settings: two-factor authentication', () => {
     page,
     freshAccount,
   }) => {
-    const secret = await turnOnThroughApi(page, freshAccount.password);
+    const secret = await turnOnThroughApi(page.request, freshAccount.password);
     await page.setViewportSize({width: 1280, height: 800});
     await storeTheme(page, 'dark');
     await page.goto('/');
