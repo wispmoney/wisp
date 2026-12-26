@@ -15,6 +15,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
+  fingerOn,
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
@@ -31,6 +32,7 @@ import {
   paymentChart,
   properties,
   showAllRecurring,
+  viewTab,
   wheelDetailsTo,
 } from '../../utils/upcoming';
 
@@ -133,13 +135,41 @@ const cutStatuses = (page: Page) =>
     }),
   );
 
+const cutListedDays = (page: Page) =>
+  allRecurring(page)
+    .locator('[data-series-key]')
+    .evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const box = row.getBoundingClientRect();
+        const day = /\b\d{1,2} [A-Z][a-z]{2}\b/;
+        const said = [...row.querySelectorAll<HTMLElement>('span')].filter(
+          (one) =>
+            one.childElementCount === 0 && !one.closest('.sr-only') && day.test(one.textContent),
+        );
+        const isWhole = said.some((one) => {
+          const words = document.createRange();
+          words.selectNodeContents(one);
+          const text = words.getBoundingClientRect();
+          const room = one.parentElement!.getBoundingClientRect();
+          return (
+            one.scrollWidth <= one.clientWidth + 1 &&
+            text.right <= room.right + 1 &&
+            text.bottom <= box.bottom + 1
+          );
+        });
+        return isWhole ? [] : [row.textContent];
+      }),
+    );
+
 const seriesRow = (page: Page, series: RecurringSeries) =>
   allRecurring(page).locator(`[data-series-key="${series.key}"]`).first();
 
 async function openFolds(page: Page, name: RegExp) {
-  for (const fold of await page.getByRole('button', {name, expanded: false}).all())
-    await fold.click();
-  await expect(page.getByRole('button', {name, expanded: false})).toHaveCount(0);
+  const closed = page.getByRole('button', {name, expanded: false});
+  for (let left = await closed.count(); left > 0; left--) {
+    await closed.first().click();
+    await expect(closed).toHaveCount(left - 1);
+  }
 }
 
 async function expectFits(page: Page) {
@@ -273,9 +303,20 @@ async function expectListFits(
   await expectFits(page);
 
   await showAllRecurring(page);
-  await openFolds(page, /^\d+ ended$/);
-  await expectFits(page);
-  await atLargeText(page, () => expectNoHorizontalOverflow(page));
+  for (const name of ['All', 'Changes', 'Hidden'] as const) {
+    await viewTab(page, name).click();
+    await expect(viewTab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expectLoaded(allRecurring(page));
+    await openFolds(page, /^\d+ ended$/);
+    if (name !== 'Changes') expect.soft(await offRows(page)).toEqual([]);
+    const areDaysWhole = async () => {
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenAmounts(page)).toEqual([]);
+      expect.soft(await cutListedDays(page)).toEqual([]);
+    };
+    await areDaysWhole();
+    await atLargeText(page, areDaysWhole);
+  }
 
   expect(errors).toEqual([]);
 }
@@ -412,6 +453,29 @@ for (const {width, isSheet} of [
 
 test.describe('on a touch screen with worst-case data', () => {
   test.use({...MOCKED, hasTouch: true});
+
+  test('a finger scrolls the sheet of All recurring to its last payment', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A finger is sent through Chromium CDP.');
+    await page.setViewportSize({width: 390, height: 844});
+    await page.clock.setFixedTime(NOW);
+    await mockRecurringPage(page, worstCaseRecurring());
+    await page.goto('/upcoming');
+    await showAllRecurring(page);
+    const all = allRecurring(page);
+    await animationsSettled(all);
+    const last = all.locator('[data-series-key]').last();
+    const finger = await fingerOn(page);
+    await expect(async () => {
+      await finger.down({x: 195, y: 760});
+      await finger.moveTo({y: 160}, 6);
+      await finger.lift();
+      await expect(last).toBeInViewport({ratio: 1, timeout: 300});
+    }).toPass({intervals: [100]});
+    await expect(all).toBeVisible();
+  });
 
   test('at 320px every day with a payment can be tapped and stays where it is', async ({page}) => {
     await page.setViewportSize({width: 320, height: 900});

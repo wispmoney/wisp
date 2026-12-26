@@ -294,7 +294,9 @@ test('All recurring opens when only the next 30 days fail', async ({page, bankDa
   await page.goto('/upcoming?view=all');
   await expect(row(allRecurring(page), PHONE)).toBeVisible();
   await expect(costOf(page)).toContainText('€30.00');
-  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(1);
+  const failure = page.getByText("Couldn't load recurring payments");
+  await expect(failure.first()).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
 });
 
 for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?**'])

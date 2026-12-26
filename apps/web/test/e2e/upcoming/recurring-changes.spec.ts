@@ -2,8 +2,9 @@ import type {Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   allRecurring,
   backToAll,
@@ -129,9 +130,26 @@ for (const width of [390, 1280])
       });
       await step(page, 'Previous month').click();
       await expect(allRecurring(page).getByText("Couldn't load the changes")).toBeVisible();
+      expect(await countAfterToasts(page, page.getByText("Couldn't load the changes"))).toBe(1);
       expect(layoutShifts(before, await places())).toEqual([]);
       await page.unroute(CHANGES);
       await allRecurring(page).getByRole('button', {name: 'Try again'}).click();
       await expect(allRecurring(page).getByText('No changes in August')).toBeVisible();
+    });
+
+    test('Changes says so when the recurring payments fail to load, and trying again brings its rows and months', async ({
+      page,
+    }) => {
+      await rateLimited(page, '**/recurring-series?**');
+      await page.goto('/upcoming?view=changes&month=2026-09');
+      const all = allRecurring(page);
+      await expect(all.getByText("Couldn't load recurring payments")).toBeVisible();
+      await expect(changes(page)).toHaveCount(0);
+      await page.unroute('**/recurring-series?**');
+      await all.getByRole('button', {name: 'Try again'}).click();
+      await openListedSeries(page, 'Example Phone');
+      await backToAll(page);
+      await step(page, 'Previous month').click();
+      await expect(month(page, 'August 2026')).toBeVisible();
     });
   });

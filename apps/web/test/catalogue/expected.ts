@@ -2591,6 +2591,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-line-above', part: 'p', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
+    {sample: 'fold-kept', part: 'button > svg', both: {rotate: '90deg'}},
+    {sample: 'row-detail-wraps', both: {height: 1}},
     {
       sample: 'property-field',
       part: '[data-field]',

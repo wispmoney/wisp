@@ -74,6 +74,7 @@ import {
   UNBROKEN,
   UnknownSections,
 } from './parts';
+import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
@@ -1951,6 +1952,8 @@ export function Catalogue() {
       <ReportParts />
 
       <CalendarParts />
+
+      <RecurringParts />
 
       <SharedRows />
 

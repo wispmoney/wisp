@@ -4,6 +4,7 @@ import type {
   BankConnection,
   BankTransactionsResponse,
   DataCoverage,
+  RecurringChanges,
   RecurringExpectedPayments,
   RecurringPaidPayment,
   RecurringSeries,
@@ -416,6 +417,37 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
     );
   });
   const all = [...lists.expenses.series, ...lists.income.series];
+  await page.route('**/recurring-series/changes?**', (route) =>
+    fulfillJson<RecurringChanges>(route, {
+      month: new URL(route.request().url()).searchParams.get('month')!,
+      changes: all
+        .filter(({hidden, name}) => !hidden && name.length > 40)
+        .flatMap((series): RecurringChanges['changes'] => {
+          const {key, typicalAmount: amount} = series;
+          const fifth = (Number(amount) / 5).toFixed(2);
+          return [
+            {
+              kind: 'PRICE_CHANGE',
+              series,
+              priceChange: {amount: fifth, since: '2026-10-07'},
+              amount,
+            },
+            {
+              kind: 'PRICE_CHANGE',
+              series: {...series, key: `${key}-less`},
+              priceChange: {amount: `-${fifth}`, since: '2025-12-28'},
+              amount,
+            },
+            {
+              kind: 'NEW_SERIES',
+              series: {...series, key: `${key}-new`},
+              firstDate: '2025-12-28',
+              amount,
+            },
+          ];
+        }),
+    }),
+  );
   const amountOf = (series: RecurringSeries, back: number) => {
     const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
     if (!range) return series.typicalAmount;
