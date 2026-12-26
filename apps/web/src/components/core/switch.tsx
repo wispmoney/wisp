@@ -35,6 +35,8 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
 const ROW = 'flex w-full items-center gap-2.5 text-left font-text text-ink';
 const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
 
+const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
+
 const SAVING = 'Saving…';
 
 function InsteadOf({said, children}: {said: string | undefined; children: ReactNode}) {
@@ -88,12 +90,16 @@ export function Switch({
   ) : (
     <InsteadOf said={saving ? SAVING : whyOff}>{detail}</InsteadOf>
   );
-  const name = <span id={labelId}>{label}</span>;
+  const name = (
+    <span id={labelId} className={DIMMED_WHILE_OFF}>
+      {label}
+    </span>
+  );
   const hasLine = Boolean(waitsFor ?? detail ?? whyOff) || saving;
   const described = [hasLine && detailId, failure?.text && failureId].filter(Boolean).join(' ');
   const words = (
     <>
-      {mark}
+      {mark && <span className={DIMMED_WHILE_OFF}>{mark}</span>}
       <span className='min-w-0 flex-1'>
         <span className='block text-row text-pretty wrap-anywhere'>
           {failure ? (
@@ -137,11 +143,7 @@ export function Switch({
         aria-labelledby={labelId}
         aria-describedby={described || undefined}
         {...data}
-        className={cn(
-          'group/switch row-surface outline-none disabled:opacity-50 aria-disabled:opacity-50',
-          ROW,
-          padding,
-        )}
+        className={cn('group/switch row-surface outline-none', ROW, padding)}
       >
         {words}
         <span
@@ -149,6 +151,7 @@ export function Switch({
           data-switch-track
           className={cn(
             TRACK,
+            DIMMED_WHILE_OFF,
             'bg-ink-quiet p-0.75 transition-colors duration-change group-data-checked/switch:bg-action forced-colors:outline-1 forced-colors:outline-forced-edge forced-colors:outline-solid',
           )}
         >

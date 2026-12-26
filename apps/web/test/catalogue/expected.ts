@@ -1975,7 +1975,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...FOCUS_INSIDE,
       both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
     },
-    {sample: 'switch-disabled', both: {opacity: '0.5'}},
+    {sample: 'switch-disabled', both: {opacity: '1'}},
+    {sample: 'switch-disabled', part: '[data-switch-track]', both: {opacity: '0.5'}},
     {sample: 'switch-hover', both: {height: 54}},
   ],
   Tabs: [
@@ -2557,13 +2558,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Rows with a switch': [
     {
       sample: 'switch-waiting',
-      both: {height: 67.92, opacity: '0.5'},
+      both: {height: 67.92, opacity: '1'},
       wide: {height: 65.88},
     },
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
     {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
-    {sample: 'switch-saving', both: {opacity: '0.5'}},
-    {sample: 'switch-why-off', both: {opacity: '0.5'}},
+    ...['switch-saving', 'switch-why-off'].flatMap((sample) => [
+      {sample, both: {opacity: '1'}},
+      {sample, part: '[id]', both: {opacity: '0.5'}},
+      {sample, part: '[data-switch-track]', both: {opacity: '0.5'}},
+      {sample, part: '[id].text-detail', both: {opacity: '1'}, ...paint('color', INK_QUIET)},
+    ]),
   ],
   'Failed loads': [
     {
