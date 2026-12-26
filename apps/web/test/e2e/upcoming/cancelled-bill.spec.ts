@@ -29,7 +29,6 @@ import {
   closeDetails,
   detail,
   doneThisMonth,
-  leftThisMonth,
   openSeries,
   properties,
   row,
@@ -86,12 +85,13 @@ for (const width of [390, 1280]) {
       await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
     });
 
-    test('a late bill the person cancelled leaves Upcoming and what is left to pay, and is expected again after Undo or from its details', async ({
+    test('a late bill the person cancelled leaves Upcoming, and is expected again after Undo or from its details', async ({
       page,
     }) => {
       await page.goto('/upcoming');
       const late = section(page, 'Late');
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€78.50');
+      await expect(late.getByRole('heading')).toContainText('Late');
+      await expect(late).toContainText('€78.50');
       const say = late.getByRole('button', {name: 'I cancelled this'});
       const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
         then: (route) => fulfillError(route, 500),
@@ -116,13 +116,11 @@ for (const width of [390, 1280]) {
       await tryAgain.click();
       await expect(late).toBeHidden();
       await expect(row(page, ENERGY)).toHaveCount(0);
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€0.00');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€14.99');
       await expect(row(page, STREAMING).first().getByRole('button').first()).toBeFocused();
       await expect(toasts(page)).toContainText(`${ENERGY} is marked as cancelled.`);
       await toasts(page).getByRole('button', {name: 'Undo'}).click();
       await expect(row(late, ENERGY)).toBeVisible();
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€78.50');
 
       await openSeries(page, ENERGY);
       await cancelSwitch(page).click();

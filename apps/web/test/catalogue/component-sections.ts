@@ -26,6 +26,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   Loading: ['loading'],
   'Empty state': ['empty'],
   'Sheet and popover': ['layers'],
+  'Layer that closes whole': ['layers'],
   'Layer that is already open': ['layers'],
   Menu: ['menus'],
   'Choice list': ['choices'],

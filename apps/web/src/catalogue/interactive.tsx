@@ -34,6 +34,7 @@ import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {Menu, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
+import {PageSwitch} from '@/components/core/page-switch';
 import {Row} from '@/components/core/row';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
@@ -415,6 +416,36 @@ function BackDemo() {
   );
 }
 
+function ClosesWholeDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        data-sample='closes-whole-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Open a second step
+      </Button>
+      <Layer
+        open={open}
+        closesWhole
+        title='Order'
+        opener={opener}
+        onBack={() => undefined}
+        onClose={close}
+      >
+        <p className='text-copy text-ink-soft'>Back leads to the first step</p>
+      </Layer>
+    </>
+  );
+}
+
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
@@ -534,7 +565,6 @@ function MenuDemo() {
       <MenuItem
         icon={<ArrowDownUp />}
         value='Newest first'
-        opensDialog
         opensStep
         onSelect={() => setOrders(true)}
       >
@@ -583,7 +613,7 @@ const MenuStepDemo = () => (
       </Button>
     }
   >
-    <MenuItem icon={<ArrowDownUp />} value='Newest first' opensDialog onSelect={() => undefined}>
+    <MenuItem icon={<ArrowDownUp />} value='Newest first' opensStep onSelect={() => undefined}>
       Order
     </MenuItem>
   </Menu>
@@ -1132,6 +1162,19 @@ function TabsDemo() {
           />
         </div>
       </Specimen>
+      <Specimen state='Under a page title'>
+        <div data-sample='page-switch'>
+          <PageSwitch
+            label='Kind under a title'
+            value='bills'
+            onValueChange={() => undefined}
+            items={[
+              {value: 'bills', label: 'Bills'},
+              {value: 'income', label: 'Income'},
+            ]}
+          />
+        </div>
+      </Specimen>
       <Specimen state='While its choices are not known'>
         <div data-sample='tabs-bone'>
           <TabsBone />
@@ -1571,6 +1614,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='A step with Back'>
             <BackDemo />
+          </Specimen>
+          <Specimen state='A step that Escape closes with its first step'>
+            <ClosesWholeDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

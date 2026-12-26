@@ -417,7 +417,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
           sort={sort}
           onSort={applySort}
-          onSorting={openSorting}
         />
       </div>
     </header>
@@ -670,7 +669,6 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onSorting,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
@@ -679,9 +677,7 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onSorting: (opener: HTMLElement | null) => void;
 }) {
-  const wide = useWide();
   const [sorts, setSorts] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
@@ -725,12 +721,8 @@ function MoreMenu({
       <MenuItem
         icon={<ArrowDownUp />}
         value={sortLabel(sort)}
-        opensDialog
         opensStep
-        onSelect={() => {
-          if (wide) requestAnimationFrame(() => onSorting(trigger.current));
-          else setSorts(true);
-        }}
+        onSelect={() => setSorts(true)}
       >
         {SORT_BY}
       </MenuItem>

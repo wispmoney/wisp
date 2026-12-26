@@ -23,9 +23,10 @@ import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
+import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
-type InSheet = {close: (opensDialog?: boolean) => void};
+type InSheet = {close: () => void};
 const SheetMenu = createContext<InSheet | null>(null);
 type Radio = {value: string; onValueChange: (value: string) => void};
 const RadioContext = createContext<Radio | null>(null);
@@ -58,10 +59,13 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
     onOpenChange?.(next);
   };
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [opensNext, setOpensNext] = useState(false);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
   const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const shownTitle = step?.title ?? title;
+  useStepFocus(open && wide, shownTitle, titleRef, body);
 
   if (!wide)
     return (
@@ -72,32 +76,22 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
           onClick: (event: MouseEvent<HTMLElement>) => {
             trigger.props.onClick?.(event);
             setOpener(event.currentTarget);
-            setOpensNext(false);
             setOpen(true);
           },
         } as object)}
         <Layer
           open={open}
-          title={step?.title ?? title}
+          title={shownTitle}
           opener={opener}
-          returnTo={() => (opensNext ? false : opener)}
           onClose={() => setOpen(false)}
           onBack={step?.onBack}
+          closesWhole
         >
-          <StepMovement step={step?.title ?? title} place={step ? 1 : 0}>
+          <StepMovement step={shownTitle} place={step ? 1 : 0}>
             {step ? (
               step.content(() => setOpen(false))
             ) : (
-              <SheetMenu
-                value={{
-                  close: (opensDialog = false) => {
-                    setOpensNext(opensDialog);
-                    setOpen(false);
-                  },
-                }}
-              >
-                {children}
-              </SheetMenu>
+              <SheetMenu value={{close: () => setOpen(false)}}>{children}</SheetMenu>
             )}
           </StepMovement>
         </Layer>
@@ -118,6 +112,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
         >
           <BaseMenu.Popup
             ref={marksLayerOpen}
+            {...(step && {role: 'dialog'})}
             aria-labelledby={titleId}
             data-layer='menu'
             className={POPOVER_FRAME}
@@ -125,16 +120,21 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
             <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
               <LayerHeader
                 presentation='popover'
-                title={title}
+                title={shownTitle}
+                titleRef={titleRef}
                 titleId={titleId}
-                decorative
+                inMenu
+                onBack={step?.onBack}
                 onClose={() => setOpen(false)}
               />
               <div
+                ref={setBody}
                 data-popup-body
                 className='-mx-bleed under-lid min-h-0 flex-1 scroll-pt-(--under-lid) overflow-auto overscroll-contain rounded-focus px-bleed lid-room pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
               >
-                {children}
+                <StepMovement step={shownTitle} place={step ? 1 : 0}>
+                  {step ? step.content(() => setOpen(false)) : children}
+                </StepMovement>
               </div>
             </PopupContent>
           </BaseMenu.Popup>
@@ -150,7 +150,6 @@ type MenuItemProps = {
   disabled?: boolean;
   reason?: string;
   value?: string;
-  opensDialog?: boolean;
   opensStep?: boolean;
   children: ReactNode;
 };
@@ -161,7 +160,6 @@ export function MenuItem({
   disabled = false,
   reason,
   value,
-  opensDialog = false,
   opensStep = false,
   children,
 }: MenuItemProps) {
@@ -178,6 +176,12 @@ export function MenuItem({
         children
       )}
       {value && <span className='ml-auto text-right text-detail text-ink-quiet'>{value}</span>}
+      {opensStep && (
+        <ChevronRight
+          aria-hidden
+          className={cn('-ml-1 size-4 text-ink-quiet', !value && 'ml-auto')}
+        />
+      )}
     </>
   );
   if (sheet)
@@ -186,20 +190,13 @@ export function MenuItem({
         type='button'
         disabled={disabled || reason !== undefined}
         data-option
-        aria-haspopup={opensDialog && !opensStep ? 'dialog' : undefined}
         className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
-          if (!opensStep) sheet.close(opensDialog);
+          if (!opensStep) sheet.close();
           onSelect();
         }}
       >
         {content}
-        {opensStep && (
-          <ChevronRight
-            aria-hidden
-            className={cn('-ml-1 size-4 text-ink-quiet', !value && 'ml-auto')}
-          />
-        )}
       </button>
     );
   return (
@@ -208,7 +205,7 @@ export function MenuItem({
       nativeButton
       disabled={disabled || reason !== undefined}
       data-option
-      aria-haspopup={opensDialog ? 'dialog' : undefined}
+      closeOnClick={!opensStep}
       className={cn(OPTION, reason && EXPLAINED)}
       onClick={onSelect}
     >

@@ -238,6 +238,33 @@ for (const width of [390, 720, 999])
     ).toEqual([]);
   });
 
+const switchPlace = async (page: Page, path: string, tabs: string, button: string) => {
+  await page.goto(path);
+  const list = page.getByRole('tablist', {name: tabs, exact: true});
+  await expect(list).toBeVisible();
+  await expectLoaded(page);
+  const {y, height} = await boxOf(page.getByRole('button', {name: button, exact: true}));
+  const top = (await boxOf(list)).y;
+  return {top, underButtons: top - y - height};
+};
+
+for (const [width, held] of [
+  [320, 'underButtons'],
+  [390, 'top'],
+  [1440, 'top'],
+] as const)
+  test(`at ${width}px, the switch has one place under the title on Trends and on Upcoming`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(billsBankData());
+    const trends = await switchPlace(page, '/trends', 'Show', 'Accounts, all');
+    const upcoming = await switchPlace(page, '/upcoming', 'Kind', 'All recurring');
+    expect(upcoming[held]).toBeCloseTo(trends[held], 1);
+  });
+
 test('starts the title at the same place on Transactions, Upcoming and Trends', async ({
   page,
   bankData,
