@@ -41,6 +41,14 @@ test('a template may name Wisp as the app, but not as the one that failed', () =
   assert.equal(checkFiles([file('Wisp can&#39;t sync'), file('Wisp can&apos;t sync')]).length, 2);
 });
 
+test('a template says up to a last day, and may use through with another meaning', () => {
+  assert.deepEqual(checkFiles([file('Sent through {{bankName}}, up to and including {{lastDay}}')]), []);
+  const target = file('<p>Your payments through {{lastDay}}</p>');
+  assert.deepEqual(checkFiles([target]), [
+    `${target}: Before a date, a label says "to 26 Dec" and a sentence "up to and including 26 December", not "through" (docs/wording.md).`,
+  ]);
+});
+
 test('run on files, it fails with a problem and passes without one', () => {
   const bad = spawnSync(process.execPath, [script, file('Don’t wait')], {encoding: 'utf8'});
   assert.equal(bad.status, 1);

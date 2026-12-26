@@ -32,7 +32,7 @@ for (const [size, viewport] of Object.entries(SIZES))
       const [previous, next] = [button(page, 'Previous period'), button(page, 'Next period')];
 
       await expect(tab('Month')).toHaveAttribute('aria-selected', 'true');
-      await expect(layer(page)).toContainText('So far, through 12 Oct');
+      await expect(layer(page)).toContainText('So far, to 12 Oct');
       await expect(next).toBeDisabled();
       await expect(button(page, 'Show 1 – 31 Oct')).toBeVisible();
 
