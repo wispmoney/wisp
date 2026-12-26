@@ -84,7 +84,7 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     'Example MobileSat 14 Nov€15.00',
   ]);
   const latest = home(page).section('Latest transactions');
-  await expect(latest.getByRole('listitem')).toHaveCount(6);
+  await expect(latest.getByRole('listitem')).toHaveCount(3);
   await expect(latest.getByRole('listitem').first()).toHaveText(
     /3 NovExample Gym.*Health and fitness.*-€20\.50$/,
   );
@@ -101,6 +101,7 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     ]);
   await expectAccessible(page);
 
+  const november = `date=${encodeURIComponent('{"from":"2026-11-01","to":"2026-11-30"}')}`;
   const series = /^\/upcoming\?series=[0-9a-f]{32}$/;
   const mobile = await standsOut
     .getByRole('link', {name: /^Example Mobile went up/})
@@ -122,9 +123,9 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     [coming.getByRole('link', {name: '1 more', exact: true}), '/upcoming'],
     [
       latest.getByRole('link', {name: /^Example Gym.*3 Nov/}),
-      `/transactions?transactionId=${idOf('Example Gym', '2026-11-03')}`,
+      `/transactions?${november}&transactionId=${idOf('Example Gym', '2026-11-03')}`,
     ],
-    [latest.getByRole('link', {name: 'All', exact: true}), '/transactions'],
+    [latest.getByRole('link', {name: 'All', exact: true}), `/transactions?${november}`],
   ] as const)
     await expect(link).toHaveAttribute('href', href);
 });
@@ -336,7 +337,8 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
 
-  const {balance, chart, heldBack, missingDays, countedDays, periodButton, section} = home(page);
+  const {balance, chart, heldBack, latest, missingDays, countedDays, periodButton, section} =
+    home(page);
   await expect(periodButton).toHaveText('October 2026');
   await expect(countedDays).toHaveText('1 – 28 Oct');
   await expect(chart).toHaveAttribute('aria-valuemax', '31');
@@ -347,7 +349,9 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(section('Coming up').getByRole('listitem')).toHaveText([
     'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
-  await expect(section('Latest transactions').getByRole('listitem')).toHaveCount(6);
+  await expect(latest).toHaveAccessibleName('Up to 31 Oct');
+  await expect(latest.getByRole('listitem')).toHaveCount(6);
+  await expect(latest.getByRole('listitem').first()).toContainText('27 Oct');
 
   await bankData({
     bankName: 'Sample Bank',
@@ -402,8 +406,8 @@ for (const {device, viewport, balanceLinks} of [
       [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
       [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
-      [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions$/],
-      [section('Latest transactions').getByRole('link').last(), /\/transactions\?transactionId=/],
+      [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions\?date=/],
+      [section('Latest transactions').getByRole('link').last(), /\/transactions\?.*transactionId=/],
     ] as const) {
       await link.focus();
       const before = await boxOf(link);

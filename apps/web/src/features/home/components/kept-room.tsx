@@ -1,31 +1,27 @@
 import {type ReactNode, useRef, useState} from 'react';
 
-import {useMeasured} from '@/components/core/use-measured';
+import {useMeasured, widthOf} from '@/components/core/use-measured';
 
 import {roomOf} from '../utils/section-counts';
 
-export function KeptRoom({
-  isFailed,
-  scope,
-  children,
-}: {
-  isFailed: boolean;
-  scope: string;
-  children: ReactNode;
-}) {
+export function KeptRoom({isKept, children}: {isKept: boolean; children: ReactNode}) {
   const room = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState({scope, height: 0});
+  const [kept, setKept] = useState({width: 0, height: 0});
   useMeasured(
     room,
-    isFailed ? scope : null,
+    `${isKept} ${kept.width}`,
     () => [],
-    (element) => setFailed({scope, height: roomOf(element)}),
+    (element) => {
+      const width = widthOf(element);
+      const height = roomOf(element);
+      if (width !== kept.width) setKept({width, height: 0});
+      else if (isKept && height > kept.height) setKept({width, height});
+    },
   );
-  const height = failed.scope === scope ? failed.height : 0;
   return (
     <div
       ref={room}
-      style={isFailed || height === 0 ? undefined : {minHeight: height}}
+      style={kept.height ? {minHeight: kept.height} : undefined}
       className='empty:hidden'
     >
       {children}

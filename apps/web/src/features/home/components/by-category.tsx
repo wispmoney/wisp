@@ -14,11 +14,11 @@ import {useOpenerLinks} from '@/hooks/use-opener';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
-import {useRememberedRoom} from '../hooks/use-remembered-room';
 import type {CountedDays, PeriodDays} from '../utils/counted-days';
 import {categoryRowCount} from '../utils/section-counts';
 import {CountedRange} from './counted-range';
 import {HomeSection, SectionNote} from './home-section';
+import {RememberedRoom} from './remembered-room';
 
 const sum = (cents: (number | null)[]) =>
   cents.some((one) => one === null) ? null : cents.reduce<number>((all, one) => all + one!, 0);
@@ -44,13 +44,9 @@ export function ByCategory({
   counted: CountedDays;
   chosen: string[] | undefined;
   onReset: () => void;
-  remembersAs: 'categories' | 'chosenCategories' | undefined;
+  remembersAs: 'categories' | 'chosenCategories';
 }) {
   const linkFrom = useOpenerLinks('categories');
-  const content = useRememberedRoom<HTMLDivElement>(
-    `${remembersAs ?? 'categories'}Room`,
-    remembersAs !== undefined,
-  );
   const {categories, through, isPicked, share} = counted;
   const money = (cents: number) => centsMoney(cents, pace.baseCurrency ?? 'EUR');
   const amountOf = (cents: number | null) => (cents === null ? '—' : money(cents));
@@ -83,60 +79,62 @@ export function ByCategory({
         />
       }
     >
-      {categories.length === 0 ? (
-        <SectionNote>No spending in this period.</SectionNote>
-      ) : (
-        <div ref={content}>
-          <div className='pt-1 pb-2'>
-            <ShareBar
-              filled={share}
-              parts={categories.map(({category, cents}) => ({
-                key: category,
-                size: cents ?? 0,
-                tone: category === 'UNCATEGORIZED' ? undefined : categoryMark(category).tone,
-              }))}
-            />
-          </div>
-          <FigureRoom as='column' longest={widest(periodDays.categories)}>
-            <RowList>
-              {shown.map(({category, cents}) => {
-                const link = categoryLink(category, {
-                  period,
-                  from: pace.start,
-                  to: through.date,
-                  accounts,
-                  isPart: isPicked,
-                });
-                return (
+      <RememberedRoom as={`${remembersAs}Room`}>
+        {categories.length === 0 ? (
+          <SectionNote>No spending in this period.</SectionNote>
+        ) : (
+          <>
+            <div className='pt-1 pb-2'>
+              <ShareBar
+                filled={share}
+                parts={categories.map(({category, cents}) => ({
+                  key: category,
+                  size: cents ?? 0,
+                  tone: category === 'UNCATEGORIZED' ? undefined : categoryMark(category).tone,
+                }))}
+              />
+            </div>
+            <FigureRoom as='column' longest={widest(periodDays.categories)}>
+              <RowList>
+                {shown.map(({category, cents}) => {
+                  const link = categoryLink(category, {
+                    period,
+                    from: pace.start,
+                    to: through.date,
+                    accounts,
+                    isPart: isPicked,
+                  });
+                  return (
+                    <SpendingRow
+                      key={category}
+                      link={link}
+                      opener={category}
+                      onClick={linkFrom(category, link).onClick}
+                      mark={<SpendingCategoryMark category={category} />}
+                      label={categoryLabel(category)}
+                      amount={amountOf(cents)}
+                      widestAmount={widestOf[category]}
+                      quiet={isQuiet(cents)}
+                    />
+                  );
+                })}
+                {rest.length > 0 && (
                   <SpendingRow
-                    key={category}
-                    link={link}
-                    opener={category}
-                    onClick={linkFrom(category, link).onClick}
-                    mark={<SpendingCategoryMark category={category} />}
-                    label={categoryLabel(category)}
-                    amount={amountOf(cents)}
-                    widestAmount={widestOf[category]}
-                    quiet={isQuiet(cents)}
+                    link={trends}
+                    opener='more'
+                    onClick={linkFrom('more', trends).onClick}
+                    mark={<Mark icon={<Ellipsis />} />}
+                    label={`${rest.length} more`}
+                    amount={amountOf(restCents)}
+                    widestAmount={widest(periodDays.categories.slice(rows.shown)).text}
+                    quiet={isQuiet(restCents)}
                   />
-                );
-              })}
-              {rest.length > 0 && (
-                <SpendingRow
-                  link={trends}
-                  opener='more'
-                  onClick={linkFrom('more', trends).onClick}
-                  mark={<Mark icon={<Ellipsis />} />}
-                  label={`${rest.length} more`}
-                  amount={amountOf(restCents)}
-                  widestAmount={widest(periodDays.categories.slice(rows.shown)).text}
-                  quiet={isQuiet(restCents)}
-                />
-              )}
-            </RowList>
-          </FigureRoom>
-        </div>
-      )}
+                )}
+              </RowList>
+            </FigureRoom>
+          </>
+        )}
+      </RememberedRoom>
     </HomeSection>
   );
 }

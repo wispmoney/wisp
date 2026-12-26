@@ -16,11 +16,11 @@ import {
   staggerHome,
 } from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, setTextSize, visibleText} from '../../utils/layout';
-import {placedOn, recordPlaces} from '../../utils/placed';
+import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {READ_TRIES, recordQueries} from '../../utils/requests';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 test.beforeEach(async ({page, bankData}) => {
   await bankData(standingOutHome());
@@ -219,6 +219,72 @@ for (const {when, latest, isLate, width} of [
     expect(placed.filter(({places}) => places.length > 1)).toEqual([]);
   });
 
+const manyAccounts = (count: number) => ({
+  statementFiles: true,
+  accounts: Array.from({length: count}, (_, index) => ({
+    name: `Example account ${index + 1}`,
+    alias: `Example account ${index + 1}`,
+    bankName: 'ING',
+    balance: '10.00',
+    transactions: [],
+  })),
+});
+
+for (const {accounts, width, text} of [
+  {accounts: 2, width: 1440, text: '100%'},
+  {accounts: 12, width: 1440, text: '100%'},
+  {accounts: 12, width: 1000, text: '150%'},
+])
+  test(`at ${width}px and ${text} text, on a first visit with ${accounts} accounts whose balance comes last, nothing readable moves`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(20_000);
+    await bankData(manyAccounts(accounts - 1));
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, text);
+    await recordPlaces(page);
+    const staggered = await staggerHome(page, [['**/bank-connections', 3500]]);
+    try {
+      await page.goto('/');
+      await expect(page.getByText('Loading the rest of Home')).toBeAttached();
+    } finally {
+      staggered.release();
+    }
+    await expect(home(page).balance.getByRole('listitem')).toHaveCount(accounts);
+    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expectLoaded(page.getByRole('main'));
+    expect(await movedPlaces(page)).toEqual([]);
+  });
+
+test('a reload of a chosen period, and going back to it, loads with the rows it had', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectLoaded(page.getByRole('main'));
+  await page.goto('/?period=2026-10-01');
+  const {section} = home(page);
+  await expect(section('By category')).toContainText('€');
+  await expectLoaded(page.getByRole('main'));
+  const places = async () =>
+    Promise.all(
+      ['By category', 'Stands out this month', 'Coming up'].map((name) => boxOf(section(name))),
+    );
+  const loaded = await places();
+  const reads = await holdRequests(page, PACE);
+  try {
+    await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+    await page.reload();
+    await expect(section('By category').locator('[aria-busy="true"]')).toBeVisible();
+    await expect(section('Coming up')).toContainText('Example Mobile');
+    expect(layoutShifts(loaded, await places())).toEqual([]);
+  } finally {
+    reads();
+  }
+  await expect(section('By category')).toContainText('€');
+  expect(layoutShifts(loaded, await places())).toEqual([]);
+});
+
 test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
   page,
 }) => {
@@ -389,8 +455,46 @@ for (const width of [390, 1440])
     failing = false;
     await spending.getByRole('button', {name: 'Try again'}).click();
     await expect(figure).toHaveText('€1,700.50');
-    expect((await boxOf(below)).y).toBeCloseTo(y, 0);
+    expect(layoutShifts(y, (await boxOf(below)).y)).toEqual([]);
   });
+
+for (const {url, name} of [
+  {url: '**/bank-connections', name: 'Total balance'},
+  {url: '**/bank-transactions/review-counts', name: 'Needs you'},
+  {url: '**/bank-transactions/stands-out?**', name: 'Stands out this month'},
+  {url: '**/recurring-series?**', name: 'Coming up'},
+])
+  for (const width of [390, 1000])
+    test(`at ${width}px and 150% text, when ${name} fails on a first visit, what follows keeps its place after Try again`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await setTextSize(page, '150%');
+      let failing = true;
+      await refuse(page, url, () => failing);
+      await page.goto('/');
+      const retry = page.getByRole('button', {name: 'Try again'});
+      await expect(retry).toBeVisible();
+      await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+      await expectLoaded(page);
+      const places = () =>
+        page
+          .getByRole('main')
+          .getByRole('region')
+          .evaluateAll((all) => {
+            const from = all[0].getBoundingClientRect().top;
+            return all.map((one) => [
+              one.getAttribute('aria-label'),
+              one.getBoundingClientRect().top - from,
+            ]);
+          });
+      const failed = await places();
+      failing = false;
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      await expectLoaded(page);
+      expect(layoutShifts(failed, await places())).toEqual([]);
+    });
 
 const isMonthOfAll = (query: URLSearchParams) =>
   query.has('scope[period]') && asksForAllAccounts(query);
@@ -498,11 +602,11 @@ for (const text of ['100%', '150%'])
       release();
     }
     await expect(page.getByRole('alert')).toHaveText("Couldn't load your balance");
-    expect(await top()).toBeCloseTo(loading, 0);
+    expect(layoutShifts(loading, await top())).toEqual([]);
     failing = false;
     await page.getByRole('button', {name: 'Try again'}).click();
     await expect(phoneBalance).toContainText('€24,300');
-    expect(await top()).toBeCloseTo(loading, 0);
+    expect(layoutShifts(loading, await top())).toEqual([]);
   });
 
 for (const {device, viewport} of [

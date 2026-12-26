@@ -1,5 +1,5 @@
 import type {BankConnection} from '@wisp/contracts';
-import {type ComponentProps, type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ComponentProps, type ReactNode, useEffect, useState} from 'react';
 
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
@@ -9,7 +9,7 @@ import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-se
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {periodDrill} from '@/features/banking/utils/drill-links';
-import {noData} from '@/features/banking/utils/no-data';
+import {noPaceData} from '@/features/banking/utils/no-data';
 import {shownPeriod} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {
@@ -35,6 +35,7 @@ import type {HomeSearch} from '../utils/home-search';
 import {
   STANDS_OUT_ROWS,
   categoryRowCount,
+  hasAccountCount,
   hasSectionCounts,
   latestRows,
   readSectionCounts,
@@ -51,10 +52,12 @@ import {HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsCount, NeedsYou} from './needs-you';
+import {RememberedRoom} from './remembered-room';
 import {SpendingPanel} from './spending-panel';
 import {StandsOut} from './stands-out';
 
 const FIGURES: readonly HomeSectionKey[] = ['categories', 'standsOut'];
+const FOLLOWS_PERIOD: HomeSectionKey[] = ['categories', 'latest'];
 const RESTS_AFTER_MS = 120;
 
 export function HomeSections({
@@ -102,9 +105,9 @@ export function HomeSections({
   const reading = useSpendingReading(today, scope);
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
-  const everything = useLatestTransactions();
-  const isEmptyKnown = !mayBeEmpty || Boolean(everything.data?.total);
-  const isBelieved = (hasData: boolean) => hasData || isEmptyKnown;
+  const hasData = Boolean(reading.data?.firstDate);
+  const isEmptyKnown = !mayBeEmpty || hasData;
+  const isBelieved = (hasAny: boolean) => hasAny || isEmptyKnown;
   const {
     needs,
     failure: needsFailure,
@@ -144,22 +147,28 @@ export function HomeSections({
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
 
+  const missing = (pace && noPaceData(pace, period)) ?? undefined;
   const pickedDay = usePickedDay(search.day);
-  const chart = useRef<HTMLDivElement>(null);
   const inPeriod = pace && periodDays(pace, today);
   const counted = (inPeriod && countedDays(inPeriod, pickedDay.day)) ?? undefined;
-  const restedDay = useDebouncedValue(
-    counted?.isPicked ? counted.through.date : undefined,
-    RESTS_AFTER_MS,
-  );
+  const isPartOfPeriod = (day: string | undefined) =>
+    day !== undefined && period.start <= day && day < (period.isRunning ? today : period.end);
+  const addressedDay = isPartOfPeriod(pickedDay.day) ? pickedDay.day : undefined;
+  const countedDay = counted?.isPicked ? counted.through.date : undefined;
+  const throughDay = counted ? countedDay : addressedDay;
+  const lastRested = useDebouncedValue(throughDay, RESTS_AFTER_MS);
+  const restedDay = isPartOfPeriod(lastRested) ? lastRested : undefined;
   const listPeriod = JSON.stringify(scope);
-  const latestTo = restedDay ?? (isAsked && !asked.isRunning ? asked.end : undefined);
-  const latest = useLatestTransactions({to: latestTo, accounts});
-  const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo ?? ''}`});
-  const listed = useHeldAnswer(isEmptyKnown ? latest.answer : undefined, listPeriod);
-  const isPart = isAsked || counted?.isPicked;
+  const latestTo = restedDay ?? period.end;
+  const wholePeriod = useLatestTransactions({days: {from: period.start, to: period.end}, accounts});
+  const latest = useLatestTransactions({days: {from: period.start, to: latestTo}, accounts});
+  const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo}`});
+  const isPeriodKnown = isAsked || Boolean(pace ?? spendingFailure);
+  const isListBelieved = isPeriodKnown && isBelieved(Boolean(latest.data?.transactions.length));
+  const listed = useHeldAnswer(isListBelieved ? latest.answer : undefined, listPeriod);
+  const headedTo = (to: string) => (to === period.end && period.isRunning ? undefined : to);
   const allTransactions: TransactionsSearch = {
-    ...(isPart && periodDrill(period.start, counted?.through.date ?? period.end)),
+    ...periodDrill(period.start, throughDay ?? period.end),
     ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
   };
 
@@ -177,24 +186,49 @@ export function HomeSections({
   const due = dueRead && isBelieved(dueRead.shown.length > 0) ? dueRead : undefined;
 
   const rows = latestRows(wide);
-  const categoriesView = accounts ? 'chosenCategories' : 'categories';
-  const hasSeenChosen = Boolean(accounts) && counts.chosenCategories >= 0;
-  const latestCount = everything.data && Math.min(rows, everything.data.transactions.length);
+  const isChosen = isAsked || accounts !== undefined;
+  const view = isChosen
+    ? ({
+        categories: 'chosenCategories',
+        latest: 'chosenLatest',
+        notes: 'chosenNotesRoom',
+        delta: 'chosenDeltaRoom',
+      } as const)
+    : ({
+        categories: 'categories',
+        latest: 'latest',
+        notes: 'notesRoom',
+        delta: 'deltaRoom',
+      } as const);
+  const seen = (part: 'categories' | 'latest') => (counts[view[part]] < 0 ? part : view[part]);
+  const periodRows = isListBelieved
+    ? wholePeriod.data && Math.min(rows, wholePeriod.data.transactions.length)
+    : undefined;
+  const latestCount = periodRows && Math.max(1, periodRows);
   const standsOutCount = standsOut && Math.min(STANDS_OUT_ROWS, standsOut.items.length);
   const dueCount = due?.shown.length;
   const dueMore = due?.more ?? 0;
-  const categoryCount = !isAsked && pace ? categoryRowCount(pace.categories.length).all : undefined;
+  const categoryCount = pace && Math.max(1, categoryRowCount(pace.categories.length).all);
   const isRead = connections !== undefined;
   useEffect(() => {
     if (hasNotes !== undefined && !isAsked) rememberSectionCounts({hasNotes: Number(hasNotes)});
   }, [hasNotes, isAsked]);
   useEffect(() => {
     if (!isRead) return;
-    if (categoryCount !== undefined) rememberSectionCounts({[categoriesView]: categoryCount});
-    if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
+    if (categoryCount !== undefined) rememberSectionCounts({[view.categories]: categoryCount});
+    if (latestCount !== undefined) rememberSectionCounts({[view.latest]: latestCount});
     if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
     if (dueCount !== undefined) rememberSectionCounts({due: dueCount, dueMore});
-  }, [isRead, categoriesView, categoryCount, latestCount, standsOutCount, dueCount, dueMore]);
+  }, [
+    isRead,
+    view.categories,
+    view.latest,
+    categoryCount,
+    latestCount,
+    standsOutCount,
+    dueCount,
+    dueMore,
+  ]);
 
   const loaded: Record<HomeSectionKey, unknown> = {
     categories: pace,
@@ -210,25 +244,28 @@ export function HomeSections({
     coming: comingFailure,
     latest: latestFailure,
   };
-  usePageContent(!band && Boolean(pace) && sections.every((key) => loaded[key] !== undefined));
+  usePageContent(
+    !band &&
+      reporting.fetchStatus !== 'fetching' &&
+      Boolean(pace) &&
+      sections.every((key) => loaded[key] !== undefined),
+  );
   const firstVisit = useFirstVisit({
     columns: [main, wide ? ['balance', ...side] : side],
     isRoomKnown: isRoomKnown || hasBand,
     isInTime: isVisitInTime,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
     isAnswered: (key) =>
-      key === 'balance' ? known || failure !== undefined : Boolean(loaded[key] ?? failures[key]),
+      key === 'balance'
+        ? (known && isRead) || failure !== undefined
+        : Boolean(loaded[key] ?? failures[key]),
   });
   const rowsLoading: Record<HomeSectionKey, number> = {
-    categories: hasSeenChosen ? counts.chosenCategories : counts.categories,
+    categories: counts[seen('categories')],
     needs: hasSectionCounts(['needs']) ? counts.needs : 1,
     standsOut: Math.min(STANDS_OUT_ROWS, counts.standsOut),
     coming: counts.due,
-    latest: Math.min(rows, counts.latest),
-  };
-  const reset = () => {
-    pickedDay.reset();
-    chart.current?.focus({preventScroll: true});
+    latest: Math.min(rows, counts[seen('latest')]),
   };
 
   const rangeRoom = <CountedRange period={period} />;
@@ -236,22 +273,21 @@ export function HomeSections({
   const content: Record<HomeSectionKey, ReactNode> = {
     categories: pace && (
       <>
-        {inPeriod && counted ? (
+        {inPeriod && counted && !missing ? (
           <ByCategory
             pace={pace}
             period={period}
             periodDays={inPeriod}
             counted={counted}
             chosen={accounts}
-            onReset={reset}
-            remembersAs={isAsked ? undefined : categoriesView}
+            onReset={pickedDay.reset}
+            remembersAs={view.categories}
           />
         ) : (
           <HomeSection part='categories' note={rangeRoom}>
-            <SectionNote>
-              {noData({...pace, through: pace.scope.through}, period)?.detail ??
-                'No spending in this period.'}
-            </SectionNote>
+            <RememberedRoom as={`${view.categories}Room`}>
+              <SectionNote>{missing?.detail ?? 'No spending in this period.'}</SectionNote>
+            </RememberedRoom>
           </HomeSection>
         )}
       </>
@@ -262,11 +298,13 @@ export function HomeSections({
     latest: listed && (
       <LatestTransactions
         transactions={listed.transactions.slice(0, rows)}
-        to={listed.to}
-        pickedDay={listed.to === restedDay ? restedDay : undefined}
+        headedTo={headedTo(listed.to!)}
+        pickedDay={listed.to === period.end ? undefined : listed.to}
         today={today}
         all={allTransactions}
-        roomFor={counted?.isPicked ? Math.min(rows, everything.data?.transactions.length ?? 0) : 0}
+        roomFor={periodRows ?? 0}
+        remembersAs={view.latest}
+        nothing={missing?.detail ?? 'No transactions in this period.'}
       />
     ),
   };
@@ -278,10 +316,8 @@ export function HomeSections({
     latest: "Couldn't load your latest transactions",
   };
   const heights: Partial<Record<HomeSectionKey, number>> = {
-    ...(!isAsked && {
-      categories: hasSeenChosen ? counts.chosenCategoriesRoom : counts.categoriesRoom,
-      latest: counts.latestRoom,
-    }),
+    categories: counts[`${seen('categories')}Room`],
+    latest: counts[`${seen('latest')}Room`],
     needs: counts.needsRoom,
     standsOut: counts.standsOutRoom,
     coming: counts.dueRoom,
@@ -305,7 +341,7 @@ export function HomeSections({
       ),
     },
     latest: {
-      ...latestHeading(latestTo, today),
+      ...latestHeading(headedTo(latestTo), today),
       action: <AllTransactionsLink search={allTransactions} />,
     },
   };
@@ -341,8 +377,7 @@ export function HomeSections({
         {keys.filter(isShown).map((key) => (
           <KeptRoom
             key={key}
-            isFailed={saysFailed(key)}
-            scope={key === 'categories' ? listPeriod : ''}
+            isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}
           </KeptRoom>
@@ -353,6 +388,7 @@ export function HomeSections({
             sections={grey.map((part) => ({
               part,
               count: rowsLoading[part],
+              height: heights[part],
               ...headings[part],
             }))}
           />
@@ -374,10 +410,12 @@ export function HomeSections({
               search={search}
               pace={pace}
               firstDate={reading.data?.firstDate ?? undefined}
+              missing={missing}
+              remembersAs={view}
+              rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
               periodDays={inPeriod}
               counted={counted}
               pickedDay={pickedDay}
-              chart={chart}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
               isRoomKnown={isRoomKnown}
@@ -396,7 +434,9 @@ export function HomeSections({
               now={now}
               accounts={{
                 total: counts.balanceRoom,
-                count: counts.accounts,
+                count: hasAccountCount()
+                  ? counts.accounts
+                  : (all.data?.scope.bankAccountIds.length ?? counts.accounts),
                 height: counts.accountsRoom,
               }}
             />

@@ -141,7 +141,7 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   failing = false;
   await retry.click();
   await expect(section).not.toContainText("Couldn't check for new statements");
-  expect(await between()).toBeCloseTo(whileFailed, 0);
+  expect(layoutShifts(whileFailed, await between())).toEqual([]);
 });
 
 for (const {name, viewport, pickTwelfth} of [

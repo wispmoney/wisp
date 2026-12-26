@@ -8,6 +8,7 @@ import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refres
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
+import type {DayRange} from '@/features/banking/utils/report-period';
 import {api} from '@/utils/api';
 
 const standsOutQueryOptions = (asOf: string) =>
@@ -25,15 +26,15 @@ export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
 
 const LATEST_TRANSACTIONS = 10;
 
-export type LatestChoice = {to: string | undefined; accounts: string[] | undefined};
+type LatestChoice = {days: DayRange; accounts: string[] | undefined};
 
-export function useLatestTransactions({to, accounts}: Partial<LatestChoice> = {}) {
+export function useLatestTransactions({days, accounts}: Partial<LatestChoice> = {}) {
   const query = useTransactionPages(
-    to || accounts
-      ? [...dashboardQueryKeys.recentTransactions, to ?? null, accounts ?? null]
+    days
+      ? [...dashboardQueryKeys.recentTransactions, days.from, days.to, accounts ?? null]
       : dashboardQueryKeys.recentTransactions,
     appendBankTransactionFilterParams(new URLSearchParams(), {
-      date: to ? {to} : undefined,
+      date: days,
       bankAccountIds: accounts,
     }),
     {
@@ -43,6 +44,7 @@ export function useLatestTransactions({to, accounts}: Partial<LatestChoice> = {}
     },
   );
   const page = query.data?.pages[0];
+  const to = days?.to;
   return {
     data: page,
     answer: useMemo(() => page && {...page, to}, [page, to]),

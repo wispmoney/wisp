@@ -6,7 +6,12 @@ const PAGE = 'home';
 
 const FIRST = {
   line: 1,
+  layout: 0,
   hasNotes: 1,
+  notesRoom: 0,
+  chosenNotesRoom: 0,
+  deltaRoom: 0,
+  chosenDeltaRoom: 0,
   balanceRoom: 0,
   accounts: 1,
   accountsRoom: 0,
@@ -14,6 +19,8 @@ const FIRST = {
   categoriesRoom: 0,
   chosenCategories: -1,
   chosenCategoriesRoom: 0,
+  chosenLatest: -1,
+  chosenLatestRoom: 0,
   needs: 0,
   needsRoom: 0,
   standsOut: 3,
@@ -26,9 +33,33 @@ const FIRST = {
 };
 export type SectionCounts = typeof FIRST;
 
-export const readSectionCounts = () => readRowCounts(PAGE, FIRST);
-export const rememberSectionCounts = (counts: Partial<SectionCounts>) =>
+export type RoomKey = Extract<keyof SectionCounts, `${string}Room`>;
+
+const NO_ROOMS = Object.fromEntries(
+  Object.keys(FIRST)
+    .filter((key) => key.endsWith('Room'))
+    .map((key) => [key, 0]),
+) as Record<RoomKey, number>;
+
+const layoutNow = () =>
+  window.innerWidth * 1000 + parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+export function readSectionCounts(): SectionCounts {
+  const saved = readRowCounts(PAGE, FIRST);
+  return saved.layout === layoutNow() ? saved : {...saved, ...NO_ROOMS};
+}
+
+export const rememberSectionCounts = (counts: Partial<Omit<SectionCounts, RoomKey>>) =>
   rememberRowCounts(PAGE, counts);
+
+export function rememberRoom(room: RoomKey, element: HTMLElement) {
+  const layout = layoutNow();
+  const isSameLayout = readRowCounts(PAGE, FIRST).layout === layout;
+  rememberRowCounts(PAGE, {
+    ...(isSameLayout ? undefined : {...NO_ROOMS, layout}),
+    [room]: roomOf(element),
+  });
+}
 
 export const roomOf = (element: HTMLElement) =>
   Math.round(element.getBoundingClientRect().height * 1000) / 1000;
@@ -46,6 +77,8 @@ export const hasSectionCounts = (sections: HomeSectionKey[]) =>
     PAGE,
     sections.map((section) => COUNT_OF[section]),
   );
+
+export const hasAccountCount = () => hasRowCounts(PAGE, ['accounts']);
 
 export const STANDS_OUT_ROWS = 3;
 export const latestRows = (wide: boolean) => (wide ? 6 : 4);

@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, type RefObject, useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -39,11 +39,11 @@ type SpendingReadingProps = {
   names: (id: string) => string;
   chosen: string[] | undefined;
   pickedDay: PickedDay;
-  chart?: RefObject<HTMLDivElement | null>;
   noData: string;
   isRoomKnown: boolean;
   failed?: ReactNode;
   against: Against;
+  deltaRoom?: (delta: ReactNode) => ReactNode;
   above?: (picked: SpendingDay | null) => ReactNode;
   children?: ReactNode;
 };
@@ -59,24 +59,23 @@ export function SpendingReading({
   names,
   chosen,
   pickedDay,
-  chart: givenChart,
   noData,
   isRoomKnown,
   failed,
   against,
+  deltaRoom = (delta) => delta,
   above,
   children,
 }: SpendingReadingProps) {
   const leave = useLeavePage();
   const linkFrom = useOpenerLinks(part);
+  const {chart, save} = pickedDay;
   const compares = {against: against.value, today};
   const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
   const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
   const found = days.findIndex(({date}) => date === pickedDay.day);
   const picked = found >= 0 ? found : null;
-  const ownChart = useRef<HTMLDivElement>(null);
-  const chart = givenChart ?? ownChart;
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
@@ -106,23 +105,22 @@ export function SpendingReading({
         longest={longestFigure(currency, [...days, ...unscopedDays])}
         picked={picked !== null}
         link={day?.known && links ? toRows('figure', links.through) : undefined}
-        onReset={() => {
-          pickedDay.reset();
-          chart.current?.focus({preventScroll: true});
-        }}
+        onReset={pickedDay.reset}
       />
-      <SpendingDelta
-        today={today}
-        pace={pace}
-        room={room}
-        startedAccounts={startedAccounts}
-        reading={reading}
-        day={day}
-        currency={currency ?? fallbackCurrency}
-        names={names}
-        against={against}
-        noData={noData}
-      />
+      {deltaRoom(
+        <SpendingDelta
+          today={today}
+          pace={pace}
+          room={room}
+          startedAccounts={startedAccounts}
+          reading={reading}
+          day={day}
+          currency={currency ?? fallbackCurrency}
+          names={names}
+          against={against}
+          noData={noData}
+        />,
+      )}
       {pace && currency && days.length > 0 ? (
         <LineChart
           ref={chart}
@@ -139,7 +137,7 @@ export function SpendingReading({
           onPick={(index) =>
             pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
           }
-          onSettle={pickedDay.save}
+          onSettle={save}
           onOpen={() => {
             if (!day?.known || !links) return;
             const rows = {to: '/transactions', search: links.through} as const;

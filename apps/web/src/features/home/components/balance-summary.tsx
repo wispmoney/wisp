@@ -1,16 +1,13 @@
 import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
-import {useEffect, useRef} from 'react';
+import {type ReactNode, useEffect} from 'react';
 
-import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {SmallCents} from '@/components/core/total';
-import {useRetry} from '@/components/core/use-retry';
-import {describeFailure} from '@/components/shared/load-failure';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
@@ -23,6 +20,7 @@ import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {cn} from '@/utils/cn';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
@@ -35,8 +33,12 @@ type BalanceProps = {
   now: number;
 };
 
-const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
-  balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
+const USUAL_TOTAL = {amount: 10_000, currency: 'EUR'};
+
+function totalText(balance: ReturnType<typeof useBalance>): FigureText {
+  const total = balance ? balance.total : USUAL_TOTAL;
+  return total ? smallCents(total.amount, total.currency) : {text: '—'};
+}
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
   if (!balance) return <WordBone className='w-[4.5em]' />;
@@ -62,9 +64,6 @@ export function BalanceButton({connections, failure, now}: BalanceProps) {
 }
 
 function FailedBalance({failure}: {failure: Failure}) {
-  const root = useRef<HTMLDivElement>(null);
-  const {retrying, tries, retry} = useRetry(root, failure.retry);
-  const {offline} = describeFailure(failure.error);
   return (
     <div className='relative min-w-0 flex-1 font-text'>
       <span aria-hidden className='invisible flex min-h-control flex-col justify-center'>
@@ -75,25 +74,8 @@ function FailedBalance({failure}: {failure: Failure}) {
           </Figure>
         </strong>
       </span>
-      <div
-        ref={root}
-        data-opener-part='balance'
-        className='absolute inset-0 flex flex-col items-start justify-center'
-      >
-        <small key={tries} role='alert' className='block max-w-full truncate text-detail text-ink'>
-          {offline ? "You're offline" : "Couldn't load your balance"}
-        </small>
-        <Button
-          variant='text'
-          height='line'
-          data-retry
-          busy={retrying}
-          busyLabel='Trying again…'
-          waitsAt='start'
-          onClick={retry}
-        >
-          Try again
-        </Button>
+      <div data-opener-part='balance' className='absolute inset-0 flex items-center'>
+        <FailedLoad size='header' title="Couldn't load your balance" failure={failure} />
       </div>
     </div>
   );
@@ -169,6 +151,27 @@ export function BalanceColumn({
   );
 }
 
+const ACCOUNT_LINE =
+  '@container flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 py-1.5 text-control text-ink';
+
+function AccountWords({mark, name, amount}: {mark: ReactNode; name: ReactNode; amount: ReactNode}) {
+  return (
+    <>
+      <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
+        {mark}
+        <span className='min-w-0 wrap-anywhere'>{name}</span>
+      </span>
+      {amount}
+    </>
+  );
+}
+
+const AccountAmount = ({text, children = text}: {text: string; children?: ReactNode}) => (
+  <Figure size='control' longest={{text}} className='ml-auto'>
+    {children}
+  </Figure>
+);
+
 function BalanceDetail({
   balance,
   now,
@@ -218,16 +221,21 @@ function BalanceDetail({
       {!balance && (
         <div
           style={accounts.height ? {height: accounts.height} : undefined}
-          className='mt-4 overflow-hidden border-t border-rule'
+          className='mt-4 flex flex-col overflow-hidden border-t border-rule'
         >
           {Array.from({length: accounts.count}, (_, index) => (
-            <div
-              key={index}
-              className='flex min-h-row items-center gap-2.5 border-b border-rule py-1.5 text-control'
-            >
-              <LineBone className='size-bank-mark' />
-              <WordBone className='w-32' />
-              <WordBone className='ml-auto w-16' />
+            <div key={index} className='flex min-h-row grow border-b border-rule'>
+              <div className={ACCOUNT_LINE}>
+                <AccountWords
+                  mark={<LineBone className='size-bank-mark' />}
+                  name={<WordBone words='Example current account' />}
+                  amount={
+                    <AccountAmount text='€1,000.00'>
+                      <WordBone words='€1,000.00' />
+                    </AccountAmount>
+                  }
+                />
+              </div>
             </div>
           ))}
         </div>
@@ -241,19 +249,22 @@ function BalanceDetail({
               <li key={account.id} className='flex min-h-row border-b border-rule'>
                 <Link
                   {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
-                  className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
+                  className={cn(
+                    ACCOUNT_LINE,
+                    'hit-area rounded-focus focus-inside hit-side hover:text-action',
+                  )}
                 >
-                  <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
-                    <BankMark
-                      round
-                      name={bank.name}
-                      artwork={artwork(bank.name, bank.connection)}
-                    />
-                    <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
-                  </span>
-                  <Figure size='control' longest={{text: amount}} className='ml-auto'>
-                    {amount}
-                  </Figure>
+                  <AccountWords
+                    mark={
+                      <BankMark
+                        round
+                        name={bank.name}
+                        artwork={artwork(bank.name, bank.connection)}
+                      />
+                    }
+                    name={names.get(account.id)}
+                    amount={<AccountAmount text={amount} />}
+                  />
                 </Link>
               </li>
             );

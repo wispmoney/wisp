@@ -6,7 +6,7 @@ import {LoadingLabel} from '@/components/shared/loading';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
-import {SectionRowBones} from './home-bones';
+import {GreyRows} from './home-bones';
 import {SectionTop, type SectionTopProps} from './section-top';
 
 type SectionProps = Omit<SectionTopProps, 'title'> & {title?: string};
@@ -35,13 +35,9 @@ export function LoadingSection({
   if (count === 0) return null;
   return (
     <HomeSection part={part} {...heading}>
-      <div
-        aria-busy={!still || undefined}
-        style={height ? {height} : undefined}
-        className='flex flex-col overflow-hidden'
-      >
+      <div aria-busy={!still || undefined}>
         {!still && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
-        <SectionRowBones part={part} count={count} still={still} />
+        <GreyRows part={part} count={count} height={height} still={still} />
       </div>
     </HomeSection>
   );
@@ -59,14 +55,13 @@ type FailedProps = {
 } & ({title: string; failure: Failure} | {title?: undefined; children: ReactNode});
 
 export function FailedSection({part, note, count, height, ...failed}: FailedProps) {
-  const room = (
-    <div style={height ? {height} : undefined} className='flex flex-col overflow-hidden'>
-      <SectionRowBones part={part} count={count} still />
-    </div>
-  );
   return (
     <HomeSection part={part} note={note}>
-      <HoldRoom room={count > 0 ? [room] : []}>
+      <HoldRoom
+        room={
+          count > 0 ? [<GreyRows key='rows' part={part} count={count} height={height} still />] : []
+        }
+      >
         {failed.title === undefined ? (
           failed.children
         ) : (

@@ -20,7 +20,7 @@ export function SectionTop({part, title, note, action, headingRoom = []}: Sectio
         <SectionHeading key={index} title={HOME_SECTIONS[part]} action={action} {...heading} />
       ))}
     >
-      <div className='grid h-full content-center'>
+      <div className='grid h-full content-start'>
         <SectionHeading title={title} note={note} action={action} />
       </div>
     </HoldRoom>

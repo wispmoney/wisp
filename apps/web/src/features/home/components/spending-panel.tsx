@@ -1,7 +1,7 @@
 import {Link, useNavigate} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
-import type {ReactNode, RefObject} from 'react';
+import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
@@ -13,7 +13,7 @@ import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {againstOf} from '@/features/banking/utils/against';
 import {flowDrill} from '@/features/banking/utils/drill-links';
-import {noData} from '@/features/banking/utils/no-data';
+import type {MissingData} from '@/features/banking/utils/no-data';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {type ShownPeriod, comparisonOf, periodSearch} from '@/features/banking/utils/shown-period';
 import {chosenAccounts, comparedCents, ninesOver} from '@/features/banking/utils/spending-days';
@@ -27,6 +27,8 @@ import {centsMoney} from '@/utils/money';
 import {usePrefetchSpending} from '../api/use-home-reads';
 import type {CountedDays, PeriodDays} from '../utils/counted-days';
 import type {HomeSearch} from '../utils/home-search';
+import type {RoomKey} from '../utils/section-counts';
+import {RememberedRoom} from './remembered-room';
 
 type SpendingPanelProps = {
   today: string;
@@ -36,12 +38,14 @@ type SpendingPanelProps = {
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
   firstDate: string | undefined;
+  missing: MissingData | undefined;
+  remembersAs: {notes: RoomKey; delta: RoomKey};
+  rooms: {notes?: number; delta?: number};
   room: ScopedSpendingPace[];
   unscoped: ScopedSpendingPace | undefined;
   periodDays: PeriodDays | undefined;
   counted: CountedDays | undefined;
   pickedDay: PickedDay;
-  chart: RefObject<HTMLDivElement | null>;
   isRoomKnown: boolean;
   reachable: ScopeNotes[];
   startedAccounts: NewAccounts;
@@ -58,12 +62,14 @@ export function SpendingPanel({
   pace,
   shown,
   firstDate,
+  missing,
+  remembersAs,
+  rooms,
   room,
   unscoped,
   periodDays,
   counted,
   pickedDay,
-  chart,
   isRoomKnown,
   reachable,
   startedAccounts,
@@ -72,9 +78,9 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
+  const isRemembered = isRoomKnown && pace !== undefined;
   const navigate = useNavigate({from: '/'});
   const prefetch = usePrefetchSpending(today);
-  const missing = pace && noData({...pace, through: pace.scope.through}, period);
   return (
     <section
       aria-label='Spending'
@@ -100,13 +106,15 @@ export function SpendingPanel({
           />
         </div>
       </div>
-      <SpendingNotes
-        part='spending'
-        counted={failed ? undefined : shown}
-        reachable={failed ? [] : reachable}
-        chosen={search.accounts}
-        names={names}
-      />
+      <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
+        <SpendingNotes
+          part='spending'
+          counted={failed ? undefined : shown}
+          reachable={failed ? [] : reachable}
+          chosen={search.accounts}
+          names={names}
+        />
+      </RememberedRoom>
       <SpendingReading
         key={JSON.stringify([search.accounts, period.query])}
         part='spending'
@@ -119,8 +127,12 @@ export function SpendingPanel({
         names={names}
         chosen={search.accounts}
         pickedDay={pickedDay}
-        chart={chart}
         isRoomKnown={isRoomKnown}
+        deltaRoom={(delta) => (
+          <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
+            {delta}
+          </RememberedRoom>
+        )}
         against={againstOf(period, comparisonOf(undefined, period), {today, startDay})}
         failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
         noData={missing?.title ?? `No data for ${period.name} yet`}

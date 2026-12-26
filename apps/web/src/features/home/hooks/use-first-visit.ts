@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 
 import {startFont} from '@/utils/start-font';
 
-import {hasSectionCounts} from '../utils/section-counts';
+import {hasAccountCount, hasSectionCounts} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-names';
 
 type Part = HomeSectionKey | 'balance';
@@ -22,7 +22,10 @@ export function useFirstVisit({
 }) {
   const parts = columns.flat();
   const [isFirst] = useState(
-    () => !isRoomKnown || !hasSectionCounts(parts.filter((part) => part !== 'balance')),
+    () =>
+      !isRoomKnown ||
+      !hasSectionCounts(parts.filter((part) => part !== 'balance')) ||
+      (parts.includes('balance') && !hasAccountCount()),
   );
   const [hasHeadingFont, setHasHeadingFont] = useState(false);
   const [opened, setOpened] = useState<Part[]>([]);

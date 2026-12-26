@@ -73,7 +73,7 @@ async function openRecorded(
   const dates = page.waitForResponse('**/bank-connections/coverage?**');
   await page.goto(url);
   await expect(home(page).figure).toBeVisible();
-  await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+  await expect(home(page).latest).toContainText('Example Gym');
   await expectLoaded(page.getByRole('main'));
   await (await dates).finished();
 }
@@ -128,9 +128,7 @@ for (const {who, banks, note} of [
         await page.clock.install({time: HOME_NOW});
         await openRecorded(page);
         await expect(home(page).spending).toContainText(note);
-        await expect(
-          home(page).section('Latest transactions').getByRole('link').last(),
-        ).toBeVisible();
+        await expect(home(page).latest.getByRole('link').last()).toBeVisible();
         expect(await movedPlaces(page)).toEqual([]);
       });
 
