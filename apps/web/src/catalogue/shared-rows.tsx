@@ -420,6 +420,39 @@ function LinkRows() {
           secondValue='−€11.71'
         />
       </Specimen>
+      <Specimen state='Places to go: alone, open now, with a detail and long, and one that acts'>
+        <RowLink
+          data-sample='row-place'
+          look='place'
+          to='/'
+          leading={<Shapes aria-hidden />}
+          title='Categories'
+        />
+        <RowLink
+          data-sample='row-place-current'
+          look='place'
+          to='/'
+          aria-current='page'
+          leading={<Shapes aria-hidden />}
+          title='Categories'
+        />
+        <RowLink
+          data-sample='row-place-long'
+          look='place'
+          to='/'
+          leading={BASKET}
+          title={LONG_NAME}
+          detail={LONG_NAME}
+        />
+        <Row
+          data-sample='row-place-action'
+          look='place'
+          leading={<Shapes aria-hidden />}
+          title='Log out'
+          icon={false}
+          onClick={nothing}
+        />
+      </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
         {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (
           <RowLink

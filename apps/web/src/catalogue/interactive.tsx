@@ -294,6 +294,59 @@ function TallDemo() {
   );
 }
 
+function CentredDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='centred-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Change a name
+      </Button>
+      <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>As high as what is in it</p>
+      </Layer>
+    </>
+  );
+}
+
+function LockedLayerDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='locked-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Create a token
+      </Button>
+      <Layer
+        centred
+        locked
+        open={open}
+        title='New access token'
+        opener={opener}
+        onClose={() => setOpen(false)}
+      >
+        <Button variant='text' onClick={() => setOpen(false)}>
+          The answer arrives
+        </Button>
+      </Layer>
+    </>
+  );
+}
+
 function UnfoldDemo() {
   const [open, setOpen] = useState(false);
   return (
@@ -1550,6 +1603,12 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Full height, one fixed height in a dialog on a wide screen'>
             <TallDemo />
+          </Specimen>
+          <Specimen state='A form, in a dialog on a wide screen'>
+            <CentredDemo />
+          </Specimen>
+          <Specimen state='Held open until an answer arrives'>
+            <LockedLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

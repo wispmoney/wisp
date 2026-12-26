@@ -1148,6 +1148,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {
+      sample: 'page-title-second',
+      part: 'h2',
+      both: {height: 44, fontSize: 31.04, paddingTop: 3.72},
+      wide: {height: 43.19, fontSize: 32, paddingTop: 3.84},
+      ...paint('color', INK),
+    },
+    {
       sample: 'page-title',
       part: 'h1',
       both: {height: 44, fontSize: 31.04, paddingTop: 3.72},
@@ -1506,6 +1513,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'header',
       both: {marginTop: 0},
       wide: {marginTop: 8},
+    },
+    {
+      sample: SHEET,
+      opener: 'centred-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
+      ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'locked-layer-open',
+      part: 'header button',
+      both: {opacity: '0.5'},
     },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
@@ -2657,6 +2677,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-link-quiet', part: 'svg', ...paint('color', INK_QUIET)},
     {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
+    {sample: 'row-place', both: {height: 54, columnGap: 14}, wide: {height: 42, columnGap: 12}},
+    {sample: 'row-place', part: 'svg', both: {width: 18, height: 18}, ...paint('color', INK_SOFT)},
+    {sample: 'row-place-current', ...paint('color', ACTION)},
+    {sample: 'row-place-current', part: 'svg', ...paint('color', ACTION)},
+    {sample: 'row-place-long', both: {columnGap: 14}},
+    {sample: 'row-place-action', both: {height: 54}, wide: {height: 42}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
     {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
@@ -2861,6 +2887,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Dialog: [
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'running-open',
+      part: 'button:last-child',
+      both: {height: 48},
+      wide: {height: 40},
+    },
     {
       sample: '[data-layer="dialog"]',
       opener: 'dialog-open',

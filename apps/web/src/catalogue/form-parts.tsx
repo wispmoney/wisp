@@ -1247,6 +1247,31 @@ function LockedDemo() {
   );
 }
 
+function RunningDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button data-sample='running-open' variant='soft' onClick={() => setOpen(true)}>
+        Log out other devices
+      </Button>
+      {open && (
+        <Dialog
+          open
+          onOpenChange={setOpen}
+          negative
+          title='Log out other devices'
+          detail='Log out every device except this one?'
+          confirm='Log out'
+          busy
+          busyLabel='Logging out…'
+          cancelWhileBusy='Close'
+          onConfirm={nothing}
+        />
+      )}
+    </>
+  );
+}
+
 function BlockedDemo() {
   const [open, setOpen] = useState(false);
   return (
@@ -1359,6 +1384,9 @@ export function FormParts() {
           </Specimen>
           <Specimen state='Stays open while it runs'>
             <LockedDemo />
+          </Specimen>
+          <Specimen state='Running, and can be closed'>
+            <RunningDemo />
           </Specimen>
           <Specimen state="Can't be done now">
             <BlockedDemo />
