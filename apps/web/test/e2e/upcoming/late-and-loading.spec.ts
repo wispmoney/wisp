@@ -28,7 +28,20 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {allRecurring, calendar, calendarDay, cancelSwitch, closeButton, detail, doneThisMonth, figureOf, leftThisMonth, paymentChart, row, section} from '../../utils/upcoming';
+import {
+  allRecurring,
+  calendar,
+  calendarDay,
+  cancelSwitch,
+  closeButton,
+  detail,
+  doneThisMonth,
+  figureOf,
+  leftThisMonth,
+  paymentChart,
+  row,
+  section,
+} from '../../utils/upcoming';
 
 test.use({
   timezoneId: 'Europe/Amsterdam',
@@ -528,9 +541,7 @@ test('a failed read of the lists alone says so in All recurring', async ({page})
   await mockRecurringPage(page, recurringLists([PHONE]));
   await errorReply(page, LISTS, {status: 429});
   await page.goto('/upcoming?view=all');
-  await expect(
-    allRecurring(page).getByText("Couldn't load recurring payments"),
-  ).toBeVisible();
+  await expect(allRecurring(page).getByText("Couldn't load recurring payments")).toBeVisible();
 });
 
 async function amountTop(line: Locator, amount: string) {

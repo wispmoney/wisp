@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {everydayRecurring, variableBill, yearlyBillOnly} from '../../data/recurring-bank-data.data';
@@ -16,12 +16,12 @@ import {
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
-  pageScroller,
   storeTheme,
-  wheelPage,
 } from '../../utils/layout';
 import {
+  allRecurring,
   amount,
+  backToAll,
   calendar,
   cancelSwitch,
   closeButton,
@@ -61,7 +61,7 @@ const offRows = (page: Page) =>
       .map((tile) => ({
         tile,
         row: tile.closest<HTMLElement>(
-          'main [data-series-key] > button, [data-layer] [data-transaction-id] > a',
+          'main [data-series-key] > button, [data-layer] [data-series-key] > button, [data-layer] [data-transaction-id] > a',
         ),
       }))
       .filter(({row}) => row !== null && row.offsetParent !== null)
@@ -131,9 +131,8 @@ const cutStatuses = (page: Page) =>
     }),
   );
 
-const seriesRows = (page: Page) => page.locator('main [data-series-key]');
 const seriesRow = (page: Page, series: RecurringSeries) =>
-  page.locator(`main [data-series-key="${series.key}"]`).first();
+  allRecurring(page).locator(`[data-series-key="${series.key}"]`).first();
 
 async function openFolds(page: Page, name: RegExp) {
   for (const fold of await page.getByRole('button', {name}).all()) await fold.click();
@@ -153,21 +152,11 @@ function detailsAtLargeText(page: Page, width: number, browserName: string) {
   };
 }
 
-async function leaveLastRow(page: Page, lastRow: Locator, width: number, scrolls: boolean) {
-  if (scrolls) await closeBesideLastRow(page, lastRow, width);
-  await page.setViewportSize({width, height: 1000});
-  if (width < 1000 && !scrolls) await page.keyboard.press('Escape');
-}
-
-async function closeBesideLastRow(page: Page, lastRow: Locator, width: number) {
-  const detail = detailOf(page);
-  if (width >= 1000) await wheelPage(lastRow, -50);
-  const closeTop = (await boxOf(lastRow)).y;
-  if (width >= 1000) await closeButton(page).click();
-  else await page.keyboard.press('Escape');
-  await expect(detail).toBeHidden();
-  await animationsSettled(lastRow);
-  expect(layoutShifts(closeTop, (await boxOf(lastRow)).y)).toEqual([]);
+async function openFromAll(page: Page, series: RecurringSeries) {
+  if (await detailOf(page).isVisible()) await backToAll(page);
+  await openFolds(page, /^\d+ ended$/);
+  await seriesRow(page, series).getByRole('button').click();
+  await expect(detailOf(page)).toContainText(series.name);
 }
 
 async function readChartOf(page: Page, series: RecurringSeries) {
@@ -186,14 +175,11 @@ async function readChartOf(page: Page, series: RecurringSeries) {
 async function readPaidSince(
   page: Page,
   all: RecurringSeries[],
-  width: number,
   large: (check: () => Promise<void>) => Promise<void>,
 ) {
   const cancelled = all.find(({cancellation}) => cancellation?.paidSince.length);
   if (!cancelled) return;
-  if (width < 1000) await page.keyboard.press('Escape');
-  await seriesRow(page, cancelled).getByRole('button').first().click();
-  await expect(detailOf(page)).toContainText(cancelled.name);
+  await openFromAll(page, cancelled);
   const warning = detailOf(page).locator('[data-paid-since]');
   const fits = async () => {
     await expect(warning.getByText(/^You cancelled this on 28 Dec 2025\./)).toBeInViewport({
@@ -212,17 +198,14 @@ async function readPaidSince(
 async function loadAllPayments(
   page: Page,
   lists: RecurringSeriesLists,
-  width: number,
   large: (check: () => Promise<void>) => Promise<void>,
 ) {
   const long = lists.expenses.series.find(
     (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
   );
   if (!long) return;
-  if (width < 1000) await page.keyboard.press('Escape');
   const detail = detailOf(page);
-  await seriesRow(page, long).getByRole('button').first().click();
-  await expect(detail).toContainText(long.name);
+  await openFromAll(page, long);
   const end = detail.getByText(/^All \d+ payments$/);
   await wheelDetailsTo(page, end, 1500);
   await expectLoaded(detail);
@@ -286,7 +269,7 @@ async function expectListFits(
   await expectFits(page);
 
   await showAllRecurring(page);
-  await openFolds(page, /^\d+ (ended|hidden)/);
+  await openFolds(page, /^\d+ ended$/);
   await expectFits(page);
   await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
@@ -296,7 +279,6 @@ async function expectListFits(
 async function expectDetailsFit(
   page: Page,
   layout: Layout,
-  scrolls: boolean,
   open: () => Promise<RecurringSeriesLists>,
 ) {
   const {width, browserName} = layout;
@@ -304,22 +286,15 @@ async function expectDetailsFit(
   const data = await openRecurring(page, layout, open);
   const all = [...data.expenses.series, ...data.income.series];
   await showAllRecurring(page);
-  await openFolds(page, /^\d+ (ended|hidden)/);
+  await openFolds(page, /^\d+ ended$/);
   const withDetailsAtLargeText = detailsAtLargeText(page, width, browserName);
 
-  const lastRow = seriesRows(page).last();
+  const lastRow = allRecurring(page).locator('[data-series-key]').last();
   const lastKey = await lastRow.getAttribute('data-series-key');
   const opened = all.find(({key}) => key === lastKey)!;
   await page.setViewportSize({width, height: 500});
-  const scroller = pageScroller(page);
-  await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(
-    Number(scrolls),
-  );
-  await lastRow.getByRole('button').first().click();
+  await openFromAll(page, opened);
   const detail = detailOf(page);
-  await expect(detail).toContainText(opened.name);
-  await expect(lastRow).toBeInViewport();
   await expectLoaded(detail);
   await animationsSettled(detail);
   await expectNoHorizontalOverflow(page);
@@ -330,11 +305,11 @@ async function expectDetailsFit(
   ]);
   expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
   await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
-  await leaveLastRow(page, lastRow, width, scrolls);
+  await backToAll(page);
+  await page.setViewportSize({width, height: 1000});
 
   const counted = all.find(({thisMonth}) => thisMonth !== null)!;
-  await seriesRow(page, counted).getByRole('button').first().click();
-  await expect(detail).toContainText(counted.name);
+  await openFromAll(page, counted);
   await expectLoaded(detail);
   await expect(properties(page).first()).toBeVisible();
   await animationsSettled(detail);
@@ -342,18 +317,18 @@ async function expectDetailsFit(
   expect.soft(await cutProperties(page)).toEqual([]);
   await readChartOf(page, counted);
   await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
-  await readPaidSince(page, all, width, withDetailsAtLargeText);
-  await loadAllPayments(page, data, width, withDetailsAtLargeText);
+  await readPaidSince(page, all, withDetailsAtLargeText);
+  await loadAllPayments(page, data, withDetailsAtLargeText);
 
   expect(errors).toEqual([]);
 }
 
 const realData = [
-  {name: 'everyday', data: everydayRecurring, scrolls: true},
-  {name: 'empty-month', data: yearlyBillOnly, scrolls: false},
+  {name: 'everyday', data: everydayRecurring},
+  {name: 'empty-month', data: yearlyBillOnly},
 ] as const;
 
-for (const {name, data, scrolls} of realData) {
+for (const {name, data} of realData) {
   for (const layout of layouts) {
     const open = (page: Page) => async () => {
       const lists = seriesLists(page);
@@ -376,7 +351,7 @@ for (const {name, data, scrolls} of realData) {
       bankData,
     }) => {
       await bankData(data());
-      await expectDetailsFit(page, {...layout, browserName}, scrolls, open(page));
+      await expectDetailsFit(page, {...layout, browserName}, open(page));
     });
   }
 }
@@ -406,7 +381,7 @@ test.describe('with worst-case data', () => {
       browserName,
     }) => {
       test.slow();
-      await expectDetailsFit(page, {...layout, browserName}, true, open(page));
+      await expectDetailsFit(page, {...layout, browserName}, open(page));
     });
   }
 });
@@ -423,7 +398,7 @@ for (const {width, isSheet} of [
     await page.clock.setFixedTime(NOW);
     await bankData(everydayRecurring());
     await page.goto('/upcoming');
-    await seriesRows(page).first().getByRole('button').first().click();
+    await page.locator('main [data-series-key]').first().getByRole('button').first().click();
     await expect(detailOf(page)).toHaveCount(1);
     await expect(page.getByRole('dialog')).toHaveCount(Number(isSheet));
     await expect(page.getByRole('complementary', {name: 'Recurring payment'})).toHaveCount(

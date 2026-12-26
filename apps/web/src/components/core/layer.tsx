@@ -97,7 +97,7 @@ function Body({
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
-        tall && 'layer-view',
+        tall && presentation !== 'panel' && 'layer-view',
         BLEED[presentation].area,
       )}
       viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'

@@ -61,9 +61,13 @@ export const paymentReadout = (page: Page) => detail(page).locator('[data-chart-
 export const monthLabels = (page: Page) =>
   detail(page).locator('[data-chart-labels] span').filter({visible: true});
 
-export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
-  await animationsSettled(detail(page));
-  await detail(page).hover();
+export const wheelDetailsTo = (page: Page, target: Locator, by = 400) =>
+  wheelTo(detail(page), target, by);
+
+export async function wheelTo(frame: Locator, target: Locator, by = 400) {
+  const page = frame.page();
+  await animationsSettled(frame);
+  await frame.hover();
   await expect(async () => {
     const isThere = (await target.count()) > 0 && (await isInScroller(target));
     if (!isThere) await page.mouse.wheel(0, by);

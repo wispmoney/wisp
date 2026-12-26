@@ -5,7 +5,17 @@ import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {allRecurring, calendarDay, costOf, detail, doneThisMonth, leftThisMonth, row, section, showAllRecurring} from '../../utils/upcoming';
+import {
+  allRecurring,
+  calendarDay,
+  costOf,
+  detail,
+  doneThisMonth,
+  leftThisMonth,
+  row,
+  section,
+  showAllRecurring,
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 

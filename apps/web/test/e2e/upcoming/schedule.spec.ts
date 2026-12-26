@@ -5,7 +5,22 @@ import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {allRecurring, calendar, calendarDay, cancelSwitch, closeButton, closeDetails, costOf, detail, figureOf, hideSwitch, leftThisMonth, properties, row, section} from '../../utils/upcoming';
+import {
+  allRecurring,
+  calendar,
+  calendarDay,
+  cancelSwitch,
+  closeButton,
+  closeDetails,
+  costOf,
+  detail,
+  figureOf,
+  hideSwitch,
+  leftThisMonth,
+  properties,
+  row,
+  section,
+} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 

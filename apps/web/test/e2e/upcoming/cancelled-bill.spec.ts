@@ -24,7 +24,20 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {allRecurring, cancelSwitch, closeDetails, detail, doneThisMonth, leftThisMonth, openListedSeries, openSeries, properties, row, section, showAllRecurring} from '../../utils/upcoming';
+import {
+  allRecurring,
+  cancelSwitch,
+  closeDetails,
+  detail,
+  doneThisMonth,
+  leftThisMonth,
+  openListedSeries,
+  openSeries,
+  properties,
+  row,
+  section,
+  showAllRecurring,
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];

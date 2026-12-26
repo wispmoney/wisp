@@ -20,7 +20,19 @@ import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
-import {allRecurring, closeDetails, detail, monthLabels, openListedSeries, openSeries, paymentChart, properties, row, showAllRecurring, wheelDetailsTo} from '../../utils/upcoming';
+import {
+  allRecurring,
+  closeDetails,
+  detail,
+  monthLabels,
+  openListedSeries,
+  openSeries,
+  paymentChart,
+  properties,
+  row,
+  showAllRecurring,
+  wheelDetailsTo,
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 

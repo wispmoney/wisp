@@ -39,8 +39,12 @@ function endOf(series: RecurringSeries, today: string): FittingTexts {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   const {cancellation, lastDate} = series;
   if (!cancellation) return [{text: `${rhythm} · last paid ${shortDay(lastDate, today)}`}];
-  const cancelled = `ou cancelled this on ${shortDay(cancellation.on, today)}`;
-  return [{text: `${rhythm} · y${cancelled}`}, {text: `Y${cancelled}`}];
+  const day = shortDay(cancellation.on, today);
+  return [
+    {text: `${rhythm} · you cancelled this on ${day}`},
+    {text: `You cancelled this on ${day}`},
+    {text: `Cancelled ${day}`},
+  ];
 }
 
 function paidAgain(series: RecurringSeries, today: string): Hint | null {

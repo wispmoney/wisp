@@ -13,7 +13,28 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {allRecurring, amount, backToAll, cancelSwitch, closeDetails, costOf, detail, doneThisMonth, expectPropertiesOnOneLine, hideSwitch, leftThisMonth, openListedSeries, openSeries, paymentChart, paymentReadout, properties, row, section, showAllRecurring, viewTab} from '../../utils/upcoming';
+import {
+  allRecurring,
+  amount,
+  backToAll,
+  cancelSwitch,
+  closeDetails,
+  costOf,
+  detail,
+  doneThisMonth,
+  expectPropertiesOnOneLine,
+  hideSwitch,
+  leftThisMonth,
+  openListedSeries,
+  openSeries,
+  paymentChart,
+  paymentReadout,
+  properties,
+  row,
+  section,
+  showAllRecurring,
+  viewTab,
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
