@@ -1,5 +1,5 @@
 import {ArrowLeft, X} from 'lucide-react';
-import {type ReactNode, useId, useLayoutEffect, useRef} from 'react';
+import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -10,6 +10,7 @@ import {marksPageFoot} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
+import {useMeasured, widthOf} from './use-measured';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -89,8 +90,52 @@ export function StepFrame({
   );
 }
 
-const TITLE = 'font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
+const TITLE =
+  'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
 const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
+
+const LEAST_SCALE = 0.85;
+const USUAL_TEXT_PX = 16;
+
+function TitleWords({children}: {children: string}) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [scale, setScale] = useState(1);
+  const words = children.split(' ');
+  const last = words.slice(-2).join(' ');
+  const before = words.slice(0, -2).join(' ');
+  const alwaysLeavesOneAlone = words.length < 4;
+  useMeasured(
+    line,
+    alwaysLeavesOneAlone ? children : null,
+    (element) => [...element.children],
+    (element, [whole]) => {
+      const fits = widthOf(element) / widthOf(whole);
+      const text = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const least = LEAST_SCALE * Math.min(1, USUAL_TEXT_PX / text);
+      setScale(fits >= 1 || fits < least ? 1 : Math.floor(fits * 1000) / 1000);
+    },
+  );
+  return (
+    <>
+      <span ref={line} aria-hidden className='invisible absolute inset-0 overflow-hidden'>
+        <span
+          data-title={children}
+          className='absolute whitespace-nowrap after:content-[attr(data-title)]'
+        />
+      </span>
+      <span
+        className={cn(
+          'tracking-(--text-step-title--letter-spacing)',
+          scale < 1 && 'whitespace-nowrap',
+        )}
+        style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
+      >
+        {before && `${before} `}
+        <span className='inline-block'>{last}</span>
+      </span>
+    </>
+  );
+}
 
 const ARRIVES = 'motion-safe:animate-arrive';
 
@@ -162,7 +207,9 @@ export function StepPage({
           <HoldRoom
             room={room.map((words) => (
               <>
-                <div className={TITLE}>{words.title}</div>
+                <div className={TITLE}>
+                  <TitleWords>{words.title}</TitleWords>
+                </div>
                 <div className={INTRO}>{words.intro}</div>
               </>
             ))}
@@ -173,7 +220,7 @@ export function StepPage({
               aria-describedby={intro ? introId : undefined}
               className={TITLE}
             >
-              {title}
+              <TitleWords>{title}</TitleWords>
             </h1>
             {intro && (
               <div id={introId} className={INTRO}>

@@ -9,17 +9,17 @@ export type GrowingFailure = Pick<FailureInPlace, 'text'> & Partial<FailureInPla
 const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
 
 export const FailureWords = ({text}: {text: string}) => (
-  <>
+  <span className='font-text'>
     {ICON}
     {text}
-  </>
+  </span>
 );
 
 export const FailureWidth = ({text}: {text: string}) => (
   <span
     aria-hidden
     data-words={text}
-    className='invisible absolute whitespace-nowrap after:content-[attr(data-words)]'
+    className='invisible absolute font-text whitespace-nowrap after:content-[attr(data-words)]'
   >
     {ICON}
   </span>

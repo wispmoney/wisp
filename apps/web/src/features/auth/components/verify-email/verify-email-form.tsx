@@ -96,8 +96,7 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
           <AccountForPasswordManager email={email} />
           <PasswordField
             label='Password'
-            hint='The password you chose when you signed up.'
-            hintBeside
+            hintBeside='The password you chose when you signed up.'
             autoComplete='current-password'
             value={password}
             onChange={(event) => {

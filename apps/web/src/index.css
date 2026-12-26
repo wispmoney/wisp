@@ -46,6 +46,14 @@
     }
   }
 }
+@custom-variant ribbon-away {
+  &[data-hidden] {
+    @slot;
+  }
+  @media (height <= 530px) {
+    @slot;
+  }
+}
 @custom-variant dock-small {
   @media (width < 1000px) and (height >= 300px) and (prefers-reduced-motion: no-preference) {
     [data-small]:not(:has(:focus-visible)) & {
@@ -1158,6 +1166,18 @@
   @media (width >= 1000px) {
     margin-top: 0;
     padding-top: 4px;
+    & > [data-variant='primary']:first-child {
+      margin-top: var(--spacing-label-row);
+    }
+    & > .step-foot:first-child {
+      padding-top: var(--spacing-label-row);
+    }
+    & > :first-child > [data-form-message]:first-child {
+      margin-top: calc(var(--spacing-label-row) - --spacing(8));
+    }
+    & > :first-child > [data-form-message] + .page-lines > :first-child {
+      margin-top: 0;
+    }
   }
 }
 
@@ -1247,13 +1267,7 @@
 }
 
 @utility step-ribbon-gives-way {
-  &[data-hidden] {
-    --spacing-step-ribbon: 0px;
-    & > * {
-      display: none;
-    }
-  }
-  @media (height <= 530px) {
+  @variant ribbon-away {
     --spacing-step-ribbon: 0px;
     & > * {
       display: none;
@@ -1294,7 +1308,7 @@
     display: block;
     width: 100%;
     height: auto;
-    max-height: 144px;
+    max-height: min(144px, calc(var(--spacing-step-ribbon) - 2px));
   }
   @media (width >= 1000px) {
     --ribbon-tip: 0.75;
@@ -1305,10 +1319,6 @@
       max-height: calc(var(--spacing-step-start) + var(--spacing-step-kicker) - 34px);
       transform: scaleX(-1);
     }
-  }
-  @media (width < 1000px) and (height <= 710px) {
-    bottom: 10px;
-    width: min(84vw, 270px);
   }
 }
 

@@ -16,7 +16,7 @@ import type {EmailVerifySearchParams} from '../../types/email-verify.dto';
 import {signUpFailure} from '../../utils/access-failure';
 import {signUpPasswordFor} from '../../utils/sign-up-password';
 import {AccessPage, Address, Paragraphs} from '../access-page';
-import {ResendButton} from '../resend-button';
+import {ResendLinks} from '../resend-links';
 import {VerifyEmailForm} from './verify-email-form';
 
 const RESEND_FAILED = "Couldn't send a new verification email. Try again.";
@@ -80,6 +80,27 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
   useContinueWhenVerifiedElsewhere(isAuthenticated);
   useContinueWhenConfirmedInAnotherTab(!isAuthenticated);
 
+  const signUpAgain = (
+    <p>
+      Wrong address?{' '}
+      {isAuthenticated ? (
+        <Button
+          variant='inline'
+          onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
+          busy={isLoggingOut}
+          busyLabel='Logging out…'
+          data-testid='sign-up-again-button'
+        >
+          Sign up again
+        </Button>
+      ) : (
+        <InlineLink to='/signup' data-testid='sign-up-again-link'>
+          Sign up again
+        </InlineLink>
+      )}
+    </p>
+  );
+
   return (
     <AccessPage
       title='Check your email'
@@ -91,7 +112,7 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
               <Address data-testid='verify-email-address'>{email}</Address>.
             </p>
           )}
-          <p>You can also open the link in the email, in any browser.</p>
+          <p>You can also open the link in the email.</p>
         </Paragraphs>
       }
     >
@@ -103,37 +124,17 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
           rememberedPassword={signUpPasswordFor(email)}
         />
       )}
-      <StepLinks
-        above={
-          email && (
-            <ResendButton
-              sent='Email sent'
-              isPending={isResending}
-              onResend={(answer) => resendVerificationEmail({email}, answer)}
-              failureOf={(error) => signUpFailure(error, RESEND_FAILED)}
-            />
-          )
-        }
-      >
-        <p>
-          Wrong address?{' '}
-          {isAuthenticated ? (
-            <Button
-              variant='inline'
-              onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
-              busy={isLoggingOut}
-              busyLabel='Logging out…'
-              data-testid='sign-up-again-button'
-            >
-              Sign up again
-            </Button>
-          ) : (
-            <InlineLink to='/signup' data-testid='sign-up-again-link'>
-              Sign up again
-            </InlineLink>
-          )}
-        </p>
-      </StepLinks>
+      {email ? (
+        <ResendLinks
+          isPending={isResending}
+          onResend={(answer) => resendVerificationEmail({email}, answer)}
+          failureOf={(error) => signUpFailure(error, RESEND_FAILED)}
+        >
+          {signUpAgain}
+        </ResendLinks>
+      ) : (
+        <StepLinks>{signUpAgain}</StepLinks>
+      )}
     </AccessPage>
   );
 }

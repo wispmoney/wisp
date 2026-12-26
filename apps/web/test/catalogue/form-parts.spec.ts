@@ -677,7 +677,7 @@ test('a label beside an action stays on one line, close to its field', async ({p
   const gaps = async () => {
     const [field, action, name] = await Promise.all([
       boxOf(part.locator('[data-field]')),
-      boxOf(part.getByRole('button', {name: 'Forgot your password?'})),
+      boxOf(part.getByRole('link', {name: 'Forgot your password?'})),
       boxOf(label),
     ]);
     expect(field.y - bottom(action)).toBeLessThanOrEqual(1);

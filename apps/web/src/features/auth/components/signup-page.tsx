@@ -1,7 +1,5 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
 
 import {Button, InlineLink} from '@/components/core/button';
 import {PasswordField} from '@/components/core/field';
@@ -12,12 +10,12 @@ import {REFUSED, refuseField} from '@/utils/reauth';
 import type {SourceTagSearch} from '@/utils/source-tag';
 
 import {useSignUp} from '../api/use-signup';
+import {useAccessForm} from '../hooks/use-access-form';
+import {useTypedEmail} from '../hooks/use-typed-email';
 import {type SignUpDto, signUpDtoSchema} from '../types/signup.dto';
 import {signUpFailure} from '../utils/access-failure';
-import {emptyAsMissing} from '../utils/typed-value';
 import {AccessPage} from './access-page';
 import {EmailField} from './email-field';
-import {useTypedEmail} from './use-typed-email';
 
 const SIGN_UP_FAILED = "Couldn't create your account. Try again.";
 const PAUSED: FormMessageContent = {kind: 'warning', text: AUTH_ERROR_MESSAGES.sign_up_paused};
@@ -28,16 +26,15 @@ export function SignUpPage({search}: {search: SourceTagSearch}) {
   const {signUp, isPending} = useSignUp();
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   const {
-    register,
+    field,
     handleSubmit,
     getValues,
     setError,
     formState: {errors},
-  } = useForm<SignUpDto>({
-    resolver: zodResolver(signUpDtoSchema),
+  } = useAccessForm(signUpDtoSchema, {
     defaultValues: {email: typedEmail.typed},
+    onTyped: () => setMessage(null),
   });
-  const onTyped = () => setMessage(null);
 
   const onSubmit = (account: SignUpDto) => {
     setMessage(null);
@@ -73,14 +70,14 @@ export function SignUpPage({search}: {search: SourceTagSearch}) {
         }
       >
         <EmailField
-          {...register('email', {setValueAs: emptyAsMissing, onChange: onTyped})}
+          {...field('email')}
           problem={errors.email?.message}
           refused={errors.email?.type === REFUSED}
           busy={isPending}
           data-testid='signup-email-input'
         />
         <PasswordField
-          {...register('password', {setValueAs: emptyAsMissing, onChange: onTyped})}
+          {...field('password')}
           label='Password'
           autoComplete='new-password'
           failure={{text: errors.password?.message}}
@@ -88,7 +85,7 @@ export function SignUpPage({search}: {search: SourceTagSearch}) {
         />
       </StepForm>
       <StepLinks
-        above={
+        note={
           <StepNote>
             <StepPhrase>
               By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>

@@ -1,22 +1,20 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
 
 import {Button, TextLink} from '@/components/core/button';
 import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm, StepLinks} from '@/components/core/step-form';
 
 import {usePasswordResetRequest} from '../../api/use-password-reset-request';
+import {useAccessForm} from '../../hooks/use-access-form';
+import {useTypedEmail} from '../../hooks/use-typed-email';
 import {
   type PasswordResetRequestDto,
   passwordResetRequestDtoSchema,
 } from '../../types/password-reset-request.dto';
 import {accessFailure} from '../../utils/access-failure';
-import {emptyAsMissing} from '../../utils/typed-value';
 import {AccessPage, Address, Paragraphs} from '../access-page';
 import {EmailField} from '../email-field';
-import {ResendButton} from '../resend-button';
-import {useTypedEmail} from '../use-typed-email';
+import {ResendLinks} from '../resend-links';
 
 const REQUEST_FAILED = "Couldn't send the link. Try again.";
 
@@ -26,14 +24,14 @@ export function ResetPasswordRequest() {
   const [sentTo, setSentTo] = useState<string>();
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   const {
-    register,
+    field,
     handleSubmit,
     getValues,
     reset,
     formState: {errors},
-  } = useForm<PasswordResetRequestDto>({
-    resolver: zodResolver(passwordResetRequestDtoSchema),
+  } = useAccessForm(passwordResetRequestDtoSchema, {
     defaultValues: {email: typedEmail.typed},
+    onTyped: () => setMessage(null),
   });
   const failureOf = (error: unknown) => accessFailure(error, REQUEST_FAILED);
 
@@ -71,15 +69,10 @@ export function ResetPasswordRequest() {
         }
         onHelp={() => typedEmail.keep(sentTo)}
       >
-        <StepLinks
-          above={
-            <ResendButton
-              sent='Link sent'
-              isPending={isPending}
-              onResend={(answer) => requestPasswordReset({email: sentTo}, answer)}
-              failureOf={failureOf}
-            />
-          }
+        <ResendLinks
+          isPending={isPending}
+          onResend={(answer) => requestPasswordReset({email: sentTo}, answer)}
+          failureOf={failureOf}
         >
           <Button
             variant='text'
@@ -90,7 +83,7 @@ export function ResetPasswordRequest() {
             Use a different email
           </Button>
           {logIn}
-        </StepLinks>
+        </ResendLinks>
       </AccessPage>
     );
 
@@ -115,7 +108,7 @@ export function ResetPasswordRequest() {
         }
       >
         <EmailField
-          {...register('email', {setValueAs: emptyAsMissing, onChange: () => setMessage(null)})}
+          {...field('email')}
           problem={errors.email?.message}
           busy={isPending}
           data-testid='email-input'

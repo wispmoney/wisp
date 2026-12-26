@@ -37,6 +37,8 @@ export function FormMessage({id, message}: {id?: string; message: FormMessageCon
   return (
     <div
       id={id}
+      data-form-message
+      data-failed={message ? true : undefined}
       className='grid min-h-8 grid-cols-1 items-center py-1.5 font-text text-detail text-ink-soft *:col-start-1 *:row-start-1'
     >
       <div role='alert'>{isFailure && <Words {...message} />}</div>

@@ -20,7 +20,9 @@ function AccessStep({children, ...page}: AccessStepProps) {
   const isKeyboardOpen = useHeightAboveKeyboard() !== null;
   useEffect(() => {
     accessPageShown = true;
-    if (follows) window.scrollTo(0, 0);
+    if (!follows) return;
+    window.scrollTo(0, 0);
+    document.querySelector('input:focus')?.scrollIntoView({block: 'nearest'});
   }, [follows]);
   return (
     <StepPage

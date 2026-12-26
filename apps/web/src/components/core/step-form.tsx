@@ -1,6 +1,11 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ComponentProps, FormEvent, ReactNode} from 'react';
+
+import {cn} from '@/utils/cn';
 
 import {FormMessage, type FormMessageContent} from './form-message';
+import {heightOf} from './use-measured';
+
+type SubmitEvent = Parameters<NonNullable<ComponentProps<'form'>['onSubmit']>>[0];
 
 type StepFormProps = Pick<ComponentProps<'form'>, 'onSubmit'> & {
   message: FormMessageContent | null;
@@ -9,10 +14,24 @@ type StepFormProps = Pick<ComponentProps<'form'>, 'onSubmit'> & {
   children?: ReactNode;
 };
 
+const holdRoom = ({currentTarget}: FormEvent<HTMLFormElement>) => {
+  for (const part of currentTarget.querySelectorAll<HTMLElement>('[data-failed]'))
+    part.style.minHeight = `${heightOf(part)}px`;
+};
+
+const giveRoomBack = (form: HTMLFormElement) => {
+  for (const part of form.querySelectorAll<HTMLElement>('[style*="min-height"]'))
+    part.style.minHeight = '';
+};
+
 export function StepForm({message, messageId, action, children, onSubmit}: StepFormProps) {
+  const submit = (event: SubmitEvent) => {
+    giveRoomBack(event.currentTarget);
+    onSubmit?.(event);
+  };
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <div className='flex flex-col gap-5.25'>{children}</div>
+    <form onInputCapture={holdRoom} onSubmit={submit} noValidate>
+      {children && <div className='flex flex-col gap-5.25'>{children}</div>}
       <FormMessage id={messageId} message={message} />
       {action}
     </form>
@@ -29,13 +48,25 @@ export const StepPhrase = ({children}: {children: ReactNode}) => (
   <span className='inline-block'>{children}</span>
 );
 
-type StepLinksProps = {above?: ReactNode; isAlone?: boolean; children: ReactNode};
+type StepLinksProps = {children: ReactNode} & (
+  | {note?: ReactNode; keepsNoteRoom?: boolean; message?: undefined}
+  | {message: FormMessageContent | null; note?: undefined; keepsNoteRoom?: undefined}
+);
 
-export function StepLinks({above, isAlone = false, children}: StepLinksProps) {
+export function StepLinks({note, keepsNoteRoom = false, message, children}: StepLinksProps) {
+  const hasNoteRoom = keepsNoteRoom || note !== undefined;
   return (
-    <>
-      {!isAlone && <div className='min-h-17 pb-5'>{above}</div>}
-      <div className='page-lines font-text text-copy text-ink-quiet'>{children}</div>
-    </>
+    <div>
+      {hasNoteRoom && <div className='min-h-17 pb-5'>{note}</div>}
+      {message !== undefined && <FormMessage message={message} />}
+      <div
+        className={cn(
+          'page-lines font-text text-copy text-ink-quiet',
+          !hasNoteRoom && message === undefined && 'mt-8',
+        )}
+      >
+        {children}
+      </div>
+    </div>
   );
 }

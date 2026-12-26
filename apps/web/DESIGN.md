@@ -56,12 +56,13 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover show one content and share its unfinished input, so crossing 1000 px midway loses nothing.
+A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- Adding data is a page without navigation: its steps need a full screen on every device, and an address to come back to from a bank or a file. From 1000 px the title stands beside the content, at one height on every step.
-- Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, never centred in the window, so moving between pages moves no title or field. Gaps between fields, button and links are the same in every form.
-- Short centred text is balanced over its lines, and a link's words stay together.
+- Adding data is a page without navigation: its steps need a full screen on every device, and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon.
+- Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, so changing page moves no title or field. Gaps between fields, button and links are the same everywhere; login and sign-up keep room for the Terms line.
+- From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
+- Short centred text is balanced over its lines, and a link's words stay together. A title leaves no word alone: its last two stay together, and a short one just over a line shrinks up to 15%.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
@@ -74,7 +75,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
 - Light actions (Clear) are coloured text. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline, unlike hover.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
@@ -108,8 +109,8 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Loading** has the shape of what comes. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total, and Trends' tabs until known. Upcoming's days wait for its payments. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
-- **The answer to a press** appears where the press was. A button that sends something again stays, in one size: "Sending…", what was sent, the wait, then ready again.
-- **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing. A longer message makes its room when it appears and moves what is below once; no empty line is kept for it. Nothing else may move the page, loading included.
+- **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
+- **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: typing clears the words, not their room. Nothing else moves the page. What doesn't fit beside a label goes below the field.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.

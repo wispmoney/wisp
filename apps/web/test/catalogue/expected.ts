@@ -1577,7 +1577,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, opacity: '0.5'},
       wide: {height: 40},
     },
-    {sample: 'text-field-action', part: 'button', ...paint('color', ACTION)},
+    {sample: 'text-field-action', part: 'a', ...paint('color', ACTION)},
     {sample: 'text-field-action', both: {height: 70.95}, wide: {height: 64.95}},
     {
       sample: 'field',
@@ -1701,7 +1701,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {
       sample: 'password-action',
-      part: '[data-beside] > button',
+      part: '[data-beside] > a',
       both: {height: 44, fontSize: 14.8},
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
@@ -3087,15 +3087,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-form',
       opener: 'step-form-open',
-      part: 'form + div',
+      part: 'form + div > div:first-child',
       both: {height: 68},
     },
     {
       sample: 'step-form',
       opener: 'step-form-open',
-      part: 'form + div p',
+      part: 'form + div > div:first-child p',
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form-low',
+      opener: 'step-form-low-open',
+      part: 'form + div > div:first-child',
+      both: {height: 68},
     },
     {
       sample: 'step-form-low',
@@ -3119,9 +3125,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-form-links',
       opener: 'step-form-links-open',
-      part: '.step-body > .page-lines',
+      part: '.step-body [role=alert] span',
+      both: {fontSize: 12.8},
+    },
+    {
+      sample: 'step-form-links',
+      opener: 'step-form-links-open',
+      part: '.step-body .page-lines',
       both: {fontSize: 14.4, rowGap: 22, textAlign: 'center'},
       ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form-button',
+      opener: 'step-form-button-open',
+      part: '.step-body > div',
+      both: {height: 53.6},
     },
   ],
   Ribbon: [

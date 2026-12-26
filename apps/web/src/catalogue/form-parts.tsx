@@ -3,7 +3,7 @@ import {Landmark, PiggyBank, Trash2} from 'lucide-react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {type ChoiceRow, ChoiceRows} from '@/components/core/choice-rows';
 import {Dialog} from '@/components/core/dialog';
 import {FactsList} from '@/components/core/facts-list';
@@ -206,7 +206,11 @@ function FieldParts() {
         <div data-sample='password-action'>
           <PasswordField
             label='Password'
-            labelAction={<Button variant='text'>Forgot your password?</Button>}
+            labelAction={
+              <TextLink height='label' to='/reset-password'>
+                Forgot your password?
+              </TextLink>
+            }
             autoComplete='current-password'
             defaultValue='example-password'
           />
@@ -214,7 +218,7 @@ function FieldParts() {
       </Specimen>
       <Specimen state='Text, its hint beside the label'>
         <div data-sample='field-hint-beside'>
-          <TextField label='Name' hint='As on your statement.' hintBeside />
+          <TextField label='Name' hintBeside='As on your statement.' />
         </div>
       </Specimen>
       <Specimen state='The words of a problem, and the hidden copy that measures their width'>
@@ -230,8 +234,7 @@ function FieldParts() {
           <PasswordField
             label='New password'
             autoComplete='new-password'
-            hint='Use at least 8 characters.'
-            hintBeside
+            hintBeside='Use at least 8 characters.'
           />
         </div>
       </Specimen>
@@ -239,7 +242,11 @@ function FieldParts() {
         <div data-sample='password-action-short'>
           <PasswordField
             label='Password'
-            labelAction={<Button variant='text'>Forgot your password?</Button>}
+            labelAction={
+              <TextLink height='label' to='/reset-password'>
+                Forgot your password?
+              </TextLink>
+            }
             autoComplete='current-password'
             failure={{text: 'Required'}}
           />
@@ -249,7 +256,11 @@ function FieldParts() {
         <div data-sample='password-action-long'>
           <PasswordField
             label='Password'
-            labelAction={<Button variant='text'>Forgot your password?</Button>}
+            labelAction={
+              <TextLink height='label' to='/reset-password'>
+                Forgot your password?
+              </TextLink>
+            }
             autoComplete='current-password'
             failure={{text: "This password doesn't match. Check it, then try again."}}
           />

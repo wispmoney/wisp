@@ -87,24 +87,35 @@ const TEXT_LINK = cn(
   'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
   PRESSABLE,
 );
+const LINK_HEIGHTS = {
+  row: TEXT_ROOM,
+  label: 'min-h-link items-end pb-1.5 wide:pointer-coarse:mb-1.25 wide:pointer-coarse:pb-0.25',
+} as const;
 const LINK_LOOKS = {
-  action: cn(TEXT_LOOK, TEXT_ROOM, 'hover:underline'),
+  action: cn(TEXT_LOOK, 'hover:underline'),
   quiet: QUIET_LOOK,
 } as const;
 
 export function TextLink({
   look = 'action',
+  height = 'row',
   className,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
   look?: keyof typeof LINK_LOOKS;
+  height?: keyof typeof LINK_HEIGHTS;
   children: ReactNode;
 }) {
   return (
     <Link
       data-variant={look === 'action' ? 'text' : undefined}
-      className={cn(TEXT_LINK, LINK_LOOKS[look], className)}
+      className={cn(
+        TEXT_LINK,
+        LINK_LOOKS[look],
+        look === 'action' && LINK_HEIGHTS[height],
+        className,
+      )}
       {...props}
     >
       <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>

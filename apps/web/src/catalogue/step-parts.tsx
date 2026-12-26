@@ -115,7 +115,8 @@ type SampleName =
   | 'step-form'
   | 'step-form-low'
   | 'step-form-intro'
-  | 'step-form-links';
+  | 'step-form-links'
+  | 'step-form-button';
 
 const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
   'step-page-first': (moves) => (
@@ -246,7 +247,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             {FIELDS}
           </StepForm>
           <StepLinks
-            above={
+            note={
               <StepNote>
                 <StepPhrase>
                   By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>
@@ -270,7 +271,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
           <StepForm message={null} action={<Button>Create account</Button>}>
             {FIELDS}
           </StepForm>
-          <StepLinks>{OTHER_WAY}</StepLinks>
+          <StepLinks keepsNoteRoom>{OTHER_WAY}</StepLinks>
         </StepPage>
       </StepSheet>
     </div>
@@ -295,10 +296,21 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
     <div data-sample='step-form-links' className={`${OVERLAY} overflow-auto`}>
       <StepSheet top={<FormTop onClose={close} />}>
         <StepPage ribbon='room' title='Check your email' intro={LONG_INTRO}>
-          <StepLinks isAlone>
+          <StepLinks message={{kind: 'failure', text: "Couldn't send it. Try again."}}>
+            <Button variant='text'>Resend email</Button>
             <TextLink to='/login'>Use a different email</TextLink>
             {OTHER_WAY}
           </StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-button': ({close}) => (
+    <div data-sample='step-form-button' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage ribbon='room' title='Password reset successful'>
+          <Button>Go to log in</Button>
+          <StepLinks>{OTHER_WAY}</StepLinks>
         </StepPage>
       </StepSheet>
     </div>
@@ -320,7 +332,8 @@ const FORM_OPENERS: Openers = [
   ['step-form', 'A ribbon, a form and a note'],
   ['step-form-low', 'The ribbon gives way above the keyboard'],
   ['step-form-intro', 'An intro and a form that failed'],
-  ['step-form-links', 'An intro and links alone'],
+  ['step-form-links', 'An intro and links alone, one of them failed'],
+  ['step-form-button', 'A button first, level with the title, whose words fit one line'],
 ];
 
 function WholePages({openers}: {openers: Openers}) {

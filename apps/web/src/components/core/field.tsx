@@ -45,7 +45,7 @@ export type FieldWords = {
   label: string;
   labelAction?: ReactNode;
   hint?: ReactNode;
-  hintBeside?: boolean;
+  hintBeside?: string;
   failure?: GrowingFailure;
 };
 
@@ -56,19 +56,37 @@ type FieldFrameProps = FieldWords & {
   children: ReactNode;
 };
 
+const Width = ({words}: {words: string}) => (
+  <span
+    data-words={words}
+    className='absolute whitespace-nowrap after:content-[attr(data-words)]'
+  />
+);
+
 const LABEL = 'min-w-0 pb-1.5';
 const UNDER = 'pt-1.5 text-detail text-ink-quiet';
 
-function useFitsBeside(text: string | undefined) {
+type Beside = {label: string; beside: ReactNode; text: string | undefined};
+
+function useFitsBeside({label, beside, text}: Beside) {
   const row = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState(true);
+  const [fits, setFits] = useState({beside: true, failure: true});
   useMeasured(
     row,
-    text ?? null,
-    (element) => [...element.querySelectorAll('[data-words], [data-beside]')],
+    beside === undefined ? null : [label, text, fits.beside].join('\n'),
+    (element) => {
+      const [name, ...others] = element.querySelector('[data-copies]')!.children;
+      const action = element.parentElement!.querySelector('[data-beside]');
+      return action ? [name, action, ...others] : [name, ...others];
+    },
     (element, parts) => {
-      const gap = parseFloat(getComputedStyle(element).columnGap);
-      setFits(parts.reduce((sum, part) => sum + widthOf(part), gap) <= widthOf(element));
+      const [name, other, failure = 0] = parts.map(widthOf);
+      const room = widthOf(element);
+      const taken = other + parseFloat(getComputedStyle(element).columnGap);
+      const hasRoom = name + taken <= room;
+      const failureFits = failure + (hasRoom ? taken : 0) <= room;
+      if (hasRoom !== fits.beside || failureFits !== fits.failure)
+        setFits({beside: hasRoom, failure: failureFits});
     },
   );
   return {row, fits};
@@ -77,8 +95,8 @@ function useFitsBeside(text: string | undefined) {
 export function FieldFrame({
   label,
   labelAction,
-  hint,
-  hintBeside = false,
+  hint: hintBelow,
+  hintBeside,
   failure,
   name,
   lineId,
@@ -87,25 +105,27 @@ export function FieldFrame({
 }: FieldFrameProps) {
   const text = failure?.text;
   const failed = text !== undefined;
-  const {row, fits} = useFitsBeside(labelAction === undefined ? undefined : text);
-  const isUnder = labelAction !== undefined && failed && !fits;
-  const hasLine = hint !== undefined && !hintBeside;
+  const beside = labelAction ?? hintBeside;
+  const {row, fits} = useFitsBeside({label, beside, text});
+  const hint = hintBelow ?? (fits.beside ? undefined : hintBeside);
+  const isUnder = labelAction !== undefined && failed && !fits.failure;
   const hintId = failed ? undefined : lineId;
-  const labelLine = hintBeside ? (
-    <span className='flex flex-wrap items-end justify-between gap-x-3'>
-      {name(label)}
-      <span id={hintId} aria-hidden={failed || undefined}>
-        {hint}
+  const labelLine =
+    hintBeside !== undefined && fits.beside ? (
+      <span className='flex items-end justify-between gap-x-3'>
+        {name(label)}
+        <span id={hintId} aria-hidden={failed || undefined}>
+          {hintBeside}
+        </span>
       </span>
-    </span>
-  ) : (
-    name(label)
-  );
+    ) : (
+      name(label)
+    );
   const shownLabel =
-    failure && !hasLine ? (
+    failure && hint === undefined ? (
       <GivesWay
         failure={isUnder ? {text: undefined} : failure}
-        id={isUnder ? undefined : lineId}
+        id={failed && !isUnder ? lineId : undefined}
         className='items-end'
       >
         {labelLine}
@@ -113,30 +133,31 @@ export function FieldFrame({
     ) : (
       labelLine
     );
+  const action = labelAction !== undefined && (
+    <span
+      data-beside
+      className={cn('ml-auto flex shrink-0 items-end', fits.beside && 'h-label-row')}
+    >
+      {labelAction}
+    </span>
+  );
   return (
-    <div className='flex flex-col font-text'>
-      {labelAction === undefined ? (
-        <div className={cn(LABEL, 'text-field-label text-ink-quiet')}>{shownLabel}</div>
-      ) : (
-        <div
-          ref={row}
-          className='relative flex flex-wrap items-end gap-x-3 text-field-label text-ink-quiet'
-        >
-          <span className={cn(LABEL, 'max-w-full')}>{shownLabel}</span>
-          <span
-            data-beside
-            className='ml-auto flex h-label-row shrink-0 items-end *:min-h-link *:items-end *:pb-1.5 wide:pointer-coarse:pb-1.25 wide:pointer-coarse:*:pb-0.25'
-          >
-            {labelAction}
+    <div data-failed={failed || undefined} className='flex flex-col font-text'>
+      <div ref={row} className='relative flex items-end gap-x-3 text-field-label text-ink-quiet'>
+        <span className={cn(LABEL, labelAction === undefined ? 'flex-1' : 'max-w-full')}>
+          {shownLabel}
+        </span>
+        {fits.beside && action}
+        {beside !== undefined && (
+          <span data-copies aria-hidden className='invisible absolute inset-0 overflow-hidden'>
+            <Width words={label} />
+            {labelAction === undefined && <Width words={hintBeside!} />}
+            {failed && <FailureWidth text={text} />}
           </span>
-          {failed && (
-            <span className='invisible absolute inset-0 overflow-hidden'>
-              <FailureWidth text={text} />
-            </span>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {children}
+      {!fits.beside && action}
       {labelAction !== undefined && (
         <span
           role='alert'
@@ -146,7 +167,7 @@ export function FieldFrame({
           {isUnder && <FailureWords text={text} />}
         </span>
       )}
-      {hasLine && (
+      {hint !== undefined && (
         <span className={UNDER}>
           {failure ? (
             <GivesWay failure={failure} id={failed ? lineId : undefined}>
@@ -230,7 +251,7 @@ function InputField({
           readOnly={busy || readOnly}
           aria-invalid={failed || undefined}
           aria-labelledby={endId && `${labelId} ${endId}`}
-          aria-describedby={failed || hint !== undefined ? lineId : undefined}
+          aria-describedby={failed || (hint ?? hintBeside) !== undefined ? lineId : undefined}
           className={cn(FIELD_INPUT, look)}
           {...props}
         />

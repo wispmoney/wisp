@@ -1,7 +1,5 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {type FormEvent, useId, useState} from 'react';
-import {useForm} from 'react-hook-form';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {CodeField, PasswordField} from '@/components/core/field';
@@ -12,13 +10,13 @@ import {reauthFailure} from '@/utils/reauth';
 import type {SourceTagSearch} from '@/utils/source-tag';
 
 import {useLogIn} from '../api/use-login';
+import {useAccessForm} from '../hooks/use-access-form';
+import {useTypedEmail} from '../hooks/use-typed-email';
 import {type LogInDto, logInDtoSchema} from '../types/login.dto';
 import {accessFailure, asFailure} from '../utils/access-failure';
-import {emptyAsMissing} from '../utils/typed-value';
 import {AccessPage} from './access-page';
 import {EmailField} from './email-field';
 import {useTwoFactorStep} from './use-two-factor-step';
-import {useTypedEmail} from './use-typed-email';
 
 const LOG_IN_FAILED = "Couldn't log you in. Try again.";
 const WRONG_PAIR = asFailure(AUTH_ERROR_MESSAGES.invalid_credentials);
@@ -32,40 +30,31 @@ export function LogInPage({search}: LogInPageProps) {
   const codeStep = useTwoFactorStep();
   const {logIn, isPending} = useLogIn({redirectTo: redirect, onAccepted: codeStep.finish});
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
+  const isWrongPair = failure === WRONG_PAIR;
   const [code, setCode] = useState('');
   const [codeProblem, setCodeProblem] = useState<string>();
   const {
-    register,
+    field,
     handleSubmit,
     getValues,
     formState: {errors},
-  } = useForm<LogInDto>({
-    resolver: zodResolver(logInDtoSchema),
+  } = useAccessForm(logInDtoSchema, {
     defaultValues: {email: typedEmail.typed ?? email},
+    onTyped: () => {
+      setFailure(null);
+      codeStep.forget();
+    },
   });
-  const [isWrongPair, setWrongPair] = useState(false);
-
-  const onTyped = () => {
-    setFailure(null);
-    codeStep.forget();
-    setWrongPair(false);
-  };
-
-  const refusePair = () => {
-    setFailure(WRONG_PAIR);
-    setWrongPair(true);
-  };
 
   const sendPair = (pair: LogInDto) => {
     setFailure(null);
-    setWrongPair(false);
     logIn(pair, {
       onError: (error) => {
         if (reauthFailure(error)) {
           setCode('');
           setCodeProblem(undefined);
           codeStep.open();
-        } else if (errorCode(error, ['invalid_credentials'])) refusePair();
+        } else if (errorCode(error, ['invalid_credentials'])) setFailure(WRONG_PAIR);
         else setFailure(accessFailure(error, LOG_IN_FAILED));
       },
     });
@@ -84,7 +73,7 @@ export function LogInPage({search}: LogInPageProps) {
           const refusal = reauthFailure(error);
           if (refusal) setCodeProblem(refusal.message);
           else if (errorCode(error, ['invalid_credentials'])) {
-            refusePair();
+            setFailure(WRONG_PAIR);
             codeStep.back();
           } else setFailure(accessFailure(error, LOG_IN_FAILED));
         },
@@ -136,17 +125,17 @@ export function LogInPage({search}: LogInPageProps) {
         action={submit}
       >
         <EmailField
-          {...register('email', {setValueAs: emptyAsMissing, onChange: onTyped})}
+          {...field('email')}
           problem={errors.email?.message}
           aria-invalid={errors.email !== undefined || isWrongPair || undefined}
           busy={isPending}
           data-testid='login-email-input'
         />
         <PasswordField
-          {...register('password', {setValueAs: emptyAsMissing, onChange: onTyped})}
+          {...field('password')}
           label='Password'
           labelAction={
-            <TextLink to='/reset-password' data-testid='forgot-password-link'>
+            <TextLink height='label' to='/reset-password' data-testid='forgot-password-link'>
               Forgot your password?
             </TextLink>
           }
@@ -157,7 +146,7 @@ export function LogInPage({search}: LogInPageProps) {
           busy={isPending}
         />
       </StepForm>
-      <StepLinks>
+      <StepLinks keepsNoteRoom>
         <p>
           Don&apos;t have an account?{' '}
           <InlineLink

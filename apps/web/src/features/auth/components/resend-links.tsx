@@ -1,23 +1,25 @@
 import {Check} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import type {FormMessageContent} from '@/components/core/form-message';
+import {StepLinks} from '@/components/core/step-form';
 import {WidestLabel} from '@/components/core/widest-label';
 
 const WAIT_MS = 60_000;
 const SAYS_SENT_MS = 3000;
 const RESEND = 'Resend email';
+const SENT = 'Link sent';
 const waitLabel = (seconds: number) => `Resend in ${seconds}s`;
 
-type ResendButtonProps = {
-  sent: string;
+type ResendLinksProps = {
   isPending: boolean;
   onResend: (answer: {onSuccess: () => void; onError: (error: unknown) => void}) => void;
   failureOf: (error: unknown) => FormMessageContent;
+  children: ReactNode;
 };
 
-export function ResendButton({sent, isPending, onResend, failureOf}: ResendButtonProps) {
+export function ResendLinks({isPending, onResend, failureOf, children}: ResendLinksProps) {
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
@@ -43,37 +45,36 @@ export function ResendButton({sent, isPending, onResend, failureOf}: ResendButto
     });
   };
 
-  const label = () => {
-    if (isPending) return 'Sending…';
-    if (saysSent)
-      return (
-        <span className='flex items-center gap-link-gap'>
-          <Check aria-hidden />
-          {sent}
-        </span>
-      );
-    return waits ? waitLabel(Math.ceil((WAIT_MS - past) / 1000)) : RESEND;
-  };
+  const action = waits ? waitLabel(Math.ceil((WAIT_MS - past) / 1000)) : RESEND;
 
   return (
-    <div className='flex flex-col items-center'>
-      <FormMessage message={failure} />
+    <StepLinks message={failure}>
       <Button
         variant='text'
-        locked={isPending || waits}
-        aria-busy={isPending || undefined}
+        waitsAt='middle'
+        busy={isPending}
+        busyLabel='Sending…'
+        locked={waits}
         onClick={resend}
       >
         <WidestLabel
-          labels={[RESEND, sent, waitLabel(WAIT_MS / 1000)]}
-          className='justify-items-center'
+          labels={[RESEND, SENT, waitLabel(WAIT_MS / 1000)]}
+          className='justify-items-center tabular-nums'
         >
-          {label()}
+          {saysSent ? (
+            <span className='flex items-center gap-link-gap'>
+              <Check aria-hidden />
+              {SENT}
+            </span>
+          ) : (
+            action
+          )}
         </WidestLabel>
       </Button>
       <span role='status' className='sr-only'>
-        {saysSent && sent}
+        {saysSent && SENT}
       </span>
-    </div>
+      {children}
+    </StepLinks>
   );
 }
