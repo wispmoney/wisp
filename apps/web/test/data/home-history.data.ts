@@ -28,6 +28,7 @@ import type {
   ScopedRecurringSeriesLists,
   ScopedSpendingPace,
   ScopedStandsOut,
+  SpendingPaceCategory,
   TagWithCount,
 } from '@wisp/contracts';
 
@@ -482,6 +483,41 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
+  const splitOf = (
+    start: string,
+    through: string,
+  ): Pick<ScopedSpendingPace, 'categories' | 'incomeDays'> => {
+    const spending = new Map<SpendingPaceCategory['category'], SpendingPaceCategory['days']>();
+    const incomeDays: ScopedSpendingPace['incomeDays'] = [];
+    days(start, through).forEach((date) => {
+      const day = Math.round((Date.parse(date) - Date.parse(start)) / 86_400_000) + 1;
+      for (const [key, amount] of Object.entries(spendingBetween(date, date))) {
+        const category = key as SpendingPaceCategory['category'];
+        if (amount !== 0)
+          spending.set(category, [
+            ...(spending.get(category) ?? []),
+            {day, spending: money(amount)},
+          ]);
+      }
+      const income = sum(incomeOf(date.slice(0, 7)));
+      if (date.endsWith('-25') && income > 0) incomeDays.push({day, income: money(income)});
+    });
+    const total = ({days}: SpendingPaceCategory) =>
+      days.reduce((all, one) => all + Number(one.spending), 0);
+    return {
+      categories: [...spending]
+        .map(([category, days]) => ({category, spending: '', days}))
+        .map((one) => ({...one, spending: money(total(one))}))
+        .sort(
+          (a, b) =>
+            Number(a.category === 'REFUND') - Number(b.category === 'REFUND') ||
+            Number(b.spending) - Number(a.spending) ||
+            a.category.localeCompare(b.category),
+        ),
+      incomeDays,
+    };
+  };
+
   const paceOf = (asOf: string, period = asOf): ScopedSpendingPace => {
     const month = period.slice(0, 7);
     const days = daysIn(month);
@@ -518,6 +554,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       spending: money(spent[throughDay - 1] ?? 0),
       income: money(month === RUNNING ? 0 : sum(incomeOf(month))),
       excluded: {missingBaseAmount: 0},
+      ...splitOf(`${month}-01`, through),
       usual:
         usualMonths.length < 2
           ? null
@@ -565,6 +602,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         cumulative: money((total += spending)),
       })),
       spending: money(total),
+      ...splitOf(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`),
       usual: null,
       comparisons: {previous: null, lastYear: null},
       scope: homeScope(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`),

@@ -534,6 +534,17 @@ export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'
 	};
 
 /**
+ * What one category's transactions add to a period's spending, day by day: only the days it has any, oldest first. A
+ * day's amount is below zero when more was refunded than spent.
+ */
+export type SpendingPaceCategory = {
+	category: BankTransactionCategoryFilterValue;
+	/** Its spending this period through the last counted day; zero when its refunds undo it. */
+	spending: string;
+	days: Array<{day: number; spending: string}>;
+};
+
+/**
  * `GET /bank-transactions/spending-pace`, for the month `asOf` is in (with a scope, the owner's month) or the scope's
  * period: the totals are null when the period is unknown.
  */
@@ -542,6 +553,10 @@ export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usu
 	ScopedPeriod & {
 		/** Rows this period through the last covered day left out of the totals. */
 		excluded: {missingBaseAmount: number};
+		/** Every category with spending this period, in the order of `GET /bank-transactions/period-spending`: a day's amounts add up to that day's `spending` in `daily`. */
+		categories: SpendingPaceCategory[];
+		/** The days income came in, oldest first; they add up to `income`. */
+		incomeDays: Array<{day: number; income: string}>;
 		/** As in the summary's `baseline`: `months` for a month only, `periods` for any kind. */
 		usual: (UsualPace & {periods: string[]}) | null;
 		/** Both null when the period is unknown. */

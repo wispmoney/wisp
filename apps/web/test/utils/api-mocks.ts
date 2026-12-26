@@ -506,6 +506,8 @@ export async function mockEmptyHome(page: Page) {
       spending: null,
       income: null,
       excluded: {missingBaseAmount: 0},
+      categories: [],
+      incomeDays: [],
       usual: null,
       comparisons: {previous: null, lastYear: null},
       scope: reportScope(start, null),

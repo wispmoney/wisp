@@ -24,6 +24,8 @@ const april = (through: number): ScopedSpendingPace => {
     spending: cumulative(through),
     income: '0.00',
     excluded: {missingBaseAmount: 0},
+    categories: [],
+    incomeDays: [],
     usual: {
       months: ['2026-02', '2026-03'],
       periods: ['2026-02-01', '2026-03-01'],
