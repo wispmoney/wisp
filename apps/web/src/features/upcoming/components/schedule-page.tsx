@@ -13,7 +13,7 @@ import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {longestOf, smallCents} from '@/utils/figure-text';
-import {pageScroller} from '@/utils/page-scroller';
+import {roomToStay} from '@/utils/page-scroller';
 
 import type {RecurringSearch} from '../types/recurring-search';
 import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
@@ -158,9 +158,7 @@ export function SchedulePage({
   const list = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
-    const shown = pageScroller()?.getBoundingClientRect().bottom;
-    if (list.current && shown)
-      setRoom(Math.max(0, Math.ceil(shown - list.current.getBoundingClientRect().top)));
+    setRoom(roomToStay(list.current));
     setLit(undefined);
     onShow(next);
   };

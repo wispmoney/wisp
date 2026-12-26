@@ -6,6 +6,7 @@ import {cn} from '@/utils/cn';
 
 type PageColumnsProps = {
   ref?: Ref<HTMLDivElement>;
+  minHeight?: number;
   main: ReactNode;
   side?: ReactNode;
   sideLabel?: string;
@@ -82,10 +83,11 @@ export function SideColumn({label, children}: {label?: string; children: ReactNo
   );
 }
 
-export function PageColumns({ref, main, side, sideLabel, className}: PageColumnsProps) {
+export function PageColumns({ref, minHeight, main, side, sideLabel, className}: PageColumnsProps) {
   return (
     <div
       ref={ref}
+      style={{minHeight}}
       className={cn(
         'wide:grid wide:grid-cols-[minmax(0,1.75fr)_minmax(var(--spacing-side),1fr)] wide:gap-columns',
         className,

@@ -10,18 +10,23 @@ import {
 } from '../../data/spending-bank-data.data';
 import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
-import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
+import {nextFrames} from '../../utils/bank-refresh';
+import {boxOf, expectLoaded, setTextSize, wheelPage} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   type BankData,
+  byMerchant,
   byTag,
+  categoryRows,
   choosePeriod,
   spentFigure as figure,
   groupBy,
   listedDates,
   openTrends,
   shownPeriod,
+  spent,
+  watchGrouping,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -225,24 +230,106 @@ test('on a phone, stepping to another month shows the heading of a list once wha
   await expect(changes(page).getByRole('listitem')).toHaveCount(1);
 });
 
-test('on a phone, the lists below wait as grey while another grouping loads above them', async ({
+const answered = (page: Page, delay: number) =>
+  staggerHome(page, [
+    ['**/merchants/ranking?**', delay],
+    ['**/tags/spending?**', delay],
+  ]);
+
+async function openScrolledToTabs(page: Page, bankData: BankData) {
+  const purchases = ['Example Boat', 'Example Piano', 'Example Sofa'].map((name) =>
+    paid('2026-10-20', '-1500.00', name, 'SHOPPING'),
+  );
+  const data = withRows(tagSpendingBankData(), ...purchases);
+  await openTrends(page, bankData, data, '/trends?period=2026-10-01');
+  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
+  await expectLoaded(page);
+  const tabs = page.getByRole('tablist', {name: 'Group by'});
+  await wheelPage(spent(page).label, (await boxOf(tabs)).y - 145);
+  expect((await boxOf(tabs)).y).toBeCloseTo(145, 0);
+}
+
+const GROUPINGS = [
+  ['Merchant', byMerchant],
+  ['Tag', byTag],
+] as const;
+
+for (const {width, height} of [
+  {width: 390, height: 844},
+  {width: 768, height: 1024},
+]) {
+  for (const delay of [0, 60])
+    test(`at ${width} x ${height}, another grouping answered in ${delay} ms takes the place of the shown one at once, with the tabs still and nothing grey`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height});
+      (await answered(page, delay)).release();
+      await openScrolledToTabs(page, bankData);
+      for (const [name, rows] of GROUPINGS) {
+        const seen = await watchGrouping(page);
+        await groupBy(page, name).click();
+        await expect(rows(page).getByRole('listitem')).not.toHaveCount(0);
+        await nextFrames(page);
+        const {moved, ...shown} = await seen();
+        expect(moved, name).toBeLessThan(1);
+        expect(shown, name).toEqual({greys: [], purchases: [3]});
+      }
+    });
+
+  test(`at ${width} x ${height}, a slow grouping turns grey with what stands below it, and the tabs stay still until its rows are there`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    (await answered(page, 500)).release();
+    await openScrolledToTabs(page, bankData);
+    for (const [name, rows] of GROUPINGS) {
+      const seen = await watchGrouping(page);
+      await groupBy(page, name).click();
+      await expect(groupBy(page, name)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByText(`Loading spending by ${name.toLowerCase()}`)).toBeAttached();
+      await expect(oneOffs(page)).toHaveCount(0);
+      await expect(rows(page).getByRole('listitem')).not.toHaveCount(0);
+      await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
+      await nextFrames(page);
+      expect((await seen()).moved, name).toBeLessThan(1);
+    }
+  });
+
+  test(`at ${width} x ${height}, a grouping that fails says so with the tabs still, and the lists below keep their rows`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    for (const read of ['**/merchants/ranking?**', '**/tags/spending?**'])
+      await rateLimited(page, read);
+    await openScrolledToTabs(page, bankData);
+    for (const [name] of GROUPINGS) {
+      const seen = await watchGrouping(page);
+      await groupBy(page, name).click();
+      await expect(page.getByText(`Couldn't load your ${name.toLowerCase()}s`)).toBeVisible();
+      await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
+      await nextFrames(page);
+      expect((await seen()).moved, name).toBeLessThan(1);
+    }
+  });
+}
+
+test('on a phone, another grouping shows at once while a list below it still loads', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 390, height: 900});
-  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01');
-  await expect(changes(page).getByRole('listitem')).toHaveCount(3);
-  const release = await holdRequests(page, '**/merchants/ranking?**');
+  await page.setViewportSize({width: 390, height: 844});
+  const release = await holdRequests(page, '**/bank-transactions/one-off-purchases?**');
   try {
+    await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
+    await expect(categoryRows(page)).not.toHaveCount(0);
     await groupBy(page, 'Merchant').click();
-    await expect(page.getByText('Loading spending by merchant')).toBeAttached();
-    await expect(oneOffs(page)).toHaveCount(0);
-    await expect(changes(page)).toHaveCount(0);
+    await expect(byMerchant(page).getByRole('listitem')).not.toHaveCount(0, {timeout: 1000});
   } finally {
     release();
   }
-  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
-  await expect(changes(page).getByRole('listitem')).toHaveCount(3);
 });
 
 test('on a phone, going back by keyboard keeps each control clear of the pinned header', async ({

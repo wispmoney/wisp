@@ -5,6 +5,7 @@ import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
@@ -90,6 +91,7 @@ function TrendsReport({
   useFocusOpener();
   const [pinned, setPinned] = useState<HTMLElement | null>(null);
   const [columns, setColumns] = useState<HTMLElement | null>(null);
+  const room = useKeptRoom(JSON.stringify([choice, today, isCash]));
 
   const header = (
     <TrendsHeader
@@ -111,6 +113,7 @@ function TrendsReport({
   return (
     <PageColumns
       ref={setColumns}
+      minHeight={room.minHeight}
       className={isCash ? 'wide:grid-cols-1' : undefined}
       main={
         <>
@@ -130,7 +133,7 @@ function TrendsReport({
                 </TooltipProvider>
               ) : (
                 <SpendingReport
-                  {...{columns, today, startDay, period, choice, search, categories}}
+                  {...{columns, room, today, startDay, period, choice, search, categories}}
                   {...{onChange, onMerchantClose}}
                 />
               )}

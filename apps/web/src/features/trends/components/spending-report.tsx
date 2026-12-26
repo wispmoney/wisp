@@ -1,5 +1,5 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {useEffect, useEffectEvent, useLayoutEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {TextLink} from '@/components/core/button';
@@ -23,7 +23,9 @@ import {
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useHeldSwap} from '@/hooks/use-held-swap';
 import {useIsInTime} from '@/hooks/use-is-in-time';
+import type {KeptRoom} from '@/hooks/use-kept-room';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {dayLabel} from '@/utils/day-labels';
@@ -53,6 +55,7 @@ const PART = 'spending';
 
 type SpendingReportProps = {
   columns: HTMLElement | null;
+  room: KeptRoom;
   today: string;
   startDay: number;
   period: ShownPeriod;
@@ -65,6 +68,7 @@ type SpendingReportProps = {
 
 export function SpendingReport({
   columns,
+  room,
   today,
   startDay,
   period,
@@ -119,11 +123,15 @@ export function SpendingReport({
     scope: round,
     section: {missing: !spending, reads: [reporting]},
   });
-  const grouped = {category: categories, merchant: merchants, tag: tags}[by];
-  const groupedFailure = useHeldFailure(grouped.read, !grouped.read.data, {
-    scope: `${by} ${round}`,
-    section: {missing: !grouped.data, reads: [reporting]},
+  const merchantsFailure = useHeldFailure(merchants.read, !merchants.read.data, {
+    scope: round,
+    section: {missing: !merchants.data, reads: [reporting]},
   });
+  const tagsFailure = useHeldFailure(tags.read, !tags.read.data, {
+    scope: round,
+    section: {missing: !tags.data, reads: [reporting]},
+  });
+  const failures = {category: categoriesFailure, merchant: merchantsFailure, tag: tagsFailure};
   const oneOffsFailure = useHeldFailure(oneOffs.read, !oneOffs.read.data, {
     scope: round,
     section: {missing: !oneOffs.data, reads: [reporting]},
@@ -132,16 +140,29 @@ export function SpendingReport({
 
   const hasChanges = period.interval === 'month';
   const hasSettled = (answer: unknown, failure: unknown) => Boolean(answer ?? failure);
-  const above = wide ? round : `${by} ${round}`;
-  const isOpen = useInOrder(above, [
-    hasSettled(grouped.data, groupedFailure) && hasSettled(spending, categoriesFailure),
+  const isSpendingSettled = hasSettled(spending, categoriesFailure);
+  const ready = {
+    category: isSpendingSettled,
+    merchant: isSpendingSettled && hasSettled(merchants.data, merchantsFailure),
+    tag: isSpendingSettled && hasSettled(tags.data, tagsFailure),
+  };
+  const isGroupedReady = ready[by];
+  const {key: shownBy, isHeld} = useHeldSwap(by, {scope: round, ready});
+  const keepPlace = useEffectEvent(() => room.keepPlace(columns));
+  useLayoutEffect(() => {
+    if (isGroupedReady) keepPlace();
+  }, [by, isGroupedReady]);
+  const inOrder = useInOrder(round, [
+    isGroupedReady,
     grouping.isByFinal && hasSettled(oneOffs.data, oneOffsFailure),
     !hasChanges || hasSettled(changes.data, changesFailure),
   ]);
+  const isGroupKnown = wide || isGroupedReady || isHeld;
+  const isOpen = (section: number) => inOrder(section) && isGroupKnown;
   const isPlaced = (section: number) => isOpen(section - 1) && grouping.isByFinal;
   usePageContent(pace !== undefined && spending !== undefined);
 
-  const showsAll = useShowAll(`${by} ${round}`);
+  const showsAll = useShowAll(`${shownBy} ${round}`);
   const comparison = comparisonOf(search.compare, period);
   const against = useAgainst({
     period,
@@ -182,12 +203,17 @@ export function SpendingReport({
       spending={spending}
       merchants={merchants.data}
       tags={tags.data}
-      failure={groupedFailure}
+      shownBy={shownBy}
+      isHeld={isHeld}
+      failure={failures[shownBy]}
       hasTotalFailed={totalFailed !== undefined}
       isShown={isOpen(0)}
       search={search}
       showsAll={showsAll}
-      onGroup={(next) => onChange({by: next})}
+      onGroup={(next) => {
+        room.keepWhole(columns);
+        onChange({by: next});
+      }}
     />
   );
   const underTotal = (

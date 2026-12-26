@@ -6,6 +6,14 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
+export function roomToStay(area: HTMLElement | null) {
+  const scroller = pageScroller();
+  if (!area || !scroller) return 0;
+  const {scrollTop, clientHeight, scrollHeight} = scroller;
+  const around = scrollHeight - area.offsetHeight;
+  return Math.max(0, Math.ceil(scrollTop + clientHeight - around));
+}
+
 const sideScroller = () =>
   document.querySelector<HTMLElement>(
     '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',

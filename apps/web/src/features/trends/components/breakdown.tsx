@@ -34,6 +34,8 @@ type BreakdownProps = {
   spending: ScopedPeriodSpending | undefined;
   merchants: ReturnType<typeof useMerchants>['data'];
   tags: ReturnType<typeof useTagTotals>['data'];
+  shownBy: Grouping;
+  isHeld: boolean;
   failure: Failure | undefined;
   hasTotalFailed: boolean;
   isShown: boolean;
@@ -51,6 +53,8 @@ export function Breakdown({
   spending,
   merchants,
   tags,
+  shownBy,
+  isHeld,
   failure,
   hasTotalFailed,
   isShown,
@@ -77,33 +81,36 @@ export function Breakdown({
       <TagRows answer={tags} accounts={accounts} {...{spending, showsAll}} {...shared} />
     ),
   };
-  const count = remembered[COUNTS[by]];
-  const hasMore = by !== 'category' && count > TOP_ROWS;
+  const count = remembered[COUNTS[shownBy]];
+  const hasMore = shownBy !== 'category' && count > TOP_ROWS;
   const content = () => {
     if (!isByKnown)
       return <LoadingRows label='Loading your spending' count={remembered.categories} />;
-    if (isShown && rows[by]) return rows[by];
+    if (isShown && rows[shownBy]) return rows[shownBy];
     if (isShown && failure) {
-      if (by === 'category' && hasTotalFailed)
+      if (shownBy === 'category' && hasTotalFailed)
         return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
-      return <FailedLoad showsCode title={`Couldn't load your ${THINGS[by]}`} failure={failure} />;
+      return (
+        <FailedLoad showsCode title={`Couldn't load your ${THINGS[shownBy]}`} failure={failure} />
+      );
     }
     return (
       <>
-        {by === 'tag' && (
+        {shownBy === 'tag' && (
           <BreakdownText>
             <WordBone className='w-48' />
           </BreakdownText>
         )}
-        <LoadingRows label={`Loading spending by ${by}`} count={hasMore ? TOP_ROWS : count} />
+        <LoadingRows label={`Loading spending by ${shownBy}`} count={hasMore ? TOP_ROWS : count} />
         {hasMore && (
           <Button variant='text' disabled className='invisible'>
-            All {THINGS[by]}
+            All {THINGS[shownBy]}
           </Button>
         )}
       </>
     );
   };
+  const underTabs = <div aria-busy={isHeld || undefined}>{content()}</div>;
   const offered: Grouping[] = offersTags
     ? ['category', 'merchant', 'tag']
     : ['category', 'merchant'];
@@ -130,17 +137,17 @@ export function Breakdown({
       </div>
       {wide ? (
         <ScrollArea
-          key={`${by} ${period.start} ${period.end}`}
+          key={`${shownBy} ${period.start} ${period.end}`}
           isBesidePage
-          label={`Spending by ${by}`}
+          label={`Spending by ${shownBy}`}
           data-side-scroller=''
           className='-mx-3 min-h-0 flex-1'
           viewportClassName='px-3 pb-3'
         >
-          {content()}
+          {underTabs}
         </ScrollArea>
       ) : (
-        content()
+        underTabs
       )}
     </section>
   );
