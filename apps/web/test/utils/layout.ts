@@ -313,8 +313,10 @@ const staysStill = (locator: Locator, by: 'scrollTop' | 'place') =>
     }
   }, by);
 
-export const pageScrollSettled = (page: Page) => staysStill(pageScroller(page), 'scrollTop');
+export const scrollSettled = (scroller: Locator) => staysStill(scroller, 'scrollTop');
 export const placeSettled = (locator: Locator) => staysStill(locator, 'place');
+
+export const pageScrollSettled = (page: Page) => scrollSettled(pageScroller(page));
 
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
@@ -421,13 +423,15 @@ export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
 export const brokenAmounts = (scope: Page | Locator) =>
   ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
     (root, wholePage) =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>(
-          wholePage
-            ? 'main .numeric, main .figure, [role="dialog"] .numeric, [role="dialog"] .figure'
-            : '.numeric, .figure',
-        ),
-      )
+      (wholePage ? [...root.querySelectorAll('main, [role="dialog"]')] : [root])
+        .flatMap((part) => [
+          ...part.querySelectorAll('.numeric, .figure'),
+          ...[...part.querySelectorAll('.tabular-nums, .tabular-nums *')].filter(
+            (element) =>
+              element.children.length === 0 && /^\d[\d.,]*$/.test(element.textContent.trim()),
+          ),
+        ])
+        .filter((element) => element instanceof HTMLElement)
         .filter(
           (element) =>
             element.offsetParent !== null &&

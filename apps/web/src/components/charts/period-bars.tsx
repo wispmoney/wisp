@@ -1,5 +1,6 @@
-import {type MouseEvent, type MouseEventHandler, useId, useRef, useState} from 'react';
+import {Fragment, type MouseEvent, type MouseEventHandler, useId, useRef, useState} from 'react';
 
+import {DataTable} from '@/components/core/data-table';
 import {Layer} from '@/components/core/layer';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -13,14 +14,18 @@ import type {ChartLink} from './chart-link';
 import {
   type BarSeries,
   type BarsLook,
+  type BesideBars,
+  type FiguresOfBar,
   PERIODS,
   type PeriodBar,
   STATE_WORDS,
   TONE,
   barLook,
   edgeOf,
+  figuresOf,
   isKnown,
   nameOf,
+  wordsOf,
 } from './period-bar';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
@@ -28,7 +33,7 @@ import {ReportTable} from './report-table';
 import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
-type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> &
+type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onOpen'> &
   BarsLook & {bars: PeriodBar[] | undefined; onTable?: () => void};
 
 const BAR_TOP = 8;
@@ -37,6 +42,7 @@ export function PeriodBars({
   bars,
   series,
   usual,
+  beside = [],
   currency,
   linkLabel,
   by,
@@ -49,10 +55,13 @@ export function PeriodBars({
   const bar = bars?.[reading.at];
   const known = (bars ?? []).filter(isKnown);
   const values = known.flatMap(({values}) => values);
-  const reached = [...values, usual?.cents ?? 0];
+  const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
+  const reached = [...values, usual?.cents ?? 0, ...steps.flatMap((line) => line.values)];
   const scale =
-    by === 'payment' ? paymentScale(reached, BAR_TOP) : valueScale(reached, {top: BAR_TOP});
-  const look = {series, usual, currency, linkLabel, by};
+    by === 'payment'
+      ? paymentScale(reached, BAR_TOP)
+      : valueScale(reached, {top: BAR_TOP, smallest: currency === null ? 1 : 100});
+  const look = {series, usual, beside, currency, linkLabel, by};
   const openTable: MouseEventHandler<HTMLButtonElement> = (event) => {
     if (onTable) return onTable();
     setOpener(event.currentTarget);
@@ -64,6 +73,7 @@ export function PeriodBars({
         {...look}
         values={values}
         bar={bar}
+        at={reading.at}
         isLoading={!bars}
         soFar={known.some(({state}) => state === 'so-far')}
         linkRef={link}
@@ -77,8 +87,12 @@ export function PeriodBars({
               bars={bars}
               series={series}
               usual={usual?.cents ?? null}
+              steps={steps}
               namesOnce={by === 'payment'}
-              valueText={bar ? spokenBar(bar, series, usual, currency) : ''}
+              valueText={
+                bar ? spokenBar(bar, {series, usual, beside, at: reading.at, currency}) : ''
+              }
+              description={`${PERIODS[by].title} shows these figures in a table.`}
               onOpen={() => link.current?.click()}
             />
           </PlotFrame>
@@ -107,17 +121,14 @@ export function PeriodBars({
 
 function spokenBar(
   bar: PeriodBar,
-  series: readonly BarSeries[],
-  usual: PeriodBarsProps['usual'],
-  currency: string,
+  {usual, ...figures}: FiguresOfBar & Pick<PeriodBarsProps, 'usual'>,
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
-  const amounts = bar.values.map((cents, i) => `${series[i].label} ${centsMoney(cents, currency)}`);
   const compared = usual && usual.cents !== null;
   return [
     nameOf(bar),
-    ...amounts,
-    ...(compared ? [`${usual.label} ${centsMoney(usual.cents!, currency)}`] : []),
+    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${words}`),
+    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, figures.currency)}`] : []),
   ].join(', ');
 }
 
@@ -125,6 +136,7 @@ function BarsPlot({
   bars,
   series,
   usual,
+  steps,
   ticks,
   y,
   namesOnce,
@@ -133,6 +145,7 @@ function BarsPlot({
   bars: PeriodBar[];
   series: readonly BarSeries[];
   usual: number | null;
+  steps: readonly BesideBars[];
   ticks: number[];
   y: (cents: number) => number;
   namesOnce: boolean;
@@ -207,6 +220,21 @@ function BarsPlot({
             />
           ),
         )}
+        {steps.map(({label, values}) => {
+          const path = stepsPath(values.map(down), slot);
+          return (
+            <Fragment key={label}>
+              <path d={path} fill='none' stroke='var(--color-paper)' strokeWidth='5' />
+              <path
+                data-chart-steps=''
+                d={path}
+                fill='none'
+                stroke={STEPS_COLOUR}
+                strokeWidth='2'
+              />
+            </Fragment>
+          );
+        })}
         {usual !== null && (
           <>
             <path
@@ -263,6 +291,10 @@ function BarsPlot({
   );
 }
 
+const STEPS_COLOUR = 'var(--color-ink)';
+const stepsPath = (tops: readonly number[], slot: number) =>
+  tops.map((top, index) => `${index === 0 ? 'M0 ' : 'V'}${top} H${slot * (index + 1)}`).join(' ');
+
 function StripedPattern({id, colour}: {id: string; colour: string}) {
   return (
     <pattern
@@ -283,6 +315,7 @@ export function BarsTable({
   bars,
   series,
   usual,
+  beside = [],
   currency,
   onFollow,
 }: Omit<BarsLook, 'linkLabel'> & {
@@ -290,6 +323,32 @@ export function BarsTable({
   bars: PeriodBar[];
   onFollow?: () => void;
 }) {
+  if (currency === null)
+    return (
+      <DataTable
+        label={caption}
+        names='short'
+        head={[PERIODS[by].name, ...[...series, ...beside].map(({label}) => label)]}
+        rows={bars.map((bar, at) => ({
+          key: bar.key,
+          cells: [
+            <>
+              {bar.tick}
+              {isKnown(bar) && STATE_WORDS[bar.state] && (
+                <span className='block text-detail text-ink-quiet'>
+                  {capitalized(STATE_WORDS[bar.state])}
+                </span>
+              )}
+            </>,
+            ...(isKnown(bar)
+              ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
+                  wordsOf(value, null),
+                )
+              : ['No data']),
+          ],
+        }))}
+      />
+    );
   const money = (cents: number) => centsMoney(cents, currency);
   const follows = ({onClick, ...link}: ChartLink): ChartLink => ({
     ...link,

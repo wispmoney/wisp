@@ -35,6 +35,8 @@ const EXCEPTIONS = {
     FailedLoad: ['InlineAction busyLabel'],
     SearchList: ['SearchField input', 'SearchField fromRow'],
     PaymentCalendar: ['FittingText whole'],
+    DataTable: ['ScrollArea sideways'],
+    Meter: ['ShareBar tone=problem'],
   },
 };
 const PROGRAM = {timeout: 60_000};
