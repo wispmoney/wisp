@@ -73,7 +73,7 @@ const offRows = (page: Page) =>
         const detail = row!.querySelector<HTMLElement>('[data-column="detail"]');
         const cut = detail?.offsetParent != null && detail.scrollWidth > detail.clientWidth + 1;
         const listed = window.innerWidth >= 1000 ? fits(51, 32) : fits(64, 39);
-        return cut || !(row!.matches('[data-series-key] > button') ? listed : fits(60, 36));
+        return cut || !listed;
       })
       .map(({row}) => row!.getAttribute('aria-label') ?? row!.textContent),
   );

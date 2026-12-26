@@ -63,12 +63,12 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Adding data is a page without navigation: its steps need a full screen on every device, and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon.
 - Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, so changing page moves no title or field. Gaps between fields, button and links are the same everywhere; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Short centred text is balanced over its lines, and a link's words stay together.
+- Short centred text is balanced, and a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps the side of its button it opened on. Its close button is as far from the top as from the side.
+- A popover keeps its side of the button; a second press closes it. Its close button is as far from the top as from the side.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it. The Merchant list starts loading as Filters opens.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
