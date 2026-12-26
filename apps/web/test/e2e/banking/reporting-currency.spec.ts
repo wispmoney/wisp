@@ -29,7 +29,13 @@ import {
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, isInScroller, layoutShifts} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  isInScroller,
+  layoutShifts,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -384,9 +390,17 @@ test.describe('choosing the main currency', () => {
     const announced = page.getByRole('main').getByRole('status').filter({hasText: /\S/});
     await expect(announced).toHaveText('Your data is on its way');
     await connectIn(bankData, 'Example Second Bank', 'GBP', 3);
-    fetched = true;
-    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible({timeout: 15_000});
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(3);
+    const currency = await holdRequests(page, '**/reporting-currency');
+    try {
+      fetched = true;
+      const rows = home(page).section('Latest transactions').getByRole('listitem');
+      await expect(rows).toHaveCount(3, {timeout: 15_000});
+      await expectLoaded(page.getByRole('main'));
+      await expect(announced).toHaveCount(0);
+    } finally {
+      currency();
+    }
+    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
     await expect(announced).toHaveText(QUESTION);
   });
 
@@ -551,7 +565,7 @@ test.describe('choosing the main currency', () => {
     await expect(coming.getByRole('listitem').filter({hasText: 'Example Club'})).toContainText(
       '£12.99',
     );
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(6);
   });
 
   test.describe('the Main currency row in Settings', () => {

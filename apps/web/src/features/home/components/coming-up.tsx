@@ -1,23 +1,19 @@
 import {differenceInCalendarDays, format} from 'date-fns';
-import {ChevronRight, CircleAlert} from 'lucide-react';
-import {useLayoutEffect, useRef} from 'react';
+import {ChevronRight} from 'lucide-react';
 
 import {TextLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
-import {Mark} from '@/components/core/mark';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {parseCalendarDate} from '@/utils/month';
 
-import {DUE_ROWS} from '../utils/due-soon';
-import {rememberSectionCounts, roomOf} from '../utils/section-counts';
+import {useRememberedRoom} from '../hooks/use-remembered-room';
 import {HomeSection} from './home-section';
 
 function when(date: string, today: string) {
@@ -29,59 +25,37 @@ function when(date: string, today: string) {
 }
 
 export function ComingUp({
-  late,
-  coming,
+  items,
+  more,
   today,
   awaited,
 }: {
-  late: number;
-  coming: readonly MonthItem[];
+  items: readonly MonthItem[];
+  more: number;
   today: string;
   awaited: (item: MonthItem) => string[];
 }) {
   const linkFrom = useOpenerLinks('coming');
-  const list = useRef<HTMLUListElement>(null);
-  const shown = coming.slice(0, DUE_ROWS - (late > 0 ? 1 : 0));
-  const more = coming.length - shown.length;
-  const count = shown.length + (late > 0 ? 1 : 0);
-  useLayoutEffect(() => {
-    rememberSectionCounts({dueRoom: roomOf(list.current)});
-  });
-  if (count === 0) return null;
+  const list = useRememberedRoom<HTMLUListElement>('dueRoom', items.length > 0);
+  if (items.length === 0) return null;
   return (
-    <HomeSection
-      part='coming'
-      action={
-        <TextLink {...linkFrom('all', {to: '/upcoming'})}>
-          {more > 0 ? `${more} more` : 'All'}
-          <ChevronRight aria-hidden />
-        </TextLink>
-      }
-    >
-      <RowList ref={list} columns={2}>
-        {late > 0 && (
-          <li>
-            <RowLink
-              {...linkFrom('late', {to: '/upcoming'})}
-              leading={<Mark icon={<CircleAlert />} tone='var(--color-attention)' />}
-              title={countLabel(late, 'late payment')}
-              attention
-            />
-          </li>
-        )}
-        {shown.map((item) => {
-          const {id, series, date} = item;
+    <HomeSection part='coming' action={<UpcomingLink more={more} />}>
+      <RowList ref={list}>
+        {items.map((item) => {
+          const {id, series, date, kind} = item;
           const banks = awaited(item);
           const amount = signed(series, formatAmount(series));
+          const detail = () => {
+            if (kind === 'late') return <span className='text-attention'>Late</span>;
+            return banks.length > 0 ? <FittingText texts={noDataYet(banks)} /> : when(date, today);
+          };
           return (
             <li key={id}>
               <RowLink
                 {...linkFrom(id, {to: '/upcoming', search: {series: series.key}})}
                 leading={<SeriesMark series={series} />}
                 title={series.name}
-                detail={
-                  banks.length > 0 ? <FittingText texts={noDataYet(banks)} /> : when(date, today)
-                }
+                detail={detail()}
                 value={
                   <Figure size='amount' longest={{text: amount}}>
                     {amount}
@@ -94,5 +68,15 @@ export function ComingUp({
         })}
       </RowList>
     </HomeSection>
+  );
+}
+
+export function UpcomingLink({more}: {more: number}) {
+  const linkFrom = useOpenerLinks('coming');
+  return (
+    <TextLink {...linkFrom('all', {to: '/upcoming'})}>
+      {more > 0 ? `${more} more` : 'All'}
+      <ChevronRight aria-hidden />
+    </TextLink>
   );
 }

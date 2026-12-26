@@ -1,31 +1,71 @@
 import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
 
-import type {HomeSectionKey} from './section-layout';
+import type {HomeSectionKey} from './section-names';
 
 const PAGE = 'home';
 
 const FIRST = {
   line: 1,
+  layout: 0,
   hasNotes: 1,
+  notesRoom: 0,
+  chosenNotesRoom: 0,
+  deltaRoom: 0,
+  chosenDeltaRoom: 0,
+  balanceRoom: 0,
+  accounts: 1,
+  accountsRoom: 0,
+  categories: 6,
+  categoriesRoom: 0,
+  chosenCategories: -1,
+  chosenCategoriesRoom: 0,
+  chosenLatest: -1,
+  chosenLatestRoom: 0,
   needs: 0,
   needsRoom: 0,
-  standsOut: 2,
+  standsOut: 3,
   standsOutRoom: 0,
-  due: 4,
+  due: 3,
+  dueMore: 0,
   dueRoom: 0,
   latest: 6,
   latestRoom: 0,
 };
 export type SectionCounts = typeof FIRST;
 
-export const readSectionCounts = () => readRowCounts(PAGE, FIRST);
-export const rememberSectionCounts = (counts: Partial<SectionCounts>) =>
+export type RoomKey = Extract<keyof SectionCounts, `${string}Room`>;
+
+const NO_ROOMS = Object.fromEntries(
+  Object.keys(FIRST)
+    .filter((key) => key.endsWith('Room'))
+    .map((key) => [key, 0]),
+) as Record<RoomKey, number>;
+
+const layoutNow = () =>
+  window.innerWidth * 1000 + parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+export function readSectionCounts(): SectionCounts {
+  const saved = readRowCounts(PAGE, FIRST);
+  return saved.layout === layoutNow() ? saved : {...saved, ...NO_ROOMS};
+}
+
+export const rememberSectionCounts = (counts: Partial<Omit<SectionCounts, RoomKey>>) =>
   rememberRowCounts(PAGE, counts);
 
-export const roomOf = (list: HTMLElement | null) =>
-  Math.round((list?.getBoundingClientRect().height ?? 0) * 10) / 10;
+export function rememberRoom(room: RoomKey, element: HTMLElement) {
+  const layout = layoutNow();
+  const isSameLayout = readRowCounts(PAGE, FIRST).layout === layout;
+  rememberRowCounts(PAGE, {
+    ...(isSameLayout ? undefined : {...NO_ROOMS, layout}),
+    [room]: roomOf(element),
+  });
+}
+
+export const roomOf = (element: HTMLElement) =>
+  Math.ceil(element.getBoundingClientRect().height * 1000) / 1000;
 
 const COUNT_OF = {
+  categories: 'categories',
   needs: 'needs',
   standsOut: 'standsOut',
   coming: 'due',
@@ -38,9 +78,14 @@ export const hasSectionCounts = (sections: HomeSectionKey[]) =>
     sections.map((section) => COUNT_OF[section]),
   );
 
-const LATEST_ROWS = 6;
-const MORE_WITHOUT_STAND_OUTS = 2;
-const MORE_WITHOUT_DUE = 4;
+export const hasAccountCount = () => hasRowCounts(PAGE, ['accounts']);
 
-export const latestRows = ({standsOut, due}: Pick<SectionCounts, 'standsOut' | 'due'>) =>
-  LATEST_ROWS + (standsOut > 0 ? 0 : MORE_WITHOUT_STAND_OUTS) + (due > 0 ? 0 : MORE_WITHOUT_DUE);
+export const STANDS_OUT_ROWS = 3;
+export const latestRows = (wide: boolean) => (wide ? 6 : 4);
+
+const CATEGORY_ROWS = 5;
+
+export const categoryRowCount = (categories: number) => ({
+  shown: categories === CATEGORY_ROWS + 1 ? categories : Math.min(categories, CATEGORY_ROWS),
+  all: Math.min(categories, CATEGORY_ROWS + 1),
+});

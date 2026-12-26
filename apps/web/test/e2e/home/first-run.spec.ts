@@ -252,12 +252,14 @@ test.describe('First run', () => {
         text: await main.innerText(),
         loading: await main.locator('[aria-busy="true"]').count(),
       });
+      await page.clock.install();
       const figures = await holdRequests(page, /\/bank-transactions\//);
       const connections = await holdRequests(page, `${API_URL}/bank-connections`);
       try {
         await page.goto(path);
         await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
+        await page.clock.fastForward(2000);
         const before = await shape();
         const reads = [...figures.held];
         figures();

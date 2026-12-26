@@ -6,11 +6,10 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
+import type {CalendarPeriod} from '@/features/banking/utils/shown-period';
 import {formatMonth, monthDates, shiftMonth} from '@/utils/month';
 
 import type {TrendsSearch} from '../types/trends-search';
-
-export type CalendarPeriod = string | number;
 
 export type SpendingPeriod = {
   interval: BreakdownInterval;

@@ -1,48 +1,111 @@
+import {Fragment, type ReactNode} from 'react';
+
 import {cn} from '@/utils/cn';
 
+import {Figure} from './figure';
 import {LineBone, WordBone} from './line-bone';
-import {CELLS_ROW, FOLDED_ROOM, LIST_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
+import {RowLine, RowShape} from './row';
+import {LIST_COLUMNS, WAY_ROOM} from './row-columns';
 
-type RowBonesProps = {
+type BoneGridProps = {
   count: number;
   columns?: keyof typeof LIST_COLUMNS;
-  cells?: boolean;
   still?: boolean;
-  largeMark?: boolean;
+  children: (index: number) => ReactNode;
 };
 
-export function RowBones({
-  count,
-  columns = 1,
-  cells = false,
-  still = false,
-  largeMark = false,
-}: RowBonesProps) {
+export function BoneGrid({count, columns = 1, still = false, children}: BoneGridProps) {
   return (
-    <div aria-hidden className={cn('@container', !still && 'motion-safe:animate-breathe')}>
-      <div className={LIST_COLUMNS[columns]}>
+    <div aria-hidden className={cn('@container grow', still && '**:animate-none')}>
+      <div className={cn('h-full', LIST_COLUMNS[columns])}>
         {Array.from({length: count}, (_, index) => (
-          <div key={index} data-bone-row className='@container/rows'>
-            <div
-              className={cn(
-                'flex min-h-row items-center',
-                ROW_ROOM,
-                cells && CELLS_ROW,
-                !largeMark && FOLDED_ROOM,
-              )}
-            >
-              <span
-                className={cn(
-                  'row-bones w-full',
-                  largeMark && '[--spacing-bone-mark:var(--spacing-way-mark)]',
-                  cells && 'wide:h-bone-mark',
-                )}
-              />
-            </div>
+          <div
+            key={index}
+            data-bone-row
+            className='@container/rows flex min-h-row flex-col justify-center'
+          >
+            {children(index)}
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+export type RowWords = {
+  title: string;
+  detail?: string;
+  value?: string;
+  lead?: string;
+  cells?: [string, string];
+};
+
+const USUAL: RowWords[] = [
+  {title: 'Example Department Store', detail: 'Groceries · Example account', value: '€100.00'},
+  {title: 'Example Market', detail: 'Eating out · Example account', value: '€100.00'},
+];
+const ACCOUNTS: RowWords[] = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
+const CELLS: [string, string] = ['Eating out', 'Example account'];
+
+const wordsOf = (words: string | undefined) => words && <WordBone words={words} />;
+
+export function RowBones({
+  largeMark = false,
+  rows = largeMark ? ACCOUNTS : USUAL,
+  look = 'list',
+  cells = false,
+  ...grid
+}: Omit<BoneGridProps, 'children'> & {
+  rows?: RowWords[];
+  look?: 'list' | 'wrapped';
+  cells?: boolean;
+  largeMark?: boolean;
+}) {
+  return (
+    <BoneGrid {...grid}>
+      {(index) => {
+        const {
+          title,
+          detail,
+          value,
+          lead,
+          cells: inCells = cells ? CELLS : undefined,
+        } = rows[index % rows.length];
+        const words = {
+          title: wordsOf(title),
+          detail: wordsOf(detail),
+          value: value && (
+            <Figure size='amount' longest={{text: value}}>
+              <WordBone words={value} />
+            </Figure>
+          ),
+        };
+        if (largeMark)
+          return (
+            <div className='**:text-transparent'>
+              <RowLine leading={<LineBone className='size-way-mark' />} {...words} />
+            </div>
+          );
+        return (
+          <RowShape
+            look={look}
+            leading={<LineBone className='size-mark' />}
+            {...words}
+            lead={wordsOf(lead)}
+            cells={
+              inCells && [
+                <Fragment key='first'>
+                  <LineBone className='size-cell-mark' />
+                  <span>{wordsOf(inCells[0])}</span>
+                </Fragment>,
+                <span key='second'>{wordsOf(inCells[1])}</span>,
+              ]
+            }
+            icon={value === undefined && <LineBone className='size-4.25' />}
+          />
+        );
+      }}
+    </BoneGrid>
   );
 }
 

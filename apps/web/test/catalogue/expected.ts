@@ -120,6 +120,8 @@ const paints = (...painted: ReturnType<typeof paint>[]) =>
     {light: {}, dark: {}, lightWide: {}, darkWide: {}},
   );
 
+const BONE = {light: '#eae7e7', dark: '#252324', lightWide: '#ebe8e9', darkWide: '#292629'};
+
 export const COLOURS: Record<string, Themed> = {
   ink: INK,
   'ink-soft': {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'},
@@ -135,7 +137,7 @@ export const COLOURS: Record<string, Themed> = {
   'row-selected': ROW_SELECTED,
   'row-selected-hover': ROW_SELECTED_HOVER,
   'row-selected-press': ROW_SELECTED_PRESS,
-  bone: {light: '#eae7e7', dark: '#252324', lightWide: '#ebe8e9', darkWide: '#292629'},
+  bone: BONE,
   spending: {light: '#c13360', dark: '#ff93ad', lightWide: '#c13360', darkWide: '#ff93ad'},
   usual: {light: '#887782', dark: '#a1919c', lightWide: '#887782', darkWide: '#978891'},
   grid: {light: '#e7dde1', dark: '#383136', lightWide: '#e7dde1', darkWide: '#393639'},
@@ -1096,6 +1098,35 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {
+      sample: 'section-heading-note',
+      part: 'div:has(> h2) + div',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'section-heading-note', part: ':scope > div', both: {height: 46}},
+    {
+      sample: 'section-heading-note-below',
+      part: ':scope > div',
+      both: {height: 68.2},
+      wide: {height: 66.76},
+    },
+    {
+      sample: 'share-bar',
+      part: ':scope > div',
+      both: {height: 10},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'share-bar',
+      part: '[data-share="uncategorized"]',
+      both: {height: 10},
+      ...paint('backgroundColor', INK_QUIET),
+    },
+    {sample: 'share-bar-part', part: ':scope > div', ...paint('backgroundColor', SURFACE)},
+    {sample: 'share-bar-one', part: '[data-share]', both: {height: 10, width: 240}},
+    {sample: 'share-bar-empty', part: ':scope > div', ...paint('backgroundColor', SURFACE)},
     {sample: 'message-heading', part: 'h2', both: {fontSize: 22.8}, wide: {fontSize: 24.8}},
   ],
   'Line chart': [
@@ -1217,31 +1248,54 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Loading: [
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-line', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'bones-over',
+      part: 'span > span:last-child',
+      ...paint('backgroundColor', BONE),
+    },
+    {
+      sample: 'bones-total',
+      part: 'span span span',
+      ...paint('backgroundColor', BONE),
+    },
+    {
+      sample: 'bones-chart',
+      part: '[data-chart-axis] > span:last-child > span',
+      both: {position: 'relative'},
+    },
     {
       sample: 'bones-shape',
       part: 'span',
       both: {width: 96, height: 39},
       wide: {height: 32},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'bones-word',
       part: 'span > span',
       both: {width: 96, height: 10.75},
       wide: {height: 9.63},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
-      part: '.row-bones',
-      both: {height: 39.94, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
-      wide: {height: 38},
+      part: '[data-bone-row] .size-mark',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', BONE),
     },
+    {sample: 'bones', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
+    {sample: 'bones-words', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
+    {sample: 'bones-words', both: {height: 39.31}, wide: {height: 35.22}},
+    {sample: 'bones-grid', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
-      sample: 'bones',
-      part: '[data-bone-row]:nth-child(2) .row-bones',
-      both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
+      sample: 'bones-wrapped',
+      part: '[data-bone-row]',
+      both: {height: 71.58},
+      wide: {height: 67.48},
     },
     {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
@@ -1426,13 +1480,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child > :first-child',
       both: {width: 31, height: 31},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child > :last-child',
       both: {width: 19, height: 19, borderRadius: '6px'},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'choice-bones-leading-on',
@@ -1444,7 +1498,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'choice-bones-leading-on',
       part: '[role="status"] > :last-child > :first-child',
       both: {width: 31, height: 31},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'choice-bones-leading-on',
@@ -2426,6 +2480,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
+    {sample: 'spending-row', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {sample: 'spending-row-quiet', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'spending-row-quiet',
+      part: '[class*="text-ink-quiet"]',
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'spending-row-long', part: 'li', both: {height: 69.89}, wide: {height: 60.92}},
+    {sample: 'row-late', part: '.text-attention', ...paint('color', ATTENTION)},
     {
       sample: 'row-link-incoming',
       part: ':scope > span > span:last-child',
@@ -2435,6 +2498,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
+    {sample: 'row-link-line', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
     {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
     {
@@ -2566,6 +2630,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 22, marginLeft: -6},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'failed-header',
+      part: '[role=alert]',
+      both: {fontFamily: GEIST, fontSize: 12.8},
+      ...paint('color', INK),
+    },
+    {sample: 'failed-header', part: 'button', both: {height: 24}, ...paint('color', ACTION)},
     {
       sample: 'failed-section',
       part: '[role=alert] > :first-child',
@@ -2885,6 +2956,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
     {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
     {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'page-columns-scroll', part: 'aside', both: {position: 'static'}},
+    {sample: 'side-column-scroll', part: 'aside', both: {position: 'static'}},
     {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
     {
       sample: 'page-title-row',

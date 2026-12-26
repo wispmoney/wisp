@@ -19,6 +19,7 @@ import {TransactionListRow} from '@/features/banking/components/transaction-list
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
+import {noData} from '@/features/banking/utils/no-data';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
@@ -35,7 +36,6 @@ import {usePeriodSpending} from '../api/use-period-spending';
 import {useTrendsHistory} from '../api/use-trends-history';
 import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
-import {noData} from '../utils/no-data';
 import {spendingPeriod} from '../utils/spending-period';
 import {spendingSearch, subPagePeriod, trendsSearch} from '../utils/trends-links';
 import {

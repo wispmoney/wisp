@@ -10,7 +10,7 @@ import type {
 } from '@wisp/contracts';
 
 import {toCategorize} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, home, test} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -135,9 +135,13 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   await refocus(page);
   await expect(section).toContainText("Couldn't check for new statements");
   await expect(needs(page).first()).toContainText('Import your Example Card statement');
+  const below = home(page).section('Latest transactions');
+  const between = async () => (await boxOf(below)).y - (await boxOf(section)).y;
+  const whileFailed = await between();
   failing = false;
   await retry.click();
   await expect(section).not.toContainText("Couldn't check for new statements");
+  expect(layoutShifts(whileFailed, await between())).toEqual([]);
 });
 
 for (const {name, viewport, pickTwelfth} of [

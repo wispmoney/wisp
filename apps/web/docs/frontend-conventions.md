@@ -103,8 +103,8 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Charts
 
-- New screens draw with `LineChart` and `PeriodBars` in `src/components/charts/`. Both take amounts in cents and a controlled reading: the screen holds which point is read, and null means the latest.
-- A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys sends no request and adds no history entry; opening the transactions does.
+- New screens draw with `LineChart` and `PeriodBars` in `src/components/charts/`. Both take cents and a controlled reading: the screen holds the point read, null means the latest.
+- A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys adds no history entry and sends no request, except for Home's transactions once it rests; opening the transactions does.
 - Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, its flow or category, and its accounts only when the person chose accounts on that screen. It never narrows to rows in the totals, and doesn't change after it is shown.
 

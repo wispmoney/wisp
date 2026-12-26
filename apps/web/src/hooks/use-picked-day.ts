@@ -9,6 +9,7 @@ export function usePickedDay(savedDay: Day) {
   const {__TSR_index: entry} = useShownEntry();
   const [reading, setReading] = useState<{entry: number; day: Day} | null>(null);
   const unsaved = useRef<{day: Day} | null>(null);
+  const chart = useRef<HTMLDivElement>(null);
   const isHere = reading?.entry === entry;
   if (reading && !isHere) setReading(null);
 
@@ -21,10 +22,17 @@ export function usePickedDay(savedDay: Day) {
     void keep({search: unsaved.current});
     unsaved.current = null;
   };
+  const reset = () => {
+    read(undefined);
+    save();
+    chart.current?.focus({preventScroll: true});
+  };
   const day = isHere ? reading.day : savedDay;
   const takeAlong = () => {
     unsaved.current = null;
     return {day};
   };
-  return {day, read, save, takeAlong};
+  return {day, read, save, reset, takeAlong, chart};
 }
+
+export type PickedDay = ReturnType<typeof usePickedDay>;

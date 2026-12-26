@@ -49,7 +49,7 @@ Everyone has the same app: the same pages, figures and controls. Bank sync is th
 
 A figure belongs on the page whose question it answers, and needs a decision it helps someone make.
 
-**Home.** Spending against usual through the common covered day, the balance with its date, and what needs attention: a bank to reconnect, uncategorized transactions. A bank that holds the total back is named and can be left out for this look. People can reorder and hide the lower sections. Without data, the page keeps its shape with blank figures and says how to add an account.
+**Home.** Spending against usual through the common covered day, where it went by category, the balance with its date, and what needs attention: a bank to reconnect, uncategorized transactions. It opens on the current month; another period, or a day picked on the chart, changes everything that counts the period and nothing else. A bank that holds the total back is named and can be left out for this look. Without data, the page keeps its shape with blank figures and says how to add an account.
 
 **Transactions.** One list for everything. A figure elsewhere opens it with the filters a person would recognise (`docs/frontend-conventions.md`, "Charts"). The list, its total, its counts, picked rows and export use the same filters.
 

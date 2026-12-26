@@ -1,9 +1,12 @@
 import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
+import {type ReactNode, useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
+import {LineBone, WordBone} from '@/components/core/line-bone';
 import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
@@ -17,8 +20,12 @@ import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {cn} from '@/utils/cn';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
+
+import {useRememberedRoom} from '../hooks/use-remembered-room';
+import {rememberSectionCounts} from '../utils/section-counts';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -26,11 +33,15 @@ type BalanceProps = {
   now: number;
 };
 
-const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
-  balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
+const USUAL_TOTAL = {amount: 10_000, currency: 'EUR'};
+
+function totalText(balance: ReturnType<typeof useBalance>): FigureText {
+  const total = balance ? balance.total : USUAL_TOTAL;
+  return total ? smallCents(total.amount, total.currency) : {text: '—'};
+}
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
-  if (!balance) return '\u00a0';
+  if (!balance) return <WordBone className='w-[4.5em]' />;
   return balance.total ? <SmallCents {...balance.total} /> : '—';
 }
 
@@ -44,7 +55,33 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
   return {total, accounts, day: balanceDays(connections)?.oldest};
 }
 
-export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
+export function BalanceButton({connections, failure, now}: BalanceProps) {
+  return failure ? (
+    <FailedBalance failure={failure} />
+  ) : (
+    <BalanceLink connections={connections} now={now} />
+  );
+}
+
+function FailedBalance({failure}: {failure: Failure}) {
+  return (
+    <div className='relative min-w-0 flex-1 font-text'>
+      <span aria-hidden className='invisible flex min-h-control flex-col justify-center'>
+        <small className='text-detail'>{'\u00a0'}</small>
+        <strong className='flex'>
+          <Figure size='portfolio' longest={{text: '0'}}>
+            {'\u00a0'}
+          </Figure>
+        </strong>
+      </span>
+      <div data-opener-part='balance' className='absolute inset-0 flex items-center'>
+        <FailedLoad size='header' title="Couldn't load your balance" failure={failure} />
+      </div>
+    </div>
+  );
+}
+
+function BalanceLink({connections, now}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
   const balance = useBalance(connections, now);
   const banksToCheck = useBanksToCheck();
@@ -68,7 +105,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
               )}
             </>
           ) : (
-            '\u00a0'
+            <WordBone className='w-24' />
           )}
         </small>
         <strong className='flex text-ink'>
@@ -82,7 +119,14 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
   );
 }
 
-export function BalanceColumn({connections, failure, now}: BalanceProps) {
+type AccountsRoom = {total: number; count: number; height: number};
+
+export function BalanceColumn({
+  connections,
+  failure,
+  now,
+  accounts,
+}: BalanceProps & {accounts: AccountsRoom}) {
   const balance = useBalance(connections, now);
   return (
     <section
@@ -92,21 +136,60 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
       className='font-text'
     >
       {!balance && failure ? (
-        <div className='flex items-start gap-3'>
-          <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
-          <AddDataButton />
-        </div>
+        <HoldRoom
+          room={[<BalanceDetail key='detail' balance={undefined} now={now} accounts={accounts} />]}
+        >
+          <div className='flex items-start gap-3'>
+            <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
+            <AddDataButton />
+          </div>
+        </HoldRoom>
       ) : (
-        <BalanceDetail balance={balance} now={now} />
+        <BalanceDetail balance={balance} now={now} accounts={accounts} />
       )}
     </section>
   );
 }
 
-function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+const ACCOUNT_LINE =
+  '@container flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 py-1.5 text-control text-ink';
+
+function AccountWords({mark, name, amount}: {mark: ReactNode; name: ReactNode; amount: ReactNode}) {
+  return (
+    <>
+      <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
+        {mark}
+        <span className='min-w-0 wrap-anywhere'>{name}</span>
+      </span>
+      {amount}
+    </>
+  );
+}
+
+const AccountAmount = ({text, children = text}: {text: string; children?: ReactNode}) => (
+  <Figure size='control' longest={{text}} className='ml-auto'>
+    {children}
+  </Figure>
+);
+
+function BalanceDetail({
+  balance,
+  now,
+  accounts,
+}: {
+  balance: ReturnType<typeof useBalance>;
+  now: number;
+  accounts: AccountsRoom;
+}) {
   const linkFrom = useOpenerLinks('balance');
   const names = useAccountNames();
   const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
+  const figure = useRememberedRoom<HTMLParagraphElement>('balanceRoom', balance !== undefined);
+  const list = useRememberedRoom<HTMLUListElement>('accountsRoom', balance !== undefined);
+  const count = balance?.accounts.length;
+  useEffect(() => {
+    if (count !== undefined) rememberSectionCounts({accounts: count});
+  }, [count]);
   return (
     <>
       <div className='flex items-start gap-3'>
@@ -118,7 +201,11 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p className='flex text-ink'>
+          <p
+            ref={figure}
+            style={!balance && accounts.total ? {height: accounts.total} : undefined}
+            className='flex text-ink'
+          >
             <Figure size='side-total' longest={totalText(balance)}>
               <BalanceTotal balance={balance} />
             </Figure>
@@ -126,31 +213,64 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
         </Link>
         <AddDataButton />
       </div>
-      {balance?.day && (
-        <p className='mt-1 text-detail text-ink-quiet'>Updated {shortDate(balance.day, now)}</p>
+      {(!balance || balance.day) && (
+        <p className='mt-1 flex text-detail text-ink-quiet'>
+          {balance?.day ? `Updated ${shortDate(balance.day, now)}` : <WordBone className='w-24' />}
+        </p>
       )}
-      <ul className='mt-4 border-t border-rule'>
-        {balance?.accounts.map(({account, bank}) => {
-          const money = accountBalance(account);
-          const amount = money ? formatMoney(money.amount, money.currency) : '—';
-          return (
-            <li key={account.id} className='flex min-h-row border-b border-rule'>
-              <Link
-                {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
-                className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
-              >
-                <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
-                  <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
-                  <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
-                </span>
-                <Figure size='control' longest={{text: amount}} className='ml-auto'>
-                  {amount}
-                </Figure>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {!balance && (
+        <div
+          style={accounts.height ? {height: accounts.height} : undefined}
+          className='mt-4 flex flex-col overflow-hidden border-t border-rule'
+        >
+          {Array.from({length: accounts.count}, (_, index) => (
+            <div key={index} className='flex min-h-row grow border-b border-rule'>
+              <div className={ACCOUNT_LINE}>
+                <AccountWords
+                  mark={<LineBone className='size-bank-mark' />}
+                  name={<WordBone words='Example current account' />}
+                  amount={
+                    <AccountAmount text='€1,000.00'>
+                      <WordBone words='€1,000.00' />
+                    </AccountAmount>
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {balance && (
+        <ul ref={list} className='mt-4 border-t border-rule'>
+          {balance.accounts.map(({account, bank}) => {
+            const money = accountBalance(account);
+            const amount = money ? formatMoney(money.amount, money.currency) : '—';
+            return (
+              <li key={account.id} className='flex min-h-row border-b border-rule'>
+                <Link
+                  {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
+                  className={cn(
+                    ACCOUNT_LINE,
+                    'hit-area rounded-focus focus-inside hit-side hover:text-action',
+                  )}
+                >
+                  <AccountWords
+                    mark={
+                      <BankMark
+                        round
+                        name={bank.name}
+                        artwork={artwork(bank.name, bank.connection)}
+                      />
+                    }
+                    name={names.get(account.id)}
+                    amount={<AccountAmount text={amount} />}
+                  />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }

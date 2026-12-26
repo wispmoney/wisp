@@ -4,7 +4,6 @@ import {
   type ScopedPeriodSpending,
   type ScopedTagSpending,
   type SpendingComparison,
-  isBankTransactionCategory,
 } from '@wisp/contracts';
 import {Tag as TagIcon} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect} from 'react';
@@ -12,11 +11,13 @@ import {type MouseEvent, type ReactNode, useEffect} from 'react';
 import {Button} from '@/components/core/button';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
-import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
-import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
+import {MerchantMark} from '@/features/banking/components/merchant-mark';
+import {SpendingCategoryMark, SpendingRow} from '@/features/banking/components/spending-row';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
-import {categoryDrill, flowDrill} from '@/features/banking/utils/drill-links';
+import {categoryLink} from '@/features/banking/utils/category-link';
+import {flowDrill} from '@/features/banking/utils/drill-links';
+import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
@@ -30,7 +31,6 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {type ShowsAll, TOP_ROWS, keptFullList} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
-import {type ShownPeriod, calendarPeriodOf} from '../utils/shown-period';
 import {type SpendingChange, rowChange} from '../utils/spending-changes';
 import {isShare, shareLabel, sharedTotal} from '../utils/spending-shares';
 
@@ -106,24 +106,18 @@ function Rows({
       <FigureRoom as='column' longest={longest}>
         <RowList ref={showsAll?.list}>
           {shown.map((row) => (
-            <li key={row.key} className='@container/rows min-h-row'>
-              <RowLink
-                look='list'
-                {...row.link}
-                data-report-opener={row.key}
-                onClick={press(row, linkFrom(row.key, row.link).onClick)}
-                selected={row.isOpen}
-                leading={row.mark}
-                title={<bdi className='block truncate'>{row.label}</bdi>}
-                detail={row.share === null ? undefined : shareLabel(row.share)}
-                value={
-                  <Figure size='amount' longest={{text: money(row.cents, currency)}}>
-                    {money(row.cents, currency)}
-                  </Figure>
-                }
-                secondValue={row.change && <Change change={row.change} currency={currency} />}
-              />
-            </li>
+            <SpendingRow
+              key={row.key}
+              link={row.link}
+              opener={row.key}
+              onClick={press(row, linkFrom(row.key, row.link).onClick)}
+              selected={row.isOpen}
+              mark={row.mark}
+              label={row.label}
+              detail={row.share === null ? undefined : shareLabel(row.share)}
+              amount={money(row.cents, currency)}
+              secondValue={row.change && <Change change={row.change} currency={currency} />}
+            />
           ))}
         </RowList>
       </FigureRoom>
@@ -156,39 +150,26 @@ export function CategoryRows({
   }, [count]);
   if (count === 0) return <NothingSpent />;
   const total = sharedTotal(categories.map((row) => toCents(row.spending)));
-  const calendar = accounts ? null : calendarPeriodOf(period);
-  const linkOf = (category: string) =>
-    calendar === null
-      ? linkOptions({
-          to: '/transactions',
-          search: {
-            ...categoryDrill(category, start, through ?? end),
-            ...chosenAccounts(spending, accounts),
-          },
-        })
-      : linkOptions({
-          to: '/trends/categories/$category',
-          params: {category},
-          search: {
-            period: calendar,
-            compare: comparison === 'usual' ? undefined : comparison,
-          },
-        });
   return (
     <Rows
       currency={baseCurrency}
       rows={categories.map((row) => {
-        const category = isBankTransactionCategory(row.category) ? row.category : null;
         const cents = toCents(row.spending);
         const share = cents / total;
         return {
           key: row.category,
           label: categoryLabel(row.category),
           cents,
-          mark: <CategoryMark size='row' transaction={{category, cashFlowTreatment: 'EXPENSE'}} />,
+          mark: <SpendingCategoryMark category={row.category} />,
           share: isShare(share) ? share : null,
           change: rowChange(row, spending, comparison),
-          link: linkOf(row.category),
+          link: categoryLink(row.category, {
+            period,
+            from: start,
+            to: through ?? end,
+            accounts: chosenAccounts(spending, accounts),
+            comparison,
+          }),
         };
       })}
     />

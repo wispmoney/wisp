@@ -3,12 +3,14 @@ import {TrendingDown, TrendingUp} from 'lucide-react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
+import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import {missingDaysNote, newAccountNote} from '../utils/scope-notes';
+import {LONGEST_RANGE} from '../utils/shown-period';
 import {
   type SpendingDay,
   type SpendingDays,
@@ -65,8 +67,14 @@ export function SpendingDelta({
     ...counted,
   ];
   const words = () => {
-    if (!pace || !reading) return <span className='h-[1lh] w-48 rounded-focus bg-bone' />;
-    if (!day) return noData;
+    if (!pace || !reading)
+      return (
+        <>
+          <WordBone className='w-44' />
+          <WordBone className='w-26' />
+        </>
+      );
+    if (!day || !reading.counted) return noData;
     if (!day.known) return `No data for ${longDayLabel(day.date)}`;
     return (
       <Comparison
@@ -88,7 +96,12 @@ export function SpendingDelta({
         <div key={i} className={DELTA}>
           <Comparison
             {...{comparison, compared, through, missingDays, newAccounts, currency, names}}
-            against={{...against, choice: against.widestChoice}}
+            against={{
+              ...against,
+              name: LONGEST_RANGE,
+              title: LONGEST_RANGE,
+              choice: against.widestChoice,
+            }}
           />
         </div>
       ))}

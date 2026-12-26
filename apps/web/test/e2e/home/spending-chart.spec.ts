@@ -102,7 +102,7 @@ test('without a usual month the chart has no usual line, and its line breaks at 
   await page.clock.setFixedTime(NOV_12);
   await page.goto('/');
   const {chart} = home(page);
-  await expect(home(page).monthButton).toHaveText('1 – 8 Nov');
+  await expect(home(page).countedDays).toHaveText('1 – 8 Nov');
   await expect(chart).toHaveAttribute('aria-valuemax', '11');
   await expect(home(page).spendingLines).toHaveCount(2);
   await expect(home(page).missingDays).toHaveCount(2);

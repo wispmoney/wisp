@@ -16,13 +16,13 @@ import {
   newSeriesTitle,
   priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
+import {type ShownPeriod, nameInSentence} from '@/features/banking/utils/shown-period';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {formatMoney} from '@/utils/money';
 
 import {LISTS} from '../utils/list-names';
 import {rememberTrendsRows} from '../utils/remembered-rows';
-import {type ShownPeriod, nameInSentence} from '../utils/shown-period';
 
 export function OneOffPurchases({
   purchases,

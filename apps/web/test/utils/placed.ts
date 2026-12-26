@@ -6,6 +6,7 @@ type Placed = {what: string; frame: number; until: number; places: string[]; mov
 
 declare global {
   interface Window {
+    __sections: Map<string, Set<string>>;
     __placed: Map<string, Placed>;
   }
 }
@@ -28,7 +29,12 @@ export const recordPlaces = (page: Page) =>
         )
           continue;
         if (one.localName === 'p' && !one.textContent.trim()) continue;
-        if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent)) continue;
+        const hasOwnText = [...one.childNodes].some(({nodeType}) => nodeType === Node.TEXT_NODE);
+        if (
+          one.localName === 'span' &&
+          !(hasOwnText && /^(Income|Left over)/.test(one.textContent))
+        )
+          continue;
         const name = `${region}: ${one.localName} ${one.textContent}`;
         const nth = (seen.get(name) ?? 0) + 1;
         seen.set(name, nth);
@@ -64,3 +70,28 @@ export const movedPlaces = async (page: Page) =>
     const tops = places.map((place) => Number(place.split(',')[1]));
     return Math.max(...tops) - Math.min(...tops) > 1 ? [`${what}: ${places.join(' ')}`] : [];
   });
+
+export async function watchSections(page: Page) {
+  await page.evaluate(() => {
+    window.__sections = new Map();
+    const look = () => {
+      document.querySelectorAll('main section[aria-label]').forEach((section, index) => {
+        const {x, y, width, height} = section.getBoundingClientRect();
+        const box = [x, y, width, height].map((side) => side.toFixed(1)).join(' ');
+        const name = `${index} ${section.querySelector('h2')?.textContent}`;
+        const key = name.replace(/ (Latest transactions|Up to .*)$/, ' transactions');
+        window.__sections.set(key, (window.__sections.get(key) ?? new Set()).add(box));
+      });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return async () => {
+    await nextFrames(page);
+    return page.evaluate(() =>
+      [...window.__sections].flatMap(([name, boxes]) =>
+        boxes.size > 1 ? [`${name}: ${[...boxes].join(' → ')}`] : [],
+      ),
+    );
+  };
+}

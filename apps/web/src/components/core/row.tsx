@@ -439,6 +439,11 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
   );
 }
 
+export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | 'wrapped'}) {
+  const {className, children} = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
+  return <div className={cn('**:text-transparent', className)}>{children}</div>;
+}
+
 export function RuledRowBones() {
   return (
     <div className={cn(FREE, FREE_LOOKS.ruled, FREE_GAPS.ruled)}>

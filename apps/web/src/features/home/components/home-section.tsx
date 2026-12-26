@@ -1,30 +1,73 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 
-import {FailedList, ListSection, LoadingList} from '@/components/shared/list-section';
+import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
+import {LoadingLabel} from '@/components/shared/loading';
 import type {Failure} from '@/hooks/use-held-failure';
 
-import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-layout';
+import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
+import {GreyRows} from './home-bones';
+import {SectionTop, type SectionTopProps} from './section-top';
 
-type SectionProps = {part: HomeSectionKey};
+type SectionProps = Omit<SectionTopProps, 'title'> & {title?: string};
 
-export function HomeSection(
-  props: SectionProps & Omit<ComponentProps<typeof ListSection>, 'title' | 'part'>,
-) {
-  return <ListSection title={HOME_SECTIONS[props.part]} {...props} />;
-}
-
-export function LoadingSection(
-  props: SectionProps & {action?: ReactNode; count: number; height?: number; still?: boolean},
-) {
-  return <LoadingList title={HOME_SECTIONS[props.part]} columns={2} {...props} />;
-}
-
-export function FailedSection({
+export function HomeSection({
   part,
-  title,
-  failure,
-}: SectionProps & {title: string; failure: Failure}) {
+  title = HOME_SECTIONS[part],
+  children,
+  ...top
+}: SectionProps & {children: ReactNode}) {
   return (
-    <FailedList title={HOME_SECTIONS[part]} part={part} failedTitle={title} failure={failure} />
+    <section aria-label={title} data-opener-part={part}>
+      <SectionTop part={part} title={title} {...top} />
+      {children}
+    </section>
+  );
+}
+
+export function LoadingSection({
+  part,
+  count,
+  height,
+  still = false,
+  ...heading
+}: SectionProps & {count: number; height?: number; still?: boolean}) {
+  if (count === 0) return null;
+  return (
+    <HomeSection part={part} {...heading}>
+      <div aria-busy={!still || undefined}>
+        {!still && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
+        <GreyRows part={part} count={count} height={height} still={still} />
+      </div>
+    </HomeSection>
+  );
+}
+
+export function SectionNote({children}: {children: ReactNode}) {
+  return <p className='py-3 font-text text-detail text-pretty text-ink-quiet'>{children}</p>;
+}
+
+type FailedProps = {
+  part: HomeSectionKey;
+  note?: ReactNode;
+  count: number;
+  height?: number;
+} & ({title: string; failure: Failure} | {title?: undefined; children: ReactNode});
+
+export function FailedSection({part, note, count, height, ...failed}: FailedProps) {
+  return (
+    <HomeSection part={part} note={note}>
+      <HoldRoom
+        room={
+          count > 0 ? [<GreyRows key='rows' part={part} count={count} height={height} still />] : []
+        }
+      >
+        {failed.title === undefined ? (
+          failed.children
+        ) : (
+          <FailedLoad showsCode title={failed.title} failure={failed.failure} />
+        )}
+      </HoldRoom>
+    </HomeSection>
   );
 }

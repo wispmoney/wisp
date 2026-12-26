@@ -1,14 +1,13 @@
 import type {RecurringSeriesLists} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
-import {type MonthItem, monthItems, nextMonthItems} from '@/features/banking/utils/recurring-month';
-import {toCents} from '@/utils/money';
+import {monthItems, nextMonthItems} from '@/features/banking/utils/recurring-month';
 import {parseCalendarDate} from '@/utils/month';
 
 const DUE_DAYS = 14;
-export const DUE_ROWS = 6;
+const DUE_ROWS = 3;
 
-export const dueUntil = (today: string) =>
+const dueUntil = (today: string) =>
   format(addDays(parseCalendarDate(today), DUE_DAYS), 'yyyy-MM-dd');
 
 export function dueSoon(lists: RecurringSeriesLists, today: string) {
@@ -20,10 +19,7 @@ export function dueSoon(lists: RecurringSeriesLists, today: string) {
   };
 }
 
-export const dueTotal = (items: readonly MonthItem[], currency: string | null) =>
-  items
-    .filter(({series}) => series.direction === 'EXPENSE' && series.currency === currency)
-    .reduce((sum, {series}) => sum + toCents(series.typicalAmount), 0);
-
-export const dueRowCount = ({late, coming}: ReturnType<typeof dueSoon>) =>
-  Math.min(DUE_ROWS, coming.length + (late.length > 0 ? 1 : 0));
+export function dueRows({late, coming}: ReturnType<typeof dueSoon>) {
+  const items = [...late, ...coming];
+  return {shown: items.slice(0, DUE_ROWS), more: Math.max(0, items.length - DUE_ROWS)};
+}

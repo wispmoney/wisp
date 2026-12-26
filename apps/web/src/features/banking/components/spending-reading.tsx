@@ -1,24 +1,24 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {WordBone} from '@/components/core/line-bone';
-import {Total} from '@/components/core/total';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {Total, TotalBone} from '@/components/core/total';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
-import {usePickedDay} from '@/hooks/use-picked-day';
+import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {AGAINST_USUAL, type Against} from '../utils/against';
+import type {Against} from '../utils/against';
 import {
   type SpendingDay,
   type TransactionsSearch,
@@ -38,11 +38,12 @@ type SpendingReadingProps = {
   fallbackCurrency: string;
   names: (id: string) => string;
   chosen: string[] | undefined;
-  openDay: string | undefined;
+  pickedDay: PickedDay;
   noData: string;
   isRoomKnown: boolean;
   failed?: ReactNode;
-  against?: Against;
+  against: Against;
+  deltaRoom?: (delta: ReactNode) => ReactNode;
   above?: (picked: SpendingDay | null) => ReactNode;
   children?: ReactNode;
 };
@@ -57,24 +58,24 @@ export function SpendingReading({
   fallbackCurrency,
   names,
   chosen,
-  openDay,
+  pickedDay,
   noData,
   isRoomKnown,
   failed,
-  against = AGAINST_USUAL,
+  against,
+  deltaRoom = (delta) => delta,
   above,
   children,
 }: SpendingReadingProps) {
   const leave = useLeavePage();
   const linkFrom = useOpenerLinks(part);
+  const {chart, save} = pickedDay;
   const compares = {against: against.value, today};
   const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
   const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
-  const pickedDay = usePickedDay(openDay);
   const found = days.findIndex(({date}) => date === pickedDay.day);
   const picked = found >= 0 ? found : null;
-  const chart = useRef<HTMLDivElement>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
@@ -98,29 +99,28 @@ export function SpendingReading({
           </div>
         ))}
       <SpendingFigure
+        isLoading={!pace}
         day={day}
         currency={currency}
         longest={longestFigure(currency, [...days, ...unscopedDays])}
         picked={picked !== null}
         link={day?.known && links ? toRows('figure', links.through) : undefined}
-        onReset={() => {
-          pickedDay.read(undefined);
-          pickedDay.save();
-          chart.current?.focus({preventScroll: true});
-        }}
+        onReset={pickedDay.reset}
       />
-      <SpendingDelta
-        today={today}
-        pace={pace}
-        room={room}
-        startedAccounts={startedAccounts}
-        reading={reading}
-        day={day}
-        currency={currency ?? fallbackCurrency}
-        names={names}
-        against={against}
-        noData={noData}
-      />
+      {deltaRoom(
+        <SpendingDelta
+          today={today}
+          pace={pace}
+          room={room}
+          startedAccounts={startedAccounts}
+          reading={reading}
+          day={day}
+          currency={currency ?? fallbackCurrency}
+          names={names}
+          against={against}
+          noData={noData}
+        />,
+      )}
       {pace && currency && days.length > 0 ? (
         <LineChart
           ref={chart}
@@ -137,7 +137,7 @@ export function SpendingReading({
           onPick={(index) =>
             pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
           }
-          onSettle={pickedDay.save}
+          onSettle={save}
           onOpen={() => {
             if (!day?.known || !links) return;
             const rows = {to: '/transactions', search: links.through} as const;
@@ -145,10 +145,11 @@ export function SpendingReading({
           }}
         />
       ) : (
-        <ChartRoom />
+        <ChartRoom loadingIn={pace ? undefined : fallbackCurrency} />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
+          {!pace && <WordBone className='w-40 text-link' />}
           {links && currency && day?.known && day.only !== null && (
             <TextLink {...toRows('only', links.only)} data-testid='only-day-link'>
               <span>
@@ -161,6 +162,11 @@ export function SpendingReading({
           )}
         </div>
         <div className='flex min-h-link shrink-0 items-center'>
+          {!pace && (
+            <span className='text-link'>
+              <BoneOver>Day by day</BoneOver>
+            </span>
+          )}
           {day && currency && (
             <Button
               variant='text'
@@ -175,7 +181,7 @@ export function SpendingReading({
           )}
         </div>
       </div>
-      {children && <div className={cn(!isRoomKnown && 'invisible')}>{children}</div>}
+      {children}
       {pace && currency && (
         <DayByDay
           open={tableOpen}
@@ -223,6 +229,7 @@ function longestFigure(currency: string | null, days: SpendingDay[]): FigureText
 }
 
 function SpendingFigure({
+  isLoading,
   day,
   currency,
   longest,
@@ -230,6 +237,7 @@ function SpendingFigure({
   link,
   onReset,
 }: {
+  isLoading: boolean;
   day: SpendingDay | undefined;
   currency: string | null;
   longest: FigureText;
@@ -238,7 +246,9 @@ function SpendingFigure({
   onReset: () => void;
 }) {
   const amount = day?.through ?? null;
-  const total = (
+  const total = isLoading ? (
+    <TotalBone />
+  ) : (
     <Total
       amount={amount === null ? null : amount / 100}
       currency={currency ?? 'EUR'}

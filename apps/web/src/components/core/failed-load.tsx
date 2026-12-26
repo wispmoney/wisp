@@ -25,6 +25,7 @@ type FailedLoadProps = {
   className?: string;
 } & (
   | {size: 'line'; isInRow?: boolean}
+  | {size: 'header'}
   | ({size: 'page'; isBesideClose?: undefined} & TitledLook)
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
 );
@@ -48,6 +49,26 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
         <InlineAction data-retry busy={retrying} busyLabel='Trying again…' onClick={retry}>
           Try again
         </InlineAction>
+      </div>
+    );
+
+  if (look.size === 'header')
+    return (
+      <div ref={root} className={cn('flex min-w-0 flex-col items-start font-text', className)}>
+        <small key={tries} role='alert' className='block max-w-full truncate text-detail text-ink'>
+          {describeFailure(failure.error).offline ? "You're offline" : title}
+        </small>
+        <Button
+          variant='text'
+          height='line'
+          data-retry
+          busy={retrying}
+          busyLabel='Trying again…'
+          waitsAt='start'
+          onClick={retry}
+        >
+          Try again
+        </Button>
       </div>
     );
 

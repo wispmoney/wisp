@@ -112,7 +112,7 @@ import {
 	compareSpending,
 	periodCoverage,
 } from './spending-comparison';
-import {buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from './spending-pace';
+import {type DailyCents, buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from './spending-pace';
 
 type DayRow = {
 	date: string;
@@ -148,7 +148,10 @@ export class BankTransactionSummaryService {
 	): Promise<ScopedSpendingPace> {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const {pace, stored, missingBaseAmount, oldest} = await this.buildPace(owner, asOf, report, {grid, start});
+		const [{pace, stored, missingBaseAmount, oldest}, firstDate] = await Promise.all([
+			this.buildPace(owner, asOf, report, {grid, start}),
+			findFirstTransactionDate(this.bankTransactionRepository, owner.id, report.bankAccountIds),
+		]);
 		const period = {start, end};
 		const known = isKnown(report.count(period), stored);
 		return {
@@ -156,6 +159,7 @@ export class BankTransactionSummaryService {
 			...(!known && {spending: null, income: null, comparisons: NO_COMPARED_PACES}),
 			interval: grid.interval,
 			...period,
+			firstDate,
 			excluded: {missingBaseAmount},
 			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? start)),
 		};
@@ -167,7 +171,8 @@ export class BankTransactionSummaryService {
 		report: Report,
 		{grid, start}: {grid: PeriodGrid; start: string},
 	): Promise<{
-		pace: Omit<SpendingPace, 'usual'> & Pick<ScopedSpendingPace, 'usual' | 'comparisons'>;
+		pace: Omit<SpendingPace, 'usual'> &
+			Pick<ScopedSpendingPace, 'usual' | 'comparisons' | 'categories' | 'incomeDays'>;
 		stored: boolean;
 		missingBaseAmount: number;
 		oldest: string;
@@ -178,19 +183,25 @@ export class BankTransactionSummaryService {
 		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to});
 
 		const spending = new Map<string, Map<number, bigint>>();
-		let income = 0n;
+		const categories = new Map<BankTransactionCategoryFilterValue, Map<number, bigint>>();
+		const income = new Map<number, bigint>();
 		let missingBaseAmount = 0;
 		for (const row of rows) {
 			const rowStart = grid.startOf(row.date);
-			if (rowStart === start) missingBaseAmount += row.missingBaseAmount;
+			const viewed = rowStart === start;
+			if (viewed) missingBaseAmount += row.missingBaseAmount;
 			if (!row.flow) continue;
 			const cents = parseCents(row.amount);
+			const day = comparedDay(grid, start, row.date);
 			if (row.flow === 'INCOME') {
-				if (rowStart === start) income += cents;
+				if (viewed) addTo(income, day, cents);
 				continue;
 			}
-			const byDay = spending.get(rowStart) ?? new Map<number, bigint>();
-			spending.set(rowStart, addTo(byDay, comparedDay(grid, start, row.date), -cents));
+			const ofPeriod = spending.get(rowStart) ?? new Map<number, bigint>();
+			spending.set(rowStart, addTo(ofPeriod, day, -cents));
+			if (!viewed) continue;
+			const ofCategory = categories.get(row.category) ?? new Map<number, bigint>();
+			categories.set(row.category, addTo(ofCategory, day, -cents));
 		}
 		const pace = buildHomePace({grid, start, asOf, through, coveredDays, usualStarts: usual, spending});
 		const throughDay = through ? dayOfPeriod(start, through) : 0;
@@ -203,7 +214,16 @@ export class BankTransactionSummaryService {
 				daily: pace.daily,
 				uncovered: pace.uncovered,
 				spending: pace.daily.at(-1)?.cumulative ?? formatCents(0n),
-				income: formatCents(income),
+				income: formatCents(sumCents(income.values())),
+				categories: [...categories]
+					.map(([category, days]) => [category, {cents: sumCents(days.values()), days}] as const)
+					.sort(compareCategories)
+					.map(([category, {cents, days}]) => ({
+						category,
+						spending: formatCents(cents),
+						days: byDay(days).map(([day, spent]) => ({day, spending: formatCents(spent)})),
+					})),
+				incomeDays: byDay(income).map(([day, received]) => ({day, income: formatCents(received)})),
 				usual: pace.usual,
 				comparisons: comparedPaces({grid, start, throughDay}, compared, spending),
 			},
@@ -865,10 +885,11 @@ function sumBalances(rows: Array<{balance: string | null}>): string | null {
 	return formatCents(cents);
 }
 
-function compareCategories(
-	[leftKey, left]: [BankTransactionCategoryFilterValue, CategoryTotal],
-	[rightKey, right]: [BankTransactionCategoryFilterValue, CategoryTotal],
-) {
+type CategoryCents = readonly [BankTransactionCategoryFilterValue, Pick<CategoryTotal, 'cents'>];
+
+const byDay = (cents: DailyCents) => [...cents].sort(([left], [right]) => left - right);
+
+function compareCategories([leftKey, left]: CategoryCents, [rightKey, right]: CategoryCents) {
 	const refundOrder = Number(leftKey === 'REFUND') - Number(rightKey === 'REFUND');
 	if (refundOrder !== 0) return refundOrder;
 	if (left.cents !== right.cents) return left.cents > right.cents ? -1 : 1;
