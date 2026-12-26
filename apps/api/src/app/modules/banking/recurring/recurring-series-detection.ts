@@ -173,8 +173,9 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 
 // apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
 // after GRACE_DAYS more.
-export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRecurringSeries {
-	const status: RecurringSeriesStatus = today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
+export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled = false): DetectedRecurringSeries {
+	const status: RecurringSeriesStatus =
+		isCancelled || today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
 	const flags: RecurringSeriesFlag[] = [];
 	if (status === 'ACTIVE' && today > entry.nextExpectedDate) flags.push('LATE');
 	if (status === 'ACTIVE' && entry.higherThanUsual) flags.push('HIGHER_THAN_USUAL');
@@ -1061,7 +1062,14 @@ export function seriesFrom(
 }
 
 export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): UndatedRecurringSeries {
-	return buildSeries([...rows].sort(byDateThenId), cadenceRule('MONTHLY'), 'FIXED');
+	return seriesOnRhythm({cadence: 'MONTHLY', amountKind: 'FIXED'}, rows);
+}
+
+export function seriesOnRhythm(
+	{cadence, amountKind}: Pick<UndatedRecurringSeries, 'cadence' | 'amountKind'>,
+	rows: readonly RecurringCandidate[],
+): UndatedRecurringSeries {
+	return buildSeries([...rows].sort(byDateThenId), cadenceRule(cadence), amountKind);
 }
 
 export function hasSettledMonthlyPrice(rows: readonly RecurringCandidate[], amountCents: bigint): boolean {

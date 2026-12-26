@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query';
+import {type UseQueryResult, useQuery} from '@tanstack/react-query';
 import {type DataCoverage, type ReportScope, UNKNOWN_BANK} from '@wisp/contracts';
 import {useCallback, useMemo} from 'react';
 
@@ -15,22 +15,22 @@ export function useAwaitedBanks({
   scope,
 }: {
   today: string;
-  coverage: DataCoverage | undefined;
+  coverage: Pick<UseQueryResult<DataCoverage>, 'data' | 'isLoading' | 'isFetched'>;
   scope: ReportScope | undefined;
 }) {
   const names = useAccountNames();
-  const {data: connections} = useQuery({...bankConnectionsQueryOptions, refetchOnMount: false});
+  const connections = useQuery({...bankConnectionsQueryOptions, refetchOnMount: false});
   const banks = useMemo(
     () =>
       new Map(
-        (connections ?? [])
+        (connections.data ?? [])
           .flatMap(({bankAccounts}) => bankAccounts)
           .map(({id, bankName}) => [id, bankName?.trim()]),
       ),
-    [connections],
+    [connections.data],
   );
-  const covered = coverage?.accounts ?? NO_ACCOUNTS;
-  return useCallback(
+  const covered = coverage.data?.accounts ?? NO_ACCOUNTS;
+  const of = useCallback(
     (item: MonthItem) =>
       awaitedBanks(item, {
         today,
@@ -43,4 +43,6 @@ export function useAwaitedBanks({
       }),
     [today, covered, scope, banks, names],
   );
+  const isLoading = [coverage, connections].some((read) => read.isLoading && !read.isFetched);
+  return useMemo(() => ({of, isLoading}), [of, isLoading]);
 }

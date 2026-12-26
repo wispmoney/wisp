@@ -526,6 +526,13 @@ export function Catalogue() {
               </HoldRoom>
             </div>
           </Specimen>
+          <Specimen state='Room held for longer words, within a line of text'>
+            <p data-sample='hold-room-text' className='w-44 font-text'>
+              <HoldRoom as='text' room={[LONG_NAME]}>
+                Short text
+              </HoldRoom>
+            </p>
+          </Specimen>
           <Specimen state='Room held for longer text, at the end of a line'>
             <div data-sample='hold-room-end' className='flex w-80 max-w-full font-text'>
               <HoldRoom align='end' room={['The longest month']}>
@@ -1408,6 +1415,9 @@ export function Catalogue() {
           <Specimen state='Mark of a chosen category'>
             <Mark data-sample='mark-effect' size='effect' icon={<ShoppingBasket />} />
             <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
+          </Specimen>
+          <Specimen state='Mark at the top of details'>
+            <Mark data-sample='mark-identity' size='identity' icon={<ShoppingBasket />} />
           </Specimen>
           <Specimen state='Mark beside a category name in a table'>
             <Mark data-sample='mark-cell' size='cell' icon={<ShoppingBasket />} />

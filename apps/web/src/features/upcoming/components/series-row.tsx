@@ -1,5 +1,6 @@
 import type {RecurringSeries} from '@wisp/contracts';
 import {Check} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Row, type RowDetail} from '@/components/core/row';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
@@ -21,6 +22,7 @@ export function SeriesRow({
   hint,
   look = 'usual',
   lit = false,
+  action,
   ...detail
 }: {
   rows: SeriesRows;
@@ -29,6 +31,7 @@ export function SeriesRow({
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';
   lit?: boolean;
+  action?: ReactNode;
 } & RowDetail) {
   const isQuiet = look !== 'usual';
   return (
@@ -53,6 +56,11 @@ export function SeriesRow({
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}
         secondValue={hint && <span className={cn(hint.tone && TONES[hint.tone])}>{hint.text}</span>}
       />
+      {action && (
+        <div className='flex flex-wrap gap-x-5 pl-[calc(var(--spacing-mark)+var(--spacing-row-gap))]'>
+          {action}
+        </div>
+      )}
     </li>
   );
 }

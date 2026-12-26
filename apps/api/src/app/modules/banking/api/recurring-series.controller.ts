@@ -5,6 +5,7 @@ import {
 	type RecurringChangesQuery,
 	type RecurringContinuationUpdate,
 	type RecurringExpectedQuery,
+	type RecurringSeriesCancelledUpdate,
 	type RecurringSeriesHiddenUpdate,
 	type RecurringSeriesQuery,
 	type Scopable,
@@ -12,6 +13,7 @@ import {
 	type ScopedRecurringSeriesLists,
 	type ScopedRecurringSummary,
 	recurringContinuationUpdateSchema,
+	recurringSeriesCancelledUpdateSchema,
 	recurringSeriesHiddenUpdateSchema,
 	scopableRecurringChangesQuerySchema,
 	scopableRecurringExpectedQuerySchema,
@@ -82,6 +84,16 @@ export class RecurringSeriesController {
 		@Body(new ZodValidationPipe(recurringSeriesHiddenUpdateSchema)) dto: RecurringSeriesHiddenUpdate,
 	): Promise<void> {
 		await this.recurringSeriesService.updateHidden(account.id, key, dto.hidden);
+	}
+
+	@Patch(':key/cancelled')
+	@HttpCode(204)
+	async updateCancelled(
+		@CurrentAccount() account: Account,
+		@Param('key', SeriesKeyPipe) key: string,
+		@Body(new ZodValidationPipe(recurringSeriesCancelledUpdateSchema)) dto: RecurringSeriesCancelledUpdate,
+	): Promise<void> {
+		await this.recurringSeriesService.updateCancelled(account.id, key, dto);
 	}
 
 	@Patch(':key/continuation')

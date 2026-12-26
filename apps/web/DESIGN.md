@@ -63,12 +63,12 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Adding data is a page without navigation: its steps need a full screen on every device, and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon.
 - Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, so changing page moves no title or field. Gaps between fields, button and links are the same everywhere; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Short centred text is balanced over its lines, and a link's words stay together.
+- Short centred text is balanced, and a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps the side of its button it opened on.
+- A popover keeps its side of the button; a second press closes it.
 - Closing is always visible, and Escape, pressing outside and swiping down do the same.
 
 ## Controls
@@ -113,7 +113,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says “Saving…”, it keeps the focus, and no switch there can be pressed. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or when the sheet reopens. If the sheet closed first, it is a message.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says that figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or in the top bar against the profile button.

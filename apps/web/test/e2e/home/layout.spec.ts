@@ -345,7 +345,7 @@ async function seriesPathOf(page: Page, name: string) {
   return `${pathname}${search}`;
 }
 
-test('text actions and Load more buttons share one style on a category, a merchant and Upcoming, as do their transaction lists’ headings', async ({
+test('text actions and Load more buttons share one style on a category and a merchant, as do their transaction lists’ headings', async ({
   page,
   bankData,
 }) => {
@@ -353,7 +353,6 @@ test('text actions and Load more buttons share one style on a category, a mercha
   await bankData(homeBankData());
   await page.clock.setFixedTime(HOME_NOW);
   const market = await merchantIdOf(page, 'Example Market');
-  const housing = await seriesPathOf(page, 'Example Housing');
 
   const style = (action: Locator) =>
     action.evaluate((element: HTMLElement) => {
@@ -383,18 +382,6 @@ test('text actions and Load more buttons share one style on a category, a mercha
   styles.push(await style(merchant.getByRole('link', {name: 'Open in Transactions'})));
   loadMores.push(await style(merchant.getByRole('button', {name: 'Load more'})));
   headings.push(await heading(merchant.getByRole('heading', {name: '69 transactions'})));
-  await page.goto(housing);
-  const recurring = page.getByRole('region', {name: 'Recurring payment details'});
-  styles.push(
-    await style(
-      recurring.getByRole('region', {name: 'Payments'}).getByRole('link', {name: 'All 24'}),
-    ),
-  );
-  headings.push(
-    await heading(
-      recurring.getByRole('region', {name: 'Payments'}).getByRole('heading', {name: 'Payments'}),
-    ),
-  );
 
   expect(styles[0]).toMatchObject({font: '13px 400', height: 28});
   for (const item of styles) expect(item).toEqual(styles[0]);
@@ -534,10 +521,12 @@ async function openPanels(
   await page.clock.setFixedTime(HOME_NOW);
   return [
     {
+      id: transactionIds[0],
       path: `/transactions?transactionId=${transactionIds[0]}`,
       rail: 'Transaction details',
     },
     {
+      id: null,
       path: await seriesPathOf(page, 'Example Housing'),
       rail: 'Recurring payment',
     },
@@ -555,7 +544,10 @@ for (const width of [1440, 1024]) {
     await expect(railOf(details)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(payment.path);
-    await expectPanelBesidePage(page, railOf(payment), payment.path);
+    await expect(railOf(payment)).toBeInViewport();
+    await expectNoHorizontalOverflow(page);
+    await page.goto(`${payment.path}&payment=${details.id}`);
+    await expectPanelBesidePage(page, railOf(payment), 'a payment opened from it');
     await expectNoHorizontalOverflow(page);
   });
 }

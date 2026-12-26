@@ -259,12 +259,16 @@ export function Layer({
   };
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
-    if (onBack && details.reason !== 'close-press') {
+    const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
+    const ownButton = pressesOutside ? openerOf(opener) : null;
+    if (isWithin(ownButton, details.event)) details.cancel();
+    else if (onBack && details.reason !== 'close-press' && !isOver(ownButton, details.event)) {
       details.cancel();
       onBack();
     } else onClose();
   });
   usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
+  usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
     openerOf(opener),
@@ -508,6 +512,31 @@ function usePressBeside(box: HTMLElement | undefined, onPress: () => void) {
     document.addEventListener('click', look);
     return () => document.removeEventListener('click', look);
   }, [box]);
+}
+
+const isWithin = (element: Opener, event: Event) =>
+  element !== null && event.composedPath().includes(element);
+
+function isOver(element: Opener, event: Event) {
+  if (!element || !(event instanceof MouseEvent)) return false;
+  const {left, right, top, bottom} = element.getBoundingClientRect();
+  const {clientX: x, clientY: y} = event;
+  return x >= left && x <= right && y >= top && y <= bottom;
+}
+
+function usePressOnOpener(open: boolean, opener: LayerProps['opener'], onPress: () => void) {
+  const look = useEffectEvent((event: MouseEvent) => {
+    if (!isWithin(openerOf(opener), event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onPress();
+  });
+  useEffect(() => {
+    if (!open) return;
+    const press = (event: MouseEvent) => look(event);
+    document.addEventListener('click', press, true);
+    return () => document.removeEventListener('click', press, true);
+  }, [open]);
 }
 
 function useStepFocus(
