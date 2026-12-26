@@ -41,7 +41,8 @@ const VARIANTS = {
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
-    'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
+    'data-active:bg-tint data-active:text-action enabled:not-aria-disabled:hover:text-action disabled:opacity-50',
+    'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-glyph',
   ),
   text: TEXT_VARIANT,
   note: cn('hit-text', NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),

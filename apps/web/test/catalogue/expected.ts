@@ -2998,6 +2998,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
+    {sample: 'field-button-locked', both: {opacity: '0.5'}},
     {
       sample: 'field-button',
       both: {width: 46, height: 46, borderRadius: '16px'},
