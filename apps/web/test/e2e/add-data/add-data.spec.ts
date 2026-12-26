@@ -462,10 +462,7 @@ test.describe('Add data', () => {
         await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
         await root.getByRole('button', {name: /^Import /}).click();
         await settled(root, root.getByRole('button', {name: 'Try again'}));
-        expect(await seen()).toEqual({
-          from: ['right', 'left', 'right', 'right', 'left'],
-          most: 1,
-        });
+        expect(await seen()).toEqual({from: ['right', 'left', 'right'], most: 1});
       });
 
       test('back to the banks from a connection that was not finished', async ({
@@ -503,7 +500,7 @@ test.describe('Add data', () => {
         await settled(root, root.getByRole('button', {name: 'Looks right'}));
         await root.getByRole('button', {name: 'Looks right'}).click();
         await settled(root, root.getByRole('button', {name: /^Import /}));
-        expect(new Set((await seen()).from)).toEqual(new Set(['right']));
+        expect((await seen()).from).toEqual(['right', 'right']);
       });
 
       test('on from the account question to the check', async ({page, freshAccount: _account}) => {

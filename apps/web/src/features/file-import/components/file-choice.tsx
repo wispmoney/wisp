@@ -3,9 +3,14 @@ import {fileNameTail, formatFileSize} from '../utils/import-format';
 export function FileName({name}: {name: string}) {
   const {head, tail} = fileNameTail(name);
   return (
-    <span title={name} className='flex min-w-0'>
-      <span className='truncate'>{head}</span>
-      <span className='shrink-0 whitespace-pre'>{tail}</span>
+    <span title={name} className='relative flex min-w-0'>
+      <span className='sr-only'>{name}</span>
+      <span aria-hidden className='truncate'>
+        {head}
+      </span>
+      <span aria-hidden className='shrink-0 whitespace-pre'>
+        {tail}
+      </span>
     </span>
   );
 }

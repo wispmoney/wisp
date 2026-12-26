@@ -305,9 +305,9 @@ test.describe('which account a statement is', () => {
           camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
         ),
       ]);
+      await expect(files.alert).toContainText('This file fits more than one account');
       await expect(files.alert).toContainText(
-        'This file fits more than one account' +
-          'More than one of your accounts has the account number this file names. Nothing was imported.',
+        'More than one of your accounts has the account number this file names. Nothing was imported.',
       );
     });
   });

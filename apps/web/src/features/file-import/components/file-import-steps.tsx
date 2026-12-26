@@ -71,15 +71,25 @@ export function FileImportSteps({
         onPick={pickBank}
       />
     );
-  const question = step.kind === 'reading' ? step.answered : step;
-  if (question?.kind === 'question')
+  const answered = step.kind === 'reading' ? step.answered : step;
+  if (answered?.kind === 'question')
     return (
       <QuestionStep
-        key={question.questions.map(accountQuestionKey).join('|')}
-        step={question}
+        key={answered.questions.map(accountQuestionKey).join('|')}
+        step={answered}
         bankId={bankId}
         isReading={step.kind === 'reading'}
-        onImport={(choices) => void run(question.files, {answered: question, choices})}
+        onImport={(choices) => void run(answered.files, {answered, choices})}
+      />
+    );
+  if (answered?.kind === 'preview')
+    return (
+      <PreviewStep
+        key={answered.proposal.id}
+        step={answered}
+        isReading={step.kind === 'reading'}
+        onConfirm={(request) => controller.confirmProposal(answered, request)}
+        onReject={() => controller.rejectProposal(answered)}
       />
     );
   if (step.kind === 'choose' || step.kind === 'reading')
@@ -142,15 +152,6 @@ export function FileImportSteps({
             Cancel
           </Button>
         }
-      />
-    );
-  if (step.kind === 'preview')
-    return (
-      <PreviewStep
-        key={step.proposal.id}
-        step={step}
-        onConfirm={(request) => controller.confirmProposal(step, request)}
-        onReject={() => controller.rejectProposal(step)}
       />
     );
   if (step.kind === 'summary')

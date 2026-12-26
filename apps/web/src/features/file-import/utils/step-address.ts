@@ -36,7 +36,7 @@ const STEP_OF = {
 
 export function importAddress(step: ImportStep, bankId: PickedBankId): ImportAddress {
   if (step.kind === 'opening') return {step: step.to, import: step.importId};
-  const to = step.kind === 'reading' && step.answered ? 'account' : STEP_OF[step.kind];
+  const to = STEP_OF[(step.kind === 'reading' && step.answered ? step.answered : step).kind];
   if ('summary' in step) return {step: to, import: step.summary.id};
   return bankId && to !== 'bank' ? {step: to, bank: bankId} : {step: to};
 }

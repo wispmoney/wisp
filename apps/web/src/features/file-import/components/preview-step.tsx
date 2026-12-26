@@ -15,15 +15,18 @@ const NO_BANKS: readonly string[] = [];
 
 export function PreviewStep({
   step,
+  isReading,
   onConfirm,
   onReject,
 }: {
   step: Extract<ImportStep, {kind: 'preview'}>;
+  isReading: boolean;
   onConfirm: (request: {bankName: string; currency?: string}) => Promise<void>;
   onReject: () => void;
 }) {
   const {proposal} = step;
-  const [pending, setPending] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const pending = isSaving || isReading;
   const bankList = useBankImportBanks(proposal.id, {enabled: !pending});
   const banks = bankList.data ?? NO_BANKS;
   const [pickedBank, setPickedBank] = useState<string | null>(null);
@@ -44,11 +47,11 @@ export function PreviewStep({
   };
 
   const confirm = async () => {
-    setPending(true);
+    setIsSaving(true);
     try {
       await onConfirm({bankName: name, ...(proposal.currencyNeeded ? {currency} : {})});
     } catch (error) {
-      setPending(false);
+      setIsSaving(false);
       if (wasToasted(error)) return;
       if (
         error instanceof HttpError &&

@@ -365,8 +365,8 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByRole('button', {name: /^Country/}).press('Enter');
     await page
       .getByRole('dialog', {name: 'Country', exact: true})
-      .getByRole('radio', {name: 'Netherlands'})
-      .press('Enter');
+      .getByRole('option', {name: 'Netherlands'})
+      .click();
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
     await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
     await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();

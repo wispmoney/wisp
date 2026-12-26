@@ -55,6 +55,14 @@ type QuestionStep = {
   questions: BankImportAccountQuestion[];
 };
 
+type ColumnsStep = {
+  kind: 'preview';
+  files: File[];
+  file: number;
+  failure: Refused;
+  proposal: BankImportLayoutProposal;
+};
+
 export type ImportStep =
   | {kind: 'bank'}
   | {
@@ -64,18 +72,12 @@ export type ImportStep =
       refused?: readonly string[];
       lost?: boolean;
     }
-  | {kind: 'reading'; files: File[]; answered?: QuestionStep}
+  | {kind: 'reading'; files: File[]; answered?: QuestionStep | ColumnsStep}
   | FoundStep
   | {kind: 'importing'; files: File[]; found: FoundStep; fillsHome: boolean}
   | QuestionStep
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
-  | {
-      kind: 'preview';
-      files: File[];
-      file: number;
-      failure: Refused;
-      proposal: BankImportLayoutProposal;
-    }
+  | ColumnsStep
   | {kind: 'summary'; summary: BankImportSummary}
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'remove'; summary: BankImportSummary}
@@ -291,7 +293,10 @@ export function useFileImport(place: ImportPlace) {
   );
 
   const run = useCallback(
-    async (files: File[], answer?: {answered: QuestionStep; choices: Record<string, string>}) => {
+    async (
+      files: File[],
+      answer?: {answered: QuestionStep | ColumnsStep; choices?: Record<string, string>},
+    ) => {
       const accountChoices = answer?.choices;
       const tooLarge = refuseBySize(files);
       if (tooLarge) {
@@ -479,7 +484,7 @@ export function useFileImport(place: ImportPlace) {
         showFailure(failure, step.files, failure.mapFile !== null);
         return;
       }
-      await run(step.files);
+      await run(step.files, {answered: step});
     },
     [confirmLayout, mapper, run, showFailure],
   );
