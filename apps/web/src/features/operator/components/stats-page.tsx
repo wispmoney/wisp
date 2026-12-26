@@ -98,7 +98,7 @@ function Stats() {
       <p role='status' className='sr-only'>
         {isOpen(reads.length - 1) ? '' : 'Loading the stats'}
       </p>
-      {!stats.failure && <CountedOn day={isOpen(0) ? stats.data?.asOf : undefined} />}
+      <CountedOn day={stats.data?.asOf} isOpen={isOpen(0)} />
       <WeeklySection read={stats} place={place(0)} />
       {!stats.failure && (
         <>
@@ -116,12 +116,15 @@ function Stats() {
 
 const LONGEST_DAY = '2026-09-30';
 
-function CountedOn({day}: {day: string | undefined}) {
-  const words = (of: string) =>
-    `Counts on ${format(parseCalendarDate(of), 'd MMMM yyyy')}. Accounts marked not counted are left out. Deleted accounts still count through their anonymous tally.`;
+const LEFT_OUT =
+  'Accounts marked not counted are left out. Deleted accounts still count through their anonymous tally.';
+
+function CountedOn({day, isOpen}: {day: string | undefined; isOpen: boolean}) {
+  const dated = (of: string) =>
+    `Counts on ${format(parseCalendarDate(of), 'd MMMM yyyy')}. ${LEFT_OUT}`;
   return (
     <div className='max-w-[70ch] pt-2 font-text text-meta text-pretty text-ink-quiet'>
-      <HoldRoom room={[words(LONGEST_DAY)]}>{day && words(day)}</HoldRoom>
+      <HoldRoom room={[dated(LONGEST_DAY)]}>{isOpen && (day ? dated(day) : LEFT_OUT)}</HoldRoom>
     </div>
   );
 }
