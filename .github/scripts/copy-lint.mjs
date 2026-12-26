@@ -82,16 +82,30 @@ const WISP_FAILED =
 const MONTH =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const THROUGH_DATE = new RegExp(
-  `\\b[Tt]hrough\\s+(?:(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)\\b|(?:\\d{1,2}\\s+)?${MONTH}\\b|(?:19|20)\\d{2}\\b|today\\b|yesterday\\b|\\{\\{[^}]*(?:[Dd]ay|[Dd]ate|[Mm]onth))`,
+  `\\b[Tt]hrough\\s+(?:(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)\\b|(?:\\d{1,2}\\s+)?${MONTH}\\b|(?:19|20)\\d{2}\\b|today\\b|yesterday\\b)`,
 );
 const ENDS_IN_THROUGH = /\bthrough\s+$/i;
-const DATE_NAME = /day|date|month/i;
+const THROUGH_EXPRESSION = /\bthrough\s+\{\{([^}]*)\}\}/gi;
+const DATE_WORD = /^(?:day|date|month|today|yesterday)$/i;
+const FORMAT_WORD = /^(?:format|parse)$/i;
 
-const isDate = (expression) =>
-  DATE_NAME.test(
-    nameOf(
-      expression?.type === "CallExpression" ? expression.callee : expression,
-    ) ?? "",
+const hasWord = (name = "", word) =>
+  name.split(/(?=[A-Z])|[^A-Za-z]+/).some((part) => word.test(part));
+
+function isDate(expression) {
+  if (!/^(?:Call|New)Expression$/.test(expression?.type))
+    return hasWord(nameOf(expression), DATE_WORD);
+  const name = nameOf(expression.callee);
+  return (
+    hasWord(name, DATE_WORD) ||
+    (hasWord(name, FORMAT_WORD) && expression.arguments.some(isDate))
+  );
+}
+
+const saysThroughDate = (value) =>
+  THROUGH_DATE.test(value) ||
+  [...value.matchAll(THROUGH_EXPRESSION)].some(([, inside]) =>
+    hasWord(inside, DATE_WORD),
   );
 
 function copyProblems(value, { namesWisp = false } = {}) {
@@ -100,7 +114,7 @@ function copyProblems(value, { namesWisp = false } = {}) {
   if (THREE_DOTS.test(value)) problems.push({ messageId: "ellipsis" });
   if (PLEASE_RETRY.test(value)) problems.push({ messageId: "please" });
   if (UNABLE.test(value)) problems.push({ messageId: "unable" });
-  if (THROUGH_DATE.test(value)) problems.push({ messageId: "through" });
+  if (saysThroughDate(value)) problems.push({ messageId: "through" });
   const wispFailed = !namesWisp && value.match(WISP_FAILED);
   if (wispFailed)
     problems.push({
