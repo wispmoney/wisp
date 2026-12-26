@@ -553,6 +553,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       uncovered: [],
       spending: money(spent[throughDay - 1] ?? 0),
       income: money(month === RUNNING ? 0 : sum(incomeOf(month))),
+      firstDate: `${firstMonth}-01`,
       excluded: {missingBaseAmount: 0},
       ...splitOf(`${month}-01`, through),
       usual:
@@ -590,6 +591,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         return spent.map((cumulative, index) => cumulative - (spent[index - 1] ?? 0));
       });
     let total = 0;
+    const split = splitOf(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`);
     return {
       ...paceOf(asOf),
       interval: 'year',
@@ -602,7 +604,8 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         cumulative: money((total += spending)),
       })),
       spending: money(total),
-      ...splitOf(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`),
+      ...split,
+      income: money(split.incomeDays.reduce((all, {income}) => all + Number(income), 0)),
       usual: null,
       comparisons: {previous: null, lastYear: null},
       scope: homeScope(`${year}-01-01`, asOf < `${year}-12-31` ? asOf : `${year}-12-31`),

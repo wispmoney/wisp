@@ -148,7 +148,10 @@ export class BankTransactionSummaryService {
 	): Promise<ScopedSpendingPace> {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const {pace, stored, missingBaseAmount, oldest} = await this.buildPace(owner, asOf, report, {grid, start});
+		const [{pace, stored, missingBaseAmount, oldest}, firstDate] = await Promise.all([
+			this.buildPace(owner, asOf, report, {grid, start}),
+			findFirstTransactionDate(this.bankTransactionRepository, owner.id, report.bankAccountIds),
+		]);
 		const period = {start, end};
 		const known = isKnown(report.count(period), stored);
 		return {
@@ -156,6 +159,7 @@ export class BankTransactionSummaryService {
 			...(!known && {spending: null, income: null, comparisons: NO_COMPARED_PACES}),
 			interval: grid.interval,
 			...period,
+			firstDate,
 			excluded: {missingBaseAmount},
 			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? start)),
 		};

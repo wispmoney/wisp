@@ -551,6 +551,8 @@ export type SpendingPaceCategory = {
 export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usual'> &
 	Unknown<Pick<SpendingPace, 'spending' | 'income'>> &
 	ScopedPeriod & {
+		/** The first transaction of the accounts counted; null without any. */
+		firstDate: string | null;
 		/** Rows this period through the last covered day left out of the totals. */
 		excluded: {missingBaseAmount: number};
 		/** Every category with spending this period, in the order of `GET /bank-transactions/period-spending`: a day's amounts add up to that day's `spending` in `daily`. */

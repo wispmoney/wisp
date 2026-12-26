@@ -156,6 +156,8 @@ describe('Spending pace and data coverage', () => {
 					),
 				).toBe(spending);
 			expect(totalOf(pace.incomeDays.map(({income}) => income))).toBe(pace.income);
+			expect(pace.firstDate).toBe(period.firstDate);
+			expect(pace.firstDate).not.toBeNull();
 		}
 		const all = (await read(PACE, [])) as ScopedSpendingPace;
 		expect(await listedAmount(agent, 'SPENDING', '2026-10-01', AS_OF)).toMatchObject({amount: all.spending});
