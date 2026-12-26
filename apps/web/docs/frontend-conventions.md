@@ -33,7 +33,7 @@ Code imports only from its own folder and from lower layers.
 - Wisp owns every component and there is one per job. A screen that needs something new adds a variant in its file; lint refuses a look set at the place of use.
 - Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Lint keeps it inside `src/components/core`.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
-- A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls and dock tabs. Standalone text buttons pad 12 px each side inside an equal negative margin.
+- A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls, dock tabs and a link inside a quiet note, whose words it would cross. Standalone text buttons pad 12 px each side inside an equal negative margin.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
@@ -56,12 +56,11 @@ Code imports only from its own folder and from lower layers.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
 - A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). Logged-out pages use `AccessPage`.
 
-## Merchant logo tiles
+## Merchant logos
 
-- Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
-- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile reads the choice live.
-- A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized.
-- Missing or failed images show the fallback glyph. Failure is keyed to the full source URL: new versions recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
+- `DESIGN.md`, "Marks", says which mark a row gets. `src/features/banking/components/merchant-mark.tsx` draws them; a recurring payment's is `SeriesMark`.
+- A logo loads as an ordinary `img` without `crossOrigin`, which would drop the API cookies.
+- A missing or failed image gives way to the mark without a logo. Failure is keyed to the source address, so a new version is tried. Never add merchant-specific artwork rules.
 
 ## Fonts
 

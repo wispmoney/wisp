@@ -2,8 +2,9 @@ import type {BankTransaction} from '@wisp/contracts';
 import {Circle, CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react';
 
+import {WordsBone} from '@/components/core/line-bone';
 import {Row, RowLink} from '@/components/core/row';
-import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
+import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useLongPress} from '@/hooks/use-long-press';
 import type {OpenerLink} from '@/hooks/use-opener';
@@ -23,6 +24,7 @@ type Dated = {withYear: boolean; onSecondLine?: boolean; standsOut?: boolean};
 type TransactionRowProps = {
   transaction: BankTransaction;
   account: string | null;
+  isAccountAwaited: boolean;
   second?: SecondAmount;
   dated: false | Dated;
 } & (
@@ -41,6 +43,7 @@ const QUICK_PICK =
 export function TransactionRow({
   transaction,
   account,
+  isAccountAwaited,
   second,
   dated,
   link,
@@ -58,6 +61,7 @@ export function TransactionRow({
   const drawn = drawTransaction({
     transaction,
     account,
+    isAccountAwaited,
     second,
     dateBefore: dated && !dated.onSecondLine ? date : undefined,
   });
@@ -76,7 +80,7 @@ export function TransactionRow({
                 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
         )}
       >
-        <MerchantMark transaction={transaction} />
+        <PaymentMark transaction={transaction} />
       </span>
     ),
     ...(dated && dated.onSecondLine
@@ -96,7 +100,7 @@ export function TransactionRow({
             </Fragment>,
             account ? (
               <span key='account' data-testid='ledger-row-account'>
-                {account}
+                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
               </span>
             ) : null,
           ] as [ReactNode, ReactNode],

@@ -91,11 +91,12 @@ function TransactionLines({
       }
     >
       <RowList>
-        {items.map(({transaction, account, second}) => (
+        {items.map(({transaction, account, isAccountAwaited, second}) => (
           <TransactionRow
             key={transaction.id}
             transaction={transaction}
             account={account}
+            isAccountAwaited={isAccountAwaited}
             second={second}
             dated={{
               withYear: inOtherYear(transaction.date, today),

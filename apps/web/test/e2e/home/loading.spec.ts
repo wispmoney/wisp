@@ -509,11 +509,12 @@ for (const {url, name} of [
       expect(layoutShifts(failed, await places())).toEqual([]);
     });
 
-for (const {width, text} of [
-  {width: 390, text: '100%'},
-  {width: 1000, text: '150%'},
+for (const {width, text, heldFor} of [
+  {width: 390, text: '100%', heldFor: 0},
+  {width: 1000, text: '150%', heldFor: 0},
+  {width: 1000, text: '150%', heldFor: 3000},
 ])
-  test(`at ${width}px and ${text} text, when Spending fails on a first visit with an account that counts from October, nothing readable moves`, async ({
+  test(`at ${width}px and ${text} text, when Spending fails on a first visit with an account that counts from October and the data dates answer after ${heldFor} ms, nothing readable moves`, async ({
     page,
     bankData,
   }) => {
@@ -530,14 +531,44 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, text);
     await errorReply(page, PACE, {status: 404});
+    const dates = await holdRequests(page, '**/bank-connections/coverage?**');
     await recordPlaces(page);
-    await page.goto('/');
+    try {
+      await page.goto('/');
+      await page.waitForFunction((after) => performance.now() > after, heldFor);
+    } finally {
+      dates();
+    }
     await expect(home(page).spending).toContainText("Couldn't load your spending");
     await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
-    await page.waitForFunction(() => performance.now() > 3000);
+    await page.waitForFunction(() => performance.now() > 4000);
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+test('at 320px and 150% text, a late heading typeface moves nothing below Stands out on a repeat visit', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await setTextSize(page, '150%');
+  await page.goto('/');
+  await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+  await expectLoaded(page.getByRole('main'));
+  await recordPlaces(page);
+  const typeface = await holdRequests(page, /newsreader.*woff2/i);
+  try {
+    await page.reload();
+    await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+    expect(typeface.held.length).toBeGreaterThan(0);
+  } finally {
+    typeface();
+  }
+  await expect
+    .poll(() => page.evaluate(() => document.fonts.check('1em "Newsreader Variable"')))
+    .toBe(true);
+  const isBelow = (what: string) => /^(Coming up|Latest transactions): h2/.test(what);
+  expect((await movedPlaces(page)).filter(isBelow)).toEqual([]);
+});
 
 const isMonthOfAll = (query: URLSearchParams) =>
   query.has('scope[period]') && asksForAllAccounts(query);

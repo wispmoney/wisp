@@ -33,6 +33,7 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  fingerOn,
   layoutShifts,
   outside,
   roomAroundLetters,
@@ -705,4 +706,35 @@ test('a bill past its day names the bank it waits for, and becomes late without 
   await furtherAlong(bankB, covering('Bank B', '2026-11-05', interest));
   await runClock(page, 31_000);
   await expect(coming).toHaveText(['Example WaterLate€24.00']);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({viewport: {width: 390, height: 2400}, hasTouch: true});
+
+  test("holding a payment opens the browser's own menu, and a tap opens the payment", async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.addInitScript(() =>
+      addEventListener('contextmenu', ({defaultPrevented}) => {
+        document.documentElement.dataset.menu = defaultPrevented ? 'stopped' : 'open';
+      }),
+    );
+    await page.goto('/');
+    const row = home(page).latest.getByRole('listitem').first().getByRole('link');
+    await expect(row).toBeVisible();
+    await expectLoaded(page);
+    const {x, y, width, height} = await boxOf(row);
+    const finger = await fingerOn(page);
+    await finger.down({x: x + width / 2, y: y + height / 2});
+    await expect(page.locator('html')).toHaveAttribute('data-menu', 'open');
+    await finger.lift();
+    await expect(page).toHaveURL('/');
+    await row.tap();
+    await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  });
 });

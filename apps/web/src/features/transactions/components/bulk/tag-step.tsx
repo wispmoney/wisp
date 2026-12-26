@@ -3,8 +3,8 @@ import type {Tag} from '@wisp/contracts';
 import {notice} from '@/components/core/notice';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useTaggedCount} from '@/features/banking/api/use-tagged-count';
+import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
 
-import {FindOrAddTag} from '../find-or-add-tag';
 import {type BulkDraft, knowsEveryRow, taggedRows} from './bulk-draft';
 import {Scope} from './scope';
 

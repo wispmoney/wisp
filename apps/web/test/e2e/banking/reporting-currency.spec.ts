@@ -36,6 +36,7 @@ import {
   isInScroller,
   layoutShifts,
 } from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -574,9 +575,15 @@ test.describe('choosing the main currency', () => {
       .first()
       .getAttribute('href');
     const id = new URL(account!, page.url()).searchParams.get('accountId');
+    const rows = await latest.getByRole('listitem').allTextContents();
+    const asked = recordQueries(page, /\/bank-transactions$/).all;
     await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([id]))}`);
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(latest.getByRole('listitem')).toHaveCount(6);
+    await expect(latest.getByRole('listitem')).toHaveText(rows);
+    await page.reload();
+    await expect(latest.getByRole('listitem')).toHaveText(rows);
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    expect(asked.filter((query) => query.toString().includes('bankAccountIds'))).toEqual([]);
     await expect(latest.getByRole('link', {name: 'All', exact: true})).toHaveAttribute(
       'href',
       '/transactions',

@@ -13,6 +13,18 @@ export function LineBone({className}: {className: string}) {
   );
 }
 
+export function WordsBone({children}: {children: ReactNode}) {
+  return (
+    <span className='relative'>
+      <span className='invisible'>{children}</span>
+      <span
+        aria-hidden
+        className='absolute inset-x-0 top-1/2 h-[0.7em] -translate-y-1/2 rounded-full bg-bone motion-safe:animate-breathe'
+      />
+    </span>
+  );
+}
+
 export function WordBone(shape: {className: string} | {words: string}) {
   if ('words' in shape)
     return <span data-words={shape.words} className='word-bone motion-safe:animate-breathe' />;

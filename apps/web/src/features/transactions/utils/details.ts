@@ -81,13 +81,6 @@ export function isStoredAs(transaction: BankTransaction, choice: TotalsChoice) {
   return Object.values(totalsChange(transaction, choice)).every((change) => change === undefined);
 }
 
-export const DRAFT_FAILURE = {
-  note: "Couldn't save the note.",
-  tags: "Couldn't save the tags.",
-} as const;
-
-export const MAKE_AGAIN = {note: 'Write it again.', tags: 'Choose them again.'} as const;
-
 export function correctionFailure(phase: CorrectionPhase) {
   if (phase === 'failed') return "Couldn't save the change. Nothing was changed.";
   if (phase === 'unreachable') return "Can't reach Wisp to check whether the change was saved.";
@@ -167,6 +160,3 @@ export function detailsMessage({
 
 export const messageText = ({text, refreshFailure}: DetailsMessage) =>
   [text, refreshFailure].filter(Boolean).join(' ');
-
-export const offlineReason = (action: 'save' | 'check' | 'undo' | 'add') =>
-  `Offline\u00a0· Connect to ${action}`;

@@ -21,6 +21,7 @@ import {
   gapBetween,
   layoutShifts,
 } from '../../utils/layout';
+import {placedOn, recordPlaces} from '../../utils/placed';
 import {refocus} from '../../utils/saved-data';
 import {toasts} from '../../utils/toasts';
 
@@ -483,6 +484,38 @@ test.describe('First run without bank sync', () => {
 
 test.describe('Home while a new bank fetches', () => {
   test.use({timezoneId: 'Europe/Amsterdam', named: false});
+
+  test('with a year of payments and a second bank on its first fetch, a repeat visit shows Home in every frame', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeBankData());
+    await bankData({bankName: 'Example Second Bank', accounts: [{}]});
+    await transformBankConnections(page, (connections) =>
+      connections.map((connection) =>
+        connection.aspspName === 'Example Second Bank'
+          ? {...connection, lastSyncedAt: null, lastSuccessfulSyncAt: null, syncStatus: 'IDLE'}
+          : connection,
+      ),
+    );
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+    const {figure, latest} = home(page);
+    await expect(figure).toHaveText('€1,200.00');
+    await expect(latest.getByRole('listitem').first()).toBeVisible();
+    await recordPlaces(page);
+    const lists = await holdRequests(page, '**/bank-transactions?**');
+    try {
+      await page.reload();
+      await expect(home(page).balance).toContainText('€');
+      await expect(figure).toHaveText('€1,200.00');
+    } finally {
+      lists();
+    }
+    await expect(latest.getByRole('listitem').first()).toBeVisible();
+    const shown = (await placedOn(page)).map(({what}) => what);
+    expect(shown.filter((what) => what.startsWith('Your data is on its way'))).toEqual([]);
+  });
 
   test('waits for the first fetch over still rows, then shows its figures', async ({
     page,

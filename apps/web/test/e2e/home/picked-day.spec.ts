@@ -7,6 +7,7 @@ import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
+import {recordQueries} from '../../utils/requests';
 import {categoryRows, chooseDays, choosePeriod} from '../../utils/trends';
 
 const OCTOBER = [
@@ -225,25 +226,60 @@ test('with an account whose balance has no date, what follows Total balance keep
   expect(layoutShifts(y, (await boxOf(section('By category'))).y)).toEqual([]);
 });
 
-for (const {address, seeded} of [
-  {address: '/?period=2026-10-01&day=2026-10-08', seeded: HISTORY},
-  {address: '/?day=2026-10-08', seeded: bank(OCTOBER)},
-])
-  test(`with ${address} and spending that fails, the transactions and All go up to that day`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(seeded);
-    await rateLimited(page, '**/bank-transactions/spending-pace?**', {
-      body: {statusCode: 429, message: 'Too Many Requests'},
-    });
-    await page.goto(address);
-    await expect(home(page).spending).toContainText("Couldn't load your spending");
-    await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
-    await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct', '6 Oct', '6 Oct', '1 Oct']);
-    const all = home(page).latest.getByRole('link', {name: 'All', exact: true});
-    expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-01', '2026-10-08')}`);
+test('with a picked day in the address and spending that fails, the transactions and All go up to that day', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(HISTORY);
+  await rateLimited(page, '**/bank-transactions/spending-pace?**', {
+    body: {statusCode: 429, message: 'Too Many Requests'},
   });
+  await page.goto('/?period=2026-10-01&day=2026-10-08');
+  await expect(home(page).spending).toContainText("Couldn't load your spending");
+  await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
+  await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct', '6 Oct', '6 Oct', '1 Oct']);
+  const all = home(page).latest.getByRole('link', {name: 'All', exact: true});
+  expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-01', '2026-10-08')}`);
+});
+
+test("a day picked in Home's own month asks for nothing new, stays with its month when newer data arrives, and a reset gives the plain address back", async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    ...bank(OCTOBER),
+    accounts: [{transactionsFetchedThrough: '2026-10-22', transactions: OCTOBER}],
+  });
+  await page.goto('/');
+  const {chart, countedDays, periodButton, reset} = home(page);
+  await expect(periodButton).toHaveAccessibleName('Period, October 2026');
+  await expectLoaded(page.getByRole('main'));
+  const asked = recordQueries(page, /spending-pace$/).all;
+  await pressKeys(page, 22, 8);
+  await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
+  await reset.click();
+  await expect(page).toHaveURL('/');
+  await expect(countedDays).toHaveText('1 – 22 Oct');
+  await pressKeys(page, 22, 8);
+  await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
+  await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
+  expect(asked).toEqual([]);
+
+  await bankData({
+    ...bank([paid('2026-11-02', '-11.00', 'Example Market', 'GROCERIES')]),
+    bankName: 'Example Second Bank',
+  });
+  await home(page).latest.getByRole('link', {name: 'All', exact: true}).click();
+  await expect(page).toHaveURL(/^[^?]*\/transactions\?/);
+  for (const open of [() => page.goBack(), () => page.reload()]) {
+    await open();
+    await expect(chart).toHaveAttribute('aria-valuetext', /^8 October/);
+    await expect(periodButton).toHaveAccessibleName('Period, October 2026');
+    await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
+  }
+  await page.goto('/');
+  await expect(periodButton).toHaveAccessibleName('Period, November 2026');
+});
 
 test('on a picked day every link opens the days up to it, and without one a category opens its page', async ({
   page,
@@ -591,4 +627,48 @@ for (const {width, text} of [
     await chooseDays(page, '2026-09-28', '2026-10-08');
     await expect(page).toHaveURL(/interval=custom/);
     expect(layoutShifts(october, await top())).toEqual([]);
+  });
+
+for (const {width, text} of [
+  {width: 1440, text: '100%'},
+  {width: 1000, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 320, text: '150%'},
+])
+  test(`at ${width}px and ${text} text, stepping from a month without spending to one with it moves no section`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(
+      bank([
+        paid('2026-08-03', '-50.00', 'Example Market', 'GROCERIES'),
+        ...['2026-10', '2026-11'].flatMap((month) => [
+          paid(`${month}-01`, '-900.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+          paid(`${month}-02`, '-100.00', 'Example Store', 'SHOPPING'),
+          paid(`${month}-03`, '-40.00', 'Example Market', 'GROCERIES'),
+        ]),
+      ]),
+    );
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, text);
+    const main = page.getByRole('main');
+    const {countedDays, nextPeriod, section, spending} = home(page);
+    await page.goto('/');
+    await expect(countedDays).toHaveText('1 – 5 Nov');
+    await expectLoaded(main);
+    await page.goto('/?period=2026-09-01');
+    await page.reload();
+    await expect(section('By category')).toContainText('No spending in this period.');
+    const places = async () => {
+      await expectLoaded(main);
+      const from = (await boxOf(spending)).y;
+      return main
+        .getByRole('region')
+        .evaluateAll((all, top) => all.map((one) => one.getBoundingClientRect().top - top), from);
+    };
+    const september = await places();
+    await nextPeriod.click();
+    await expect(countedDays).toHaveText('1 – 31 Oct');
+    await expect(categoryRows(page)).toHaveCount(3);
+    expect(layoutShifts(september, await places())).toEqual([]);
   });

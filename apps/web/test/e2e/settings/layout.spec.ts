@@ -346,7 +346,7 @@ async function expectSettingsScreensFit(
   });
 
   await page.goto('/settings/appearance');
-  await expect(page.getByRole('radio', {name: 'Brand colours'})).toBeVisible();
+  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
   await animationsSettled(settings);
   await capture(page, `appearance-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);

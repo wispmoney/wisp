@@ -15,7 +15,7 @@ import {cn} from '@/utils/cn';
 
 import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
-import {NAV, NAV_ITEM, PAGE_LINK} from './nav-look';
+import {NAV, NAV_COUNTED, NAV_ITEM, PAGE_LINK} from './nav-look';
 import {NavSurface} from './nav-surface';
 import {useNavBadges} from './use-nav-badges';
 import {useShrinkWhileScrolling} from './use-shrink-while-scrolling';
@@ -25,11 +25,12 @@ type NavItem = {
   to: '/' | '/transactions' | '/trends' | '/upcoming' | '/accounts';
   icon: LucideIcon;
   wideOnly?: boolean;
+  counts?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
   {label: 'Home', to: '/', icon: House},
-  {label: 'Transactions', to: '/transactions', icon: ReceiptText},
+  {label: 'Transactions', to: '/transactions', icon: ReceiptText, counts: true},
   {label: 'Trends', to: '/trends', icon: ChartNoAxesCombined},
   {label: 'Upcoming', to: '/upcoming', icon: CalendarDays},
   {label: 'Accounts', to: '/accounts', icon: Wallet, wideOnly: true},
@@ -62,12 +63,13 @@ export function AppNav() {
             to={item.to}
             {...PAGE_LINK}
             aria-current={current ? 'page' : undefined}
-            className={cn(NAV_ITEM, item.wideOnly && 'max-wide:hidden')}
+            className={cn(NAV_ITEM, item.wideOnly && 'max-wide:hidden', item.counts && NAV_COUNTED)}
           >
             <NavItemContent
               icon={item.icon}
               label={item.label}
               badge={badgeOf(item.to)}
+              counts={item.counts}
               current={current}
             />
           </Link>

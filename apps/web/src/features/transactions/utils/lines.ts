@@ -1,4 +1,4 @@
-import type {BankTransaction} from '@wisp/contracts';
+import type {BankTransaction, BankTransactionTotals} from '@wisp/contracts';
 import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
@@ -8,6 +8,7 @@ import {
   isUncategorized,
 } from '@/features/banking/utils/formatters';
 import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
+import {formatMoney} from '@/utils/money';
 
 export const countLabel = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
@@ -40,6 +41,17 @@ export function signedAmount(amount: number, currency: string) {
   const zero = amountRoundsToZero(amount, currency);
   const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
   return !zero && amount > 0 ? `+${text}` : text;
+}
+
+export function summaryFigure(
+  {spending, income, net}: Pick<BankTransactionTotals, 'spending' | 'income' | 'net'>,
+  currency: string,
+  cashFlows: BankTransactionFilterParams['cashFlows'],
+) {
+  const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
+  if (only === 'SPENDING') return {label: 'Spent', text: formatMoney(spending, currency)};
+  if (only === 'INCOME') return {label: 'Received', text: formatMoney(income, currency)};
+  return {label: 'Left over', text: signedAmount(Number(net), currency)};
 }
 
 export type SecondAmount =

@@ -1,9 +1,6 @@
-import {TAG_NAME_MAX_LENGTH, type TagWithCount, nextTagColor} from '@wisp/contracts';
-import {Plus} from 'lucide-react';
-import {useState} from 'react';
+import {TAG_NAME_MAX_LENGTH, type TagWithCount} from '@wisp/contracts';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {CheckboxMark} from '@/components/ui/checkbox';
 import {
   Command,
   CommandEmpty,
@@ -19,22 +16,15 @@ import {useGetTags} from '../api/use-notes-and-tags';
 import {TagDot} from './tag-pill';
 
 export function TagPicker({
-  selectedIds,
   excludeId,
   onPick,
-  onCreate,
   sheet = false,
 }: {
-  selectedIds?: readonly string[];
   excludeId?: string;
   onPick: (tag: TagWithCount) => void;
-  onCreate?: (name: string) => void;
   sheet?: boolean;
 }) {
   const {tags, isError, error, refetch} = useGetTags();
-  const [search, setSearch] = useState('');
-  const name = search.trim();
-  const exists = tags?.some((tag) => tag.name.toLowerCase() === name.toLowerCase());
 
   if (isError)
     return (
@@ -47,12 +37,6 @@ export function TagPicker({
       />
     );
 
-  const emptyMessage = () => {
-    if (!tags) return <CommandEmpty>Loading tags…</CommandEmpty>;
-    if (!onCreate) return <CommandEmpty>No tags found.</CommandEmpty>;
-    if (!name) return <CommandEmpty>Type a name to create a tag.</CommandEmpty>;
-    return null;
-  };
   const list = (
     <CommandList
       className={cn(
@@ -60,59 +44,32 @@ export function TagPicker({
         sheet ? 'min-h-0 flex-1 overscroll-contain p-1' : 'overflow-visible',
       )}
     >
-      {emptyMessage()}
-
+      <CommandEmpty>{tags ? 'No tags found.' : 'Loading tags…'}</CommandEmpty>
       <CommandGroup>
-        {onCreate && name && tags && !exists && (
-          <CommandItem
-            value={`create ${name}`}
-            keywords={[name]}
-            onSelect={() => {
-              onCreate(name);
-              setSearch('');
-            }}
-            className='gap-3 text-primary'
-          >
-            <span className='grid size-6 shrink-0 place-items-center rounded-full border border-dashed'>
-              <Plus aria-hidden='true' className='size-3.5' />
-            </span>
-            <span className='min-w-0 flex-1 wrap-anywhere'>{`Create "${name}"`}</span>
-            <TagDot color={nextTagColor(tags.map((tag) => tag.color))} className='size-2.5' />
-          </CommandItem>
-        )}
         {tags
           ?.filter((tag) => tag.id !== excludeId)
-          .map((tag) => {
-            const on = selectedIds?.includes(tag.id);
-            return (
-              <CommandItem
-                key={tag.id}
-                value={tag.id}
-                keywords={[tag.name]}
-                onSelect={() => onPick(tag)}
-                className='gap-3'
-              >
-                {selectedIds && <CheckboxMark checked={!!on} />}
-                <TagDot color={tag.color} className='size-2.5' />
-                <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
-                <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
-                  {tag.transactionCount.toLocaleString()}
-                </span>
-              </CommandItem>
-            );
-          })}
+          .map((tag) => (
+            <CommandItem
+              key={tag.id}
+              value={tag.id}
+              keywords={[tag.name]}
+              onSelect={() => onPick(tag)}
+              className='gap-3'
+            >
+              <TagDot color={tag.color} className='size-2.5' />
+              <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
+              <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
+                {tag.transactionCount.toLocaleString()}
+              </span>
+            </CommandItem>
+          ))}
       </CommandGroup>
     </CommandList>
   );
 
   return (
     <Command className={cn('bg-transparent', sheet && 'min-h-0 flex-1')}>
-      <CommandInput
-        placeholder={onCreate ? 'Search or create a tag…' : 'Search tags…'}
-        value={search}
-        onValueChange={setSearch}
-        maxLength={TAG_NAME_MAX_LENGTH}
-      />
+      <CommandInput placeholder='Search tags…' maxLength={TAG_NAME_MAX_LENGTH} />
       {sheet ? (
         list
       ) : (
