@@ -61,6 +61,7 @@ async function mockConnect(
     if (answer === 'connected')
       await bankData({
         bankName: BANK.name,
+        syncStatus: 'SUCCEEDED',
         accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
       });
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
