@@ -677,7 +677,7 @@ for (const {width, isNoteUnderList} of [
           transactions: ['EUR', 'EUR', 'CHF'].map((currency, index) =>
             shopRow(index, `2026-11-0${9 - index}`, {
               category: 'NEEDS_REVIEW',
-              amount: '-98765432.10',
+              amount: '-9876543210.10',
               currency,
             }),
           ),
