@@ -135,7 +135,8 @@ const seriesRow = (page: Page, series: RecurringSeries) =>
   allRecurring(page).locator(`[data-series-key="${series.key}"]`).first();
 
 async function openFolds(page: Page, name: RegExp) {
-  for (const fold of await page.getByRole('button', {name}).all()) await fold.click();
+  for (const fold of await page.getByRole('button', {name, expanded: false}).all())
+    await fold.click();
   await expect(page.getByRole('button', {name, expanded: false})).toHaveCount(0);
 }
 
@@ -157,6 +158,7 @@ async function openFromAll(page: Page, series: RecurringSeries) {
   await openFolds(page, /^\d+ ended$/);
   await seriesRow(page, series).getByRole('button').click();
   await expect(detailOf(page)).toContainText(series.name);
+  await animationsSettled(detailOf(page));
 }
 
 async function readChartOf(page: Page, series: RecurringSeries) {
