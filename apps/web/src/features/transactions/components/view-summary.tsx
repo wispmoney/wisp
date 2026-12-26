@@ -41,16 +41,21 @@ export function MetaSummary({
   const currency = totals.baseCurrency;
   const money = currency && summaryFigure(totals, currency, cashFlows);
   return (
-    <span data-testid='bank-transactions-summary-strip' className='min-w-0 py-2'>
-      {countLabel(totals.count)}
+    <span
+      data-testid='bank-transactions-summary-strip'
+      className='flex min-w-0 flex-wrap py-2 whitespace-pre @min-summary:flex-nowrap'
+    >
+      <span className='@max-summary:basis-full'>{countLabel(totals.count)}</span>
       {money && (
         <>
-          {' · '}
-          <b className='font-semibold text-ink'>
-            {money.label}{' '}
-            <Figure size='meta' longest={money}>
-              {money.text}
-            </Figure>
+          <span className='@max-summary:hidden'>{' · '}</span>
+          <b className='flex min-w-0 grow basis-full font-semibold text-ink @min-summary:basis-0'>
+            {`${money.label} `}
+            <span className='@container min-w-0 flex-1'>
+              <Figure size='meta' longest={money}>
+                {money.text}
+              </Figure>
+            </span>
           </b>
         </>
       )}

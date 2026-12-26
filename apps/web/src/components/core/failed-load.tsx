@@ -35,10 +35,7 @@ const RETRYING = 'Trying again…';
 export function FailedLineRoom({title}: {title: string}) {
   return (
     <span aria-hidden className={cn('invisible', LINE)}>
-      <span
-        data-words={loadFailureText(title, null)}
-        className='after:content-[attr(data-words)]'
-      />
+      <span data-words={`${title}.`} className='after:content-[attr(data-words)]' />
       <InlineAction>
         <span data-words={RETRYING} className='after:content-[attr(data-words)]' />
       </InlineAction>
@@ -53,7 +50,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
     return (
       <div ref={root} className={cn(LINE, !look.isInRow && 'py-3.5', className)}>
         <span key={tries} role='alert'>
-          {loadFailureText(title, failure.error)}
+          {look.isInRow ? `${title}.` : loadFailureText(title, failure.error)}
         </span>
         <InlineAction data-retry busy={retrying} busyLabel={RETRYING} onClick={retry}>
           Try again

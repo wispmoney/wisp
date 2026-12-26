@@ -284,6 +284,7 @@
 @theme static {
   --container-phone: 17.5rem;
   --container-list-meta: 16rem;
+  --container-summary: 20rem;
   --container-tab: 3.375rem;
   --container-reading: 11rem;
   --container-day-line: 13.5rem;
@@ -739,6 +740,8 @@
   --spacing-chip-glyph: 15px;
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
+  --spacing-summary: calc(var(--text-meta) * var(--text-meta--line-height));
+  --spacing-summary-rows: calc(2 * var(--spacing-summary));
   --spacing-date: 3.65em;
   --spacing-date-year: 6.3em;
   --spacing-cell-mark: 23px;

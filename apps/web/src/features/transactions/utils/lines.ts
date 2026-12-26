@@ -43,46 +43,15 @@ export function signedAmount(amount: number, currency: string) {
   return !zero && amount > 0 ? `+${text}` : text;
 }
 
-const FEWEST_ROOM = {count: 8888, digits: 6};
-
-function figureLabel(cashFlows: BankTransactionFilterParams['cashFlows']) {
-  const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
-  if (only === 'SPENDING') return 'Spent';
-  return only === 'INCOME' ? 'Received' : 'Left over';
-}
-
 export function summaryFigure(
   {spending, income, net}: Pick<BankTransactionTotals, 'spending' | 'income' | 'net'>,
   currency: string,
   cashFlows: BankTransactionFilterParams['cashFlows'],
 ) {
-  const label = figureLabel(cashFlows);
-  if (label === 'Spent') return {label, text: formatMoney(spending, currency)};
-  if (label === 'Received') return {label, text: formatMoney(income, currency)};
-  return {label, text: signedAmount(Number(net), currency)};
-}
-
-export function longestSummary({
-  currency,
-  cashFlows,
-  loaded,
-  total,
-}: {
-  currency: string;
-  cashFlows: BankTransactionFilterParams['cashFlows'];
-  loaded: Pick<BankTransaction, 'amountInBaseCurrency'>[];
-  total: number;
-}) {
-  const sum = loaded.reduce((all, row) => all + Math.abs(Number(row.amountInBaseCurrency)), 0);
-  const estimate = loaded.length > 0 ? (sum / loaded.length) * total : 0;
-  const digits = Math.max(FEWEST_ROOM.digits, Math.trunc(estimate).toString().length);
-  const most = `${'8'.repeat(digits)}.88`;
-  const {label, text} = summaryFigure(
-    {spending: most, income: most, net: `-${most}`},
-    currency,
-    cashFlows,
-  );
-  return `${countLabel(Math.max(FEWEST_ROOM.count, total))} · ${label} ${text}`;
+  const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
+  if (only === 'SPENDING') return {label: 'Spent', text: formatMoney(spending, currency)};
+  if (only === 'INCOME') return {label: 'Received', text: formatMoney(income, currency)};
+  return {label: 'Left over', text: signedAmount(Number(net), currency)};
 }
 
 export type SecondAmount =

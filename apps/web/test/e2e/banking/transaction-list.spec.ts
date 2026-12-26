@@ -665,7 +665,7 @@ for (const {width, isNoteUnderList} of [
   {width: 1000, isNoteUnderList: false},
   {width: 1440, isNoteUnderList: false},
 ])
-  test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, however long they are and with a payment left out of them`, async ({
+  test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, with a large payment on a later page and one left out of them`, async ({
     page,
     bankData,
   }) => {
@@ -674,13 +674,13 @@ for (const {width, isNoteUnderList} of [
     await bankData({
       accounts: [
         {
-          transactions: ['EUR', 'EUR', 'CHF'].map((currency, index) =>
-            shopRow(index, `2026-11-0${9 - index}`, {
-              category: 'NEEDS_REVIEW',
-              amount: '-444444444444.10',
-              currency,
-            }),
-          ),
+          transactions: [
+            shopRow(0, '2026-11-09', {category: 'NEEDS_REVIEW', currency: 'CHF'}),
+            ...Array.from({length: 49}, (_, index) =>
+              shopRow(index + 1, '2026-11-08', {category: 'NEEDS_REVIEW', amount: '-2.00'}),
+            ),
+            shopRow(50, '2026-10-01', {category: 'NEEDS_REVIEW', amount: '-888888888888.10'}),
+          ],
         },
       ],
     });
@@ -692,19 +692,16 @@ for (const {width, isNoteUnderList} of [
     for (const size of ['100%', '150%']) {
       await setTextSize(page, size);
       let failing = true;
-      await errorReply(page, TOTALS, {status: 404, when: () => failing});
+      await rateLimited(page, TOTALS, {when: () => failing});
       const firstAnswer = await holdRequests(page, TOTALS);
-      const currencyAnswer = await holdRequests(page, /\/reporting-currency$/);
       await page.goto('/transactions?uncategorized=true');
       let loading;
       try {
-        await expect.poll(() => currencyAnswer.held.length).toBeGreaterThan(0);
-        await expect(rows).toHaveCount(3);
+        await expect(rows).toHaveCount(50);
         await expect(categorize).toBeVisible();
         await expect.poll(() => firstAnswer.held.length).toBeGreaterThan(0);
         loading = await places();
       } finally {
-        currencyAnswer();
         firstAnswer();
       }
       await expect(failure).toBeVisible();
@@ -721,7 +718,7 @@ for (const {width, isNoteUnderList} of [
       } finally {
         secondAnswer();
       }
-      await expect(summary).toBeVisible();
+      await expect(summary).toContainText('888,888,888');
       await expect(failure).toHaveCount(0);
       expect(layoutShifts(loading, await places())).toEqual([]);
       const [note, last] = await Promise.all([missingAmounts, rows.last()].map(boxOf));
@@ -740,7 +737,7 @@ test('at 320px with 150% text, review counts that fail to load say so in their l
   });
   await page.clock.setFixedTime(TODAY);
   let failing = true;
-  await errorReply(page, REVIEW_COUNTS, {status: 404, when: () => failing});
+  await rateLimited(page, REVIEW_COUNTS, {when: () => failing});
   const release = await holdRequests(page, REVIEW_COUNTS);
   await setTextSize(page, '150%');
   await page.goto('/transactions');

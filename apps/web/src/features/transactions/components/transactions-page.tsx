@@ -52,7 +52,6 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -73,7 +72,7 @@ import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear, longestSummary} from '../utils/lines';
+import {countLabel, isWithinYear} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -123,7 +122,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     sort,
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
-  const currency = useReportingCurrency().data?.currency ?? null;
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
@@ -543,16 +541,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <ListMeta
             inactive={picking}
             failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
-            longest={
-              isFiltered
-                ? longestSummary({
-                    currency: currency ?? 'EUR',
-                    cashFlows: filters.cashFlows,
-                    loaded: rows,
-                    total,
-                  })
-                : undefined
-            }
+            hasSummary={isFiltered}
             action={categorize}
           >
             {metaStart()}
