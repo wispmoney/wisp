@@ -57,7 +57,7 @@ export function Mark({
   );
 }
 
-export function MarkBone({size = 'row'}: {size?: MarkSize}) {
+export function MarkBone({size}: {size: MarkSize}) {
   return (
     <span
       aria-hidden

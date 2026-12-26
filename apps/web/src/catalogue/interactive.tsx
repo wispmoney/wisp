@@ -708,6 +708,7 @@ function ListDemos() {
             label='Find category'
             empty={NO_MATCHES}
             defaultQuery='Example query'
+            maxLength={40}
             items={FEW_CATEGORIES}
             value={null}
             onValueChange={() => undefined}

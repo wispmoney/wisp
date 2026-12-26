@@ -55,7 +55,7 @@ export function HistoryStep({
   return (
     <div className='flex flex-col'>
       <div className='flex items-center gap-3 pb-4'>
-        <PaymentMerchantMark payment={transaction} name={name} size='identity' />
+        <PaymentMerchantMark payment={transaction} name={name} />
         <span className='min-w-0'>
           <h3 className='truncate font-display text-target text-ink'>{name}</h3>
           {merchant && (

@@ -29,7 +29,7 @@ export function StepHeader({
 }) {
   return (
     <SteadyIdentity
-      mark={<PaymentMerchantMark payment={payment} name={title} size='identity' />}
+      mark={<PaymentMerchantMark payment={payment} name={title} />}
       title={title}
       titleRef={titleRef}
       amountRef={figureRef}
