@@ -4,6 +4,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 
 import {Button} from './button';
 import {RowBones} from './row-bones';
+import {useWide} from './use-wide';
 
 export type NextPages = {
   hasNextPage: boolean;
@@ -27,6 +28,7 @@ type ListEdgeProps = {shown: number; isWatched?: boolean; onNear: () => void};
 function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
   const edge = useRef<HTMLSpanElement>(null);
   const near = useEffectEvent(onNear);
+  const wide = useWide();
   useEffect(() => {
     const node = edge.current;
     if (!node || !isWatched) return;
@@ -38,7 +40,7 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [shown, isWatched]);
+  }, [shown, isWatched, wide]);
   return <span ref={edge} aria-hidden className='block h-px' />;
 }
 
