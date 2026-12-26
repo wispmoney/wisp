@@ -279,7 +279,7 @@ for (const {press, address, shown} of [
 
     await page.goto('/');
     await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
-    await waiting.getByRole('button').click();
+    await row(section(page, 'Late'), PHONE).getByRole('button').first().click();
     await expect(page).toHaveURL(/series=/);
     const link = page.url();
     await pressAndLeave();
