@@ -15,7 +15,8 @@ export function priceHint(series: RecurringSeries): Hint | null {
       text: formatPriceChange(priceChange, currency),
       ...(Number(priceChange.amount) > 0 && {tone}),
     };
-  if (series.flags.includes('HIGHER_THAN_USUAL')) return {text: 'Higher than usual', tone};
+  if (series.status === 'ACTIVE' && series.flags.includes('HIGHER_THAN_USUAL'))
+    return {text: 'Higher than usual', tone};
   if (amountRange)
     return {
       text: `${formatWholeMoney(amountRange.low, currency)}–${formatWholeMoney(amountRange.high, currency)}`,

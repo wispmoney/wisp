@@ -138,6 +138,7 @@ export type RecurringSeries = {
 	 */
 	anchorDay: number | null;
 	status: RecurringSeriesStatus;
+	/** An ended bill has none, but a cancelled one can still be `HIGHER_THAN_USUAL`. */
 	flags: RecurringSeriesFlag[];
 	/** Set until the new price has been paid three times. */
 	priceChange: RecurringPriceChange | null;

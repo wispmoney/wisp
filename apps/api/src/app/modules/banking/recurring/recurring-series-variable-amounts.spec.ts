@@ -5,7 +5,7 @@ import {
 	payment,
 	soonAfter,
 } from '../../../../../test/fixtures/recurring-candidate.fixture';
-import {detectRecurringSeries} from './recurring-series-detection';
+import {atDate, detectRecurringSeries, detectUndatedRecurringSeries} from './recurring-series-detection';
 
 const TODAY = '2026-10-17';
 
@@ -470,6 +470,9 @@ describe('detectRecurringSeries', () => {
 			expect(detectRecurringSeries(rows, '2026-06-10')).toEqual([
 				expect.objectContaining({typicalAmount: '78.50', flags: ['HIGHER_THAN_USUAL']}),
 			]);
+			const [undated] = detectUndatedRecurringSeries(rows);
+			expect(atDate(undated, '2026-06-10', true)).toMatchObject({status: 'ENDED', flags: ['HIGHER_THAN_USUAL']});
+			expect(atDate(undated, '2026-12-10', true)).toMatchObject({status: 'ENDED', flags: []});
 			expect(
 				detectRecurringSeries(bill(['61.00', '95.00', '48.00', '80.00', '77.00', '99.00']), '2026-06-10'),
 			).toEqual([expect.objectContaining({flags: []})]);
