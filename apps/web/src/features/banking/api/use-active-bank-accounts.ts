@@ -36,10 +36,11 @@ export const useActiveBankAccounts = () => {
   const accountNameOf = (transaction: NamedByAccount) =>
     names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
   const count = useKnownSize('active-accounts', bankConnections && accounts.length);
+  const isCountLost = failure !== undefined && count === undefined;
   const countWith = (rows: NamedByAccount[]) =>
     bankConnections ? accounts.length : Math.max(count ?? 0, countAccounts(rows));
   const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) =>
-    countWith(rows) < 2 ? null : accountNameOf(transaction);
+    countWith(rows) < 2 && !isCountLost ? null : accountNameOf(transaction);
   const awaitsAccounts = (rows: NamedByAccount[]) =>
     isPending && count === undefined && countWith(rows) < 2;
 

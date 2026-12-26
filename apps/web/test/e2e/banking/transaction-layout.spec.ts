@@ -17,7 +17,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -182,6 +182,37 @@ test('while it is unknown whether there are more accounts, the only account in t
     release();
   }
   await expect(account).toBeVisible();
+  expect(layoutShifts(loading, await boxOf(tag))).toEqual([]);
+});
+
+test('when the accounts fail to load on a first visit, the row names its account and its tag stays', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        name: 'Example Current',
+        transactions: [shopRow(0, '2026-11-09', {tags: [{name: 'Example trip', color: 'blue'}]})],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {line} = rowParts(transactionList(page).rows.first());
+  const tag = line.getByText('Example trip');
+  const release = await holdRequests(page, /\/bank-connections$/, {
+    then: (route) => fulfillError(route, 500),
+  });
+  let loading;
+  try {
+    await page.goto('/transactions');
+    await expect(tag).toBeVisible();
+    loading = await boxOf(tag);
+  } finally {
+    release();
+  }
+  await expect(line.getByText('Example Current')).toBeVisible();
   expect(layoutShifts(loading, await boxOf(tag))).toEqual([]);
 });
 
