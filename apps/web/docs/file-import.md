@@ -16,10 +16,11 @@ On Accounts, **Import a file** and **Import a newer file** (empty page, stale ba
 open the import's first step. `/import`, for links in emails, leads there too.
 No copy calls import a fallback or assumes a bank is connected.
 
-- **Bank picker.** Import statements starts at "Which bank is the file from?", over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
+- **Find your bank.** The same list as for connecting a bank
+  (`src/features/banking/components/bank-finder.tsx`), over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
   defaults to the browser's region, then the account's time zone, and stays while Add data closes
-  and opens. A search matches names and countries across every country and always keeps Another
-  bank. Whether a bank is verified shows nowhere in the list; once picked, an unverified bank gets
+  and opens. A search matches names and countries, across every country until one is chosen, and always keeps Another
+  bank. The person's own banks stand above it: those picked for an import, or the only bank a file's layout belongs to. Whether a bank is verified shows nowhere in the list; once picked, an unverified bank gets
   one muted line saying its columns may need checking once. Logos come from the connectable bank
   of the same name, so a bank of several countries names its `logoCountry`. The picked bank's id
   goes as `bankId` with the upload and with working out the columns. A page drop skips the picker
@@ -28,9 +29,11 @@ No copy calls import a fallback or assumes a bank is connected.
   (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
   the request. Not after a verified bank's PDF or unreadable Office file: its steps name a
   readable file.
-- **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert`
-  says banking apps usually can't export a statement but the bank's website can, then **Choose the
-  file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
+- **Get your file.** The bank list says where each step is followed: website, app, either, or unstated when
+  the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
+  the other way is folded. A bank imported before has its steps folded too.
+- **Drop area.** Touch screens below 1000 px and phone-width windows (`useIsMobile`) get **Choose file** instead. On touch, a bank
+  whose app isn't known to export says that its website usually can. The picker accepts any extension, since banks name their exports oddly. Files dragged
   over any signed-in page show a full-column overlay while Add data is closed and no import runs;
   it is the only drop target outside the step.
 - **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported

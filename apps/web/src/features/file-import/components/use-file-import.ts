@@ -13,6 +13,7 @@ import {useCallback, useRef, useState} from 'react';
 import {notice} from '@/components/core/notice';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
+import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
@@ -38,7 +39,6 @@ type Refused = Extract<ImportFailure, {kind: 'refused'}>;
 
 export type ImportStep =
   | {kind: 'bank'}
-  | {kind: 'bankCountry'}
   | {
       kind: 'choose';
       files: File[];
@@ -181,6 +181,7 @@ export function useFileImport(place: ImportPlace) {
   const [firstRun, setFirstRunState] = useState(false);
   const firstRunRef = useRef(false);
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
+  const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
@@ -520,6 +521,7 @@ export function useFileImport(place: ImportPlace) {
       if (BUSY.includes(current.kind) || (keepsFailure && isUnsettled(current)))
         return setStep(current);
       setBankId(null);
+      setBankSearch(NO_SEARCH);
       setStep(START);
     },
     [setBankId, setOpen, setStep],
@@ -598,7 +600,6 @@ export function useFileImport(place: ImportPlace) {
       proposing.current?.abort();
       proposing.current = null;
       if (to === 'bank') return putCurrent(START);
-      if (to === 'country') return putCurrent({kind: 'bankCountry'});
       setBankId(bank !== undefined && isPickable(bank) ? bank : null);
       const shown = kept.current.get(addressKey(address));
       if (shown) return putCurrent(shown);
@@ -620,6 +621,8 @@ export function useFileImport(place: ImportPlace) {
     pickBank,
     pickerCountry,
     setPickerCountry,
+    bankSearch,
+    setBankSearch,
     show,
     run,
     importFound,

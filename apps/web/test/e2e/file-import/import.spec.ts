@@ -208,21 +208,8 @@ test.describe('importing statement files', () => {
     const files = statementImport(page);
     const dialog = files.sheet;
     await files.open();
-    await expect(dialog.getByText('Drop statement files here')).toBeVisible();
-    await expect(
-      dialog.getByText('Statement files from your bank, several at once or in a zip.'),
-    ).toBeVisible();
-    const aiNotice = dialog.getByRole('note', {name: 'What Wisp sends to the AI'});
-    await expect(aiNotice).toContainText(
-      'Wisp sends each new transaction to an AI service, which picks its category. The privacy notice says which service, where it is, and what transactions can reveal about you.',
-    );
-    await expect(aiNotice).toContainText(
-      "When Wisp reads a file it doesn't know, it sends a masked sample of the file to the AI. Finding merchant logos sends merchant names. You can turn AI categorization off in Settings, under Categories.",
-    );
-    await expect(aiNotice.getByRole('link', {name: 'privacy notice'})).toHaveAttribute(
-      'href',
-      '/privacy',
-    );
+    await expect(files.dropArea).toBeVisible();
+    await expect(dialog.getByText('Wisp saves the transactions, not the file.')).toBeVisible();
     await files.fileInput.setInputFiles([MAY, JUNE, JULY]);
 
     await expect(files.checkHeading).toBeVisible();
@@ -326,23 +313,6 @@ test.describe('importing statement files', () => {
     const row = page.getByRole('region', {name: 'Imports'}).getByRole('button').first();
     await expect(row).toContainText('3 files · 3 new');
     await expect(row).toContainText('Today · Example everyday account · 1 possible duplicate');
-  });
-
-  test('once a file is imported, Add data leaves out the AI notice', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await importStatements(page.request, [MAY]);
-    const importList = page.waitForResponse(
-      (response) => response.url() === `${API_URL}/bank-imports` && response.ok(),
-    );
-    await page.goto('/accounts');
-    await importList;
-    await expect(page.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
-    const files = statementImport(page);
-    await files.open();
-    await expect(files.sheet.getByText('Drop statement files here')).toBeVisible();
-    await expect(files.sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toHaveCount(0);
   });
 
   test('says when everything in the files was already there', async ({

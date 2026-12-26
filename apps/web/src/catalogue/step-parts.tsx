@@ -1,17 +1,19 @@
-import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
+import {CalendarClock, FileUp, Info, Landmark, LogIn} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
+import {NumberedStepBones, NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
-import {StepFrame, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {Wordmark} from '@/components/core/wordmark';
 import {useEscape} from '@/hooks/use-escape';
 
@@ -27,6 +29,12 @@ const LONG_TITLE = `Connect ${LONG_NAME} ${UNBROKEN}`;
 const INTRO = 'You approve access there, then come back here.';
 const OVERLAY = 'fixed inset-0 z-50 bg-paper';
 const LONG_INTRO = `A link is on its way to ${UNBROKEN}@example.com.`;
+
+const STEPS = [
+  'Log in and open your account.',
+  'Click "Download" (above the list), choose the longest period your bank allows and wait for the file.',
+  UNBROKEN,
+];
 
 const FIELDS = (
   <>
@@ -111,6 +119,7 @@ type SampleName =
   | 'step-page-roomy'
   | 'step-page-holds-foot'
   | 'step-page-long'
+  | 'step-page-side'
   | 'scroll-page'
   | 'step-form'
   | 'step-form-low'
@@ -227,6 +236,28 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
       </StepFrame>
     </div>
   ),
+  'step-page-side': (moves) => (
+    <div data-sample='step-page-side' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Statements'
+          title='Get your file from Example Bank'
+          art={LAND}
+          side={
+            <DropArea
+              title='Choose files'
+              hint='Drop here or browse'
+              over={false}
+              onClick={nothing}
+            />
+          }
+          foot={<Button variant='text'>I&apos;ll do this later</Button>}
+        >
+          <NumberedSteps label='How to get the file' steps={STEPS} />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
   'scroll-page': ({close}) => (
     <div data-sample='scroll-page' className={OVERLAY}>
       <ScrollArea isPage label='Sample page' className='h-dvh'>
@@ -326,6 +357,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-roomy', 'Room kept for a longer title'],
   ['step-page-holds-foot', 'The way on stays while content arrives'],
   ['step-page-long', 'A long name'],
+  ['step-page-side', 'Something to do under the title'],
   ['scroll-page', 'A page that scrolls as a whole'],
 ];
 const FORM_OPENERS: Openers = [
@@ -438,6 +470,44 @@ function Ways() {
   );
 }
 
+function FileParts() {
+  return (
+    <Specimens>
+      <Specimen state='A place to drop files, and with files over it'>
+        <div className='grid gap-4'>
+          <div data-sample='drop-area'>
+            <DropArea
+              title='Choose files'
+              hint='Drop here or browse'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+          <div data-sample='drop-area-over'>
+            <DropArea over title='Choose files' hint='Drop here or browse' onClick={nothing} />
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='Steps to follow elsewhere, and a hint'>
+        <div data-sample='numbered-steps'>
+          <NumberedSteps label='Sample steps' steps={STEPS} />
+        </div>
+        <div data-sample='step-hint'>
+          <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
+        </div>
+      </Specimen>
+      <Specimen state='A single step, and steps that load'>
+        <div data-sample='numbered-steps-single'>
+          <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />
+        </div>
+        <div data-sample='numbered-steps-bones'>
+          <NumberedStepBones label='Loading steps…' count={3} />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
 export function StepParts() {
   return (
     <>
@@ -452,6 +522,9 @@ export function StepParts() {
       </Chapter>
       <Chapter id='ways' title='Ways to start'>
         <Ways />
+      </Chapter>
+      <Chapter id='file-steps' title='Getting a file'>
+        <FileParts />
       </Chapter>
     </>
   );

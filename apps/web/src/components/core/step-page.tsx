@@ -152,6 +152,7 @@ type StepPageProps = {
   ribbon?: 'weave' | 'edge' | 'room';
   hidesRibbon?: boolean;
   intro?: ReactNode;
+  side?: ReactNode;
   room?: readonly {title: string; intro: ReactNode}[];
   holdsFoot?: boolean;
   foot?: ReactNode;
@@ -168,6 +169,7 @@ export function StepPage({
   ribbon,
   hidesRibbon = false,
   intro,
+  side,
   room = [],
   holdsFoot = false,
   foot,
@@ -234,6 +236,7 @@ export function StepPage({
               </div>
             )}
           </HoldRoom>
+          {side && <div className='mt-5 wide:mt-6'>{side}</div>}
         </div>
       </div>
       <div className={cn('step-body', arrives && ARRIVES)}>
@@ -264,5 +267,16 @@ export function StepPoint({
         <p className='mt-1 max-w-message text-copy text-pretty text-ink-quiet'>{children}</p>
       </div>
     </div>
+  );
+}
+
+export function StepHint({icon, children}: {icon: ReactNode; children: ReactNode}) {
+  return (
+    <p className='flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft'>
+      <span className='flex h-[1lh] shrink-0 items-center text-action [&_svg]:size-4 [&_svg]:icon-stroke'>
+        {icon}
+      </span>
+      <span className='min-w-0'>{children}</span>
+    </p>
   );
 }

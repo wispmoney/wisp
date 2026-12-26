@@ -3,7 +3,7 @@ import {
   BANK_LIST,
   type BankConnectionAspsp,
   type CreateBankRequest,
-  OTHER_BANK_EXPORT_TEXT,
+  OTHER_BANK_EXPORT_STEPS,
 } from '@wisp/contracts';
 
 import {
@@ -17,7 +17,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {CHECKING, importSummary, mockFileImport, sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
   camt053,
@@ -30,22 +30,25 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RABOBANK = BANK_LIST.find((bank) => bank.id === 'rabobank')!;
 const BOURSOBANK = BANK_LIST.find((bank) => bank.id === 'boursobank')!;
+const ING = BANK_LIST.find((bank) => bank.id === 'ing-nl')!;
 const DUTCH = BANK_LIST.filter((bank) => bank.country === 'NL');
 const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
   "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+const NOT_IN_APPS =
+  "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.";
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
-const PICKER = 'Which bank is the file from?';
+const PICKER = 'Find your bank';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
   await sidebar(page).addData.click();
   const sheet = addDataPage(page).root;
   await sheet.getByRole('button', {name: /^Import statements/}).click();
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
+  await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;
 }
@@ -66,56 +69,121 @@ test.describe('the bank picker in Add data', () => {
     ]);
     const sheet = await openPicker(page);
 
-    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
-    await expect(search).not.toBeFocused();
-
-    const country = sheet.getByRole('button', {name: /Change$/});
-    await expect(country).toContainText('Netherlands');
-    const rows = sheet.getByRole('list').getByRole('button');
+    await expect(addDataPage(page).bankSearch).not.toBeFocused();
+    await expect(sheet.getByRole('button', {name: 'Country Netherlands'})).toBeVisible();
+    await expect(sheet.getByRole('region', {name: 'Your banks'})).toHaveCount(0);
+    const rows = sheet.getByRole('option');
     await expect(rows).toHaveCount(DUTCH.length + SEVERAL_COUNTRIES.length + 1);
     for (const [index, bank] of [...DUTCH, ...SEVERAL_COUNTRIES].entries())
       await expect(rows.nth(index)).toContainText(bank.name);
     await expect(rows.nth(DUTCH.length)).toContainText('Several countries');
-    await expect(rows.last()).toHaveText(/^Another bank/);
-    expect((await boxOf(rows.first())).height).toBeGreaterThanOrEqual(56);
-    const logo = (name: string) =>
-      sheet.getByRole('button', {name}).getByTestId('bank-wordmark').locator('img');
+    await expect(rows.last()).toHaveText('Another bank');
+    const logo = (name: string) => sheet.getByRole('option', {name}).locator('img');
     await expect(logo(RABOBANK.name)).toHaveAttribute('src', LOGO);
     await expect(logo('Revolut')).toHaveAttribute('src', LOGO);
     await expect(logo('Knab')).toHaveCount(0);
     await expect(logo('Another bank')).toHaveCount(0);
   });
 
-  test("lists another country's banks, finds banks in every country, and keeps the country when an untested bank is changed", async ({
+  test("lists another country's banks, finds banks in every country or in the chosen one, and keeps search and country through Back", async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const sheet = await openPicker(page);
-    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
-    const country = sheet.getByRole('button', {name: /Change$/});
-    const rows = sheet.getByRole('list').getByRole('button');
+    const {bankSearch, back, heading} = addDataPage(page);
+    const rows = sheet.getByRole('option');
+    const chooseCountry = async (shown: string, next: string) => {
+      await sheet.getByRole('button', {name: `Country ${shown}`}).click();
+      const countries = page.getByRole('dialog', {name: 'Country', exact: true});
+      await countries.getByRole('combobox', {name: 'Search countries'}).fill(next);
+      await countries.getByRole('option', {name: next}).click();
+      await expect(countries).toBeHidden();
+    };
 
-    await country.click();
-    await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
-    await sheet.getByRole('button', {name: /^France/}).click();
-    await expect(country).toContainText('France');
+    await chooseCountry('Netherlands', 'France');
+    await expect(sheet.getByRole('button', {name: 'Country France'})).toBeVisible();
     await expect(rows).toHaveCount(FRENCH.length + SEVERAL_COUNTRIES.length + 1);
     await expect(rows.first()).toContainText(FRENCH[0].name);
 
-    await search.fill('sparkasse');
-    await expect(rows).toHaveText([/^Sparkasse\s*Germany$/, /^Another bank/]);
-    await search.fill('bourso');
+    await bankSearch.fill('sparkasse');
+    await expect(rows).toHaveText([/^S?Sparkasse\s*Germany$/, 'Another bank']);
+    await chooseCountry('All countries', 'France');
+    await expect(rows).toHaveText(['Another bank']);
+    await expect(sheet.getByRole('status')).toContainText(
+      'No bank called "sparkasse" in France. Choose "Another bank" for steps that work for most banks.',
+    );
 
-    await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
-    await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-    const steps = sheet.getByRole('list', {name: `How to get the file from ${BOURSOBANK.name}`});
-    await expect(steps.getByRole('listitem')).toHaveText([...BOURSOBANK.exportSteps.steps]);
+    await bankSearch.fill('bourso');
+    await sheet.getByRole('option', {name: BOURSOBANK.name}).click();
+    await expect(heading('Get your file from BoursoBank')).toBeFocused();
+    const steps = sheet.getByRole('list', {name: 'How to get the file from BoursoBank'});
+    await expect(steps.getByRole('listitem').locator('span:last-child')).toHaveText([
+      ...BOURSOBANK.exportSteps.unstated!,
+    ]);
     await expect(sheet.getByText(UNTESTED)).toBeVisible();
+    await expect(sheet.getByText(NOT_IN_APPS)).toBeVisible();
 
-    await sheet.getByRole('button', {name: 'Change bank'}).click();
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await expect(country).toContainText('France');
+    await back.click();
+    await expect(heading(PICKER)).toBeFocused();
+    await expect(bankSearch).toHaveValue('bourso');
+    await expect(sheet.getByRole('button', {name: 'Country France'})).toBeVisible();
+  });
+
+  test('puts the banks imported before first, with the day, and folds their steps', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockFileImport(page, {
+      imports: [
+        importSummary({bankId: RABOBANK.id, createdAt: '2026-10-02T09:00:00.000Z'}),
+        importSummary({
+          id: '00000000-0000-4000-8000-000000000502',
+          layout: 'ing-nl',
+          createdAt: '2026-11-28T09:00:00.000Z',
+        }),
+      ],
+    });
+    const sheet = await openPicker(page);
+    const own = sheet.getByRole('region', {name: 'Your banks'}).getByRole('button');
+    await expect(own).toHaveText([
+      /ING\s*Last imported 28 Nov 2026$/,
+      /Rabobank\s*Last imported 2 Oct 2026$/,
+    ]);
+    await own.first().click();
+    await expect(addDataPage(page).heading('Get your file from ING')).toBeFocused();
+    const title = 'How to get the file from ING';
+    const steps = sheet.getByRole('list', {name: title});
+    await expect(steps).toHaveCount(0);
+    await sheet.getByRole('button', {name: title}).click();
+    await expect(steps.getByRole('listitem')).toHaveCount(ING.exportSteps.website!.length);
+    await expect(sheet.getByRole('link', {name: "Open ING's website"})).toHaveAttribute(
+      'href',
+      ING.exportSteps.address!,
+    );
+    await sheet.getByRole('link', {name: "I'll do this later"}).click();
+    await expect(page).toHaveURL('/');
+  });
+
+  test('shows the steps for a computer or for the app first, by the width of the window', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1000, height: 900});
+    await page.goto('/add-data?step=file&bank=ing-nl');
+    const sheet = addDataPage(page).root;
+    const steps = sheet
+      .getByRole('list', {name: 'How to get the file from ING'})
+      .getByRole('listitem');
+    const {app, website} = ING.exportSteps;
+    await expect(steps).toHaveCount(website!.length);
+    await sheet.getByRole('button', {name: 'In the ING app instead'}).click();
+    await expect(sheet.getByRole('list', {name: 'In the app'})).toHaveText(app![0]);
+
+    await page.setViewportSize({width: 999, height: 900});
+    await expect(steps).toHaveText([...app!]);
+    await expect(sheet.getByRole('button', {name: 'On a computer instead'})).toBeVisible();
   });
 
   test('after a change of bank for another file of an import, a reload and Back keep the bank picked last', async ({
@@ -141,43 +209,32 @@ test.describe('the bank picker in Add data', () => {
       ],
     });
     await page.goto('/add-data?step=history');
-    const sheet = addDataPage(page).root;
-    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
-    const steps = (name: string) =>
-      sheet.getByRole('list', {name: `How to get the file from ${name}`});
+    const {root: sheet, heading, bankSearch} = addDataPage(page);
     await sheet.getByRole('button', {name: /212 new/}).click();
     await sheet.getByRole('button', {name: 'Import a statement'}).click();
-    await expect(steps(RABOBANK.name)).toBeVisible();
+    await expect(heading('Get your file from Rabobank')).toBeVisible();
     await sheet.getByRole('button', {name: 'Change bank'}).click();
-    await search.fill('bourso');
-    await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
-    await expect(steps(BOURSOBANK.name)).toBeVisible();
+    await bankSearch.fill('bourso');
+    await sheet.getByRole('option', {name: BOURSOBANK.name}).click();
+    await expect(heading('Get your file from BoursoBank')).toBeVisible();
+    await expect(sheet.getByRole('button', {name: 'Change bank'})).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`bank=${BOURSOBANK.id}`));
     await page.reload();
-    await expect(steps(BOURSOBANK.name)).toBeVisible();
+    await expect(heading('Get your file from BoursoBank')).toBeVisible();
     await page.goBack();
-    await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
+    await expect(heading(PICKER)).toBeVisible();
     await page.goForward();
-    await expect(steps(BOURSOBANK.name)).toBeVisible();
+    await expect(heading('Get your file from BoursoBank')).toBeVisible();
   });
 
-  test("shows a tested bank's export steps and imports its file with the bank's id", async ({
+  test("imports a tested bank's file with the bank's id, and doesn't ask for its name after a PDF", async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const sheet = await openPicker(page);
-    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
-    await search.fill('bourso');
-    await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
-    await sheet.getByRole('button', {name: 'Change bank'}).click();
-    await search.fill('rabo');
-    await sheet.getByRole('button', {name: RABOBANK.name}).click();
-    await expect(
-      sheet
-        .getByRole('list', {name: `How to get the file from ${RABOBANK.name}`})
-        .getByRole('listitem'),
-    ).toHaveText([...RABOBANK.exportSteps.steps]);
+    await addDataPage(page).bankSearch.fill('rabo');
+    await sheet.getByRole('option', {name: RABOBANK.name}).click();
     await expect(sheet.getByText(UNTESTED)).toHaveCount(0);
 
     const files = statementImport(page);
@@ -230,8 +287,13 @@ test.describe('the bank picker in Add data', () => {
     });
     const sheet = await openPicker(page);
 
-    await sheet.getByRole('button', {name: /^Another bank/}).click();
-    await expect(sheet.getByText(OTHER_BANK_EXPORT_TEXT)).toBeVisible();
+    await sheet.getByRole('option', {name: 'Another bank'}).click();
+    await expect(
+      sheet
+        .getByRole('list', {name: 'How to get the file from your bank'})
+        .getByRole('listitem')
+        .locator('span:last-child'),
+    ).toHaveText([...OTHER_BANK_EXPORT_STEPS]);
     const preview = page.waitForRequest(`${API_URL}/bank-imports/preview`);
     await statementImport(page).fileInput.setInputFiles([
       statementFile('export.csv', UNKNOWN_TABLE),
@@ -307,7 +369,7 @@ test.describe('the bank picker for a browser whose region it does not list', () 
     expect(zoned.ok()).toBe(true);
     const sheet = await openPicker(page);
 
-    await expect(sheet.getByRole('button', {name: /Change$/})).toContainText('Netherlands');
-    await expect(sheet.getByRole('list').getByRole('button').first()).toContainText(DUTCH[0].name);
+    await expect(sheet.getByRole('button', {name: 'Country Netherlands'})).toBeVisible();
+    await expect(sheet.getByRole('option').first()).toContainText(DUTCH[0].name);
   });
 });

@@ -3,16 +3,14 @@ import {useEffect, useRef} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
-import {CountryStep} from '@/features/banking/components/picker-parts';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {possibleDuplicates} from '../utils/import-format';
-import {PICKER_COUNTRY_OPTIONS} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
-import {BankPicker} from './bank-picker';
 import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
 import {FileList} from './file-choice';
+import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
 import {ImportFrame} from './import-frame';
 import {OpeningImport} from './opening-import';
@@ -22,7 +20,13 @@ import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
 import {type FileImportController} from './use-file-import';
 
-export function FileImportSteps({controller}: {controller: FileImportController}) {
+export function FileImportSteps({
+  controller,
+  followsBanks,
+}: {
+  controller: FileImportController;
+  followsBanks: boolean;
+}) {
   const {
     step,
     setStep,
@@ -52,41 +56,18 @@ export function FileImportSteps({controller}: {controller: FileImportController}
     else if (shownId !== null && wasListed.current === shownId) close();
   }, [listed, shownId, close]);
 
-  const noFiles = step.kind === 'choose' && step.files.length === 0;
-  const toPicker = () => setStep({kind: 'bank'});
   if (step.kind === 'opening')
     return (
       <OpeningImport error={step.error} onRetry={() => void openImported(step.to, step.importId)} />
     );
   if (step.kind === 'bank')
     return (
-      <ImportFrame
-        title='Which bank is the file from?'
-        body={
-          <BankPicker
-            country={pickerCountry}
-            onChangeCountry={() => setStep({kind: 'bankCountry'})}
-            onPick={pickBank}
-          />
-        }
-      />
-    );
-  if (step.kind === 'bankCountry')
-    return (
-      <ImportFrame
-        title='Choose a country'
-        body={
-          <div className='flex min-h-0 flex-col'>
-            <CountryStep
-              countries={PICKER_COUNTRY_OPTIONS}
-              selected={pickerCountry}
-              onSelect={(code) => {
-                setPickerCountry(code);
-                toPicker();
-              }}
-            />
-          </div>
-        }
+      <FindBankStep
+        country={pickerCountry}
+        onCountry={setPickerCountry}
+        search={controller.bankSearch}
+        onSearch={controller.setBankSearch}
+        onPick={pickBank}
       />
     );
   if (step.kind === 'choose')
@@ -94,7 +75,7 @@ export function FileImportSteps({controller}: {controller: FileImportController}
       <ChooseStep
         step={step}
         bankId={bankId}
-        onChangeBank={noFiles ? toPicker : undefined}
+        onChangeBank={followsBanks ? undefined : () => setStep({kind: 'bank'})}
         onFiles={(files) => void run(files)}
         onMapColumns={(failure) => void propose(step.files, failure)}
         onTellUs={() => setStep({kind: 'tell', back: step})}

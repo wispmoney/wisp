@@ -94,7 +94,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(sent.uploads).toHaveLength(1);
   });
 
-  test("imports files dropped on the dialog's drop area", async ({
+  test('imports files dropped on the drop area, which lights up while they are over it', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -102,7 +102,7 @@ test.describe('statement file uploads on Accounts', () => {
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
-    const area = files.sheet.getByRole('group', {name: 'Drop statement files here'});
+    const area = files.dropArea;
 
     // Browsers: let a drop through only when the drag's last answer allows it. A drag event made in a test ignores
     // what handlers set.
@@ -120,6 +120,9 @@ test.describe('statement file uploads on Accounts', () => {
       return written;
     });
     expect(answers[answers.length - 1]).toBe('copy');
+    await expect(area).toHaveAttribute('data-over', 'true');
+    await area.dispatchEvent('dragleave');
+    await expect(area).not.toHaveAttribute('data-over');
 
     const transfer = await page.evaluateHandle((content) => {
       const data = new DataTransfer();
@@ -568,8 +571,8 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     }
 
     const dialog = await openImport(page);
-    await expect(dialog.getByRole('group', {name: 'Drop statement files here'})).toHaveCount(0);
-    const choose = dialog.getByRole('button', {name: 'Choose the file'});
+    await expect(statementImport(page).dropArea).toHaveCount(0);
+    const choose = dialog.getByRole('button', {name: 'Choose file', exact: true});
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
   });
 

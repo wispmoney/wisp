@@ -406,9 +406,9 @@ export function sentForm(request: Request) {
 }
 
 export async function pickAnotherBank(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-  await sheet.getByRole('button', {name: /^Another bank/}).click();
-  await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+  await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+  await sheet.getByRole('option', {name: 'Another bank'}).click();
+  await expect(sheet.getByRole('heading', {name: 'Get your file from your bank'})).toBeVisible();
 }
 
 export async function openImport(page: Page) {

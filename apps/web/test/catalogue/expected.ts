@@ -3044,6 +3044,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'list-end-cells', both: {height: 129}, wide: {height: 103}},
   ],
+  'Getting a file': [
+    {
+      sample: 'drop-area',
+      part: 'button',
+      both: {height: 190, borderRadius: '16px', borderTopWidth: 1},
+    },
+    {sample: 'drop-area-over', part: 'button', ...paint('borderTopColor', ACTION)},
+    {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
+    {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
+    {sample: 'numbered-steps-single', both: {height: 0}},
+    {sample: 'numbered-steps-bones', both: {height: 0}},
+    {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+  ],
   'Page of steps': [
     {
       sample: 'step-page-first',
@@ -3099,6 +3112,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'h1',
       both: {height: 310.38},
       wide: {height: 342.78},
+    },
+    {
+      sample: 'step-page-side',
+      opener: 'step-page-side-open',
+      part: '.step-lead button',
+      both: {width: 350, height: 190},
+      wide: {width: 438.66},
     },
     {
       sample: 'scroll-page',

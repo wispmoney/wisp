@@ -509,7 +509,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
   });
 
-  test('lists Your layouts in Supported files, and removes one in place', async ({page}) => {
+  test('lists Your layouts under the files Wisp can read, and removes them in place, saying so when that fails', async ({
+    page,
+  }) => {
     const api = await mockFileImport(page, {
       mapper: true,
       layouts: [
@@ -523,17 +525,30 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    await dialog.getByRole('button', {name: 'Supported files'}).click();
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const supported = page.getByRole('dialog', {name: 'Supported files'});
-    const yours = supported.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
+    const yours = dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
     await expect(yours).toHaveText([
       /^Example Bank\s*Added today\s*Remove$/,
       /^Example Savings Bank\s*Added 1 Oct\s*Remove$/,
     ]);
-    await supported.getByRole('button', {name: 'Remove Example Bank'}).click();
+    const remove = dialog.getByRole('button', {name: 'Remove Example Bank'});
+    const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
+    const nextAt = await boxOf(removeNext);
+    await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
+      method: 'DELETE',
+      times: 1,
+    });
+    await remove.click();
+    await expect(yours.first().getByRole('alert')).toHaveText(
+      "Couldn't remove Example Bank. Try again.",
+    );
+    await expect(remove).toBeFocused();
+    expect(await boxOf(removeNext)).toEqual(nextAt);
 
+    await remove.click();
     await expect(yours).toHaveText([/^Example Savings Bank/]);
+    await expect(removeNext).toBeFocused();
     expect(api.removed).toEqual([LAYOUT_ID]);
   });
 
@@ -652,21 +667,19 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await expect(currency).toHaveText('AED · United Arab Emirates Dirham');
     }
     await dialog.getByRole('button', {name: 'Not right'}).click();
-    await dialog.getByRole('button', {name: 'Supported files'}).click();
-    const supported = page.getByRole('dialog', {name: 'Supported files'});
-    await expect(supported.getByRole('list', {name: 'Your layouts'})).toBeVisible();
-    const remove = supported.getByRole('button', {name: `Remove ${proposal.bankName}`});
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+    await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
+    const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
       await page.setViewportSize({width, height: 700});
-      await animationsSettled(supported);
+      await animationsSettled(dialog);
       await expectNoHorizontalOverflow(page);
-      const [sheet, name, button] = await Promise.all([
-        boxOf(supported),
-        boxOf(supported.getByText(proposal.bankName!, {exact: true})),
+      const [name, button] = await Promise.all([
+        boxOf(dialog.getByText(proposal.bankName!, {exact: true})),
         boxOf(remove),
       ]);
       expect(name.x + name.width).toBeLessThanOrEqual(button.x);
-      expect(button.x + button.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
       expect(button.height).toBeGreaterThanOrEqual(44);
     }
   });

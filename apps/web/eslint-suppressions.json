@@ -311,11 +311,6 @@
       "count": 2
     }
   },
-  "src/features/banking/components/picker-parts.tsx": {
-    "design/values": {
-      "count": 12
-    }
-  },
   "src/features/banking/components/tag-picker.tsx": {
     "design/values": {
       "count": 3
@@ -361,19 +356,9 @@
       "count": 14
     }
   },
-  "src/features/file-import/components/bank-picker.tsx": {
-    "design/values": {
-      "count": 19
-    }
-  },
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
       "count": 23
-    }
-  },
-  "src/features/file-import/components/file-choice.tsx": {
-    "design/values": {
-      "count": 12
     }
   },
   "src/features/file-import/components/file-import-steps.tsx": {
@@ -412,11 +397,6 @@
   "src/features/file-import/components/never-sent-rows.tsx": {
     "design/values": {
       "count": 16
-    }
-  },
-  "src/features/file-import/components/supported-files.tsx": {
-    "design/values": {
-      "count": 4
     }
   },
   "src/features/file-import/components/tell-us-your-bank.tsx": {

@@ -874,6 +874,7 @@
   --spacing-message: 24rem;
   --spacing-step-side: 36px;
   --spacing-step-columns: 1056px;
+  --spacing-drop-area: 190px;
   --spacing-step-column: 506px;
   --spacing-step-start: clamp(92px, 13svh, 126px);
   --spacing-step-kicker: calc(var(--text-fold--line-height) * var(--text-fold) + --spacing(3));

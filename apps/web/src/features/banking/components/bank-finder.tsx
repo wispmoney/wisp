@@ -1,0 +1,67 @@
+import {type SearchItem, SearchList} from '@/components/core/search-list';
+import {SelectField} from '@/components/core/select-field';
+
+import {type BankSearch, searchesEverywhere} from '../utils/bank-search';
+
+type BankFinderProps = {
+  banks: SearchItem[];
+  countries: SearchItem[];
+  country: string | undefined;
+  onCountry: (code: string) => void;
+  search: BankSearch;
+  onSearch: (search: BankSearch) => void;
+  noMatch: string | null;
+  onPick: (value: string) => void;
+};
+
+export function BankFinder({
+  banks,
+  countries,
+  country,
+  onCountry,
+  search,
+  onSearch,
+  noMatch,
+  onPick,
+}: BankFinderProps) {
+  const everywhere = searchesEverywhere(search);
+  return (
+    <SearchList
+      leadsOn
+      clearable
+      label='Search all banks'
+      defaultQuery={search.query}
+      onQueryChange={(query) =>
+        onSearch({query, inCountry: search.inCountry && query.trim() !== ''})
+      }
+      items={banks}
+      empty=''
+      instead={
+        <div>
+          {country && (
+            <SelectField
+              look='text'
+              label='Country'
+              value={everywhere ? null : country}
+              shown={everywhere ? 'All countries' : undefined}
+              onValueChange={(code) => {
+                onCountry(code);
+                if (search.query.trim()) onSearch({...search, inCountry: true});
+              }}
+              options={countries}
+              search={{
+                label: 'Search countries',
+                noMatch: (name) => `No country called "${name}"`,
+              }}
+            />
+          )}
+          <p role='status' className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
+            {noMatch && <span className='block py-3'>{noMatch}</span>}
+          </p>
+        </div>
+      }
+      value={null}
+      onValueChange={onPick}
+    />
+  );
+}

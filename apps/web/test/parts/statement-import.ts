@@ -12,6 +12,7 @@ export function statementImport(page: Page) {
   return {
     sheet,
     leave: () => addData.leave(),
+    dropArea: sheet.getByRole('button', {name: /^Choose files/}),
     fileInput: sheet.getByTestId('bank-import-file-input'),
     chosenFiles: sheet.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
@@ -32,8 +33,8 @@ export function statementImport(page: Page) {
     async open() {
       await sidebar(page).addData.click();
       await importStatements.click();
-      await sheet.getByRole('button', {name: /^Another bank/}).click();
-      await sheet.getByRole('heading', {name: 'Import a file'}).waitFor();
+      await sheet.getByRole('option', {name: 'Another bank'}).click();
+      await sheet.getByRole('heading', {name: 'Get your file from your bank'}).waitFor();
     },
     async reopen() {
       await sidebar(page).addData.click();

@@ -1,6 +1,6 @@
 import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
-import {API_URL, expect, statementImport, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
 import {
   OFFICE_FILE_WITHOUT_WORKBOOK,
   UNKNOWN_TABLE,
@@ -70,6 +70,7 @@ test.describe('files an import refuses', () => {
     const title = "Can't open this file";
     await page.goto('/accounts');
     const files = statementImport(page);
+    const {back, bankSearch} = addDataPage(page);
     const tellUs = files.sheet.getByRole('button', {name: 'Tell us your bank'});
     const chooseFile = async () => {
       await files.fileInput.setInputFiles([
@@ -78,9 +79,9 @@ test.describe('files an import refuses', () => {
       await expect(files.alert.getByText(title)).toBeVisible();
     };
     const changeBankTo = async (name: string) => {
-      await files.sheet.getByRole('button', {name: 'Change bank'}).click();
-      await files.sheet.getByRole('searchbox', {name: 'Search banks in every country'}).fill(name);
-      await files.sheet.getByRole('button', {name}).click();
+      await back.click();
+      await bankSearch.fill(name);
+      await files.sheet.getByRole('option', {name}).click();
       await expect(files.alert).toHaveCount(0);
     };
 
@@ -159,34 +160,19 @@ test.describe('files an import refuses', () => {
     const files = statementImport(page);
     await files.open();
 
-    const supportedFiles = files.sheet.getByRole('button', {name: 'Supported files'});
-    await page.evaluate(() => {
-      const observer = new MutationObserver(() => {
-        const opened = [...document.querySelectorAll('[role="dialog"]')].some((dialog) =>
-          dialog.textContent?.includes('CAMT.053, MT940, OFX and QFX'),
-        );
-        if (!opened) return;
-        observer.disconnect();
-        document.activeElement?.dispatchEvent(
-          new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}),
-        );
-        document.body.dataset.earlyEscape = 'sent';
-      });
-      observer.observe(document.body, {childList: true, subtree: true});
-    });
-    await supportedFiles.click();
-    await expect(page.locator('body')).toHaveAttribute('data-early-escape', 'sent');
-    const supported = page.getByRole('dialog', {name: 'Supported files'});
-    await expect(supported).toBeHidden();
-    await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-    await expect(supportedFiles).toBeFocused();
-
-    await supportedFiles.click();
-    await expect(supported.getByText('CAMT.053, MT940, OFX and QFX')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(supported).toBeHidden();
-    await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-    await expect(supportedFiles).toBeFocused();
+    const canRead = files.sheet.getByRole('button', {name: 'Which files can Wisp read?'});
+    await canRead.click();
+    await expect(canRead).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      files.sheet.getByText(
+        'CAMT.053, MT940, OFX and QFX, and CSV or Excel files from most banks.',
+      ),
+    ).toBeVisible();
+    await expect(
+      files.sheet.getByText(
+        "Several files or a zip at once work too. PDF statements can't be read yet.",
+      ),
+    ).toBeVisible();
 
     await files.fileInput.setInputFiles([
       statementFile('transactions.csv', rabobankExport('2026-02-31')),
@@ -198,7 +184,7 @@ test.describe('files an import refuses', () => {
     await expect(files.alert).toHaveText(
       /Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\. Nothing was imported\.$/,
     );
-    await expect(files.sheet.getByRole('button', {name: 'Choose files'})).toBeVisible();
+    await expect(files.dropArea).toBeVisible();
   });
 
   test('a file in no layout Wisp knows says so while working out columns is off, and offers nothing more', async ({
@@ -215,7 +201,9 @@ test.describe('files an import refuses', () => {
       'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );
     await expect(files.sheet.getByRole('button', {name: 'Work out the columns'})).toHaveCount(0);
-    await expect(files.sheet.getByRole('button', {name: 'Supported files'})).toBeVisible();
+    await expect(
+      files.sheet.getByRole('button', {name: 'Which files can Wisp read?'}),
+    ).toBeVisible();
     await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
   });
 });

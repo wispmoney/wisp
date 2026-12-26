@@ -11,6 +11,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
+import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {
@@ -28,7 +29,6 @@ import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-conne
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
-import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NotConnected, SyncUnavailable} from './connect-steps';
@@ -40,6 +40,7 @@ import {YourData} from './your-data';
 export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
 const START: AddDataSearch = {};
+const BANKS = addressKey({step: 'bank'});
 const CONNECT_STEPS: readonly unknown[] = ['connect', 'returned'];
 
 function tellReturned(result: ConnectResult, bank: ConnectingBank | null) {
@@ -177,7 +178,8 @@ export function AddDataSteps({
   };
 
   const shownStep = () => {
-    if (isImportAddress(search)) return <FileImportSteps controller={fileImport} />;
+    if (isImportAddress(search))
+      return <FileImportSteps controller={fileImport} followsBanks={before === BANKS} />;
     if (search.step === 'history')
       return (
         <ImportHistory

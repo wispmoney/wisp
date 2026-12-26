@@ -247,7 +247,7 @@ test.describe('Find your bank', () => {
         root.getByText('No bank called "Example Credit". You can import a statement instead.'),
       ).toBeVisible();
       await root.getByRole('button', {name: 'Import a statement instead'}).click();
-      await expect(addDataPage(page).heading('Which bank is the file from?')).toBeFocused();
+      await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
     });
 
     test('connects a bank in a country picked from the list, and keeps that country through Back, a reload and opening Add data again', async ({

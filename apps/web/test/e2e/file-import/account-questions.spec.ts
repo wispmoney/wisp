@@ -271,7 +271,9 @@ test.describe('which account a statement is', () => {
       const asked = files.sheet.getByText('You have more than one account this could be.');
       await expect(asked).toBeVisible();
       await files.sheet.getByRole('button', {name: 'Cancel'}).click();
-      await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+      await expect(
+        files.sheet.getByRole('heading', {name: 'Get your file from your bank'}),
+      ).toBeVisible();
       await files.fileInput.setInputFiles([CARD_EXPORT]);
       await expect(asked).toBeVisible();
     });

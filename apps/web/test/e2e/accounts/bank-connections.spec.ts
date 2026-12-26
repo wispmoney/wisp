@@ -519,7 +519,7 @@ test.describe('an account without bank sync', () => {
       release();
     }
     await addData.root.getByRole('button', {name: 'Import a statement'}).click();
-    await expect(addData.heading('Which bank is the file from?')).toBeFocused();
+    await expect(addData.heading('Find your bank')).toBeFocused();
     await addData.leave();
 
     await page.goto('/accounts?result=error');

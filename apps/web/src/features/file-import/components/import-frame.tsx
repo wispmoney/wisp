@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {StepPage} from '@/components/core/step-page';
 
@@ -7,12 +7,13 @@ export function ImportFrame({
   description,
   body,
   footer,
+  ...page
 }: {
   title: string;
   description?: string;
   body?: ReactNode;
   footer?: ReactNode;
-}) {
+} & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'foot'>) {
   return (
     <StepPage
       kicker='Statements'
@@ -26,6 +27,7 @@ export function ImportFrame({
           </div>
         )
       }
+      {...page}
     >
       {body}
     </StepPage>

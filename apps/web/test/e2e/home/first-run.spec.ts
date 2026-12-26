@@ -93,11 +93,11 @@ const IMPORTS = `${API_URL}/bank-imports`;
 const SECTION_SPACE = 32;
 const PHONE_HEADER_LINE = 1;
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
-const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
+const dropArea = (sheet: Locator) => sheet.getByRole('button', {name: /^Choose files/});
 
 async function pickAbnAmro(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-  await sheet.getByRole('button', {name: /^ABN AMRO/}).click();
+  await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+  await sheet.getByRole('option', {name: 'ABN AMRO'}).click();
   await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toBeVisible();
 }
 
@@ -334,11 +334,10 @@ test.describe('First run', () => {
     await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
     const sheet = addDataPage(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeFocused();
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeFocused();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
-    await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();
     await animationsSettled(sheet);
     await expectAccessible(page);
   });
@@ -420,11 +419,15 @@ test.describe('First run on an iPhone', () => {
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
     const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
-    await expect(sheet).toContainText(
-      "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.",
+    await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toHaveText(
+      /^In the ABN AMRO app: /,
     );
+    await sheet.getByRole('button', {name: 'On a computer instead'}).click();
+    await expect(
+      sheet.getByRole('list', {name: 'On a computer'}).getByRole('listitem'),
+    ).toHaveCount(4);
     await expect(dropArea(sheet)).toHaveCount(0);
-    const choose = sheet.getByRole('button', {name: 'Choose the file'});
+    const choose = sheet.getByRole('button', {name: 'Choose file', exact: true});
     expect((await boxOf(choose)).width).toBeGreaterThan(300);
     const chooser = page.waitForEvent('filechooser');
     await choose.click();

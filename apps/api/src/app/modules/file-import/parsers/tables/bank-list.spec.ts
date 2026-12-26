@@ -1,4 +1,4 @@
-import {BANK_IMPORT_FORMATS, BANK_LIST, OTHER_BANK_EXPORT_TEXT} from '@wisp/contracts';
+import {BANK_EXPORT_PLACES, BANK_IMPORT_FORMATS, BANK_LIST} from '@wisp/contracts';
 
 import {filesWispReads, importFileIds, loadImportFile} from '../../../../../../test/utils/import-files';
 import {CSV_LAYOUTS} from './csv-layouts';
@@ -75,9 +75,11 @@ describe('the bank list and the built-in readers', () => {
 		const ids = BANK_LIST.map(({id}) => id);
 		expect(new Set(ids).size).toBe(ids.length);
 		const withoutSteps = BANK_LIST.filter(
-			({exportSteps}) => exportSteps.steps.length === 0 || exportSteps.file === '',
+			({exportSteps}) =>
+				exportSteps.file === '' ||
+				!BANK_EXPORT_PLACES.some((place) => exportSteps[place]?.length) ||
+				BANK_EXPORT_PLACES.some((place) => exportSteps[place]?.length === 0),
 		).map(({id}) => id);
 		expect(withoutSteps).toEqual([]);
-		expect(OTHER_BANK_EXPORT_TEXT).not.toBe('');
 	});
 });
