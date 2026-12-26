@@ -251,9 +251,10 @@ export function Layer({
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
+    contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
       const target = openerOf(opener);
-      if (target?.isConnected) openerBox.current = target.getBoundingClientRect();
+      if (open && target?.isConnected) openerBox.current = target.getBoundingClientRect();
       return openerBox.current ?? new DOMRect();
     },
   };
@@ -363,7 +364,7 @@ export function Layer({
         <Popover.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled} modal>
           <Popover.Portal container={container} className={container && 'absolute'}>
             <Popover.Positioner
-              anchor={above ? anchor : openerOf(opener)}
+              anchor={anchor}
               side={side}
               collisionAvoidance={KEEPS_SIDE}
               align={above ? 'center' : 'end'}
