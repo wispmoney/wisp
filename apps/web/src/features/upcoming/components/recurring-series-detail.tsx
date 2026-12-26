@@ -114,7 +114,8 @@ export function RecurringSeriesDetail({
         mark={<SeriesMark series={series} size='identity' />}
         title={series.name}
         caption={
-          <SameRoom
+          <HoldRoom
+            as='text'
             room={
               series.direction === 'EXPENSE'
                 ? [captionOf({...series, status: 'ENDED', cancellation: cancelledOn(asOf)}, asOf)]
@@ -122,7 +123,7 @@ export function RecurringSeriesDetail({
             }
           >
             {captionOf(series, asOf)}
-          </SameRoom>
+          </HoldRoom>
         }
         amount={
           <Figure
@@ -171,22 +172,6 @@ export function RecurringSeriesDetail({
 }
 
 const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
-
-function SameRoom({room, children}: {room: string[]; children: string}) {
-  return (
-    <span className='grid *:col-start-1 *:row-start-1'>
-      <span>{children}</span>
-      {room.map((words) => (
-        <span
-          key={words}
-          aria-hidden
-          data-words={words}
-          className='invisible after:content-[attr(data-words)]'
-        />
-      ))}
-    </span>
-  );
-}
 
 function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
   const ended = cancellation ? `Cancelled ${shortDay(cancellation.on, asOf)}` : 'Ended';
@@ -291,11 +276,12 @@ function PriceHistory({series}: {series: RecurringSeries}) {
             key={run.from}
             label={
               <>
-                <SameRoom
+                <HoldRoom
+                  as='text'
                   room={index === 0 ? [true, false].map((goesOn) => period(run, goesOn)) : []}
                 >
                   {period(run, index === 0 && series.status !== 'ENDED')}
-                </SameRoom>
+                </HoldRoom>
                 <span className='block text-detail'>{paymentsLabel(run.count)}</span>
               </>
             }

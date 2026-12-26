@@ -4,6 +4,7 @@ import {type ReactNode, useId, useState} from 'react';
 import {cn} from '@/utils/cn';
 
 import {type FailureInPlace, GivesWay} from './gives-way';
+import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
 
 type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
@@ -39,31 +40,6 @@ const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
 const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
 
 const SAVING = 'Saving…';
-
-function InsteadOf({
-  said,
-  room,
-  children,
-}: {
-  said: string | undefined;
-  room: string | undefined;
-  children: ReactNode;
-}) {
-  if (said === undefined && room === undefined) return children;
-  return (
-    <span className='grid *:col-start-1 *:row-start-1'>
-      <span className={said === undefined ? undefined : 'invisible'}>{children}</span>
-      {room && (
-        <span
-          aria-hidden
-          data-words={room}
-          className='invisible after:content-[attr(data-words)]'
-        />
-      )}
-      {said !== undefined && <span>{said}</span>}
-    </span>
-  );
-}
 
 const NOT_LOADED = Symbol('not loaded');
 
@@ -105,9 +81,9 @@ export function Switch({
       <LineBone className='h-[1lh] w-40' />
     </>
   ) : (
-    <InsteadOf said={saving ? SAVING : whyOff} room={lineRoom}>
-      {detail}
-    </InsteadOf>
+    <HoldRoom as='text' room={[detail, lineRoom].filter((words) => words !== undefined)}>
+      {saving ? SAVING : (whyOff ?? detail)}
+    </HoldRoom>
   );
   const name = (
     <span id={labelId} className={DIMMED_WHILE_OFF}>
