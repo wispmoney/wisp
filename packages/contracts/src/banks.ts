@@ -107,9 +107,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'Choose the account, the period and CSV.',
 				'Tap "Export Statement".',
 			],
-			website: [
-				'On web.bunq.com: open the account, click the settings icon, then "Export statement".',
-			],
+			website: ['On web.bunq.com: open the account, click the settings icon, then "Export statement".'],
 			address: 'https://web.bunq.com/',
 			file: 'CSV',
 		},
