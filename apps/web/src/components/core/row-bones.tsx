@@ -44,15 +44,16 @@ const USUAL: RowWords[] = [
   {title: 'Example Department Store', detail: 'Groceries · Example account', value: '€100.00'},
   {title: 'Example Market', detail: 'Eating out · Example account', value: '€100.00'},
 ];
+const ACCOUNTS: RowWords[] = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
 const CELLS: [string, string] = ['Eating out', 'Example account'];
 
 const wordsOf = (words: string | undefined) => words && <WordBone words={words} />;
 
 export function RowBones({
-  rows = USUAL,
+  largeMark = false,
+  rows = largeMark ? ACCOUNTS : USUAL,
   look = 'list',
   cells = false,
-  largeMark = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
   rows?: RowWords[];

@@ -14,11 +14,11 @@ import {
 import {errorReply, holdRequests, staggerHome} from '../../utils/api-mocks';
 import {watchConnections} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {expectLoaded, setTextSize} from '../../utils/layout';
+import {expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {READ_TRIES, recordQueries} from '../../utils/requests';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 test.beforeEach(async ({page, bankData}) => {
   await bankData(standingOutHome());
@@ -342,16 +342,17 @@ test('Spending waits for account names no longer than the lower sections wait fo
   bankData,
 }) => {
   for (const bank of LATE_BANKS) await bankData(bank);
+  await page.setViewportSize({width: 390, height: 900});
   await recordPlaces(page);
   const release = await holdRequests(page, '**/bank-connections');
   try {
     await page.goto('/');
     await expect(home(page).figure).toBeVisible();
     await expect(home(page).heldBack).toContainText('An account');
-    await expect(home(page).section('Coming up')).toBeVisible();
+    await expect(home(page).section('By category')).toBeVisible();
     const placed = await placedOn(page);
     const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
-    const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
+    const heading = placed.find(({what}) => what === 'By category: h2 By category')!;
     expect(figure.frame).toBe(heading.frame);
   } finally {
     release();
@@ -392,3 +393,52 @@ for (const {read, path, open, isAsked} of [
     await expect.poll(() => asked.length, {timeout: 10_000}).toBe(READ_TRIES);
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+for (const {who, banks} of [
+  {who: 'two accounts behind', banks: LATE_BANKS},
+  {who: 'an account that counts from August', banks: [SINCE_AUGUST]},
+])
+  for (const {width, text} of [
+    {width: 1440, text: '100%'},
+    {width: 1000, text: '150%'},
+    {width: 390, text: '100%'},
+    {width: 320, text: '150%'},
+  ])
+    test(`at ${width}px and ${text} text, with ${who}, a repeat visit is grey exactly where Home's content comes`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(20_000);
+      for (const bank of banks) await bankData(bank);
+      await page.setViewportSize({width, height: 900});
+      await setTextSize(page, text);
+      await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
+      await page.goto('/');
+      const main = page.getByRole('main');
+      const places = () =>
+        main.evaluate((element) => {
+          const parts = [...element.querySelectorAll('section[data-opener-part], [data-bones]')];
+          const from = parts[0].getBoundingClientRect().top;
+          return Object.fromEntries(
+            parts.map((one) => {
+              const {top, height} = one.getBoundingClientRect();
+              const name = one.getAttribute('data-bones') ?? one.getAttribute('data-opener-part')!;
+              return [name, {top: top - from, height}];
+            }),
+          );
+        });
+      await expect(home(page).figure).toBeVisible();
+      await expectLoaded(main);
+      const loaded = await places();
+      const reads = await holdRequests(page, new RegExp(`^${API_URL}/(bank-|recurring-series)`));
+      try {
+        await page.reload();
+        await expect(main.locator('[data-bones]').first()).toBeAttached();
+        expect(layoutShifts(loaded, await places())).toEqual([]);
+      } finally {
+        reads();
+      }
+      await expect(home(page).figure).toBeVisible();
+      await expectLoaded(main);
+      expect(layoutShifts(loaded, await places())).toEqual([]);
+    });

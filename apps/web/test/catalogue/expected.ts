@@ -1100,7 +1100,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'section-heading-note',
-      part: 'h2 + div',
+      part: 'div:has(> h2) + div',
       both: {fontSize: 14.8},
       wide: {fontSize: 13.84},
       ...paint('color', INK_QUIET),
@@ -1109,8 +1109,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'section-heading-note-below',
       part: ':scope > div',
-      both: {height: 64.48},
-      wide: {height: 65.73},
+      both: {height: 68.2},
+      wide: {height: 66.76},
     },
     {
       sample: 'share-bar',
@@ -1289,7 +1289,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bones', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
     {sample: 'bones-words', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
-    {sample: 'bones-words', both: {height: 41.44}},
+    {sample: 'bones-words', both: {height: 39.31}, wide: {height: 35.22}},
     {sample: 'bones-grid', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {sample: 'bones-wrapped', part: '[data-bone-row]', both: {height: 84}},
     {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
@@ -2482,7 +2482,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[class*="text-ink-quiet"]',
       ...paint('color', INK_QUIET),
     },
-    {sample: 'spending-row-long', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {sample: 'spending-row-long', part: 'li', both: {height: 69.89}, wide: {height: 60.92}},
     {sample: 'row-late', part: '.text-attention', ...paint('color', ATTENTION)},
     {
       sample: 'row-link-incoming',

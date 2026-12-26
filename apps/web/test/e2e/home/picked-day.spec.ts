@@ -429,3 +429,76 @@ test('a month with income alone says there is no spending by category', async ({
   await page.goto('/');
   await expect(home(page).section('By category')).toContainText('No spending in this period.');
 });
+
+for (const {width, text} of [
+  {width: 1440, text: '100%'},
+  {width: 1000, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 390, text: '150%'},
+  {width: 320, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, the chart and every section stay in place when the period becomes one with fewer categories, a week or own dates`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    await bankData(HISTORY);
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, text);
+    await page.goto('/?period=2026-10-01');
+    const main = page.getByRole('main');
+    await expectLoaded(main);
+    const places = async () => {
+      await expectLoaded(main);
+      const from = (await boxOf(home(page).spending)).y;
+      return {
+        chart: (await boxOf(home(page).chart)).y - from,
+        sections: await main
+          .getByRole('region')
+          .evaluateAll((all, top) => all.map((one) => one.getBoundingClientRect().top - top), from),
+      };
+    };
+    const october = await places();
+    const {countedDays, periodButton, previousPeriod} = home(page);
+    await previousPeriod.click();
+    await expect(countedDays).toHaveText('1 – 30 Sep');
+    expect(layoutShifts(october, await places())).toEqual([]);
+    await choosePeriod(page, 'Week', 1);
+    await expect(periodButton).toHaveAccessibleName(/^Period, \d/);
+    expect(layoutShifts(october, await places())).toEqual([]);
+    await chooseDays(page, '2026-09-28', '2026-10-08');
+    await expect(countedDays).toHaveText('28 Sep – 8 Oct');
+    expect(layoutShifts(october, await places())).toEqual([]);
+  });
+
+for (const {width, text} of [
+  {width: 1000, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 320, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, the chart on Trends stays in place when the period becomes a week or own dates`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(20_000);
+    await bankData(HISTORY);
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, text);
+    await page.goto('/trends?period=2026-10-01');
+    const main = page.getByRole('main');
+    const top = async () => {
+      await expectLoaded(main);
+      return (await boxOf(main.getByRole('slider', {name: 'Spending up to and including the day'})))
+        .y;
+    };
+    await expect(
+      main.getByRole('slider', {name: 'Spending up to and including the day'}),
+    ).toBeVisible();
+    const october = await top();
+    await choosePeriod(page, 'Week', 1);
+    await expect(page).toHaveURL(/interval=week/);
+    expect(layoutShifts(october, await top())).toEqual([]);
+    await chooseDays(page, '2026-09-28', '2026-10-08');
+    await expect(page).toHaveURL(/interval=custom/);
+    expect(layoutShifts(october, await top())).toEqual([]);
+  });

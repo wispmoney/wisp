@@ -4,15 +4,10 @@ import {Button} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {WidestLabel} from '@/components/core/widest-label';
-import type {ShownPeriod} from '@/features/banking/utils/shown-period';
-import {daysBetween, rangeLabel} from '@/utils/day-labels';
+import {LONGEST_RANGE, type ShownPeriod} from '@/features/banking/utils/shown-period';
+import {rangeLabel} from '@/utils/day-labels';
 
 const RANGE = 'flex min-h-link items-center tabular-nums';
-
-function widestRange({start, end}: Pick<ShownPeriod, 'start' | 'end'>) {
-  const ranges = daysBetween(start, end).map((day) => rangeLabel(start, day));
-  return ranges.reduce((widest, range) => (range.length > widest.length ? range : widest));
-}
 
 export function CountedRange({
   period,
@@ -31,7 +26,7 @@ export function CountedRange({
       align='end'
       room={[
         <Button key='widest' variant='text' icon={<X />} className='tabular-nums'>
-          <WidestLabel labels={[widestRange(period)]}>{null}</WidestLabel>
+          <WidestLabel labels={[LONGEST_RANGE]}>{null}</WidestLabel>
         </Button>,
       ]}
     >
