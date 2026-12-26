@@ -17,7 +17,7 @@ import {
 } from '../utils/shown-period';
 import {PeriodChooser} from './period-chooser';
 
-const inTwoLines = (name: string) => name.replace(/(?<!–) (?!\d{4})/g, '\u00a0');
+const inTwoLines = (name: string) => name.replace(' – ', ' –\n');
 
 export function PeriodStepper({
   period,
@@ -75,7 +75,7 @@ export function PeriodStepper({
           </WidestLabel>
         ) : (
           <WidestLabel labels={monthNames(period, nameOf, today)} className='text-center'>
-            <WidestLabel labels={[inTwoLines(LONGEST_RANGE)]} wraps>
+            <WidestLabel labels={[inTwoLines(LONGEST_RANGE)]} inLines>
               {inTwoLines(nameOf(period))}
             </WidestLabel>
           </WidestLabel>

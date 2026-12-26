@@ -527,7 +527,7 @@ function LinkRows() {
       </Specimen>
       <Specimen state='Spending by category: usual, nothing yet, long'>
         <FigureRoom as='column' longest={{text: '€1,200.00'}} className='wide:w-1/2'>
-          <ul>
+          <div>
             {(
               [
                 ['spending-row', 'Groceries', '€85.00', false],
@@ -535,7 +535,7 @@ function LinkRows() {
                 ['spending-row-long', LONG_NAME, '€1,200.00', false],
               ] as const
             ).map(([sample, label, amount, quiet]) => (
-              <div key={sample} data-sample={sample}>
+              <ul key={sample} data-sample={sample}>
                 <SpendingRow
                   link={{to: '/'}}
                   opener={sample}
@@ -546,9 +546,9 @@ function LinkRows() {
                   widestAmount='€1,200.00'
                   quiet={quiet}
                 />
-              </div>
+              </ul>
             ))}
-          </ul>
+          </div>
         </FigureRoom>
       </Specimen>
       <Specimen state='A late payment'>
