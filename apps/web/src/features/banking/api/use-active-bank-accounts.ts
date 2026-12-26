@@ -35,11 +35,13 @@ export const useActiveBankAccounts = () => {
 
   const accountNameOf = (transaction: NamedByAccount) =>
     names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
-  const count = useKnownSize('active-accounts', bankConnections && accounts.length) ?? 0;
-  const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) => {
-    const known = bankConnections ? count : Math.max(count, countAccounts(rows));
-    return known < 2 ? null : accountNameOf(transaction);
-  };
+  const count = useKnownSize('active-accounts', bankConnections && accounts.length);
+  const countWith = (rows: NamedByAccount[]) =>
+    bankConnections ? accounts.length : Math.max(count ?? 0, countAccounts(rows));
+  const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) =>
+    countWith(rows) < 2 ? null : accountNameOf(transaction);
+  const awaitsAccounts = (rows: NamedByAccount[]) =>
+    isPending && count === undefined && countWith(rows) < 2;
 
   const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 
@@ -47,6 +49,7 @@ export const useActiveBankAccounts = () => {
     accounts,
     accountNameOf,
     rowAccount,
+    awaitsAccounts,
     showsAccountFilter,
     isPending,
     failure,

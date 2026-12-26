@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {Circle, CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
+import {WordsBone} from '@/components/core/line-bone';
 import {Row} from '@/components/core/row';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
@@ -21,6 +22,7 @@ export type RowPicking = {
 type TransactionRowProps = {
   transaction: BankTransaction;
   account: string | null;
+  isAccountAwaited: boolean;
   second?: SecondAmount;
   dated: false | {withYear: boolean};
   open: boolean;
@@ -34,6 +36,7 @@ const QUICK_PICK =
 export function TransactionRow({
   transaction,
   account,
+  isAccountAwaited,
   second,
   dated,
   open,
@@ -95,11 +98,11 @@ export function TransactionRow({
           </Fragment>,
           account ? (
             <span key='account' data-testid='ledger-row-account'>
-              {account}
+              {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
             </span>
           ) : null,
         ]}
-        {...drawTransaction({transaction, account, second, dateBefore: date})}
+        {...drawTransaction({transaction, account, isAccountAwaited, second, dateBefore: date})}
         data-transaction-row
       />
       {picking && (

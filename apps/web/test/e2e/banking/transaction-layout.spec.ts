@@ -153,6 +153,38 @@ test('a row names its account before the accounts have loaded, so its tag stays 
   await expect(lines).toHaveText(named);
 });
 
+test('while it is unknown whether there are more accounts, the only account in the list keeps a grey place, and its tag stays when the name comes', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        name: 'Example Current',
+        transactions: [shopRow(0, '2026-11-09', {tags: [{name: 'Example trip', color: 'blue'}]})],
+      },
+      {name: 'Example Savings', transactions: []},
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {line} = rowParts(transactionList(page).rows.first());
+  const account = line.getByText('Example Current');
+  const tag = line.getByText('Example trip');
+  const release = await holdRequests(page, /\/bank-connections$/);
+  let loading;
+  try {
+    await page.goto('/transactions');
+    await expect(tag).toBeVisible();
+    await expect(account).toBeHidden();
+    loading = await boxOf(tag);
+  } finally {
+    release();
+  }
+  await expect(account).toBeVisible();
+  expect(layoutShifts(loading, await boxOf(tag))).toEqual([]);
+});
+
 test('a day has a total from two payments on, also when the list has loaded only the first of them', async ({
   page,
   bankData,

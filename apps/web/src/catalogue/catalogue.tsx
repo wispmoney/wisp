@@ -38,7 +38,7 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
-import {LineBone, WordBone} from '@/components/core/line-bone';
+import {LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
@@ -1908,6 +1908,9 @@ export function Catalogue() {
           </div>
           <p data-sample='bones-word' className='text-row'>
             <WordBone className='w-24' />
+          </p>
+          <p data-sample='bones-words' className='text-row'>
+            <WordsBone>Example Savings</WordsBone>
           </p>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>

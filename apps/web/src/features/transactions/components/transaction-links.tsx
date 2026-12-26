@@ -26,7 +26,7 @@ export function TransactionLinks({
   return (
     <FigureRoom as='column' longest={longest}>
       <RowList ref={ref} columns={2}>
-        {items.map(({transaction, account, second}) => (
+        {items.map(({transaction, account, isAccountAwaited, second}) => (
           <li key={transaction.id} className='@container/rows min-h-row'>
             <RowLink
               look='list'
@@ -34,6 +34,7 @@ export function TransactionLinks({
               {...drawTransaction({
                 transaction,
                 account,
+                isAccountAwaited,
                 second,
                 dateInDetail: shortDate(
                   transaction.date,

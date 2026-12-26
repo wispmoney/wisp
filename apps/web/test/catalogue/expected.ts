@@ -1297,6 +1297,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 9.63},
       ...paint('backgroundColor', SURFACE),
     },
+    {
+      sample: 'bones-words',
+      part: '[aria-hidden]',
+      both: {height: 10.75},
+      wide: {height: 9.63},
+      ...paint('backgroundColor', SURFACE),
+    },
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
