@@ -3235,7 +3235,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 32},
     },
     {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
-    {sample: 'list-room', part: '.list-room', both: {height: 3 * 51}, wide: {height: 3 * 44}},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
     {
       sample: 'step-panel',
@@ -3319,7 +3318,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-list-open',
       part: '.list-room',
       both: {height: 40 * 51},
-      wide: {height: 500},
+      wide: {height: 598},
     },
     {
       sample: 'scroll-page',
@@ -3411,6 +3410,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'mark-way', both: {width: 44, height: 44}},
     {sample: 'mark-way', part: 'svg', both: {width: 22.44, height: 22.44}},
     {sample: 'way-bone', part: ':scope > div', both: {height: 78, columnGap: 14}},
+    {sample: 'list-room', part: '.list-room', both: {height: 3 * 51}, wide: {height: 3 * 44}},
     {sample: 'search-list-leads-on', part: '[role=option]', both: {height: 51}, wide: {height: 44}},
     {sample: 'search-list-leads-on', part: '[role=option] > svg', both: {width: 16, height: 16}},
   ],

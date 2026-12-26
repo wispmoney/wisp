@@ -36,7 +36,7 @@ export function FoundAccounts({
           />
           <p className='flex items-start gap-2.25 pt-2.25 text-detail text-ink-quiet'>
             <Badge tone='neutral'>{account.id === null ? 'New' : 'Matched'}</Badge>
-            <span className='min-w-0 flex-1 wrap-anywhere tabular-nums'>
+            <span className='min-w-0 flex-1 pt-0.75 wrap-anywhere tabular-nums'>
               {[
                 account.bankName,
                 accountSubline(account),
