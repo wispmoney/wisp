@@ -30,8 +30,9 @@ import {
   outOfReach,
   outside,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {recordQueries} from '../../utils/requests';
-import {editChip, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip, openHistory, openLayer} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -55,19 +56,6 @@ const edgesOf = async (locator: Locator) => {
 const rowFill = (option: Locator) =>
   option.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 const CLEAR = 'rgba(0, 0, 0, 0)';
-
-async function openHistory(page: Page, size = {width: 1440, height: 900}, search = '') {
-  await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize(size);
-  await page.goto(`/transactions${search}`);
-}
-
-async function openLayer(page: Page) {
-  const layer = filterPanel(page);
-  await layer.trigger.click();
-  await animationsSettled(layer.root);
-  return layer;
-}
 
 const FILTERS = [
   'Dates',
@@ -217,9 +205,26 @@ test('picked categories show on the Category row until Reset, and reach the list
   await expect(page).not.toHaveURL(/categories=/);
 
   await layer.open('Category');
-  await layer.reset.click();
+  await expect(layer.reset).toBeEnabled();
+  await layer.reset.press('Enter');
+  await expect(layer.reset).toHaveAttribute('aria-disabled', 'true');
+  await expect(layer.reset).toBeFocused();
   await layer.back.click();
   await expect(layer.facet('Category')).toHaveText('CategoryAny');
+  await expect(layer.reset).toHaveAttribute('aria-disabled', 'true');
+
+  await layer.open('Dates');
+  await layer.choice('This month').click();
+  await layer.reset.press('Enter');
+  await expect(layer.root.locator('[aria-pressed="true"]')).toHaveText(['All time']);
+  await expect(layer.reset).toBeFocused();
+  await layer.open('Amount');
+  await layer.root.getByLabel('At most').fill('20');
+  await layer.back.click();
+  await expect(layer.reset).toBeEnabled();
+  await layer.reset.press('Enter');
+  await expect(layer.facet('Amount')).toHaveText('AmountAny');
+  await expect(layer.reset).toBeFocused();
 
   await layer.open('Category');
   for (const name of ['Home improvement', 'Taxes and government']) await layer.option(name).click();
@@ -646,6 +651,15 @@ test('a merchant set by a link is listed once and ticked in Filters, also when t
   }
   await expect(options).toHaveCount(51);
   await expect(options.first()).toHaveText('Example Payer');
+  const [incomeMark, spendingMark] = [0, 1].map((nth) =>
+    options.nth(nth).getByTestId('merchant-logo-tile'),
+  );
+  await expect(incomeMark).toHaveAttribute('data-letter', 'E');
+  await expect(incomeMark).toHaveCSS(
+    'background-color',
+    await themeColour(page, 'category-groceries'),
+  );
+  await expect(spendingMark).toHaveAttribute('data-letter', 'E');
   await expect(options.nth(1)).toHaveText('Example Bakery');
   await expect(options.nth(2)).toHaveText('Example Bookshop');
   await expect(ticked).toHaveText(['Example Payer']);

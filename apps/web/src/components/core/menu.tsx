@@ -1,5 +1,5 @@
 import {Menu as BaseMenu} from '@base-ui/react/menu';
-import {Check} from 'lucide-react';
+import {Check, ChevronRight} from 'lucide-react';
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -21,6 +21,7 @@ import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
+import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useWide} from './use-wide';
 
@@ -44,10 +45,11 @@ type MenuProps = {
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  step?: {title: string; content: ReactNode; onBack: () => void} | null;
   children: ReactNode;
 };
 
-export function Menu({title, trigger, open: shown, onOpenChange, children}: MenuProps) {
+export function Menu({title, trigger, open: shown, onOpenChange, step, children}: MenuProps) {
   const wide = useWide();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = shown ?? ownOpen;
@@ -76,21 +78,28 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
         } as object)}
         <Layer
           open={open}
-          title={title}
+          title={step?.title ?? title}
           opener={opener}
           returnTo={() => (opensNext ? false : opener)}
           onClose={() => setOpen(false)}
+          onBack={step?.onBack}
         >
-          <SheetMenu
-            value={{
-              close: (opensDialog = false) => {
-                setOpensNext(opensDialog);
-                setOpen(false);
-              },
-            }}
-          >
-            {children}
-          </SheetMenu>
+          <StepMovement step={step?.title ?? title} place={step ? 1 : 0}>
+            {step ? (
+              step.content
+            ) : (
+              <SheetMenu
+                value={{
+                  close: (opensDialog = false) => {
+                    setOpensNext(opensDialog);
+                    setOpen(false);
+                  },
+                }}
+              >
+                {children}
+              </SheetMenu>
+            )}
+          </StepMovement>
         </Layer>
       </>
     );
@@ -142,6 +151,7 @@ type MenuItemProps = {
   reason?: string;
   value?: string;
   opensDialog?: boolean;
+  opensStep?: boolean;
   children: ReactNode;
 };
 
@@ -152,6 +162,7 @@ export function MenuItem({
   reason,
   value,
   opensDialog = false,
+  opensStep = false,
   children,
 }: MenuItemProps) {
   const sheet = use(SheetMenu);
@@ -175,14 +186,20 @@ export function MenuItem({
         type='button'
         disabled={disabled || reason !== undefined}
         data-option
-        aria-haspopup={opensDialog ? 'dialog' : undefined}
+        aria-haspopup={opensDialog && !opensStep ? 'dialog' : undefined}
         className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
-          sheet.close(opensDialog);
+          if (!opensStep) sheet.close(opensDialog);
           onSelect();
         }}
       >
         {content}
+        {opensStep && (
+          <ChevronRight
+            aria-hidden
+            className={cn('-ml-1 size-4 text-ink-quiet', !value && 'ml-auto')}
+          />
+        )}
       </button>
     );
   return (

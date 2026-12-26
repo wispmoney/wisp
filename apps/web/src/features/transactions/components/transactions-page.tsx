@@ -51,6 +51,7 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -71,7 +72,7 @@ import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import {offlineReason} from '../utils/details';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear} from '../utils/lines';
+import {countLabel, isWithinYear, longestSummary} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -79,6 +80,7 @@ import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
+import {ListMeta} from './list-meta';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, MissingAmounts, ViewTotals} from './view-summary';
 
@@ -93,6 +95,8 @@ const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
+const TOTALS_FAILED = "Couldn't load the totals";
+const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -117,6 +121,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     sort,
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
+  const currency = useReportingCurrency().data?.currency ?? null;
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
@@ -284,10 +289,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
-  const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
+  const categorize = (filters.uncategorized || filters.waiting) && (
     <Button
       ref={categorizeButton}
       variant='text'
+      className={cn('justify-self-start', toCategorize === 0 && 'invisible')}
       icon={<Layers />}
       onClick={() =>
         void navigate({
@@ -305,16 +311,16 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       if (!settled || noMatches) return null;
       if (totalsFailure)
         return (
-          <FailedLoad
-            size='line'
-            title="Couldn't load the totals"
-            failure={totalsFailure}
-            className='min-w-0 flex-1 py-0'
-          />
+          <FailedLoad size='line' title={TOTALS_FAILED} failure={totalsFailure} className='py-0' />
         );
       return (
         totals &&
-        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+        !totalsPlaceholder && (
+          <div className='flex flex-wrap items-center gap-x-3'>
+            <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+            {filters.baseAmount !== 'MISSING' && !wide && <MissingAmounts totals={totals} />}
+          </div>
+        )
       );
     }
     if (uncategorized > 0)
@@ -325,12 +331,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       );
     if (countsFailure)
       return (
-        <FailedLoad
-          size='line'
-          title="Couldn't load what's uncategorized"
-          failure={countsFailure}
-          className='min-w-0 flex-1 py-0'
-        />
+        <FailedLoad size='line' title={COUNTS_FAILED} failure={countsFailure} className='py-0' />
       );
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
@@ -424,8 +425,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           canSelect={isListCurrent}
           disabled={picking}
           onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
-          order={sortLabel(sort)}
-          onSort={openSorting}
+          sort={sort}
+          onSort={applySort}
+          onSorting={openSorting}
         />
       </div>
     </header>
@@ -527,21 +529,14 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         {header}
         {searchLine}
         <GroupTop below={toolbar}>
-          <div
-            inert={picking || undefined}
-            className={cn(
-              '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
-              picking && '[&_button]:opacity-80',
-            )}
+          <ListMeta
+            inactive={picking}
+            failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
+            longest={isFiltered ? longestSummary(currency) : undefined}
+            action={categorize}
           >
             {metaStart()}
-            {isFiltered &&
-              totals &&
-              !totalsPlaceholder &&
-              filters.baseAmount !== 'MISSING' &&
-              !wide && <MissingAmounts totals={totals} />}
-            {categorize}
-          </div>
+          </ListMeta>
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
             <Card
               data-testid='waiting-note'
@@ -657,17 +652,22 @@ function MoreMenu({
   canSelect,
   disabled,
   onSelect,
-  order,
+  sort,
   onSort,
+  onSorting,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
   canSelect: boolean;
   disabled: boolean;
   onSelect: (opener: HTMLElement | null) => void;
-  order: string;
-  onSort: (opener: HTMLElement | null) => void;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
+  onSorting: (opener: HTMLElement | null) => void;
 }) {
+  const wide = useWide();
+  const [open, setOpen] = useState(false);
+  const [sorts, setSorts] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
   const lastBulkEdit = useMenuUndo();
@@ -675,6 +675,28 @@ function MoreMenu({
   return (
     <Menu
       title='Transactions'
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setSorts(false);
+      }}
+      step={
+        sorts
+          ? {
+              title: SORT_BY,
+              content: (
+                <SortPane
+                  sort={sort}
+                  onChange={(next) => {
+                    setOpen(false);
+                    onSort(next);
+                  }}
+                />
+              ),
+              onBack: () => setSorts(false),
+            }
+          : null
+      }
       trigger={<IconButton ref={trigger} label='More' icon={<Ellipsis />} disabled={disabled} />}
     >
       {lastBulkEdit && (
@@ -689,9 +711,13 @@ function MoreMenu({
       )}
       <MenuItem
         icon={<ArrowDownUp />}
-        value={order}
+        value={sortLabel(sort)}
         opensDialog
-        onSelect={() => requestAnimationFrame(() => onSort(trigger.current))}
+        opensStep
+        onSelect={() => {
+          if (wide) requestAnimationFrame(() => onSorting(trigger.current));
+          else setSorts(true);
+        }}
       >
         {SORT_BY}
       </MenuItem>

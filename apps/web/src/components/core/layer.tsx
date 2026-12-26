@@ -350,7 +350,7 @@ export function Layer({
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
-                'fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
+                'pt-3.875 fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
               )}
             >
@@ -487,7 +487,7 @@ function Panel({
       aria-label={title}
       data-layer='panel'
       className={cn(
-        'flex max-h-full min-h-0 flex-col font-text text-ink',
+        'flex max-h-full min-h-0 flex-col font-text text-ink has-data-fills:flex-1',
         entering &&
           'transition-[opacity,translate] duration-change ease-settle motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0',
       )}

@@ -871,6 +871,7 @@
   --spacing-step-column: 506px;
   --spacing-step-weave: 74px;
   --spacing-nav-start: clamp(14px, 3vw, 55px);
+  --spacing-nav-count: 1.625rem;
   --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
   --spacing-nav-glyph: 17px;
   --spacing-chrome: var(--spacing-dock-band);
@@ -1740,9 +1741,13 @@
 
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
-  max-height: calc(
+  --sheet-most: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) - var(--drawer-keyboard-inset, 0px)
   );
+  max-height: var(--sheet-most);
+  &:has([data-fills]) {
+    height: var(--sheet-most);
+  }
 }
 
 @utility dialog-middle {

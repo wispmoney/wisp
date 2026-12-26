@@ -28,19 +28,35 @@ type FailedLoadProps = {
     }
 );
 
+const LINE = 'font-text text-message text-pretty text-ink-soft';
+const RETRYING = 'Trying again…';
+
+export function FailedLineRoom({title}: {title: string}) {
+  return (
+    <span aria-hidden className={cn('invisible', LINE)}>
+      <span
+        data-words={loadFailureText(title, null)}
+        className='after:content-[attr(data-words)]'
+      />
+      <span className='[word-spacing:--spacing(2.25)]'> </span>
+      <span
+        data-words={RETRYING}
+        className='-mx-1.5 inline-flex min-h-inline-action items-center px-1.5 text-link leading-snug whitespace-nowrap after:content-[attr(data-words)]'
+      />
+    </span>
+  );
+}
+
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
   const root = useRef<HTMLDivElement>(null);
   const {retrying, tries, retry} = useRetry(root, failure.retry);
   if (look.size === 'line')
     return (
-      <div
-        ref={root}
-        className={cn('py-3.5 font-text text-message text-pretty text-ink-soft', className)}
-      >
+      <div ref={root} className={cn('py-3.5', LINE, className)}>
         <span key={tries} role='alert'>
           {loadFailureText(title, failure.error)}
         </span>
-        <InlineAction data-retry busy={retrying} busyLabel='Trying again…' onClick={retry}>
+        <InlineAction data-retry busy={retrying} busyLabel={RETRYING} onClick={retry}>
           Try again
         </InlineAction>
       </div>

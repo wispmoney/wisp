@@ -3,8 +3,6 @@ import {Plus} from 'lucide-react';
 import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {ChoiceBones} from '@/components/core/choice';
-import {FailedLoad} from '@/components/core/failed-load';
 import {SearchList} from '@/components/core/search-list';
 import {tagSaveFailure, useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagMark} from '@/features/banking/components/tag-mark';
@@ -52,18 +50,18 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
   const failed = failure?.name === name ? failure.text : null;
   const isRetry = failed === CREATE_FAILURE;
   const addLabel = isRetry ? "Couldn't add · Try again" : `Add "${name}"`;
-  const unread = readFailure ? (
-    <FailedLoad size='line' title="Couldn't load your tags" failure={readFailure} />
-  ) : (
-    <ChoiceBones label='Loading your tags' count={3} />
-  );
   return (
     <div className='relative flex min-h-tag-list flex-col gap-2'>
       <SearchList
         label='Find or add a tag'
         items={items}
         empty={name ? 'No tag with this name yet' : 'No tags yet'}
-        instead={!tags && unread}
+        answer={{
+          pending: !tags,
+          loading: 'Loading your tags',
+          failed: "Couldn't load your tags",
+          failure: readFailure,
+        }}
         onQueryChange={(next) => {
           typed.current = next.trim();
           setQuery(next);
@@ -73,7 +71,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
       {name && !exists && tags && (
         <Button
           variant='text'
-          className='mx-0 self-start'
+          className='self-start'
           icon={<Plus />}
           busy={isPending}
           disabled={!online}

@@ -9,6 +9,7 @@ import {
   House,
   Inbox,
   Plane,
+  Plus,
   RotateCcw,
   ShoppingBag,
   ShoppingBasket,
@@ -41,6 +42,7 @@ import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs, TabsBone} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
+import {TagMark} from '@/features/banking/components/tag-mark';
 import {HttpError} from '@/utils/api';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
@@ -463,14 +465,45 @@ function PanelDemo() {
   );
 }
 
+const TAG_CHOICES: SearchItem[] = (
+  [
+    ['Shared', 'blue'],
+    ['Work', 'orange'],
+  ] as const
+).map(([label, color]) => ({value: label, label, mark: <TagMark color={color} />}));
+
 function MenuDemo() {
   const {depth, push, pop} = useHistorySteps('menu');
   const [sort, setSort] = useState('newest');
+  const [orders, setOrders] = useState(false);
   return (
     <Menu
       title='Actions'
       open={depth > 0}
-      onOpenChange={(open) => (open ? push() : pop())}
+      onOpenChange={(open) => {
+        if (open) setOrders(false);
+        return open ? push() : pop();
+      }}
+      step={
+        orders
+          ? {
+              title: 'Order',
+              content: SORTS.map((option) => (
+                <Choice
+                  key={option.value}
+                  checked={sort === option.value}
+                  onClick={() => {
+                    setSort(option.value);
+                    pop();
+                  }}
+                >
+                  {option.label}
+                </Choice>
+              )),
+              onBack: () => setOrders(false),
+            }
+          : null
+      }
       trigger={
         <IconButton data-sample='menu-open' label='Transaction actions' icon={<Ellipsis />} />
       }
@@ -478,7 +511,13 @@ function MenuDemo() {
       <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
         Select transactions
       </MenuItem>
-      <MenuItem icon={<ArrowDownUp />} value='Newest first' opensDialog onSelect={() => undefined}>
+      <MenuItem
+        icon={<ArrowDownUp />}
+        value='Newest first'
+        opensDialog
+        opensStep
+        onSelect={() => setOrders(true)}
+      >
         Order
       </MenuItem>
       <MenuItem icon={<Download />} onSelect={() => undefined} disabled>
@@ -627,6 +666,55 @@ function ListDemos() {
             value={null}
             onValueChange={() => undefined}
           />
+        </div>
+      </Specimen>
+      <Specimen state='While the list loads'>
+        <div data-sample='search-loading'>
+          <SearchList
+            label='Find merchant'
+            empty={NO_MATCHES}
+            items={[]}
+            value={null}
+            onValueChange={() => undefined}
+            answer={{
+              pending: true,
+              loading: 'Loading merchants…',
+              failed: "Couldn't load merchants",
+              failure: undefined,
+            }}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='The list failed to load'>
+        <div data-sample='search-failed'>
+          <SearchList
+            label='Find merchant'
+            empty={NO_MATCHES}
+            items={[]}
+            value={null}
+            onValueChange={() => undefined}
+            answer={{
+              pending: false,
+              loading: 'Loading merchants…',
+              failed: "Couldn't load merchants",
+              failure: {error: new Error(), retry: () => new Promise(() => undefined)},
+            }}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Tags, with one to add'>
+        <div data-sample='search-tags' className='flex flex-col gap-2'>
+          <SearchList
+            multiple
+            label='Find or add a tag'
+            empty={NO_MATCHES}
+            items={TAG_CHOICES}
+            value={many}
+            onValueChange={setMany}
+          />
+          <Button data-sample='add-tag' variant='text' className='self-start' icon={<Plus />}>
+            {'Add "Holiday"'}
+          </Button>
         </div>
       </Specimen>
       <Specimen state='Folded into one line until it is opened'>

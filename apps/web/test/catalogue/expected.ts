@@ -1280,7 +1280,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'filters-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
+      wide: {borderRadius: '20px', paddingTop: 14, paddingLeft: 18, paddingBottom: 16, width: 370},
       ...paint('backgroundColor', PAPER),
     },
     {
@@ -1313,7 +1313,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'tall-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
+      wide: {borderRadius: '20px', paddingTop: 15.5, paddingLeft: 24, paddingBottom: 8, width: 460},
       ...paint('backgroundColor', PAPER),
     },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
@@ -1329,7 +1329,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'already-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
+      wide: {borderRadius: '20px', paddingTop: 14, paddingLeft: 18, paddingBottom: 16, width: 370},
       ...paint('backgroundColor', PAPER),
     },
   ],
@@ -1345,7 +1345,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'menu-open',
-      part: '[data-option][aria-haspopup] > :last-child',
+      part: '[data-option] > .ml-auto.text-right',
       both: {fontSize: 12.8, fontWeight: '420', textAlign: 'right'},
       ...paint('color', INK_QUIET),
     },
@@ -1379,6 +1379,26 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Choice list': [
+    {
+      sample: 'search-loading',
+      part: '[role="status"] > :last-child',
+      both: {height: 51, columnGap: 12},
+      wide: {height: 44},
+    },
+    {
+      sample: 'search-loading',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 32, height: 32},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'search-tags',
+      part: '[role="option"] > :first-child',
+      both: {width: 32, height: 32},
+      light: {color: '#6c86cd'},
+      dark: {color: '#6e8cd8'},
+    },
+    {sample: 'add-tag', both: {height: 44, marginLeft: -17, paddingLeft: 17}, wide: {height: 34}},
     {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child',
@@ -2083,6 +2103,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         paddingLeft: 7,
         paddingBottom: 7,
       },
+    },
+    {
+      sample: 'bar',
+      part: '[aria-label="Cancel selection"]',
+      both: {width: 44, height: 44, marginLeft: -6, marginRight: 6},
+      wide: {marginLeft: 0, marginRight: 0},
     },
     {
       sample: 'bar',
