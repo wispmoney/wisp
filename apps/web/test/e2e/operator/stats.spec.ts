@@ -45,6 +45,7 @@ import {
   expectTheme,
   layoutShifts,
   pageScroller,
+  setTextSize,
   storeTheme,
 } from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
@@ -342,66 +343,96 @@ for (const width of [1440, 390])
       const {y} = await boxOf(speed);
       answer();
       await expect(page.getByRole('table', {name: 'Saved layouts'})).toBeAttached();
+      // Browsers: a page scrolls by whole pixels, and what grew above has a height with a fraction.
       await expect.poll(async () => Math.abs((await boxOf(speed)).y - y)).toBeLessThan(1);
     } finally {
       answer();
     }
   });
 
-for (const [width, percent] of [
-  [1440, 100],
-  [390, 100],
-  [1000, 150],
-  [320, 150],
-])
-  test(`at ${width}px and ${percent}% text, a failed section keeps its room, so trying it again moves nothing`, async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await page.addInitScript((size) => {
-      new MutationObserver((_, observer) => {
-        document.documentElement.style.fontSize = `${size}%`;
-        observer.disconnect();
-      }).observe(document, {childList: true});
-    }, percent);
-    await openStats(page);
-    await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
-    await expect(page.getByRole('table', {name: 'Speed per page'})).toBeVisible();
-    await expectLoaded(page);
-    const places = () =>
-      pageScroller(page).evaluate((scroller) =>
-        Object.fromEntries(
-          [
-            'section[data-read]',
-            'section[aria-label="Not counted"]',
-            'section[aria-label="Latest changes"]',
-          ]
-            .flatMap((parts) => [...scroller.querySelectorAll(parts)])
-            .map((part) => [
-              part.getAttribute('aria-label')!,
-              part.getBoundingClientRect().top + scroller.scrollTop,
-            ]),
-        ),
-      );
-    let isBroken = true;
-    for (const path of ['stats', 'ai-spend', 'banks', 'web-vitals', 'settings'])
-      await stackSetting(page, `**/operator/${path}`, (route) =>
-        isBroken ? fulfillError(route, 429) : route.fallback(),
-      );
-    await page.reload();
-    const retries = page.getByRole('main').getByRole('button', {name: 'Try again'});
-    await expect(retries).toHaveCount(5);
-    await expectLoaded(page);
-    const failed = await places();
-    expect(Object.keys(failed)).toHaveLength(9);
-    isBroken = false;
-    for (let left = 4; left >= 0; left--) {
-      await retries.first().click();
-      await expect(retries).toHaveCount(left);
-      expect(layoutShifts(failed, await places())).toEqual([]);
-    }
+const mockFilled = (page: Page) =>
+  mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+
+async function mockEmpty(page: Page) {
+  await mockApi<OperatorStats>(page, '**/operator/stats', {
+    ...createOperatorStats(),
+    total: {signUps: 0, activated: 0, returning: 0, weeks: []},
+    sources: [],
   });
+  await mockApi<OperatorAiSpend>(page, '**/operator/ai-spend', {
+    ...createOperatorAiSpend(),
+    kinds: [],
+  });
+  await mockApi<OperatorBanks>(page, '**/operator/banks', {requests: [], layouts: [], misses: []});
+  await mockApi<OperatorWebVitals>(page, '**/operator/web-vitals', {
+    ...createOperatorWebVitals(),
+    vitals: [],
+  });
+}
+
+const VISITS = {
+  first: () => Promise.resolve(),
+  later: async (page: Page) => {
+    await page.goto('/stats');
+    await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
+    await expect(page.locator('section[data-read]')).toHaveCount(7);
+    await expectLoaded(page);
+  },
+};
+
+const placesOnPage = (page: Page) =>
+  pageScroller(page).evaluate((scroller) =>
+    Object.fromEntries(
+      [
+        'section[data-read]',
+        'section[aria-label="Not counted"]',
+        'section[aria-label="Latest changes"]',
+      ]
+        .flatMap((parts) => [...scroller.querySelectorAll(parts)])
+        .map((part) => [
+          part.getAttribute('aria-label')!,
+          part.getBoundingClientRect().top + scroller.scrollTop,
+        ]),
+    ),
+  );
+
+for (const [width, text] of [
+  [1440, '100%'],
+  [390, '100%'],
+  [320, '150%'],
+] as const)
+  for (const [answers, mock, visits] of [
+    ['full', mockFilled, ['later']],
+    ['empty', mockEmpty, ['first', 'later']],
+  ] as const)
+    for (const visit of visits)
+      test(`at ${width}px and ${text} text, on a ${visit} visit, trying a failed section again moves nothing when its answer is ${answers}`, async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.setViewportSize({width, height: 900});
+        await setTextSize(page, text);
+        await signInAsOperator(page);
+        await mock(page);
+        await VISITS[visit](page);
+        let isBroken = true;
+        for (const path of ['stats', 'ai-spend', 'banks', 'web-vitals', 'settings'])
+          await stackSetting(page, `**/operator/${path}`, (route) =>
+            isBroken ? fulfillError(route, 429) : route.fallback(),
+          );
+        await page.goto('/stats');
+        const retries = page.getByRole('main').getByRole('button', {name: 'Try again'});
+        await expect(retries).toHaveCount(5);
+        await expectLoaded(page);
+        const failed = await placesOnPage(page);
+        expect(Object.keys(failed)).toHaveLength(9);
+        isBroken = false;
+        for (let left = 4; left >= 0; left--) {
+          await retries.first().click();
+          await expect(retries).toHaveCount(left);
+          expect(layoutShifts(failed, await placesOnPage(page))).toEqual([]);
+        }
+      });
 
 test('a section that failed is tried again on its own while the others can be used', async ({
   page,
@@ -422,7 +453,7 @@ test('a section that failed is tried again on its own while the others can be us
   isBroken = false;
   await banks.getByRole('button', {name: 'Try again'}).click();
   await expect(banks.getByRole('table', {name: 'Saved layouts'})).toBeVisible();
-  await expect(banks.getByText("Couldn't load the banks")).toHaveCount(0);
+  await expect(banks.getByText("Couldn't load the banks")).toBeHidden();
 });
 
 for (const [code, action] of [
@@ -450,22 +481,8 @@ test('a new Wisp says in every section that there is nothing yet', async ({
   page,
   freshAccount: _account,
 }) => {
-  const stats = createOperatorStats();
   await signInAsOperator(page);
-  await mockApi<OperatorStats>(page, '**/operator/stats', {
-    ...stats,
-    total: {signUps: 0, activated: 0, returning: 0, weeks: []},
-    sources: [],
-  });
-  await mockApi<OperatorAiSpend>(page, '**/operator/ai-spend', {
-    ...createOperatorAiSpend(),
-    kinds: [],
-  });
-  await mockApi<OperatorBanks>(page, '**/operator/banks', {requests: [], layouts: [], misses: []});
-  await mockApi<OperatorWebVitals>(page, '**/operator/web-vitals', {
-    ...createOperatorWebVitals(),
-    vitals: [],
-  });
+  await mockEmpty(page);
   await page.goto('/stats');
   for (const words of [
     'No sign-ups yet.',

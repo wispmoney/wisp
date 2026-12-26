@@ -4,7 +4,6 @@ import {useState} from 'react';
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
 import {axisLabels, valueScale} from '@/components/charts/value-scale';
 import {DataTable, TableBones} from '@/components/core/data-table';
-import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {ShareBar} from '@/components/core/meter';
@@ -14,6 +13,7 @@ import {dayLabel, daysAfter} from '@/utils/day-labels';
 import {
   Empty,
   ReadSection,
+  SectionContent,
   type SectionPlace,
   type SectionRead,
   StaleLine,
@@ -21,6 +21,7 @@ import {
 } from './stats-section';
 
 const ALL_SOURCES = 'All sources';
+const WITH_CHART = {waits: 'Loads with the chart above.'};
 const SIGN_UPS = [{label: 'Sign-ups', tone: 'count'}] as const;
 
 type SourceRow = OperatorCounts & {source: string};
@@ -69,14 +70,12 @@ function WeeklyChart({source, stats}: {source: SourceRow | undefined; stats?: Op
   );
 }
 
-export function WeeklySection({read, place}: {read: StatsRead; place: SectionPlace}) {
+function WeeklyContent({stats}: {stats?: OperatorStats}) {
   const [chosen, setChosen] = useState(ALL_SOURCES);
-  const stats = place === 'open' ? read.data : undefined;
   const rows = stats && rowsOf(stats);
   const source = rows?.find((row) => row.source === chosen) ?? rows?.[0];
-  const failure = place === 'open' ? read.failure : undefined;
-  const chart = (
-    <>
+  return (
+    <div className='flex flex-col gap-4'>
       <div className='wide:max-w-side'>
         <SelectField
           label='Source'
@@ -96,31 +95,30 @@ export function WeeklySection({read, place}: {read: StatsRead; place: SectionPla
       ) : (
         <WeeklyChart key={source?.source} source={source} stats={stats} />
       )}
-    </>
+    </div>
   );
+}
+
+export function WeeklySection({read, place}: {read: StatsRead; place: SectionPlace}) {
+  const isOpen = place === 'open';
+  const stats = isOpen ? read.data : undefined;
   return (
     <StatsSection
       title='Sign-ups and activated accounts'
       description={
-        <StaleLine title="Couldn't update the counts" failure={stats && failure}>
+        <StaleLine title="Couldn't update the counts" failure={stats && read.failure}>
           Bars are sign-ups per week. The line is accounts activated so far.
         </StaleLine>
       }
-      isRead={place === 'open'}
+      isRead={isOpen}
     >
-      {failure && !stats ? (
-        <HoldRoom
-          room={[
-            <div key='chart' className='flex flex-col gap-4'>
-              {chart}
-            </div>,
-          ]}
-        >
-          <FailedLoad title="Couldn't load the stats" failure={failure} />
-        </HoldRoom>
-      ) : (
-        chart
-      )}
+      <SectionContent
+        title="Couldn't load the stats"
+        missing={isOpen && !stats ? read.failure : undefined}
+        room={<WeeklyContent />}
+      >
+        <WeeklyContent stats={stats} />
+      </SectionContent>
     </StatsSection>
   );
 }
@@ -135,6 +133,7 @@ export function ReturningSection({read, place}: {read: StatsRead; place: Section
       read={read}
       place={place}
       bones={<ReturningBones />}
+      waits={WITH_CHART}
     >
       {(stats) => <ReturningBars rows={rowsOf(stats)} />}
     </ReadSection>
@@ -201,6 +200,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
       read={read}
       place={place}
       bones={<TableBones count={5} />}
+      waits={WITH_CHART}
     >
       {(stats) => (
         <DataTable

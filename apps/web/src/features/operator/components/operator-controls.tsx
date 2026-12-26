@@ -9,7 +9,6 @@ import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TableBones} from '@/components/core/data-table';
-import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -23,6 +22,7 @@ import {ChangeLog} from './change-log';
 import {
   LaterSection,
   Part,
+  SectionContent,
   type SectionPlace,
   type SectionRead,
   StaleLine,
@@ -61,12 +61,6 @@ export function OperatorControls({
       </LaterSection>
     );
   const saved = place === 'open' ? settings.data : undefined;
-  const forms = (
-    <div className='flex flex-col gap-4'>
-      <BannerControl saved={saved?.supportBanner} />
-      <DailyLimitControl saved={saved?.signUpDailyLimit} />
-    </div>
-  );
   return (
     <StatsSection
       title='Controls'
@@ -77,16 +71,25 @@ export function OperatorControls({
       }
       isRead
     >
-      {!saved && settings.failure ? (
-        <HoldRoom room={[forms]}>
-          <FailedLoad title="Couldn't load the controls" failure={settings.failure} />
-        </HoldRoom>
-      ) : (
-        forms
-      )}
+      <SectionContent
+        title="Couldn't load the controls"
+        missing={saved ? undefined : settings.failure}
+        room={<SettingsForms />}
+      >
+        <SettingsForms saved={saved} />
+      </SectionContent>
       <NotCountedControl />
       <ChangeLog changes={changes} isOpen={logPlace === 'open'} />
     </StatsSection>
+  );
+}
+
+function SettingsForms({saved}: {saved?: OperatorControlSettings}) {
+  return (
+    <div className='flex flex-col gap-4'>
+      <BannerControl saved={saved?.supportBanner} />
+      <DailyLimitControl saved={saved?.signUpDailyLimit} />
+    </div>
   );
 }
 

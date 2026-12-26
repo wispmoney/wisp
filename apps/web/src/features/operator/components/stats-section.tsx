@@ -84,6 +84,29 @@ export function StaleLine({
   );
 }
 
+type Missing = Failure | {waits: string};
+const keyOf = (missing: Missing | undefined) =>
+  missing && ('waits' in missing ? missing.waits : missing.error);
+
+export function SectionContent({
+  title,
+  missing,
+  room,
+  children,
+}: {
+  title: string;
+  missing: Missing | undefined;
+  room: ReactNode;
+  children: ReactNode;
+}) {
+  const [last, setLast] = useState(missing);
+  if (missing && keyOf(missing) !== keyOf(last)) setLast(missing);
+  const instead = (of: Missing) =>
+    'waits' in of ? <Empty>{of.waits}</Empty> : <FailedLoad title={title} failure={of} />;
+  const kept = missing ? [room] : last && [room, instead(last)];
+  return <HoldRoom room={kept ?? []}>{missing ? instead(missing) : children}</HoldRoom>;
+}
+
 export function ReadSection<T>({
   part,
   read: {data, failure},
@@ -91,6 +114,7 @@ export function ReadSection<T>({
   what,
   description,
   bones,
+  waits,
   children,
   ...words
 }: Omit<StatsSectionProps, 'children' | 'isRead'> & {
@@ -99,23 +123,12 @@ export function ReadSection<T>({
   place: SectionPlace;
   what: string;
   bones: ReactNode;
+  waits?: {waits: string};
   children: (data: T) => ReactNode;
 }) {
   const isLoaded = place === 'open' && data !== undefined;
+  const missing = place === 'open' && !isLoaded ? (failure ?? waits) : undefined;
   const room = <SectionRoom part={part}>{bones}</SectionRoom>;
-  const content = () => {
-    if (isLoaded) return <MeasuredContent part={part}>{children(data)}</MeasuredContent>;
-    if (place !== 'open') return room;
-    return (
-      <HoldRoom room={[room]}>
-        {failure ? (
-          <FailedLoad title={`Couldn't load ${what}`} failure={failure} />
-        ) : (
-          <Empty>Loads with the chart above.</Empty>
-        )}
-      </HoldRoom>
-    );
-  };
   if (place === 'later') return <LaterSection>{room}</LaterSection>;
   return (
     <StatsSection
@@ -127,7 +140,9 @@ export function ReadSection<T>({
         </StaleLine>
       }
     >
-      {content()}
+      <SectionContent title={`Couldn't load ${what}`} missing={missing} room={room}>
+        {isLoaded ? <MeasuredContent part={part}>{children(data)}</MeasuredContent> : room}
+      </SectionContent>
     </StatsSection>
   );
 }
