@@ -5,6 +5,8 @@ import {type ComponentProps, useState} from 'react';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
+import {DataTable, TableBones} from '@/components/core/data-table';
+import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {CoverageNotes, ReportNotes} from '@/features/banking/components/report-notes';
@@ -14,7 +16,7 @@ import {HttpError} from '@/utils/api';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
-import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
+import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const SPENT = [
   95000, 95000, 95000, 99120, 101120, 101120, 101120, 104010, 104010, 104010, 110410, 108910,
@@ -163,6 +165,33 @@ const weekBars = (amounts: readonly number[]) =>
 const amounts = (count: number, middle: number, swing: number) =>
   wave(count, middle, swing).map((cents) => [cents]);
 
+const SIGN_UPS = {label: 'Sign-ups', tone: 'count'} as const;
+
+const countBars = (signUps: number[], activated: number[]) => ({
+  bars: weekBars(signUps).map((bar, index): PeriodBar => {
+    const {key, tick} = bar;
+    const isLast = index === signUps.length - 1;
+    return {
+      key,
+      tick,
+      name: `Week of ${tick}`,
+      state: isLast ? 'so-far' : 'complete',
+      values: [signUps[index]],
+    };
+  }),
+  series: [SIGN_UPS] as const,
+  beside: [
+    {label: 'Activated', values: activated},
+    {
+      label: 'Activated so far',
+      values: activated.map((_, i) => activated.slice(0, i + 1).reduce((sum, one) => sum + one)),
+      drawnAs: 'steps' as const,
+    },
+  ],
+  currency: null,
+  by: 'week' as const,
+});
+
 const EVERY_STATE = monthBars([null, [98_000], [112_050], null, [84_020], [120_000], [61_010]]).map(
   (bar): PeriodBar =>
     bar.key === '2026-06' && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
@@ -174,6 +203,8 @@ const BARS: {
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
   by?: BarsProps['by'];
+  beside?: BarsProps['beside'];
+  currency?: null;
 }[] = [
   {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
   {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
@@ -204,6 +235,12 @@ const BARS: {
     usual: {label: 'Average month', cents: 214_000},
   },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
+  {
+    state: 'Counts with a line of steps',
+    ...countBars([18, 11, 0, 7, 1_284, 940], [9, 6, 0, 5, 840, 700]),
+  },
+  {state: 'Counts, all zero', ...countBars([0, 0, 0], [0, 0, 0])},
+  {state: 'Counts, loading', ...countBars([], []), bars: undefined},
 ];
 
 function BarsSpecimen({
@@ -211,7 +248,10 @@ function BarsSpecimen({
   series = [OUT],
   usual,
   by = 'month',
-}: Pick<BarsProps, 'bars' | 'usual'> & Partial<Pick<BarsProps, 'series' | 'by'>>) {
+  beside,
+  currency = 'EUR',
+}: Pick<BarsProps, 'bars' | 'usual' | 'beside'> &
+  Partial<Pick<BarsProps, 'series' | 'by' | 'currency'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
     <PeriodBars
@@ -221,9 +261,10 @@ function BarsSpecimen({
       at={read ?? (bars?.length ?? 1) - 1}
       isPicked={read !== null}
       onPick={setRead}
-      currency='EUR'
-      label='Spending by period'
-      linkLabel='Show transactions'
+      beside={beside}
+      currency={currency}
+      label={currency ? 'Spending by period' : 'Sign-ups by week'}
+      linkLabel={currency ? 'Show transactions' : undefined}
       by={by}
     />
   );
@@ -365,6 +406,12 @@ function AccountSpecimen({
   );
 }
 
+const TABLE_ROWS = [
+  {key: 'long', cells: [LONG_NAME, '1,284', '$18.90']},
+  {key: 'unbroken', cells: [UNBROKEN, '14', '$4.50']},
+  {key: 'short', cells: ['Checks', '0', '$0.00']},
+] as const;
+
 export function ReportParts() {
   return (
     <>
@@ -395,6 +442,64 @@ export function ReportParts() {
           ))}
           <Specimen state='The same names in another year'>
             <AnotherYear />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+      <Chapter id='data-tables' title='Tables and meters'>
+        <Specimens>
+          <Specimen state='Long names wrap'>
+            <div data-sample='data-table'>
+              <DataTable label='Use and cost' head={['Use', 'Calls', 'Cost']} rows={TABLE_ROWS} />
+            </div>
+          </Specimen>
+          <Specimen state='Wide, scrolls sideways where it has no room'>
+            <div data-sample='data-table-wide'>
+              <DataTable
+                isWide
+                label='Use and cost, wide'
+                head={['Use', 'Calls', 'Cost']}
+                rows={TABLE_ROWS}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Short names stay on one line'>
+            <div data-sample='data-table-short'>
+              <DataTable
+                names='short'
+                label='Sign-ups by week'
+                head={['Week', 'Sign-ups']}
+                rows={[{key: 'week', cells: ['Week of 5 Oct', '18']}]}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Loading'>
+            <div data-sample='table-bones'>
+              <TableBones count={3} />
+            </div>
+          </Specimen>
+          <Specimen state='Meter'>
+            <div data-sample='meter'>
+              <Meter label='Used' value={23} max={100} valueText='23 of 100' tone='usual' />
+            </div>
+          </Specimen>
+          <Specimen state='Meter, a problem'>
+            <div data-sample='meter-problem'>
+              <Meter
+                label='Nearly full'
+                value={130}
+                max={100}
+                valueText='130 of 100'
+                tone='problem'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Share beside its own number, and none'>
+            <div data-sample='share-bar'>
+              <ShareBar share={0.4} />
+            </div>
+            <div data-sample='share-bar-none' className='pt-3'>
+              <ShareBar share={0} />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>

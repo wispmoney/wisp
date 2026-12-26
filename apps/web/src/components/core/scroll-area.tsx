@@ -1,7 +1,9 @@
 import {ScrollArea as BaseScrollArea} from '@base-ui/react/scroll-area';
-import type {ReactNode} from 'react';
+import {type ComponentProps, type ReactNode, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+
+import {useMeasured} from './use-measured';
 
 const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -10,6 +12,7 @@ type ScrollAreaProps = {
   label: string;
   isBesidePage?: boolean;
   isPage?: boolean;
+  sideways?: boolean;
   'data-popup-body'?: boolean;
   'data-side-scroller'?: string;
   className?: string;
@@ -21,20 +24,23 @@ export function ScrollArea({
   label,
   isBesidePage = false,
   isPage = false,
+  sideways = false,
   className,
   viewportClassName,
   children,
   ...props
 }: ScrollAreaProps) {
-  const overscroll = isBesidePage
-    ? 'overscroll-auto data-has-overflow-y:overscroll-contain'
-    : 'overscroll-contain';
+  const overscroll = cn(
+    !isBesidePage && !sideways && 'overscroll-contain',
+    isBesidePage && 'overscroll-auto data-has-overflow-y:overscroll-contain',
+    sideways && 'overscroll-x-contain overscroll-y-auto',
+  );
   const pageMark = isPage ? '' : undefined;
   if (COARSE_POINTER)
     return (
-      <div
-        role='group'
-        aria-label={label}
+      <TouchScroller
+        label={label}
+        sideways={sideways}
         data-page-scroller={pageMark}
         {...props}
         className={cn(
@@ -45,7 +51,7 @@ export function ScrollArea({
         )}
       >
         {children}
-      </div>
+      </TouchScroller>
     );
   return (
     <BaseScrollArea.Root {...props} className={cn('scroll-ring relative flex flex-col', className)}>
@@ -61,9 +67,43 @@ export function ScrollArea({
       >
         {children}
       </BaseScrollArea.Viewport>
-      <BaseScrollArea.Scrollbar className='group/bar z-21 flex w-scrollbar touch-none justify-end py-px opacity-0 transition-opacity duration-change select-none data-hovering:opacity-100 data-scrolling:opacity-100'>
-        <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-handle group-hover/bar:bg-ink-quiet' />
-      </BaseScrollArea.Scrollbar>
+      {sideways ? (
+        <BaseScrollArea.Scrollbar
+          orientation='horizontal'
+          className='group/bar z-21 flex h-scrollbar touch-none items-end px-px select-none'
+        >
+          <BaseScrollArea.Thumb className='h-scroll-thumb rounded-full bg-handle group-hover/bar:bg-ink-quiet' />
+        </BaseScrollArea.Scrollbar>
+      ) : (
+        <BaseScrollArea.Scrollbar className='group/bar z-21 flex w-scrollbar touch-none justify-end py-px opacity-0 transition-opacity duration-change select-none data-hovering:opacity-100 data-scrolling:opacity-100'>
+          <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-handle group-hover/bar:bg-ink-quiet' />
+        </BaseScrollArea.Scrollbar>
+      )}
     </BaseScrollArea.Root>
+  );
+}
+
+// Safari: a scrolling box takes the keyboard's focus only with a tab stop of its own.
+function TouchScroller({
+  label,
+  sideways,
+  ...props
+}: ComponentProps<'div'> & {label: string; sideways: boolean}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useMeasured(
+    box,
+    sideways ? '' : null,
+    ({children}) => [...children],
+    ({scrollWidth, clientWidth}) => setOverflows(scrollWidth > clientWidth),
+  );
+  return (
+    <div
+      ref={box}
+      role='group'
+      aria-label={label}
+      tabIndex={overflows ? 0 : undefined}
+      {...props}
+    />
   );
 }

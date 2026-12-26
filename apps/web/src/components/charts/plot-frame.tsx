@@ -4,23 +4,24 @@ import {useWide} from '@/components/core/use-wide';
 
 import {PLOT_WIDTH, axisLabels, shareFromTop} from './value-scale';
 
-const SMALLEST_AXIS_CENTS = 150_000;
+const SMALLEST_AXIS = {cents: 150_000, counts: 100};
 
 type PlotFrameProps = {
   ticks: readonly number[];
   y: (cents: number) => number;
   roomFor?: readonly number[];
-  currency: string;
+  currency: string | null;
   children: ReactNode;
 };
 
 export function PlotFrame({ticks, y, roomFor = [], currency, children}: PlotFrameProps) {
   const wide = useWide();
+  const smallest = currency === null ? SMALLEST_AXIS.counts : SMALLEST_AXIS.cents;
   const labels = axisLabels(ticks, currency, wide);
   const room = [
     ...labels,
     ...axisLabels(roomFor, currency, wide),
-    ...axisLabels([SMALLEST_AXIS_CENTS], currency, wide),
+    ...axisLabels([smallest], currency, wide),
   ];
   return (
     <div

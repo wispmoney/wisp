@@ -1,0 +1,42 @@
+import {cn} from '@/utils/cn';
+
+const TONES = {usual: 'bg-ink-faint', problem: 'bg-negative'} as const;
+
+type ShareBarProps = {share: number; tone?: keyof typeof TONES};
+
+export function ShareBar({share, tone = 'usual'}: ShareBarProps) {
+  return (
+    <span
+      aria-hidden
+      className='block h-impact-track overflow-hidden rounded-full bg-surface forced-colors:border forced-colors:border-forced-edge'
+    >
+      <span
+        className={cn('block h-full rounded-full forced-colors:bg-forced-edge', TONES[tone])}
+        style={{width: `${Math.min(1, share) * 100}%`}}
+      />
+    </span>
+  );
+}
+
+type MeterProps = {
+  label: string;
+  value: number;
+  max: number;
+  valueText: string;
+  tone?: keyof typeof TONES;
+};
+
+export function Meter({label, value, max, valueText, tone}: MeterProps) {
+  return (
+    <div
+      role='meter'
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={Math.min(value, max)}
+      aria-valuetext={valueText}
+    >
+      <ShareBar share={max > 0 ? value / max : 0} tone={tone} />
+    </div>
+  );
+}
