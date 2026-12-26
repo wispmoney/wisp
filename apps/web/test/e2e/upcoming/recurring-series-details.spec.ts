@@ -603,9 +603,15 @@ for (const width of [320, 1280]) {
       await cancelSwitch(page).click();
       await expect(cancelSwitch(page)).toBeChecked();
       await expect(hide).toBeEnabled();
-      await expect(hide).toHaveAccessibleDescription(/Couldn't hide this recurring payment/);
       await expectNoHorizontalOverflow(page);
     });
+    await detail(page)
+      .getByRole('list', {name: 'Payments to Example Gym'})
+      .getByRole('link')
+      .first()
+      .click();
+    await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+    await expect(hide).toHaveAccessibleDescription(/Couldn't hide this recurring payment/);
 
     await page.unroute('**/recurring-series/*/hidden');
     await hide.click();

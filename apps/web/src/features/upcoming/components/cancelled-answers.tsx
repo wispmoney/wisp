@@ -53,9 +53,14 @@ export function CancelAnswer({
 }) {
   const isOnline = useIsOnline();
   const button = useRef<HTMLButtonElement>(null);
-  const {retry: save} = useRetry(button, () => update(change, 'answer'), placeAfterQuestion);
   const isOwn = (other: SeriesChange | null | undefined) =>
     other?.kind === change.kind && isAskedOn(other) === isAskedOn(change);
+  const failed = failedAnswer && isOwn(failedAnswer) ? failedAnswer : null;
+  const {retry: save} = useRetry(
+    button,
+    () => update(failed ?? change, 'answer'),
+    placeAfterQuestion,
+  );
   const isSaving = saving?.place === 'answer' && isOwn(saving.change);
   return (
     <Button
@@ -63,7 +68,7 @@ export function CancelAnswer({
       variant='text'
       busy={isSaving}
       busyLabel='Saving…'
-      failed={isOwn(failedAnswer)}
+      failed={failed !== null}
       disabled={!isOnline || (isPending && !isSaving)}
       onClick={save}
     >

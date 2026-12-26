@@ -5,7 +5,6 @@ import {useEffect, useRef, useState} from 'react';
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
@@ -13,7 +12,11 @@ import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {usePanelContent} from '../hooks/use-panel-content';
 import {chartTitle, paymentPoints} from '../utils/payment-points';
 import {OpenedPayment} from './opened-payment';
-import {type PressedPayment, RecurringSeriesDetail} from './recurring-series-detail';
+import {
+  type PanelBanks,
+  type PressedPayment,
+  RecurringSeriesDetail,
+} from './recurring-series-detail';
 
 type Shown = {id: string; series: RecurringSeries};
 
@@ -21,7 +24,7 @@ type SeriesPanelProps = {
   shown: Shown | null;
   baseCurrency: string | null;
   asOf: string;
-  awaited: (item: MonthItem) => string[];
+  awaited: PanelBanks;
   host: HTMLElement | null;
   onClose: () => void;
   opener: () => HTMLElement | null;
@@ -96,9 +99,9 @@ function Session({
     };
   }, [open, paymentId]);
   const updates = useUpdateRecurringSeries(series);
-  const {trackOpen} = updates;
+  const {trackShown} = updates;
   const isShown = open && paymentId === null;
-  useEffect(() => trackOpen(isShown), [trackOpen, isShown]);
+  useEffect(() => trackShown(isShown), [trackShown, isShown]);
   const pressedRef = useRef<PressedPayment | null>(null);
 
   const Table = loading.content?.PaymentTable;

@@ -6,11 +6,13 @@ import type {
 } from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
+import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
@@ -99,11 +101,12 @@ for (const width of [390, 1280]) {
       const failed = page.getByText("Couldn't mark this as cancelled. Try again.");
       await expect(toasts(page).filter({has: failed})).toBeVisible();
       expect(await countAfterToasts(page, failed.filter({visible: true}))).toBe(1);
-      await expect(say).toBeEnabled();
+      const tryAgain = late.getByRole('button', {name: 'Try again'});
+      await expect(tryAgain).toBeFocused();
       await toasts(page).getByRole('button', {name: 'Close'}).click();
       await page.unroute('**/recurring-series/*/cancelled');
 
-      await say.click();
+      await tryAgain.click();
       await expect(late).toBeHidden();
       await expect(row(page, ENERGY)).toHaveCount(0);
       await expect(leftThisMonth(page)).toHaveText('Left to pay in October€0.00');
@@ -143,6 +146,7 @@ for (const width of [390, 1280]) {
       await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
       await expect(row(taken, STREAMING)).toContainText('€14.99');
       await expectNoHorizontalOverflow(page);
+      await expectLoaded(page);
       const asked = await boxOf(row(taken, STREAMING));
       await page.context().setOffline(true);
       await expect(taken).toContainText('Offline\u00a0· Connect to change this');
@@ -168,6 +172,7 @@ for (const width of [390, 1280]) {
         'You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.',
       );
       const lastOne = warning.getByRole('button', {name: 'It was the last one'});
+      await expectLoaded(detail(page));
       await animationsSettled(detail(page));
       const before = await boxOf(warning);
       const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
@@ -218,3 +223,66 @@ for (const width of [390, 1280]) {
     });
   });
 }
+
+const takenOn = (days: string[], answered: string[] = []) => {
+  const [paidSince, seen] = [days, answered].map((dates) =>
+    dates.map((date) => ({
+      id: `00000000-0000-4000-8000-0000${date.split('-').join('')}`,
+      date,
+      amount: '14.99',
+    })),
+  );
+  return recurringLists([
+    recurringSeries({
+      key: 'a'.repeat(32),
+      name: STREAMING,
+      status: 'ENDED',
+      lastDate: '2026-10-10',
+      cancellation: {on: '2026-10-01', paidSince, answered: seen.map(({id}) => id)},
+    }),
+  ]);
+};
+
+test.describe('when an answer about a cancelled bill is not saved', () => {
+  test.use({viewport: {width: 1280, height: 844}, storageState: {cookies: [], origins: []}});
+
+  for (const {place, open} of [
+    {place: 'on Upcoming', open: (page: Page) => section(page, 'Paid after you cancelled')},
+    {
+      place: 'in its details',
+      open: async (page: Page) => {
+        await row(page, STREAMING).getByRole('button').first().click();
+        return detail(page).locator('[data-paid-since]');
+      },
+    },
+  ])
+    test(`${place}, Try again repeats the answer that was not saved, and a payment that came meanwhile is told`, async ({
+      page,
+    }) => {
+      const cancelling = '**/recurring-series/*/cancelled';
+      await mockRecurringPage(page, takenOn(['2026-10-03']));
+      await page.goto('/upcoming');
+      const warning = await open(page);
+      const refuse = await holdRequests(page, cancelling, {
+        then: (route) => fulfillError(route, 500),
+      });
+      await warning.getByRole('button', {name: 'It was the last one'}).click();
+      await mockRecurringPage(page, takenOn(['2026-10-03', '2026-10-10']));
+      refuse();
+      const listed = section(page, 'Paid after you cancelled');
+      await expect(listed).toContainText('2 payments, latest 10 Oct');
+
+      const save = await holdRequests(page, cancelling, {
+        then: (route) => route.fulfill({status: 204}),
+      });
+      await warning.getByRole('button', {name: 'Try again'}).click();
+      await mockRecurringPage(page, takenOn(['2026-10-10'], ['2026-10-03']));
+      save();
+
+      await expect(listed).toContainText('Paid 10 Oct');
+      await expect(warning.getByRole('button', {name: 'It was the last one'})).toBeVisible();
+      expect(save.held.map((request) => request.postDataJSON() as unknown)).toEqual([
+        {cancelledOn: '2026-10-01', answered: ['00000000-0000-4000-8000-000020261003']},
+      ]);
+    });
+});

@@ -4,6 +4,8 @@ import {notice} from '@/components/core/notice';
 import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
+const SHOWN = {};
+
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
   {
@@ -26,6 +28,10 @@ export function useFailureReport(
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
     if (open) setText(undefined);
+  }, []);
+
+  const trackShown = useCallback((shown: boolean) => {
+    openingRef.current = shown ? SHOWN : null;
   }, []);
 
   const attempt = useCallback(
@@ -51,5 +57,5 @@ export function useFailureReport(
     return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
   }, [message, longer, text]);
 
-  return {failed: text !== undefined, inPlace, giveWay, trackOpen, attempt};
+  return {failed: text !== undefined, inPlace, giveWay, trackOpen, trackShown, attempt};
 }

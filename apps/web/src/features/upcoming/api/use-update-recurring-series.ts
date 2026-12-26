@@ -37,7 +37,7 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     cancelled: useFailureReport(failedTexts('cancelled', series)),
     answer: useFailureReport(failedTexts('cancelled', series)),
   };
-  const [answered, setAnswered] = useState<SeriesChange | null>(null);
+  const [failedAnswer, setFailedAnswer] = useState<SeriesChange | null>(null);
   const refresh = ({change}: Save) =>
     Promise.all([
       queryClient.invalidateQueries({
@@ -58,12 +58,13 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
   const save = async (next: Save, isUndo: boolean) => {
     const {change} = next;
     const known = new Set(listedSeries().map(({key}) => key));
-    if (next.place === 'answer') setAnswered(change);
+    if (next.place === 'answer') setFailedAnswer(null);
     const fail = failures[next.place].attempt(failedText(change));
     try {
       await mutateAsync(next);
     } catch (error) {
       fail(error);
+      if (next.place === 'answer') setFailedAnswer(change);
       return;
     }
     const id = `recurring-${change.kind}-${change.series.key}`;
@@ -79,13 +80,13 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     notice(savedText(change), isUndo ? {} : {id, action: {label: 'Undo', run: undo}});
   };
 
-  const {trackOpen: trackHidden} = failures.hidden;
-  const {trackOpen: trackLinked} = failures.linked;
-  const {trackOpen: trackCancelled} = failures.cancelled;
-  const {trackOpen: trackAnswer} = failures.answer;
-  const trackOpen = useCallback(
-    (open: boolean) => {
-      for (const track of [trackHidden, trackLinked, trackCancelled, trackAnswer]) track(open);
+  const {trackShown: trackHidden} = failures.hidden;
+  const {trackShown: trackLinked} = failures.linked;
+  const {trackShown: trackCancelled} = failures.cancelled;
+  const {trackShown: trackAnswer} = failures.answer;
+  const trackShown = useCallback(
+    (shown: boolean) => {
+      for (const track of [trackHidden, trackLinked, trackCancelled, trackAnswer]) track(shown);
     },
     [trackHidden, trackLinked, trackCancelled, trackAnswer],
   );
@@ -96,8 +97,8 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     isPending,
     saving: isPending ? (variables ?? null) : null,
     failures,
-    failedAnswer: failures.answer.failed ? answered : null,
-    trackOpen,
+    failedAnswer,
+    trackShown,
   };
 }
 
