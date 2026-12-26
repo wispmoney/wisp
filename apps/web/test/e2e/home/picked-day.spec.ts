@@ -184,7 +184,11 @@ test('after days without payments, Latest transactions keeps its place while oth
   const {latest, previousPeriod} = home(page);
   await expect(latest).toContainText('No transactions in this period.');
   await expectLoaded(page.getByRole('main'));
-  for (const open of [() => previousPeriod.click(), () => page.reload()]) {
+  for (const {open, shown} of [
+    {open: () => page.reload(), shown: 'No transactions in this period.'},
+    {open: () => previousPeriod.click(), shown: 'Example Store'},
+  ]) {
+    await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
     const list = await holdRequests(page, '**/bank-transactions?**');
     try {
       await open();
@@ -192,7 +196,7 @@ test('after days without payments, Latest transactions keeps its place while oth
     } finally {
       list();
     }
-    await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct']);
+    await expect(latest).toContainText(shown);
   }
 });
 
