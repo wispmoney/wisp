@@ -256,7 +256,7 @@ test("on a desktop, a payment's tag picker keeps its size and place while the ta
   await expect(picker.getByRole('alert')).toHaveCount(0);
   await option('Example work').click();
   await save.click();
-  const places = await watchPlace(picker);
+  const places = await watchPlace(picker.locator('xpath=..'));
   await retry.click();
   await expect(picker).toBeHidden();
   expect(await places.evaluate((seen) => [...seen])).toHaveLength(1);

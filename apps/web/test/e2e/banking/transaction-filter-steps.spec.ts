@@ -11,7 +11,7 @@ import {openHistory, openLayer} from '../../utils/transaction-filters';
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-const GONE_MERCHANT = '00000000-0000-4000-8000-000000000000';
+const GONE_MERCHANT = `b_${'0'.repeat(32)}`;
 const MERCHANTS = /\/merchants(\?|$)/;
 
 const watchHeights = (layer: Locator) =>
