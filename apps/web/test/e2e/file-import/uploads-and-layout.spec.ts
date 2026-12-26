@@ -1,5 +1,10 @@
 import type {Locator, Page, Request, Route} from '@playwright/test';
-import type {BankImportDoubtfulRow, BankImportList, BankImportNeverSentRow} from '@wisp/contracts';
+import type {
+  BankImportDoubtfulRow,
+  BankImportLayout,
+  BankImportList,
+  BankImportNeverSentRow,
+} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
@@ -562,6 +567,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await page.setViewportSize({width: 390, height: 844});
     await mockLongAccounts(page);
     await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await mockApi<BankImportLayout[]>(page, `${API_URL}/bank-imports/layouts`, []);
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 

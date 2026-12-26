@@ -529,8 +529,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const yours = dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
     await expect(yours).toHaveText([
-      /^Example Bank\s*Added today\s*Remove$/,
-      /^Example Savings Bank\s*Added 1 Oct\s*Remove$/,
+      /^Example Bank\s*Added today/,
+      /^Example Savings Bank\s*Added 1 Oct/,
     ]);
     const remove = dialog.getByRole('button', {name: 'Remove Example Bank'});
     const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
