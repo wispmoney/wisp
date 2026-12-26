@@ -278,6 +278,7 @@ test('a reload of a chosen period, and going back to it, loads with the rows it 
     await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
     await page.reload();
     await expect(section('By category').locator('[aria-busy="true"]')).toBeVisible();
+    await expect(section('Stands out this month')).toContainText('€');
     await expect(section('Coming up')).toContainText('Example Mobile');
     expect(layoutShifts(loaded, await places())).toEqual([]);
   } finally {
