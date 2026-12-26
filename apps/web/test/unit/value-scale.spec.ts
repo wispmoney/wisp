@@ -13,6 +13,15 @@ test('an axis for amounts always holds zero', () => {
   expect(labelled([])).toEqual([0, 1, 2, 3]);
 });
 
+test('an axis for counts goes up in whole numbers', () => {
+  const ticks = (values: number[]) => valueScale(values, {smallest: 1}).ticks;
+  expect(ticks([0, 0])).toEqual([0, 1, 2, 3]);
+  expect(ticks([5])).toEqual([0, 2, 4, 6]);
+  expect(ticks([54])).toEqual([0, 20, 40, 60]);
+  expect(axisLabels([0, 500, 1000, 1500], null, false)).toEqual(['0', '500', '1k', '1.5k']);
+  expect(axisLabels([0, 500, 1000, 1500], null, true)).toEqual(['0', '500', '1,000', '1,500']);
+});
+
 test('an axis for balances holds zero only when a balance comes near it', () => {
   expect(labelled([9_400_000, 9_450_000], 'when-near')).toEqual([
     93_800, 94_000, 94_200, 94_400, 94_600,

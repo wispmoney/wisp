@@ -480,21 +480,6 @@
       "count": 1
     }
   },
-  "src/features/operator/components/operator-controls.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
-  "src/features/operator/components/operator-panels.tsx": {
-    "design/values": {
-      "count": 24
-    }
-  },
-  "src/features/operator/components/stats-page.tsx": {
-    "design/values": {
-      "count": 9
-    }
-  },
   "src/features/reporting-currency/components/reporting-currency-row.tsx": {
     "design/values": {
       "count": 3

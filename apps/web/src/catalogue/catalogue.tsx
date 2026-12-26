@@ -1729,6 +1729,9 @@ export function Catalogue() {
               <Button data-sample='field-button' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
               </Button>
+              <Button data-sample='field-button-locked' variant='field' locked>
+                Save
+              </Button>
               <Button
                 data-sample='field-button-active'
                 variant='field'
