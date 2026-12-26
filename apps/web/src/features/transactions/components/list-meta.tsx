@@ -17,7 +17,7 @@ export function ListMeta({failed, longest, action, inactive = false, children}: 
       inert={inactive || undefined}
       data-testid='list-meta'
       className={cn(
-        '@container font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
+        '@container min-h-meta font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
         inactive && '[&_button]:opacity-80',
       )}
     >
