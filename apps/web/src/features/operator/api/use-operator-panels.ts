@@ -1,4 +1,10 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type QueryClient,
+  type QueryKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   NotCountedRequest,
   NotCountedResult,
@@ -30,21 +36,30 @@ export const useOperatorSettings = () =>
 export const useOperatorChanges = () =>
   useQuery<OperatorChanges, HttpError>(operatorQuery('/operator/changes'));
 
+const SETTINGS = operatorQueryKey('/operator/settings');
+const CHANGES = operatorQueryKey('/operator/changes');
+
+// TanStack Query: a first read that is still pending is not started again by an invalidation.
+const readAgain = (queryClient: QueryClient, ...keys: QueryKey[]) =>
+  Promise.all(
+    keys.map(async (queryKey) => {
+      await queryClient.cancelQueries({queryKey});
+      await queryClient.invalidateQueries({queryKey});
+    }),
+  );
+
 export function useUpdateOperatorSettings() {
   const queryClient = useQueryClient();
   return useMutation({
+    scope: {id: 'operator-settings'},
     mutationFn: (update: OperatorControlSettingsUpdate) =>
       api.patch<OperatorControlSettings>('/operator/settings', update),
-    onMutate: () => queryClient.cancelQueries({queryKey: operatorQueryKey('/operator/settings')}),
-    onSuccess: (settings) => {
-      queryClient.setQueryData(operatorQueryKey('/operator/settings'), settings);
-      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});
-      void queryClient.invalidateQueries({queryKey: SUPPORT_BANNER_QUERY_KEY});
+    onSuccess: async (settings) => {
+      await queryClient.cancelQueries({queryKey: SETTINGS});
+      queryClient.setQueryData(SETTINGS, settings);
+      void readAgain(queryClient, CHANGES, SUPPORT_BANNER_QUERY_KEY);
     },
-    onError: () => {
-      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/settings')});
-      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});
-    },
+    onError: () => void readAgain(queryClient, SETTINGS, CHANGES),
   });
 }
 
@@ -55,9 +70,8 @@ export function useSetNotCounted() {
       api.put<NotCountedResult>('/operator/not-counted', request),
     onSuccess: ({matched}) => {
       if (!matched) return;
-      for (const path of ['/operator/changes', '/operator/stats', '/operator/banks']) {
-        void queryClient.invalidateQueries({queryKey: operatorQueryKey(path)});
-      }
+      const paths = ['/operator/stats', '/operator/banks'];
+      void readAgain(queryClient, CHANGES, ...paths.map(operatorQueryKey));
     },
   });
 }
