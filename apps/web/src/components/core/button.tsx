@@ -62,6 +62,11 @@ const WIDTHS = {
   content: 'w-auto px-6',
   'content-when-wide': 'wide:w-auto wide:px-6',
 } as const;
+const LABEL_LOOKS = {
+  long: 'px-2 text-button-long',
+  count: 'px-2 text-button-count',
+  'why-off': 'bg-surface px-2 text-button-long text-ink-soft disabled:opacity-100',
+} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
   start: cn(
@@ -206,6 +211,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
+        labelLook?: keyof typeof LABEL_LOOKS;
         tone?: undefined;
       } & FilledWidth)
     | {
@@ -214,6 +220,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
         height?: 'row' | 'line';
+        labelLook?: undefined;
         tone?: keyof typeof TONES;
       }
     | {
@@ -222,6 +229,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
+        labelLook?: undefined;
         tone?: undefined;
       }
   );
@@ -242,6 +250,7 @@ export function Button({
   height = 'row',
   tone = 'action',
   width = 'full',
+  labelLook,
   className,
   children,
   onClick,
@@ -333,6 +342,7 @@ export function Button({
         VARIANTS[variant],
         variant === 'text' && [TEXT_HEIGHTS[height], TONES[tone]],
         WIDTHS[width],
+        labelLook && LABEL_LOOKS[labelLook],
         BLEEDS[bleeds],
         className,
       )}

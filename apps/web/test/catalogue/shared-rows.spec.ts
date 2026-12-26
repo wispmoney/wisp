@@ -62,6 +62,12 @@ const wordsAt = (part: Locator, words: string) =>
     throw new Error(`No text starts with ${words}`);
   }, words);
 
+async function openWithRetriesHeld(page: Page) {
+  await page.clock.install();
+  await openSections(page, {sections: ['property-rows', 'failed-loads']});
+  await page.clock.pauseAt(Date.now() + 1_000);
+}
+
 for (const [size, title] of [
   ['line', "Couldn't load your tags"],
   ['section', "Couldn't load your balance"],
@@ -70,7 +76,7 @@ for (const [size, title] of [
   test(`a failed load, ${size} size: a try that fails is said again in place, one that works hands focus on`, async ({
     page,
   }) => {
-    await openCatalogue(page);
+    await openWithRetriesHeld(page);
     const part = sample(page, `retry-${size}`);
     const alert = part.getByRole('alert');
     const retry = part.getByRole('button');
@@ -102,6 +108,7 @@ for (const [size, title] of [
     expect(await said()).toBe(0);
     await retry.press('Enter');
 
+    await page.clock.runFor(600);
     await expect(retry).not.toHaveAttribute('aria-disabled');
     await expect(retry).toHaveAccessibleName('Try again');
     await expect(retry).toBeFocused();
@@ -109,6 +116,8 @@ for (const [size, title] of [
     await expect.poll(said).toBeGreaterThan(0);
 
     await retry.press('Enter');
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await page.clock.resume();
     await expect(alert).toHaveCount(0);
     await expect(part.getByRole('button', {name: 'See all'})).toBeFocused();
   });
@@ -126,15 +135,17 @@ for (const {what, move, rests} of [
   },
 ])
   test(`${what} during a try that works keeps focus where the person put it`, async ({page}) => {
-    await openCatalogue(page);
+    await openWithRetriesHeld(page);
     const part = sample(page, 'retry-section');
     const retry = part.getByRole('button');
     await retry.press('Enter');
     await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await page.clock.runFor(600);
     await expect(retry).not.toHaveAttribute('aria-disabled');
     await retry.press('Enter');
     await expect(retry).toHaveAttribute('aria-disabled', 'true');
     await move(page);
+    await page.clock.resume();
     await expect(part.getByRole('button', {name: 'See all'})).toBeVisible();
     await nextFrames(page);
     await expect(rests(page)).toBeFocused();

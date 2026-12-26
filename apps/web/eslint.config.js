@@ -116,6 +116,21 @@ export const THEME_SYNTAX = [
   },
 ];
 
+const LOOK_AT_PLACE_OF_USE = {
+  'a box with no look of its own: what it holds decides': {
+    components: ['ScrollArea', 'FigureRoom'],
+    looks: ['border', 'corner', 'least size', 'padding'],
+  },
+  'an amount takes the ink of the line it stands in, struck through when left out': {
+    components: ['Figure'],
+    looks: ['colour', 'line'],
+  },
+  'a grey bar stands for text and is as high as that text': {
+    components: ['WordBone'],
+    looks: ['type'],
+  },
+};
+
 const TEST_ID_REASONS = {
   'a chart mark, which has no role or name': [
     'balance-line',
@@ -229,6 +244,12 @@ export default [
     ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
     plugins: {design},
     rules: {'design/values': 'error'},
+  },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/core/**'],
+    plugins: {design},
+    rules: {'design/restyle': ['error', {reasons: LOOK_AT_PLACE_OF_USE}]},
   },
   {
     files: ['src/**/*.{ts,tsx}'],

@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUp,
   CalendarDays,
   ChartNoAxesCombined,
   Check,
@@ -37,17 +38,18 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
+import {LineBone, WordBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {PageColumns, PageFrame, TitleRow} from '@/components/core/page-columns';
+import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
-import {SectionHeading} from '@/components/core/section-heading';
+import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
-import {Total} from '@/components/core/total';
+import {SmallCents, Total} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
@@ -75,35 +77,39 @@ import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
 
-function SampleBar({
-  sample,
-  selected,
-  children,
-  ...props
-}: Pick<
-  ComponentProps<typeof SelectionBar>,
-  'instead' | 'reason' | 'isCancelDisabled' | 'children'
-> & {
-  sample: string;
-  selected: number;
-}) {
-  const [isAll, setIsAll] = useState(false);
+const BAR = {
+  label: 'Sample selection',
+  matching: 1284,
+  isAll: false,
+  onAll: () => undefined,
+  onNone: () => undefined,
+  onCancel: () => undefined,
+  isFloating: false,
+} as const;
+
+const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
+
+function FloatingBarDemo() {
+  const [isShown, setIsShown] = useState(false);
   return (
-    <div data-sample={sample}>
-      <SelectionBar
-        label='Sample selection'
-        selected={isAll ? 1284 : selected}
-        matching={1284}
-        isAll={isAll}
-        onAll={() => setIsAll(true)}
-        onNone={() => setIsAll(false)}
-        onCancel={() => undefined}
-        isFloating={false}
-        {...props}
+    <>
+      <Button
+        data-sample='bar-floating-open'
+        variant='soft'
+        onClick={() => setIsShown(true)}
+        onKeyDown={({key}) => key === 'Escape' && setIsShown(false)}
       >
-        {children ?? <BarAction icon={<Shapes />}>Category</BarAction>}
-      </SelectionBar>
-    </div>
+        Choose rows
+      </Button>
+      {isShown && (
+        <div data-sample='bar-floating'>
+          <span className='font-text text-detail text-ink-quiet'>3 rows chosen</span>
+          <SelectionBar {...BAR} isFloating selected={3} onCancel={() => setIsShown(false)}>
+            {BAR_ACTION}
+          </SelectionBar>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -302,7 +308,13 @@ const SAMPLE_NAV = [
   },
 ];
 
-function FigurePair({sample, figures}: {sample: string; figures: string[]}) {
+function FigurePair({
+  sample,
+  figures,
+}: {
+  sample: 'figure-pair' | 'figure-pair-wrapped';
+  figures: string[];
+}) {
   const longest = longestOf(figures.map((text) => ({text})));
   return (
     <FigureRoom as='pair' longest={longest} data-sample={sample}>
@@ -335,18 +347,16 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
 const LONG_FIGURE = '−€123,456,789.12';
 
 function FigureSizes() {
-  return Object.entries(FIGURE_SIZES).map(([size, name]) => (
-    <Specimen key={size} state={`${name}, at rest and fitted`}>
-      {[
-        ['', '€12.50', 'w-60'],
-        ['-fitted', LONG_FIGURE, 'w-28'],
-      ].map(([state, text, width]) => (
+  return (Object.keys(FIGURE_SIZES) as (keyof typeof FIGURE_SIZES)[]).map((size) => (
+    <Specimen key={size} state={`${FIGURE_SIZES[size]}, at rest and fitted`}>
+      {(
+        [
+          ['', '€12.50', 'w-60'],
+          ['-fitted', LONG_FIGURE, 'w-28'],
+        ] as const
+      ).map(([state, text, width]) => (
         <div key={state} className={cn('@container font-text', width)}>
-          <Figure
-            data-sample={`figure-${size}${state}`}
-            size={size as keyof typeof FIGURE_SIZES}
-            longest={{text}}
-          >
+          <Figure data-sample={`figure-${size}${state}`} size={size} longest={{text}}>
             {text}
           </Figure>
         </div>
@@ -355,7 +365,7 @@ function FigureSizes() {
   ));
 }
 
-function FigureLine({sample, text}: {sample: string; text: string}) {
+function FigureLine({sample, text}: {sample: 'figure-line' | 'figure-line-wrapped'; text: string}) {
   return (
     <div data-sample={sample} className='flex flex-wrap items-center gap-x-3'>
       <FigureRoom longest={{text}}>
@@ -368,13 +378,16 @@ function FigureLine({sample, text}: {sample: string; text: string}) {
   );
 }
 
-function FigureColumn({sample, text}: {sample: string; text: string}) {
+function FigureColumn({
+  sample,
+  text,
+}: {
+  sample: 'figure-column' | 'figure-column-wide';
+  text: string;
+}) {
   return (
-    <FigureRoom as='column' longest={{text}}>
-      <div
-        data-sample={sample}
-        className='grid grid-cols-[minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column))] font-text'
-      >
+    <FigureRoom as='column' longest={{text}} data-sample={sample}>
+      <div className='grid grid-cols-[minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column))] font-text'>
         <span>Merchant</span>
         <span className='text-right text-amount'>{text}</span>
       </div>
@@ -442,11 +455,7 @@ export function Catalogue() {
 
       <Chapter id='values' title='Space, corners, depth and motion'>
         <ValueList names={VALUES} />
-        <div
-          data-sample='shadow-float'
-          className='mt-6 h-16 rounded-input bg-paper shadow-float'
-          aria-hidden
-        />
+        <div className='mt-6 h-16 rounded-input bg-paper shadow-float' aria-hidden />
       </Chapter>
 
       <Chapter id='total' title='Totals and headings'>
@@ -454,6 +463,11 @@ export function Catalogue() {
           <Specimen state='Amount'>
             <span data-sample='total'>
               <Total amount={1879.13} currency='EUR' />
+            </span>
+          </Specimen>
+          <Specimen state='Its cents, in a line that sets the size'>
+            <span data-sample='small-cents' className='font-text text-copy text-ink'>
+              <SmallCents amount={1879.13} currency='EUR' />
             </span>
           </Specimen>
           <Specimen state='Large amount'>
@@ -543,6 +557,11 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Heading of a message'>
+            <div data-sample='message-heading'>
+              <MessageHeading title='Your data is on its way' />
+            </div>
+          </Specimen>
           <Specimen state='Long heading'>
             <div data-sample='section-heading-long'>
               <SectionHeading title={LONG_NAME} />
@@ -576,6 +595,19 @@ export function Catalogue() {
             <Button data-sample='primary-disabled' disabled>
               Show 6 transactions
             </Button>
+          </Specimen>
+          <Specimen state='Long label in a narrow place, a count, and why it is off'>
+            <div className='@container flex w-60 flex-col gap-2'>
+              <Button data-sample='primary-long' labelLook='long'>
+                Change 6 transactions
+              </Button>
+              <Button data-sample='primary-count' labelLook='count'>
+                Show 6 transactions
+              </Button>
+              <Button data-sample='primary-why-off' labelLook='why-off' disabled>
+                Connect to save
+              </Button>
+            </div>
           </Specimen>
           <Specimen state='Waiting'>
             <form>
@@ -884,6 +916,14 @@ export function Catalogue() {
 
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
+          <Specimen state='Button that reads as text'>
+            <p className='font-text text-copy text-ink'>
+              Wrong address?{' '}
+              <Button data-sample='button-inline' variant='inline'>
+                Sign up again
+              </Button>
+            </p>
+          </Specimen>
           <Specimen state='Default'>
             <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
@@ -988,7 +1028,13 @@ export function Catalogue() {
             <IconButton data-sample='icon-press' data-force='press' label='Close' icon={<X />} />
           </Specimen>
           <Specimen state='Disabled'>
-            <IconButton disabled label='Close' icon={<X />} />
+            <IconButton disabled data-sample='icon-disabled' label='Close' icon={<X />} />
+          </Specimen>
+          <Specimen state='On its own fill'>
+            <IconButton data-sample='icon-soft' variant='soft' label='Move up' icon={<ArrowUp />} />
+          </Specimen>
+          <Specimen state='In the ink colour'>
+            <IconButton data-sample='icon-inverse' variant='inverse' label='Close' icon={<X />} />
           </Specimen>
           <Specimen state='Locked, keeps the focus'>
             <IconButton locked data-sample='icon-locked' label='Next' icon={<ChevronRight />} />
@@ -1334,6 +1380,18 @@ export function Catalogue() {
               </ScrollArea>
             </div>
           </Specimen>
+          <Specimen state='Scroll area beside the page: with nothing to scroll, the page scrolls'>
+            <div data-sample='scroll-beside'>
+              <ScrollArea
+                isBesidePage
+                data-side-scroller=''
+                label='Beside the page'
+                className='h-24'
+              >
+                <p className='py-3 font-text'>Nothing to scroll here</p>
+              </ScrollArea>
+            </div>
+          </Specimen>
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
@@ -1348,6 +1406,7 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Mark of a chosen category'>
+            <Mark data-sample='mark-effect' size='effect' icon={<ShoppingBasket />} />
             <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
           </Specimen>
           <Specimen state='Mark beside a category name in a table'>
@@ -1447,6 +1506,15 @@ export function Catalogue() {
               secondValue='−€23.40'
             />
           </Specimen>
+          <Specimen state='Detail on as many lines as it needs'>
+            <Row
+              data-sample='row-wrapped'
+              look='wrapped'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail={LONG_NAME}
+            />
+          </Specimen>
           <Specimen state='The same without a second amount'>
             <Row
               data-sample='row-cells-usual'
@@ -1520,6 +1588,20 @@ export function Catalogue() {
                   sideLabel='Side column'
                 />
               </PageFrame>
+            </div>
+          </Specimen>
+          <Specimen state='Page columns that keep a height, and a side column of its own'>
+            <div data-sample='page-columns-kept'>
+              <PageColumns
+                minHeight={180}
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+              />
+            </div>
+            <div data-sample='side-column' className='wide:grid wide:grid-cols-2'>
+              <GroupHeading title='Main column' value='−€42.10' />
+              <SideColumn label='Side column of its own'>
+                <GroupHeading title='Side column' value='+€12.00' />
+              </SideColumn>
             </div>
           </Specimen>
           <Specimen state='Page title row, at rest and with the page scrolled under it'>
@@ -1675,6 +1757,17 @@ export function Catalogue() {
                 noun='transactions'
                 failure={null}
               />
+              <div data-sample='list-end-cells'>
+                <ListEnd
+                  cells
+                  pages={{...NEXT_PAGES, isFetchingNextPage: true}}
+                  loaded={50}
+                  total={120}
+                  pageSize={50}
+                  noun='transactions'
+                  failure={null}
+                />
+              </div>
               <div data-sample='list-end-failed'>
                 <ListEnd
                   pages={{...NEXT_PAGES, isFetchNextPageError: true}}
@@ -1703,69 +1796,91 @@ export function Catalogue() {
       <Chapter id='selection' title='Selection bar'>
         <div className='grid gap-6'>
           <Specimen state='Rows picked, with a hovered, a focused and an unavailable action'>
-            <SampleBar sample='bar' selected={3}>
-              <BarAction icon={<Shapes />} data-sample='bar-action' data-force='hover'>
-                Category
-              </BarAction>
-              <BarAction icon={<Tag />} data-sample='bar-focus' data-force='focus'>
-                Tag
-              </BarAction>
-              <BarAction icon={<CircleSlash2 />} data-sample='bar-unavailable' unavailable>
-                Leave out
-              </BarAction>
-            </SampleBar>
+            <div data-sample='bar'>
+              <SelectionBar {...BAR} selected={3}>
+                <BarAction icon={<Shapes />} data-sample='bar-action' data-force='hover'>
+                  Category
+                </BarAction>
+                <BarAction icon={<Tag />} data-sample='bar-focus' data-force='focus'>
+                  Tag
+                </BarAction>
+                <BarAction icon={<CircleSlash2 />} data-sample='bar-unavailable' unavailable>
+                  Leave out
+                </BarAction>
+              </SelectionBar>
+            </div>
+          </Specimen>
+          <Specimen state='All picked'>
+            <div data-sample='bar-all'>
+              <SelectionBar {...BAR} selected={1284} isAll>
+                {BAR_ACTION}
+              </SelectionBar>
+            </div>
+          </Specimen>
+          <Specimen state='At the foot of the page, until Cancel or Escape'>
+            <FloatingBarDemo />
           </Specimen>
           <Specimen state='Nothing picked yet'>
-            <SampleBar sample='bar-none' selected={0}>
-              <BarAction icon={<Shapes />} data-sample='bar-disabled' disabled>
-                Category
-              </BarAction>
-            </SampleBar>
+            <div data-sample='bar-none'>
+              <SelectionBar {...BAR} selected={0}>
+                <BarAction icon={<Shapes />} data-sample='bar-disabled' disabled>
+                  Category
+                </BarAction>
+              </SelectionBar>
+            </div>
           </Specimen>
           <Specimen state='Rows picked while offline'>
-            <SampleBar sample='bar-reason' selected={3} reason={'Offline\u00a0· Connect to save'}>
-              {null}
-            </SampleBar>
+            <div data-sample='bar-reason'>
+              <SelectionBar {...BAR} selected={3} reason={'Offline\u00a0· Connect to save'}>
+                {BAR_ACTION}
+              </SelectionBar>
+            </div>
           </Specimen>
           <Specimen state='Saving, when Cancel is off'>
-            <SampleBar
-              sample='bar-saving'
-              selected={1234567}
-              isCancelDisabled
-              instead={
-                <BarState icon={<RotateCcw />} busy>
-                  Saving…
-                </BarState>
-              }
-            >
-              {null}
-            </SampleBar>
+            <div data-sample='bar-saving'>
+              <SelectionBar
+                {...BAR}
+                selected={1234567}
+                isCancelDisabled
+                instead={
+                  <BarState icon={<RotateCcw />} busy>
+                    Saving…
+                  </BarState>
+                }
+              >
+                {BAR_ACTION}
+              </SelectionBar>
+            </div>
           </Specimen>
           <Specimen state='Unconfirmed'>
-            <SampleBar
-              sample='bar-unconfirmed'
-              selected={3}
-              instead={
-                <BarState icon={<RotateCcw />} onPress={() => undefined}>
-                  {"Couldn't confirm\u00a0· Check\u00a0again"}
-                </BarState>
-              }
-            >
-              {null}
-            </SampleBar>
+            <div data-sample='bar-unconfirmed'>
+              <SelectionBar
+                {...BAR}
+                selected={3}
+                instead={
+                  <BarState icon={<RotateCcw />} onPress={() => undefined}>
+                    {"Couldn't confirm\u00a0· Check\u00a0again"}
+                  </BarState>
+                }
+              >
+                {BAR_ACTION}
+              </SelectionBar>
+            </div>
           </Specimen>
           <Specimen state='Unconfirmed while offline'>
-            <SampleBar
-              sample='bar-offline'
-              selected={3}
-              instead={
-                <BarState icon={<RotateCcw />} unavailable>
-                  {'Offline\u00a0· Connect to check'}
-                </BarState>
-              }
-            >
-              {null}
-            </SampleBar>
+            <div data-sample='bar-offline'>
+              <SelectionBar
+                {...BAR}
+                selected={3}
+                instead={
+                  <BarState icon={<RotateCcw />} unavailable>
+                    {'Offline\u00a0· Connect to check'}
+                  </BarState>
+                }
+              >
+                {BAR_ACTION}
+              </SelectionBar>
+            </div>
           </Specimen>
         </div>
       </Chapter>
@@ -1783,6 +1898,14 @@ export function Catalogue() {
           <div data-sample='bones-cells'>
             <RowBones count={2} cells />
           </div>
+        </Specimen>
+        <Specimen state='A shape, and a word in a line of text'>
+          <div data-sample='bones-shape'>
+            <LineBone className='h-mark w-24' />
+          </div>
+          <p data-sample='bones-word' className='text-row'>
+            <WordBone className='w-24' />
+          </p>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>
           <div data-sample='bones-large' className='wide:w-1/2'>

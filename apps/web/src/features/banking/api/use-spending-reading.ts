@@ -52,7 +52,8 @@ export function useSpendingReading(asOf: string, choice: ReportChoice) {
   });
   return {
     pace: query.isPlaceholderData ? undefined : query.data,
-    shown: query.data,
+    data: query.data,
+    isPlaceholderData: query.isPlaceholderData,
     isError: query.isError,
     isPending: query.isPending,
     isPaused: query.isPaused,

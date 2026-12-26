@@ -14,7 +14,7 @@ type AccessStepProps = Pick<
 
 let accessPageShown = false;
 
-function AccessStep(page: AccessStepProps) {
+function AccessStep({children, ...page}: AccessStepProps) {
   // Chrome: counts text as the largest contentful paint only once it is painted visibly.
   const [follows] = useState(() => accessPageShown);
   const isKeyboardOpen = useHeightAboveKeyboard() !== null;
@@ -29,7 +29,9 @@ function AccessStep(page: AccessStepProps) {
       arrives={follows}
       data-testid='auth-content'
       {...page}
-    />
+    >
+      {children}
+    </StepPage>
   );
 }
 

@@ -115,28 +115,28 @@ export function SpendingReport({
 
   const {data: spending} = categories;
   const isUnknown = pace !== undefined && pace.scope.through === null;
-  const totalFailure = useHeldFailure(reading, !reading.pace, {
+  const totalFailure = useHeldFailure(reading, {
     scope: round,
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
-  const categoriesFailure = useHeldFailure(categories.read, !categories.read.data, {
+  const categoriesFailure = useHeldFailure(categories.read, {
     scope: round,
     section: {missing: !spending, reads: [reporting]},
   });
-  const merchantsFailure = useHeldFailure(merchants.read, !merchants.read.data, {
+  const merchantsFailure = useHeldFailure(merchants.read, {
     scope: round,
     section: {missing: !merchants.data, reads: [reporting]},
   });
-  const tagsFailure = useHeldFailure(tags.read, !tags.read.data, {
+  const tagsFailure = useHeldFailure(tags.read, {
     scope: round,
     section: {missing: !tags.data, reads: [reporting]},
   });
   const failures = {category: categoriesFailure, merchant: merchantsFailure, tag: tagsFailure};
-  const oneOffsFailure = useHeldFailure(oneOffs.read, !oneOffs.read.data, {
+  const oneOffsFailure = useHeldFailure(oneOffs.read, {
     scope: round,
     section: {missing: !oneOffs.data, reads: [reporting]},
   });
-  const changesFailure = useHeldFailure(changes.read, !changes.data, {scope: round});
+  const changesFailure = useHeldFailure(changes.read, {scope: round});
 
   const hasChanges = period.interval === 'month';
   const hasSettled = (answer: unknown, failure: unknown) => Boolean(answer ?? failure);
@@ -294,7 +294,7 @@ export function SpendingReport({
             unscoped={notes.unscoped}
             room={notes.room}
             startedAccounts={notes.startedAccounts}
-            fallbackCurrency={reading.shown?.baseCurrency ?? reporting.data?.currency ?? 'EUR'}
+            fallbackCurrency={reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR'}
             names={notes.names}
             chosen={accounts}
             openDay={search.day}

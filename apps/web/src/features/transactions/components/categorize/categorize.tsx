@@ -118,7 +118,7 @@ function CategorizeVisit({
     );
   }
   const reading = walk ? last : first;
-  const failure = useHeldFailure(reading, reading.data === undefined, {
+  const failure = useHeldFailure(reading, {
     scope: walk ? 'last' : 'first',
   });
 

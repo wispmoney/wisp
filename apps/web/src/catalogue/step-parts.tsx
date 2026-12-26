@@ -1,18 +1,19 @@
 import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {TextField} from '@/components/core/field';
-import type {FormMessageContent} from '@/components/core/form-message';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
+import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {Wordmark} from '@/components/core/wordmark';
+import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -20,227 +21,329 @@ const nothing = () => undefined;
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
 
-type Shown = {
-  second?: boolean;
-  holdsFoot?: boolean;
-  roomy?: boolean;
+const FAILED = "Couldn't start. Try again in a moment.";
+const TITLE = 'Connect Example Bank';
+const LONG_TITLE = `Connect ${LONG_NAME} ${UNBROKEN}`;
+const INTRO = 'You approve access there, then come back here.';
+const OVERLAY = 'fixed inset-0 z-50 bg-paper';
+const LONG_INTRO = `A link is on its way to ${UNBROKEN}@example.com.`;
+
+const FIELDS = (
+  <>
+    <TextField label='Email' />
+    <TextField label='Name' />
+  </>
+);
+const OTHER_WAY = (
+  <p>
+    Already have an account? <InlineLink to='/login'>Log in</InlineLink>
+  </p>
+);
+
+const FormTop = ({onClose}: {onClose: () => void}) => (
+  <>
+    <Wordmark />
+    <Button variant='text' onClick={onClose}>
+      Close
+    </Button>
+  </>
+);
+
+const POINTS = (
+  <>
+    <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
+      Your bank sets the date.
+    </StepPoint>
+    <StepPoint icon={<LogIn />} title='You approve it with your bank'>
+      Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
+      bank password.
+    </StepPoint>
+  </>
+);
+
+const CALM = (
+  <FailingLine failure={{text: undefined, room: [FAILED]}}>You can stop at any time.</FailingLine>
+);
+
+function Foot({
+  name = 'Example Bank',
+  children = CALM,
+  ...state
+}: {
+  name?: string;
   busy?: boolean;
   failed?: boolean;
-  long?: boolean;
-};
-
-const FIRST: Shown = {};
-const STATES: readonly [sample: string, words: string, state: Shown][] = [
-  ['step-page-open', 'First step, then the next', FIRST],
-  ['step-page-busy-open', 'On its way: Back and Close wait', {second: true, busy: true}],
-  ['step-page-failed-open', 'Failed in place', {second: true, failed: true}],
-  ['step-page-roomy-open', 'Room kept for a longer title', {second: true, roomy: true}],
-  [
-    'step-page-holds-foot-open',
-    'The way on stays while content arrives',
-    {second: true, holdsFoot: true},
-  ],
-  ['step-page-long-open', 'A long name', {second: true, long: true}],
-];
-
-function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
-  const [{second, busy = false, failed, long}, setShown] = useState(initial);
-  const {roomy, holdsFoot} = initial;
-  const name = long ? `${LONG_NAME} ${UNBROKEN}` : 'Example Bank';
+  children?: ReactNode;
+}) {
   return (
-    <div data-sample='step-page' className='fixed inset-0 z-50'>
+    <>
+      <Button {...state} busyLabel={`Taking you to ${name}…`}>
+        Continue to {name}
+      </Button>
+      <div className='w-full pt-2.5 text-detail'>{children}</div>
+    </>
+  );
+}
+
+type Moves = {show: (sample: SampleName) => void; close: () => void};
+
+const frame = ({close}: Moves) => ({
+  label: 'Sample steps',
+  onClose: close,
+  quiet: (
+    <Button variant='text' tone='quiet'>
+      What happens with your data
+    </Button>
+  ),
+});
+const second = (moves: Moves) => ({
+  ...frame(moves),
+  step: 'second',
+  place: 1,
+  leave: {label: 'Back', onLeave: () => moves.show('step-page-first')},
+});
+
+type SampleName =
+  | 'step-page-first'
+  | 'step-page-second'
+  | 'step-page-busy'
+  | 'step-page-failed'
+  | 'step-page-roomy'
+  | 'step-page-holds-foot'
+  | 'step-page-long'
+  | 'scroll-page'
+  | 'step-form'
+  | 'step-form-low'
+  | 'step-form-intro'
+  | 'step-form-links';
+
+const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
+  'step-page-first': (moves) => (
+    <div data-sample='step-page-first' className={OVERLAY}>
       <StepFrame
-        label='Sample steps'
-        step={second ? 'second' : 'first'}
-        place={second ? 1 : 0}
-        leave={
-          second
-            ? {label: 'Back', onLeave: () => setShown(FIRST)}
-            : {label: 'Catalogue', onLeave: onClose}
-        }
-        onClose={onClose}
-        locked={busy}
-        quiet={
-          <Button variant='text' tone='quiet'>
-            What happens with your data
-          </Button>
-        }
+        {...frame(moves)}
+        step='first'
+        place={0}
+        leave={{label: 'Catalogue', onLeave: moves.close}}
       >
-        {second ? (
-          <StepPage
-            kicker='Bank sync'
-            holdsFoot={holdsFoot}
-            title={`Connect ${name}`}
-            art={LAND}
-            intro='You approve access there, then come back here.'
-            room={
-              roomy
-                ? [{title: LONG_NAME, intro: 'New transactions arrive by themselves.'}]
-                : undefined
-            }
-            foot={
-              <>
-                <Button busy={busy} busyLabel={`Taking you to ${name}…`} failed={failed}>
-                  Continue to {name}
-                </Button>
-                <div className='w-full pt-2.5 text-detail'>
-                  <FailingLine
-                    failure={{
-                      text: failed ? "Couldn't start. Try again in a moment." : undefined,
-                      room: ["Couldn't start. Try again in a moment."],
-                    }}
-                  >
-                    You can stop at any time.
-                  </FailingLine>
-                </div>
-              </>
-            }
-          >
-            <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
-              Your bank sets the date.
-            </StepPoint>
-            <StepPoint icon={<LogIn />} title='You approve it with your bank'>
-              Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for
-              your bank password.
-            </StepPoint>
-          </StepPage>
-        ) : (
-          <StepPage ribbon='weave' title='Add data'>
-            <Row
-              look='way'
-              leading={LAND}
-              title='Connect a bank'
-              detail='Automatic updates'
-              onClick={() => setShown({second: true})}
-            />
-          </StepPage>
-        )}
+        <StepPage ribbon='weave' title='Add data'>
+          <Row
+            look='way'
+            leading={LAND}
+            title='Connect a bank'
+            detail='Automatic updates'
+            onClick={() => moves.show('step-page-second')}
+          />
+        </StepPage>
       </StepFrame>
     </div>
-  );
-}
-
-function StepPages() {
-  const [shown, setShown] = useState<Shown | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  return (
-    <div className='flex flex-wrap gap-2.5'>
-      {STATES.map(([sample, words, state]) => (
-        <Button
-          key={sample}
-          variant='soft'
-          data-sample={sample}
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setShown(state);
-          }}
-        >
-          {words}
-        </Button>
-      ))}
-      {shown && (
-        <StepSample
-          initial={shown}
-          onClose={() => {
-            setShown(null);
-            opener.current?.focus();
-          }}
-        />
-      )}
+  ),
+  'step-page-second': (moves) => (
+    <div data-sample='step-page-second' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot />}>
+          {POINTS}
+        </StepPage>
+      </StepFrame>
     </div>
-  );
-}
-
-const FORM_STATES = {
-  'step-form-open': 'A form with a ribbon and a note',
-  'step-form-intro-open': 'An intro and a form that failed',
-  'step-form-links-open': 'An intro and links alone',
-} as const;
-const FORM_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save it. Try again."};
-
-function FormSample({shown, onClose}: {shown: keyof typeof FORM_STATES; onClose: () => void}) {
-  const hasRibbon = shown === 'step-form-open';
-  const isLinksAlone = shown === 'step-form-links-open';
-  return (
-    <div data-sample='step-form' className='fixed inset-0 z-50 overflow-auto bg-paper'>
-      <StepSheet
-        top={
-          <>
-            <Wordmark />
-            <Button variant='text' onClick={onClose}>
-              Close
-            </Button>
-          </>
-        }
-      >
+  ),
+  'step-page-busy': (moves) => (
+    <div data-sample='step-page-busy' className={OVERLAY}>
+      <StepFrame {...second(moves)} locked>
+        <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot busy />}>
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-failed': (moves) => (
+    <div data-sample='step-page-failed' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
         <StepPage
-          arrives
-          title={hasRibbon ? 'Create your account' : 'Check your email'}
-          ribbon={hasRibbon ? 'edge' : 'room'}
-          intro={hasRibbon ? undefined : `A link is on its way to ${UNBROKEN}@example.com.`}
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={
+            <Foot failed>
+              <FailingLine failure={{text: FAILED, room: [FAILED]}}>
+                You can stop at any time.
+              </FailingLine>
+            </Foot>
+          }
         >
-          {!isLinksAlone && (
-            <StepForm
-              message={hasRibbon ? null : FORM_FAILED}
-              action={<Button>Create account</Button>}
-            >
-              <TextField label='Email' />
-              <TextField label='Name' />
-            </StepForm>
-          )}
+          <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
+            Your bank sets the date.
+          </StepPoint>
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-roomy': (moves) => (
+    <div data-sample='step-page-roomy' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          room={[{title: LONG_NAME, intro: 'New transactions arrive by themselves.'}]}
+          foot={<Foot />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-holds-foot': (moves) => (
+    <div data-sample='step-page-holds-foot' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          holdsFoot
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={<Foot />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-long': (moves) => (
+    <div data-sample='step-page-long' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={LONG_TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={<Foot name={`${LONG_NAME} ${UNBROKEN}`} />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'scroll-page': ({close}) => (
+    <div data-sample='scroll-page' className={OVERLAY}>
+      <ScrollArea isPage label='Sample page' className='h-dvh'>
+        <div className='p-6 font-text'>
+          <Button variant='soft' onClick={close}>
+            Close
+          </Button>
+          <p className='py-3'>{LONG_NAME.repeat(80)}</p>
+        </div>
+      </ScrollArea>
+    </div>
+  ),
+  'step-form': ({close}) => (
+    <div data-sample='step-form' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage arrives ribbon='edge' title='Create your account'>
+          <StepForm message={null} action={<Button>Create account</Button>}>
+            {FIELDS}
+          </StepForm>
           <StepLinks
-            isAlone={isLinksAlone}
             above={
-              hasRibbon && (
-                <StepNote>
-                  <StepPhrase>
-                    By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>
-                  </StepPhrase>{' '}
-                  <StepPhrase>
-                    and have read the <InlineLink to='/privacy'>Privacy notice</InlineLink>.
-                  </StepPhrase>
-                </StepNote>
-              )
+              <StepNote>
+                <StepPhrase>
+                  By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>
+                </StepPhrase>{' '}
+                <StepPhrase>
+                  and have read the <InlineLink to='/privacy'>Privacy notice</InlineLink>.
+                </StepPhrase>
+              </StepNote>
             }
           >
-            <p>
-              Already have an account? <InlineLink to='/login'>Log in</InlineLink>
-            </p>
-            {isLinksAlone && <TextLink to='/login'>Use a different email</TextLink>}
+            {OTHER_WAY}
           </StepLinks>
         </StepPage>
       </StepSheet>
     </div>
-  );
-}
+  ),
+  'step-form-low': ({close}) => (
+    <div data-sample='step-form-low' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage hidesRibbon ribbon='edge' title='Create your account'>
+          <StepForm message={null} action={<Button>Create account</Button>}>
+            {FIELDS}
+          </StepForm>
+          <StepLinks>{OTHER_WAY}</StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-intro': ({close}) => (
+    <div data-sample='step-form-intro' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage opensVisit ribbon='room' title='Check your email' intro={LONG_INTRO}>
+          <StepForm
+            messageId='step-form-problem'
+            message={{kind: 'failure', text: "Couldn't save it. Try again."}}
+            action={<Button>Create account</Button>}
+          >
+            {FIELDS}
+          </StepForm>
+          <StepLinks>{OTHER_WAY}</StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-links': ({close}) => (
+    <div data-sample='step-form-links' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage ribbon='room' title='Check your email' intro={LONG_INTRO}>
+          <StepLinks isAlone>
+            <TextLink to='/login'>Use a different email</TextLink>
+            {OTHER_WAY}
+          </StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+};
 
-function StepForms() {
-  const [shown, setShown] = useState<keyof typeof FORM_STATES | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
+type Openers = readonly [opens: SampleName, words: string][];
+
+const PAGE_OPENERS: Openers = [
+  ['step-page-first', 'First step, then the next'],
+  ['step-page-busy', 'On its way: Back and Close wait'],
+  ['step-page-failed', 'Failed in place'],
+  ['step-page-roomy', 'Room kept for a longer title'],
+  ['step-page-holds-foot', 'The way on stays while content arrives'],
+  ['step-page-long', 'A long name'],
+  ['scroll-page', 'A page that scrolls as a whole'],
+];
+const FORM_OPENERS: Openers = [
+  ['step-form', 'A ribbon, a form and a note'],
+  ['step-form-low', 'The ribbon gives way above the keyboard'],
+  ['step-form-intro', 'An intro and a form that failed'],
+  ['step-form-links', 'An intro and links alone'],
+];
+
+function WholePages({openers}: {openers: Openers}) {
+  const [shown, setShown] = useState<{sample: SampleName; opener: HTMLElement} | null>(null);
+  const show = (sample: SampleName) => setShown((now) => now && {...now, sample});
+  const close = () => {
+    setShown(null);
+    shown?.opener.focus();
+  };
+  useEscape(close);
   return (
     <div className='flex flex-wrap gap-2.5'>
-      {(Object.keys(FORM_STATES) as (keyof typeof FORM_STATES)[]).map((sample) => (
+      {openers.map(([opens, words]) => (
         <Button
-          key={sample}
+          key={opens}
           variant='soft'
-          data-sample={sample}
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setShown(sample);
-          }}
+          data-sample={`${opens}-open`}
+          onClick={({currentTarget}) => setShown({sample: opens, opener: currentTarget})}
         >
-          {FORM_STATES[sample]}
+          {words}
         </Button>
       ))}
-      {shown && (
-        <FormSample
-          shown={shown}
-          onClose={() => {
-            setShown(null);
-            opener.current?.focus();
-          }}
-        />
-      )}
+      {shown && SAMPLES[shown.sample]({show, close})}
     </div>
   );
 }
@@ -285,6 +388,9 @@ function Ways() {
           />
         </div>
       </Specimen>
+      <Specimen state='Mark of a way to start'>
+        <Mark data-sample='mark-way' size='way' icon={<Landmark />} />
+      </Specimen>
       <Specimen state='Long, unbroken and while the second way loads'>
         <div data-sample='row-way-long'>
           <Row
@@ -323,10 +429,10 @@ export function StepParts() {
   return (
     <>
       <Chapter id='step-pages' title='Page of steps'>
-        <StepPages />
+        <WholePages openers={PAGE_OPENERS} />
       </Chapter>
       <Chapter id='step-forms' title='Page with a form'>
-        <StepForms />
+        <WholePages openers={FORM_OPENERS} />
       </Chapter>
       <Chapter id='ribbons' title='Ribbon'>
         <Ribbons />

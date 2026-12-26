@@ -52,7 +52,7 @@ export function ReviewStep({
 }) {
   const rows = impact.data?.transactions.filter(({id}) => id !== transaction.id) ?? [];
   const online = useIsOnline();
-  const failure = useHeldFailure(impact, impact.data === undefined);
+  const failure = useHeldFailure(impact);
   const busy = phase === 'saving' || phase === 'checking';
   const toggle = (id: string, on: boolean) =>
     onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));

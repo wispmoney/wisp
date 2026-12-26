@@ -53,11 +53,11 @@ export function DocumentLayout({
     <div
       ref={page}
       className={cn(
-        'bg-paper font-text text-ink',
+        'flow-root bg-paper font-text text-ink',
         !isInApp && 'min-h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
       )}
     >
-      <PageFrame className='pb-6'>
+      <PageFrame className='mb-6'>
         <header
           className={cn(
             'flex flex-wrap items-center justify-between gap-x-6',

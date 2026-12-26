@@ -39,7 +39,7 @@ export function FindBank({
   onImportInstead,
 }: FindBankProps) {
   const {supportedBanks, ...read} = useGetSupportedBanks(true);
-  const failure = useHeldFailure(read, !supportedBanks);
+  const failure = useHeldFailure({...read, data: supportedBanks});
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const [initialSearch] = useState(search.query);
   const countries = useMemo(() => countryOptions(supportedBanks ?? []), [supportedBanks]);

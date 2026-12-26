@@ -1,10 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
 
 import {useBankSync} from '@/hooks/use-current-account';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import type {Failure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
-import {savedDataStatus} from '@/utils/query-status';
 
 import {accountFreshness, coveredThroughOf} from '../utils/account-freshness';
 import {importedBesideSync} from '../utils/account-groups';
@@ -12,15 +11,10 @@ import type {ReportAccount} from '../utils/report-account';
 import {dataCoverageQueryOptions} from './data-coverage';
 import {useAccountNames} from './use-account-names';
 import {useBankArtwork} from './use-bank-artwork';
-import {useGetAllBankConnections} from './use-get-all-bank-connections';
+import {useHeldBankConnections} from './use-held-bank-connections';
 
 export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Failure} {
-  const {bankConnections, ...query} = useGetAllBankConnections();
-  const status = savedDataStatus({...query, data: bankConnections});
-  const failure = useHeldFailure(
-    {...query, isError: status.isError},
-    bankConnections === undefined || status.isError,
-  );
+  const {bankConnections, failure} = useHeldBankConnections();
   const {data: coverage} = useQuery(dataCoverageQueryOptions(useLocalDate()));
   const names = useAccountNames();
   const now = useNow();

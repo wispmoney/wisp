@@ -36,7 +36,6 @@ import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
-import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {
@@ -220,13 +219,9 @@ export function AccountPane({filters, onChange}: PaneProps) {
   const {accounts, isPending, failure} = useActiveBankAccounts();
   if (failure)
     return (
-      <FailedLoad
-        title="Couldn't load bank accounts"
-        titleAs='h3'
-        showsCode
-        failure={failure}
-        className='py-3'
-      />
+      <div className='py-3'>
+        <FailedLoad title="Couldn't load bank accounts" titleAs='h3' showsCode failure={failure} />
+      </div>
     );
   if (isPending)
     return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
@@ -277,7 +272,7 @@ export function TypePane({filters, onChange}: PaneProps) {
             many
             checked={state === true}
             aria-pressed={state}
-            className={cn(isInternalMovementKind(value) && 'pl-8')}
+            isPartOfAbove={isInternalMovementKind(value)}
             onClick={() => onChange({cashFlows: orNone(toggledCashFlows(selected, value))})}
           >
             {CASH_FLOW_LABELS[value]}
