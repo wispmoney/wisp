@@ -1,5 +1,4 @@
 import {Info} from 'lucide-react';
-import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
@@ -27,16 +26,16 @@ function failureText(failure: ShownFailure, names: readonly string[]) {
 export function FoundStep({
   step,
   isImporting,
+  onNames,
   onImport,
 }: {
   step: Extract<ImportStep, {kind: 'found'}>;
   isImporting: boolean;
+  onNames: (names: readonly string[]) => void;
   onImport: (names: readonly string[]) => void;
 }) {
   const {preview, files, failure} = step;
-  const [names, setNames] = useState(
-    () => step.names ?? preview.accounts.map((account) => accountName(account)),
-  );
+  const names = step.names ?? preview.accounts.map((account) => accountName(account));
   const counts = countsIn(preview);
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
   const fileNames = files.map(({name}) => name);
@@ -70,7 +69,7 @@ export function FoundStep({
             names={names}
             busy={isImporting}
             onName={(index, name) =>
-              setNames((current) => current.map((value, at) => (at === index ? name : value)))
+              onNames(names.map((value, at) => (at === index ? name : value)))
             }
           />
           {preview.rowsDoubtful > 0 && (

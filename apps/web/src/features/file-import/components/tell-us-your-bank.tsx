@@ -24,7 +24,7 @@ import {
 } from '../utils/picked-bank';
 import {ImportFrame} from './import-frame';
 
-export const TELL_US_TITLE = 'Tell us your bank';
+const TELL_US_TITLE = 'Tell us your bank';
 const COUNTRIES = PICKER_COUNTRY_OPTIONS.map(({code, label}) => ({
   value: code,
   label,

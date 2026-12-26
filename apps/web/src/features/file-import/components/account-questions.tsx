@@ -19,7 +19,7 @@ import {accountQuestionKey} from '../utils/refusal-copy';
 import {PreviewRows} from './layout-preview';
 import {useKnownAccounts} from './use-known-accounts';
 
-export const NEW_ACCOUNT = 'new';
+const NEW_ACCOUNT = 'new';
 
 const candidateDetail = (candidate: BankImportAccountCandidate, name: string) =>
   besideName(name, [

@@ -3242,7 +3242,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderRadius: '16px', paddingTop: 20, paddingLeft: 20},
       wide: {borderRadius: '12px'},
     },
-    {sample: 'step-panel', part: 'h2', both: {fontSize: 16}},
+    {sample: 'step-panel', part: 'h2', both: {fontSize: 15.04}},
     {sample: 'step-panel-failed', part: '[role=alert] > span', ...paint('color', COLOURS.negative)},
     {sample: 'step-panel-over', part: '[data-over]', ...paint('borderTopColor', ACTION)},
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},

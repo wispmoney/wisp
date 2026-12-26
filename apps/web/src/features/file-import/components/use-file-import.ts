@@ -20,7 +20,7 @@ import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {useImportFiles} from '../api/use-import-files';
+import {LostImportError, useImportFiles} from '../api/use-import-files';
 import {useConfirmLayout, useProposeLayout, useRejectLayout} from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
@@ -47,12 +47,14 @@ type FoundStep = {
   preview: BankImportPreview;
   names?: readonly string[];
   failure?: ShownFailure;
+  lost?: LostImportError;
 };
 type QuestionStep = {
   kind: 'question';
   files: File[];
   code: BankImportErrorCode;
   questions: BankImportAccountQuestion[];
+  answers?: Record<string, string>;
 };
 
 type ColumnsStep = {
@@ -105,15 +107,20 @@ const LOST: ImportStep = {...FRESH, lost: true};
 
 export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
-export const isUnsettled = (step: ImportStep) =>
+const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview'];
+
+const isUnsettled = (step: ImportStep) =>
   BUSY.includes(step.kind) ||
-  (step.kind === 'choose' && step.failure !== null && step.files.length > 0) ||
-  (step.kind === 'found' && step.failure !== undefined);
+  WAITING.includes(step.kind) ||
+  (step.kind === 'choose' && step.failure !== null && step.files.length > 0);
+
+const isSameStep = (one: ImportStep, other: ImportStep) =>
+  one.kind === other.kind && 'files' in one && 'files' in other && one.files === other.files;
 
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
 export const COLUMNS_TITLE = 'Check the columns';
-export const IMPORT_FAILED_TITLE = "Couldn't import these files";
+const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 const NOTICE_IDS = {
   failed: 'bank-import-failed',
@@ -123,6 +130,13 @@ const NOTICE_IDS = {
 };
 
 function toFailure(error: unknown, options: {mapper: boolean; file?: number}): ImportFailure {
+  if (error instanceof LostImportError)
+    return {
+      kind: 'failed',
+      error: error.reason,
+      toasted: false,
+      mayHaveArrived: error.mayHaveArrived,
+    };
   if (error instanceof HttpError && !(error instanceof NetworkError)) {
     const refusal = toBankImportError(error.status, error.body);
     if (refusal)
@@ -133,6 +147,11 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
   }
   return {kind: 'failed', error, toasted: error instanceof HttpError && error.toasted};
 }
+
+const noticeTitle = (failure: ShownFailure) => {
+  if (failure.kind === 'refused') return failure.title;
+  return failure.mayHaveArrived ? 'The import may have gone through' : IMPORT_FAILED_TITLE;
+};
 
 const isReturn = (step: ImportStep) =>
   step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
@@ -168,6 +187,13 @@ export function useFileImport(place: ImportPlace) {
       if (showsCurrent()) place.show(address, {returns: isReturn(next)});
     },
     [place, putCurrent, showsCurrent],
+  );
+  const keepTyped = useCallback(
+    (next: Extract<ImportStep, {kind: 'found' | 'question'}>) => {
+      kept.current.set(addressKey(importAddress(next, bankRef.current)), next);
+      putCurrent(next);
+    },
+    [putCurrent],
   );
   const setStep = useCallback(
     (next: ImportStep) => {
@@ -228,14 +254,16 @@ export function useFileImport(place: ImportPlace) {
 
   const reopen = useCallback(
     (next: ImportStep) =>
-      BUSY.includes(currentRef.current.kind) ? show(currentRef.current) : show(next),
+      BUSY.includes(currentRef.current.kind) || isSameStep(currentRef.current, next)
+        ? show(currentRef.current)
+        : show(next),
     [show],
   );
 
   const announceFailure = useCallback(
     (failure: ShownFailure, check: () => void) => {
       if (showsCurrent() || (failure.kind === 'failed' && failure.toasted)) return;
-      notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
+      notice.failure(noticeTitle(failure), {
         id: NOTICE_IDS.failed,
         action: {label: 'Check', run: check},
       });
@@ -287,9 +315,9 @@ export function useFileImport(place: ImportPlace) {
     (found: Extract<ImportStep, {kind: 'found'}>) => {
       if (BUSY.includes(currentRef.current.kind)) return show(currentRef.current);
       setBankId(found.bankId);
-      show(found);
+      reopen(found);
     },
-    [setBankId, show],
+    [reopen, setBankId, show],
   );
 
   const run = useCallback(
@@ -373,12 +401,12 @@ export function useFileImport(place: ImportPlace) {
 
   const importFound = useCallback(
     async (found: Extract<ImportStep, {kind: 'found'}>, names: readonly string[]) => {
-      const {files, accountChoices, bankId, preview} = found;
+      const {files, accountChoices, bankId, preview, lost} = found;
       const connected = queryClient.getQueryData(bankConnectionsQueryOptions.queryKey);
       const fillsHome = connected !== undefined && hasNoData(connected);
       advance({kind: 'importing', files, found: {...found, names, failure: undefined}, fillsHome});
       try {
-        const summary = await importFiles({files, accountChoices, bankId});
+        const summary = await importFiles({files, accountChoices, bankId, preview, lost});
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         const fillsShownHome = fillsHome && firstRunRef.current;
@@ -400,7 +428,12 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         const failure = error instanceof SessionChangedError ? null : toFailure(error, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
-          const kept = {...found, names, failure};
+          const kept = {
+            ...found,
+            names,
+            failure,
+            lost: error instanceof LostImportError ? error : lost,
+          };
           advance(kept);
           announceFailure(failure, () =>
             currentRef.current === kept ? showFound(kept) : reopen(currentRef.current),
@@ -522,11 +555,11 @@ export function useFileImport(place: ImportPlace) {
   );
 
   const openNew = useCallback(
-    ({keepsFailure = true}: {keepsFailure?: boolean} = {}) => {
+    ({startsOver = false}: {startsOver?: boolean} = {}) => {
       notice.close(NOTICE_IDS.failed);
       setOpen(true);
       const current = currentRef.current;
-      if (BUSY.includes(current.kind) || (keepsFailure && isUnsettled(current)))
+      if (BUSY.includes(current.kind) || (!startsOver && isUnsettled(current)))
         return setStep(current);
       setBankId(null);
       setBankSearch(NO_SEARCH);
@@ -634,6 +667,7 @@ export function useFileImport(place: ImportPlace) {
     show,
     run,
     importFound,
+    keepTyped,
     openNew,
     goOn,
     importDropped,

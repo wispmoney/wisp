@@ -41,16 +41,20 @@ No copy calls import a fallback or assumes a bank is connected.
   account's own name once the import is in, with the same write as Rename on Accounts. The counts stand
   above the accounts only when a file overlaps with what Wisp has; a file with nothing new can still be imported,
   because it moves the day the statements run to. The step stays while the import runs. An import
-  refused as busy or failed for a lost connection stays on this step with the names typed; Add data and Check on the failure's notice reopen it there.
+  refused as busy or failed for a lost connection stays on this step with the names typed.
+- **A lost reply.** The API may have saved the import, so the list of imports is read first
+  (`src/features/file-import/api/use-import-files.ts`): a new one with the same bank, number of files and period is the one
+  sent, and its summary shows. **Try again** looks for it again before sending.
+- **Waiting steps.** Check before you import, the account question and the columns survive leaving, with typed names
+  and chosen accounts. **Continue** and **Import a file** on Accounts reopen them; **Import statements** starts over.
 - **First run.** From the empty Home, the page closes on the filled Home once the account list has the new
   accounts, and the summary arrives as the notice.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns. A drop is all or nothing, so whatever stops it
-  shows in the drop area's place: what happened, whether anything was imported, whether the files are still chosen,
-  and one next step as the main button. With several files it names the one refused and says the others can go without it.
+  shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
+  refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading. A file without
-  transactions is refused after reading, since Check before you import would have nothing to show. On Check before you
-  import, a failure doesn't say that nothing was imported: after a lost connection nobody knows, so it leads to Import history first.
+  transactions is refused after reading.
 - **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
   one fold, never in the attention tone or counted as a possible duplicate: nothing waits for the user.
   It adds per row or per group, never every row at once. Only the summary, not the imports list, shows

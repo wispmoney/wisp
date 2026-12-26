@@ -19,7 +19,7 @@ const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES} = BANK_IMPORT_DROP_LI
 const MAPPER_SENDS =
   'This sends the column names and a sample of rows, with letters and digits replaced, to an AI service.';
 
-export const MAPPER_COPY: ErrorCopy = {
+const MAPPER_COPY: ErrorCopy = {
   title: bankImportRefusalCopy({code: 'layout_unknown', file: null}).title,
   description: `Wisp can still work out the columns. ${MAPPER_SENDS}`,
 };
@@ -79,7 +79,7 @@ export type ImportFailure =
       mapFile: number | null;
     }
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
-  | {kind: 'failed'; error: unknown; toasted: boolean};
+  | {kind: 'failed'; error: unknown; toasted: boolean; mayHaveArrived?: boolean};
 
 // Nginx: refuses an upload over client_max_body_size with its own 413 page.
 export function toBankImportError(status: number, body: unknown): BankImportError | null {
@@ -171,10 +171,24 @@ export const refuseHere = (code: LocalCode): ShownFailure => ({
   mapFile: null,
 });
 
-function lostWords(error: unknown, count: number, doing: 'reading' | 'importing') {
+function lostWords(
+  {
+    error,
+    mayHaveArrived,
+  }: Pick<Extract<ShownFailure, {kind: 'failed'}>, 'error' | 'mayHaveArrived'>,
+  count: number,
+  doing: 'reading' | 'importing',
+) {
   const files = count === 1 ? 'this file' : 'these files';
   const title = `Couldn't import ${files}`;
   const {offline, code} = describeFailure(error);
+  if (mayHaveArrived)
+    return {
+      title: 'The connection was lost',
+      cause: 'The import may have gone through.',
+      next: 'Try again to find out.',
+      code,
+    };
   if (offline)
     return {
       title: "You're offline",
@@ -184,13 +198,6 @@ function lostWords(error: unknown, count: number, doing: 'reading' | 'importing'
     };
   const limit = rateLimitDescription(error);
   if (limit) return {title, cause: limit, next: '', code};
-  if (error instanceof NetworkError && doing === 'importing')
-    return {
-      title,
-      cause: 'The connection was lost, so the import may have gone through.',
-      next: 'Check Import history before you try again.',
-      code,
-    };
   return {
     title,
     cause:
@@ -227,13 +234,10 @@ export function problemWords(
   const refused = failure.kind === 'refused' ? failure : null;
   const alone = names.length === 1 ? names[0] : undefined;
   const file = refused?.file ? names[refused.file - 1] : alone;
-  const {title, cause, next, code} = refused
-    ? {title: refused.title, cause: refused.description, next: '', code: null}
-    : lostWords(
-        failure.kind === 'failed' ? failure.error : null,
-        names.length,
-        kept === 'names' ? 'importing' : 'reading',
-      );
+  const {title, cause, next, code} =
+    failure.kind === 'refused'
+      ? {title: failure.title, cause: failure.description, next: '', code: null}
+      : lostWords(failure, names.length, kept === 'names' ? 'importing' : 'reading');
   return {
     title,
     file: file ?? null,

@@ -166,7 +166,7 @@ export function AddDataSteps({
   if (!search) return null;
 
   const originName = from ? placeName(from.href) : 'Home';
-  const importInstead = importOn ? () => openNew({keepsFailure: false}) : undefined;
+  const importInstead = importOn ? () => openNew({startsOver: true}) : undefined;
   const pickBank = () => go({step: 'find', country: search.country}, {returns: true});
   const starting = {
     isStarting,
@@ -245,7 +245,7 @@ export function AddDataSteps({
         onContinue={goOn}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
         onConnect={openConnect}
-        onImport={() => openNew({keepsFailure: false})}
+        onImport={() => openNew({startsOver: true})}
         onHistory={() => go({step: 'history'})}
       />
     );

@@ -79,6 +79,7 @@ export function FileImportSteps({
         step={answered}
         bankId={bankId}
         isReading={step.kind === 'reading'}
+        onAnswers={(answers) => controller.keepTyped({...answered, answers})}
         onImport={(choices) => void run(answered.files, {answered, choices})}
       />
     );
@@ -132,6 +133,7 @@ export function FileImportSteps({
         key={found.preview.accounts.map(({id, name}) => id ?? name).join('|')}
         step={found}
         isImporting={step.kind === 'importing'}
+        onNames={(names) => controller.keepTyped({...found, names})}
         onImport={(names) => void controller.importFound(found, names)}
       />
     );

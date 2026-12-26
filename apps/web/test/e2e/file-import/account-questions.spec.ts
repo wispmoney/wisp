@@ -171,6 +171,11 @@ test.describe('which account a statement is', () => {
     await choose.click();
     await expect(question).toBeVisible();
     await expect(toasts(page)).toBeHidden();
+
+    await question.getByRole('radio').last().check();
+    await files.leave();
+    await files.reopen();
+    await expect(question.getByRole('radio').last()).toBeChecked();
   });
 
   test('asks which account a statement is when few of its rows match, listing every account with its bank and kind', async ({

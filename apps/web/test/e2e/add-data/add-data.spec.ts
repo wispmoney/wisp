@@ -225,7 +225,7 @@ test.describe('Add data', () => {
     await expect(page.getByText('Imported 1 file')).toBeVisible();
   });
 
-  test('an old import opened from Import history leaves a file waiting to be checked as it was', async ({
+  test('an old import opened from Import history leaves a file waiting to be checked as it was, typed name included', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -233,12 +233,15 @@ test.describe('Add data', () => {
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
     const {root, heading, goesOn} = addDataPage(page);
+    const name = files.foundAccounts.getByRole('textbox');
+    await name.fill('Example household account');
     await files.leave();
     await openOldImport(page);
     await backToStart(page);
     await expect(goesOn).toHaveText('Continue: 2 filesCheck before you import');
     await goesOn.click();
     await expect(files.checkHeading).toBeFocused();
+    await expect(name).toHaveValue('Example household account');
     await root.getByRole('button', {name: /^Import /}).click();
     await expect(heading('Imported 2 files')).toBeFocused();
   });

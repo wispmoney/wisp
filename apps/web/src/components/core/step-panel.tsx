@@ -43,12 +43,12 @@ export function StepPanel({
         {icon}
       </span>
       <h2 className='font-text text-nav-title text-balance wrap-anywhere text-ink'>{title}</h2>
-      {detail && <div className='mt-1 text-copy text-ink-quiet'>{detail}</div>}
+      {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
       {children && (
         <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>{children}</div>
       )}
       {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
-      <div className='mt-4 flex flex-col items-center gap-1.25'>{actions}</div>
+      <div className='mt-4 flex flex-col items-center gap-1.25 text-balance *:text-center'>{actions}</div>
     </div>
   );
 }

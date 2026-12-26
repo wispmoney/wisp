@@ -1,5 +1,3 @@
-import {useState} from 'react';
-
 import {Button} from '@/components/core/button';
 
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
@@ -14,14 +12,16 @@ export function QuestionStep({
   step,
   bankId,
   isReading,
+  onAnswers,
   onImport,
 }: {
   step: Extract<ImportStep, {kind: 'question'}>;
   bankId: PickedBankId;
   isReading: boolean;
+  onAnswers: (answers: Record<string, string>) => void;
   onImport: (choices: Record<string, string>) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const {answers = {}} = step;
   const complete = step.questions.every((question) => answers[accountQuestionKey(question)]);
   return (
     <ImportFrame
@@ -34,7 +34,7 @@ export function QuestionStep({
           questions={step.questions}
           answers={answers}
           busy={isReading}
-          onAnswer={(key, value) => setAnswers((current) => ({...current, [key]: value}))}
+          onAnswer={(key, value) => onAnswers({...answers, [key]: value})}
         />
       }
       foot={
