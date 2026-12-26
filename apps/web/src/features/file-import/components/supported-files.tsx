@@ -8,15 +8,21 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals';
 import {formatImportedDay} from '../utils/import-format';
-import {STANDARD_FORMATS} from '../utils/supported-files';
+import {STANDARD_FORMATS, SUPPORTED_FILES} from '../utils/supported-files';
 
 const NO_PDF = bankImportRefusalCopy({code: 'pdf_not_supported', file: null}).title;
 
-export function SupportedFiles() {
+export type SupportedFilesFold = {
+  ref: RefObject<HTMLButtonElement | null>;
+  shown: boolean;
+  onShownChange: (shown: boolean) => void;
+};
+
+export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
   const {data: layouts = []} = useBankImportLayouts(true);
   const words = useRef<HTMLDivElement>(null);
   return (
-    <Fold title='Which files can Wisp read?'>
+    <Fold title={SUPPORTED_FILES} {...fold}>
       <div
         ref={words}
         tabIndex={-1}

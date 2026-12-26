@@ -77,12 +77,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
+    await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
-      'export-example.csv: You can still work out the columns. This sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'Wisp can still work out the columns. This sends the column names and a sample of rows, with letters and digits replaced, to an AI service. Neither file was imported.',
     );
-    await expect(
-      dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
-    ).toHaveCount(2);
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
@@ -398,9 +396,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(
       dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
     ).toBeVisible();
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
+    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
       await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
@@ -420,8 +416,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText('Nothing was imported')).toBeVisible();
-    await expect(alert).toContainText("This layout isn't supported yet.");
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+    await expect(alert).toContainText("This file's layout isn't supported yet.");
+    await expect(alert.getByRole('button')).toHaveText(['Choose another file']);
     expect(api.rejects).toEqual([layoutProposal().id]);
     expect(api.confirms).toEqual([]);
     expect(api.previews).toHaveLength(1);
@@ -482,9 +478,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
+    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();

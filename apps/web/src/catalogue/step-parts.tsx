@@ -1,10 +1,21 @@
-import {CalendarClock, FileUp, Info, Landmark, LogIn} from 'lucide-react';
+import {
+  CalendarClock,
+  CloudOff,
+  FileCheck,
+  FileUp,
+  FileX,
+  Info,
+  Landmark,
+  LogIn,
+} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {ChoiceBones} from '@/components/core/choice';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
+import {ListRoom} from '@/components/core/list-room';
 import {Mark} from '@/components/core/mark';
 import {NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
@@ -14,6 +25,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
 import {useEscape} from '@/hooks/use-escape';
 
@@ -120,6 +132,7 @@ type SampleName =
   | 'step-page-holds-foot'
   | 'step-page-long'
   | 'step-page-side'
+  | 'step-page-list'
   | 'scroll-page'
   | 'step-form'
   | 'step-form-low'
@@ -251,9 +264,28 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
               onClick={nothing}
             />
           }
-          foot={<Button variant='text'>I&apos;ll do this later</Button>}
         >
           <NumberedSteps label='How to get the file' steps={STEPS} />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-list': (moves) => (
+    <div data-sample='step-page-list' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage kicker='Statements' title='Find your bank'>
+          <SearchList
+            leadsOn
+            label='Search many banks'
+            value={null}
+            onValueChange={nothing}
+            empty='No bank with this name'
+            ownScroll={{note: null}}
+            items={Array.from({length: 40}, (_, index) => ({
+              value: `${index}`,
+              label: `Example Bank ${index + 1}`,
+            }))}
+          />
         </StepPage>
       </StepFrame>
     </div>
@@ -358,6 +390,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-holds-foot', 'The way on stays while content arrives'],
   ['step-page-long', 'A long name'],
   ['step-page-side', 'Something to do under the title'],
+  ['step-page-list', 'A long list that scrolls by itself from 1000 px'],
   ['scroll-page', 'A page that scrolls as a whole'],
 ];
 const FORM_OPENERS: Openers = [
@@ -450,6 +483,13 @@ function Ways() {
           </div>
         </div>
       </Specimen>
+      <Specimen state='The room of a list that fills a page, while it loads'>
+        <div data-sample='list-room'>
+          <ListRoom label='Sample banks' startsOverWith='NL'>
+            <ChoiceBones leadsOn label='Loading sample banks…' count={3} />
+          </ListRoom>
+        </div>
+      </Specimen>
       <Specimen state='A list whose choices lead on, with a note at the end'>
         <div data-sample='search-list-leads-on'>
           <SearchList
@@ -485,6 +525,54 @@ function FileParts() {
           </div>
           <div data-sample='drop-area-over'>
             <DropArea over title='Choose files' hint='Drop here or browse' onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-busy'>
+            <DropArea
+              busy
+              title='statement.csv'
+              hint='Reading your file'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='What came of a file, in the same place'>
+        <div className='grid gap-4'>
+          <div data-sample='step-panel'>
+            <StepPanel
+              tone='action'
+              icon={<FileCheck />}
+              title='Chosen file'
+              actions={<Button>Import</Button>}
+            >
+              statement.csv
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-failed'>
+            <StepPanel
+              failed
+              icon={<CloudOff />}
+              tone='negative'
+              title="Couldn't import this file"
+              detail='statement.csv'
+              note='No response · 14:02'
+              actions={<Button>Try again</Button>}
+            >
+              The connection was lost. Try again in a moment.
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-over'>
+            <StepPanel
+              over
+              icon={<FileX />}
+              tone='negative'
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              actions={<Button>Choose another file</Button>}
+            >
+              {UNBROKEN}
+            </StepPanel>
           </div>
         </div>
       </Specimen>

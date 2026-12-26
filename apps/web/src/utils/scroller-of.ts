@@ -7,3 +7,6 @@ export function scrollerOf(element: HTMLElement) {
   const popup = nearest?.closest<HTMLElement>('[data-popup-content]');
   return popup && scrolls(popup) ? popup : nearest;
 }
+
+export const listScrollerIn = (element: Element) =>
+  element.querySelector<HTMLElement>('[data-fills-page] [role="group"]');

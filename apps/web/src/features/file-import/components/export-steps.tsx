@@ -13,13 +13,13 @@ import {useOwnBanksOnArrival} from '../api/use-own-banks';
 import {type ExportWay, exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
 import {useCanDropFiles} from './drop-files';
-import {SupportedFiles} from './supported-files';
+import {SupportedFiles, type SupportedFilesFold} from './supported-files';
 
 const NOT_IN_APPS =
   "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.";
 const APP_PLACES: readonly ExportWay['place'][] = ['app', 'either'];
 
-export function ExportSteps({bank}: {bank: Bank | null}) {
+export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFilesFold}) {
   const wide = useWide();
   const own = useOwnBanksOnArrival();
   const {first, other} = exportWays(bank, !wide);
@@ -55,6 +55,7 @@ export function ExportSteps({bank}: {bank: Bank | null}) {
         file={bank?.exportSteps.file}
         appCanExport={APP_PLACES.includes(first.place)}
         isUntested={bank?.status === 'unverified'}
+        fold={fold}
       />
     </>
   );
@@ -64,10 +65,12 @@ export function FileHints({
   file,
   appCanExport = false,
   isUntested = false,
+  fold,
 }: {
   file?: string;
   appCanExport?: boolean;
   isUntested?: boolean;
+  fold: SupportedFilesFold;
 }) {
   const canDrop = useCanDropFiles();
   return (
@@ -84,7 +87,7 @@ export function FileHints({
       {isUntested && (
         <p className='pb-3.5 font-text text-detail text-pretty text-ink-quiet'>{UNTESTED_NOTE}</p>
       )}
-      <SupportedFiles />
+      <SupportedFiles fold={fold} />
     </>
   );
 }

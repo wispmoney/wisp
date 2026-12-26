@@ -51,11 +51,15 @@ test.describe('files an import refuses', () => {
     ]);
 
     await expect(files.alert.getByText("This file couldn't be read")).toBeVisible();
+    await expect(files.alert).toContainText('statement-march.xml');
     await expect(files.alert).toContainText(
-      "statement-march.xml: Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
+      'It may be incomplete or protected with a password. Download it again from your bank. Neither file was imported. You can import the other one without it.',
     );
     await expect(files.alert).toBeInViewport({ratio: 1});
-    await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+    await expect(files.alert).toBeFocused();
+    const chooser = page.waitForEvent('filechooser');
+    await files.alert.getByRole('button', {name: 'Choose another file'}).click();
+    await chooser;
     await files.fileInput.setInputFiles([APRIL]);
     await files.confirm();
     await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -98,9 +102,9 @@ test.describe('files an import refuses', () => {
     const sent = page.waitForRequest(`${API_URL}/bank-imports/bank-requests`);
     await tellUs.click();
     await files.sheet.getByLabel('Bank name').fill('Example Old Excel Bank');
-    await files.sheet.getByRole('button', {name: 'Excel'}).click();
+    await files.sheet.getByRole('checkbox', {name: 'Excel'}).click();
     await files.sheet.getByRole('button', {name: 'Send'}).click();
-    await expect(files.sheet.getByRole('status')).toContainText('We read every request');
+    await expect(files.sheet.getByRole('heading', {name: 'Sent'})).toBeFocused();
     expect((await sent).postDataJSON()).toEqual({
       bankName: 'Example Old Excel Bank',
       country: 'NL',
@@ -142,9 +146,9 @@ test.describe('files an import refuses', () => {
     const sent = page.waitForRequest(`${API_URL}/bank-imports/bank-requests`);
     await files.sheet.getByRole('button', {name: 'Tell us your bank'}).click();
     await files.sheet.getByLabel('Bank name').fill('Example Paper Bank');
-    await files.sheet.getByRole('button', {name: 'PDF only'}).click();
+    await files.sheet.getByRole('checkbox', {name: 'PDF only'}).click();
     await files.sheet.getByRole('button', {name: 'Send'}).click();
-    await expect(files.sheet.getByRole('status')).toContainText('We read every request');
+    await expect(files.sheet.getByRole('heading', {name: 'Sent'})).toBeFocused();
     expect((await sent).postDataJSON()).toEqual({
       bankName: 'Example Paper Bank',
       country: 'NL',
@@ -181,10 +185,9 @@ test.describe('files an import refuses', () => {
     await expect(
       files.alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
-    await expect(files.alert).toHaveText(
-      /Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\. Nothing was imported\.$/,
+    await expect(files.alert).toContainText(
+      'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. Nothing was imported.',
     );
-    await expect(files.dropArea).toBeVisible();
   });
 
   test('a file in no layout Wisp knows says so while working out columns is off, and offers nothing more', async ({
@@ -204,6 +207,41 @@ test.describe('files an import refuses', () => {
     await expect(
       files.sheet.getByRole('button', {name: 'Which files can Wisp read?'}),
     ).toBeVisible();
-    await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+  });
+
+  test('an empty file, a period without transactions and a photo each say what to do next, and the photo opens the list of files Wisp can read', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    let previews = 0;
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/preview`) previews++;
+    });
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([APRIL, statementFile('empty.csv', '')]);
+    await expect(files.alert.getByText('This file is empty')).toBeVisible();
+    await expect(files.alert).toContainText('empty.csv');
+    await expect(files.alert).toContainText(
+      "There's nothing in it to read. Download it again from your bank. Neither file was imported.",
+    );
+    expect(previews).toBe(0);
+
+    await files.fileInput.setInputFiles([statementFile('quiet-month.xml', camt053({entries: []}))]);
+    await expect(files.alert.getByText('No transactions in this file')).toBeVisible();
+    await expect(files.alert).toContainText(
+      'Download a period with transactions from your bank. Nothing was imported.',
+    );
+
+    await files.fileInput.setInputFiles([statementFile('holiday-photo.jpg', 'not a statement')]);
+    await expect(files.alert.getByText("Can't read this file")).toBeVisible();
+    await files.alert.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+    const canRead = files.sheet.getByRole('button', {
+      name: 'Which files can Wisp read?',
+      expanded: true,
+    });
+    await expect(canRead).toBeFocused();
+    await expect(files.sheet.getByText('CAMT.053, MT940, OFX and QFX')).toBeVisible();
   });
 });

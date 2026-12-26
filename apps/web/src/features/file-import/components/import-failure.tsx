@@ -1,54 +1,57 @@
-import {Columns3, FileX, RotateCw} from 'lucide-react';
-import {useEffect, useRef} from 'react';
+import {CloudOff, Columns3, FileX, WifiOff} from 'lucide-react';
+import {type ReactNode, useEffect, useRef} from 'react';
 
-import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
+import {StepPanel} from '@/components/core/step-panel';
+import {FailedAt, describeFailure} from '@/components/shared/load-failure';
 
-import {type ImportFailure} from '../utils/refusal-copy';
-import {IMPORT_FAILED_TITLE} from './use-file-import';
+import {type ShownFailure, problemWords} from '../utils/refusal-copy';
+import {FileName} from './file-choice';
 
-const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
-  failure.mapFile !== null && failure.code !== 'mapper_unavailable';
+const offersColumns = (failure: ShownFailure) =>
+  failure.kind === 'refused' && failure.mapFile !== null && failure.code !== 'mapper_unavailable';
 
-export function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.scrollIntoView({block: 'nearest'});
-  }, [failure]);
+function iconOf(failure: ShownFailure) {
+  if (offersColumns(failure)) return <Columns3 />;
+  if (failure.kind === 'refused') return <FileX />;
+  return describeFailure(failure.error).offline ? <WifiOff /> : <CloudOff />;
+}
 
-  if (failure.kind === 'refused') {
-    const offer = offersColumns(failure);
-    const Icon = offer ? Columns3 : FileX;
-    return (
-      <Alert ref={ref} role='alert' variant={offer ? 'default' : 'destructive'}>
-        <Icon aria-hidden='true' />
-        <AlertTitle>{failure.title}</AlertTitle>
-        <AlertDescription>{failure.description}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (failure.kind === 'question' || failure.toasted) return null;
-  const cause = describeFailure(failure.error);
-  const Icon = cause.icon;
+export function ImportProblem({
+  failure,
+  names,
+  kept,
+  over,
+  actions,
+}: {
+  failure: ShownFailure;
+  names: readonly string[];
+  kept: 'files' | 'names' | null;
+  over?: boolean;
+  actions: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => panel.current!.focus(), [failure]);
+  const {title, file, count, text, code} = problemWords(failure, names, kept);
   return (
-    <Alert ref={ref} role='alert' variant='destructive'>
-      <Icon aria-hidden='true' />
-      <AlertTitle>{cause.offline ? "You're offline" : IMPORT_FAILED_TITLE}</AlertTitle>
-      <AlertDescription>
-        {cause.description}
-        {cause.code && (
-          <span className='mt-1 block font-mono text-detail break-all'>
-            {cause.code} · <FailedAt key={failureKey(failure)} />
-          </span>
-        )}
-      </AlertDescription>
-      <AlertAction>
-        <Button variant='outline' size='sm' onClick={onRetry}>
-          <RotateCw aria-hidden='true' />
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
+    <StepPanel
+      ref={panel}
+      failed
+      icon={iconOf(failure)}
+      tone={offersColumns(failure) ? 'action' : 'negative'}
+      title={title}
+      detail={file ? <FileName name={file} /> : count > 1 && `${count} files`}
+      note={
+        code && (
+          <>
+            {`${code} · `}
+            <FailedAt />
+          </>
+        )
+      }
+      over={over}
+      actions={actions}
+    >
+      {text}
+    </StepPanel>
   );
 }

@@ -29,8 +29,10 @@ import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picke
 import {
   type ImportFailure,
   LAYOUT_DISCARDED_COPY,
+  type ShownFailure,
   describeRefusal,
   refuseBySize,
+  refuseHere,
   toBankImportError,
 } from '../utils/refusal-copy';
 import {type ImportAddress, addressKey, importAddress} from '../utils/step-address';
@@ -42,7 +44,7 @@ export type ImportStep =
   | {
       kind: 'choose';
       files: File[];
-      failure: ImportFailure | null;
+      failure: ShownFailure | null;
       refused?: readonly string[];
       lost?: boolean;
     }
@@ -54,7 +56,7 @@ export type ImportStep =
       bankId: PickedBankId;
       preview: BankImportPreview;
       names?: readonly string[];
-      failure?: ImportFailure;
+      failure?: ShownFailure;
     }
   | {kind: 'importing'; files: File[]; fillsHome: boolean}
   | {
@@ -115,17 +117,12 @@ const NOTICE_IDS = {
   columns: 'bank-import-columns',
 };
 
-function toFailure(
-  error: unknown,
-  files: readonly File[],
-  options: {mapper: boolean; file?: number},
-): ImportFailure {
+function toFailure(error: unknown, options: {mapper: boolean; file?: number}): ImportFailure {
   if (error instanceof HttpError && !(error instanceof NetworkError)) {
     const refusal = toBankImportError(error.status, error.body);
     if (refusal)
       return describeRefusal(
         options.file === undefined ? refusal : {...refusal, file: options.file},
-        files.map((file) => file.name),
         options,
       );
   }
@@ -231,7 +228,7 @@ export function useFileImport(place: ImportPlace) {
   );
 
   const announceFailure = useCallback(
-    (failure: Exclude<ImportFailure, {kind: 'question'}>, check: () => void) => {
+    (failure: ShownFailure, check: () => void) => {
       if (showsCurrent() || (failure.kind === 'failed' && failure.toasted)) return;
       notice.failure(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
         id: NOTICE_IDS.failed,
@@ -243,7 +240,7 @@ export function useFileImport(place: ImportPlace) {
 
   const showFailure = useCallback(
     (
-      failure: Exclude<ImportFailure, {kind: 'question'}>,
+      failure: ShownFailure,
       files: File[],
       keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null,
     ) => {
@@ -265,7 +262,7 @@ export function useFileImport(place: ImportPlace) {
         setBankId(null);
         return advance(START);
       }
-      const failure = toFailure(error, files, {mapper});
+      const failure = toFailure(error, {mapper});
       if (failure.kind === 'question') {
         const question: ImportStep = {...failure, files};
         advance(question);
@@ -294,10 +291,7 @@ export function useFileImport(place: ImportPlace) {
     async (files: File[], accountChoices?: Record<string, string>) => {
       const tooLarge = refuseBySize(files);
       if (tooLarge) {
-        const failure = describeRefusal(
-          tooLarge,
-          files.map((file) => file.name),
-        );
+        const failure = describeRefusal(tooLarge);
         if (failure.kind === 'refused') return showFailure(failure, files);
       }
       const attempt = ++reading.current;
@@ -308,6 +302,7 @@ export function useFileImport(place: ImportPlace) {
       try {
         const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
         if (attempt !== reading.current) return;
+        if (preview.rowCount === 0) return showFailure(refuseHere('no_transactions'), files);
         const found = {
           kind: 'found',
           files,
@@ -394,8 +389,7 @@ export function useFileImport(place: ImportPlace) {
           action: {label: 'View', run: () => show(done)},
         });
       } catch (error) {
-        const failure =
-          error instanceof SessionChangedError ? null : toFailure(error, files, {mapper});
+        const failure = error instanceof SessionChangedError ? null : toFailure(error, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
           const kept = {...found, names, failure};
           advance(kept);
@@ -450,7 +444,7 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof SessionChangedError) return showFailed(error, files);
-        const next = toFailure(error, files, {mapper, file});
+        const next = toFailure(error, {mapper, file});
         if (next.kind === 'question') return;
         showFailure(next, files, next.kind === 'failed' || next.mapFile !== null);
       } finally {
@@ -476,7 +470,7 @@ export function useFileImport(place: ImportPlace) {
       try {
         await confirmLayout({proposalId: step.proposal.id, ...request});
       } catch (error) {
-        const failure = toFailure(error, step.files, {mapper, file: step.file});
+        const failure = toFailure(error, {mapper, file: step.file});
         if (failure.kind !== 'refused') throw error;
         showFailure(failure, step.files, failure.mapFile !== null);
         return;
@@ -496,6 +490,7 @@ export function useFileImport(place: ImportPlace) {
         failure: {
           kind: 'refused',
           code: 'layout_unknown',
+          file: null,
           ...LAYOUT_DISCARDED_COPY,
           retry: false,
           mapFile: null,
@@ -504,6 +499,10 @@ export function useFileImport(place: ImportPlace) {
     },
     [rejectLayout, setStep],
   );
+
+  const refuseFolder = useCallback(() => {
+    setStep({kind: 'choose', files: [], failure: refuseHere('folder_unread')});
+  }, [setStep]);
 
   const pickBank = useCallback(
     (id: string) => {
@@ -636,6 +635,7 @@ export function useFileImport(place: ImportPlace) {
     cancelProposal,
     confirmProposal,
     rejectProposal,
+    refuseFolder,
   };
 }
 

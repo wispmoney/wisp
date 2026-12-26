@@ -23,7 +23,7 @@ const STEP_OF = {
   choose: 'file',
   tell: 'tell',
   told: 'told',
-  reading: 'check',
+  reading: 'file',
   found: 'check',
   question: 'account',
   proposing: 'columns',

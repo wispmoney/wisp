@@ -55,11 +55,16 @@ export function BankFinder({
               }}
             />
           )}
+        </div>
+      }
+      ownScroll={{
+        startsOverWith: country,
+        note: (
           <p role='status' className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
             {noMatch && <span className='block py-3'>{noMatch}</span>}
           </p>
-        </div>
-      }
+        ),
+      }}
       value={null}
       onValueChange={onPick}
     />

@@ -70,40 +70,21 @@ export function FileImportSteps({
         onPick={pickBank}
       />
     );
-  if (step.kind === 'choose')
+  if (step.kind === 'choose' || step.kind === 'reading')
     return (
       <ChooseStep
         step={step}
         bankId={bankId}
         onChangeBank={followsBanks ? undefined : () => setStep({kind: 'bank'})}
         onFiles={(files) => void run(files)}
+        onFolderUnread={controller.refuseFolder}
         onMapColumns={(failure) => void propose(step.files, failure)}
-        onTellUs={() => setStep({kind: 'tell', back: step})}
+        onTellUs={() => step.kind === 'choose' && setStep({kind: 'tell', back: step})}
       />
     );
   if (step.kind === 'tell')
-    return (
-      <TellUsYourBankStep
-        bankId={bankId}
-        onBack={() => setStep(step.back)}
-        onSent={() => setStep({kind: 'told'})}
-      />
-    );
+    return <TellUsYourBankStep bankId={bankId} onSent={() => setStep({kind: 'told'})} />;
   if (step.kind === 'told') return <BankRequestSentStep onDone={() => close()} />;
-  if (step.kind === 'reading')
-    return (
-      <ImportFrame
-        title='Import a file'
-        body={
-          <div className='grid grid-cols-1 gap-4'>
-            <p role='status' className='flex items-center text-body-small text-muted-foreground'>
-              <PendingLabel>Finding accounts and dates…</PendingLabel>
-            </p>
-            <FileList files={step.files} />
-          </div>
-        }
-      />
-    );
   if (step.kind === 'found')
     return (
       <FoundStep

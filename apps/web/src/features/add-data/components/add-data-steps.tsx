@@ -13,6 +13,7 @@ import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {useIsTellingBank} from '@/features/file-import/api/use-bank-request';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {
   BUSY,
@@ -74,6 +75,7 @@ export function AddDataSteps({
   const router = useRouter();
   const accountId = useCurrentAccountId();
   const imports = useBankImports();
+  const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
   const {search, position, before, from, go, close, startedAsFirstRun, moves} =
@@ -260,7 +262,7 @@ export function AddDataSteps({
           : {label: 'Back', onLeave: () => window.history.back()}
       }
       onClose={before === null ? undefined : close}
-      locked={isStarting}
+      locked={isStarting || isTellingBank}
       quiet={<YourData />}
     >
       {shownStep()}

@@ -27,7 +27,7 @@ No copy calls import a fallback or assumes a bank is connected.
   and sends no bank.
 - **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**
   (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
-  the request. Not after a verified bank's PDF or unreadable Office file: its steps name a
+  the request. Back waits while it is sent. Not after a verified bank's PDF or unreadable Office file: its steps name a
   readable file.
 - **Get your file.** The bank list says where each step is followed: website, app, either, or unstated when
   the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
@@ -42,12 +42,13 @@ No copy calls import a fallback or assumes a bank is connected.
   refused as busy or failed for a lost connection stays on this step with the names typed; Add data and Check on the failure's notice reopen it there.
 - **First run.** From the empty Home, the page closes on the filled Home once the account list has the new
   accounts, and the summary arrives as the notice.
-- **Refusals.** A drop is all or nothing, so a refusal is a `destructive` `Alert` whose description
-  ends with "Nothing was imported." and names the refused file when the drop held several. Offers
-  and answers from working out a file's columns are `default` Alerts; the footer carries the
-  action. A drop over its limits (`BANK_IMPORT_DROP_LIMITS` and its copy in `@wisp/contracts`,
-  checked in `src/features/file-import/utils/refusal-copy.ts`) is refused the same way before
-  uploading.
+- **Reading and refusals.** The step stays while its files are read. A drop is all or nothing, so whatever stops it
+  shows in the drop area's place: what happened, whether anything was imported, whether the files are still chosen,
+  and one next step as the main button. With several files it names the one refused and says the others can go without it.
+  All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
+  `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading. A file without
+  transactions is refused after reading, since Check before you import would have nothing to show. On Check before you
+  import, a failure doesn't say that nothing was imported: after a lost connection nobody knows.
 - **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
   one fold, never in the attention tone or counted as a possible duplicate: nothing waits for the user.
   It adds per row or per group, never every row at once. Only the summary, not the imports list, shows

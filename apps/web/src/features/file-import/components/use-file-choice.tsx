@@ -1,20 +1,24 @@
 import {type DragEvent, useEffect, useRef, useState} from 'react';
 
-import {notice} from '@/components/core/notice';
-
-import {droppedFiles, folderNotRead} from '../utils/dropped-files';
+import {droppedFiles} from '../utils/dropped-files';
 import {dragHasFiles} from './drop-files';
 
-export function useFileChoice(onFiles: (files: File[]) => void) {
+export function useFileChoice({
+  onFiles,
+  onFolderUnread,
+}: {
+  onFiles: (files: File[]) => void;
+  onFolderUnread: () => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   // https://html.spec.whatwg.org/multipage/dnd.html#dndevents: dragenter and dragleave fire for every child crossed.
   const depth = useRef(0);
   const latestDrop = useRef(0);
-  const latest = useRef(onFiles);
+  const latest = useRef({onFiles, onFolderUnread});
   useEffect(() => {
-    latest.current = onFiles;
-  }, [onFiles]);
+    latest.current = {onFiles, onFolderUnread};
+  }, [onFiles, onFolderUnread]);
   useEffect(
     () => () => {
       latestDrop.current += 1;
@@ -65,10 +69,10 @@ export function useFileChoice(onFiles: (files: File[]) => void) {
       const drop = ++latestDrop.current;
       droppedFiles(event.dataTransfer).then(
         (files) => {
-          if (drop === latestDrop.current && files.length > 0) latest.current(files);
+          if (drop === latestDrop.current && files.length > 0) latest.current.onFiles(files);
         },
         () => {
-          if (drop === latestDrop.current) folderNotRead(notice.failure);
+          if (drop === latestDrop.current) latest.current.onFolderUnread();
         },
       );
     },

@@ -363,7 +363,7 @@
   },
   "src/features/file-import/components/file-import-steps.tsx": {
     "design/values": {
-      "count": 6
+      "count": 4
     }
   },
   "src/features/file-import/components/found-accounts.tsx": {
@@ -397,11 +397,6 @@
   "src/features/file-import/components/never-sent-rows.tsx": {
     "design/values": {
       "count": 16
-    }
-  },
-  "src/features/file-import/components/tell-us-your-bank.tsx": {
-    "design/values": {
-      "count": 3
     }
   },
   "src/features/merchants/api/use-get-merchant-periods.ts": {

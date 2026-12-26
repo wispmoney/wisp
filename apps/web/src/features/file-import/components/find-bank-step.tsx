@@ -2,6 +2,7 @@ import {OTHER_BANK_ID} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
 import {ChoiceBones} from '@/components/core/choice';
+import {ListRoom} from '@/components/core/list-room';
 import {Row} from '@/components/core/row';
 import {BankFinder} from '@/features/banking/components/bank-finder';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
@@ -54,7 +55,9 @@ export function FindBankStep(props: FindBankStepProps) {
             <AllBanks {...props} />
           </>
         ) : (
-          <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          <ListRoom label='Banks'>
+            <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          </ListRoom>
         )
       }
     />

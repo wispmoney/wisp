@@ -1102,6 +1102,23 @@
   min-height: 100dvh;
   max-width: calc(var(--spacing-step-column) + 2 * var(--spacing-edge));
   padding: env(safe-area-inset-top) var(--spacing-edge) 0;
+  &:has([data-fills-page]) {
+    height: 100dvh;
+    & :is(:has([data-fills-page]), [data-fills-page]) {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      min-height: 0;
+    }
+    & > * > .step-columns {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      padding-bottom: 12px;
+    }
+    & .step-body {
+      align-self: stretch;
+    }
+  }
   @media (width >= 1000px) {
     max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-step-side));
     padding-inline: var(--spacing-step-side);
@@ -1181,6 +1198,22 @@
     & > :first-child > [data-form-message] + .page-lines > :first-child {
       margin-top: 0;
     }
+  }
+}
+
+@utility list-room {
+  min-width: 0;
+  &:not([data-fills-page]) .list-room-view {
+    overflow: visible !important;
+  }
+  &[data-fills-page] > .list-room-area {
+    flex: 1;
+    min-height: 0;
+    margin-inline: calc(var(--spacing-past-pinned) * -1);
+  }
+  &[data-fills-page] .list-room-view {
+    padding-inline: var(--spacing-past-pinned);
+    scroll-padding-block: var(--spacing-focus-room);
   }
 }
 

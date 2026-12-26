@@ -21,10 +21,6 @@ const POINTS = [
     'How to take it or delete it',
     'You can export your data and delete your account yourself in Settings. Backups are deleted within 45 days.',
   ],
-  [
-    'If Wisp stops',
-    "Wisp is new. If it stops, you get at least 30 days' notice by email, so you can export your data.",
-  ],
 ] as const;
 
 export function YourData() {

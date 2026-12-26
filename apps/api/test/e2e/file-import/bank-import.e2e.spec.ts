@@ -470,7 +470,7 @@ describe('Bank imports', () => {
 			status: 415,
 			code: 'unsupported_format',
 			message:
-				"Can't read this file. It isn't a supported statement format yet. Supported files lists the formats you can import. Nothing was imported.",
+				"Can't read this file. It isn't a statement format that can be imported. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -523,7 +523,7 @@ describe('Bank imports', () => {
 			status: 422,
 			code: 'parse_failed',
 			message:
-				"This file couldn't be read. Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
+				"This file couldn't be read. It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.",
 			file: 1,
 		},
 		{

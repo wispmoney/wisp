@@ -5,6 +5,7 @@ import {useMemo, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
+import {ListRoom} from '@/components/core/list-room';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
@@ -75,7 +76,9 @@ export function FindBank({
         <>
           <span className='mb-1.5 block h-field rounded-field bg-surface motion-safe:animate-breathe' />
           <span className='block min-h-property' />
-          <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          <ListRoom label='Banks'>
+            <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          </ListRoom>
         </>
       );
     return (

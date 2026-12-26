@@ -6,7 +6,7 @@ import {accountName} from '@/features/banking/utils/bank-account-name';
 
 import {plural} from '../utils/import-format';
 import {FoundAccounts} from './found-accounts';
-import {FailureAlert} from './import-failure';
+import {ImportProblem} from './import-failure';
 import {ImportFrame} from './import-frame';
 import {FOUND_TITLE, type ImportStep} from './use-file-import';
 
@@ -33,7 +33,14 @@ export function FoundStep({
               setNames((current) => current.map((value, at) => (at === index ? name : value)))
             }
           />
-          {step.failure && <FailureAlert failure={step.failure} onRetry={() => onImport(names)} />}
+          {step.failure && (
+            <ImportProblem
+              failure={step.failure}
+              names={step.files.map(({name}) => name)}
+              kept='names'
+              actions={<Button onClick={() => onImport(names)}>Try again</Button>}
+            />
+          )}
         </div>
       }
       footer={

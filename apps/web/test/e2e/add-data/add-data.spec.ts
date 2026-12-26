@@ -550,6 +550,11 @@ test.describe('Add data', () => {
     try {
       await files.fileInput.setInputFiles([statementFile('holiday-photo.heic', 'not a statement')]);
       await expect.poll(() => release.held.length).toBe(1);
+      const reading = files.sheet.getByRole('button', {
+        name: 'holiday-photo.heic Reading your file',
+      });
+      await expect(reading).toHaveAttribute('aria-disabled', 'true');
+      await expect(page).toHaveURL(/step=file/);
       await files.leave();
     } finally {
       release();

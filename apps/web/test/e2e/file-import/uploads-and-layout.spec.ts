@@ -226,15 +226,16 @@ test.describe('statement file uploads on Accounts', () => {
     await files.fileInput.setInputFiles(THREE.slice(0, 2));
 
     await expect(files.alert.getByText('Wisp is busy right now')).toBeVisible();
-    await expect(files.alert).toContainText('Try again in a moment. Nothing was imported.');
-    await expect(files.chosenFiles).toHaveCount(2);
+    await expect(files.alert).toContainText(
+      'Try again in a moment. Nothing was imported. Your files are still chosen.',
+    );
 
-    await files.sheet.getByRole('button', {name: 'Import', exact: true}).click();
+    await files.alert.getByRole('button', {name: 'Try again'}).click();
     await expect(files.alert.getByText('These files are too large together')).toBeVisible();
     await expect(files.alert).toContainText(
       'Import them in smaller batches. Nothing was imported.',
     );
-    await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+    await expect(files.alert.getByRole('button', {name: 'Try again'})).toHaveCount(0);
     expect(previews).toBe(2);
     expect(sent.uploads).toHaveLength(0);
   });
@@ -276,7 +277,9 @@ test.describe('statement file uploads on Accounts', () => {
     await files.reopen();
     await expect(files.alert.getByText("Couldn't import these files")).toBeVisible();
     await expect(toasts(page)).toBeHidden();
-    await expect(files.alert).toContainText('The server had an error.');
+    await expect(files.alert).toContainText(
+      'Something went wrong while importing these files. The account names are still here. Try again in a moment.',
+    );
     await expect(files.alert).toContainText(/500 · \d{2}:\d{2}/);
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');

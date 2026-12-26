@@ -17,7 +17,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {CHECKING, importSummary, mockFileImport, sentForm} from '../../utils/file-import';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, boxOf} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
   camt053,
@@ -130,6 +130,48 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.getByRole('button', {name: 'Country France'})).toBeVisible();
   });
 
+  test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1280, height: 640});
+    const sheet = await openPicker(page);
+    const list = sheet.getByRole('group', {name: 'Search all banks'});
+    const options = sheet.getByRole('option');
+    const scrolled = () => list.evaluate((box) => box.scrollTop);
+    const pageMoves = () => sheet.evaluate((box) => box.scrollHeight > box.clientHeight);
+    const height = (await boxOf(list)).height;
+    expect(await pageMoves()).toBe(false);
+
+    const search = addDataPage(page).bankSearch;
+    await search.fill('No such bank');
+    await expect(sheet.getByText('No bank called "No such bank"')).toBeVisible();
+    expect((await boxOf(list)).height).toBe(height);
+    await search.fill('bank');
+    await expect(options.nth(20)).toBeAttached();
+    expect((await boxOf(list)).height).toBe(height);
+
+    await search.hover();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(scrolled).toBe(300);
+    await expect(search).toBeInViewport({ratio: 1});
+    const seen = options.nth(8);
+    const name = (await seen.locator('span').first().textContent())!;
+    await seen.click();
+    await expect(sheet.getByRole('heading', {name: /^Get your file from/})).toBeVisible();
+    await addDataPage(page).back.click();
+    await expect(options.filter({hasText: name}).first()).toBeInViewport();
+    await expect.poll(scrolled).toBe(300);
+
+    await search.focus();
+    for (let presses = 0; presses < 12; presses++) await page.keyboard.press('ArrowDown');
+    await expect(sheet.locator('[role=option][data-highlighted]')).toBeInViewport({ratio: 1});
+
+    await page.setViewportSize({width: 1280, height: 420});
+    await expect.poll(pageMoves).toBe(true);
+    expect(await list.evaluate((box) => getComputedStyle(box).overflowY)).toBe('visible');
+  });
+
   test('puts the banks imported before first, with the day, and folds their steps', async ({
     page,
     freshAccount: _account,
@@ -162,8 +204,6 @@ test.describe('the bank picker in Add data', () => {
       'href',
       ING.exportSteps.address!,
     );
-    await sheet.getByRole('link', {name: "I'll do this later"}).click();
-    await expect(page).toHaveURL('/');
   });
 
   test('shows the steps for a computer or for the app first, by the width of the window, without waiting for earlier imports', async ({
@@ -312,7 +352,9 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByRole('button', {name: 'Tell us your bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Tell us your bank'})).toBeVisible();
     await expect(
-      sheet.getByText("Your file isn't sent, and we don't reply to these."),
+      sheet.getByText(
+        "Your file isn't sent. Only the bank's name, country and file type are. You won't get a reply.",
+      ),
     ).toBeVisible();
     const send = sheet.getByRole('button', {name: 'Send'});
     await expect(send).toBeDisabled();
@@ -324,27 +366,24 @@ test.describe('the bank picker in Add data', () => {
       .getByRole('radio', {name: 'Netherlands'})
       .press('Enter');
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
-    await fileTypes.getByRole('button', {name: 'Excel'}).click();
-    await fileTypes.getByRole('button', {name: 'CSV'}).click();
-    await expect(fileTypes.getByRole('button', {name: 'CSV'})).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
+    await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
+    await expect(fileTypes.getByRole('checkbox', {name: 'CSV'})).toBeChecked();
 
     await send.click();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByLabel('Bank name')).toHaveValue('Example Regional Bank');
 
-    await send.click();
+    await sheet.getByRole('button', {name: 'Try again'}).click();
     try {
-      await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeDisabled();
+      await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeVisible();
+      await expect(addDataPage(page).back).toHaveAttribute('aria-disabled', 'true');
     } finally {
       release();
     }
-    await expect(sheet.getByRole('status')).toContainText(
-      "Thanks. We read every request, but we don't reply.",
-    );
+    await expect(sheet.getByRole('heading', {name: 'Sent'})).toBeFocused();
+    await expect(sheet.getByText("You won't get a reply.")).toBeVisible();
     const sent = {
       contentType: 'application/json',
       body: {

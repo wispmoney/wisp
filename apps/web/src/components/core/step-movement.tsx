@@ -1,7 +1,7 @@
 import {type ReactNode, useCallback, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
-import {scrollerOf} from '@/utils/scroller-of';
+import {listScrollerIn, scrollerOf} from '@/utils/scroller-of';
 
 type StepMovementProps = {
   step: string;
@@ -39,12 +39,16 @@ export function StepMovement({
   if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
   const {way} = shown;
   const view = useRef<HTMLElement>(null);
-  const tops = useRef(new Map<string, number>());
+  const tops = useRef(new Map<string, {page: number; list: number}>());
   const placed = useCallback(
     (self: HTMLDivElement | null) => {
       view.current = self && scrollerOf(self);
       return () => {
-        if (self) tops.current.set(step, scrollerOf(self)?.scrollTop ?? 0);
+        if (self)
+          tops.current.set(step, {
+            page: scrollerOf(self)?.scrollTop ?? 0,
+            list: listScrollerIn(self)?.scrollTop ?? 0,
+          });
       };
     },
     [step],
@@ -53,7 +57,10 @@ export function StepMovement({
     const scroller = view.current;
     if (!way || !scroller) return;
     if (way === 'back' || !placesItself) endRunningScroll(scroller);
-    scroller.scrollTop = tops.current.get(step) ?? 0;
+    const seen = tops.current.get(step);
+    scroller.scrollTop = seen?.page ?? 0;
+    const list = listScrollerIn(scroller);
+    if (list && seen) list.scrollTop = seen.list;
   }, [step, way, placesItself]);
   return (
     <div
