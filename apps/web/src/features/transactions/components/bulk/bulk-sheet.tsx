@@ -2,6 +2,7 @@ import type {BankTransactionBulkCategoryPreview} from '@wisp/contracts';
 import {type RefObject, useEffect, useRef} from 'react';
 
 import {Layer} from '@/components/core/layer';
+import {CommitButton} from '@/components/shared/commit-button';
 
 import {useBulkCategoryPreview} from '../../api/use-bulk-category-preview';
 import type {BulkSave} from '../../hooks/use-bulk-edit';
@@ -9,7 +10,6 @@ import type {BulkEdit} from '../../utils/bulk-edits';
 import {correctionFailure} from '../../utils/details';
 import {countLabel} from '../../utils/lines';
 import {CategoryStep} from '../details/category-step';
-import {CommitButton} from '../details/commit-button';
 import {type BulkDraft, type BulkStep, similarToChange} from './bulk-draft';
 import {BulkReviewStep} from './review-step';
 import {BulkTagStep} from './tag-step';

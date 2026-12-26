@@ -32,26 +32,4 @@ const Checkbox = React.forwardRef<
 ));
 Checkbox.displayName = CheckboxPrimitive.Root.displayName;
 
-function CheckboxMark({
-  checked,
-  className,
-}: {
-  checked: boolean | 'indeterminate';
-  className?: string;
-}) {
-  const on = checked === true ? 'checked' : 'unchecked';
-  return (
-    <span
-      data-state={checked === 'indeterminate' ? checked : on}
-      className={cn(
-        'flex items-center justify-center data-[state=unchecked]:opacity-50',
-        BOX,
-        className,
-      )}
-    >
-      {checked !== false && <Tick mixed={checked === 'indeterminate'} />}
-    </span>
-  );
-}
-
-export {Checkbox, CheckboxMark};
+export {Checkbox};

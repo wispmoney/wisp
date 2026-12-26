@@ -11,7 +11,7 @@ import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import type {ReportAccount} from '../utils/report-account';
-import {BankMark} from './bank-mark';
+import {AccountMark} from './account-mark';
 import {countOf} from './picker-parts';
 
 type AccountChooserProps = {
@@ -103,18 +103,21 @@ export function AccountChooser({
       )}
       {!failure && !accounts && <ChoiceBones detailed label='Loading accounts…' count={3} />}
       {!failure &&
-        accounts?.map(({id, name, bankName, artwork, freshness}) => (
-          <Choice
-            key={id}
-            many
-            checked={ticked.includes(id)}
-            mark={<BankMark round name={bankName} artwork={artwork} />}
-            detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
-            onClick={() => toggle(id)}
-          >
-            {name}
-          </Choice>
-        ))}
+        accounts?.map((account) => {
+          const {id, name, bankName, freshness} = account;
+          return (
+            <Choice
+              key={id}
+              many
+              checked={ticked.includes(id)}
+              mark={<AccountMark account={account} />}
+              detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
+              onClick={() => toggle(id)}
+            >
+              {name}
+            </Choice>
+          );
+        })}
     </Layer>
   );
 }

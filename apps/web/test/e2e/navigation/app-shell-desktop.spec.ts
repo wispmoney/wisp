@@ -11,6 +11,7 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
   animationsSettled,
@@ -19,14 +20,17 @@ import {
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
+  layoutShifts,
   pageColumn,
   pageScroller,
+  setTextSize,
   smallTargets,
   stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
@@ -101,6 +105,36 @@ test.describe('the top bar', () => {
     expect(await boxOf(settings)).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
+
+  for (const width of [1000, 1440])
+    test(`at ${width}px, no page in the bar moves when the uncategorized count arrives or fails to`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 700});
+      const links = sidebar(page).navigation.getByRole('link');
+      const places = async () => Promise.all((await links.all()).map(boxOf));
+      for (const size of ['100%', '150%']) {
+        await setTextSize(page, size);
+        const release = await holdRequests(page, /\/review-counts$/);
+        await page.goto('/transactions');
+        let before;
+        try {
+          await expect(links).toHaveCount(5);
+          await expect.poll(() => release.held.length).toBeGreaterThan(0);
+          before = await places();
+        } finally {
+          release();
+        }
+        await expect(links.nth(1)).toHaveAccessibleName('Transactions, 3 uncategorized');
+        expect(layoutShifts(before, await places())).toEqual([]);
+        await page.unrouteAll();
+        await errorReply(page, /\/review-counts$/, {status: 404});
+        await page.reload();
+        await expect(page.getByRole('alert')).toContainText("Couldn't load what's uncategorized.");
+        expect(layoutShifts(before, await places())).toEqual([]);
+        await page.unrouteAll();
+      }
+    });
 
   test('underlines the open page in the action colour, or with a thicker line in the text colour where the browser forces colours, and a hovered item takes the action colour', async ({
     page,

@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {StickyNote} from 'lucide-react';
 
 import {Figure} from '@/components/core/figure';
+import {WordsBone} from '@/components/core/line-bone';
 import {PendingTitle} from '@/components/core/row';
 import {
   isPendingBankTransaction,
@@ -22,12 +23,14 @@ export function shownCategoryOf(transaction: BankTransaction) {
 export function drawTransaction({
   transaction,
   account,
+  isAccountAwaited,
   second,
   dateBefore,
   dateInDetail,
 }: {
   transaction: BankTransaction;
   account: string | null;
+  isAccountAwaited: boolean;
   second: SecondAmount | undefined;
   dateBefore?: string | null;
   dateInDetail?: string;
@@ -43,7 +46,7 @@ export function drawTransaction({
       ? `tagged ${transaction.tags.map(({name}) => name).join(', ')}`
       : null,
   ].filter(Boolean);
-  const detail = [dateInDetail, shownCategoryOf(transaction), account].filter(Boolean).join(' · ');
+  const detail = [dateInDetail, shownCategoryOf(transaction)].filter(Boolean).join(' · ');
   const tags = transaction.tags.map(({name}) => ` · ${name}`).join('');
 
   return {
@@ -64,6 +67,12 @@ export function drawTransaction({
           />
         )}
         {detail}
+        {account && (
+          <>
+            {' · '}
+            {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+          </>
+        )}
         {tags && <span aria-hidden>{tags}</span>}
       </span>
     ),

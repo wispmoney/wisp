@@ -26,6 +26,7 @@ import {TextAction} from '@/components/shared/text-action';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
+import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {
   formatBankTransactionCompactDate,
@@ -49,7 +50,6 @@ import {
   merchantSummary,
   receivesOnly,
 } from '../utils/merchant-format';
-import {MerchantTile} from './merchant-tile';
 
 export function MerchantDetail({
   merchant,
@@ -127,7 +127,7 @@ export function MerchantDetail({
         amountClassName={cn(
           (shown ? shown.received : kind === 'income' || kind === 'refund') && 'text-success',
         )}
-        tile={<MerchantTile merchant={merchant} className='size-7' />}
+        tile={<MerchantMark merchant={merchant} size='effect' />}
         title={<PropertyTitle>{merchant.name}</PropertyTitle>}
         caption={[caption, since].filter(Boolean).join(kind === 'uncounted' ? ' · ' : ' ')}
       />

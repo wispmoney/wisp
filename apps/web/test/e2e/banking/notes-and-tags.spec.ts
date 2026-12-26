@@ -29,6 +29,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   visibleText,
 } from '../../utils/layout';
@@ -104,6 +105,9 @@ const propertyRow = (scope: Locator, label: string) =>
     .last();
 
 test.describe('notes and tags', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
+
   test('adds a note to a row on a phone, and the row says it has a note', async ({
     page,
     bankData,
@@ -160,6 +164,12 @@ test.describe('notes and tags', () => {
       await details.tags.click();
       await details.findTag.fill('Italy');
       await errorReply(page, '**/tags', {method: 'POST', times: 1});
+      await animationsSettled(details.root);
+      const [field, plus] = await Promise.all([
+        boxOf(details.findTag.locator('xpath=ancestor::*[@data-field][1]')),
+        boxOf(details.button('Add "Italy"').locator('svg')),
+      ]);
+      expect(layoutShifts(field.x, plus.x), "the plus starts at the field's edge").toEqual([]);
       const place = await boxOf(details.button('Add "Italy"'));
       await details.button('Add "Italy"').click();
       const retry = details.button("Couldn't add · Try again");
@@ -484,9 +494,6 @@ test.describe('notes and tags', () => {
     };
 
     test.describe('merging', () => {
-      // Playwright: page.route misses requests a service worker answers.
-      test.use({serviceWorkers: 'block'});
-
       test.beforeEach(async ({bankData}) => {
         await addPayments(bankData, {
           'Example Bakery': [ITALY],

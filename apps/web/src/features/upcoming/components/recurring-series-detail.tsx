@@ -18,7 +18,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {Switch} from '@/components/core/switch';
 import {describeFailure} from '@/components/shared/load-failure';
 import type {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import {MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
+import {PaymentMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
@@ -503,10 +503,11 @@ function PaymentRows({
                       event.preventDefault();
                       onOpen(transaction.id);
                     }}
-                    leading={<MerchantMark transaction={transaction} />}
+                    leading={<PaymentMark transaction={transaction} />}
                     {...drawTransaction({
                       transaction,
                       account: null,
+                      isAccountAwaited: false,
                       second,
                       dateInDetail: formatBankTransactionCompactDate(transaction.date),
                     })}

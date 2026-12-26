@@ -5,9 +5,10 @@ import {type Dispatch, type Ref, type SetStateAction, useEffect, useRef} from 'r
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
+import {offlineReason} from '@/utils/offline-reason';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';
-import {correctionFailure, offlineReason} from '../../utils/details';
+import {correctionFailure} from '../../utils/details';
 import {type BulkDraft, type BulkPicks, type BulkStep, allLeftOut, newDraft} from './bulk-draft';
 import {BulkSheet} from './bulk-sheet';
 
