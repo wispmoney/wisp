@@ -18,10 +18,9 @@ import {
   type ActiveBankAccount,
   useActiveBankAccounts,
 } from '@/features/banking/api/use-active-bank-accounts';
-import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
+import {useTagOptions} from '@/features/banking/api/use-tag-options';
 import {AccountMark} from '@/features/banking/components/account-mark';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
-import {TagMark} from '@/features/banking/components/tag-mark';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
@@ -107,7 +106,8 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const loading = merchants.isPending || (chosenMissing && chosen.isPending);
+  const waitsForChosen = !merchants.isPending && chosenMissing && chosen.isPending;
+  const loading = merchants.isPending || waitsForChosen;
   const shown = loading
     ? []
     : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
@@ -116,7 +116,9 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     label: merchant.name,
     mark: <MerchantMark merchant={merchant} size='choice' />,
   }));
-  const failure = useHeldFailure(merchants, {scope: search});
+  const failure = useHeldFailure(waitsForChosen ? {...chosen, data: chosen.merchant} : merchants, {
+    scope: search,
+  });
   return (
     <SearchList
       label='Find merchant'
@@ -315,24 +317,14 @@ export function TypePane({filters, onChange}: PaneProps) {
 }
 
 export function TagsPane({filters, onChange}: PaneProps) {
-  const {tags, ...read} = useGetTags();
-  const failure = useHeldFailure({...read, data: tags});
+  const {tags, options, answer} = useTagOptions();
   return (
     <SearchList
       multiple
       label='Find tag'
-      items={(tags ?? []).map((tag) => ({
-        value: tag.id,
-        label: tag.name,
-        mark: <TagMark color={tag.color} />,
-      }))}
+      items={options}
       empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
-      answer={{
-        pending: !tags,
-        loading: 'Loading your tags',
-        failed: "Couldn't load your tags",
-        failure,
-      }}
+      answer={answer}
       value={filters.tagIds ?? []}
       onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}
     />

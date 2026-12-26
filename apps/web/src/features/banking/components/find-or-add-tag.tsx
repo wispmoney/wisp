@@ -4,13 +4,12 @@ import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {SearchList} from '@/components/core/search-list';
-import {tagSaveFailure, useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
-import {TagMark} from '@/features/banking/components/tag-mark';
 import {useIsOnline} from '@/hooks/use-connection';
-import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
+import {offlineReason} from '@/utils/offline-reason';
 
-import {offlineReason} from '../utils/details';
+import {tagSaveFailure, useCreateTag} from '../api/use-notes-and-tags';
+import {useTagOptions} from '../api/use-tag-options';
 
 const CREATE_FAILURE = "Couldn't create the tag. Try again.";
 
@@ -24,17 +23,14 @@ type FindOrAddTagProps = {
 );
 
 export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: FindOrAddTagProps) {
-  const {tags, ...read} = useGetTags();
-  const readFailure = useHeldFailure({...read, data: tags});
+  const {tags, options, answer} = useTagOptions();
   const {createTag, isPending} = useCreateTag();
   const online = useIsOnline();
   const [query, setQuery] = useState('');
   const typed = useRef('');
   const [failure, setFailure] = useState<{name: string; text: string} | null>(null);
   const name = query.trim();
-  const items = (tags ?? [])
-    .filter((tag) => tag.name.toLowerCase().includes(name.toLowerCase()))
-    .map((tag) => ({value: tag.id, label: tag.name, mark: <TagMark color={tag.color} />}));
+  const items = options.filter(({label}) => label.toLowerCase().includes(name.toLowerCase()));
   const exists = tags?.some((tag) => tag.name.toLowerCase() === name.toLowerCase());
   const create = async () => {
     setFailure(null);
@@ -56,12 +52,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
         label='Find or add a tag'
         items={items}
         empty={name ? 'No tag with this name yet' : 'No tags yet'}
-        answer={{
-          pending: !tags,
-          loading: 'Loading your tags',
-          failed: "Couldn't load your tags",
-          failure: readFailure,
-        }}
+        answer={answer}
         onQueryChange={(next) => {
           typed.current = next.trim();
           setQuery(next);

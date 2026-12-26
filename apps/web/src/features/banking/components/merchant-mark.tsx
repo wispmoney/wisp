@@ -3,6 +3,7 @@ import {ArrowLeftRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {LogoMark, Mark, type MarkSize} from '@/components/core/mark';
+import {writeStorage} from '@/utils/storage';
 
 import {categoryMark} from '../utils/bank-transaction-category-meta';
 import {toBankTransactionCategory} from '../utils/formatters';
@@ -12,6 +13,8 @@ type Payment = Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowT
 type Merchant = Pick<MerchantGroupListItem, 'name' | 'logoUrl' | 'mainCategory'>;
 
 const TEST_ID = 'merchant-logo-tile';
+
+writeStorage('local', 'merchant-logo-style', null);
 
 function drawingOf({category, cashFlowTreatment}: Omit<Payment, 'merchantLogoUrl'>) {
   const {icon: Icon, tone} =

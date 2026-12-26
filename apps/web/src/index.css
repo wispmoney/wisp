@@ -283,6 +283,7 @@
 
 @theme static {
   --container-phone: 17.5rem;
+  --container-list-meta: 16rem;
   --container-tab: 3.375rem;
   --container-reading: 11rem;
   --container-day-line: 13.5rem;

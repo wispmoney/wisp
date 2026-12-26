@@ -15,7 +15,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
-  expectOnCard,
+  expectOnPaper,
   expectTheme,
   layoutShifts,
   storeTheme,
@@ -56,8 +56,10 @@ function recordTagSaves(page: Page) {
 
 const optionFits = (option: Locator) =>
   option.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return element.scrollWidth <= element.clientWidth && box.right <= 320;
+    const {right} = element.getBoundingClientRect();
+    const isInside = (part: HTMLElement) =>
+      part.scrollWidth <= part.clientWidth && part.getBoundingClientRect().right <= right;
+    return right <= 320 && [...element.querySelectorAll<HTMLElement>('span')].every(isInside);
   });
 
 for (const viewport of [
@@ -190,6 +192,34 @@ test('a note typed in a payment on a phone saves on leaving the field without mo
   await expectAccessible(page);
 });
 
+test("on a desktop, a payment's tag picker keeps its size while the tags load, and each tag has its mark", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {addTag, tags} = await openPayment(page, bankData, {
+    ...RAILWAYS,
+    tags: [{name: 'Example trip', color: 'blue'}],
+  });
+  const picker = page.getByRole('dialog', {name: 'Tags'});
+  const release = await holdRequests(page, /\/tags$/);
+  let loading;
+  try {
+    await addTag.click();
+    await expect(picker.getByText('Loading your tags')).toBeAttached();
+    await animationsSettled(picker);
+    loading = await boxOf(picker);
+  } finally {
+    release();
+  }
+  const option = picker.getByRole('option', {name: 'Example trip', exact: true});
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await expect(option.locator('.mark-tag')).toBeVisible();
+  expect(layoutShifts(loading, await boxOf(picker))).toEqual([]);
+  await option.click();
+  await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(0);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`a payment's tag picker on a 320 px phone in ${colorScheme}`, () => {
     const openTagPicker = async (page: Page, bankData: BankData) => {
@@ -217,15 +247,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const {statuses, longest, picker} = await openTagPicker(page, bankData);
       expect(statuses).toEqual([201, 201]);
       await animationsSettled(picker);
-      await expectOnCard(picker);
-      const search = picker.getByPlaceholder('Search or create a tag…');
+      await expectOnPaper(picker);
+      const search = picker.getByRole('combobox', {name: 'Find or add a tag'});
       await expect(search).not.toBeFocused();
       const longestOption = picker.getByRole('option', {name: longest, exact: true});
       await expect(longestOption).toBeVisible();
       expect(await optionFits(longestOption)).toBe(true);
 
       await search.fill(LONG_TAG);
-      await picker.getByRole('option', {name: /^Create/}).click();
+      await picker.getByRole('button', {name: `Add "${LONG_TAG}"`}).click();
       const newTag = picker.getByRole('option', {name: LONG_TAG, exact: true});
       await expect(newTag).toBeVisible();
       expect(await optionFits(newTag)).toBe(true);
@@ -240,9 +270,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const {statuses, longest, details, picker} = await openTagPicker(page, bankData);
       expect(statuses).toEqual([201, 201]);
       const saves = recordTagSaves(page);
-      await picker.getByPlaceholder('Search or create a tag…').fill(LONG_TAG);
-      await picker.getByRole('option', {name: /^Create/}).click();
-      await expect(picker.getByRole('option', {name: LONG_TAG, exact: true})).toBeVisible();
+      const search = picker.getByRole('combobox', {name: 'Find or add a tag'});
+      await search.fill(LONG_TAG);
+      await picker.getByRole('button', {name: `Add "${LONG_TAG}"`}).click();
+      await expect(
+        picker.getByRole('option', {name: LONG_TAG, exact: true, selected: true}),
+      ).toBeVisible();
+      await search.fill('');
       const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
       try {
         await picker.getByRole('option', {name: longest, exact: true}).click();

@@ -39,11 +39,9 @@ export function FailedLineRoom({title}: {title: string}) {
         data-words={loadFailureText(title, null)}
         className='after:content-[attr(data-words)]'
       />
-      <span className='[word-spacing:--spacing(2.25)]'> </span>
-      <span
-        data-words={RETRYING}
-        className='-mx-1.5 inline-flex min-h-inline-action items-center px-1.5 text-link leading-snug whitespace-nowrap after:content-[attr(data-words)]'
-      />
+      <InlineAction>
+        <span data-words={RETRYING} className='after:content-[attr(data-words)]' />
+      </InlineAction>
     </span>
   );
 }

@@ -29,7 +29,8 @@ import {
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 

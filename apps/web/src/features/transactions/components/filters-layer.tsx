@@ -89,7 +89,9 @@ export function FiltersLayer({
     if (facet) return facet === 'amount' ? hasAmount : isFilterSet(draft[facet]);
     return (
       hasAmount ||
-      BANK_TRANSACTION_FILTER_KEYS.some((key) => key !== 'search' && isFilterSet(draft[key]))
+      BANK_TRANSACTION_FILTER_KEYS.some(
+        (key) => key !== 'search' && key !== 'amount' && isFilterSet(draft[key]),
+      )
     );
   };
   const reset = () => {

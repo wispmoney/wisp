@@ -313,7 +313,7 @@
   },
   "src/features/banking/components/tag-picker.tsx": {
     "design/values": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/banking/components/tag-pill.tsx": {

@@ -19,6 +19,9 @@ import {
 import {themeColour} from '../../utils/panel-chart';
 import {filterChip} from '../../utils/transaction-filters';
 
+// Playwright: page.route misses requests a service worker answers.
+test.use({serviceWorkers: 'block'});
+
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const RAMP =

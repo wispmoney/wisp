@@ -82,7 +82,7 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without any category the circle is grey, with a question mark for a payment.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without any category the circle is grey: a payment then has a question mark, a merchant keeps its letter, also as a step of Categorize.
 - **A category or a tag by itself** (`CategoryMark`, `TagMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle. A tag is a dot only inside a small label or beside running text.
 - **An account** has its bank's logo, or the bank's initials.
 
@@ -92,6 +92,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
+- On a phone, the note on payments left out of the totals ends the list, so it moves no row.
 - Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.

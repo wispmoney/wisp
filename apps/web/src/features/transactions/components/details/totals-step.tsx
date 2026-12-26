@@ -13,11 +13,11 @@ import {
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
+import {offlineReason} from '@/utils/offline-reason';
 
 import {
   type TotalsChoice,
   isStoredAs,
-  offlineReason,
   storedTotalsChoice,
   totalsChange,
   totalsChoices,

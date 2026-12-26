@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
@@ -33,6 +33,7 @@ import {PageTitle} from '@/components/core/page-title';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
+import {GroupBones} from '@/components/shared/group-bones';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -62,6 +63,7 @@ import {useRowSelection} from '@/hooks/use-row-selection';
 import {useSettingsView} from '@/hooks/use-settings-view';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {offlineReason} from '@/utils/offline-reason';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
@@ -69,7 +71,6 @@ import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
-import {offlineReason} from '../utils/details';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
 import {countLabel, isWithinYear, longestSummary} from '../utils/lines';
@@ -91,6 +92,7 @@ declare module '@tanstack/react-router' {
 }
 
 const PAGE_SIZE = 50;
+const ROWS_IN_A_DAY = [2, 1, 3, 2];
 const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
@@ -284,6 +286,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
+  useLayoutEffect(() => {
+    if (toCategorize === 0 && categorizeButton.current?.matches(':focus'))
+      heading.current!.focus({preventScroll: true});
+  }, [toCategorize]);
   const categorize = (filters.uncategorized || filters.waiting) && (
     <Button
       ref={categorizeButton}
@@ -308,12 +314,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
         totals &&
-        !totalsPlaceholder && (
-          <div className='flex flex-wrap items-center gap-x-3'>
-            <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
-            {filters.baseAmount !== 'MISSING' && !wide && <MissingAmounts totals={totals} />}
-          </div>
-        )
+        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
       );
     }
     if (uncategorized > 0)
@@ -427,11 +428,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const list = () => {
     if (isPending || (rows.length === 0 && !settled))
       return (
-        <div aria-busy className='pt-2'>
+        <div aria-busy>
           <span className='sr-only' role='status'>
             Loading transactions
           </span>
-          <RowBones count={8} cells />
+          {sort.by === 'date' ? (
+            <GroupBones counts={ROWS_IN_A_DAY} cells />
+          ) : (
+            <RowBones count={8} cells />
+          )}
         </div>
       );
     if (rows.length === 0) return emptyState();
@@ -492,6 +497,20 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     />
   );
 
+  const missingAmounts = !wide &&
+    isFiltered &&
+    filters.baseAmount !== 'MISSING' &&
+    (settled || isError) &&
+    totals &&
+    !totalsPlaceholder && (
+      <div
+        inert={picking || undefined}
+        className={cn('pt-3 text-center font-text text-meta empty:hidden', picking && 'opacity-80')}
+      >
+        <MissingAmounts totals={totals} />
+      </div>
+    );
+
   const main = () => {
     if (failure)
       return (
@@ -506,6 +525,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               </Button>
             )}
           </FailedLoad>
+          {missingAmounts}
         </>
       );
     if (isEmpty)
@@ -523,7 +543,16 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <ListMeta
             inactive={picking}
             failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
-            longest={isFiltered ? longestSummary(currency ?? 'EUR') : undefined}
+            longest={
+              isFiltered
+                ? longestSummary({
+                    currency: currency ?? 'EUR',
+                    cashFlows: filters.cashFlows,
+                    loaded: rows,
+                    total,
+                  })
+                : undefined
+            }
             action={categorize}
           >
             {metaStart()}
@@ -559,6 +588,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           )}
           {bulkEditing}
           {list()}
+          {missingAmounts}
         </GroupTop>
       </>
     );
@@ -578,7 +608,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <div
         ref={setDetailsHost}
         data-testid='bank-transaction-inspector'
-        className={transactionId ? 'flex max-h-side-height min-h-0 flex-1 flex-col' : 'hidden'}
+        className={
+          transactionId
+            ? 'flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none'
+            : 'hidden'
+        }
       />
       {totalsSide}
     </>
@@ -626,7 +660,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <Categorize
         open={Boolean(searchParams.oneByOne)}
         list={categorizeList}
-        opener={() => (categorizeButton.current?.isConnected ? categorizeButton : heading).current}
+        opener={() =>
+          (toCategorize > 0 && categorizeButton.current ? categorizeButton : heading).current
+        }
         onClose={() =>
           router.history.location.state.oneByOneOpened
             ? router.history.back()

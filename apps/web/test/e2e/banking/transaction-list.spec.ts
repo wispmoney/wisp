@@ -29,7 +29,8 @@ const REVIEW_COUNTS = /\/bank-transactions\/review-counts$/;
 const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -658,8 +659,13 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await expect(rowParts(list.rows.first()).open).toBeVisible();
 });
 
-for (const width of [320, 390, 1000, 1440])
-  test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row`, async ({
+for (const {width, isNoteUnderList} of [
+  {width: 320, isNoteUnderList: true},
+  {width: 390, isNoteUnderList: true},
+  {width: 1000, isNoteUnderList: false},
+  {width: 1440, isNoteUnderList: false},
+])
+  test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, however long they are and with a payment left out of them`, async ({
     page,
     bankData,
   }) => {
@@ -668,14 +674,18 @@ for (const width of [320, 390, 1000, 1440])
     await bankData({
       accounts: [
         {
-          transactions: ['2026-11-10', '2026-11-09'].map((day, index) =>
-            shopRow(index, day, {category: 'NEEDS_REVIEW', amount: '-12345.67'}),
+          transactions: ['EUR', 'EUR', 'CHF'].map((currency, index) =>
+            shopRow(index, `2026-11-0${9 - index}`, {
+              category: 'NEEDS_REVIEW',
+              amount: '-98765432.10',
+              currency,
+            }),
           ),
         },
       ],
     });
     await page.clock.setFixedTime(TODAY);
-    const {rows, summary, categorize, totals} = transactionList(page);
+    const {rows, summary, categorize, totals, missingAmounts} = transactionList(page);
     const main = page.getByRole('main');
     const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
     const places = () => Promise.all([categorize, rows.first()].map(boxOf));
@@ -689,7 +699,7 @@ for (const width of [320, 390, 1000, 1440])
       let loading;
       try {
         await expect.poll(() => currencyAnswer.held.length).toBeGreaterThan(0);
-        await expect(rows).toHaveCount(2);
+        await expect(rows).toHaveCount(3);
         await expect(categorize).toBeVisible();
         await expect.poll(() => firstAnswer.held.length).toBeGreaterThan(0);
         loading = await places();
@@ -714,6 +724,8 @@ for (const width of [320, 390, 1000, 1440])
       await expect(summary).toBeVisible();
       await expect(failure).toHaveCount(0);
       expect(layoutShifts(loading, await places())).toEqual([]);
+      const [note, last] = await Promise.all([missingAmounts, rows.last()].map(boxOf));
+      expect(note.y >= last.y + last.height).toBe(isNoteUnderList);
       await page.unrouteAll();
     }
   });
