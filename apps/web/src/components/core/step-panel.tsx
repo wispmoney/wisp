@@ -48,7 +48,9 @@ export function StepPanel({
         <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>{children}</div>
       )}
       {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
-      <div className='mt-4 flex flex-col items-center gap-1.25 text-balance *:text-center'>{actions}</div>
+      <div className='mt-4 flex flex-col items-center gap-1.25 text-balance *:text-center'>
+        {actions}
+      </div>
     </div>
   );
 }
