@@ -24,6 +24,7 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useHeldSwap} from '@/hooks/use-held-swap';
+import {useInOrder} from '@/hooks/use-in-order';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import type {KeptRoom} from '@/hooks/use-kept-room';
 import {useNow} from '@/hooks/use-now';
@@ -39,7 +40,6 @@ import {
 } from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useGrouping} from '../hooks/use-grouping';
-import {useInOrder} from '@/hooks/use-in-order';
 import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
