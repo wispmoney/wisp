@@ -424,6 +424,12 @@ export const brokenAmounts = (scope: Page | Locator) =>
             : '.numeric, .figure',
         ),
       )
+        .concat(
+          Array.from(root.querySelectorAll<HTMLElement>('.tabular-nums, .tabular-nums *')).filter(
+            (element) =>
+              element.children.length === 0 && /^\d[\d.,]*$/.test(element.innerText.trim()),
+          ),
+        )
         .filter(
           (element) =>
             element.offsetParent !== null &&
