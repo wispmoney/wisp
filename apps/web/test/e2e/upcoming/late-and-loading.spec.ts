@@ -640,25 +640,33 @@ for (const [kind, series] of [
     await expect(failed).toHaveCount(0);
   });
 
-for (const text of [atUsualText, atLargeText])
-  test(`at 320px${text === atLargeText ? ' with large text' : ''}, a bill waiting for its bank shows its facts, with the bank's whole name, once that is known`, async ({
+const COVERAGE = '**/bank-connections/coverage?**';
+const BANKS = '**/bank-connections';
+
+for (const {text, size, first, last} of [
+  {text: atUsualText, size: 'usual', first: COVERAGE, last: BANKS},
+  {text: atLargeText, size: 'large', first: BANKS, last: COVERAGE},
+])
+  test(`at 320px with ${size} text, a bill waiting for its bank shows its facts, with the bank's whole name, once that is known`, async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
     await mockRecurringPage(page, worstCaseRecurring());
-    const release = await holdRequests(page, '**/bank-connections/coverage?**');
-    const nameBanks = await holdRequests(page, '**/bank-connections');
+    const releaseFirst = await holdRequests(page, first);
+    const releaseLast = await holdRequests(page, last);
     try {
       await page.goto('/upcoming');
       await row(page, 'ExampleWasserversorgungs').first().getByRole('button').click();
       const waiting = detail(page).getByRole('status', {name: 'Loading details'});
       await expect(waiting).toBeAttached();
       await expect(cancelSwitch(page)).toHaveCount(0);
-      release();
+      const answered = page.waitForResponse(first);
+      releaseFirst();
+      await (await answered).finished();
       await text(page, async () => {
         const facts = detail(page).locator('[data-facts]');
-        await expect(facts).toHaveCount(0);
-        nameBanks();
+        expect(await countAfterToasts(page, facts)).toBe(0);
+        releaseLast();
         const said = facts
           .getByText(`No data yet from ${SLOW_BANK}`, {exact: true})
           .filter({visible: true});
@@ -678,8 +686,8 @@ for (const text of [atUsualText, atLargeText])
         await expectNoHorizontalOverflow(page);
       });
     } finally {
-      nameBanks();
-      release();
+      releaseFirst();
+      releaseLast();
     }
   });
 

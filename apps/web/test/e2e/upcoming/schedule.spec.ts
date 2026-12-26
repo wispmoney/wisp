@@ -2,13 +2,15 @@ import type {Locator, Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
   calendarDay,
   closeButton,
   detail,
   figureOf,
+  hideSwitch,
   leftThisMonth,
   properties,
   row,
@@ -138,6 +140,30 @@ test('a bill whose bank has no data for its day waits under that day, outside th
     'ExpectedTue 20 OctNo data yet from Example Bank',
   );
   await expect(detail(page).getByText(/late/).filter({visible: true})).toHaveCount(0);
+});
+
+test('the details of a bill waiting for its bank stay, with the focus, while a failed read of what the banks covered is tried again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(phoneBill('2026-10-18'));
+  await at(page, '2026-10-22');
+  const coverage = '**/bank-connections/coverage?**';
+  await errorReply(page, coverage, {status: 404, body: {statusCode: 404, message: 'Not found.'}});
+  await page.goto('/upcoming');
+  await row(section(page, 'Tuesday 20 October'), PHONE).getByRole('button').click();
+  await expect(properties(page).first()).toHaveText('ExpectedTue 20 Oct');
+  await hideSwitch(page).focus();
+  const release = await holdRequests(page, coverage);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => release.held.length).toBe(1);
+    expect(await countAfterToasts(page, hideSwitch(page))).toBe(1);
+    await expect(hideSwitch(page)).toBeFocused();
+    await expect(properties(page).first()).toHaveText('ExpectedTue 20 Oct');
+  } finally {
+    release();
+  }
 });
 
 test('a payment opened by its link closes without a Back step that opens it again', async ({
