@@ -137,12 +137,20 @@ Once names or accounts are linked, the price and due date come from the payments
 
 ## What is found but not listed
 
-Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
+Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden or cancelled it: then it stays listed. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a decided series keeps its payments is in `docs/derived-data-writes.md`.
 
 ## When the stored result is reused
 
 - Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; reads and the daily recompute fold notes without changing the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification adds a note in the same transaction when it changes a merchant's kind. `TRUNCATE` writes no note.
 - Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader reserves it while loading but computes and stores only after releasing its read connection.
+
+## When the owner cancelled a bill
+
+"I cancelled this" is for bills only and says the payments stop, where hiding says they go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`), so nothing is expected, late or left to pay. What it paid this month stays counted.
+
+A later payment never brings it back quietly: it is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. A payment counts as later by the day it was made (`date`), not the day it arrived. An earlier card payment booked later is no warning, nor is one on the same day. Payments after the common covered day are told too.
+
+A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find. When an earlier history is unlinked, it stays with the current one.
 
 ## When the owner decides on a series
 

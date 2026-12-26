@@ -1,0 +1,180 @@
+import {DataSource} from 'typeorm';
+
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
+
+import {getApp} from '../../setup/e2e.setup';
+import {listenOnLoopback} from '../../utils/http-server';
+import {
+	AS_OF,
+	bill,
+	bills,
+	byName,
+	createRecurringOwner,
+	createSyncedRecurringOwner,
+	monthly,
+	storedRows,
+} from '../../utils/recurring-utils';
+import {refusal} from '../../utils/refusal';
+
+const NEXT_30_DAYS = {asOf: AS_OF, from: AS_OF, to: '2026-11-15'};
+const GYM = 'Example Gym';
+
+describe('Cancel a recurring bill', () => {
+	jest.setTimeout(30_000);
+
+	beforeAll(listenOnLoopback);
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const cancellations = () => getApp().get(DataSource).getRepository(RecurringSeriesCancellation);
+
+	it('ends a due and a late bill at once, keeps what they paid, and brings both back when taken back', async () => {
+		const owner = await createRecurringOwner([
+			...monthly('03', '-29.99', GYM),
+			...monthly('14', '-10.00', 'Example Streaming').slice(0, 5),
+			...monthly('08', '-50.00', 'Example Internet'),
+		]);
+		const read = async () => ({
+			expenses: await owner.expenses(),
+			expected: await owner.expected(NEXT_30_DAYS),
+			summary: await owner.summary(),
+		});
+		const before = await read();
+		const [gym] = byName(before.expenses.series, GYM);
+		const [streaming] = byName(before.expenses.series, 'Example Streaming');
+		const [internet] = byName(before.expenses.series, 'Example Internet');
+		expect(streaming.flags).toEqual(['LATE']);
+		expect(before.expenses).toMatchObject({
+			monthlyTotal: '89.99',
+			thisMonth: {paid: '79.99', remaining: '10.00'},
+		});
+		const rows = await storedRows(owner.ids);
+
+		await owner.cancel(gym.key).expect(204);
+		await owner.cancel(streaming.key).expect(204);
+
+		const after = await read();
+		const cancellation = {on: AS_OF, paidSince: []};
+		expect(byName(after.expenses.series, GYM)).toEqual([
+			{
+				...gym,
+				status: 'ENDED',
+				cancellation,
+				thisMonth: {...gym.thisMonth, due: []},
+				nextMonth: {paid: [], due: []},
+			},
+		]);
+		expect(byName(after.expenses.series, 'Example Streaming')).toEqual([
+			expect.objectContaining({status: 'ENDED', flags: [], cancellation, thisMonth: {paid: [], due: []}}),
+		]);
+		expect(after.expenses).toMatchObject({
+			monthlyTotal: '50.00',
+			thisMonth: {paid: '79.99', remaining: '0.00'},
+			nextMonth: {remaining: '50.00'},
+		});
+		expect(after.expected.payments.map(({series}) => series.key)).toEqual([internet.key]);
+		expect(after.summary).toMatchObject({flagged: [], upcoming: [{key: internet.key}]});
+		expect(await owner.detail(owner.ids[0])).toMatchObject({key: gym.key, status: 'ENDED'});
+		expect(await storedRows(owner.ids)).toEqual(rows);
+
+		await owner.cancel(gym.key, null).expect(204);
+		await owner.cancel(streaming.key, null).expect(204);
+		expect(await read()).toEqual(before);
+		expect(await cancellations().countBy({accountId: owner.id})).toBe(0);
+	});
+
+	it('tells a payment made after the cancellation, and stays ended until the owner answers', async () => {
+		const owner = await createSyncedRecurringOwner(monthly('20', '-29.99', GYM).slice(0, 5));
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key, '2026-10-05').expect(204);
+
+		const [taken] = await owner.pay([bill('2026-10-16', '-29.99', GYM)]);
+
+		const warned = {
+			key,
+			status: 'ENDED',
+			transactionCount: 6,
+			cancellation: {on: '2026-10-05', paidSince: [{id: taken, date: '2026-10-16', amount: '29.99'}]},
+		};
+		expect(await owner.named(GYM)).toEqual([expect.objectContaining(warned)]);
+		expect((await owner.expenses()).monthlyTotal).toBe('0.00');
+
+		await owner.cancel(key, '2026-10-17').expect(204);
+		expect(await owner.named(GYM)).toEqual([
+			expect.objectContaining({status: 'ENDED', cancellation: {on: '2026-10-17', paidSince: []}}),
+		]);
+		expect(await cancellations().countBy({accountId: owner.id})).toBe(1);
+		await owner.cancel(key, '2026-10-05').expect(204);
+		expect(await owner.named(GYM)).toEqual([expect.objectContaining(warned)]);
+
+		await owner.cancel(key, null).expect(204);
+		expect(await owner.named(GYM)).toEqual([expect.objectContaining({key, status: 'ACTIVE', cancellation: null})]);
+		expect((await owner.expenses()).monthlyTotal).toBe('29.99');
+	});
+
+	it('tells nothing about a payment made on or before the day of the cancellation that the bank sends later', async () => {
+		const owner = await createSyncedRecurringOwner(monthly('12', '-29.99', GYM).slice(0, 4));
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key, '2026-10-12').expect(204);
+
+		await owner.pay([
+			bill('2026-09-12', '-29.99', GYM),
+			bill('2026-10-14', '-29.99', GYM, {transactionDate: '2026-10-12'}),
+		]);
+
+		expect(await owner.named(GYM)).toEqual([
+			expect.objectContaining({
+				status: 'ENDED',
+				transactionCount: 6,
+				lastDate: '2026-10-14',
+				cancellation: {on: '2026-10-12', paidSince: []},
+			}),
+		]);
+	});
+
+	it('stays with the current history when an earlier one is unlinked', async () => {
+		const later = 'Example Motion Exampletown';
+		const plain = {description: undefined};
+		const owner = await createRecurringOwner(
+			bills(['2026-01-11', '2026-02-11', '2026-03-11'], '-24.00', 'Example Motion Ltd', plain),
+			bills(['2026-07-12', '2026-08-12', '2026-09-12', '2026-10-12'], '-25.00', later, plain),
+		);
+		const [joined] = await owner.named(later);
+		expect(joined.continuation).toMatchObject({linked: true});
+		await owner.cancel(joined.key).expect(204);
+
+		await owner.link(joined.key, false).expect(204);
+
+		const [current] = await owner.named(later);
+		expect(current).toMatchObject({status: 'ENDED', cancellation: {on: AS_OF}});
+		expect(await owner.named('Example Motion Ltd')).toEqual([
+			expect.objectContaining({status: 'ENDED', cancellation: null}),
+		]);
+		await owner.cancel(current.key, null).expect(204);
+		expect((await owner.expenses()).monthlyTotal).toBe('25.00');
+	});
+
+	it('keeps one cancellation when two arrive at once', async () => {
+		const owner = await createRecurringOwner(monthly('08', '-10.00', GYM));
+		const [{key}] = await owner.named(GYM);
+
+		const responses = await Promise.all([owner.cancel(key), owner.cancel(key)]);
+
+		expect(responses.map(({status}) => status)).toEqual([204, 204]);
+		expect(await cancellations().countBy({accountId: owner.id})).toBe(1);
+	});
+
+	it('refuses income, a day that is none, and a bill it does not know', async () => {
+		const owner = await createRecurringOwner(monthly('25', '2000.00', 'Example Employer', {category: 'INCOME'}));
+		const [{key}] = (await owner.income()).series;
+
+		await owner.cancel(key).expect(400);
+		await owner.cancel(key, '2026-02-30').expect(400);
+		await owner.agent.patch(`/recurring-series/${key}/cancelled`).send({}).expect(400);
+		await owner.cancel('0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
+
+		expect((await owner.income()).series).toEqual([
+			expect.objectContaining({status: 'ACTIVE', cancellation: null}),
+		]);
+	});
+});

@@ -22,6 +22,7 @@ BEGIN
         ('push_subscriptions', 'owned', 't."accountId" = $1'),
         ('recurring_continuation_unlinks', 'owned', 't."accountId" = $1'),
         ('recurring_series_hides', 'owned', 't."accountId" = $1'),
+        ('recurring_series_cancellations', 'owned', 't."accountId" = $1'),
         ('recurring_snapshots', 'owned', 't."accountId" = $1'),
         ('bank_import_layouts', 'owned', 't."accountId" = $1'),
         ('bank_import_layout_proposals', 'owned', 't."accountId" = $1'),

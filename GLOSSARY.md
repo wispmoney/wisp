@@ -40,6 +40,10 @@ _Avoid_: institution key, bank code
 An account's permission to connect banks and have them **synced**. An account without it imports statement files.
 _Avoid_: live sync tier, banking enabled, integration
 
+**Cancelled bill**:
+A bill the owner said they cancelled, with "I cancelled this". It has ended, whatever its dates say, and a later payment is a warning. Hiding is different: the payments go on but aren't counted as recurring.
+_Avoid_: stopped, unsubscribed, deleted
+
 **Common covered day**:
 The earliest of the last covered days of the accounts a report counts, where every report stops. An **out-of-date account** doesn't hold it back.
 _Avoid_: cut-off date, sync date

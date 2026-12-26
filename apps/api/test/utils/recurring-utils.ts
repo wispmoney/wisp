@@ -15,6 +15,7 @@ import {In} from 'typeorm';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from '@modules/banking/recurring/recurring-series.service';
 import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
@@ -79,6 +80,8 @@ export function recurringOf(agent: TestAgent) {
 		named: async (name: string, asOf?: string): Promise<RecurringSeries[]> =>
 			byName((await expenses(asOf)).series, name),
 		hide: (key: string, hidden = true) => agent.patch(`/recurring-series/${key}/hidden`).send({hidden}),
+		cancel: (key: string, cancelledOn: string | null = AS_OF) =>
+			agent.patch(`/recurring-series/${key}/cancelled`).send({cancelledOn}),
 		link: (key: string, linked: boolean) => agent.patch(`/recurring-series/${key}/continuation`).send({linked}),
 		drill,
 		detail: async (transactionId: string, asOf = AS_OF) =>
@@ -164,6 +167,7 @@ function syncedRow(row: Row): EnableBankingTransaction {
 		status: 'BOOK',
 		bookingDate: row.bookingDate!,
 		valueDate: row.bookingDate!,
+		transactionDate: row.transactionDate ?? undefined,
 		description: row.description ?? undefined,
 		counterpartyName: row.counterpartyName ?? undefined,
 		bankTransactionCode: row.transactionType,
@@ -187,6 +191,7 @@ export function restartedRecurringSeries(): RecurringSeriesService {
 	return new RecurringSeriesService(
 		bankingRepositories().transactionRows,
 		app.get(getRepositoryToken(RecurringSeriesHide)),
+		app.get(getRepositoryToken(RecurringSeriesCancellation)),
 		app.get(getRepositoryToken(RecurringContinuationUnlink)),
 		app.get(getRepositoryToken(RecurringSnapshot)),
 		app.get(MerchantLogoService),

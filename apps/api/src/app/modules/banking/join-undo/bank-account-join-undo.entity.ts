@@ -9,6 +9,7 @@ export type JoinedRowsBefore = {
 	importRecords: AccountRecordsCopy;
 	keptApart: unknown[];
 	seriesHides: unknown[];
+	seriesCancellations?: unknown[];
 	correctionRows: unknown[];
 };
 

@@ -13,6 +13,7 @@ import {
 	CORRECTION_UNDO_QUEUE,
 	DELETE_OLD_CORRECTION_UNDOS_JOB,
 } from '@modules/banking/corrections/correction-undo-queue.constants';
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
@@ -50,6 +51,7 @@ const JOINED_ROWS: Record<string, string> = {
 	bank_import_doubtful_rows: 't."importId" IN (SELECT id FROM bank_imports WHERE "accountId" = $1)',
 	bank_account_kept_apart: 't."accountId" = $1',
 	recurring_series_hides: 't."accountId" = $1',
+	recurring_series_cancellations: 't."accountId" = $1',
 	correction_undo_rows: 't."undoId" IN (SELECT id FROM correction_undos WHERE "accountId" = $1)',
 };
 
@@ -104,11 +106,11 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		);
 	}
 
-	function hideUndetectedSeries(ownerId: Account['id'], transactionIds: string[]) {
-		return app
-			.get(DataSource)
-			.getRepository(RecurringSeriesHide)
-			.insert({accountId: ownerId, seriesKey: 'example-series', transactionIds});
+	async function decideOnUndetectedSeries(ownerId: Account['id'], transactionIds: string[]) {
+		const decision = {accountId: ownerId, seriesKey: 'example-series', transactionIds};
+		const dataSource = app.get(DataSource);
+		await dataSource.getRepository(RecurringSeriesHide).insert(decision);
+		await dataSource.getRepository(RecurringSeriesCancellation).insert({...decision, cancelledOn: '2026-04-20'});
 	}
 
 	function keepApartPairNotOnOffer(
@@ -150,7 +152,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 				.put(`/bank-transactions/${id}/tags`)
 				.send({tagIds: [tag.id]})
 				.expect(200);
-		await hideUndetectedSeries(owner.id, [bakery.id, market.id]);
+		await decideOnUndetectedSeries(owner.id, [bakery.id, market.id]);
 		const files = await connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await agent
 			.patch(`/bank-connections/${files.id}/accounts/${importedId}`)

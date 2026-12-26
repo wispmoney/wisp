@@ -37,6 +37,15 @@ export type RecurringSeriesHiddenUpdate = {
 	hidden: boolean;
 };
 
+/** `PATCH /recurring-series/:key/cancelled` body. */
+export type RecurringSeriesCancelledUpdate = {
+	/**
+	 * The client's local date on the day the owner cancelled the bill. The bill counts as ended from then on, whatever is
+	 * paid later. `null` takes the cancellation back. Only a bill can be cancelled.
+	 */
+	cancelledOn: string | null;
+};
+
 /** `PATCH /recurring-series/:key/continuation` body. */
 export type RecurringContinuationUpdate = {
 	/** `false` splits a joined series into its two histories; `true` joins them again. */
@@ -74,6 +83,17 @@ export type RecurringPriceRun = {
 export type RecurringAmountRange = {low: string; high: string};
 
 export type RecurringPayment = {date: string; amount: string};
+
+/** A payment dated after the day its bill was cancelled. `date` is when it was made, `amount` positive. */
+export type RecurringPaidSince = {id: string; date: string; amount: string};
+
+/** The owner cancelled the bill. */
+export type RecurringCancellation = {
+	/** The day they said so. */
+	on: string;
+	/** Oldest first, also ones after the day the lists count through. Empty while nothing was taken since. */
+	paidSince: RecurringPaidSince[];
+};
 
 /**
  * A detected series of payments. Amounts are positive decimal strings with two places; `monthlyEquivalent` is in the
@@ -115,6 +135,8 @@ export type RecurringSeries = {
 	priceHistory: RecurringPriceRun[] | null;
 	/** The owner marked it as not recurring; it is left out of totals. */
 	hidden: boolean;
+	/** Set for a bill the owner cancelled, which is always `ENDED`. */
+	cancellation: RecurringCancellation | null;
 	/** Set while the series continues an earlier history, linked or unlinked. */
 	continuation: RecurringContinuation | null;
 	/** The latest payment's category. */
@@ -126,7 +148,10 @@ export type RecurringSeries = {
 	bankAccountId: string;
 	/** Path of the latest payment's merchant logo on the API; null when no trusted logo exists. */
 	merchantLogoUrl: string | null;
-	/** What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. */
+	/**
+	 * What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. A cancelled
+	 * one keeps what it paid and owes nothing.
+	 */
 	thisMonth: RecurringSeriesThisMonth | null;
 	/** The calendar month after `asOf`'s: what a counted series paid early for it, and the payments it expects then. */
 	nextMonth: RecurringSeriesThisMonth | null;
@@ -326,6 +351,9 @@ export const scopableRecurringChangesQuerySchema = periodScopable<RecurringChang
 export const recurringSeriesHiddenUpdateSchema = z.object({
 	hidden: z.boolean(),
 }) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;
+export const recurringSeriesCancelledUpdateSchema = z.object({
+	cancelledOn: calendarDate().nullable(),
+}) satisfies z.ZodType<RecurringSeriesCancelledUpdate>;
 export const recurringContinuationUpdateSchema = z.object({
 	linked: z.boolean(),
 }) satisfies z.ZodType<RecurringContinuationUpdate>;

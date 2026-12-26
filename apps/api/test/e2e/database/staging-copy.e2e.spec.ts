@@ -256,6 +256,10 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		[accountId, transactionId],
 	);
 	await dataSource.query(
+		`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "transactionIds", "cancelledOn") VALUES ($1, 'example-series', ARRAY[$2::uuid], '2026-10-17')`,
+		[accountId, transactionId],
+	);
+	await dataSource.query(
 		`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, 'v1', 'v1', '{}')`,
 		[accountId],
 	);

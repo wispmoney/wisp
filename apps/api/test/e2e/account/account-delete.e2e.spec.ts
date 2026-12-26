@@ -160,6 +160,10 @@ async function insertAccountRows(
 		],
 		[`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey") VALUES ($1, 'example-series')`, [accountId]],
 		[
+			`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "cancelledOn") VALUES ($1, 'example-series', '2026-10-17')`,
+			[accountId],
+		],
+		[
 			`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, '1', '1', '{}')`,
 			[accountId],
 		],
