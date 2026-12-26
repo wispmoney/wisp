@@ -11,6 +11,7 @@ import {openHistory, openLayer} from '../../utils/transaction-filters';
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
+const GONE_MERCHANT = '00000000-0000-4000-8000-000000000000';
 const MERCHANTS = /\/merchants(\?|$)/;
 
 const watchHeights = (layer: Locator) =>
@@ -217,6 +218,35 @@ test('a chosen merchant the list leaves out fails the list with Try again, offli
   await expect(root.getByRole('option')).toHaveCount(51);
   await expect(root.getByRole('option', {selected: true})).toHaveText(['Example Payer']);
   await expect(root.getByRole('option').first()).toHaveText('Example Payer');
+});
+
+test('with the merchants and the chosen one both refused, Try again loads both', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [paying('Example Payer', '1200.00')]}]});
+  const answer = await page.request.get(`${API_URL}/merchants?search=payer`);
+  const [{id}] = ((await answer.json()) as MerchantGroupsResponse).merchants;
+  let failing = true;
+  await rateLimited(page, MERCHANTS, {when: () => failing});
+  await rateLimited(page, `**/merchants/${id}`, {when: () => failing});
+  await page.goto(`/transactions?merchantGroup=${id}`);
+  const root = await filterPanel(page).open('Merchant');
+  await expect(root.getByRole('alert')).toContainText('Too many requests');
+  failing = false;
+  await root.getByRole('button', {name: 'Try again'}).click();
+  await expect(root.getByRole('option', {selected: true})).toHaveText(['Example Payer']);
+});
+
+test('a chosen merchant that is gone leaves the others to choose from', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [paying('Example Payer', '1200.00')]}]});
+  await page.goto(`/transactions?merchantGroup=${GONE_MERCHANT}`);
+  const root = await filterPanel(page).open('Merchant');
+  await expect(root.getByRole('option')).toHaveText(['Example Payer']);
+  await expect(root.getByRole('alert')).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {

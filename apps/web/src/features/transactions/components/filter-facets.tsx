@@ -41,6 +41,7 @@ import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options'
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
@@ -106,9 +107,12 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const waitsForChosen = !merchants.isPending && chosenMissing && !chosen.merchant;
+  const chosenIsGone = chosen.error instanceof HttpError && chosen.error.status === 404;
+  const waitsForChosen = !merchants.isPending && chosenMissing && !chosen.merchant && !chosenIsGone;
   const loading = merchants.isPending || waitsForChosen;
-  const shown = loading ? [] : [...(chosenMissing ? [chosen.merchant!] : []), ...listed];
+  const shown = loading
+    ? []
+    : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
   const items = shown.map((merchant) => ({
     value: merchant.id,
     label: merchant.name,
@@ -116,6 +120,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
   }));
   const failure = useHeldFailure(waitsForChosen ? {...chosen, data: chosen.merchant} : merchants, {
     scope: search,
+    section: {missing: false, reads: waitsForChosen ? [merchants] : []},
   });
   return (
     <SearchList
