@@ -228,7 +228,7 @@ for (const {width, visits, wait, title, search = ''} of [
   });
 
 for (const width of [320, 390, 1000])
-  test(`at ${width}px and large text, the calendar stays put while loading and between ten bills and one payment`, async ({
+  test(`at ${width}px and large text, the calendar stays put while loading and between ten payments and one bill`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
