@@ -13,6 +13,7 @@ type Drawing = {
   title: ReactNode;
   value?: ReactNode;
   secondValue?: ReactNode;
+  wholeSecondValue?: ReactNode;
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
@@ -25,7 +26,7 @@ type Drawing = {
   hidesSecondValue?: boolean;
 };
 
-type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue'>;
+type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue' | 'wholeSecondValue'>;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
 export type RowDetail =
@@ -42,7 +43,8 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: 
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
-    ({look: 'list'} & ListLook) | ({look?: 'wrapped' | 'ruled'} & FreeLook)
+    | ({look: 'list'; wholeSecondValue?: ReactNode} & ListLook)
+    | ({look?: 'wrapped' | 'ruled'; wholeSecondValue?: undefined} & FreeLook)
   );
 
 const ICON_TONES = {
@@ -65,10 +67,12 @@ const NARROW = {
   value: 'folded-row:order-1 folded-row:ml-auto',
   values: 'folded-row:contents',
   secondValue: 'folded-row:order-5 folded-row:mt-0 folded-row:ml-auto',
+  wholeSecondValue: 'min-w-0 folded-row:order-5 folded-row:flex-1 folded-row:text-right',
   secondValueUnderValue:
     'folded-row:order-1 folded-row:mt-0 folded-row:basis-full folded-row:text-right',
   lead: 'folded-row:order-3',
-  detail: 'folded-row:order-4 folded-row:min-w-0 folded-row:flex-1',
+  detail: 'folded-row:order-4 folded-row:min-w-0',
+  detailTakesRoom: 'folded-row:flex-1',
   afterLead: 'folded-row:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
 };
 
@@ -145,6 +149,7 @@ function drawList({
   detail,
   value,
   secondValue,
+  wholeSecondValue,
   incoming = false,
   lead,
   cells,
@@ -152,10 +157,11 @@ function drawList({
   hidesSecondValue = false,
 }: Drawing): Drawn {
   const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const hasSecondLine = Boolean(detail ?? wholeSecondValue);
   const amount = value !== undefined && (
     <span
       data-value
-      className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}
+      className={cn(VALUE, hasSecondLine && NARROW.value, incoming ? 'text-positive' : 'text-ink')}
     >
       {value}
     </span>
@@ -163,8 +169,8 @@ function drawList({
   return {
     className: cn(
       LINE,
-      detail || cells
-        ? ['grid', cells ? cellColumns : plain, cells && CELLS_ROW, detail && NARROW.row]
+      hasSecondLine || cells
+        ? ['grid', cells ? cellColumns : plain, cells && CELLS_ROW, hasSecondLine && NARROW.row]
         : ONE_LINE,
     ),
     children: (
@@ -173,7 +179,7 @@ function drawList({
           <span
             className={cn(
               'min-w-(--lead-width,auto) text-date whitespace-nowrap text-ink-quiet',
-              detail && NARROW.lead,
+              hasSecondLine && NARROW.lead,
             )}
           >
             {lead}
@@ -182,12 +188,15 @@ function drawList({
         <span
           className={cn(
             'flex min-w-0 items-center gap-row-gap',
-            detail && [NARROW.text, NARROW.mark],
+            hasSecondLine && [NARROW.text, NARROW.mark],
           )}
         >
           {leading}
-          <span className={cn('min-w-0', detail && ['flex-1', NARROW.text])}>
-            <span ref={titleRef} className={cn('relative block truncate', detail && NARROW.title)}>
+          <span className={cn('min-w-0', hasSecondLine && ['flex-1', NARROW.text])}>
+            <span
+              ref={titleRef}
+              className={cn('relative block truncate', hasSecondLine && NARROW.title)}
+            >
               {title}
             </span>
             {detail && (
@@ -196,6 +205,7 @@ function drawList({
                   'mt-0.75 block truncate',
                   SECOND_LINE,
                   NARROW.detail,
+                  !wholeSecondValue && NARROW.detailTakesRoom,
                   lead !== undefined && NARROW.afterLead,
                   cells && 'wide:hidden',
                 )}
@@ -219,7 +229,7 @@ function drawList({
           </>
         )}
         {secondValue ? (
-          <span className={cn('ml-auto flex flex-col items-end', detail && NARROW.values)}>
+          <span className={cn('ml-auto flex flex-col items-end', hasSecondLine && NARROW.values)}>
             {amount}
             <span
               className={cn(
@@ -241,6 +251,9 @@ function drawList({
           </span>
         ) : (
           amount
+        )}
+        {wholeSecondValue && (
+          <span className={cn(SECOND_LINE, NARROW.wholeSecondValue)}>{wholeSecondValue}</span>
         )}
       </>
     ),
@@ -330,6 +343,7 @@ function draw<Rest>({
   detail,
   value,
   secondValue,
+  wholeSecondValue,
   incoming,
   lead,
   cells,
@@ -345,6 +359,7 @@ function draw<Rest>({
     title,
     value,
     secondValue,
+    wholeSecondValue,
     incoming,
     leading,
     detail,
@@ -431,6 +446,7 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
     <Link
       aria-current={selected || undefined}
       data-selected={selected || undefined}
+      data-folded={props.wholeSecondValue ? true : undefined}
       className={className}
       {...rest}
     >

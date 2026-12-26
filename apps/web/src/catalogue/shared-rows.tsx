@@ -43,6 +43,7 @@ import {BandMessage} from '@/components/shared/band-message';
 import {FillsInList} from '@/components/shared/fills-in-list';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -420,6 +421,30 @@ function LinkRows() {
           value='−$12.80'
           secondValue='−€11.71'
         />
+      </Specimen>
+      <Specimen state='A second value that stays whole: in full, short, and with nothing beside it'>
+        {(
+          [
+            ['row-link-difference', 'w-80', '37%'],
+            ['row-link-difference-short', 'w-56', '37%'],
+            ['row-link-difference-alone', 'w-80', undefined],
+          ] as const
+        ).map(([sample, width, detail]) => (
+          <div key={sample} className={cn('@container/rows max-w-full', width)}>
+            <RowLink
+              data-sample={sample}
+              look='list'
+              to='/'
+              leading={BASKET}
+              title={LONG_NAME}
+              detail={detail}
+              value='€800.00'
+              wholeSecondValue={
+                <FittingText texts={[{text: '€148.97 more than usual'}, {text: '€148.97 more'}]} />
+              }
+            />
+          </div>
+        ))}
       </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
         {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (

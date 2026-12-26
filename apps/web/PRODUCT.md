@@ -66,7 +66,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods, also when one is a day longer. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
-- Words before percentages: "€40 more than usual".
+- Words before percentages: "€40 more than usual". A comparison never shows a bare "+€40"; without room it says "€40 more".
 - Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and what is left is named "so far" wherever it shows. The usual left over is the average of the newest complete months before the last month shown, and unknown with too few of them (`usualLeftOver` in `apps/web/src/features/trends/utils/cash-flow-months.ts`).
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the average of earlier full weeks.
