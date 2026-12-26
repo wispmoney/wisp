@@ -259,7 +259,7 @@ test('reconnects an expired bank from its problem line after a failed start, and
   // Enable Banking: its callback sends the owner straight back once it has the consent.
   await bankProvider(page, `${PROVIDER}/consent`, async (route) => {
     await removeConnection(page, expired.connectionId);
-    await bankData(bank());
+    await bankData(bank({syncStatus: 'SUCCEEDED'}));
     await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
   });
   await page.goto('/accounts');
@@ -302,7 +302,7 @@ test('returns to the installed app after bank authorization', async ({
     201,
   );
   await bankProvider(context, '**/mock-bank-authorization', async (route) => {
-    await bankData(bank());
+    await bankData(bank({syncStatus: 'SUCCEEDED'}));
     await fulfillRedirect(route, callbackUrl);
   });
   let popupOpened = false;

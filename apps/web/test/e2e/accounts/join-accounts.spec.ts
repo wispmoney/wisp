@@ -176,7 +176,11 @@ for (const width of [1440, 390]) {
   }) => {
     await page.setViewportSize({width, height: 900});
     await bankWithImportedAccounts(page, bankData);
-    await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Second'}]});
+    await bankData({
+      bankName: 'Example Second Bank',
+      syncStatus: 'SUCCEEDED',
+      accounts: [{name: 'Example Second'}],
+    });
 
     await page.goto('/accounts?result=connected');
     await expect(addDataPage(page).heading('Example Second Bank connected')).toBeFocused();
