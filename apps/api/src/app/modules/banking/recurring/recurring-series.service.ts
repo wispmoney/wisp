@@ -53,7 +53,13 @@ import {type ContinuationPair, findContinuationPairs} from './recurring-continua
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {inferRecurringIdentities} from './recurring-payee-identity';
 import {RecurringSeriesCancellation} from './recurring-series-cancellation.entity';
-import {assignDecisions, cancelledSeries, decideOnSeries, decidedSeries} from './recurring-series-decisions';
+import {
+	assignDecisions,
+	cancelledSeries,
+	decideOnSeries,
+	decidedSeries,
+	keptCancelledSeries,
+} from './recurring-series-decisions';
 import {
 	type DetectedRecurringSeries,
 	type RecurringCandidate,
@@ -592,7 +598,9 @@ export class RecurringSeriesService {
 			this.cancellationRepository.find({where: {accountId}}),
 			this.unlinkRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
 		]);
-		const {detected, continuations} = linkContinuations(series, pairs, unlinks);
+		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);
+		const lost = cancellations.filter((decision) => !cancelledSeries(found, decision));
+		const detected = [...found, ...(await this.keptSeries(accountId, lost, found))];
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
 		const cancellationsBySeries = assignDecisions(detected, cancellations, cancelledSeries);
 		return {
@@ -604,6 +612,32 @@ export class RecurringSeriesService {
 			continuationBySeries: continuations,
 			unlinkIds: new Set(unlinks.map(({id}) => id)),
 		};
+	}
+
+	private async keptSeries(
+		accountId: Account['id'],
+		lost: readonly RecurringSeriesCancellation[],
+		detected: readonly UndatedRecurringSeries[],
+	): Promise<UndatedRecurringSeries[]> {
+		const kept: UndatedRecurringSeries[] = [];
+		for (const decision of lost) {
+			const rows = await selectColumns(
+				this.candidateRows(accountId, this.bankTransactionRepository)
+					.andWhere(
+						`transaction.merchantKey IN (
+							SELECT decided."merchantKey" FROM "bank_transactions" decided
+							WHERE decided."id" = ANY(:decidedIds) AND ${ownedBankAccountSql(':accountId', 'decided."bankAccountId"')}
+						)`,
+						{decidedIds: decision.transactionIds, accountId},
+					)
+					.orderBy('transaction.bookingDate', 'ASC')
+					.addOrderBy('transaction.id', 'ASC'),
+				CANDIDATE_COLUMNS,
+			).getRawMany<CandidateRow>();
+			const candidates = inferRecurringIdentities(rows.map(withParsedCents));
+			kept.push(...keptCancelledSeries(decision, candidates, [...detected, ...kept]));
+		}
+		return kept;
 	}
 
 	// apps/api/docs/recurring-detection.md, "When the stored result is reused": the leader computes and stores only after releasing its read connection.

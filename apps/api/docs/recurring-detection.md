@@ -148,9 +148,11 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 "I cancelled this" is for bills only: the payments stop, where hidden ones go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`); what it paid this month stays counted.
 
-A later payment never brings it back quietly: it is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments they saw (`answered`), so one the bank sends afterwards is told too. Later means made (`date`) after that day, not arrived after it. Payments after the common covered day are told too.
+A later payment is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments seen (`answered`), so one the bank sends afterwards is told too. Later goes by `date`, not arrival. Payments after the common covered day are told too.
 
-A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find. After an unlink it stays with the current history.
+When later payments hide the rhythm of a short history, the bill stays listed with them (`keptCancelledSeries`).
+
+A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find.
 
 ## When the owner decides on a series
 

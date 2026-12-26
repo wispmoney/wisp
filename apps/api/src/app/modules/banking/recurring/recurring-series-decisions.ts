@@ -6,7 +6,13 @@ import type {Account} from '@modules/account/account.entity';
 import type {BankAccount} from '../bank-account.entity';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesCancellation} from './recurring-series-cancellation.entity';
-import type {UndatedRecurringSeries} from './recurring-series-detection';
+import {
+	type RecurringCandidate,
+	type UndatedRecurringSeries,
+	detectUndatedRecurringSeries,
+	nearAmount,
+	seriesFrom,
+} from './recurring-series-detection';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
 
 const DECISION_TABLES = {
@@ -152,6 +158,33 @@ export function assignDecisions<Decision extends Decided>(
 		result.set(series.key, assigned);
 	}
 	return result;
+}
+
+// apps/api/docs/recurring-detection.md, "When the owner cancelled a bill": a cancelled bill stays listed from the payments
+// it was cancelled on when later ones hide its rhythm.
+export function keptCancelledSeries(
+	{cancelledOn, ...decision}: Decided & Pick<RecurringSeriesCancellation, 'cancelledOn'>,
+	candidates: readonly RecurringCandidate[],
+	detected: readonly UndatedRecurringSeries[],
+): UndatedRecurringSeries[] {
+	const decidedIds = new Set(decision.transactionIds);
+	const cancelledRows = candidates.filter(({id, date}) => decidedIds.has(id) && date <= cancelledOn);
+	const own = cancelledSeries(detectUndatedRecurringSeries(cancelledRows), decision);
+	if (!own) return [];
+	const inOthers = new Set(detected.flatMap(({transactionIds}) => transactionIds));
+	const ownIds = new Set(own.transactionIds);
+	const ownRows = cancelledRows.filter(({id}) => ownIds.has(id));
+	const {bankAccountId, currency, amountCents} = ownRows.at(-1)!;
+	const paidSince = candidates.filter(
+		(row) =>
+			!inOthers.has(row.id) &&
+			row.date > cancelledOn &&
+			row.bankAccountId === bankAccountId &&
+			row.currency === currency &&
+			(own.amountKind === 'VARIABLE' || nearAmount(row.amountCents, amountCents)),
+	);
+	const kept = seriesFrom(own, [...ownRows, ...paidSince]);
+	return kept ? [kept] : [];
 }
 
 function seriesSharingMostPayments(

@@ -153,6 +153,27 @@ describe('Cancel a recurring bill', () => {
 		expect(gym.cancellation!.paidSince.map(({date}) => date)).toEqual(['2026-09-15']);
 	});
 
+	it.each([
+		['a monthly bill', monthly('15', '-29.99', GYM).slice(0, 4), '2026-10-15'],
+		['a yearly bill paid twice', bills(['2024-10-15', '2025-10-15'], '-29.99', GYM), '2026-10-15'],
+	])('tells both payments taken on one day after %s was cancelled', async (_, history, day) => {
+		const owner = await createSyncedRecurringOwner(history);
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key, '2026-09-05').expect(204);
+
+		const taken = await owner.pay([bill(day, '-29.99', GYM), bill(day, '-29.99', GYM)]);
+
+		const [gym] = await owner.named(GYM);
+		expect(gym).toMatchObject({key, status: 'ENDED', cancellation: {on: '2026-09-05', answered: []}});
+		expect(gym.cancellation!.paidSince.map(({id}) => id).sort()).toEqual([...taken].sort());
+		expect(await owner.drill(key)).toEqual([...owner.ids, ...taken].sort());
+
+		await owner.cancel(key, '2026-09-05', taken).expect(204);
+		const [answered] = await owner.named(GYM);
+		expect(answered).toMatchObject({status: 'ENDED', cancellation: {paidSince: []}});
+		expect([...answered.cancellation!.answered].sort()).toEqual([...taken].sort());
+	});
+
 	it('stays with the current history when an earlier one is unlinked', async () => {
 		const later = 'Example Motion Exampletown';
 		const plain = {description: undefined};
