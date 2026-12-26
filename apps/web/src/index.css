@@ -1195,6 +1195,10 @@
   margin-top: auto;
   padding: 20px 0 10px;
   background: linear-gradient(transparent, var(--color-paper) 16px);
+  & > :is(button, a) {
+    text-align: center;
+    text-wrap: balance;
+  }
   &::after {
     position: absolute;
     inset: 100% 0 auto;
@@ -1223,6 +1227,10 @@
   display: flex;
   justify-content: center;
   padding: 6px 0 max(env(safe-area-inset-bottom), 8px);
+  & > :is(button, a) {
+    text-align: center;
+    text-wrap: balance;
+  }
   @media (width >= 1000px) {
     position: sticky;
     bottom: 0;

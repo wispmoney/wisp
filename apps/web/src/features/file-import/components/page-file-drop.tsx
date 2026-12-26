@@ -82,7 +82,7 @@ export function PageFileDrop({
       data-testid='bank-import-page-drop'
       className='pointer-events-none absolute inset-0 z-30 rounded-field border border-dashed border-action bg-paper/95'
     >
-      <div className='sticky top-1/3 grid justify-items-center gap-3 py-16 text-center'>
+      <div className='sticky top-1/3 grid justify-items-center gap-3 py-16 text-center text-balance'>
         <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />
         <p className='text-nav-title text-ink'>Drop to import</p>
       </div>

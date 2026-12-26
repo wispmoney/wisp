@@ -16,11 +16,7 @@ import {ImportFrame} from './import-frame';
 import {useFileChoice} from './use-file-choice';
 import {type ImportStep} from './use-file-import';
 
-const KEPT = (
-  <p className='font-text text-detail text-pretty text-ink-quiet'>
-    Wisp saves the transactions, not the file.
-  </p>
-);
+const KEPT = 'Wisp saves the transactions, not the file.';
 
 function titleOf(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
@@ -73,7 +69,7 @@ export function ChooseStep({
               onClick={browse}
               {...dropTarget}
             />
-            <div className='pt-3'>{KEPT}</div>
+            <p className='pt-3 font-text text-detail text-pretty text-ink-quiet'>{KEPT}</p>
           </>
         )
       }
@@ -106,7 +102,9 @@ export function ChooseStep({
           {next()}
           {!hasArea && (
             <>
-              <div className='text-center'>{KEPT}</div>
+              <p className='text-center font-text text-detail text-balance text-ink-quiet'>
+                {KEPT}
+              </p>
               <Button variant={hasFiles ? 'text' : 'primary'} onClick={browse}>
                 Choose file
               </Button>

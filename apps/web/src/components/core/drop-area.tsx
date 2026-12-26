@@ -18,7 +18,7 @@ export function DropArea({
       type='button'
       data-over={over || undefined}
       className={cn(
-        'flex min-h-drop-area w-full press flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-action/50 bg-action/4 p-5 text-center font-text focus-outside',
+        'flex min-h-drop-area w-full press flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-action/50 bg-action/4 p-5 text-center font-text text-balance focus-outside',
         'transition-[background-color,scale] duration-press hover:bg-action/8 data-over:border-action data-over:bg-action/12',
       )}
       {...props}

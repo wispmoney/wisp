@@ -32,13 +32,7 @@ export function YourData() {
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button
-        ref={opener}
-        variant='text'
-        tone='quiet'
-        className='text-center'
-        onClick={() => setOpen(true)}
-      >
+      <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
         {TITLE}
       </Button>
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>

@@ -166,18 +166,24 @@ test.describe('the bank picker in Add data', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('shows the steps for a computer or for the app first, by the width of the window', async ({
+  test('shows the steps for a computer or for the app first, by the width of the window, without waiting for earlier imports', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1000, height: 900});
+    const release = await holdRequests(page, `${API_URL}/bank-imports`);
     await page.goto('/add-data?step=file&bank=ing-nl');
     const sheet = addDataPage(page).root;
     const steps = sheet
       .getByRole('list', {name: 'How to get the file from ING'})
       .getByRole('listitem');
     const {app, website} = ING.exportSteps;
-    await expect(steps).toHaveCount(website!.length);
+    try {
+      await expect(steps).toHaveCount(website!.length);
+      expect(release.held).toHaveLength(1);
+    } finally {
+      release();
+    }
     await sheet.getByRole('button', {name: 'In the ING app instead'}).click();
     await expect(sheet.getByRole('list', {name: 'In the app'})).toHaveText(app![0]);
 
