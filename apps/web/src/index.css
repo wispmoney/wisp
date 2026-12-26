@@ -1232,6 +1232,12 @@
   }
 }
 
+@utility step-ends {
+  @media (width < 1000px) {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
+}
+
 @utility step-ribbon {
   position: relative;
   height: var(--spacing-step-ribbon);
