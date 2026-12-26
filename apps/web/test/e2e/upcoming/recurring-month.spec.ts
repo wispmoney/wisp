@@ -354,8 +354,14 @@ for (const viewport of [
       await animationsSettled(all);
       expect(layoutShifts(place, await boxOf(insurer))).toEqual([]);
       await openListedSeries(page, 'Example Insurer');
+      const payments = detail(page).getByRole('list', {name: 'Payments to Example Insurer'});
+      await payments.getByRole('link').first().click();
+      await expect(payments).toBeHidden();
       await page.goBack();
-      await expect(insurer).toBeFocused();
+      await expect(payments).toBeVisible();
+      await page.goBack();
+      await animationsSettled(all);
+      expect(layoutShifts(place, await boxOf(insurer))).toEqual([]);
       await openListedSeries(page, 'Example Insurer');
       await page.reload();
       await expect(detail(page)).toContainText('Example Insurer');

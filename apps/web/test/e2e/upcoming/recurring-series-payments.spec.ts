@@ -10,6 +10,7 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   expectLoaded,
@@ -73,6 +74,7 @@ const listedIds = (page: Page, name: string) =>
 
 async function expectMonthLabelsFit(page: Page) {
   await expectLoaded(paymentChart(page));
+  await animationsSettled(detail(page));
   const chart = await boxOf(paymentChart(page));
   const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
   const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
