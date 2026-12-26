@@ -1,7 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
-import {TOGETHER_FOR_MS} from '../../../src/hooks/use-is-in-time';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
@@ -14,7 +13,6 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {skipClock} from '../../utils/clock';
 import {sentForm} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -261,7 +259,7 @@ test.describe('First run', () => {
         await page.goto(path);
         await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
-        await skipClock(page, TOGETHER_FOR_MS);
+        await page.clock.fastForward(2000);
         const before = await shape();
         const reads = [...figures.held];
         figures();

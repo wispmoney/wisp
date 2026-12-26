@@ -62,7 +62,7 @@ export function rememberRoom(room: RoomKey, element: HTMLElement) {
 }
 
 export const roomOf = (element: HTMLElement) =>
-  Math.round(element.getBoundingClientRect().height * 1000) / 1000;
+  Math.ceil(element.getBoundingClientRect().height * 1000) / 1000;
 
 const COUNT_OF = {
   categories: 'categories',

@@ -220,6 +220,7 @@ for (const {width, text} of [
   {width: 1440, text: '100%'},
   {width: 1000, text: '150%'},
   {width: 390, text: '100%'},
+  {width: 390, text: '150%'},
   {width: 320, text: '150%'},
 ])
   test(`at ${width}px and ${text} text, no section changes place or height in any frame of a drag from the last day to the first and back, and the transactions are read once it rests`, async ({
