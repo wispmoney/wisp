@@ -18,7 +18,7 @@ export function noticeUnsaved(
   transaction: BankTransaction,
   {isKept = false}: {isKept?: boolean} = {},
 ) {
-  notice.failure(`${DRAFT_FAILURE[kind]} ${isKept ? 'Try again.' : MAKE_AGAIN[kind]}`, {
+  return notice.failure(`${DRAFT_FAILURE[kind]} ${isKept ? 'Try again.' : MAKE_AGAIN[kind]}`, {
     description: resolveBankTransactionDisplayTitle(transaction),
   });
 }

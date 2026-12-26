@@ -33,23 +33,26 @@ function Note({transaction}: {transaction: BankTransaction}) {
   const id = `note-${transaction.id}`;
   const typed = useRef<string | null>(null);
   const sending = useRef<string | null>(null);
-  const stored = useRef(saved);
+  const refusal = useRef<string | null>(null);
+  const stored = useRef(transaction);
   useEffect(() => {
-    stored.current = saved;
-  }, [saved]);
+    stored.current = transaction;
+  }, [transaction]);
 
   const save = useCallback(async () => {
     const sent = typed.current;
     if (sent === null) return;
     const next = sent.trim();
     if (next === sending.current) return;
-    if (next !== (sending.current ?? stored.current)) {
+    if (next !== (sending.current ?? stored.current.note ?? '')) {
       sending.current = next;
       try {
         await updateNote({id: transaction.id, note: next || null});
         setLastSaved(next);
+        if (refusal.current) notice.close(refusal.current);
       } catch (error) {
-        if (!wasToasted(error)) notice.failure("Couldn't save the note. Try again.");
+        if (!wasToasted(error))
+          refusal.current = noticeUnsaved('note', stored.current, {isKept: true});
         return;
       } finally {
         if (sending.current === next) sending.current = null;
@@ -130,7 +133,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     try {
       await send(wanted.filter((id) => id !== tag));
     } catch (error) {
-      if (!isReportedElsewhere(error)) notice.failure("Couldn't save the tags. Try again.");
+      if (!isReportedElsewhere(error)) noticeUnsaved('tags', transaction, {isKept: true});
     }
   };
   const saveDraft = async (sent: string[]) => {
