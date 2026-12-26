@@ -44,5 +44,5 @@ export function useAwaitedBanks({
     [today, covered, scope, banks, names],
   );
   const isLoading = [coverage, connections].some((read) => read.isLoading && !read.isFetched);
-  return {of, isLoading};
+  return useMemo(() => ({of, isLoading}), [of, isLoading]);
 }

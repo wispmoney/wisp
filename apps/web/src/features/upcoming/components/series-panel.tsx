@@ -84,6 +84,8 @@ function Session({
   alreadyOpen: boolean;
 }) {
   const [opened] = useState(series);
+  const [firstAwaited, setFirstAwaited] = useState(awaited);
+  if (firstAwaited.isLoading && awaited !== firstAwaited) setFirstAwaited(awaited);
   const loading = usePanelContent(open);
   const query = useGetRecurringPayments(series.key);
   const payments = {...useListedTransactions(query), query, failure: useHeldFailure(query)};
@@ -129,7 +131,7 @@ function Session({
                 opened={opened}
                 baseCurrency={baseCurrency}
                 asOf={asOf}
-                awaited={awaited}
+                awaited={firstAwaited}
                 payments={payments}
                 points={points}
                 updates={updates}

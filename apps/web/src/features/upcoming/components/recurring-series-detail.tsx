@@ -338,7 +338,7 @@ function DetailBones() {
             <Switch key={width} loading label={<WordBone className={width} />} waitsFor='Loading' />
           ))}
         </PropertyGroup>
-        <PropertyGroup>
+        <PropertyGroup title={<WordBone className='w-20' />}>
           <RowBones count={FIRST_ROWS} />
         </PropertyGroup>
       </div>
