@@ -612,7 +612,7 @@ export class RecurringSeriesService {
 		]);
 		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);
 		const lost = cancellations.filter((decision) => !cancelledSeries(found, decision));
-		const detected = [...found, ...(await this.readKept(accountId, lost, found))];
+		const detected = [...found, ...(await this.readKept(accountId, lost, cancellations, found))];
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
 		const answered = assignDecisions(detected, cancellations, cancelledSeries);
 		const cancellationsBySeries = new Map(
@@ -633,6 +633,7 @@ export class RecurringSeriesService {
 	private async readKept(
 		accountId: Account['id'],
 		lost: readonly RecurringSeriesCancellation[],
+		answers: readonly RecurringSeriesCancellation[],
 		detected: readonly UndatedRecurringSeries[],
 	): Promise<UndatedRecurringSeries[]> {
 		if (lost.length === 0) return [];
@@ -651,7 +652,7 @@ export class RecurringSeriesService {
 		).getRawMany<CandidateRow>();
 		const candidates = inferRecurringIdentities(rows.map(withParsedCents));
 		const kept: UndatedRecurringSeries[] = [];
-		for (const decision of lost) kept.push(...keptSeries(decision, candidates, [...detected, ...kept]));
+		for (const decision of lost) kept.push(...keptSeries(decision, answers, candidates, [...detected, ...kept]));
 		return kept;
 	}
 

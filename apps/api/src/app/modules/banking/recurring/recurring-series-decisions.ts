@@ -162,21 +162,25 @@ export function assignDecisions<Decision extends Decided>(
 // apps/api/docs/recurring-detection.md, "When the owner cancelled a bill": a bill the owner answered about stays listed,
 // whatever detection makes of its payments now.
 export function keptSeries(
-	{seriesKey, transactionIds, cancelledOn, cadence, amountKind}: RecurringSeriesCancellation,
+	decision: RecurringSeriesCancellation,
+	answers: readonly RecurringSeriesCancellation[],
 	candidates: readonly RecurringCandidate[],
 	detected: readonly UndatedRecurringSeries[],
 ): UndatedRecurringSeries[] {
+	const {seriesKey, transactionIds, cancelledOn, cadence, amountKind} = decision;
 	const inOthers = new Set(detected.flatMap(({transactionIds}) => transactionIds));
+	const inOtherAnswers = new Set(answers.flatMap((answer) => (answer === decision ? [] : answer.transactionIds)));
 	const free = candidates.filter(({id}) => !inOthers.has(id));
 	const seenIds = new Set(transactionIds);
 	const seen = free.filter(({id}) => seenIds.has(id));
 	if (seen.length === 0) return [];
 	const merchantKeys = new Set(seen.map(({merchantKey}) => merchantKey));
 	const latest = seen.at(-1)!;
-	const answeredFrom = cancelledOn ?? latest.date;
+	const unseenFrom = cancelledOn !== null && cancelledOn < latest.date ? cancelledOn : latest.date;
 	const isUnseenPayment = (row: RecurringCandidate) =>
 		merchantKeys.has(row.merchantKey) &&
-		row.date >= answeredFrom &&
+		row.date >= unseenFrom &&
+		!inOtherAnswers.has(row.id) &&
 		row.bankAccountId === latest.bankAccountId &&
 		row.currency === latest.currency &&
 		(amountKind === 'VARIABLE' || nearAmount(row.amountCents, latest.amountCents));

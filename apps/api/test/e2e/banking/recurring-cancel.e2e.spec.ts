@@ -269,6 +269,49 @@ describe('Cancel a recurring bill', () => {
 		expect(await told()).toEqual({seen: expect.arrayContaining([first, second]), told: [earlier]});
 	});
 
+	it('counts a payment made before the cancellation that the bank sends later, without a warning, for a yearly bill', async () => {
+		const owner = await createSyncedRecurringOwner(
+			bills(['2024-10-15', '2025-10-15', '2026-10-15'], '-29.99', GYM),
+		);
+		const [{key}] = await owner.named(GYM);
+		await owner.cancel(key).expect(204);
+
+		await owner.pay(bills(['2026-10-15', '2026-10-15'], '-29.99', GYM));
+
+		expect(await owner.named(GYM)).toEqual([
+			expect.objectContaining({
+				key,
+				status: 'ENDED',
+				transactionCount: 4,
+				cancellation: {on: AS_OF, paidSince: [], answered: []},
+			}),
+		]);
+		expect((await owner.expenses()).thisMonth.paid).toBe('59.98');
+	});
+
+	it('keeps two yearly bills of one merchant apart when their payments became ordinary shopping', async () => {
+		const owner = await createRecurringOwner(
+			bills(['2024-03-10', '2025-03-10', '2024-10-15', '2025-10-15'], '-29.99', GYM),
+		);
+		const read = async () =>
+			(await owner.named(GYM))
+				.map(({key, status, transactionCount, lastDate}) => ({key, status, transactionCount, lastDate}))
+				.sort((a, b) => a.lastDate.localeCompare(b.lastDate));
+		const [spring, autumn] = await read();
+		await owner.cancel(spring.key).expect(204);
+		await owner.cancel(autumn.key, null).expect(204);
+		const answered = await read();
+		expect(answered).toEqual([
+			{key: spring.key, status: 'ENDED', transactionCount: 2, lastDate: '2025-03-10'},
+			{key: autumn.key, status: 'ACTIVE', transactionCount: 2, lastDate: '2025-10-15'},
+		]);
+
+		for (const id of owner.ids)
+			await owner.agent.patch(`/bank-transactions/${id}/category`).send({category: 'GROCERIES'}).expect(200);
+
+		expect(await read()).toEqual(answered);
+	});
+
 	it('stays with the current history when an earlier one is unlinked', async () => {
 		const later = 'Example Motion Exampletown';
 		const plain = {description: undefined};
