@@ -29,7 +29,6 @@ const BLANK =
   'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAwklEQVR42u3RMQEAAAzCMPybBhnbkUpoUp0WCwAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAD40lOlLMgbApgMAAAAASUVORK5CYII=';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
-
 const grocery = (
   bookingDate: string,
   description: string,
@@ -95,8 +94,7 @@ async function logoUrl(page: Page, description: string) {
   return transactions.find((row) => row.displayDescription === description)!.merchantLogoUrl!;
 }
 
-const refuseLogo = (page: Page, src: string) =>
-  errorReply(page, `${API_URL}${src}`, {status: 404});
+const refuseLogo = (page: Page, src: string) => errorReply(page, `${API_URL}${src}`, {status: 404});
 
 async function expectLogo(tile: Locator, src: string) {
   const image = tile.locator('img');

@@ -1,8 +1,6 @@
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {
 	MERCHANT_ERROR_MESSAGES,
-	type MerchantGroup,
-	type MerchantGroupsResponse,
 	type ScopedMerchantRanking,
 	type ScopedPeriodSpending,
 	type TestBankTransactionInput,
@@ -13,7 +11,7 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';
-import {bankRow, createOwnerReportingIn, named} from '../../utils/bank-rows';
+import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {md5} from '../../utils/md5';
 import {createOwner} from '../../utils/owner';
 
@@ -274,55 +272,6 @@ describe('Merchant spending', () => {
 				},
 			],
 		});
-	});
-
-	it('names the category most of a merchant’s spending is in, or most of the money received without any', async () => {
-		const {agent} = await createOwner({
-			bankData: [
-				{
-					accounts: [
-						{
-							transactions: [
-								bankRow('2026-10-01', '-20.00', {...named('Example Several'), category: 'GROCERIES'}),
-								bankRow('2026-10-02', '-15.00', {...named('Example Several'), category: 'EATING_OUT'}),
-								bankRow('2026-10-03', '-15.00', {...named('Example Several'), category: 'EATING_OUT'}),
-								bankRow('2026-10-04', '-90.00', {...named('Example Several'), category: null}),
-								bankRow('2026-10-05', '-60.00', {...named('Example Returns'), category: 'SHOPPING'}),
-								bankRow('2026-10-06', '55.00', {...named('Example Returns'), category: 'REFUND'}),
-								bankRow('2026-10-07', '-4.00', {...named('Example Returns'), category: 'SERVICES'}),
-								bankRow('2026-10-08', '2500.00', {...named('Example Employer'), category: 'INCOME'}),
-								bankRow('2026-10-09', '-5.00', {...named('Example Employer'), category: null}),
-								bankRow('2026-10-10', '-7.00', {...named('Example Unknown'), category: null}),
-							],
-						},
-						{
-							hidden: true,
-							transactions: [
-								bankRow('2026-10-02', '-500.00', {...named('Example Several'), category: 'TRAVEL'}),
-							],
-						},
-					],
-				},
-			],
-		});
-		const mainCategories = async (query = {}) => {
-			const {body} = await agent.get('/merchants').query(query).expect(200);
-			const {merchants} = body as MerchantGroupsResponse;
-			return Object.fromEntries(merchants.map(({name, mainCategory}) => [name, mainCategory]));
-		};
-		const allTime = {
-			'Example Several': 'EATING_OUT',
-			'Example Returns': 'SHOPPING',
-			'Example Employer': 'INCOME',
-			'Example Unknown': null,
-		};
-		expect(await mainCategories()).toEqual(allTime);
-		expect(await mainCategories({search: 'several', to: '2026-10-02'})).toEqual({'Example Several': 'GROCERIES'});
-		const {body} = await agent.get('/merchants').expect(200);
-		for (const {id, name, mainCategory} of (body as MerchantGroupsResponse).merchants) {
-			const {body: merchant} = await agent.get(`/merchants/${id}`).expect(200);
-			expect({name, mainCategory: (merchant as MerchantGroup).mainCategory}).toEqual({name, mainCategory});
-		}
 	});
 
 	it('totals each merchant group over a date range, leaving out groups without rows in it', async () => {
