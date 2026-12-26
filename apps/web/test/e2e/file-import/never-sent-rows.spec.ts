@@ -9,7 +9,14 @@ import {
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, statementImport, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  addDataPage,
+  expect,
+  statementImport,
+  test,
+} from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -22,7 +29,6 @@ import {
   openImport,
   statement,
 } from '../../utils/file-import';
-import {overSettings} from '../../utils/settings';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -244,7 +250,7 @@ test.describe('rows a bank never sent', () => {
     expect(adds()).toBe(1);
   });
 
-  test('an add refused because the import is gone does not read the list again', async ({
+  test('an add refused because the import is gone does not read the list again and leaves the summary', async ({
     page,
     bankData,
   }) => {
@@ -259,8 +265,8 @@ test.describe('rows a bank never sent', () => {
     await expect(shown).toContainText("Couldn't add the transaction");
     expect(await countAfterToasts(page, shown)).toBe(1);
     expect(reads()).toBe(1);
-    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
-    await expect(list.getByRole('status')).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   });
 
   test('a refused add whose list is read again after the session ended signs out', async ({
@@ -431,7 +437,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.click();
-    const dialog = overSettings(page);
+    const dialog = addDataPage(page).root;
     const summaryBody = dialog;
     await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
@@ -507,7 +513,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       .getByRole('button', {name: /files? ·/})
       .filter({hasText: '3 files · 212 new'})
       .click();
-    const summaryBody = overSettings(page);
+    const summaryBody = addDataPage(page).root;
     await summaryBody.getByRole('button', {name: '1 row not added'}).click();
     const removedLine = summaryBody.getByRole('button', {
       name: '2 transactions removed',

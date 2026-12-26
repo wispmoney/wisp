@@ -1,5 +1,10 @@
 import {cn} from '@/utils/cn';
 
+export const ROW_ROOM = 'py-1.5';
+export const FOLDED_ROOM = 'folded-row:py-1';
+export const CELLS_ROW = 'wide:min-h-cells-row';
+export const WAY_ROOM = 'min-h-way py-3.25';
+
 export const LIST_COLUMNS = {
   1: 'grid grid-cols-1',
   2: 'grid grid-cols-1 @xl:grid-cols-2 @xl:gap-x-10',

@@ -1,14 +1,12 @@
 import type {Page} from '@playwright/test';
 
-import {addDataSheet} from '../parts/add-data-sheet';
+import {addDataPage} from '../parts/add-data-page';
 
 export async function connectThroughPicker(page: Page, bank: {name: string; countryLabel: string}) {
-  const picker = await addDataSheet(page).openConnect();
-  await picker.getByRole('button', {name: /Change$/}).click();
-  await picker
-    .getByRole('button', {name: new RegExp(`^${bank.countryLabel} \\d+ banks?$`)})
-    .click();
-  await picker.getByRole('button', {name: bank.name, exact: true}).click();
+  const picker = await addDataPage(page).openConnect();
+  await picker.getByRole('button', {name: /^Country/}).click();
+  await page.getByRole('option', {name: new RegExp(`^${bank.countryLabel}`)}).click();
+  await picker.getByRole('option', {name: bank.name}).click();
   await picker.getByRole('heading', {name: `Connect ${bank.name}`}).waitFor();
   await picker.getByRole('button', {name: `Continue to ${bank.name}`}).click();
 }

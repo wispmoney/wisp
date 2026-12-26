@@ -12,6 +12,7 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
+import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
 import {forgetReturnPage} from '@/utils/return-page';
@@ -145,7 +146,10 @@ export function createOfflinePersistence(
       if (account.id !== signedInAccountId) signOut({expired});
       return;
     }
-    if (!signedInAccountId && !expired) forgetReturnPage();
+    if (!signedInAccountId && !expired) {
+      forgetReturnPage();
+      forgetConnectingBank();
+    }
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})

@@ -3,7 +3,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
+import {accountsPage, addDataPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
 import {
   boxOf,
   expectLoaded,
@@ -96,10 +96,10 @@ for (const width of [1440, 1280]) {
     expect(connections).toMatchObject({x: accounts.contentX + 24, y: accounts.top});
 
     await sidebar(page).addData.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(addDataPage(page).start).toBeFocused();
+    await addDataPage(page).leave();
+    await expectLoaded(page);
     expect(await column(page)).toEqual(accounts);
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toBeHidden();
   });
 }
 

@@ -1,10 +1,13 @@
-import type {Page} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {BankImportLayoutProposal, TestBankDataRequest} from '@wisp/contracts';
 
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
+import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {
   API_URL,
   accountsPage,
-  addDataSheet,
+  addDataPage,
   createVerifiedAccount,
   expect,
   home,
@@ -13,10 +16,26 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {holdRequests, mockFileImportOff, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  mockBankConnections,
+  mockFileImportOff,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {CHECKING, created, importSummary, mockFileImport, refused} from '../../utils/file-import';
+import {
+  HOME_INDICATOR,
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectLoaded,
+  setBottomInset,
+} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
+import {watchSteps} from '../../utils/steps';
+import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -38,8 +57,6 @@ const STATEMENT = [
   '</Stmt></BkToCstmrStmt></Document>',
 ].join('');
 
-const IMPORT_LIST = `${API_URL}/bank-imports`;
-
 const ONE_TRANSACTION: TestBankDataRequest = {
   accounts: [{transactions: [{amount: '-4.00', bookingDate: '2026-09-01'}]}],
 };
@@ -54,22 +71,39 @@ async function withImportOn(page: Page, load: () => Promise<unknown>) {
 
 const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => page.goto(path));
 
-const importStart = (page: Page) =>
-  addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'});
+const LOST = "Choose your file again. The page reloaded, and chosen files aren't kept.";
+const PHONES = [
+  {width: 320, height: 568},
+  {width: 390, height: 844},
+  {width: 320, height: 700},
+];
+const PICKER = 'Which bank is the file from?';
 
-async function expectImportFromAddress(page: Page) {
-  const sheet = page.getByRole('dialog', {name: 'Which bank is the file from?'});
-  await expect(sheet).toBeFocused();
-  await expect(sheet).toHaveCSS('outline-style', 'none');
-  await expect(page).toHaveURL('/');
-  await page.keyboard.press('Tab');
-  await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
+async function chooseTwoFiles(page: Page) {
+  const files = statementImport(page);
+  await files.open();
+  await files.fileInput.setInputFiles([
+    statementFile('first.xml', STATEMENT),
+    statementFile('second.xml', STATEMENT),
+  ]);
+  await expect(files.checkHeading).toBeFocused();
+  return files;
 }
 
-async function closeImport(page: Page) {
-  const {root: sheet} = addDataSheet(page);
-  await sheet.getByRole('button', {name: 'Close'}).click();
-  await expect(sheet).toBeHidden();
+async function openOldImport(page: Page) {
+  const {root, heading} = addDataPage(page);
+  await sidebar(page).addData.click();
+  await root.getByRole('button', {name: 'Import history'}).click();
+  await root.getByRole('button', {name: /3 new/}).click();
+  await expect(heading('Imported 1 file')).toBeFocused();
+}
+
+async function backToStart(page: Page) {
+  const {heading, start} = addDataPage(page);
+  await page.goBack();
+  await expect(heading('Import history')).toBeFocused();
+  await page.goBack();
+  await expect(start).toBeFocused();
 }
 
 async function goToAccountsWithNothingOpen(page: Page) {
@@ -78,40 +112,26 @@ async function goToAccountsWithNothingOpen(page: Page) {
   await sidebar(page).link('Accounts').click();
   await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   await expectLoaded(page);
-  await expect(addDataSheet(page).root).toHaveCount(0);
-}
-
-async function whileImportListWaits(page: Page, act: () => Promise<unknown>) {
-  const release = await holdRequests(page, IMPORT_LIST, {method: 'GET'});
-  const importList = page.waitForResponse(IMPORT_LIST);
-  try {
-    await page.goto('/import');
-    await home(page).arrived();
-    await act();
-  } finally {
-    release();
-  }
-  await importList;
-  await nextFrames(page);
+  await expect(addDataPage(page).root).toHaveCount(0);
 }
 
 test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a statement dropped on Accounts while the sheet loads imports in the Add data sheet, which stays on Accounts', async ({
+  test('a statement dropped on Accounts while Add data loads is imported there, and Done leads back to Accounts', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await openWithImportOn(page, '/accounts');
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-    const release = await holdRequests(page, '**/assets/add-data-sheet-*.js', {
+    const release = await holdRequests(page, '**/assets/add-data-steps-*.js', {
       then: (route) => route.continue(),
     });
 
     const files = statementImport(page);
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     try {
       await files.drop(page.getByRole('main'), [
         {name: 'example-statement.xml', content: STATEMENT},
@@ -126,13 +146,9 @@ test.describe('Add data', () => {
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     await expect(files.fact('New transactions')).toContainText('3');
-    const box = (await sheet.boundingBox())!;
-    expect(box.x).toBeGreaterThan(720);
-    expect(Math.round(box.y)).toBe(8);
-    expect(Math.round(box.height)).toBe(900 - 16);
-    await expect(page).toHaveURL(/\/accounts$/);
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/accounts$/);
   });
 
   test("an imported statement's account shows on Accounts as imported up to its last day", async ({
@@ -160,7 +176,400 @@ test.describe('Add data', () => {
     ).toBeVisible();
   });
 
-  test('a file Wisp cannot read is refused inside the sheet, and nothing is imported', async ({
+  test('after a reload asks for the chosen file again and says why, then Back and Close lead through the steps to Accounts', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/accounts');
+    const files = statementImport(page);
+    const {root, heading, back, close} = addDataPage(page);
+    await files.open();
+    await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
+    await expect(heading('Check before you import')).toBeFocused();
+    await expect(page).toHaveURL(/step=check/);
+    await page.goBack();
+    await expect(heading('Import a file')).toBeFocused();
+    await expect(files.chosenFiles).toHaveCount(1);
+    await page.goForward();
+    await expect(heading('Check before you import')).toBeFocused();
+
+    await page.reload();
+    await expect(heading('Import a file')).toBeVisible();
+    await expect(root.getByRole('status').filter({hasText: LOST})).toBeVisible();
+    await expect(page).toHaveURL(/step=file/);
+    await back.click();
+    await expect(heading(PICKER)).toBeFocused();
+    await page.reload();
+    await root.getByRole('button', {name: /Change$/}).click();
+    await expect(heading('Choose a country')).toBeFocused();
+    await expect(page).toHaveURL(/step=country/);
+    await root.getByRole('button', {name: /^Germany/}).click();
+    await expect(heading(PICKER)).toBeFocused();
+    await expect(root.getByRole('button', {name: /^Germany/})).toBeVisible();
+    await close.click();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
+  test('an import from an address opened by itself runs on after leaving for Home, and says there when it is done', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/add-data?step=file');
+    const files = statementImport(page);
+    await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
+    await expect(files.checkHeading).toBeFocused();
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await files.confirm();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await expect(page).toHaveURL('/');
+    } finally {
+      release();
+    }
+    await expect(page.getByText('Imported 1 file')).toBeVisible();
+  });
+
+  test('an old import opened from Import history leaves a file waiting to be checked as it was', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, heading, goesOn} = addDataPage(page);
+    await files.leave();
+    await openOldImport(page);
+    await backToStart(page);
+    await expect(goesOn).toHaveText('Continue: 2 filesCheck before you import');
+    await goesOn.click();
+    await expect(files.checkHeading).toBeFocused();
+    await root.getByRole('button', {name: /^Import /}).click();
+    await expect(heading('Imported 2 files')).toBeFocused();
+  });
+
+  test('an old import opened from Import history stays open while the one uploading runs on, which says when it is done', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, heading, goesOn} = addDataPage(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await root.getByRole('button', {name: /^Import /}).click();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await openOldImport(page);
+      await backToStart(page);
+      await expect(goesOn).toHaveText('Continue: 2 filesImporting…');
+      await page.goForward();
+      await page.goForward();
+      await expect(heading('Imported 1 file')).toBeFocused();
+    } finally {
+      release();
+    }
+    const said = toasts(page).filter({hasText: 'Imported 2 files'});
+    await expect(said).toBeVisible();
+    await expect(heading('Imported 1 file')).toBeVisible();
+    for (const size of PHONES) {
+      await page.setViewportSize(size);
+      await animationsSettled(root);
+      const [box, button] = await Promise.all([
+        boxOf(said),
+        boxOf(root.getByRole('button', {name: 'Done'})),
+      ]);
+      const gap = button.y - (box.y + box.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(40);
+    }
+    expect(release.held).toHaveLength(1);
+  });
+
+  test('on a phone with a home indicator, a notice stands above its area while no button is pinned', async ({
+    page,
+    browserName,
+    freshAccount: _account,
+  }) => {
+    test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sets a safe area.");
+    await openWithImportOn(page, '/accounts');
+    const files = await chooseTwoFiles(page);
+    const {root, start} = addDataPage(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    try {
+      await root.getByRole('button', {name: /^Import /}).click();
+      await expect(files.importing).toBeVisible();
+      await files.leave();
+      await sidebar(page).addData.click();
+      await expect(start).toBeFocused();
+      await page.setViewportSize({width: 320, height: 480});
+      await setBottomInset(page, HOME_INDICATOR);
+      await atLargeText(page, async () => {
+        release();
+        const said = toasts(page).filter({hasText: 'Imported 2 files'});
+        await expect(said).toBeVisible();
+        await animationsSettled(said);
+        await expect(
+          root.getByRole('button', {name: 'What happens with your data'}),
+        ).not.toBeInViewport();
+        const {y, height} = await boxOf(said);
+        expect(480 - (y + height)).toBeCloseTo(HOME_INDICATOR + 8, 0);
+      });
+    } finally {
+      release();
+    }
+  });
+
+  test('a file dropped on another page stays open when an import still being removed is gone', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    await mockFileImport(page, {
+      imports: [importSummary()],
+      uploads: [created(importSummary({filesCount: 1}))],
+    });
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading} = addDataPage(page);
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await root.getByRole('button', {name: /212 new/}).click();
+    await root.getByRole('button', {name: 'Remove import'}).click();
+    await expect(heading('Remove this import?')).toBeVisible();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*`, {method: 'DELETE'});
+    try {
+      await root.getByRole('button', {name: 'Remove import'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await expect(page).toHaveURL(/\/accounts$/);
+      await expectLoaded(page);
+      await statementImport(page).drop(page.getByRole('main'), [
+        {name: 'example-statement.xml', content: STATEMENT},
+      ]);
+      await expect(heading('Check before you import')).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(toasts(page).filter({hasText: 'Import removed'})).toBeVisible();
+    await nextFrames(page);
+    await expect(heading('Check before you import')).toBeVisible();
+  });
+
+  for (const answers of ['before', 'after'] as const)
+    test(`a file dropped on another page opens and stays, with answers about duplicates saved ${answers} the drop`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width: 1440, height: 900});
+      await mockBankConnections(page, [MOCK_CONNECTION]);
+      const summary = importSummary({rowsDoubtful: 1});
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: [
+          {
+            id: '00000000-0000-4000-8000-000000000801',
+            bankAccountId: CHECKING.id,
+            row: fileRow({date: '2026-10-01', amount: '-12.50', description: 'Example Shop'}),
+            candidates: [],
+            importedTransactionId: null,
+          },
+        ],
+        uploads: [created(importSummary({filesCount: 1}))],
+      });
+      await page.goto('/accounts');
+      await sidebar(page).addData.click();
+      const {root, heading} = addDataPage(page);
+      await root.getByRole('button', {name: 'Import history'}).click();
+      await root.getByRole('button', {name: /212 new/}).click();
+      await root.getByRole('button', {name: 'Review 1 possible duplicate'}).click();
+      await root.getByText("It's a new transaction").click();
+      const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`);
+      const answered = page.waitForResponse((response) => response.url().endsWith('/resolve'));
+      const reply = async () => {
+        release();
+        await (await answered).finished();
+        await nextFrames(page);
+      };
+      const drop = async () => {
+        await statementImport(page).drop(page.getByRole('main'), [
+          {name: 'example-statement.xml', content: STATEMENT},
+        ]);
+        await expect(heading('Check before you import')).toBeVisible();
+      };
+      try {
+        await root.getByRole('button', {name: 'Save answer'}).click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await addDataPage(page).leave();
+        await expect(page).toHaveURL(/\/accounts$/);
+        await expectLoaded(page);
+        for (const act of {before: [reply, drop], after: [drop, reply]}[answers]) await act();
+      } finally {
+        release();
+      }
+      await expect(heading('Check before you import')).toBeVisible();
+      await expect(page).toHaveURL(/step=check/);
+    });
+
+  for (const width of [390, 1440])
+    test.describe(`at ${width}px, a next step comes in from the right and an earlier one from the left`, () => {
+      test.use({viewport: {width, height: 900}});
+
+      const statement = () => [statementFile('example-statement.xml', STATEMENT)];
+      const settled = async (root: Locator, step: Locator) => {
+        await expect(step).toBeVisible();
+        await animationsSettled(root);
+      };
+
+      test("with Back and with the browser's own buttons", async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await openWithImportOn(page, '/accounts');
+        await sidebar(page).addData.click();
+        const {root, start, heading, back, importStatements} = addDataPage(page);
+        await expect(start).toBeFocused();
+        const seen = await watchSteps(root);
+        await importStatements.click();
+        await settled(root, heading(PICKER));
+        await root.getByRole('button', {name: /^Another bank/}).click();
+        await settled(root, heading('Import a file'));
+        await back.click();
+        await settled(root, heading(PICKER));
+        await page.goBack();
+        await settled(root, start);
+        await page.goForward();
+        await settled(root, heading(PICKER));
+        await page.goForward();
+        await settled(root, heading('Import a file'));
+        expect(await seen()).toEqual({
+          from: ['right', 'right', 'left', 'left', 'right', 'right'],
+          most: 1,
+        });
+      });
+
+      test('on to the check, back to the file and back from a failed import', async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading, back} = addDataPage(page);
+        const {fileInput} = statementImport(page);
+        await settled(root, heading('Import a file'));
+        const seen = await watchSteps(root);
+        await fileInput.setInputFiles(statement());
+        await settled(root, heading('Check before you import'));
+        await back.click();
+        await settled(root, heading('Import a file'));
+        await fileInput.setInputFiles(statement());
+        await settled(root, heading('Check before you import'));
+        await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
+        await root.getByRole('button', {name: /^Import /}).click();
+        await settled(root, root.getByRole('button', {name: 'Try again'}));
+        expect(await seen()).toEqual({
+          from: ['right', 'left', 'right', 'right', 'left'],
+          most: 1,
+        });
+      });
+
+      test('back to the banks from a connection that was not finished', async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.goto('/add-data?step=returned&result=cancelled&country=NL&bank=Example%20Bank');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading("You didn't finish at Example Bank"));
+        const seen = await watchSteps(root);
+        await root.getByRole('button', {name: 'Choose another bank'}).click();
+        await settled(root, heading('Find your bank'));
+        expect(await seen()).toEqual({from: ['left'], most: 1});
+      });
+
+      test('on from the columns to the check', async ({page, freshAccount: _account}) => {
+        await mockFileImport(page, {
+          mapper: true,
+          proposals: [
+            (route) => fulfillJson<BankImportLayoutProposal>(route, layoutProposal(), 201),
+          ],
+          uploads: [
+            refused({code: 'layout_unknown', file: 1}),
+            created(importSummary({filesCount: 1})),
+          ],
+        });
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading('Import a file'));
+        await statementImport(page).fileInput.setInputFiles(statement());
+        const workOut = root.getByRole('button', {name: 'Work out the columns'});
+        await settled(root, workOut);
+        const seen = await watchSteps(root);
+        await workOut.click();
+        await settled(root, root.getByRole('button', {name: 'Looks right'}));
+        await root.getByRole('button', {name: 'Looks right'}).click();
+        await settled(root, root.getByRole('button', {name: /^Import /}));
+        expect(new Set((await seen()).from)).toEqual(new Set(['right']));
+      });
+
+      test('on from the account question to the check', async ({page, freshAccount: _account}) => {
+        await mockFileImport(page, {
+          uploads: [
+            refused({
+              statusCode: 409,
+              code: 'target_account_unconfirmed',
+              accountQuestions: [
+                {
+                  bank: 'Example Bank',
+                  currency: 'EUR',
+                  candidates: [],
+                  newAccount: true,
+                  layoutPreview: layoutProposal().preview,
+                },
+              ],
+            }),
+            created(importSummary({filesCount: 1})),
+          ],
+        });
+        await openWithImportOn(page, '/add-data?step=file');
+        const {root, heading} = addDataPage(page);
+        await settled(root, heading('Import a file'));
+        await statementImport(page).fileInput.setInputFiles(statement());
+        await settled(root, heading('Which account is this?'));
+        const seen = await watchSteps(root);
+        await root.getByText('A new account').click();
+        await root.getByRole('button', {name: 'Continue', exact: true}).click();
+        await settled(root, root.getByRole('button', {name: /^Import /}));
+        expect((await seen()).from).toEqual(['right']);
+      });
+    });
+
+  test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openWithImportOn(page, '/accounts');
+    const files = statementImport(page);
+    const {goesOn} = addDataPage(page);
+    await files.open();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
+    try {
+      await files.fileInput.setInputFiles([statementFile('holiday-photo.heic', 'not a statement')]);
+      await expect.poll(() => release.held.length).toBe(1);
+      await files.leave();
+    } finally {
+      release();
+    }
+    const refused = toasts(page).filter({hasText: "Can't read this file"});
+    await refused.getByRole('button', {name: 'Check'}).click();
+    await expect(files.alert).toContainText('Nothing was imported.');
+    await files.leave();
+    await sidebar(page).addData.click();
+    await expect(goesOn).toHaveText("Continue: holiday-photo.heicCouldn't import");
+    await goesOn.click();
+    await expect(files.alert).toContainText("Can't read this file");
+  });
+
+  test('a file Wisp cannot read is refused in the step, and nothing is imported', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -170,11 +579,12 @@ test.describe('Add data', () => {
       {name: 'holiday-photo.heic', content: 'not a statement'},
     ]);
 
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     const alert = sheet.getByRole('alert');
     await expect(alert).toContainText("Can't read this file");
     await expect(alert).toContainText('Nothing was imported.');
-    await sheet.getByRole('button', {name: 'Close'}).click();
+    await sheet.getByRole('button', {name: 'Trends'}).click();
+    await expect(page).toHaveURL('/trends');
 
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
@@ -185,51 +595,26 @@ test.describe('The import address', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', viewport: {width: 1440, height: 900}});
 
-  test('opens the import over Home on a phone, with the sheet itself focused', async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await bankData(ONE_TRANSACTION);
-    await page.goto('/import');
-    await expectImportFromAddress(page);
-  });
-
-  test('Back after closing the import leads to Home, then to the page before it', async ({
+  test('opens the bank picker with its title focused, and leaving leads to Home, then to the page before it', async ({
     page,
     bankData,
   }) => {
     await bankData(ONE_TRANSACTION);
     await openWithImportOn(page, '/trends');
     await page.goto('/import');
-    await expect(importStart(page)).toBeVisible();
-    await closeImport(page);
+    const addData = addDataPage(page);
+    await expect(addData.heading(PICKER)).toBeFocused();
+    await addData.root.getByRole('button', {name: 'Home', exact: true}).click();
 
-    await sidebar(page).link('Accounts').click();
-    await expect(page).toHaveURL('/accounts');
-    await page.goBack();
+    await expect(page).toHaveURL('/');
     await goToAccountsWithNothingOpen(page);
-
     await page.goBack();
     await home(page).arrived();
     await page.goBack({waitUntil: 'commit'});
     await expect(page).toHaveURL('/trends');
   });
 
-  test('opens the import over Home on desktop, and a reload after closing it shows Home alone', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(ONE_TRANSACTION);
-    await page.goto('/import');
-    await expectImportFromAddress(page);
-    await closeImport(page);
-
-    await withImportOn(page, () => page.reload());
-    await goToAccountsWithNothingOpen(page);
-  });
-
-  test('logged out, asks to log in, then opens a new account at the import in the middle of its empty Home', async ({
+  test('logged out, asks to log in, then opens the import for a new account', async ({
     page,
     request,
   }) => {
@@ -237,12 +622,9 @@ test.describe('The import address', () => {
     await page.goto('/import');
     await loginForm(page).submitWith(account.email, account.password);
 
-    await expect(importStart(page)).toBeVisible();
-    const sheet = addDataSheet(page).root;
-    const box = await boxOf(sheet);
-    expect(box.x).toBeGreaterThan(400);
-    expect(1440 - box.x - box.width).toBeGreaterThan(400);
-    await sheet.getByRole('button', {name: 'Close'}).click();
+    const addData = addDataPage(page);
+    await expect(addData.heading(PICKER)).toBeVisible();
+    await addData.root.getByRole('button', {name: 'Home', exact: true}).click();
     await expect(page).toHaveURL('/');
     await expect(home(page).emptyStateTitle).toBeVisible();
   });
@@ -252,55 +634,8 @@ test.describe('The import address', () => {
     freshAccount: _account,
   }) => {
     await mockFileImportOff(page, API_URL);
-    const importList = page.waitForResponse(IMPORT_LIST);
     await page.goto('/import');
-    await importList;
     await expect(home(page).emptyStateTitle).toBeVisible();
-    await goToAccountsWithNothingOpen(page);
-  });
-
-  test('shows Home alone when Wisp could not check whether importing is on, also once it can', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(ONE_TRANSACTION);
-    await rateLimited(page, IMPORT_LIST, {method: 'GET', times: 1});
-    const refused = page.waitForResponse(IMPORT_LIST);
-    await page.goto('/import');
-    expect((await refused).status()).toBe(429);
-    await home(page).arrived();
-    await expectLoaded(page);
-
-    await withImportOn(page, () =>
-      page.evaluate(() => window.dispatchEvent(new Event('visibilitychange'))),
-    );
-    await goToAccountsWithNothingOpen(page);
-  });
-
-  test('keeps the Add data sheet a person opened before Wisp knew whether importing is on', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(ONE_TRANSACTION);
-    const connect = addDataSheet(page).root.getByRole('heading', {name: 'Connect a bank'});
-    await whileImportListWaits(page, async () => {
-      await sidebar(page).addData.click();
-      await expect(connect).toBeVisible();
-    });
-    await expect(connect).toBeVisible();
-  });
-
-  test('stays closed, on Back too, for a person who chose another month before Wisp knew whether importing is on', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(ONE_TRANSACTION);
-    await whileImportListWaits(page, async () => {
-      await home(page).monthButton.click();
-      await page.getByRole('menuitemradio').nth(1).click();
-      await expect(page).toHaveURL(/period=/);
-    });
-    await page.goBack();
     await goToAccountsWithNothingOpen(page);
   });
 });

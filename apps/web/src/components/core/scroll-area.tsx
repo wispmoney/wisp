@@ -8,6 +8,7 @@ const COARSE_POINTER =
 
 type ScrollAreaProps = {
   label: string;
+  isPage?: boolean;
   'data-popup-body'?: boolean;
   className?: string;
   viewportClassName?: string;
@@ -16,16 +17,19 @@ type ScrollAreaProps = {
 
 export function ScrollArea({
   label,
+  isPage = false,
   className,
   viewportClassName,
   children,
   ...props
 }: ScrollAreaProps) {
+  const pageMark = isPage ? '' : undefined;
   if (COARSE_POINTER)
     return (
       <div
         role='group'
         aria-label={label}
+        data-page-scroller={pageMark}
         {...props}
         className={cn(
           'overflow-auto overscroll-contain focus-ring focus-inside focus-visible:z-31',
@@ -41,6 +45,7 @@ export function ScrollArea({
       <BaseScrollArea.Viewport
         role='group'
         aria-label={label}
+        data-page-scroller={pageMark}
         className={cn(
           'min-h-0 flex-1 overscroll-contain rounded-[inherit] outline-none',
           viewportClassName,

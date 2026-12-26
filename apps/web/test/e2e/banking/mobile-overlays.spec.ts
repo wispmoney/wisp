@@ -1,8 +1,8 @@
 import type {BankConnectionAspsp} from '@wisp/contracts';
 
-import {addDataSheet, expect, test} from '../../fixtures';
+import {addDataPage, expect, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
 
 test.beforeEach(async ({page, freshAccount: _account}) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
@@ -21,18 +21,15 @@ for (const viewport of [
     await page.goto('/accounts');
     const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
     await connect.click();
-    const picker = addDataSheet(page).root;
-    await expect(picker.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
+    const picker = addDataPage(page).root;
+    await expect(picker.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
     await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
-    const bounds = await picker.boundingBox();
-    expect(bounds!.y).toBeGreaterThanOrEqual(0);
-    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
-    await picker.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    await picker.getByRole('option', {name: 'Example Bank'}).click();
     const confirm = picker.getByRole('button', {name: 'Continue to Example Bank'});
+    await wheelIntoView(page, confirm);
     await expect(confirm).toBeInViewport({ratio: 1});
-    await expect(confirm).toBeEnabled();
-    await page.keyboard.press('Escape');
+    await picker.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(picker).toBeHidden();
     await expect(connect).toBeFocused();
   });

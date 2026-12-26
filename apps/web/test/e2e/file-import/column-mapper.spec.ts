@@ -1,7 +1,8 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
-import {API_URL, addDataSheet, expect, test} from '../../fixtures';
+import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
+import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
 import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
@@ -15,66 +16,11 @@ import {
   openImport,
   pickAnotherBank,
   refused,
-  reopenImport,
   sentForm,
   statement,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-
-function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImportLayoutProposal {
-  const row = (date: string, amount: string, counterparty: string, description: string) => ({
-    date,
-    amount,
-    currency: 'EUR',
-    counterparty,
-    description,
-    balanceAfter: null,
-  });
-  return {
-    id: '00000000-0000-4000-8000-000000000701',
-    expiresAt: '2026-11-12T10:00:00.000Z',
-    bankName: 'Example Bank',
-    currencyNeeded: false,
-    defaultCurrency: 'EUR',
-    mapping: {
-      columns: [
-        {field: 'date', column: 1, header: 'Buchungstag'},
-        {field: 'moneyOut', column: 5, header: 'Soll'},
-        {field: 'moneyIn', column: 6, header: 'Haben'},
-        {field: 'currency', column: 7, header: 'Währung'},
-        {field: 'counterparty', column: 3, header: 'Auftraggeber/Empfänger'},
-        {field: 'description', column: 4, header: 'Verwendungszweck'},
-      ],
-      amount: 'debitCredit',
-      direction: null,
-      balance: null,
-      accountLine: 2,
-      dateFormat: 'DD.MM.YYYY',
-    },
-    dateCheck: null,
-    endCheck: null,
-    preview: {
-      rowCount: 9,
-      dateFrom: '2026-03-02',
-      dateTo: '2026-03-10',
-      firstRows: [
-        row('2026-03-02', '-12.50', 'Example Shop GmbH', 'Card payment Example Shop'),
-        row('2026-03-03', '-850.00', 'Example Lettings GmbH', 'Rent March'),
-        row('2026-03-04', '2500.00', 'Example Employer AG', 'Salary March'),
-        row('2026-03-05', '-39.99', 'Example Shop GmbH', 'Card payment Example Shop'),
-        row('2026-03-06', '-4.20', 'Example Cafe', 'Coffee'),
-      ],
-      lastRows: [
-        row('2026-03-09', '-18.00', 'Example Cinema', 'Tickets'),
-        row('2026-03-10', '45.00', 'Jan Example', 'Dinner share'),
-      ],
-      totals: [{currency: 'EUR', moneyIn: '2545.00', moneyOut: '944.69'}],
-      accounts: ['DE89370400440532013000'],
-    },
-    ...fields,
-  };
-}
 
 const proposed =
   (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
@@ -103,7 +49,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
     await page.goto('/');
     await page.getByRole('button', {name: 'Choose your bank'}).click();
-    const dialog = addDataSheet(page).root;
+    const dialog = addDataPage(page).root;
     await pickAnotherBank(dialog);
     await dialog
       .getByTestId('bank-import-file-input')
@@ -190,7 +136,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    await expect(toasts(page)).toContainText('Imported 2 files');
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
     expect(api.banksReads).toBe(1);
     expect([...api.previews, ...api.uploads].map((request) => sentForm(request).files)).toEqual([
@@ -348,7 +294,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await confirm.click();
     await importFound(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    await expect(toasts(page)).toContainText('Imported 2 files');
   });
 
   test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({
@@ -428,20 +374,21 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
   });
 
-  test('Not right discards the proposal and imports nothing; Cancel or closing stops waiting and keeps the files', async ({
+  test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
     page,
   }) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
     const api = await mockFileImport(page, {
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 1})],
       proposals: [
         proposed(layoutProposal(), new Promise<void>(() => undefined)),
-        proposed(layoutProposal(), new Promise<void>(() => undefined)),
-        proposed(layoutProposal()),
+        proposed(layoutProposal(), answered),
       ],
     });
     await page.goto('/accounts');
-    let dialog = await openImport(page);
+    const dialog = await openImport(page);
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
@@ -454,18 +401,21 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
       'transactions.csv',
     );
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    dialog = await reopenImport(page);
-    await expect(
-      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
-    ).toBeVisible();
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    try {
+      await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+      await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
+      await addDataPage(page).leave();
+      await sidebar(page).addData.click();
+      await expect(addDataPage(page).goesOn).toHaveText(
+        'Continue: transactions.csvWorking out the columns…',
+      );
+    } finally {
+      answer();
+    }
+    await toasts(page)
+      .filter({hasText: 'Check the columns'})
+      .getByRole('button', {name: 'Check'})
+      .click();
     await dialog.getByRole('button', {name: 'Not right'}).click();
 
     const alert = dialog.getByRole('alert');

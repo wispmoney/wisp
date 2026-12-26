@@ -19,7 +19,7 @@ type ShortOption = {value: string; label: string; startsGroup?: boolean};
 
 type LongList = {
   label: string;
-  noMatch: string;
+  noMatch: string | ((query: string) => string);
   empty?: string;
   state?: {loading: string} | {failed: string; failure: Failure};
 };
@@ -61,7 +61,10 @@ export function SelectField(props: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const pointerType = useRef('');
-  const current = shown ?? options.find((option) => option.value === value)?.label;
+  const chosen = options.find((option) => option.value === value);
+  const current = shown ?? chosen?.label;
+  const mark =
+    look === 'text' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
   const changeOpen = (next: boolean) => {
     if (next && saving) return;
     setOpen(next);
@@ -109,6 +112,7 @@ export function SelectField(props: SelectFieldProps) {
         LOOKS[look],
       )}
     >
+      {mark}
       <span
         id={valueId}
         className={cn(
@@ -186,7 +190,12 @@ export function SelectField(props: SelectFieldProps) {
         </FieldFrame>
       ) : (
         <div className='flex min-h-property items-center justify-between'>
-          <span className='-mr-1 min-w-0 flex-1 text-property text-ink-quiet'>
+          <span
+            className={cn(
+              '-mr-1 flex-1 text-property text-ink-quiet',
+              failed ? 'min-w-0' : 'min-w-min',
+            )}
+          >
             {failure ? (
               <GivesWay failure={failure} id={lineId}>
                 {name(label)}
@@ -195,7 +204,9 @@ export function SelectField(props: SelectFieldProps) {
               name(label)
             )}
           </span>
-          <span className='-mr-bleed flex max-w-2/3 min-w-0 shrink-0'>{picker}</span>
+          <span className={cn('-mr-bleed flex min-w-0', failed && 'max-w-2/3 shrink-0')}>
+            {picker}
+          </span>
         </div>
       )}
       <span role='status' className='sr-only'>
@@ -207,7 +218,7 @@ export function SelectField(props: SelectFieldProps) {
 
 function LongOptions({
   options,
-  search: {label, noMatch, empty = noMatch, state},
+  search: {label, noMatch, empty, state},
   value,
   onChoose,
 }: {
@@ -226,7 +237,7 @@ function LongOptions({
       <SearchList
         clearable
         label={label}
-        empty={options.length === 0 ? empty : noMatch}
+        empty={(options.length === 0 && empty) || noMatch}
         instead={instead()}
         items={state ? [] : options}
         value={value}

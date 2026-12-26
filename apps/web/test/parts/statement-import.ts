@@ -1,15 +1,17 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {addDataSheet} from './add-data-sheet';
+import {addDataPage} from './add-data-page';
 import {sidebar} from './sidebar';
 
 type DroppedFile = {name: string; content: string | number[]};
 
 export function statementImport(page: Page) {
-  const sheet = addDataSheet(page).root;
+  const addData = addDataPage(page);
+  const {root: sheet, importStatements, goesOn} = addData;
   const importButton = sheet.getByRole('button', {name: /^Import [\d,]+ transactions?$/});
   return {
     sheet,
+    leave: () => addData.leave(),
     fileInput: sheet.getByTestId('bank-import-file-input'),
     chosenFiles: sheet.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
@@ -29,13 +31,13 @@ export function statementImport(page: Page) {
         .filter({has: page.getByRole('list')}),
     async open() {
       await sidebar(page).addData.click();
-      await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+      await importStatements.click();
       await sheet.getByRole('button', {name: /^Another bank/}).click();
       await sheet.getByRole('heading', {name: 'Import a file'}).waitFor();
     },
     async reopen() {
       await sidebar(page).addData.click();
-      await sheet.waitFor();
+      await goesOn.click();
     },
     async confirm() {
       await importButton.click();

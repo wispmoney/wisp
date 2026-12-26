@@ -10,6 +10,7 @@ const SIZES = {
   effect: 'size-effect-mark',
   preview: 'size-preview-mark',
   target: 'size-target-mark',
+  way: 'size-way-mark',
 } as const;
 
 type MarkProps = ComponentProps<'span'> & {

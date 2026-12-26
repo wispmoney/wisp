@@ -567,13 +567,17 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   const inView = () =>
     locator.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      const area = element
+        .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
+        .getBoundingClientRect();
       return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
     });
   await expect(async () => {
     if (!(await inView())) {
       const area = await locator.evaluate((element) => {
-        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+        const box = element
+          .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
+          .getBoundingClientRect();
         const target = element.getBoundingClientRect();
         return {
           x: box.x + box.width / 2,
@@ -588,7 +592,7 @@ export async function wheelIntoView(page: Page, locator: Locator) {
       const scrolled = await locator.evaluateHandle((element) => ({
         ended: new Promise((resolve) => {
           element
-            .closest('[data-radix-scroll-area-viewport]')!
+            .closest('[data-radix-scroll-area-viewport], [data-page-scroller]')!
             .addEventListener('scrollend', resolve, {once: true});
           setTimeout(resolve, 2000);
         }),
@@ -744,3 +748,10 @@ export const setTextSize = (page: Page, text: string) =>
       document.documentElement.style.fontSize = size;
     });
   }, text);
+
+export const HOME_INDICATOR = 34;
+
+export async function setBottomInset(page: Page, bottom: number) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom}});
+}

@@ -1,7 +1,6 @@
 import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
 import {
   OFFICE_FILE_WITHOUT_WORKBOOK,
   UNKNOWN_TABLE,
@@ -55,11 +54,7 @@ test.describe('files an import refuses', () => {
     await expect(files.alert).toContainText(
       "statement-march.xml: Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
     );
-    const supportedFiles = files.sheet.getByRole('button', {name: 'Supported files'});
-    const supportedBox = await boxOf(supportedFiles);
-    expect((await boxOf(files.alert)).y).toBeGreaterThanOrEqual(
-      supportedBox.y + supportedBox.height,
-    );
+    await expect(files.alert).toBeInViewport({ratio: 1});
     await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
     await files.fileInput.setInputFiles([APRIL]);
     await files.confirm();

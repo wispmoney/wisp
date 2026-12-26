@@ -1,12 +1,12 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {ConnectBankButton} from '@/features/add-data/components/connect-bank-steps';
+import {ConnectBankButton} from '@/features/add-data/components/connect-bank-button';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {
@@ -23,7 +23,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {validateSettingsSearch} from '@/hooks/use-settings-view';
-import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
@@ -59,10 +59,21 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
   const candidates = useMemo(() => pairs ?? [], [pairs]);
   const [joinFor, setJoinFor] = useState<string | null>(null);
 
+  const handled = useRef<typeof result>(undefined);
   useEffect(() => {
+    // React: StrictMode runs effects twice in development.
+    if (handled.current === result) return;
+    handled.current = result;
     if (!result) return;
 
-    if (bankSync) {
+    void navigate({
+      search: (prev) => ({...prev, result: undefined}),
+      replace: true,
+    }).then(() => {
+      if (!bankSync) return;
+      const entry = entryKey(router.state.location);
+      const isHere = () => entryKey(router.state.location) === entry;
+      const tell = () => connectReturned(result, entry);
       if (result === 'connected')
         void Promise.all([
           queryClient.fetchQuery({...joinCandidatesQueryOptions, staleTime: 0}),
@@ -72,15 +83,18 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
             const newest = latest
               .filter((connection) => !isFileConnection(connection))
               .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-            if (newest && open.some(({syncedConnectionId}) => syncedConnectionId === newest.id))
+            if (
+              isHere() &&
+              newest &&
+              open.some(({syncedConnectionId}) => syncedConnectionId === newest.id)
+            )
               setJoinFor(newest.id);
-            else connectReturned(result);
+            else tell();
           })
-          .catch(() => connectReturned(result));
-      else connectReturned(result);
-    }
-    void navigate({search: (prev) => ({...prev, result: undefined}), replace: true});
-  }, [bankSync, connectReturned, navigate, queryClient, result]);
+          .catch(tell);
+      else tell();
+    });
+  }, [bankSync, connectReturned, navigate, queryClient, result, router]);
 
   const entries = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
