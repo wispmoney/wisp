@@ -54,7 +54,15 @@ const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number)
 
 const DIALOG_OPENERS = ['dialog-open', 'confirm-open'];
 const LAYER_OPENERS = [
-  ...['filters-open', 'tall-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
+  ...[
+    'filters-open',
+    'tall-open',
+    'tall-panel-open',
+    'above-open',
+    'panel-row-shop',
+    'menu-open',
+    'select',
+  ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
 const comes = (opener: string, width: string) =>

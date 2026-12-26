@@ -9,19 +9,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
-import {
-  calendar,
-  calendarDay,
-  closeDetails,
-  detail,
-  doneThisMonth,
-  figureOf,
-  hideSwitch,
-  leftThisMonth,
-  row,
-  section,
-  showAllRecurring,
-} from '../../utils/upcoming';
+import {allRecurring, backToAll, calendar, calendarDay, closeDetails, costOf, detail, doneThisMonth, figureOf, hideSwitch, leftThisMonth, openListedSeries, row, section, showAllRecurring} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 const ENERGY = 'Example Energy';
@@ -258,21 +246,26 @@ for (const viewport of [
       await expect(detail(page)).toContainText(ENERGY);
     });
 
-    test('All recurring takes focus at its title, and Back, on the page or in the browser, returns it to its button', async ({
+    test('All recurring takes focus at its title, and Close, Escape or the browser’s Back returns it to its button', async ({
       page,
     }) => {
       await page.goto('/upcoming');
       const all = page.getByRole('button', {name: 'All recurring', exact: true});
       await expect(all).toBeEnabled();
       const ways = [
-        () => page.getByRole('button', {name: 'Back', exact: true}).press('Enter'),
+        () =>
+          allRecurring(page).getByRole('button', {name: 'Close', exact: true}).press('Enter'),
+        () => page.keyboard.press('Escape'),
         () => page.goBack(),
       ];
       for (const goBack of ways) {
         await all.focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeFocused();
+        await expect(
+          allRecurring(page).getByRole('heading', {name: 'All recurring'}),
+        ).toBeFocused();
         await goBack();
+        await expect(page).toHaveURL(/\/upcoming$/);
         await expect(all).toBeFocused();
       }
     });
@@ -312,38 +305,49 @@ for (const viewport of [
       await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
     });
 
-    test('All recurring lists what bills cost by category and income, and leads back with Back', async ({
+    test('All recurring lists what bills cost by category and income beside the page, a payment opens in it, and Back returns to its row', async ({
       page,
     }) => {
       await page.goto('/upcoming?kind=income');
       await showAllRecurring(page);
-      await expect(figureOf(page)).toContainText('€176.99');
-      await expect(figureOf(page)).toContainText('€2,123.88 a year');
-      await expect
-        .poll(() => sectionNames(page))
-        .toEqual([
-          'Coming up',
-          'Housing and utilities',
-          'Services',
-          'Insurance',
-          'Health and fitness',
-          'Income',
-        ]);
-      await expect(section(page, 'Coming up').getByRole('listitem')).toContainText([
-        'Example InsurerNov',
-      ]);
-      await expect(section(page, 'Insurance')).toContainText('€30.00 a month');
-      await expect(row(section(page, 'Insurance'), 'Example Insurer')).toContainText('€90.00 each');
-      await expect(section(page, 'Income')).toContainText('+€2,500.00 a month');
+      await expect(page).toHaveURL(/view=all/);
+      const all = allRecurring(page);
+      await expect(costOf(page)).toContainText('€176.99');
+      await expect(costOf(page)).toContainText('€2,123.88 a year');
+      const groups = ['Housing and utilities', 'Services', 'Insurance', 'Health and fitness'];
+      await expect(all.getByRole('heading', {level: 2}).filter({hasNotText: 'All recurring'})).toHaveText(
+        [...groups, 'Income'],
+      );
+      const costs = await Promise.all(
+        groups.map((name) => section(all, name).locator('header').innerText()),
+      );
+      const cents = costs.map((text) => Number(/€([\d.]+) a month/.exec(text)![1]) * 100);
+      expect(Math.round(cents.reduce((sum, one) => sum + one, 0))).toBe(176_99);
+      await expect(row(section(all, 'Insurance'), 'Example Insurer')).toContainText('€90.00 each');
+      await expect(section(all, 'Income')).toContainText('+€2,500.00 a month');
       await expectNoHorizontalOverflow(page);
 
-      await row(section(page, 'Coming up'), 'Example Insurer').getByRole('button').click();
-      await expect(detail(page)).toContainText('Example Insurer');
-      await closeDetails(page);
+      const insurer = row(all, 'Example Insurer').getByRole('button');
+      await insurer.scrollIntoViewIfNeeded();
+      await animationsSettled(all);
+      const place = await boxOf(insurer);
+      await openListedSeries(page, 'Example Insurer');
       await page.reload();
-      await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeVisible();
-      await page.getByRole('button', {name: 'Back', exact: true}).click();
-      await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
+      await expect(detail(page)).toContainText('Example Insurer');
+      await backToAll(page);
+      await openListedSeries(page, 'Example Insurer');
+      await page.goBack();
+      await expect(insurer).toBeFocused();
+      await animationsSettled(all);
+      await expect(insurer).toBeInViewport({ratio: 1});
+      await openListedSeries(page, 'Example Insurer');
+      await backToAll(page);
+      await expect(insurer).toBeFocused();
+      await animationsSettled(all);
+      expect(layoutShifts(place.x, (await boxOf(insurer)).x)).toEqual([]);
+      await page.goBack();
+      await expect(all).toBeHidden();
+      await expect(page).toHaveURL(/\/upcoming\?kind=income$/);
       await expect(page.getByRole('tab', {name: 'Income'})).toHaveAttribute(
         'aria-selected',
         'true',

@@ -706,6 +706,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
+    {sample: 'header-expanded', ...paint('backgroundColor', TINT)},
     {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
       sample: 'header-busy',
@@ -1419,6 +1420,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'tall-open',
       part: '[data-progress] > div',
       ...paint('backgroundColor', ACTION),
+    },
+  ],
+  'Tall layer with a side panel': [
+    {
+      sample: SHEET,
+      opener: 'tall-panel-open',
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 832},
+      wide: {paddingTop: 0, paddingBottom: 0, width: 404, height: 96},
     },
   ],
   'Layer that is already open': [

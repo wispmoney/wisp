@@ -5,22 +5,13 @@ import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {
-  calendarDay,
-  detail,
-  doneThisMonth,
-  figureOf,
-  leftThisMonth,
-  row,
-  section,
-  showAllRecurring,
-} from '../../utils/upcoming';
+import {allRecurring, calendarDay, costOf, detail, doneThisMonth, leftThisMonth, row, section, showAllRecurring} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-test('lists the quarterly and yearly bills due within a year under Coming up, soonest first', async ({
+test('lists the quarterly and yearly bills due within a year under Later, soonest first', async ({
   page,
   bankData,
 }) => {
@@ -53,14 +44,12 @@ test('lists the quarterly and yearly bills due within a year under Coming up, so
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await showAllRecurring(page);
+  await page.getByRole('button', {name: 'Later', exact: true}).click();
 
-  const comingUp = section(page, 'Coming up').getByRole('listitem');
-  await expect(comingUp).toHaveText([
-    /^Example WaterDec.*€30\.00$/,
-    /^Example InsuranceMar.*€120\.00$/,
-  ]);
-  await comingUp.first().getByRole('button').click();
+  const listed = (name: string) => section(page, name).getByRole('listitem');
+  await expect(listed('December')).toHaveText(/^Example WaterQuarterly · 1 Dec.*€30\.00$/);
+  await expect(listed('March 2027')).toHaveText(/^Example InsuranceYearly · 10 Mar.*€120\.00$/);
+  await listed('December').getByRole('button').click();
   await expect(detail(page)).toContainText('Example Water');
 });
 
@@ -135,7 +124,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(row(page, 'Example Cloud').filter({hasText: 'Paid 8 Oct'})).toContainText('$90.00');
   await showAllRecurring(page);
   await expect(section(page, 'Entertainment')).toContainText('€30.00 a month');
-  await expect(figureOf(page)).toContainText('4 more are left out of the figures');
+  await expect(costOf(page)).toContainText('4 more are left out of the figures');
 });
 
 for (const width of [1280, 390]) {
@@ -221,7 +210,7 @@ for (const {when, crossMidnight} of [
     await expect(page.getByText('No bills due in the next 30 days')).toBeVisible();
     await showAllRecurring(page);
     await page.getByRole('button', {name: '1 ended'}).click();
-    await expect(row(section(page, 'Ended'), 'Example Gym')).toContainText('last paid 13 May');
+    await expect(row(allRecurring(page), 'Example Gym')).toContainText('last paid 13 May');
   });
 }
 

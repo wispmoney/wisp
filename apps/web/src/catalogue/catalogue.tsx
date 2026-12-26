@@ -1007,6 +1007,11 @@ export function Catalogue() {
               Undo
             </Button>
           </Specimen>
+          <Specimen state='What it opens is open'>
+            <Button data-sample='header-expanded' aria-expanded variant='header'>
+              All recurring
+            </Button>
+          </Specimen>
           <Specimen state='Waiting'>
             <Button data-sample='header-busy' busy variant='header'>
               Undo

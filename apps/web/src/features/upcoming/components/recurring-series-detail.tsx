@@ -62,6 +62,7 @@ export type ShownPayments = ReturnType<typeof useListedTransactions> & {
 export type PanelBanks = {
   of: (item: MonthItem) => string[];
   isLoading: boolean;
+  isReading: boolean;
 };
 export type PressedPayment = {id: string; top: number};
 

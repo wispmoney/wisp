@@ -1,202 +1,100 @@
-import type {BankTransactionCategory, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
-import {addMonths, format} from 'date-fns';
-import type {ReactNode} from 'react';
+import type {RecurringSeriesLists} from '@wisp/contracts';
+import {EyeOff} from 'lucide-react';
 
-import {Fold} from '@/components/core/fold';
-import {GroupHeading} from '@/components/core/group-heading';
-import {WordBone} from '@/components/core/line-bone';
+import {FailedLoad} from '@/components/core/failed-load';
 import {RowBones} from '@/components/core/row-bones';
-import {Total} from '@/components/core/total';
-import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
-import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
+import {StateBlock} from '@/components/core/state-block';
+import {TabPanel, Tabs} from '@/components/core/tabs';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
-import {formatMoney, toCents} from '@/utils/money';
-import {parseCalendarDate} from '@/utils/month';
+import type {Failure} from '@/hooks/use-held-failure';
 
-import {type Hint, priceHint} from '../utils/price-hint';
-import {groupBy, isRare} from '../utils/schedule';
-import {leftOutLine, shortDay} from '../utils/words';
-import {PaymentGroup} from './payment-group';
-import {SeriesRow, type SeriesRows} from './series-row';
+import type {RecurringSearch, RecurringView} from '../types/recurring-search';
+import {AllPayments, AllPaymentsBones, PastRow} from './all-payments';
+import {RecurringChanges} from './recurring-changes';
+import type {SeriesRows} from './series-row';
 
-const UNCATEGORIZED = 'UNCATEGORIZED';
-const COST = 'Monthly bills cost about';
+const VIEWS = [
+  {value: 'all', label: 'All'},
+  {value: 'changes', label: 'Changes'},
+  {value: 'hidden', label: 'Hidden'},
+] as const satisfies {value: RecurringView; label: string}[];
 
-const categoryLabel = (key: string) =>
-  key === UNCATEGORIZED
-    ? 'Uncategorized'
-    : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory].label;
-
-const monthlyCents = ({monthlyEquivalent}: RecurringSeries) =>
-  monthlyEquivalent === null ? 0 : toCents(monthlyEquivalent);
-const sum = (series: RecurringSeries[]) =>
-  series.reduce((total, one) => total + monthlyCents(one), 0);
-const byCost = (series: RecurringSeries[]) =>
-  [...series].sort((a, b) => monthlyCents(b) - monthlyCents(a));
-
-function comingUp(bills: RecurringSeries[], today: string) {
-  const end = format(addMonths(parseCalendarDate(`${today.slice(0, 7)}-01`), 12), 'yyyy-MM');
-  return bills
-    .filter(
-      (series) =>
-        isRare(series) &&
-        series.nextExpectedDate >= today &&
-        series.nextExpectedDate.slice(0, 7) < end,
-    )
-    .sort(
-      (a, b) =>
-        a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.name.localeCompare(b.name),
-    );
-}
-
-const fullDay = (date: string) => format(parseCalendarDate(date), 'd MMM yyyy');
-const endOf = ({cancellation, lastDate}: RecurringSeries) =>
-  cancellation ? `cancelled ${fullDay(cancellation.on)}` : `last paid ${fullDay(lastDate)}`;
-
-function Costs({total, children}: {total: ReactNode; children: ReactNode}) {
-  return (
-    <section aria-label={COST} className='pt-3 font-text text-meta text-ink-quiet tabular-nums'>
-      <p>{COST}</p>
-      <div className='@container min-h-total content-center'>{total}</div>
-      {children}
-    </section>
-  );
-}
-
-export function AllRecurringBones() {
-  return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
-      <div aria-hidden className='flex flex-col gap-4'>
-        <Costs total={<Total amount={null} currency='EUR' />}>
-          <WordBone className='w-32' />
-        </Costs>
-        {[3, 2, 2].map((count, index) => (
-          <div key={index}>
-            <GroupHeading title={<WordBone className='w-32' />} />
-            <RowBones count={count} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function AllRecurring({
-  lists,
-  today,
-  rows,
-}: {
-  lists: RecurringSeriesLists;
+export type AllRecurringProps = {
+  view: RecurringView;
+  month: string | undefined;
+  lists: RecurringSeriesLists | undefined;
+  failure: Failure | undefined;
   today: string;
+  onShow: (next: Pick<RecurringSearch, 'view' | 'month'>) => void;
   rows: SeriesRows;
-}) {
-  const {expenses, income} = lists;
-  const {baseCurrency} = expenses;
-  const money = (cents: number) => formatMoney(cents / 100, baseCurrency);
-  const bills = expenses.series.filter(isCounted);
-  const incomes = income.series.filter(isCounted);
-  const categories = [...groupBy(bills, ({category}) => category ?? UNCATEGORIZED)].sort(
-    (a, b) => sum(b[1]) - sum(a[1]),
-  );
-  const soon = comingUp(bills, today);
-  const {ended, hidden} = pastSeries(lists);
-  const unconverted = expenses.unconvertedCount + income.unconvertedCount;
-  const billsTotal = toCents(expenses.monthlyTotal);
+};
 
-  const row = (series: RecurringSeries) => {
-    const {cadence, currency, monthlyEquivalent, nextExpectedDate} = series;
-    const showsEach =
-      monthlyEquivalent !== null && (cadence !== 'MONTHLY' || currency !== baseCurrency);
-    const each: Hint | null = showsEach ? {text: `${formatAmount(series)} each`} : null;
+type ListProps = {lists: RecurringSeriesLists; today: string; rows: SeriesRows};
+
+function firstMonthOf({expenses, income}: RecurringSeriesLists) {
+  const [first] = [...expenses.series, ...income.series].map(({firstDate}) => firstDate).sort();
+  return first?.slice(0, 7);
+}
+
+function HiddenPayments({lists, today, rows}: ListProps) {
+  const {hidden} = pastSeries(lists);
+  if (hidden.length === 0)
     return (
-      <SeriesRow
-        key={series.key}
-        rows={rows}
-        series={series}
-        detail={`${RECURRING_CADENCE_LABELS[cadence]} · next ${shortDay(nextExpectedDate, today)}`}
-        amount={signed(
-          series,
-          monthlyEquivalent === null ? formatAmount(series) : money(monthlyCents(series)),
-        )}
-        hint={priceHint(series) ?? each}
+      <StateBlock
+        icon={<EyeOff />}
+        title='Nothing hidden'
+        detail='Payments you hide from recurring bills and totals show up here.'
       />
     );
-  };
-  const past = [
-    ['Ended', ended],
-    ['Hidden', hidden],
-  ] as const;
-
   return (
-    <div className='flex flex-col gap-4'>
-      <Costs
-        total={
-          baseCurrency ? (
-            <Total amount={billsTotal / 100} currency={baseCurrency} />
-          ) : (
-            money(billsTotal)
-          )
-        }
-      >
-        <p>{money(billsTotal * 12)} a year</p>
-        {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
-      </Costs>
-      {soon.length > 0 && (
-        <PaymentGroup title='Coming up'>
-          {soon.map((series) => (
-            <SeriesRow
-              key={series.key}
-              rows={rows}
-              series={series}
-              detail={format(parseCalendarDate(series.nextExpectedDate), 'MMM')}
-              amount={signed(series, formatAmount(series))}
-            />
-          ))}
-        </PaymentGroup>
-      )}
-      {categories.map(([key, series]) => (
-        <PaymentGroup key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>
-          {byCost(series).map(row)}
-        </PaymentGroup>
+    <ul aria-label='Hidden' className='pt-3'>
+      {hidden.map((series) => (
+        <PastRow key={series.key} series={series} today={today} rows={rows} />
       ))}
-      {incomes.length > 0 && (
-        <PaymentGroup title='Income' value={`+${money(sum(incomes))} a month`}>
-          {byCost(incomes).map(row)}
-        </PaymentGroup>
-      )}
-      {ended.length + hidden.length > 0 && (
-        <div>
-          <Fold
-            title={[
-              ended.length > 0 && `${ended.length} ended`,
-              hidden.length > 0 && `${hidden.length} hidden`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          >
-            <div className='flex flex-col gap-2.75 pb-4'>
-              {past.map(
-                ([title, series]) =>
-                  series.length > 0 && (
-                    <PaymentGroup key={title} title={title}>
-                      {series.map((one) => (
-                        <SeriesRow
-                          key={one.key}
-                          rows={rows}
-                          series={one}
-                          detail={`${RECURRING_CADENCE_LABELS[one.cadence]} · ${endOf(one)}`}
-                          amount={signed(one, formatMoney(one.latestAmount, one.currency))}
-                          look='past'
-                        />
-                      ))}
-                    </PaymentGroup>
-                  ),
-              )}
-            </div>
-          </Fold>
-        </div>
-      )}
-    </div>
+    </ul>
+  );
+}
+
+const HiddenBones = () => (
+  <div role='status' aria-label='Loading recurring payments' aria-busy className='pt-3'>
+    <RowBones count={2} />
+  </div>
+);
+
+export function AllRecurring({
+  view,
+  month,
+  lists,
+  failure,
+  today,
+  onShow,
+  rows,
+}: AllRecurringProps) {
+  const failed = failure && (
+    <FailedLoad size='page' showsCode title="Couldn't load recurring payments" failure={failure} />
+  );
+  const list = {today, rows};
+  return (
+    <Tabs
+      label='Recurring payments'
+      value={view}
+      onValueChange={(next) => onShow({view: next as RecurringView})}
+      items={VIEWS}
+    >
+      <TabPanel value='all' tabIndex={-1}>
+        {failed ?? (lists ? <AllPayments lists={lists} {...list} /> : <AllPaymentsBones />)}
+      </TabPanel>
+      <TabPanel value='changes' tabIndex={-1}>
+        <RecurringChanges
+          month={month}
+          firstMonth={lists && firstMonthOf(lists)}
+          onMonth={(next) => onShow({month: next})}
+          {...list}
+        />
+      </TabPanel>
+      <TabPanel value='hidden' tabIndex={-1}>
+        {failed ?? (lists ? <HiddenPayments lists={lists} {...list} /> : <HiddenBones />)}
+      </TabPanel>
+    </Tabs>
   );
 }

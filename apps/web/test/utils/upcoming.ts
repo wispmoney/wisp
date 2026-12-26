@@ -5,11 +5,18 @@ import {animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
-export const section = (page: Page, name: string) => page.getByRole('region', {name, exact: true});
+export const section = (page: Page | Locator, name: string) =>
+  page.getByRole('region', {name, exact: true});
 export const figureOf = (page: Page) =>
-  page.getByRole('region', {
-    name: /^((Bills|Income) in the next 30 days|Monthly bills cost about)$/,
-  });
+  page.getByRole('region', {name: /^(Bills|Income) in the next 30 days$/});
+export const allRecurring = (page: Page) =>
+  page
+    .getByRole('dialog', {name: 'All recurring', exact: true})
+    .or(page.getByRole('complementary', {name: 'All recurring', exact: true}));
+export const costOf = (page: Page) =>
+  allRecurring(page).getByRole('region', {name: 'Monthly bills cost about'});
+export const viewTab = (page: Page, name: 'All' | 'Changes' | 'Hidden') =>
+  allRecurring(page).getByRole('tab', {name, exact: true});
 export const leftThisMonth = (page: Page) =>
   page.getByRole('paragraph').filter({hasText: /^(Left to pay|Still to come) in /});
 export const doneThisMonth = (page: Page) =>
@@ -28,7 +35,12 @@ export const closeButton = (page: Page) =>
 
 export async function showAllRecurring(page: Page) {
   await page.getByRole('button', {name: 'All recurring', exact: true}).click();
-  await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeVisible();
+  await expect(allRecurring(page)).toBeVisible();
+}
+
+export async function backToAll(page: Page) {
+  await detail(page).getByRole('button', {name: 'Back', exact: true}).click();
+  await expect(allRecurring(page)).toBeVisible();
 }
 
 export async function closeDetails(page: Page) {
@@ -58,6 +70,12 @@ export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
   await placeSettled(target);
+}
+
+export async function openListedSeries(page: Page, name: string) {
+  await row(allRecurring(page), name).getByRole('button').click();
+  await expect(detail(page)).toContainText(name);
+  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
 }
 
 export async function openSeries(page: Page, name: string) {

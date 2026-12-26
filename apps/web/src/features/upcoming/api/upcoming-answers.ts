@@ -40,21 +40,20 @@ const answersQueryOptions = (today: string) => {
 
 export function useUpcomingAnswers(
   today: string,
-  {enabled, listsOnly}: {enabled: boolean; listsOnly: boolean},
+  {enabled, readsLists}: {enabled: boolean; readsLists: boolean},
 ) {
   const both = useQuery({...answersQueryOptions(today), enabled});
-  const onItsOwn = enabled && listsOnly && both.isError;
+  const onItsOwn = enabled && readsLists && both.isError;
   const listsRead = useGetRecurringSeries(today, {enabled: onItsOwn});
-  const lists = listsOnly ? listsRead.data : both.data?.lists;
-  const own = onItsOwn ? listsRead : both;
+  const lists = readsLists ? listsRead.data : both.data?.lists;
   return {
     lists,
-    expected: both.data?.expected,
-    read: own,
-    shown: listsOnly ? lists : both.data,
+    answers: both.data,
+    read: both,
+    listsRead: onItsOwn ? listsRead : both,
     isSettled:
       !!lists &&
-      (listsOnly ? listsRead : both).isFetchedAfterMount &&
+      (readsLists ? listsRead : both).isFetchedAfterMount &&
       both.fetchStatus === 'idle' &&
       listsRead.fetchStatus === 'idle',
   };

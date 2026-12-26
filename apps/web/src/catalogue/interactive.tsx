@@ -482,6 +482,41 @@ function PanelDemo() {
   );
 }
 
+function TallPanelDemo() {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='grid gap-edge wide:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]'>
+      <div>
+        <Button
+          data-sample='tall-panel-open'
+          variant='soft'
+          onClick={(event) => {
+            setOpener(event.currentTarget);
+            setOpen(true);
+          }}
+        >
+          Every shop
+        </Button>
+      </div>
+      <div ref={setHost} className='min-h-0' />
+      {host && (
+        <Layer
+          tall
+          open={open}
+          title='Every shop'
+          opener={opener}
+          panel={host}
+          onClose={() => setOpen(false)}
+        >
+          <p className='text-copy text-ink-soft'>One line</p>
+        </Layer>
+      )}
+    </div>
+  );
+}
+
 function MenuDemo() {
   const {depth, push, pop} = useHistorySteps('menu');
   const [sort, setSort] = useState('newest');
@@ -1455,6 +1490,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />
+          </Specimen>
+          <Specimen state='Side panel on a wide screen, tall sheet on a phone'>
+            <TallPanelDemo />
           </Specimen>
         </Specimens>
       </Chapter>

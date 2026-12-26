@@ -53,7 +53,7 @@ const VARIANTS = {
   ),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
-    'wide:min-h-layer-button wide:text-control',
+    'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
     TEXT_STATES,
   ),
 } as const;

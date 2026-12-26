@@ -5,20 +5,7 @@ import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {
-  calendar,
-  calendarDay,
-  cancelSwitch,
-  closeButton,
-  closeDetails,
-  detail,
-  figureOf,
-  hideSwitch,
-  leftThisMonth,
-  properties,
-  row,
-  section,
-} from '../../utils/upcoming';
+import {allRecurring, calendar, calendarDay, cancelSwitch, closeButton, closeDetails, costOf, detail, figureOf, hideSwitch, leftThisMonth, properties, row, section} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -256,9 +243,9 @@ test('All recurring opens when only the next 30 days fail', async ({page, bankDa
   await at(page, '2026-10-15');
   await rateLimited(page, '**/recurring-series/expected?**');
   await page.goto('/upcoming?view=all');
-  await expect(row(page, PHONE).first()).toBeVisible();
-  await expect(figureOf(page)).toContainText('€30.00');
-  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
+  await expect(row(allRecurring(page), PHONE)).toBeVisible();
+  await expect(costOf(page)).toContainText('€30.00');
+  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(1);
 });
 
 for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?**'])

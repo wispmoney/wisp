@@ -240,7 +240,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide && tall) presentation = 'dialog';
+  if (wide && tall && panel === undefined) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const wanted = returnTo?.();
