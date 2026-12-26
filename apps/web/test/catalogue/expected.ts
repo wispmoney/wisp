@@ -1515,15 +1515,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ACTION),
     },
   ],
-  'Layer that closes whole': [
-    {
-      sample: SHEET,
-      opener: 'closes-whole-open',
-      part: 'h2',
-      both: {fontSize: 17.44},
-      wide: {fontSize: 16.64},
-    },
-  ],
   'Layer that is already open': [
     {
       sample: SHEET,
@@ -2194,7 +2185,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'switch-hover', both: {height: 54}},
   ],
   Tabs: [
-    {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}},
+    {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',

@@ -84,7 +84,7 @@ export function TrendsHeader({
       data-opener-part='header'
       className='pinned-paper top-0 z-20 pb-2 short:top-auto'
     >
-      <header className='flex flex-wrap items-center justify-between gap-x-2 pb-px md:max-wide:pb-0'>
+      <header className='flex flex-wrap items-center justify-between gap-x-2 max-md:pb-px wide:pb-2'>
         <TrendsTitle />
         <div className='-mr-1.5 ml-auto flex items-center'>
           <IconButton label={`Previous ${noun}`} icon={<ChevronLeft />} {...step(-1)} />

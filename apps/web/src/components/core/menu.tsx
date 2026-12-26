@@ -41,6 +41,8 @@ const CHECKED = 'text-action';
 const EXPLAINED = 'py-1.5 text-ink-quiet disabled:opacity-100 data-disabled:opacity-100';
 const CHECK = <Check aria-hidden className='ml-auto size-check' />;
 
+const STEPS_BACK = ['escape-key', 'outside-press'];
+
 type MenuProps = {
   title: string;
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
@@ -67,6 +69,22 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
   const shownTitle = step?.title ?? title;
   useStepFocus(open && wide, shownTitle, titleRef, body);
 
+  const steppedBackOnPress = useRef(false);
+  const change = (next: boolean, details: BaseMenu.Root.ChangeEventDetails) => {
+    const {reason, event} = details;
+    // Base UI: one mouse press outside a menu asks to close it at pointerdown and again at mousedown.
+    const isSamePress = event.type === 'mousedown' && steppedBackOnPress.current;
+    steppedBackOnPress.current = false;
+    if (isSamePress) {
+      details.cancel();
+      event.preventDefault();
+    } else if (step && STEPS_BACK.includes(reason)) {
+      details.cancel();
+      steppedBackOnPress.current = event.type === 'pointerdown';
+      step.onBack();
+    } else setOpen(next);
+  };
+
   if (!wide)
     return (
       <>
@@ -85,7 +103,6 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
           opener={opener}
           onClose={() => setOpen(false)}
           onBack={step?.onBack}
-          closesWhole
         >
           <StepMovement step={shownTitle} place={step ? 1 : 0}>
             {step ? (
@@ -99,7 +116,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
     );
 
   return (
-    <BaseMenu.Root open={open} onOpenChange={ignoresNotices((next) => setOpen(next))}>
+    <BaseMenu.Root open={open} onOpenChange={(...asked) => ignoresNotices(change)(...asked)}>
       <BaseMenu.Trigger ref={setTriggerNode} render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner

@@ -416,36 +416,6 @@ function BackDemo() {
   );
 }
 
-function ClosesWholeDemo() {
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  return (
-    <>
-      <Button
-        data-sample='closes-whole-open'
-        variant='soft'
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-          setOpen(true);
-        }}
-      >
-        Open a second step
-      </Button>
-      <Layer
-        open={open}
-        closesWhole
-        title='Order'
-        opener={opener}
-        onBack={() => undefined}
-        onClose={close}
-      >
-        <p className='text-copy text-ink-soft'>Back leads to the first step</p>
-      </Layer>
-    </>
-  );
-}
-
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
@@ -1614,9 +1584,6 @@ export function Interactive() {
           </Specimen>
           <Specimen state='A step with Back'>
             <BackDemo />
-          </Specimen>
-          <Specimen state='A step that Escape closes with its first step'>
-            <ClosesWholeDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

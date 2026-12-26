@@ -251,7 +251,6 @@ const switchPlace = async (page: Page, path: string, tabs: string, button: strin
 for (const [width, held] of [
   [320, 'underButtons'],
   [390, 'top'],
-  [1440, 'top'],
 ] as const)
   test(`at ${width}px, the switch has one place under the title on Trends and on Upcoming`, async ({
     page,

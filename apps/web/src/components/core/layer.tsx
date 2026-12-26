@@ -36,7 +36,6 @@ export type LayerProps = {
   title: string;
   onClose: () => void;
   onBack?: () => void;
-  closesWhole?: boolean;
   opener: Opener | (() => Opener);
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
@@ -215,7 +214,6 @@ export function Layer({
   title,
   onClose,
   onBack,
-  closesWhole = false,
   opener,
   returnTo,
   panel,
@@ -260,22 +258,17 @@ export function Layer({
       return openerBox.current ?? new DOMRect();
     },
   };
-  const dismiss = closesWhole ? onClose : (onBack ?? onClose);
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
     if (isWithin(ownButton, details.event)) details.cancel();
-    else if (
-      dismiss !== onClose &&
-      details.reason !== 'close-press' &&
-      !isOver(ownButton, details.event)
-    ) {
+    else if (onBack && details.reason !== 'close-press' && !isOver(ownButton, details.event)) {
       details.cancel();
-      dismiss();
+      onBack();
     } else onClose();
   });
-  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, dismiss);
+  usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
@@ -406,7 +399,7 @@ export function Layer({
           titleRef={titleRef}
           host={panel}
           returnTo={opener}
-          onEscape={dismiss}
+          onEscape={() => (onBack ?? onClose)()}
           onClosed={() => settled(false)}
         >
           {content}

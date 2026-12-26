@@ -258,7 +258,7 @@ test('a chosen merchant that is gone leaves the others to choose from', async ({
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const)
-  test(`with motion set to ${reducedMotion}, Sort by opens inside the three-dots menu in its place, Back returns to its row, and Escape, a press outside or the button closes it`, async ({
+  test(`with motion set to ${reducedMotion}, Sort by opens inside the three-dots menu in its place, Back, Escape and a press outside return to its row, and the button closes it`, async ({
     page,
     bankData,
   }) => {
@@ -292,25 +292,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     await expect(sort.root.getByRole('button', {name: 'Close', exact: true})).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');
-    await expect(sort.root).toBeHidden();
+    await expect(sort.item).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(sort.more).toBeFocused();
 
     await sort.open();
+    await animationsSettled(sort.root);
     await page.mouse.click(400, 700);
-    await expect(sort.root).toBeHidden();
-    await sort.open();
+    await expect(sort.item).toBeFocused();
+    await sort.item.click();
     await animationsSettled(sort.root);
     const {x, y} = await boxOf(sort.more);
     await page.mouse.click(x + 5, y + 5);
     await expect(sort.root).toBeHidden();
+    await expect(menu).toBeHidden();
     await expect(page).not.toHaveURL(/transactionId=|sort/);
   });
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-  test('Sort by is a step of the three-dots menu: Back returns to its row, and Escape, a press outside or an order closes the sheet', async ({
+  test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({
     page,
     bankData,
   }) => {
@@ -327,15 +330,12 @@ test.describe('on a phone', () => {
     await sort.item.press('Enter');
     await expect(sort.heading).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(sort.root).toBeHidden();
-    await expect(sort.more).toBeFocused();
-    await sort.more.tap();
+    await expect(sort.item).toBeFocused();
     await sort.item.tap();
     await expect(sort.heading).toBeFocused();
     await animationsSettled(sort.root);
     await page.touchscreen.tap(195, 40);
-    await expect(sort.root).toBeHidden();
-    await sort.more.tap();
+    await expect(sort.item).toBeFocused();
     await sort.item.tap();
     await expect(sort.picked).toHaveText('Newest first');
     await back.tap();
