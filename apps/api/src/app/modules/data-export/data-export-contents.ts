@@ -6,6 +6,7 @@ import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {findExportedTransactions, toTransactionsCsv} from '@modules/banking/export/transactions-csv';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 
 import {ZipEntry} from './zip-writer';
 
@@ -28,61 +29,76 @@ export async function buildDataExport(
 		for (const column of order) query.addOrderBy(column);
 		return query.getRawMany<Row>();
 	};
-	const [account, transactions, bankAccounts, tags, hidden, unlinked, fileLayouts, imports, pushPreferences] =
-		await Promise.all([
-			dataSource
-				.createQueryBuilder()
-				.select(['"email"', '"name"', '"timeZone"'])
-				.addSelect('"baseCurrency"', 'reportingCurrency')
-				.addSelect(['"aiCategorizationEnabled"', '"monthStartDay"', '"createdAt"'])
-				.from('accounts', 'account')
-				.where('account."id" = :accountId', {accountId})
-				.getRawOne<Record<string, unknown>>(),
-			findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
-			dataSource
-				.createQueryBuilder()
-				.select(
-					`a."id", ${sqlAccountBankColumns('a', 'c')}, c."aspspCountry" AS "country", a."name", a."alias", a."iban", a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt",
+	const [
+		account,
+		transactions,
+		bankAccounts,
+		tags,
+		hidden,
+		cancellations,
+		unlinked,
+		fileLayouts,
+		imports,
+		pushPreferences,
+	] = await Promise.all([
+		dataSource
+			.createQueryBuilder()
+			.select(['"email"', '"name"', '"timeZone"'])
+			.addSelect('"baseCurrency"', 'reportingCurrency')
+			.addSelect(['"aiCategorizationEnabled"', '"monthStartDay"', '"createdAt"'])
+			.from('accounts', 'account')
+			.where('account."id" = :accountId', {accountId})
+			.getRawOne<Record<string, unknown>>(),
+		findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
+		dataSource
+			.createQueryBuilder()
+			.select(
+				`a."id", ${sqlAccountBankColumns('a', 'c')}, c."aspspCountry" AS "country", a."name", a."alias", a."iban", a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt",
 					${sqlHiddenAccount('a')} AS "hidden", c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"`,
-				)
-				.from('bank_accounts', 'a')
-				.innerJoin('bank_connections', 'c', 'c."id" = a."bankConnectionId"')
-				.where(ownedBankAccountSql(':accountId', 'a."id"'), {accountId})
-				.orderBy('a."createdAt"')
-				.addOrderBy('a."id"')
-				.getRawMany<ExportedBankAccount>(),
-			owned('tags', ['id', 'name', 'color', 'createdAt'], ['lower(owned."name")']),
-			owned('recurring_series_hides', ['seriesKey', 'transactionIds', 'createdAt'], ['owned."createdAt"']),
-			owned(
-				'recurring_continuation_unlinks',
-				['olderTransactionIds', 'newerTransactionIds', 'createdAt'],
-				['owned."createdAt"'],
-			),
-			owned('bank_import_layouts', ['bankName', 'bankId', 'layout', 'createdAt'], ['owned."createdAt"']),
-			owned(
-				'bank_imports',
-				[
-					'id',
-					'format',
-					'bankId',
-					'layout',
-					'filesCount',
-					'rowsParsed',
-					'rowsAdded',
-					'dateFrom',
-					'dateTo',
-					'bankAccountIds',
-					'createdAt',
-				],
-				['owned."createdAt"'],
-			),
-			dataSource
-				.createQueryBuilder()
-				.select('*')
-				.from('push_preferences', 'owned')
-				.where('owned."accountId" = :accountId', {accountId})
-				.getRawMany<Record<string, unknown>>(),
-		]);
+			)
+			.from('bank_accounts', 'a')
+			.innerJoin('bank_connections', 'c', 'c."id" = a."bankConnectionId"')
+			.where(ownedBankAccountSql(':accountId', 'a."id"'), {accountId})
+			.orderBy('a."createdAt"')
+			.addOrderBy('a."id"')
+			.getRawMany<ExportedBankAccount>(),
+		owned('tags', ['id', 'name', 'color', 'createdAt'], ['lower(owned."name")']),
+		owned('recurring_series_hides', ['seriesKey', 'transactionIds', 'createdAt'], ['owned."createdAt"']),
+		dataSource.getRepository(RecurringSeriesCancellation).find({
+			select: {seriesKey: true, transactionIds: true, cancelledOn: true, createdAt: true},
+			where: {accountId},
+			order: {createdAt: 'ASC'},
+		}),
+		owned(
+			'recurring_continuation_unlinks',
+			['olderTransactionIds', 'newerTransactionIds', 'createdAt'],
+			['owned."createdAt"'],
+		),
+		owned('bank_import_layouts', ['bankName', 'bankId', 'layout', 'createdAt'], ['owned."createdAt"']),
+		owned(
+			'bank_imports',
+			[
+				'id',
+				'format',
+				'bankId',
+				'layout',
+				'filesCount',
+				'rowsParsed',
+				'rowsAdded',
+				'dateFrom',
+				'dateTo',
+				'bankAccountIds',
+				'createdAt',
+			],
+			['owned."createdAt"'],
+		),
+		dataSource
+			.createQueryBuilder()
+			.select('*')
+			.from('push_preferences', 'owned')
+			.where('owned."accountId" = :accountId', {accountId})
+			.getRawMany<Record<string, unknown>>(),
+	]);
 	const contents = {
 		exportedAt: now.toISOString(),
 		account,
@@ -105,7 +121,14 @@ export async function buildDataExport(
 			status: pending ? 'pending' : 'booked',
 		})),
 		tags,
-		recurringPayments: {hidden, unlinked},
+		recurringPayments: {
+			hidden,
+			cancelled: cancellations.filter(({cancelledOn}) => cancelledOn !== null),
+			goingOn: cancellations
+				.filter(({cancelledOn}) => cancelledOn === null)
+				.map(({cancelledOn: _cancelledOn, ...answer}) => answer),
+			unlinked,
+		},
 		fileLayouts,
 		imports,
 		notificationSettings: pushPreferences.map(({accountId: _accountId, ...preferences}) => preferences),

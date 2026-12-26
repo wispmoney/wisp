@@ -630,6 +630,7 @@ const RECURRING_SERIES_BASE = {
   priceChange: null,
   priceHistory: null,
   hidden: false,
+  cancellation: null,
   continuation: null,
   category: 'HOUSING_AND_UTILITIES',
   bankAccountId: HOME_ACCOUNT_ID,

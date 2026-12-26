@@ -58,6 +58,7 @@ import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
 import {OwnTransferService} from './own-transfer/own-transfer.service';
 import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
+import {RecurringSeriesCancellation} from './recurring/recurring-series-cancellation.entity';
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
@@ -93,6 +94,7 @@ import {BulkCategoryService} from './transactions/bulk-category.service';
 			BankTransaction,
 			BankTransactionFxRate,
 			RecurringSeriesHide,
+			RecurringSeriesCancellation,
 			RecurringContinuationUnlink,
 			RecurringSnapshot,
 			Tag,

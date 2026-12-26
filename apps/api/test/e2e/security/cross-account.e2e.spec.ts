@@ -56,6 +56,7 @@ const OWNED_ROWS: Record<string, string> = {
 	merchants: 't."accountId" = $1',
 	recurring_snapshots: 't."accountId" = $1',
 	recurring_series_hides: 't."accountId" = $1',
+	recurring_series_cancellations: 't."accountId" = $1',
 	recurring_continuation_unlinks: 't."accountId" = $1',
 	bank_imports: 't."accountId" = $1',
 	bank_import_doubtful_rows: 't."importId" IN (SELECT id FROM bank_imports WHERE "accountId" = $1)',
@@ -319,6 +320,7 @@ describe('Cross-account access', () => {
 		const recurring = (await agent.get('/recurring-series?asOf=2026-10-18').expect(200)).body;
 		const seriesKey: string = recurring.expenses.series.find(({name}: {name: string}) => name.includes(label)).key;
 		await agent.patch(`/recurring-series/${seriesKey}/hidden`).send({hidden: true}).expect(204);
+		await agent.patch(`/recurring-series/${seriesKey}/cancelled`).send({cancelledOn: '2026-10-18'}).expect(204);
 		await app.get<Repository<RecurringContinuationUnlink>>(getRepositoryToken(RecurringContinuationUnlink)).save({
 			accountId,
 			olderTransactionIds: [transaction.id],

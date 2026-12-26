@@ -16,7 +16,7 @@ export function CategoryMark({
   className,
 }: {
   transaction: Pick<Marked, 'category' | 'cashFlowTreatment'>;
-  size: 'row' | 'cell' | 'preview';
+  size: LogoSize;
   className?: string;
 }) {
   const {icon: Icon, tone} =

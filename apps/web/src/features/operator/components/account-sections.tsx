@@ -1,7 +1,8 @@
 import type {OperatorCounts, OperatorStats} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
+import type {PeriodBar} from '@/components/charts/period-bar';
+import {PeriodBars} from '@/components/charts/period-bars';
 import {axisLabels, valueScale} from '@/components/charts/value-scale';
 import {DataTable, TableBones} from '@/components/core/data-table';
 import {HoldRoom} from '@/components/core/hold-room';
