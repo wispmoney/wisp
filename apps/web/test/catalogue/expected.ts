@@ -29,6 +29,9 @@ export type Measured = Partial<{
   textDecorationLine: string;
   textAlign: string;
   paddingRight: number;
+  scrollPaddingTop: number;
+  scrollPaddingBottom: number;
+  overscrollBehaviorY: string;
   rotate: string;
 }>;
 
@@ -2523,6 +2526,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
     {sample: 'row-ruled-loading', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
+    {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 118.48}},
   ],
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
@@ -2574,6 +2578,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'failed-beside-close', part: ':scope > div', both: {paddingRight: 40}},
     {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
@@ -2877,6 +2882,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > div > div > :last-child',
       wide: {height: 154.4},
     },
+    {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
+    {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
+    {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
     {
       sample: 'page-title-row',
       part: 'header',
@@ -2978,40 +2987,66 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Page of steps': [
     {
-      sample: 'step-page',
-      opener: 'step-page-open',
+      sample: 'step-page-first',
+      opener: 'step-page-first-open',
       part: 'header',
       both: {height: 58},
       wide: {width: 1056, height: 75},
     },
     {
-      sample: 'step-page',
-      opener: 'step-page-open',
+      sample: 'step-page-first',
+      opener: 'step-page-first-open',
       part: 'h1',
       both: {fontSize: 36.27},
       wide: {fontSize: 45.76},
       ...paint('color', INK),
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-roomy',
       opener: 'step-page-roomy-open',
       part: '.step-lead > :last-child',
       both: {height: 185.8},
       wide: {height: 226.48},
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
       both: {width: 350, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-body',
       both: {width: 350},
       wide: {width: 514.95},
+    },
+    {
+      sample: 'step-page-busy',
+      opener: 'step-page-busy-open',
+      part: 'header > :last-child',
+      both: {opacity: '0.5'},
+    },
+    {
+      sample: 'step-page-failed',
+      opener: 'step-page-failed-open',
+      part: '.step-foot [role=alert]',
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'step-page-long',
+      opener: 'step-page-long-open',
+      part: 'h1',
+      both: {height: 310.38},
+      wide: {height: 440.72},
+    },
+    {
+      sample: 'scroll-page',
+      opener: 'scroll-page-open',
+      part: '[data-page-scroller]',
+      both: {scrollPaddingTop: 12, scrollPaddingBottom: 94},
+      wide: {scrollPaddingBottom: 12},
     },
   ],
   Ribbon: [
@@ -3021,6 +3056,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Ways to start': [
     {sample: 'row-way', part: 'button', both: {height: 78, columnGap: 14}},
     {sample: 'row-way', part: 'button > span', both: {width: 44, height: 44}},
+    {sample: 'mark-way', both: {width: 44, height: 44}},
+    {sample: 'mark-way', part: 'svg', both: {width: 22.44, height: 22.44}},
+    {sample: 'way-bone', part: ':scope > div', both: {height: 78, columnGap: 14}},
+    {sample: 'search-list-leads-on', part: '[role=option]', both: {height: 51}, wide: {height: 44}},
+    {sample: 'search-list-leads-on', part: '[role=option] > svg', both: {width: 16, height: 16}},
   ],
 };
 

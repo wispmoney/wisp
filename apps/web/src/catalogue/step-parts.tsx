@@ -7,8 +7,10 @@ import {Mark} from '@/components/core/mark';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
+import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepFrame, StepPage, StepPoint} from '@/components/core/step-page';
+import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -26,25 +28,24 @@ type Shown = {
 };
 
 const FIRST: Shown = {};
-const STATES: readonly [sample: string, words: string, state: Shown][] = [
-  ['step-page-open', 'First step, then the next', FIRST],
-  ['step-page-busy-open', 'On its way: Back and Close wait', {second: true, busy: true}],
-  ['step-page-failed-open', 'Failed in place', {second: true, failed: true}],
-  ['step-page-roomy-open', 'Room kept for a longer title', {second: true, roomy: true}],
-  [
-    'step-page-holds-foot-open',
-    'The way on stays while content arrives',
-    {second: true, holdsFoot: true},
-  ],
-  ['step-page-long-open', 'A long name', {second: true, long: true}],
-];
+const STATES = {
+  first: ['First step, then the next', FIRST],
+  busy: ['On its way: Back and Close wait', {second: true, busy: true}],
+  failed: ['Failed in place', {second: true, failed: true}],
+  roomy: ['Room kept for a longer title', {second: true, roomy: true}],
+  'holds-foot': ['The way on stays while content arrives', {second: true, holdsFoot: true}],
+  long: ['A long name', {second: true, long: true}],
+} satisfies Record<string, [words: string, state: Shown]>;
+type StateName = keyof typeof STATES;
 
-function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
+function StepSample({state, onClose}: {state: StateName; onClose: () => void}) {
+  const initial: Shown = STATES[state][1];
   const [{second, busy = false, failed, long}, setShown] = useState(initial);
   const {roomy, holdsFoot} = initial;
+  useEscape(onClose);
   const name = long ? `${LONG_NAME} ${UNBROKEN}` : 'Example Bank';
   return (
-    <div data-sample='step-page' className='fixed inset-0 z-50'>
+    <div data-sample={`step-page-${state}`} className='fixed inset-0 z-50'>
       <StepFrame
         label='Sample steps'
         step={second ? 'second' : 'first'}
@@ -117,18 +118,18 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
 }
 
 function StepPages() {
-  const [shown, setShown] = useState<Shown | null>(null);
+  const [shown, setShown] = useState<StateName | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   return (
     <div className='flex flex-wrap gap-2.5'>
-      {STATES.map(([sample, words, state]) => (
+      {Object.entries(STATES).map(([state, [words]]) => (
         <Button
-          key={sample}
+          key={state}
           variant='soft'
-          data-sample={sample}
+          data-sample={`step-page-${state}-open`}
           onClick={(event) => {
             opener.current = event.currentTarget;
-            setShown(state);
+            setShown(state as StateName);
           }}
         >
           {words}
@@ -136,7 +137,7 @@ function StepPages() {
       ))}
       {shown && (
         <StepSample
-          initial={shown}
+          state={shown}
           onClose={() => {
             setShown(null);
             opener.current?.focus();
@@ -144,6 +145,29 @@ function StepPages() {
         />
       )}
     </div>
+  );
+}
+
+function PageArea() {
+  const [isShown, setIsShown] = useState(false);
+  return (
+    <>
+      <Button variant='soft' data-sample='scroll-page-open' onClick={() => setIsShown(true)}>
+        A page that scrolls as a whole
+      </Button>
+      {isShown && (
+        <div data-sample='scroll-page' className='fixed inset-0 z-50 bg-paper'>
+          <ScrollArea isPage label='Sample page' className='h-dvh'>
+            <div className='p-6 font-text'>
+              <Button variant='soft' onClick={() => setIsShown(false)}>
+                Close
+              </Button>
+              <p className='py-3'>{LONG_NAME.repeat(80)}</p>
+            </div>
+          </ScrollArea>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -187,6 +211,9 @@ function Ways() {
           />
         </div>
       </Specimen>
+      <Specimen state='Mark of a way to start'>
+        <Mark data-sample='mark-way' size='way' icon={<Landmark />} />
+      </Specimen>
       <Specimen state='Long, unbroken and while the second way loads'>
         <div data-sample='row-way-long'>
           <Row
@@ -226,6 +253,7 @@ export function StepParts() {
     <>
       <Chapter id='step-pages' title='Page of steps'>
         <StepPages />
+        <PageArea />
       </Chapter>
       <Chapter id='ribbons' title='Ribbon'>
         <Ribbons />

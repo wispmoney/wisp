@@ -482,6 +482,17 @@ function LinkRows() {
           </div>
         </Specimen>
       </div>
+      <Specimen state='One column'>
+        <div data-sample='row-list-single'>
+          <RowList label='Categories'>
+            {['Groceries', LONG_NAME].map((title) => (
+              <li key={title}>
+                <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
+              </li>
+            ))}
+          </RowList>
+        </div>
+      </Specimen>
       <Specimen state='A bill waiting for a bank'>
         <div data-sample='row-awaiting'>
           {[
@@ -744,6 +755,15 @@ function FailedLoads() {
           >
             <Button variant='text'>Close</Button>
           </FailedLoad>
+        </div>
+      </Specimen>
+      <Specimen state='In a panel, beside its close button'>
+        <div data-sample='failed-beside-close'>
+          <FailedLoad
+            isBesideClose
+            title="Couldn't load this payment"
+            failure={{error: REFUSED, retry: waits}}
+          />
         </div>
       </Specimen>
       <Specimen state='A whole page'>

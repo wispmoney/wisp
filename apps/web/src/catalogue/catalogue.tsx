@@ -41,7 +41,7 @@ import {IconButton, IconLink} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {PageColumns, PageFrame, TitleRow} from '@/components/core/page-columns';
+import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
@@ -1380,6 +1380,18 @@ export function Catalogue() {
               </ScrollArea>
             </div>
           </Specimen>
+          <Specimen state='Scroll area beside the page: with nothing to scroll, the page scrolls'>
+            <div data-sample='scroll-beside'>
+              <ScrollArea
+                isBesidePage
+                data-side-scroller=''
+                label='Beside the page'
+                className='h-24'
+              >
+                <p className='py-3 font-text'>Nothing to scroll here</p>
+              </ScrollArea>
+            </div>
+          </Specimen>
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
@@ -1576,6 +1588,20 @@ export function Catalogue() {
                   sideLabel='Side column'
                 />
               </PageFrame>
+            </div>
+          </Specimen>
+          <Specimen state='Page columns that keep a height, and a side column of its own'>
+            <div data-sample='page-columns-kept'>
+              <PageColumns
+                minHeight={180}
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+              />
+            </div>
+            <div data-sample='side-column' className='wide:grid wide:grid-cols-2'>
+              <GroupHeading title='Main column' value='−€42.10' />
+              <SideColumn label='Side column of its own'>
+                <GroupHeading title='Side column' value='+€12.00' />
+              </SideColumn>
             </div>
           </Specimen>
           <Specimen state='Page title row, at rest and with the page scrolled under it'>

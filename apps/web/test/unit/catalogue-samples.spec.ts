@@ -27,7 +27,6 @@ const EXCEPTIONS = {
   },
   shownBy: {
     Layer: ['LayerHeader', 'PopupContent', 'ScrollArea data-popup-body'],
-    Dialog: ['FailingLine'],
     Choice: ['Tick', 'ChoiceLabel', 'ChoiceEnd', 'ChosenCheck'],
     TextField: ['FieldFrame'],
     PasswordField: ['IconButton variant=field'],
