@@ -3,7 +3,7 @@ import type {BankLogo, MerchantGroupsResponse} from '@wisp/contracts';
 
 import {history, paying} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, sortMenu, test, transactionList} from '../../fixtures';
-import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {openHistory, openLayer} from '../../utils/transaction-filters';
@@ -170,7 +170,7 @@ for (const width of [1440, 390, 320])
     await expect(layer.reset).toHaveAttribute('aria-disabled', 'true');
   });
 
-test('while offline, a chosen merchant the list leaves out fails the list with Try again, and shows on top of it once back online', async ({
+test('a chosen merchant the list leaves out fails the list with Try again, offline or refused, and shows on top of it once it loads', async ({
   page,
   context,
   bankData,
@@ -192,6 +192,7 @@ test('while offline, a chosen merchant the list leaves out fails the list with T
   });
   const answer = await page.request.get(`${API_URL}/merchants?search=payer`);
   const [{id}] = ((await answer.json()) as MerchantGroupsResponse).merchants;
+  let failing = true;
   await openHistory(page);
   const layer = filterPanel(page);
   const root = await layer.open('Merchant');
@@ -206,8 +207,13 @@ test('while offline, a chosen merchant the list leaves out fails the list with T
   );
   await layer.open('Merchant');
   await expect(root.getByRole('alert')).toHaveText("Couldn't load merchants. You're offline.");
-  await expect(root.getByRole('button', {name: 'Try again'})).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText("Couldn't load merchants."))).toBe(1);
+  await rateLimited(page, `**/merchants/${id}`, {when: () => failing});
   await context.setOffline(false);
+  await expect(root.getByRole('alert')).toContainText('Too many requests');
+  await expect(root.getByRole('option')).toHaveCount(0);
+  failing = false;
+  await root.getByRole('button', {name: 'Try again'}).click();
   await expect(root.getByRole('option')).toHaveCount(51);
   await expect(root.getByRole('option', {selected: true})).toHaveText(['Example Payer']);
   await expect(root.getByRole('option').first()).toHaveText('Example Payer');

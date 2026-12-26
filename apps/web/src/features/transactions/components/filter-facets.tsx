@@ -106,11 +106,9 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const waitsForChosen = !merchants.isPending && chosenMissing && chosen.isPending;
+  const waitsForChosen = !merchants.isPending && chosenMissing && !chosen.merchant;
   const loading = merchants.isPending || waitsForChosen;
-  const shown = loading
-    ? []
-    : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
+  const shown = loading ? [] : [...(chosenMissing ? [chosen.merchant!] : []), ...listed];
   const items = shown.map((merchant) => ({
     value: merchant.id,
     label: merchant.name,
