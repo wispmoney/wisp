@@ -6,6 +6,7 @@ import type {ReactNode, RefObject} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {NewAccounts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
@@ -132,6 +133,7 @@ export function SpendingPanel({
           chosen={search.accounts}
           room={room}
           fallbackCurrency={fallbackCurrency}
+          isRoomKnown={isRoomKnown}
         />
       </SpendingReading>
     </section>
@@ -143,6 +145,8 @@ type StatProps = {
   widestLabel?: string;
   icon: ReactNode;
   value: string | null;
+  isLoading: boolean;
+  isLabelKnown: boolean;
   longest: FigureText;
   widest: FigureText;
   link: OpenerLink | undefined;
@@ -151,15 +155,23 @@ type StatProps = {
 const STAT =
   'flex h-full min-h-stat flex-col justify-end rounded-focus font-text @stat:flex-row @stat:items-center @stat:justify-start @stat:gap-x-3.5 @stat:[--figure-beside:--spacing(37)]';
 
-function Stat({label, widestLabel = label, icon, value, longest, widest, link}: StatProps) {
-  const content = (label: string, value: string | null, longest: FigureText) => (
+function Stat({
+  label,
+  widestLabel = label,
+  icon,
+  value,
+  isLoading,
+  isLabelKnown,
+  longest,
+  widest,
+  link,
+}: StatProps) {
+  const empty = isLoading ? <WordBone className='w-[4em]' /> : <span className='invisible'>0</span>;
+  const content = (label: ReactNode, value: string | null, longest: FigureText) => (
     <>
-      <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
-        {icon}
-        {label}
-      </span>
+      <span className='inline-flex text-control text-ink-quiet'>{label}</span>
       <Figure size='stat' longest={longest} className='mt-1.5 text-ink @stat:mt-0'>
-        {value ?? <span className='invisible'>0</span>}
+        {value ?? empty}
       </Figure>
     </>
   );
@@ -168,21 +180,40 @@ function Stat({label, widestLabel = label, icon, value, longest, widest, link}: 
       <HoldRoom
         room={[widest, {text: '0'}].map((figure) => (
           <span key={figure.text} className={STAT}>
-            {content(widestLabel, figure.text, figure)}
+            {content(<StatLabel icon={icon}>{widestLabel}</StatLabel>, figure.text, figure)}
           </span>
         ))}
       >
         {link && value !== null ? (
           <Link {...link} className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}>
-            {content(label, value, longest)}
+            {content(<StatLabel icon={icon}>{label}</StatLabel>, value, longest)}
           </Link>
         ) : (
-          <span className={STAT}>{content(label, value, longest)}</span>
+          <span className={STAT}>
+            {content(
+              isLabelKnown ? (
+                <StatLabel icon={icon}>{label}</StatLabel>
+              ) : (
+                <BoneOver>
+                  <StatLabel icon={icon}>{label}</StatLabel>
+                </BoneOver>
+              ),
+              value,
+              longest,
+            )}
+          </span>
         )}
       </HoldRoom>
     </div>
   );
 }
+
+const StatLabel = ({icon, children}: {icon: ReactNode; children: string}) => (
+  <span className='inline-flex items-center gap-1.5'>
+    {icon}
+    {children}
+  </span>
+);
 
 const LEFT_BY_THEN = 'Left over by then';
 
@@ -201,6 +232,7 @@ function Stats({
   chosen,
   room,
   fallbackCurrency,
+  isRoomKnown,
 }: {
   pace: ScopedSpendingPace | undefined;
   period: ShownPeriod;
@@ -209,6 +241,7 @@ function Stats({
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
   fallbackCurrency: string;
+  isRoomKnown: boolean;
 }) {
   const linkFrom = useOpenerLinks('spending');
   const currency = pace?.baseCurrency;
@@ -226,6 +259,7 @@ function Stats({
   const longest = longestOf(flows.map((cents) => ({text: money(cents)!})));
   const nines = ninesOver([...comparedCents(room), ...flows]);
   const widest = longestOf([longest, {text: centsMoney(-nines, currency ?? fallbackCurrency)}]);
+  const loading = {isLoading: !pace, isLabelKnown: isRoomKnown};
   return (
     <FigureRoom
       as='pair'
@@ -234,6 +268,7 @@ function Stats({
       data-testid='spending-stats'
     >
       <Stat
+        {...loading}
         label='Income'
         widestLabel={LEFT_BY_THEN}
         icon={<ArrowDownLeft aria-hidden className='size-4 shrink-0 icon-stroke text-positive' />}
@@ -243,6 +278,7 @@ function Stats({
         link={flow ? linkFrom('income', {to: '/transactions', search: flow}) : undefined}
       />
       <Stat
+        {...loading}
         label={leftLabel(known, period)}
         widestLabel={LEFT_BY_THEN}
         icon={<ArrowUpRight aria-hidden className='size-4 shrink-0 icon-stroke' />}

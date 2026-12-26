@@ -1,10 +1,12 @@
+import type {ReactNode} from 'react';
+
 import {cn} from '@/utils/cn';
 
 export function LineBone({className}: {className: string}) {
   return (
     <span
       className={cn(
-        'block max-w-full shrink-0 rounded-full bg-surface motion-safe:animate-breathe',
+        'block max-w-full shrink-0 rounded-full bg-bone motion-safe:animate-breathe',
         className,
       )}
     />
@@ -14,7 +16,16 @@ export function LineBone({className}: {className: string}) {
 export function WordBone({className}: {className: string}) {
   return (
     <span className={cn('block max-w-full', className)}>
-      <span className='inline-block h-[0.7em] w-full rounded-full bg-surface motion-safe:animate-breathe' />
+      <span className='inline-block h-[0.7em] w-full rounded-full bg-bone motion-safe:animate-breathe' />
+    </span>
+  );
+}
+
+export function BoneOver({children}: {children: ReactNode}) {
+  return (
+    <span aria-hidden className='relative inline-flex max-w-full'>
+      <span className='invisible flex min-w-0'>{children}</span>
+      <span className='absolute inset-x-0 top-1/2 h-[0.7em] -translate-y-1/2 rounded-full bg-bone motion-safe:animate-breathe' />
     </span>
   );
 }

@@ -43,14 +43,14 @@ import {
 import {type HomeSectionKey, latestHeading} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
 import {ByCategory} from './by-category';
-import {ComingUp} from './coming-up';
+import {ComingUp, UpcomingLink} from './coming-up';
 import {CountedRange} from './counted-range';
-import {HomeBones} from './home-bones';
+import {ActionBone, HomeBones} from './home-bones';
 import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
 import {HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
-import {NeedsYou} from './needs-you';
+import {NeedsCount, NeedsYou} from './needs-you';
 import {SpendingPanel} from './spending-panel';
 import {StandsOut} from './stands-out';
 
@@ -182,6 +182,7 @@ export function HomeSections({
   const latestCount = everything.data && Math.min(rows, everything.data.transactions.length);
   const standsOutCount = standsOut && Math.min(STANDS_OUT_ROWS, standsOut.items.length);
   const dueCount = due?.shown.length;
+  const dueMore = due?.more ?? 0;
   const categoryCount = !isAsked && pace ? categoryRowCount(pace.categories.length).all : undefined;
   const isRead = connections !== undefined;
   useEffect(() => {
@@ -192,8 +193,8 @@ export function HomeSections({
     if (categoryCount !== undefined) rememberSectionCounts({[categoriesView]: categoryCount});
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
     if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
-    if (dueCount !== undefined) rememberSectionCounts({due: dueCount});
-  }, [isRead, categoriesView, categoryCount, latestCount, standsOutCount, dueCount]);
+    if (dueCount !== undefined) rememberSectionCounts({due: dueCount, dueMore});
+  }, [isRead, categoriesView, categoryCount, latestCount, standsOutCount, dueCount, dueMore]);
 
   const loaded: Record<HomeSectionKey, unknown> = {
     categories: pace,
@@ -288,7 +289,21 @@ export function HomeSections({
   const headings: Partial<
     Record<HomeSectionKey, Omit<ComponentProps<typeof HomeSection>, 'part' | 'children'>>
   > = {
-    categories: {note: rangeRoom},
+    categories: {note: <CountedRange isLoading period={period} />},
+    needs: {
+      action: (
+        <ActionBone>
+          <NeedsCount count={rowsLoading.needs} />
+        </ActionBone>
+      ),
+    },
+    coming: {
+      action: (
+        <ActionBone>
+          <UpcomingLink more={counts.dueMore} />
+        </ActionBone>
+      ),
+    },
     latest: {
       ...latestHeading(latestTo, today),
       action: <AllTransactionsLink search={allTransactions} />,
@@ -314,7 +329,10 @@ export function HomeSections({
       );
     return <LoadingSection part={key} count={count} height={heights[key]} {...headings[key]} />;
   };
-  const isFailedAt = (key: HomeSectionKey) => loaded[key] === undefined && Boolean(failures[key]);
+  const saysFailed = (key: HomeSectionKey) =>
+    loaded[key] === undefined
+      ? Boolean(failures[key])
+      : key === 'needs' && remindersFailure !== undefined;
   const columnOf = (keys: HomeSectionKey[]) => {
     const isShown = (key: HomeSectionKey) => firstVisit.isOpen(key) || firstVisit.isPlaced(key);
     const grey = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);
@@ -323,7 +341,7 @@ export function HomeSections({
         {keys.filter(isShown).map((key) => (
           <KeptRoom
             key={key}
-            isFailed={isFailedAt(key)}
+            isFailed={saysFailed(key)}
             scope={key === 'categories' ? listPeriod : ''}
           >
             {sectionOf(key)}

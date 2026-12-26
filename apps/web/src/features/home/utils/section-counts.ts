@@ -19,6 +19,7 @@ const FIRST = {
   standsOut: 3,
   standsOutRoom: 0,
   due: 3,
+  dueMore: 0,
   dueRoom: 0,
   latest: 6,
   latestRoom: 0,

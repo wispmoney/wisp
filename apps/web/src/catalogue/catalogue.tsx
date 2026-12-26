@@ -28,6 +28,7 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
@@ -38,7 +39,7 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
-import {LineBone, WordBone} from '@/components/core/line-bone';
+import {BoneOver, LineBone, WordBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
@@ -50,7 +51,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {ShareBar, type SharePart} from '@/components/core/share-bar';
-import {SmallCents, Total} from '@/components/core/total';
+import {SmallCents, Total, TotalBone} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
@@ -202,8 +203,6 @@ const VALUES = [
   'spacing-glyph',
   'spacing-soft-glyph',
   'spacing-focus-offset',
-  'spacing-bone-strip',
-  'spacing-bone-mark',
   'focus-width',
   'press-scale',
   'press-opacity',
@@ -1950,6 +1949,29 @@ export function Catalogue() {
         <Specimen state='Of rows with cells from 1000 px'>
           <div data-sample='bones-cells'>
             <RowBones count={2} cells />
+          </div>
+        </Specimen>
+        <Specimen state='Of dated rows with cells from 1000 px'>
+          <div data-sample='bones-dated'>
+            <RowBones count={2} cells='dated' />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows with one line'>
+          <div data-sample='bones-line' className='wide:w-1/2'>
+            <RowBones count={2} lines={1} end='icon' />
+          </div>
+        </Specimen>
+        <Specimen state='Over words that are not known to come'>
+          <p data-sample='bones-over' className='text-row'>
+            <BoneOver>Example words</BoneOver>
+          </p>
+        </Specimen>
+        <Specimen state='A large total, and a chart'>
+          <div data-sample='bones-total'>
+            <TotalBone />
+          </div>
+          <div data-sample='bones-chart' className='wide:w-1/2'>
+            <ChartRoom loadingIn='EUR' />
           </div>
         </Specimen>
         <Specimen state='A shape, and a word in a line of text'>

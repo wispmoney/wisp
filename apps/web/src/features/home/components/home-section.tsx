@@ -38,7 +38,7 @@ export function LoadingSection({
       <div
         aria-busy={!still || undefined}
         style={height ? {height} : undefined}
-        className='overflow-hidden'
+        className='flex flex-col overflow-hidden'
       >
         {!still && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
         <SectionRowBones part={part} count={count} still={still} />
@@ -60,7 +60,7 @@ type FailedProps = {
 
 export function FailedSection({part, note, count, height, ...failed}: FailedProps) {
   const room = (
-    <div style={height ? {height} : undefined} className='overflow-hidden'>
+    <div style={height ? {height} : undefined} className='flex flex-col overflow-hidden'>
       <SectionRowBones part={part} count={count} still />
     </div>
   );

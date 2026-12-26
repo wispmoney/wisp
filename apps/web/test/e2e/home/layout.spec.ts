@@ -180,7 +180,11 @@ const brokenOnHome = async (page: Page) => ({
   outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
 });
 
-const markIn = (row: Locator) => row.locator('span[aria-hidden]').first();
+const markIn = (row: Locator) =>
+  row
+    .locator('span[aria-hidden]')
+    .filter({has: row.page().locator('svg, img')})
+    .first();
 
 const standsOutOf = (page: Page) =>
   home(page).section('Stands out this month').getByRole('link').first();

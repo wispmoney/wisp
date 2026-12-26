@@ -7,8 +7,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {WordBone} from '@/components/core/line-bone';
-import {RowBones} from '@/components/core/row-bones';
+import {LineBone, WordBone} from '@/components/core/line-bone';
 import {SmallCents} from '@/components/core/total';
 import {useRetry} from '@/components/core/use-retry';
 import {describeFailure} from '@/components/shared/load-failure';
@@ -40,7 +39,7 @@ const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
   balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
-  if (!balance) return '\u00a0';
+  if (!balance) return <WordBone className='w-[4.5em]' />;
   return balance.total ? <SmallCents {...balance.total} /> : '—';
 }
 
@@ -124,7 +123,7 @@ function BalanceLink({connections, now}: Omit<BalanceProps, 'failure'>) {
               )}
             </>
           ) : (
-            '\u00a0'
+            <WordBone className='w-24' />
           )}
         </small>
         <strong className='flex text-ink'>
@@ -221,7 +220,16 @@ function BalanceDetail({
           style={accounts.height ? {height: accounts.height} : undefined}
           className='mt-4 overflow-hidden border-t border-rule'
         >
-          <RowBones count={accounts.count} />
+          {Array.from({length: accounts.count}, (_, index) => (
+            <div
+              key={index}
+              className='flex min-h-row items-center gap-2.5 border-b border-rule py-1.5 text-control'
+            >
+              <LineBone className='size-bank-mark' />
+              <WordBone className='w-32' />
+              <WordBone className='ml-auto w-16' />
+            </div>
+          ))}
         </div>
       )}
       {balance && (

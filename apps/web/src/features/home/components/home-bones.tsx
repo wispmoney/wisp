@@ -1,11 +1,21 @@
-import {WordBone} from '@/components/core/line-bone';
+import type {ReactNode} from 'react';
+
+import {BoneOver, LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
-import {ShareBar} from '@/components/core/share-bar';
 import {LoadingLabel} from '@/components/shared/loading';
 
+import {HOME_SECTIONS} from '../utils/section-names';
 import {SectionTop, type SectionTopProps} from './section-top';
 
-type SectionBones = Omit<SectionTopProps, 'title'> & {count: number};
+type SectionBones = SectionTopProps & {count: number};
+
+export function ActionBone({children}: {children: ReactNode}) {
+  return (
+    <span className='mr-0.75 flex'>
+      <BoneOver>{children}</BoneOver>
+    </span>
+  );
+}
 
 export function SectionRowBones({
   part,
@@ -16,10 +26,16 @@ export function SectionRowBones({
     <>
       {part === 'categories' && (
         <div className='pt-1 pb-2'>
-          <ShareBar parts={[]} filled={0} />
+          <LineBone className='h-share-bar w-full' />
         </div>
       )}
-      <RowBones count={count} cells={part === 'latest'} still={still} />
+      <RowBones
+        count={count}
+        cells={part === 'latest' && 'dated'}
+        lines={part === 'categories' ? 1 : 2}
+        end={part === 'standsOut' ? 'icon' : 'amount'}
+        still={still}
+      />
     </>
   );
 }
@@ -34,8 +50,8 @@ export function HomeBones({label, sections}: {label?: string; sections: SectionB
             <SectionTop
               part={part}
               {...heading}
-              title={<WordBone className='w-40' />}
-              action={action && <span className='invisible'>{action}</span>}
+              title={<BoneOver>{heading.title ?? HOME_SECTIONS[part]}</BoneOver>}
+              action={part === 'latest' ? <ActionBone>{action}</ActionBone> : action}
             />
             <SectionRowBones part={part} count={count} />
           </div>

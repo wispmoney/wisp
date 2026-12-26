@@ -36,14 +36,7 @@ export function NeedsYou({
   useEffect(() => rememberSectionCounts({needs: needs.length}), [needs.length]);
   if (needs.length === 0 && !remindersFailure) return null;
   return (
-    <HomeSection
-      part='needs'
-      action={
-        needs.length > 0 && (
-          <span className='mr-0.75 text-detail text-ink-quiet tabular-nums'>{needs.length}</span>
-        )
-      }
-    >
+    <HomeSection part='needs' action={needs.length > 0 && <NeedsCount count={needs.length} />}>
       <RowList ref={list}>
         {needs.map((need) => (
           <li key={'id' in need ? need.id : need.kind}>
@@ -184,4 +177,8 @@ function InstallRow() {
       onClose={closing(dismiss)}
     />
   );
+}
+
+export function NeedsCount({count}: {count: number}) {
+  return <span className='mr-0.75 text-detail text-ink-quiet tabular-nums'>{count}</span>;
 }

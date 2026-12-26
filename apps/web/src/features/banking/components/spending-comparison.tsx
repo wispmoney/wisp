@@ -3,6 +3,7 @@ import {TrendingDown, TrendingUp} from 'lucide-react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
+import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
@@ -65,7 +66,13 @@ export function SpendingDelta({
     ...counted,
   ];
   const words = () => {
-    if (!pace || !reading) return <span className='h-[1lh] w-48 rounded-focus bg-bone' />;
+    if (!pace || !reading)
+      return (
+        <>
+          <WordBone className='w-44' />
+          <WordBone className='w-26' />
+        </>
+      );
     if (!day || !reading.counted) return noData;
     if (!day.known) return `No data for ${longDayLabel(day.date)}`;
     return (

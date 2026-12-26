@@ -28,7 +28,12 @@ export const recordPlaces = (page: Page) =>
         )
           continue;
         if (one.localName === 'p' && !one.textContent.trim()) continue;
-        if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent)) continue;
+        const hasOwnText = [...one.childNodes].some(({nodeType}) => nodeType === Node.TEXT_NODE);
+        if (
+          one.localName === 'span' &&
+          !(hasOwnText && /^(Income|Left over)/.test(one.textContent))
+        )
+          continue;
         const name = `${region}: ${one.localName} ${one.textContent}`;
         const nth = (seen.get(name) ?? 0) + 1;
         seen.set(name, nth);
