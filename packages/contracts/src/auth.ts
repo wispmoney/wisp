@@ -202,7 +202,7 @@ export const AUTH_ERROR_COPY = {
 
 export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	...errorMessages(AUTH_ERROR_COPY),
-	disposable_email: "This looks like a disposable email address. Sign up with an address you'll keep.",
+	disposable_email: "That's a disposable address. Use one you'll keep.",
 	sign_up_paused: 'Sign-ups are paused for today. Try again tomorrow.',
 	two_factor_required: 'Enter the code from your authenticator app or a backup code.',
 	two_factor_invalid: "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",

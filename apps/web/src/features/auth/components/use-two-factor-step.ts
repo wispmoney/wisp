@@ -25,6 +25,7 @@ export function useTwoFactorStep() {
       void navigate({
         to: '.',
         search: true,
+        resetScroll: false,
         state: (state) => ({...state, twoFactorStep: step}),
       });
     },

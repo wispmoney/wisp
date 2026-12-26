@@ -551,14 +551,21 @@ for (const [name, viewport, standsAt] of [
     });
   });
 
-test('a message above a button leaves everything in place', async ({page}) => {
+test('a message above a button moves nothing on one line, and moves the button once when it needs two', async ({
+  page,
+}) => {
   await page.setViewportSize(PHONE);
   await openCatalogue(page);
   const show = sample(page, 'form-message-show');
   const before = await places(show);
   await show.click();
-  await expect(sample(page, 'form-message').getByRole('alert')).toContainText("Couldn't log in.");
+  const message = sample(page, 'form-message');
+  await expect(message.getByRole('alert')).toContainText('The email or password is wrong.');
   expect(layoutShifts(before, await places(show))).toEqual([]);
+  const {height} = await boxOf(message);
+  await show.click();
+  await expect(message.getByRole('alert')).toContainText("Couldn't log in.");
+  expect((await boxOf(message)).height - height).toBeCloseTo(11.6, 0);
 });
 
 test.describe('by touch', () => {
@@ -670,7 +677,7 @@ test('a label beside an action stays on one line, close to its field', async ({p
   const gaps = async () => {
     const [field, action, name] = await Promise.all([
       boxOf(part.locator('[data-field]')),
-      boxOf(part.getByRole('button', {name: 'Forgot your password?'})),
+      boxOf(part.getByRole('link', {name: 'Forgot your password?'})),
       boxOf(label),
     ]);
     expect(field.y - bottom(action)).toBeLessThanOrEqual(1);
@@ -679,6 +686,29 @@ test('a label beside an action stays on one line, close to its field', async ({p
   };
   const line = await gaps();
   await atLargeText(page, async () => expect(await gaps()).toBeLessThan(line * 2));
+});
+
+test('a problem beside an action takes the label place when it fits, and goes under the field when not', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openCatalogue(page);
+  const fieldTop = async (part: Locator) =>
+    (await boxOf(part.locator('[data-field]'))).y - (await boxOf(part)).y;
+  const rest = await fieldTop(sample(page, 'password-action'));
+  for (const [name, isUnder] of [
+    ['password-action-short', false],
+    ['password-action-long', true],
+  ] as const) {
+    const part = sample(page, name);
+    const problem = part.locator('[role=alert]:not(:empty)');
+    const field = await boxOf(part.locator('[data-field]'));
+    expect((await boxOf(problem)).y > field.y, name).toBe(isUnder);
+    expect(await fieldTop(part), name).toBeCloseTo(rest, 0);
+    await expect(part.getByLabel('Password', {exact: true})).toHaveAccessibleDescription(
+      (await problem.textContent())!,
+    );
+  }
 });
 
 test('a confirmation stays above the on-screen keyboard, its field and buttons in reach', async ({
