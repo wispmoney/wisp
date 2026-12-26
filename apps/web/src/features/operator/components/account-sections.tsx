@@ -15,6 +15,7 @@ import {
   ReadSection,
   type SectionPlace,
   type SectionRead,
+  StaleLine,
   StatsSection,
 } from './stats-section';
 
@@ -72,39 +73,52 @@ export function WeeklySection({read, place}: {read: StatsRead; place: SectionPla
   const stats = place === 'open' ? read.data : undefined;
   const rows = stats && rowsOf(stats);
   const source = rows?.find((row) => row.source === chosen) ?? rows?.[0];
-  const hasFailed = place === 'open' && !read.data && read.failure;
+  const failure = place === 'open' ? read.failure : undefined;
+  const chart = (
+    <>
+      <div className='wide:max-w-side'>
+        <SelectField
+          label='Source'
+          value={source?.source ?? ALL_SOURCES}
+          onValueChange={setChosen}
+          disabled={!rows}
+          options={(rows ?? [{source: ALL_SOURCES}]).map((row) => ({
+            value: row.source,
+            label: row.source,
+          }))}
+        />
+      </div>
+      {source?.weeks.length === 0 ? (
+        <HoldRoom room={[<WeeklyChart key='room' source={undefined} />]}>
+          <Empty>No sign-ups yet.</Empty>
+        </HoldRoom>
+      ) : (
+        <WeeklyChart key={source?.source} source={source} stats={stats} />
+      )}
+    </>
+  );
   return (
     <StatsSection
       title='Sign-ups and activated accounts'
-      description='Bars are sign-ups per week. The line is accounts activated so far.'
+      description={
+        <StaleLine title="Couldn't update the counts" failure={stats && failure}>
+          Bars are sign-ups per week. The line is accounts activated so far.
+        </StaleLine>
+      }
       isRead={place === 'open'}
     >
-      {hasFailed ? (
-        <HoldRoom room={[<WeeklyChart key='room' source={undefined} />]}>
-          <FailedLoad title="Couldn't load the stats" failure={hasFailed} />
+      {failure && !stats ? (
+        <HoldRoom
+          room={[
+            <div key='chart' className='flex flex-col gap-4'>
+              {chart}
+            </div>,
+          ]}
+        >
+          <FailedLoad title="Couldn't load the stats" failure={failure} />
         </HoldRoom>
       ) : (
-        <>
-          <div className='wide:max-w-side'>
-            <SelectField
-              label='Source'
-              value={source?.source ?? ALL_SOURCES}
-              onValueChange={setChosen}
-              disabled={!rows}
-              options={(rows ?? [{source: ALL_SOURCES}]).map((row) => ({
-                value: row.source,
-                label: row.source,
-              }))}
-            />
-          </div>
-          {source?.weeks.length === 0 ? (
-            <HoldRoom room={[<WeeklyChart key='room' source={undefined} />]}>
-              <Empty>No sign-ups yet.</Empty>
-            </HoldRoom>
-          ) : (
-            <WeeklyChart key={source?.source} source={source} stats={stats} />
-          )}
-        </>
+        chart
       )}
     </StatsSection>
   );

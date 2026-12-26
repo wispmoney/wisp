@@ -34,13 +34,16 @@ import {
 } from '../../utils/api-mocks';
 import {outlineFaults} from '../../utils/focus';
 import {
+  animationsSettled,
   atLargeText,
   atUsualText,
   boxOf,
   brokenAmounts,
+  expectLoaded,
   expectNoHorizontalOverflow,
   expectOwnFonts,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
@@ -208,6 +211,7 @@ test.describe('on a touch screen', () => {
     await page.getByRole('button', {name: 'Week by week'}).tap();
     const table = page.getByRole('dialog').getByRole('table');
     await expect(table.getByRole('columnheader', {name: 'Activated so far'})).toBeVisible();
+    await animationsSettled(page.getByRole('dialog'));
     const hidden = await table
       .locator('../..')
       .evaluate(({scrollWidth, clientWidth}) => scrollWidth - clientWidth);
@@ -293,6 +297,7 @@ for (const width of [1440, 390, 320])
     await expect(page.getByRole('table', {name: 'Counts by source'})).toContainText(
       `${source}289,500188,40094,200`,
     );
+    await expectLoaded(page);
     const returning = page.getByRole('region', {name: 'Returning', exact: true});
     const bars = await boxOf(returning.getByRole('list'));
     const label = await boxOf(returning.getByText('50k', {exact: true}));
@@ -306,35 +311,98 @@ for (const width of [1440, 390, 320])
       });
   });
 
-test('a slow section leaves the others usable, and its answer moves nothing that is being read', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await signInAsOperator(page);
-  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
-  const banks = createOperatorBanks();
-  const layouts = Array.from({length: 20}, (_, at) => ({
-    ...banks.layouts[0],
-    bank: `Example Bank ${at + 1}`,
-  }));
-  await mockApi<OperatorBanks>(page, '**/operator/banks', {...banks, layouts});
-  const answer = await holdRequests(page, '**/operator/banks');
-  try {
-    await page.goto('/stats');
-    const speed = page.getByRole('region', {name: 'Speed on real devices'});
-    await expect(speed.getByRole('table')).toBeVisible();
+for (const width of [1440, 390])
+  test(`at ${width}px a slow section leaves the others usable, is read again after a change, and moves nothing that is being read`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await signInAsOperator(page);
+    await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+    await mockApi<NotCountedResult>(page, '**/operator/not-counted', {matched: true});
+    const banks = createOperatorBanks();
+    const layouts = Array.from({length: 20}, (_, at) => ({
+      ...banks.layouts[0],
+      bank: `Example Bank ${at + 1}`,
+    }));
+    await mockApi<OperatorBanks>(page, '**/operator/banks', {...banks, layouts});
+    const answer = await holdRequests(page, '**/operator/banks');
+    try {
+      await page.goto('/stats');
+      const speed = page.getByRole('region', {name: 'Speed on real devices'});
+      await expect(speed.getByRole('table')).toBeVisible();
+      await page.getByRole('textbox', {name: 'Account email'}).fill('test@example.com');
+      await page.getByRole('button', {name: 'Leave out of counts'}).click();
+      await expect(page.getByText('Left out of the counts.').first()).toBeVisible();
+      await expect.poll(() => answer.held.length).toBe(2);
+      await expect(page.getByRole('table', {name: 'Saved layouts'})).toHaveCount(0);
+      await speed.evaluate((section) => section.scrollIntoView({block: 'center'}));
+      await expectLoaded(speed);
+      const {y} = await boxOf(speed);
+      answer();
+      await expect(page.getByRole('table', {name: 'Saved layouts'})).toBeAttached();
+      await expect.poll(async () => Math.abs((await boxOf(speed)).y - y)).toBeLessThan(1);
+    } finally {
+      answer();
+    }
+  });
+
+for (const [width, percent] of [
+  [1440, 100],
+  [390, 100],
+  [1000, 150],
+  [320, 150],
+])
+  test(`at ${width}px and ${percent}% text, a failed section keeps its room, so trying it again moves nothing`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.addInitScript((size) => {
+      new MutationObserver((_, observer) => {
+        document.documentElement.style.fontSize = `${size}%`;
+        observer.disconnect();
+      }).observe(document, {childList: true});
+    }, percent);
+    await openStats(page);
     await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
-    await expect(page.getByRole('table', {name: 'Saved layouts'})).toHaveCount(0);
-    await speed.evaluate((section) => section.scrollIntoView({block: 'center'}));
-    const {y} = await boxOf(speed);
-    answer();
-    await expect(page.getByRole('table', {name: 'Saved layouts'})).toBeAttached();
-    await expect.poll(async () => Math.abs((await boxOf(speed)).y - y)).toBeLessThan(2);
-  } finally {
-    answer();
-  }
-});
+    await expect(page.getByRole('table', {name: 'Speed per page'})).toBeVisible();
+    await expectLoaded(page);
+    const parts = page.getByRole('region');
+    const title = page.getByRole('heading', {name: 'Stats', level: 1});
+    const places = async () => {
+      const {y} = await boxOf(title);
+      return Object.fromEntries(
+        await parts.evaluateAll(
+          (all, top) =>
+            all
+              .filter((part) => part.matches('main > * > section, main section[data-read]'))
+              .map((part) => [
+                part.getAttribute('aria-label'),
+                part.getBoundingClientRect().top - top,
+              ]),
+          y,
+        ),
+      ) as Record<string, number>;
+    };
+    let isBroken = true;
+    for (const path of ['stats', 'ai-spend', 'banks', 'web-vitals', 'settings'])
+      await stackSetting(page, `**/operator/${path}`, (route) =>
+        isBroken ? fulfillError(route, 429) : route.fallback(),
+      );
+    await page.reload();
+    const retries = page.getByRole('main').getByRole('button', {name: 'Try again'});
+    await expect(retries).toHaveCount(5);
+    await expectLoaded(page);
+    const failed = await places();
+    expect(Object.keys(failed)).toHaveLength(7);
+    isBroken = false;
+    for (let left = 4; left >= 0; left--) {
+      await retries.first().click();
+      await expect(retries).toHaveCount(left);
+      expect(layoutShifts(failed, await places())).toEqual([]);
+    }
+  });
 
 test('a section that failed is tried again on its own while the others can be used', async ({
   page,
@@ -499,8 +567,10 @@ test('the not-counted control says only whether the email matched an account', a
   await email.fill(' test@example.com ');
   await page.getByRole('button', {name: 'Leave out of counts'}).click();
   await expect(answer).toHaveText('Left out of the counts.');
-  const stale = page.getByText("Couldn't update the counts of 15 October 2026.");
+  const stale = page.getByText("Couldn't update the counts.");
   await expect(stale).toBeVisible();
+  expect(await countAfterToasts(page, page.getByRole('alert').filter({hasText: /./}))).toBe(1);
+  await expect(page.getByText(/^Counts on 15 October 2026\. Accounts marked/)).toBeVisible();
   await expect(page.getByRole('table', {name: 'Counts by source'})).toBeVisible();
   isBroken = false;
   await page.getByRole('main').getByRole('button', {name: 'Try again'}).click();
@@ -528,12 +598,14 @@ test('the operator sets the daily sign-up limit, and a failed save keeps what wa
   let settings = createOperatorSettings();
   const updates: OperatorControlSettingsUpdate[] = [];
   let isBroken = true;
+  let isReadBroken = false;
   let answerLate!: () => void;
   const late = new Promise<void>((resolve) => (answerLate = resolve));
   await stackSetting(page, '**/operator/settings', async (route) => {
     if (route.request().method() !== 'PATCH') {
       const stored = settings;
       if (updates.length === 1) await late;
+      if (isReadBroken) return fulfillError(route, 429);
       return fulfillJson<OperatorControlSettings>(route, stored);
     }
     const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
@@ -575,13 +647,57 @@ test('the operator sets the daily sign-up limit, and a failed save keeps what wa
   await expect(part.getByRole('status')).toHaveText('Sign-up is closed.');
   expect(updates).toEqual([{signUpDailyLimit: 25}, {signUpDailyLimit: 25}, {signUpDailyLimit: 0}]);
 
+  isBroken = true;
+  isReadBroken = true;
   await limit.fill('30');
+  await save.click();
+  const controls = page.getByRole('region', {name: 'Controls'});
+  await expect(controls.getByText("Couldn't update the controls.")).toBeVisible();
+  await expect(limit).toHaveValue('30');
+  isReadBroken = false;
+  await controls.getByRole('button', {name: 'Try again'}).click();
+  await expect(controls.getByText("Couldn't update the controls.")).toHaveCount(0);
+
   await context.setOffline(true);
   await expect(part.getByRole('status')).toHaveText('Offline · Connect to save');
   await expect(save).toBeDisabled();
   await context.setOffline(false);
   await expect(save).toBeEnabled();
   await expect(limit).toHaveValue('30');
+});
+
+test('a banner and a limit that are saved at the same time are both kept', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await openStats(page);
+  let settings = createOperatorSettings();
+  let answerBanner!: () => void;
+  const bannerAnswered = new Promise<void>((resolve) => (answerBanner = resolve));
+  await stackSetting(page, '**/operator/settings', async (route) => {
+    if (route.request().method() !== 'PATCH')
+      return fulfillJson<OperatorControlSettings>(route, settings);
+    const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
+    settings = {...settings, ...update};
+    const answer = settings;
+    if (update.supportBanner) await bannerAnswered;
+    return fulfillJson<OperatorControlSettings>(route, answer);
+  });
+  const banner = page.getByRole('region', {name: 'Support banner'});
+  const limit = page.getByRole('region', {name: 'Daily sign-up limit'});
+  try {
+    await banner.getByRole('textbox').fill('Imports are slow.');
+    await banner.getByRole('button').click();
+    await limit.getByRole('spinbutton').fill('30');
+    await limit.getByRole('button').click();
+    await expect(limit.getByRole('button')).toHaveAttribute('aria-busy', 'true');
+  } finally {
+    answerBanner();
+  }
+  await expect(banner.getByRole('status')).toHaveText('Banner saved.');
+  await expect(limit.getByRole('status')).toHaveText('Limit saved: 30 a day.');
+  await expect(banner.getByRole('textbox')).toHaveValue('Imports are slow.');
+  await expect(limit.getByRole('spinbutton')).toHaveValue('30');
 });
 
 test('Settings links the stats page for the operator only', async ({

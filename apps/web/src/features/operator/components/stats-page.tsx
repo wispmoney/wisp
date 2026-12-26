@@ -20,7 +20,7 @@ import {PageFrame, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
-import {type Failure, type ReadOfData, useHeldFailure} from '@/hooks/use-held-failure';
+import {type ReadOfData, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLogOut} from '@/hooks/use-logout';
 import {parseCalendarDate} from '@/utils/month';
@@ -127,24 +127,16 @@ function Sections({
       />
     );
 
-  const hasStatsFailed = !stats.data && stats.failure;
   const counts = {data: stats.data, failure: undefined};
   return (
     <>
       <p role='status' className='sr-only'>
         {all.every(isSettled) ? '' : 'Loading the stats'}
       </p>
-      <CountedOn day={stats.data?.asOf} failure={stats.failure} />
+      <CountedOn day={stats.data?.asOf} hasFailed={Boolean(stats.failure)} />
       <WeeklySection read={stats} place={place(0)} />
-      {!hasStatsFailed && (
-        <>
-          <ReturningSection read={counts} place={place(0)} />
-          <SourcesSection
-            read={counts}
-            place={isInTime && !isSettled(stats) ? 'later' : place(0)}
-          />
-        </>
-      )}
+      <ReturningSection read={counts} place={place(0)} />
+      <SourcesSection read={counts} place={isInTime && !isSettled(stats) ? 'later' : place(0)} />
       <AiSpendSection read={aiSpend} place={place(1)} />
       <BanksSection read={banks} place={place(2)} />
       <SpeedSection read={speed} place={place(3)} />
@@ -158,18 +150,12 @@ const LONGEST_DAY = '2026-09-30';
 const LEFT_OUT =
   'Accounts marked not counted are left out. Deleted accounts still count through their anonymous tally.';
 
-function CountedOn({day, failure}: {day: string | undefined; failure: Failure | undefined}) {
+function CountedOn({day, hasFailed}: {day: string | undefined; hasFailed: boolean}) {
   const long = (of: string) => format(parseCalendarDate(of), 'd MMMM yyyy');
   const dated = (of: string) => `Counts on ${long(of)}. ${LEFT_OUT}`;
-  const words = () => {
-    if (!day) return failure && LEFT_OUT;
-    if (!failure) return dated(day);
-    const title = `Couldn't update the counts of ${long(day)}`;
-    return <FailedLoad size='line' isInRow title={title} failure={failure} />;
-  };
   return (
     <div className='max-w-[70ch] pt-2 font-text text-meta text-pretty text-ink-quiet'>
-      <HoldRoom room={[dated(LONGEST_DAY)]}>{words()}</HoldRoom>
+      <HoldRoom room={[dated(LONGEST_DAY)]}>{day ? dated(day) : hasFailed && LEFT_OUT}</HoldRoom>
     </div>
   );
 }

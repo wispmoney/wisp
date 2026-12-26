@@ -21,7 +21,12 @@ type StatsSectionProps = {
 
 export function StatsSection({title, description, isRead, children}: StatsSectionProps) {
   return (
-    <section aria-label={title} data-read={isRead ? '' : undefined} className='pt-7 font-text'>
+    <section
+      aria-label={title}
+      aria-busy={!isRead || undefined}
+      data-read={isRead ? '' : undefined}
+      className='pt-7 font-text'
+    >
       <SectionHeading title={title} />
       <div className='max-w-[70ch] text-meta text-pretty text-ink-quiet'>{description}</div>
       <div className='flex flex-col gap-4 pt-3'>{children}</div>
@@ -53,7 +58,7 @@ function KeptRoom({
   const content = useRef<HTMLDivElement>(null);
   const [room] = useState(() => roomOf(part));
   useEffect(() => {
-    if (isLoaded) rememberRoom(part, content.current!.offsetHeight);
+    if (isLoaded) rememberRoom(part, content.current!.getBoundingClientRect().height);
   }, [part, isLoaded]);
   return (
     <div style={{minHeight: room}}>
@@ -64,6 +69,8 @@ function KeptRoom({
   );
 }
 
+const NO_FAILURE: Failure = {error: null, retry: () => undefined};
+
 export function StaleLine({
   title,
   failure,
@@ -73,10 +80,10 @@ export function StaleLine({
   failure: Failure | undefined;
   children: ReactNode;
 }) {
-  if (!failure) return children;
+  const line = (of: Failure) => <FailedLoad size='line' isInRow title={title} failure={of} />;
   return (
-    <HoldRoom room={[children]}>
-      <FailedLoad size='line' isInRow title={title} failure={failure} />
+    <HoldRoom room={[failure ? children : line(NO_FAILURE)]}>
+      {failure ? line(failure) : children}
     </HoldRoom>
   );
 }
@@ -101,9 +108,9 @@ export function ReadSection<T>({
   const isLoaded = place === 'open' && data !== undefined;
   const content = () => {
     if (isLoaded) return children(data);
-    if (place === 'open' && failure)
-      return <FailedLoad title={`Couldn't load ${what}`} failure={failure} />;
-    return bones;
+    if (place !== 'open') return bones;
+    if (!failure) return <Empty>Loads with the chart above.</Empty>;
+    return <FailedLoad title={`Couldn't load ${what}`} failure={failure} />;
   };
   const room = (
     <KeptRoom part={part} isLoaded={isLoaded}>

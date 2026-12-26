@@ -25,16 +25,22 @@ import {
   Part,
   type SectionPlace,
   type SectionRead,
+  StaleLine,
   StatsSection,
 } from './stats-section';
 
 const SAVE_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save. Try again."};
 const OFFLINE: FormMessageContent = {kind: 'warning', text: 'Offline\u00a0· Connect to save'};
-const limitSaved = (limit: number) => `Limit saved: ${limit} a day.`;
 const answerOf = (text: string): FormMessageContent => ({kind: 'info', text});
-const CONTROLS = {
-  title: 'Controls',
-  description: 'Changes take effect at once. The log below lists each one.',
+const BANNER = {saved: 'Banner saved.', removed: 'Banner removed.'};
+const LIMIT = {
+  saved: (limit: number) => `Limit saved: ${limit} a day.`,
+  closed: 'Sign-up is closed.',
+};
+const NOT_COUNTED = {
+  unknown: 'No account has this email.',
+  leftOut: 'Left out of the counts.',
+  countedAgain: 'Counted again.',
 };
 
 type SettingsRead = SectionRead<OperatorControlSettings>;
@@ -55,16 +61,28 @@ export function OperatorControls({
       </LaterSection>
     );
   const saved = place === 'open' ? settings.data : undefined;
-  const failure = saved ? undefined : settings.failure;
+  const forms = (
+    <div className='flex flex-col gap-4'>
+      <BannerControl saved={saved?.supportBanner} />
+      <DailyLimitControl saved={saved?.signUpDailyLimit} />
+    </div>
+  );
   return (
-    <StatsSection {...CONTROLS} isRead>
-      {failure ? (
-        <FailedLoad title="Couldn't load the controls" failure={failure} />
+    <StatsSection
+      title='Controls'
+      description={
+        <StaleLine title="Couldn't update the controls" failure={saved && settings.failure}>
+          Changes take effect at once. The log below lists each one.
+        </StaleLine>
+      }
+      isRead
+    >
+      {!saved && settings.failure ? (
+        <HoldRoom room={[forms]}>
+          <FailedLoad title="Couldn't load the controls" failure={settings.failure} />
+        </HoldRoom>
       ) : (
-        <>
-          <BannerControl saved={saved?.supportBanner} />
-          <DailyLimitControl saved={saved?.signUpDailyLimit} />
-        </>
+        forms
       )}
       <NotCountedControl />
       <ChangeLog changes={changes} isOpen={logPlace === 'open'} />
@@ -171,13 +189,13 @@ function BannerControl({saved}: {saved: string | undefined}) {
     <ControlForm
       title='Support banner'
       description='Shows on Help and at the top of Settings, for everyone. Leave it empty to show none.'
-      answers={['Banner saved.', 'Banner removed.']}
+      answers={Object.values(BANNER)}
       message={message}
       onSubmit={() =>
         void save(async () => {
           await mutateAsync({supportBanner: text});
           setDraft(null);
-          return text === '' ? 'Banner removed.' : 'Banner saved.';
+          return text === '' ? BANNER.removed : BANNER.saved;
         })
       }
       field={
@@ -217,13 +235,13 @@ function DailyLimitControl({saved}: {saved: number | undefined}) {
       title='Daily sign-up limit'
       description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
       isShort
-      answers={[limitSaved(SIGN_UP_DAILY_LIMIT_MAX), 'Sign-up is closed.']}
+      answers={[LIMIT.saved(SIGN_UP_DAILY_LIMIT_MAX), LIMIT.closed]}
       message={message}
       onSubmit={() =>
         void save(async () => {
           await mutateAsync({signUpDailyLimit: limit!});
           setDraft(null);
-          return limit === 0 ? 'Sign-up is closed.' : limitSaved(limit!);
+          return limit === 0 ? LIMIT.closed : LIMIT.saved(limit!);
         })
       }
       field={
@@ -263,14 +281,14 @@ function NotCountedControl() {
   const mark = (notCounted: boolean) =>
     void save(async () => {
       const {matched} = await mutateAsync({email: address, notCounted});
-      if (!matched) return 'No account has this email.';
-      return notCounted ? 'Left out of the counts.' : 'Counted again.';
+      if (!matched) return NOT_COUNTED.unknown;
+      return notCounted ? NOT_COUNTED.leftOut : NOT_COUNTED.countedAgain;
     });
   return (
     <ControlForm
       title='Not counted'
       description='Leave your own and test accounts out of every count. You only see whether the email matched an account.'
-      answers={['No account has this email.', 'Left out of the counts.', 'Counted again.']}
+      answers={Object.values(NOT_COUNTED)}
       message={message}
       onSubmit={() => mark(true)}
       field={
