@@ -1,5 +1,6 @@
-import {useEffect, useRef} from 'react';
+import {useEffect, useEffectEvent, useRef} from 'react';
 
+import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {Button} from './button';
@@ -24,27 +25,55 @@ type ListEndProps = {
 
 const AHEAD = '0px 0px 800px 0px';
 
-export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: ListEndProps) {
-  const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
+function ListEdge({shown, onNear}: {shown: number; onNear: () => void}) {
   const edge = useRef<HTMLSpanElement>(null);
-  const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
-
+  const near = useEffectEvent(onNear);
   useEffect(() => {
-    const node = edge.current;
-    if (!node || !waiting) return;
+    const node = edge.current!;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) void fetchNextPage();
+        if (entry.isIntersecting) near();
       },
       {root: scrollerOf(node), rootMargin: AHEAD},
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [waiting, loaded, fetchNextPage]);
+  }, [shown]);
+  return <span ref={edge} aria-hidden className='-mt-px block h-px' />;
+}
 
+const LIST_END = 'font-text text-detail text-ink-quiet';
+
+function AllShown({total, noun}: {total: number; noun: string}) {
   return (
-    <div data-list-end className='font-text text-detail text-ink-quiet'>
-      {hasNextPage && <span ref={edge} aria-hidden className='block h-px' />}
+    <p className='pt-5 text-center'>
+      All {total.toLocaleString()} {noun}
+    </p>
+  );
+}
+
+type LoadedListEndProps = {
+  shown: number;
+  total: number;
+  noun: string;
+  onMore: () => void;
+};
+
+export function LoadedListEnd({shown, total, noun, onMore}: LoadedListEndProps) {
+  return (
+    <div data-list-end className={LIST_END}>
+      {shown < total && <ListEdge shown={shown} onNear={onMore} />}
+      {shown >= total && total > ROWS_AT_ONCE && <AllShown total={total} noun={noun} />}
+    </div>
+  );
+}
+
+export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: ListEndProps) {
+  const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
+  const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  return (
+    <div data-list-end className={LIST_END}>
+      {waiting && <ListEdge shown={loaded} onNear={() => void fetchNextPage()} />}
       {isFetchingNextPage && <RowBones count={2} cells={cells} />}
       <p role='status' className='sr-only'>
         {isFetchingNextPage && `Loading more ${noun}`}
@@ -57,11 +86,7 @@ export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: 
           </Button>
         </div>
       )}
-      {!hasNextPage && total > pageSize && (
-        <p className='pt-5 text-center'>
-          All {total.toLocaleString()} {noun}
-        </p>
-      )}
+      {!hasNextPage && total > pageSize && <AllShown total={total} noun={noun} />}
     </div>
   );
 }

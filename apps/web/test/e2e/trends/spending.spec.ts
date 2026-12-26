@@ -133,8 +133,8 @@ test('categories stand by amount with a share and any change worth naming, witho
   );
   await expect(rows(page)).toHaveText([
     'Housing and utilities60%€1,300.00',
-    'Groceries37%€800.00+€300.00',
-    'Eating out3%€60.00−€40.00',
+    'Groceries37%€800.00€300.00 more than usual',
+    'Eating out3%€60.00€40.00 less than usual',
     'Personal care1%€23.00',
     'Refund-€40.00',
   ]);
@@ -158,9 +158,6 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   ]);
   await page.getByRole('menuitemradio', {name: 'Previous quarter'}).click();
   await expect(spent(page).delta).toContainText('€1,500.00 more than 1 Oct – 31 Dec 2025');
-  await expect(page.getByRole('region', {name: 'One-off purchases'})).toContainText(
-    'Example Airline',
-  );
   await page.getByRole('button', {name: 'Previous quarter'}).click();
   await expect(shownPeriod(page, '1 Oct – 31 Dec 2025')).toBeVisible();
   await expect(spent(page).amount).toHaveText('€6,000.00');
@@ -176,7 +173,16 @@ test('the period chooser opens a week, a quarter and own days, each with the com
     '€1,050.00 more than 17 Feb – 4 Mar 17 Feb – 4 Mar €1,240.00',
   );
   await expect(compareWith(page)).toHaveCount(0);
-  await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText('Groceries22%€500.00+€500.00');
+  await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText(
+    'Groceries22%€500.00€500.00 more than 17 Feb – 4 Mar',
+  );
+  await page.setViewportSize({width: 320, height: 900});
+  const narrow = rows(page).filter({hasText: 'Groceries'});
+  await expect(narrow.getByText('€500.00 more', {exact: true})).toBeVisible();
+  await expect(narrow.getByRole('link')).toHaveAccessibleName(
+    /€500\.00 €500\.00 more than 17 Feb – 4 Mar$/,
+  );
+  await page.setViewportSize({width: 1280, height: 720});
   const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);
   await page.goBack();
@@ -238,7 +244,6 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('region', {name: 'One-off purchases'}).getByRole('link').first(),
     page.getByRole('link', {name: '1 transaction not counted yet'}),
     page.getByRole('link', {name: 'Every transaction in March'}),
   ]) {
@@ -319,7 +324,7 @@ test('a finished month is compared with the whole of the month before, whichever
   await expect(amount).toHaveText('€2,030.00');
   await expect(delta).toHaveText('€1,570.00 less than March March €3,600.00');
   await expect(rows(page).filter({hasText: 'Shopping'})).toHaveText(
-    /^Shopping.*€230\.00[-−]€70\.00$/,
+    /^Shopping.*€230\.00€70\.00 less than March$/,
   );
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
@@ -620,8 +625,8 @@ for (const width of [390, 1440])
     );
     await openTrends(page, bankData, data, '/trends?period=2026-03-01');
     await expect(figure(page).getByRole('alert')).toContainText("Couldn't load your spending");
-    const below = page.getByRole('region', {name: 'One-off purchases'});
-    await expect(below.getByRole('listitem').first()).toBeVisible();
+    const below = page.getByRole('link', {name: 'Every transaction in March'});
+    await expect(below).toBeVisible();
     await expectLoaded(page);
     const {y} = await boxOf(below);
     failing = false;

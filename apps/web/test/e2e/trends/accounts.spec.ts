@@ -120,8 +120,6 @@ test('Cash flow says it knows all accounts only, and offers the month for all of
 });
 
 const STAGGER: [string, number][] = [
-  ['**/recurring-series/changes?**', 100],
-  ['**/bank-transactions/one-off-purchases?**', 200],
   ['**/bank-transactions/period-spending?**', 300],
   ['**/merchants/ranking?**', 400],
   ['**/bank-connections', 500],
@@ -165,9 +163,7 @@ for (const {width, by, text, last, late, after} of [
     const visit = async () => {
       await page.goto(url);
       await expect(spent(page).delta).toContainText('counts from');
-      await expect(
-        page.getByRole('region', {name: 'Recurring changes'}).getByRole('listitem'),
-      ).toHaveCount(3);
+      await expect(page.getByRole('link', {name: 'Every transaction in March'})).toBeVisible();
       await expectLoaded(page);
       const [tabs, total] = await Promise.all([
         boxOf(page.getByRole('main').getByRole('tablist').first()),

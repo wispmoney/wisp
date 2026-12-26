@@ -201,7 +201,7 @@ test.describe('First run', () => {
     });
 
   for (const {tab, path, answers} of [
-    {tab: 'Spending', path: '/trends', answers: ['period-spending', 'one-off-purchases']},
+    {tab: 'Spending', path: '/trends', answers: ['period-spending']},
     {tab: 'Cash flow', path: '/trends?tab=cash', answers: ['cash-flow', 'balance-trend']},
   ])
     test(`an empty Trends, on ${tab}, keeps one loading shape until its page stands`, async ({

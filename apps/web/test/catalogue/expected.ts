@@ -997,6 +997,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-value] + span',
       both: {position: 'absolute', width: 1},
     },
+    {sample: 'row-link-difference', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-link-difference-short', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-link-difference-alone', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'mark-target',
       both: {width: 37, height: 37},
@@ -3035,6 +3038,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'List end': [
     {sample: 'list-end', both: {height: 37.27}},
+    {sample: 'list-end-loaded', both: {height: 37.27}},
+    {sample: 'list-end-loaded-more', both: {height: 1}},
     {
       sample: 'list-end-failed',
       part: 'button',

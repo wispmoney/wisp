@@ -39,7 +39,7 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
-import {ListEnd, type NextPages} from '@/components/core/list-end';
+import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
@@ -1750,7 +1750,7 @@ export function Catalogue() {
               </Button>
             </div>
           </Specimen>
-          <Specimen state='List end: loading more, failed, all loaded'>
+          <Specimen state='List end: loading more, failed, all loaded, and of a list that is loaded whole'>
             <div className='flex flex-col gap-4'>
               <ListEnd
                 pages={{...NEXT_PAGES, isFetchingNextPage: true}}
@@ -1760,6 +1760,12 @@ export function Catalogue() {
                 noun='transactions'
                 failure={null}
               />
+              <div data-sample='list-end-loaded'>
+                <LoadedListEnd shown={120} total={120} noun='merchants' onMore={() => undefined} />
+              </div>
+              <div data-sample='list-end-loaded-more'>
+                <LoadedListEnd shown={50} total={120} noun='merchants' onMore={() => undefined} />
+              </div>
               <div data-sample='list-end-cells'>
                 <ListEnd
                   cells

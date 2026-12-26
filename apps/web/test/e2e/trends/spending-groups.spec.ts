@@ -40,6 +40,14 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const GIFT = {name: 'Example gift', color: 'teal'} as const;
 const WORK = {name: 'Work', color: 'teal'} as const;
+const FIRST_ROWS = 50;
+const GROWN_ROWS = 100;
+async function growList(rows: Locator) {
+  await expect(rows).toHaveCount(FIRST_ROWS);
+  await rows.first().hover();
+  await rows.page().mouse.wheel(0, 3000);
+  await expect(rows).toHaveCount(GROWN_ROWS);
+}
 const taggedLine = (page: Page) => byTag(page).getByRole('paragraph').filter({hasText: ' tagged'});
 
 test('grouping by merchant stays in the address and lists the merchants by share against the chosen comparison, and Category and Back switch between groupings', async ({
@@ -56,12 +64,12 @@ test('grouping by merchant stays in the address and lists the merchants by share
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
 
   const list = byMerchant(page).getByRole('listitem');
-  await expect(list).toHaveCount(10);
-  await expect(list.nth(0)).toHaveText(`${shopName(0)}12%€400.00+€100.00`);
+  await expect(list).toHaveCount(FIRST_ROWS);
+  await expect(list.nth(0)).toHaveText(`${shopName(0)}12%€400.00€100.00 more than usual`);
   await expect(list.nth(1)).toHaveText(`${shopName(1)}12%€380.00New`);
   await expect(list.nth(2)).toHaveText(`${shopName(2)}11%€360.00`);
   await pickComparison(page, 'Previous month');
-  await expect(list.nth(0)).toHaveText(`${shopName(0)}12%€400.00−€100.00`);
+  await expect(list.nth(0)).toHaveText(`${shopName(0)}12%€400.00€100.00 less than September`);
   await pickComparison(page, 'Usual month');
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
 
@@ -72,30 +80,28 @@ test('grouping by merchant stays in the address and lists the merchants by share
   await expect(list.first()).toContainText(shopName(0));
 });
 
-test('All merchants lists every merchant in place, keeping the first ten where they were and focus on the eleventh, and stays open for another comparison', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 1000});
-  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  const list = byMerchant(page).getByRole('listitem');
-  const all = byMerchant(page).getByRole('button', {name: `All ${SHOP_COUNT} merchants`});
-  const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
-  await all.focus();
-  await page.keyboard.press('Enter');
-  await expect(list).toHaveCount(SHOP_COUNT);
-  await expect(list.nth(10).getByRole('link')).toBeFocused();
-  expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
-  await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1.00New$/);
-  await expect(all).toHaveCount(0);
-  await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
+for (const width of [390, 1440])
+  test(`at ${width}px the merchants grow while they are scrolled, up to a line that counts them`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+    const list = byMerchant(page).getByRole('listitem');
+    await expect(list).toHaveCount(FIRST_ROWS);
+    await expect(byMerchant(page).getByText(`All ${SHOP_COUNT} merchants`)).toHaveCount(0);
+    await growList(list);
+    const all = byMerchant(page).getByText(`All ${SHOP_COUNT} merchants`);
+    await expect(async () => {
+      await page.mouse.wheel(0, 6000);
+      await expect(all).toBeInViewport({timeout: 300});
+    }).toPass();
+    await expect(list).toHaveCount(SHOP_COUNT);
+    await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1.00New$/);
+    await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
+  });
 
-  await pickComparison(page, 'Previous month');
-  await expect(page).toHaveURL(/compare=previous/);
-  await expect(list).toHaveCount(SHOP_COUNT);
-});
-
-test('each grouping and each period starts with ten rows, and Back returns to the full list that was open', async ({
+test('each grouping and each period starts with its first rows, another comparison keeps the list as long as it was, and Back returns to it', async ({
   page,
   bankData,
 }) => {
@@ -112,32 +118,31 @@ test('each grouping and each period starts with ten rows, and Back returns to th
   await openTrends(page, bankData, data, '/trends?period=2026-10-01&by=merchant');
   const merchants = byMerchant(page).getByRole('listitem');
   const tags = byTag(page).getByRole('listitem');
-  await byMerchant(page)
-    .getByRole('button', {name: `All ${SHOP_COUNT + 12} merchants`})
-    .click();
-  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
+  await growList(merchants);
+  await page.mouse.wheel(0, -6000);
+  await pickComparison(page, 'Previous month');
+  await expect(page).toHaveURL(/compare=previous/);
+  await expect(merchants).toHaveCount(GROWN_ROWS);
 
   await groupBy(page, 'Tag').click();
-  await expect(tags).toHaveCount(10);
-  await expect(byTag(page).getByRole('button', {name: 'All 12 tags'})).toBeVisible();
+  await expect(tags).toHaveCount(12);
   await page.goBack();
-  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
+  await expect(merchants).toHaveCount(GROWN_ROWS);
 
   await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(byMerchant(page).getByRole('button', {name: 'All 14 merchants'})).toBeVisible();
-  await expect(merchants).toHaveCount(10);
+  await expect(merchants).toHaveCount(14);
   await page.goBack();
-  await expect(merchants).toHaveCount(SHOP_COUNT + 12);
+  await expect(merchants).toHaveCount(GROWN_ROWS);
 });
 
-test('while the merchants load again, their list keeps the room of ten rows and the button for the rest', async ({
+test('while the merchants load again, their list keeps the room of its first rows', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 390, height: 900});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
-  await expect(list).toHaveCount(10);
+  await expect(list).toHaveCount(FIRST_ROWS);
   const {height} = await boxOf(byMerchant(page));
   const release = await holdRequests(page, '**/merchants/ranking?**');
   try {
@@ -147,20 +152,17 @@ test('while the merchants load again, their list keeps the room of ten rows and 
   } finally {
     release();
   }
-  await expect(list).toHaveCount(10);
+  await expect(list).toHaveCount(FIRST_ROWS);
 });
 
-test('a merchant takes the panel, says when it could not load, and closing returns to its row in the full list', async ({
+test('a merchant takes the panel, says when it could not load, and closing returns to its row in the grown list', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
-  await byMerchant(page)
-    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
-    .click();
-  await expect(list).toHaveCount(SHOP_COUNT);
+  await growList(list);
   await rateLimited(page, /\/merchants\/(?!ranking)[^/?]+(\?|$)/, {
     body: {statusCode: 429, message: 'Too Many Requests'},
   });
@@ -173,7 +175,7 @@ test('a merchant takes the panel, says when it could not load, and closing retur
   await details.getByRole('button', {name: 'Close'}).click();
   await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
   await expect(details).toHaveCount(0);
-  await expect(list).toHaveCount(SHOP_COUNT);
+  await expect(list).toHaveCount(GROWN_ROWS);
   await expect(list.nth(1).getByRole('link')).toBeFocused();
   await page.goForward();
   await expect(details).toBeVisible();
@@ -327,22 +329,18 @@ test('by keyboard every tab and row of a breakdown higher than the window is who
   await setTextSize(page, '150%');
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   const rows = byMerchant(page).getByRole('listitem').getByRole('link');
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(FIRST_ROWS);
   await expectLoaded(page);
   const beside = rowsBeside(page, 'merchant');
-  const more = byMerchant(page).getByRole('button', {name: `All ${SHOP_COUNT} merchants`});
   await groupBy(page, 'Merchant').focus();
   await page.keyboard.press('Tab');
   await expect(beside).toBeFocused();
-  for (let row = 0; row < 10; row++) {
+  for (let row = 0; row < FIRST_ROWS + 2; row++) {
     await page.keyboard.press('Tab');
     await expect(rows.nth(row)).toBeFocused();
     expect(await cutBy(beside, 0), `row ${row + 1}`).toBeLessThan(1);
   }
-  await page.keyboard.press('Tab');
-  await expect(more).toBeFocused();
-  expect(await cutBy(beside, 4), 'the button').toBeLessThan(1);
-  expect(await cutBy(pageScroller(page), 0), 'the button, in the window').toBe(0);
+  expect(await cutBy(pageScroller(page), 0), 'the last row, in the window').toBe(0);
 });
 
 test('by keyboard the last button of a merchant’s details is whole with its outline', async ({
@@ -359,22 +357,21 @@ test('by keyboard the last button of a merchant’s details is whole with its ou
   expect(await cutBy(details.getByRole('group', {name: 'Merchant details'}), 4)).toBe(0);
 });
 
-async function openFullList(page: Page) {
+async function openGrownList(page: Page) {
   const list = byMerchant(page).getByRole('listitem');
-  await byMerchant(page)
-    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
-    .click();
-  await expect(list).toHaveCount(SHOP_COUNT);
+  await growList(list);
+  await page.mouse.wheel(0, -6000);
+  await expect(list.first()).toBeInViewport({ratio: 1});
   return list;
 }
 
-test('while a slow next page loads, the full list and the picked day stay as they are', async ({
+test('while a slow next page loads, the grown list and the picked day stay as they are', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  await openFullList(page);
+  await openGrownList(page);
   const {chart, label} = spent(page);
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
@@ -393,7 +390,7 @@ test('while a slow next page loads, the full list and the picked day stay as the
     await chart.press('ArrowLeft');
     await expect(label).toHaveText('Spent, to 29 Oct');
     await expect(page).toHaveURL('/accounts');
-    expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
+    expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${GROWN_ROWS} at `))]);
   } finally {
     release();
   }
@@ -401,13 +398,13 @@ test('while a slow next page loads, the full list and the picked day stay as the
   await expect(page).toHaveURL('/accounts');
 });
 
-test('a merchant opened while a slow next page loads closes onto the full list it was opened from', async ({
+test('a merchant opened while a slow next page loads closes onto the grown list it was opened from', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  const list = await openFullList(page);
+  const list = await openGrownList(page);
   const release = await holdRequests(page, '**/assets/accounts-*.js');
   try {
     await page
@@ -420,7 +417,7 @@ test('a merchant opened while a slow next page loads closes onto the full list i
     await expect(details).toBeVisible();
     await details.getByRole('button', {name: 'Close merchant'}).click();
     await expect(details).toHaveCount(0);
-    await expect(list).toHaveCount(SHOP_COUNT);
+    await expect(list).toHaveCount(GROWN_ROWS);
   } finally {
     release();
   }
@@ -451,12 +448,12 @@ for (const [width, height, text] of [
       ['Tag', byTag(page)],
     ] as const) {
       await groupBy(page, name).click();
-      const more = region.getByRole('button', {name: /^All /});
-      await expect(more).toBeVisible();
+      const last = region.getByRole('listitem').last();
+      await expect(last).toBeVisible();
       expect((await boxOf(tabs)).y, name).toBeCloseTo(y, 0);
       await region.getByRole('listitem').first().hover();
       await page.mouse.wheel(0, 900);
-      await expect(more).toBeInViewport({ratio: 1});
+      await expect(last).toBeInViewport({ratio: 1});
       expect((await boxOf(tabs)).y, `${name}, scrolled to its end`).toBeCloseTo(y, 0);
       expect(await scrollTop(pageScroller(page))).toBe(pageTop);
       await groupBy(page, 'Category').click();
@@ -469,7 +466,7 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 1440, height: 720});
+  await page.setViewportSize({width: 1440, height: 600});
   await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
   await expectLoaded(page);
   await categoryRows(page).first().hover();
@@ -477,13 +474,13 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
 });
 
-test('Settings over the page leaves the full list open behind it and after it closes', async ({
+test('Settings over the page leaves the grown list open behind it and after it closes', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  await openFullList(page);
+  await openGrownList(page);
   const seen = await watchRows(byMerchant(page));
   await page.getByRole('link', {name: 'Settings', exact: true}).click();
   const settings = page.getByRole('dialog', {name: 'Settings'});
@@ -492,16 +489,16 @@ test('Settings over the page leaves the full list open behind it and after it cl
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await nextFrames(page);
-  expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
+  expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${GROWN_ROWS} at `))]);
 });
 
-test('Close keeps the place in the full list, also with another day picked meanwhile', async ({
+test('Close keeps the place in the grown list, also with another day picked meanwhile', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 700});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  const list = await openFullList(page);
+  const list = await openGrownList(page);
   await list.first().hover();
   await page.mouse.wheel(0, 900);
   const row = list.nth(20).getByRole('link');
@@ -519,14 +516,13 @@ test('Close keeps the place in the full list, also with another day picked meanw
   expect(await scrollTop(rowsBeside(page, 'merchant'))).toBe(before);
 });
 
-test('Back from a tag’s transactions returns to the full list, where it was, with focus on that tag', async ({
+test('Back from a tag’s transactions returns to the list where it was, with focus on that tag', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 600});
   await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01&by=tag');
   const list = byTag(page).getByRole('listitem');
-  await byTag(page).getByRole('button', {name: 'All 12 tags'}).click();
   await expect(list).toHaveCount(12);
   const eleventh = list.nth(10).getByRole('link');
   await list.first().hover();
@@ -540,45 +536,35 @@ test('Back from a tag’s transactions returns to the full list, where it was, w
   await expect(list).toHaveCount(12);
   await expect(eleventh).toBeFocused();
   expect(await scrollTop(rowsBeside(page, 'tag'))).toBe(before);
-
-  await page.goto('/');
-  await page.goto('/trends?period=2026-10-01&by=tag');
-  await expect(list).toHaveCount(10);
 });
 
-test('on a phone, Back from a one-off purchase returns to it under the full list of merchants, also after a merchant was opened', async ({
+test('on a phone, a merchant closes onto the grown list where it was, and Back from another page returns there', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
-  await byMerchant(page)
-    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
-    .click();
-  await expect(list).toHaveCount(SHOP_COUNT);
-  await list.nth(20).getByRole('link').click();
+  await growList(list);
+  const row = list.nth(70).getByRole('link');
+  await row.hover();
+  const before = await scrollTop(pageScroller(page));
+  await row.click();
   const details = page.getByRole('dialog', {name: 'Merchant', exact: true});
   await expect(details).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
-  await expect(list).toHaveCount(SHOP_COUNT);
-
-  const purchase = page
-    .getByRole('region', {name: 'One-off purchases'})
-    .getByRole('listitem')
-    .first()
-    .getByRole('link');
-  await list.first().hover();
-  await page.mouse.wheel(0, 20_000);
-  await purchase.hover();
-  const before = await scrollTop(pageScroller(page));
-  await purchase.click();
-  await expect(page).toHaveURL(/\/transactions/);
-  await page.goBack();
-  await expect(list).toHaveCount(SHOP_COUNT);
-  await expect(purchase).toBeFocused();
+  await expect(row).toBeFocused();
   expect(await scrollTop(pageScroller(page))).toBe(before);
+
+  await page
+    .getByRole('navigation', {name: 'Primary'})
+    .getByRole('link', {name: 'Home', exact: true})
+    .click();
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(list).toHaveCount(GROWN_ROWS);
+  await expect.poll(() => scrollTop(pageScroller(page))).toBe(before);
 });
 
 test('grouping by tag shows how much of the period is tagged and each tag’s share and change, and opens a tag’s transactions in the period', async ({
@@ -590,21 +576,16 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   await groupBy(page, 'Tag').click();
   await expect(page).toHaveURL('/trends?by=tag');
   const list = byTag(page).getByRole('listitem');
-  await expect(list).toHaveText(['Lisbon trip20%€240.00+€150.00']);
+  await expect(list).toHaveText(['Lisbon trip20%€240.00€150.00 more than usual']);
   await expect(taggedLine(page)).toHaveText('€240.00 tagged · 20% of your spending');
 
   await page.getByRole('button', {name: 'Previous month'}).click();
   await expect(taggedLine(page)).toHaveText('€700.00 tagged · 26% of your spending');
-  await expect(list).toHaveCount(10);
-  const all = byTag(page).getByRole('button', {name: 'All 12 tags'});
-  await all.focus();
-  await page.keyboard.press('Enter');
   await expect(list).toHaveCount(12);
-  await expect(list.nth(10).getByRole('link')).toBeFocused();
   await expect(list.last()).toHaveText('Example tag 12-€40.00New');
 
   await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(list).toHaveText(['Lisbon trip4%€90.00+€30.00']);
+  await expect(list).toHaveText(['Lisbon trip4%€90.00€30.00 more than usual']);
   await page.goBack();
   await page.goBack();
 
@@ -692,7 +673,9 @@ test('the tags wait for the period’s spending, which their shares are measured
   } finally {
     release();
   }
-  await expect(byTag(page).getByRole('listitem')).toHaveText(['Lisbon trip20%€240.00+€150.00']);
+  await expect(byTag(page).getByRole('listitem')).toHaveText([
+    'Lisbon trip20%€240.00€150.00 more than usual',
+  ]);
 });
 
 for (const {by, read, section, shows} of [
