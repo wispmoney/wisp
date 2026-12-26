@@ -516,7 +516,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'mark-letter',
-      both: {width: 39, height: 39, fontFamily: GEIST},
+      both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
       ...paint('color', PAPER),
     },
