@@ -61,7 +61,7 @@ export function ScrollArea({
       >
         {children}
       </BaseScrollArea.Viewport>
-      <BaseScrollArea.Scrollbar className='group/bar flex w-scrollbar touch-none justify-end py-px opacity-0 transition-opacity duration-change select-none data-hovering:opacity-100 data-scrolling:opacity-100'>
+      <BaseScrollArea.Scrollbar className='group/bar z-21 flex w-scrollbar touch-none justify-end py-px opacity-0 transition-opacity duration-change select-none data-hovering:opacity-100 data-scrolling:opacity-100'>
         <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-handle group-hover/bar:bg-ink-quiet' />
       </BaseScrollArea.Scrollbar>
     </BaseScrollArea.Root>

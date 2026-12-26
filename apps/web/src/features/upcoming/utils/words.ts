@@ -4,12 +4,14 @@ import {differenceInCalendarDays, format} from 'date-fns';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
-import {type KindSchedule, sumCents} from './schedule';
+import {sumCents} from './schedule';
 
 export const paymentsLabel = (count: number) => countLabel(count, 'payment');
+export const windowCount = (count: number, direction: RecurringSeriesDirection) =>
+  `${countLabel(count, direction === 'INCOME' ? 'payment' : 'bill')} in the next 30 days`;
 
 export const monthName = (date: string) => format(parseCalendarDate(date), 'MMMM');
 
@@ -36,37 +38,11 @@ export function lateDetail(date: string, today: string): FittingTexts {
   return [{text: `Expected ${shortDay(date, today)} · ${late}`}, {text: late}];
 }
 
-const MONTH_LINE = {
-  EXPENSE: {left: 'left to pay', done: 'paid'},
-  INCOME: {left: 'still to come', done: 'received'},
-} as const;
-
-export function monthLine(
-  {leftCents, paidCents}: KindSchedule,
+export const signedCents = (
+  cents: number,
   direction: RecurringSeriesDirection,
-  today: string,
   currency: string | null,
-): {whole: FittingTexts; halves: [FittingTexts, FittingTexts]} {
-  const month = monthName(today);
-  const {left, done} = MONTH_LINE[direction];
-  const exact = (cents: number) => formatMoney(cents / 100, currency);
-  const whole = (cents: number) => formatWholeMoney(cents / 100, currency);
-  return {
-    whole: [
-      {text: `${exact(leftCents)} ${left} in ${month} · ${exact(paidCents)} ${done}`},
-      {text: `${whole(leftCents)} ${left} in ${month} · ${whole(paidCents)} ${done}`},
-      {text: `${whole(leftCents)} ${left} · ${whole(paidCents)} ${done}`},
-    ],
-    halves: [
-      [
-        {text: `${exact(leftCents)} ${left} in ${month}`},
-        {text: `${whole(leftCents)} ${left} in ${month}`},
-        {text: `${whole(leftCents)} ${left}`},
-      ],
-      [{text: `${exact(paidCents)} ${done}`}, {text: `${whole(paidCents)} ${done}`}],
-    ],
-  };
-}
+) => `${direction === 'INCOME' && cents > 0 ? '+' : ''}${formatMoney(cents / 100, currency)}`;
 
 export function signedTotal(
   items: readonly MonthItem[],
@@ -74,7 +50,7 @@ export function signedTotal(
   currency: string | null,
 ) {
   if (items.every(({cents}) => cents === null)) return null;
-  return `${direction === 'INCOME' ? '+' : ''}${formatMoney(sumCents(items) / 100, currency)}`;
+  return signedCents(sumCents(items), direction, currency);
 }
 
 export const dayTotal = (...[items, ...rest]: Parameters<typeof signedTotal>) =>

@@ -22,7 +22,11 @@ export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?
   const full = texts[0].text;
   const shown = texts[whole ? at : Math.min(at, texts.length - 1)]?.text ?? '';
   return (
-    <span ref={line} className='relative block overflow-hidden'>
+    <span
+      ref={line}
+      data-shortened={shown !== full || undefined}
+      className='relative block overflow-hidden'
+    >
       {shown !== full && <span className='sr-only'>{full}</span>}
       <span aria-hidden={shown !== full || undefined} className='block truncate'>
         {shown}

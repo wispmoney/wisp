@@ -9,6 +9,10 @@ export const figureOf = (page: Page) =>
   page.getByRole('region', {
     name: /^((Bills|Income) in the next 30 days|Monthly bills cost about)$/,
   });
+export const leftThisMonth = (page: Page) =>
+  page.getByRole('paragraph').filter({hasText: /^(Left to pay|Still to come) in /});
+export const doneThisMonth = (page: Page) =>
+  page.getByRole('button', {name: /^(Paid|Received) in /});
 export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});
 export const calendarDay = (page: Page, date: string) =>
   calendar(page).locator(`[data-day="${date}"]`);
