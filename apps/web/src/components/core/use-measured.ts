@@ -1,6 +1,7 @@
 import {type RefObject, useEffectEvent, useLayoutEffect} from 'react';
 
 export const widthOf = (element: Element) => element.getBoundingClientRect().width;
+export const heightOf = (element: Element) => element.getBoundingClientRect().height;
 
 export function useMeasured<E extends Element>(
   ref: RefObject<E | null>,
