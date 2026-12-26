@@ -76,19 +76,21 @@ export async function wheelTo(over: Locator, target: Locator, by = 400) {
   await placeSettled(target);
 }
 
-export async function openListedSeries(page: Page, name: string) {
-  await row(allRecurring(page), name).getByRole('button').click();
+async function openRow(listed: Locator, name: string) {
+  const page = listed.page();
+  await listed.getByRole('button').first().click();
   await expect(detail(page)).toContainText(name);
   await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
 }
+
+export const openListedSeries = (page: Page, name: string) =>
+  openRow(row(allRecurring(page), name), name);
 
 export async function openSeries(page: Page, name: string) {
   const paid = page.getByRole('button', {name: /^Paid in /, expanded: false});
   await expect(row(page, name).or(paid).first()).toBeVisible();
   if ((await row(page, name).count()) === 0) await paid.click();
-  await row(page, name).first().getByRole('button').first().click();
-  await expect(detail(page)).toContainText(name);
-  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+  await openRow(row(page, name).first(), name);
 }
 
 export async function expectPropertiesOnOneLine(page: Page) {

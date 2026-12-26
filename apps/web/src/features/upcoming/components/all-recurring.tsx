@@ -85,12 +85,14 @@ export function AllRecurring({
         {failed ?? (lists ? <AllPayments lists={lists} {...list} /> : <AllPaymentsBones />)}
       </TabPanel>
       <TabPanel value='changes' tabIndex={-1}>
-        <RecurringChanges
-          month={month}
-          firstMonth={lists && firstMonthOf(lists)}
-          onMonth={(next) => onShow({month: next})}
-          {...list}
-        />
+        {failed ?? (
+          <RecurringChanges
+            month={month}
+            firstMonth={lists && firstMonthOf(lists)}
+            onMonth={(next) => onShow({month: next})}
+            {...list}
+          />
+        )}
       </TabPanel>
       <TabPanel value='hidden' tabIndex={-1}>
         {failed ?? (lists ? <HiddenPayments lists={lists} {...list} /> : <HiddenBones />)}

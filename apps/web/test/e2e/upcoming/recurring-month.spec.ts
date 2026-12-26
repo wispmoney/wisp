@@ -266,7 +266,8 @@ for (const viewport of [
     test('All recurring takes focus at its title, and Close, Escape or the browser’s Back returns it to its button', async ({
       page,
     }) => {
-      await page.goto('/upcoming');
+      await page.goto('/');
+      await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
       const all = page.getByRole('button', {name: 'All recurring', exact: true});
       await expect(all).toBeEnabled();
       const ways = [
@@ -284,6 +285,12 @@ for (const viewport of [
         await expect(page).toHaveURL(/\/upcoming$/);
         await expect(all).toBeFocused();
       }
+      await page.keyboard.press('Enter');
+      await expect(allRecurring(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(allRecurring(page)).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/:\d+\/$/);
     });
 
     test('a payment opened by keyboard takes focus, and Escape returns it to its row', async ({

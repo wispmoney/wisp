@@ -64,7 +64,7 @@ function comingItems(lists: RecurringSeriesLists, expected: RecurringExpectedPay
   return expected.payments
     .flatMap(({date, amount, series: {key}}): MonthItem[] => {
       const series = shown.get(key);
-      if (!series) return [];
+      if (!series || date < series.nextExpectedDate) return [];
       const cents = amount === null ? null : toCents(amount);
       return [{id: `${key}-${date}`, series, date, kind: 'coming', cents}];
     })

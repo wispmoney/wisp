@@ -104,7 +104,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, answers, read, listsRead, isSettled} = useUpcomingAnswers(today, {
+  const {lists, expected, read, listsRead, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
     readsLists: view !== undefined,
   });
@@ -128,12 +128,13 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const isAccepted = (figures: {baseCurrency: string | null}[]) =>
     all.length === 0 || figures.every(({baseCurrency}) => accepted(baseCurrency));
   const areListsAccepted = lists !== undefined && isAccepted([lists.expenses, lists.income]);
-  const areAnswersAccepted =
-    answers !== undefined &&
-    isAccepted([answers.lists.expenses, answers.lists.income, answers.expected]);
+  const isExpectedAccepted = expected !== undefined && isAccepted([expected]);
   const schedule = useMemo(
-    () => (answers && areAnswersAccepted ? scheduleOf(answers.lists, answers.expected) : undefined),
-    [answers, areAnswersAccepted],
+    () =>
+      lists && areListsAccepted && expected && isExpectedAccepted
+        ? scheduleOf(lists, expected)
+        : undefined,
+    [lists, areListsAccepted, expected, isExpectedAccepted],
   );
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
@@ -178,6 +179,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
+  const isLost = opened === null && listsFailure !== undefined;
   const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
   const panel = (
     <SeriesPanel
@@ -205,7 +207,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       seriesOpener={address.seriesOpener}
       allOpener={address.allOpener}
       returnFocus={address.returnFocus}
-      paymentId={search.payment ?? null}
+      paymentId={(!isLost && search.payment) || null}
       onPayment={showPayment}
     />
   );

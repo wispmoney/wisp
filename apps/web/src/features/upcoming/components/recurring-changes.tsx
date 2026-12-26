@@ -2,7 +2,6 @@ import {ChevronLeft, ChevronRight, Repeat} from 'lucide-react';
 import {useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {FittingText} from '@/components/core/fitting-text';
 import {IconButton} from '@/components/core/icon-button';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
@@ -89,7 +88,7 @@ function Changes({month, today, rows}: {month: string; today: string; rows: Seri
             key={`${change.kind} ${change.series.key}`}
             rows={rows}
             series={change.series}
-            detail={<FittingText texts={detail} />}
+            wrappingDetail={detail}
             {...row}
           />
         );

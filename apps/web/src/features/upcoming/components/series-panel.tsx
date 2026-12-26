@@ -3,6 +3,7 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
+import {KeepsFolds} from '@/components/core/fold';
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
@@ -83,8 +84,12 @@ export function SeriesPanel({
   }
   const [reopenedLayer, setReopenedLayer] = useState<number>();
   if (paymentId && reopenedLayer !== last.layer) setReopenedLayer(last.layer);
-  const [table, setTable] = useState<{visit: number; title: string}>();
-  const tableTitle = last.shown && table?.visit === last.visit ? table.title : undefined;
+  const [tableVisit, setTableVisit] = useState<number>();
+  const isTable = last.shown !== null && tableVisit === last.visit;
+  const {loaded} = useListedTransactions(
+    useGetRecurringPayments(last.shown?.series.key ?? '', {enabled: false}),
+  );
+  const [folds, setFolds] = useState<{layer: number; open: readonly string[]}>();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const placeRef = useRef<ListPlace | null>(null);
   const latestPayment = useRef(paymentId);
@@ -96,6 +101,8 @@ export function SeriesPanel({
   const opener = last.view ? allOpener : seriesOpener;
   const back = last.view && last.shown ? onBack : undefined;
   const title = last.shown ? 'Recurring payment' : 'All recurring';
+  const tableTitle =
+    last.shown && isTable ? chartTitle(paymentPoints(last.shown.series, loaded).length) : undefined;
   return (
     <>
       {paymentId === null && (
@@ -109,7 +116,7 @@ export function SeriesPanel({
           opener={opener}
           returnTo={() => (latestPayment.current === null ? opener() : false)}
           onClose={onClose}
-          onBack={tableTitle ? () => setTable(undefined) : back}
+          onBack={tableTitle ? () => setTableVisit(undefined) : back}
         >
           <StepMovement
             step={last.shown ? `payment ${last.visit}` : 'all'}
@@ -119,7 +126,12 @@ export function SeriesPanel({
               <div ref={setSlot} />
             ) : (
               <KeepsPlace placeRef={placeRef} layer={last.layer}>
-                {allRecurring}
+                <KeepsFolds
+                  open={folds?.layer === last.layer ? folds.open : NONE_OPEN}
+                  onChange={(open) => setFolds({layer: last.layer, open})}
+                >
+                  {allRecurring}
+                </KeepsFolds>
               </KeepsPlace>
             )}
           </StepMovement>
@@ -133,8 +145,8 @@ export function SeriesPanel({
           open={last.open}
           slot={slot}
           onClose={onClose}
-          isTable={tableTitle !== undefined}
-          onTable={(title) => setTable({visit: last.visit, title})}
+          isTable={isTable}
+          onTable={() => setTableVisit(last.visit)}
           returnFocus={last.view ? () => allOpener()?.focus({preventScroll: true}) : returnFocus}
           paymentId={paymentId}
         />
@@ -142,6 +154,8 @@ export function SeriesPanel({
     </>
   );
 }
+
+const NONE_OPEN: readonly string[] = [];
 
 type ListPlace = {layer: number; top: number};
 
@@ -191,7 +205,7 @@ function Session({
   open: boolean;
   slot: HTMLElement | null;
   isTable: boolean;
-  onTable: (title: string) => void;
+  onTable: () => void;
 }) {
   const [opened] = useState(series);
   const [firstAwaited, setFirstAwaited] = useState(awaited);
@@ -235,7 +249,7 @@ function Session({
                 points={points}
                 updates={updates}
                 chart={{Chart: loading.content?.PaymentChart, failure: loading.failure}}
-                onTable={() => onTable(chartTitle(points.length))}
+                onTable={onTable}
                 onOpenPayment={onPayment}
               />
             )}

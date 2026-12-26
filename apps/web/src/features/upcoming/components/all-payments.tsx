@@ -1,14 +1,14 @@
-import type {BankTransactionCategory, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
-import {FittingText, type FittingTexts} from '@/components/core/fitting-text';
+import type {FittingTexts} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
 import {GroupHeading} from '@/components/core/group-heading';
 import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {Total} from '@/components/core/total';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
 import {formatMoney, toCents} from '@/utils/money';
@@ -22,11 +22,6 @@ import {SeriesRow, type SeriesRows} from './series-row';
 
 const UNCATEGORIZED = 'UNCATEGORIZED';
 const COST = 'Monthly bills cost about';
-
-const categoryLabel = (key: string) =>
-  key === UNCATEGORIZED
-    ? 'Uncategorized'
-    : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory].label;
 
 const monthlyCents = ({monthlyEquivalent}: RecurringSeries) =>
   monthlyEquivalent === null ? 0 : toCents(monthlyEquivalent);
@@ -66,7 +61,7 @@ export function PastRow({
     <SeriesRow
       rows={rows}
       series={series}
-      detail={<FittingText texts={endOf(series, today)} />}
+      wrappingDetail={endOf(series, today)}
       amount={signed(series, formatMoney(series.latestAmount, series.currency))}
       hint={paidAgain(series, today)}
       look='past'
@@ -134,14 +129,10 @@ export function AllPayments({
         key={series.key}
         rows={rows}
         series={series}
-        detail={
-          <FittingText
-            texts={[
-              {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
-              {text: `Next ${next}`},
-            ]}
-          />
-        }
+        wrappingDetail={[
+          {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
+          {text: `Next ${next}`},
+        ]}
         amount={signed(
           series,
           monthlyEquivalent === null ? formatAmount(series) : money(monthlyCents(series)),
@@ -177,7 +168,7 @@ export function AllPayments({
       )}
       {ended.length > 0 && (
         <div>
-          <Fold title={`${ended.length} ended`}>
+          <Fold name='ended' title={`${ended.length} ended`}>
             <ul aria-label='Ended' className='pb-4'>
               {ended.map((series) => (
                 <PastRow key={series.key} series={series} today={today} rows={rows} />

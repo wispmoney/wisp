@@ -1,5 +1,5 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import {type QueryKey, useMutation, useQueryClient} from '@tanstack/react-query';
+import type {RecurringSeries, RecurringSeriesLists, StandsOut} from '@wisp/contracts';
 import {useCallback, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
@@ -22,7 +22,19 @@ import {
 
 export type SavePlace = ChangeKind | 'answer';
 
-type Save = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
+type StandsOutAnswers = [QueryKey, StandsOut | undefined][];
+type Save = {
+  change: SeriesChange;
+  target: RecurringSeries;
+  place: SavePlace;
+  standsOut: StandsOutAnswers;
+};
+
+const withoutSeries = (answer: StandsOut | undefined, key: string) =>
+  answer && {
+    ...answer,
+    items: answer.items.filter((item) => !('series' in item) || item.series.key !== key),
+  };
 
 export function useUpdateRecurringSeries(series: RecurringSeries) {
   const queryClient = useQueryClient();
@@ -38,6 +50,13 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     answer: useFailureReport(failedTexts('cancelled', series)),
   };
   const [failedAnswer, setFailedAnswer] = useState<SeriesChange | null>(null);
+  const showOnHome = async ({change, standsOut}: Save) => {
+    if (change.kind !== 'hidden') return;
+    const {to: isHidden, series} = change;
+    await queryClient.cancelQueries({queryKey: dashboardQueryKeys.standsOutRoot});
+    for (const [queryKey, answer] of standsOut)
+      queryClient.setQueryData(queryKey, isHidden ? withoutSeries(answer, series.key) : answer);
+  };
   const refresh = ({change}: Save) =>
     Promise.all([
       queryClient.invalidateQueries({
@@ -51,7 +70,10 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
       const {url, body} = requestOf(change, target);
       await api.patch<void>(url, body, {failsInPlace: true});
     },
-    onSuccess: (_, save) => refresh(save),
+    onSuccess: async (_, save) => {
+      await showOnHome(save);
+      await refresh(save);
+    },
     onError: (_, save) => void refresh(save),
   });
 
@@ -74,7 +96,7 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
         listed.find(({key}) => key === change.series.key) ??
         relinkedSeries(change.series, listed, known) ??
         change.series;
-      return save({change: inverseOf(change), target, place: change.kind}, true);
+      return save({...next, change: inverseOf(change), target, place: change.kind}, true);
     };
     notice.close(id);
     notice(savedText(change), isUndo ? {} : {id, action: {label: 'Undo', run: undo}});
@@ -93,7 +115,17 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
 
   return {
     update: (change: SeriesChange, place: SavePlace = change.kind) =>
-      save({change, target: change.series, place}, false),
+      save(
+        {
+          change,
+          target: change.series,
+          place,
+          standsOut: queryClient.getQueriesData<StandsOut>({
+            queryKey: dashboardQueryKeys.standsOutRoot,
+          }),
+        },
+        false,
+      ),
     isPending,
     saving: isPending ? (variables ?? null) : null,
     failures,
