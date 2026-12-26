@@ -419,19 +419,15 @@ export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
 export const brokenAmounts = (scope: Page | Locator) =>
   ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
     (root, wholePage) =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>(
-          wholePage
-            ? 'main .numeric, main .figure, [role="dialog"] .numeric, [role="dialog"] .figure'
-            : '.numeric, .figure',
-        ),
-      )
-        .concat(
-          Array.from(root.querySelectorAll<HTMLElement>('.tabular-nums, .tabular-nums *')).filter(
+      (wholePage ? [...root.querySelectorAll('main, [role="dialog"]')] : [root])
+        .flatMap((part) => [
+          ...part.querySelectorAll('.numeric, .figure'),
+          ...[...part.querySelectorAll('.tabular-nums, .tabular-nums *')].filter(
             (element) =>
-              element.children.length === 0 && /^\d[\d.,]*$/.test(element.innerText.trim()),
+              element.children.length === 0 && /^\d[\d.,]*$/.test(element.textContent.trim()),
           ),
-        )
+        ])
+        .filter((element) => element instanceof HTMLElement)
         .filter(
           (element) =>
             element.offsetParent !== null &&
