@@ -196,7 +196,11 @@ export function SpendingReading({
             if (opensNewTab(event)) return;
             event.preventDefault();
             setTableOpen(false);
-            leave({part, name: 'daily'}, {to: '/transactions', search: to}, {day: dayToPick(date)});
+            leave(
+              {part, name: 'daily'},
+              {to: '/transactions', search: to},
+              pickedDay.takeAlong(dayToPick(date)),
+            );
           }}
         />
       )}

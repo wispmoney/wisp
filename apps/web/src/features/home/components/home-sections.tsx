@@ -20,8 +20,6 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldAnswer} from '@/hooks/use-held-answer';
 import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
-import {useLocalDate} from '@/hooks/use-local-date';
-import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useNow} from '@/hooks/use-now';
 import {useFocusOpener} from '@/hooks/use-opener';
 import {usePickedDay} from '@/hooks/use-picked-day';
@@ -29,6 +27,7 @@ import {usePickedDay} from '@/hooks/use-picked-day';
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useFirstVisit} from '../hooks/use-first-visit';
+import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
@@ -67,6 +66,7 @@ export function HomeSections({
   known,
   band,
   search,
+  chosen,
   mayBeEmpty,
 }: {
   connections: BankConnection[] | undefined;
@@ -75,10 +75,11 @@ export function HomeSections({
   known: boolean;
   band?: ReactNode;
   search: HomeSearch;
+  chosen: HomePeriod;
   mayBeEmpty: boolean;
 }) {
-  const today = useLocalDate();
-  const startDay = useMonthStartDay();
+  const {calendar, asked, isAsked, scope, keptWith} = chosen;
+  const {today, startDay} = calendar;
   const now = useNow();
   const wide = useWide();
   const hasBand = band !== undefined;
@@ -97,11 +98,7 @@ export function HomeSections({
   const accepted = useFiguresCurrencyAccepted();
   const isVisitInTime = useIsInTime('visit');
 
-  const calendar = {today, startDay};
-  const isAsked = search.period !== undefined;
-  const asked = shownPeriod(isAsked ? search : {period: search.day}, calendar);
   const {accounts} = search;
-  const scope = {accounts, period: isAsked ? asked.query : undefined};
   const reading = useSpendingReading(today, scope);
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
@@ -148,7 +145,7 @@ export function HomeSections({
   });
 
   const missing = (pace && noPaceData(pace, period)) ?? undefined;
-  const pickedDay = usePickedDay(search.day);
+  const pickedDay = usePickedDay(search.day, keptWith(period));
   const inPeriod = pace && periodDays(pace, today);
   const counted = (inPeriod && countedDays(inPeriod, pickedDay.day)) ?? undefined;
   const isPartOfPeriod = (day: string | undefined) =>
@@ -271,6 +268,7 @@ export function HomeSections({
   };
 
   const rangeRoom = <CountedRange period={period} />;
+  const usualRoom = view.categories === 'categories' ? 0 : counts.categoriesRoom;
 
   const content: Record<HomeSectionKey, ReactNode> = {
     categories: pace && (
@@ -284,10 +282,11 @@ export function HomeSections({
             chosen={accounts}
             onReset={pickedDay.reset}
             remembersAs={view.categories}
+            usualRoom={usualRoom}
           />
         ) : (
           <HomeSection part='categories' note={rangeRoom}>
-            <RememberedRoom as={`${view.categories}Room`}>
+            <RememberedRoom as={`${view.categories}Room`} height={usualRoom}>
               <SectionNote>{missing?.detail ?? 'No spending in this period.'}</SectionNote>
             </RememberedRoom>
           </HomeSection>
@@ -320,7 +319,7 @@ export function HomeSections({
     latest: "Couldn't load your latest transactions",
   };
   const heights: Partial<Record<HomeSectionKey, number>> = {
-    categories: counts[`${seen('categories')}Room`],
+    categories: Math.max(usualRoom, counts[`${seen('categories')}Room`]),
     latest: counts[`${seen('latest')}Room`],
     needs: counts.needsRoom,
     standsOut: counts.standsOutRoom,
@@ -382,6 +381,7 @@ export function HomeSections({
           <KeptRoom
             key={key}
             isLoading={loaded[key] === undefined && !saysFailed(key)}
+            remembersAs={key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
             isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}

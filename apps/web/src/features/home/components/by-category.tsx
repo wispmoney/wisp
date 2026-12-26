@@ -37,6 +37,7 @@ export function ByCategory({
   chosen,
   onReset,
   remembersAs,
+  usualRoom,
 }: {
   pace: ScopedSpendingPace;
   period: ShownPeriod;
@@ -45,6 +46,7 @@ export function ByCategory({
   chosen: string[] | undefined;
   onReset: () => void;
   remembersAs: 'categories' | 'chosenCategories';
+  usualRoom: number;
 }) {
   const linkFrom = useOpenerLinks('categories');
   const {categories, through, isPicked, share} = counted;
@@ -79,7 +81,7 @@ export function ByCategory({
         />
       }
     >
-      <RememberedRoom as={`${remembersAs}Room`}>
+      <RememberedRoom as={`${remembersAs}Room`} height={usualRoom}>
         {categories.length === 0 ? (
           <SectionNote>No spending in this period.</SectionNote>
         ) : (

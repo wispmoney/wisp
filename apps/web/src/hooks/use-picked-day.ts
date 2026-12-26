@@ -1,10 +1,12 @@
 import {useRef, useState} from 'react';
 
-import {useKeepInEntry, useShownEntry} from './use-shown-entry';
+import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 type Day = string | undefined;
 
-export function usePickedDay(savedDay: Day) {
+const dayAlone = (day: Day): Kept => ({search: {day}});
+
+export function usePickedDay(savedDay: Day, keptWith = dayAlone) {
   const keep = useKeepInEntry();
   const {__TSR_index: entry} = useShownEntry();
   const [reading, setReading] = useState<{entry: number; day: Day} | null>(null);
@@ -19,7 +21,7 @@ export function usePickedDay(savedDay: Day) {
   };
   const save = () => {
     if (!unsaved.current) return;
-    void keep({search: unsaved.current});
+    void keep(keptWith(unsaved.current.day));
     unsaved.current = null;
   };
   const reset = () => {
@@ -28,9 +30,9 @@ export function usePickedDay(savedDay: Day) {
     chart.current?.focus({preventScroll: true});
   };
   const day = isHere ? reading.day : savedDay;
-  const takeAlong = () => {
+  const takeAlong = (along = day) => {
     unsaved.current = null;
-    return {day};
+    return keptWith(along);
   };
   return {day, read, save, reset, takeAlong, chart};
 }

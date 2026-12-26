@@ -27,6 +27,7 @@ const FIRST = {
   needsRoom: 0,
   standsOut: 3,
   standsOutRoom: 0,
+  standsOutSectionRoom: 0,
   due: 3,
   dueMore: 0,
   dueRoom: 0,
