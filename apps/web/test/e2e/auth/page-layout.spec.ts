@@ -10,7 +10,7 @@ import {
   test,
 } from '../../fixtures';
 import {resetLinkFor} from '../../utils/access-pages';
-import {loseConnection, worstCaseReply} from '../../utils/api-mocks';
+import {holdRequests, loseConnection, worstCaseReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
@@ -342,11 +342,10 @@ test.describe('Pages for people who are not logged in', () => {
     await page.setViewportSize({width: 320, height: HEIGHT});
     await setTextSize(page, '150%');
     await page.goto('/signup');
-    const {email, password, submit} = signupForm(page);
+    const form = signupForm(page);
+    const {email, password, submit} = form;
     const atRest = await formPlaces(page);
-    await email.fill('someone@yopmail.com');
-    await password.fill('123');
-    await submit.click();
+    await form.signUp({email: 'someone@yopmail.com', password: '123'});
     const short = page.getByText('Too short. Must be at least 8 characters.');
     await expect(short).toBeVisible();
     const tooShort = await formPlaces(page);
@@ -364,6 +363,50 @@ test.describe('Pages for people who are not logged in', () => {
     await expect(disposable).toBeHidden();
     expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
   });
+
+  for (const [width, text] of [
+    [390, '100%'],
+    [1440, '100%'],
+    [320, '150%'],
+  ] satisfies [number, string][])
+    test(`a code refused again moves nothing, also while its answer is awaited, at ${width}px and ${text} text`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({width, height: HEIGHT});
+      await setTextSize(page, text);
+      await openCodeStep(page, request);
+      await settled(page, 'Enter your code');
+      const {code} = loginForm(page);
+      const button = page.locator('form button[type=submit]');
+      const places = async () => [await boxOf(code), await boxOf(button)];
+      const refused = page.getByRole('alert').filter({hasText: "That code didn't work."});
+      const atRest = await places();
+      await code.fill('000000');
+      await button.click();
+      await expect(refused).toBeVisible();
+      await expectLoaded(page);
+      const refusedAt = await places();
+      expect(refusedAt[0].y).toBeGreaterThan(atRest[0].y);
+
+      const pressAgain = async () => {
+        const release = await holdRequests(page, '**/auth/login', {times: 1});
+        try {
+          await button.click();
+          await expect(button).toHaveAttribute('aria-busy', 'true');
+          await expect(refused).toBeHidden();
+          expect(layoutShifts(refusedAt, await places())).toEqual([]);
+        } finally {
+          release();
+        }
+        await expect(refused).toBeVisible();
+        await expectLoaded(page);
+        expect(layoutShifts(refusedAt, await places())).toEqual([]);
+      };
+      await pressAgain();
+      await code.fill('111111');
+      await pressAgain();
+    });
 
   test('a title shrinks by 15% at most to fit one line, also with large text', async ({page}) => {
     await page.setViewportSize({width: 320, height: HEIGHT});

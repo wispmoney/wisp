@@ -5,8 +5,6 @@ import {cn} from '@/utils/cn';
 import {FormMessage, type FormMessageContent} from './form-message';
 import {heightOf} from './use-measured';
 
-type SubmitEvent = Parameters<NonNullable<ComponentProps<'form'>['onSubmit']>>[0];
-
 type StepFormProps = Pick<ComponentProps<'form'>, 'onSubmit'> & {
   message: FormMessageContent | null;
   messageId?: string;
@@ -19,18 +17,9 @@ const holdRoom = ({currentTarget}: FormEvent<HTMLFormElement>) => {
     part.style.minHeight = `${heightOf(part)}px`;
 };
 
-const giveRoomBack = (form: HTMLFormElement) => {
-  for (const part of form.querySelectorAll<HTMLElement>('[style*="min-height"]'))
-    part.style.minHeight = '';
-};
-
 export function StepForm({message, messageId, action, children, onSubmit}: StepFormProps) {
-  const submit = (event: SubmitEvent) => {
-    giveRoomBack(event.currentTarget);
-    onSubmit?.(event);
-  };
   return (
-    <form onInputCapture={holdRoom} onSubmit={submit} noValidate>
+    <form onInputCapture={holdRoom} onSubmitCapture={holdRoom} onSubmit={onSubmit} noValidate>
       {children && <div className='flex flex-col gap-5.25'>{children}</div>}
       <FormMessage id={messageId} message={message} />
       {action}
