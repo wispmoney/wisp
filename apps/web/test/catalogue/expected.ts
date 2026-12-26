@@ -1681,7 +1681,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'choice-bones-marked',
       part: '[role="status"] > :last-child > :first-child',
       both: {width: 32, height: 32},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'choice-bones-leading-on',
