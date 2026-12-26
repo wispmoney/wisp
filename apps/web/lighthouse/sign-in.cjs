@@ -17,7 +17,7 @@ const HOME_ACCOUNTS = seeded('HOME_ACCOUNTS');
 // docs/ci-and-images.md, "What each job covers": the seeded data is dated October 2026, so each page's URL and
 // main figure show data whatever today's date is.
 const SIGNED_IN_PAGES = {
-  '/': {account: HOME, figure: '[data-home-part="spending"] .figure'},
+  '/': {account: HOME, figure: 'main section[aria-label="Spending"] .figure'},
   '/transactions': {account: HOME_ACCOUNTS, figure: '[data-transaction-row]'},
   '/trends': {account: HOME, figure: 'main section li .figure'},
   '/upcoming': {account: RECURRING, figure: 'main section .figure'},
