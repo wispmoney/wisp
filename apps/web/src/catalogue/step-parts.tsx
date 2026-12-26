@@ -151,7 +151,7 @@ function StepPages() {
 function PageArea() {
   const [isShown, setIsShown] = useState(false);
   return (
-    <>
+    <div className='mt-2.5'>
       <Button variant='soft' data-sample='scroll-page-open' onClick={() => setIsShown(true)}>
         A page that scrolls as a whole
       </Button>
@@ -167,7 +167,7 @@ function PageArea() {
           </ScrollArea>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
