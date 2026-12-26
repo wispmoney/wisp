@@ -3085,7 +3085,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
-    {sample: 'numbered-steps-bones', both: {height: 132}},
     {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
   ],
   'Page of steps': [

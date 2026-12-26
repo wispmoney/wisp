@@ -6,7 +6,7 @@ import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
-import {NumberedStepBones, NumberedSteps} from '@/components/core/numbered-steps';
+import {NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
@@ -496,12 +496,9 @@ function FileParts() {
           <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
         </div>
       </Specimen>
-      <Specimen state='A single step, and steps that load'>
+      <Specimen state='A single step'>
         <div data-sample='numbered-steps-single'>
           <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />
-        </div>
-        <div data-sample='numbered-steps-bones'>
-          <NumberedStepBones label='Loading steps…' count={3} />
         </div>
       </Specimen>
     </Specimens>

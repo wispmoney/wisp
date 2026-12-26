@@ -149,15 +149,13 @@ export function SearchList(props: SearchListProps) {
           mark={item.mark}
           checked={checked}
           cut={leadsOn}
+          note={item.note}
           failure={
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
         >
           {item.label}
         </ChoiceLabel>
-        {item.note !== undefined && (
-          <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>{item.note}</span>
-        )}
         {leadsOn && (
           <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
         )}

@@ -49,7 +49,7 @@ export function StepFrame({
       label={label}
       isPage
       className='h-dvh bg-paper'
-      viewportClassName='scroll-pt-step-top scroll-pb-24 overscroll-auto'
+      viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
     >
       <main>
         <StepSheet

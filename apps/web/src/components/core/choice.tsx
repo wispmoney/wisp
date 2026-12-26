@@ -89,32 +89,45 @@ export function ChoiceLabel({
   checked,
   cut = false,
   failure,
+  note,
   children,
 }: {
   mark?: ReactNode;
   checked: boolean;
   cut?: boolean;
   failure?: FailureInPlace;
+  note?: string;
   children: ReactNode;
 }) {
+  const label = (
+    <span
+      className={cn(
+        'min-w-0',
+        note === undefined && 'flex-1',
+        cut ? 'truncate' : 'wrap-anywhere',
+        checked && 'text-action',
+      )}
+    >
+      {failure ? (
+        <GivesWay announced={false} failure={failure} className='text-message'>
+          <span className='text-choice'>{children}</span>
+        </GivesWay>
+      ) : (
+        children
+      )}
+    </span>
+  );
   return (
     <>
       {mark}
-      <span
-        className={cn(
-          'min-w-0 flex-1',
-          cut ? 'truncate' : 'wrap-anywhere',
-          checked && 'text-action',
-        )}
-      >
-        {failure ? (
-          <GivesWay announced={false} failure={failure} className='text-message'>
-            <span className='text-choice'>{children}</span>
-          </GivesWay>
-        ) : (
-          children
-        )}
-      </span>
+      {note === undefined ? (
+        label
+      ) : (
+        <span className='flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3'>
+          {label}
+          <span className='text-detail text-ink-quiet tabular-nums'>{note}</span>
+        </span>
+      )}
     </>
   );
 }

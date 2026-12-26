@@ -820,6 +820,7 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
+  --spacing-step-foot: max(96px, var(--page-foot, 0px) + 12px);
   --spacing-step-quiet: calc(
     max(var(--spacing-link), 1.5 * var(--text-link)) + 6px + max(env(safe-area-inset-bottom), 8px)
   );

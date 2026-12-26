@@ -38,10 +38,10 @@ function YourLayouts({
   emptied: RefObject<HTMLElement | null>;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const focusAfter = (index: number) => {
-    const buttons = [...(list.current?.querySelectorAll('button') ?? [])];
-    buttons.splice(index, 1);
-    (buttons[index] ?? buttons[buttons.length - 1] ?? emptied.current)?.focus();
+  const neighbourOf = (index: number) => {
+    const buttons = list.current!.querySelectorAll('button');
+    const neighbour = buttons[index + 1] ?? buttons[index - 1];
+    return () => (neighbour?.isConnected ? neighbour : emptied.current)?.focus();
   };
   return (
     <section aria-labelledby='your-layouts'>
@@ -50,7 +50,7 @@ function YourLayouts({
       </h2>
       <ul ref={list} aria-labelledby='your-layouts' className='divide-y divide-rule'>
         {layouts.map((layout, index) => (
-          <LayoutRow key={layout.id} layout={layout} onRemoved={() => focusAfter(index)} />
+          <LayoutRow key={layout.id} layout={layout} focusNext={() => neighbourOf(index)} />
         ))}
       </ul>
     </section>
@@ -62,7 +62,7 @@ function addedDay(createdAt: string) {
   return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
 }
 
-function LayoutRow({layout, onRemoved}: {layout: BankImportLayout; onRemoved: () => void}) {
+function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: () => () => void}) {
   const {bankName} = layout;
   const {removeLayout} = useRemoveLayout();
   const [isRemoving, setIsRemoving] = useState(false);
@@ -71,10 +71,11 @@ function LayoutRow({layout, onRemoved}: {layout: BankImportLayout; onRemoved: ()
   const remove = async () => {
     trackOpen(true);
     const reportFailure = failure.attempt();
+    const moveFocus = focusNext();
     setIsRemoving(true);
     try {
       await removeLayout(layout.id);
-      onRemoved();
+      moveFocus();
     } catch (error) {
       setIsRemoving(false);
       reportFailure(error);

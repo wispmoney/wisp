@@ -4,12 +4,12 @@ import {ExternalLink, Info} from 'lucide-react';
 import {ACTION_LINK} from '@/components/core/action-link';
 import {FactsList} from '@/components/core/facts-list';
 import {Fold} from '@/components/core/fold';
-import {NumberedStepBones, NumberedSteps} from '@/components/core/numbered-steps';
+import {NumberedSteps} from '@/components/core/numbered-steps';
 import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
 import {bankShortName} from '@/features/banking/utils/listed-banks';
 
-import {useOwnBanks} from '../api/use-own-banks';
+import {useOwnBanksOnArrival} from '../api/use-own-banks';
 import {type ExportWay, exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
 import {useCanDropFiles} from './drop-files';
@@ -21,16 +21,15 @@ const APP_PLACES: readonly ExportWay['place'][] = ['app', 'either'];
 
 export function ExportSteps({bank}: {bank: Bank | null}) {
   const wide = useWide();
-  const own = useOwnBanks();
+  const own = useOwnBanksOnArrival();
   const {first, other} = exportWays(bank, !wide);
-  if (!own) return <NumberedStepBones label='Loading steps…' count={first.steps.length} />;
   const name = bank ? bankShortName(bank) : 'your bank';
   const title = `How to get the file from ${name}`;
   const steps = <NumberedSteps label={title} steps={first.steps} />;
   const hasImported = own.some(({bank: {id}}) => id === bank?.id);
   const address = bank?.exportSteps.address;
   const website = address && (
-    <div className='flex'>
+    <div className='flex pb-1'>
       <a className={ACTION_LINK} href={address} target='_blank' rel='noreferrer'>
         Open {name}&apos;s website
         <ExternalLink aria-hidden className='size-4 icon-stroke' />
