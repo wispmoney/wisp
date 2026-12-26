@@ -302,8 +302,8 @@ export const contentBox = (page: Page) =>
   });
 
 /** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
-export const pageScrollSettled = (page: Page) =>
-  pageScroller(page).evaluate(async (element) => {
+export const scrollSettled = (scroller: Locator) =>
+  scroller.evaluate(async (element) => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     for (let last = NaN, still = 0; still < 10;) {
       await frame();
@@ -311,6 +311,8 @@ export const pageScrollSettled = (page: Page) =>
       last = element.scrollTop;
     }
   });
+
+export const pageScrollSettled = (page: Page) => scrollSettled(pageScroller(page));
 
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
@@ -417,13 +419,15 @@ export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
 export const brokenAmounts = (scope: Page | Locator) =>
   ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
     (root, wholePage) =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>(
-          wholePage
-            ? 'main .numeric, main .figure, [role="dialog"] .numeric, [role="dialog"] .figure'
-            : '.numeric, .figure',
-        ),
-      )
+      (wholePage ? [...root.querySelectorAll('main, [role="dialog"]')] : [root])
+        .flatMap((part) => [
+          ...part.querySelectorAll('.numeric, .figure'),
+          ...[...part.querySelectorAll('.tabular-nums, .tabular-nums *')].filter(
+            (element) =>
+              element.children.length === 0 && /^\d[\d.,]*$/.test(element.textContent.trim()),
+          ),
+        ])
+        .filter((element) => element instanceof HTMLElement)
         .filter(
           (element) =>
             element.offsetParent !== null &&
@@ -554,11 +558,9 @@ export async function recordAuthPageEntrances(page: Page) {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
           if (!(node instanceof Element)) continue;
-          const heading = node.id === 'auth-title' ? node : node.querySelector('#auth-title');
+          const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
-          const form = node.matches('section[aria-labelledby="auth-title"]')
-            ? node
-            : node.querySelector('section[aria-labelledby="auth-title"]');
+          const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
           if (form) record('form', form);
         }
     }).observe(document, {childList: true, subtree: true});

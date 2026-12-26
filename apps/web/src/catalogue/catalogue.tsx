@@ -763,7 +763,7 @@ export function Catalogue() {
                 data-force='focus'
                 to='/privacy'
               >
-                Official addresses
+                What Wisp stores
               </TextLink>
               <TextLink look='quiet' data-sample='link-quiet-current' aria-current='page' to='/'>
                 Contact support
@@ -1728,6 +1728,9 @@ export function Catalogue() {
               </div>
               <Button data-sample='field-button' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
+              </Button>
+              <Button data-sample='field-button-locked' variant='field' locked>
+                Save
               </Button>
               <Button
                 data-sample='field-button-active'

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import {type MouseEvent, useEffect, useState} from 'react';
 
-import {Button, InlineAction} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
@@ -1220,7 +1220,11 @@ function FieldStates() {
         <div data-sample='text-field-action'>
           <TextField
             label='Email'
-            labelAction={<InlineAction>Use another</InlineAction>}
+            labelAction={
+              <TextLink height='label' to='/reset-password'>
+                Use another
+              </TextLink>
+            }
             defaultValue='user@example.com'
           />
         </div>

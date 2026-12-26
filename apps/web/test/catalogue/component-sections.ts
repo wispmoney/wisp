@@ -18,6 +18,8 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Period bars': ['period-bars'],
   'Payment calendar': ['payment-calendar'],
   'Report table': ['period-bars'],
+  'Data table': ['data-tables'],
+  Meter: ['data-tables'],
   'Period and account choosers': ['report-scope'],
   'Report notes': ['report-scope'],
   Loading: ['loading'],
@@ -57,6 +59,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Filter chip and filter button': ['lists'],
   'List end': ['lists'],
   'Page of steps': ['step-pages'],
+  'Page with a form': ['step-forms'],
   Ribbon: ['ribbons'],
   'Ways to start': ['ways'],
 };
