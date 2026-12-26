@@ -932,6 +932,19 @@ function TabsDemo() {
           </Tabs>
         </div>
       </Specimen>
+      <Specimen state='Something late under the other tab'>
+        <div data-sample='tabs-alert' className='max-w-64'>
+          <Tabs
+            label='Kind with something late'
+            value='bills'
+            onValueChange={() => undefined}
+            items={[
+              {value: 'bills', label: 'Bills'},
+              {value: 'income', label: 'Income', alert: '1 late'},
+            ]}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Focus on a panel'>
         <ForcedWithin data-sample='panel-focus' force='focus' parts='[role=tabpanel]'>
           <Tabs

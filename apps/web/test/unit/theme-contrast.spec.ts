@@ -384,6 +384,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     min: TEXT,
     job: 'second lines, captions and a disabled text button',
   },
+  {fg: 'ink-faint', on: ['paper'], min: TEXT, job: 'a calendar’s days outside its period'},
   {fg: 'action', on: GROUNDS, min: TEXT, job: 'text buttons, badges and editable values'},
   {fg: 'positive', on: GROUNDS, min: TEXT, job: 'money in'},
   {fg: 'negative', on: GROUNDS, min: TEXT, job: 'more than usual'},

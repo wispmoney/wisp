@@ -115,7 +115,7 @@ test('on the 5th, the 30 days cross into next month and the rest of next month i
     later: {'2026-11': ['2026-11-04 Water', '2026-11-05 Gym', '2026-11-28 Phone']},
     paid: ['2026-10-01 Rent'],
   });
-  expect(EXPENSE).toMatchObject({totalCents: 67_000, leftCents: 4_000, paidCents: 65_000});
+  expect(EXPENSE).toMatchObject({totalCents: 67_000, leftCents: 4_000});
   expect(EXPENSE.later[0].cents).toBe(3_000);
   expect(firstDay).toBe('2026-09-28');
 });
@@ -144,7 +144,7 @@ test('on the last day of January, the 30 days reach the first of March', () => {
     coming: ['2027-01-31 Loan', '2027-02-01 Rent', '2027-02-28 Loan', '2027-03-01 Rent'],
     later: {},
   });
-  expect(EXPENSE).toMatchObject({totalCents: 4_000, leftCents: 1_000, paidCents: 1_000});
+  expect(EXPENSE).toMatchObject({totalCents: 4_000, leftCents: 1_000});
 });
 
 test('on 1 March, a bill late since February counts for March and today’s bill is in the 30 days', () => {

@@ -2,9 +2,16 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
 import {openCatalogue as openSections} from '../utils/catalogue';
-import {atLargeText, atUsualText, bandAcross, boxOf, layoutShifts} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  bandAcross,
+  boxOf,
+  layoutShifts,
+} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
-import {coloursIn} from '../utils/pixels';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -705,3 +712,51 @@ for (const theme of ['light', 'dark'] as const) {
       }
     });
 }
+
+test('a scroll bar stands over the pinned heading it runs past', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openSections(page, {sections: ['lists']});
+  const area = sample(page, 'scroll-pinned');
+  await area.locator('[data-group-heading]').hover();
+  const thumb = area.locator('[data-orientation="vertical"] > *');
+  await expect(thumb).toBeVisible();
+  const [bar, heading] = [await boxOf(thumb), await boxOf(area.locator('[data-group-heading]'))];
+  expect(bar.y).toBeLessThan(heading.y + heading.height);
+  expect(bar.x).toBeLessThan(heading.x + heading.width + 12);
+  await animationsSettled(area);
+  const paper = await tokenOf(page, 'paper');
+  const across = await coloursIn(page, {
+    x: Math.ceil(bar.x),
+    y: Math.round(bar.y + bar.height / 2),
+    width: Math.floor(bar.width),
+    height: 1,
+  });
+  expect(across.filter((colour) => isLike(colour, paper))).toEqual([]);
+});
+
+for (const width of [390, 1440])
+  for (const at of [atUsualText, atLargeText])
+    test(`at ${width}px${at === atLargeText ? ' and large text' : ''}, a heading's icon stands level with its capitals`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await openSections(page, {sections: ['lists']});
+      await at(page, async () => {
+        const off = await sample(page, 'group-heading-icon')
+          .locator('h2')
+          .evaluate((heading) => {
+            const mark = document.createElement('span');
+            mark.style.display = 'inline-block';
+            heading.querySelector('span')!.append(mark);
+            const baseline = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            const context = document.createElement('canvas').getContext('2d')!;
+            const {fontWeight, fontSize, fontFamily} = getComputedStyle(heading);
+            context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+            const capitals = context.measureText('L').actualBoundingBoxAscent;
+            const icon = heading.querySelector('svg')!.getBoundingClientRect();
+            return icon.top + icon.height / 2 - (baseline - capitals / 2);
+          });
+        expect(Math.abs(off)).toBeLessThanOrEqual(1);
+      });
+    });

@@ -3,7 +3,15 @@ import type {Locator, Page} from '@playwright/test';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {calendarDay, detail, figureOf, row, section, showAllRecurring} from '../../utils/upcoming';
+import {
+  calendar,
+  calendarDay,
+  detail,
+  figureOf,
+  leftThisMonth,
+  row,
+  section,
+} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -25,12 +33,33 @@ const months = (first: string, count: number) =>
       .slice(0, 7),
   );
 
-for (const {today, paidThrough, days, to} of [
-  {today: '2026-10-05', paidThrough: '2026-09', days: [2, 12, 28], to: '2026-11-03'},
-  {today: '2026-10-31', paidThrough: '2026-09', days: [8, 20, 31], to: '2026-11-29'},
-  {today: '2026-03-01', paidThrough: '2026-02', days: [1, 15, 28], to: '2026-03-30'},
+for (const {today, paidThrough, days, to, sunday, outside} of [
+  {
+    today: '2026-10-05',
+    paidThrough: '2026-09',
+    days: [2, 12, 28],
+    to: '2026-11-03',
+    sunday: '2026-11-08',
+    outside: 11,
+  },
+  {
+    today: '2026-10-31',
+    paidThrough: '2026-09',
+    days: [8, 20, 31],
+    to: '2026-11-29',
+    sunday: '2026-11-29',
+    outside: 5,
+  },
+  {
+    today: '2026-03-01',
+    paidThrough: '2026-02',
+    days: [1, 15, 28],
+    to: '2026-03-30',
+    sunday: '2026-04-05',
+    outside: 12,
+  },
 ])
-  test(`on ${today}, the days listed add up to the total and nothing before today counts in it`, async ({
+  test(`on ${today}, the days listed add up to the total, nothing before today counts in it, and the calendar shows whole weeks`, async ({
     page,
     bankData,
   }) => {
@@ -60,14 +89,18 @@ for (const {today, paidThrough, days, to} of [
     await page.goto('/upcoming');
     const listed = page.locator('main section[aria-label]:has(> ul)');
     await expect(listed.first()).toBeVisible();
-    const inWindow = await sumOf(page.locator('main section:not(#upcoming-late) > ul > li'));
+    const inWindow = await sumOf(page.locator('main section:not([aria-label="Late"]) > ul > li'));
     expect(inWindow).toBeGreaterThan(0);
     const total = await figureOf(page).locator('.figure').first().textContent();
     expect(centsIn(total!)).toBe(inWindow);
-    await expect(calendarDay(page, to)).toBeVisible();
-    await expect(
-      page.getByRole('group', {name: 'Payment days'}).getByRole('button').last(),
-    ).toHaveAttribute('data-day', to);
+    const shown = calendar(page).getByRole('button');
+    expect((await shown.count()) % 7).toBe(0);
+    await expect(shown.first()).toHaveAccessibleName(/Monday/);
+    await expect(shown.last()).toHaveAttribute('data-day', sunday);
+    await expect(calendarDay(page, to)).not.toHaveAccessibleName(/not in the next 30 days/);
+    const grey = shown.filter({hasText: 'not in the next 30 days'});
+    await expect(grey.last()).toBeDisabled();
+    await expect(grey).toHaveCount(outside);
   });
 
 const PHONE = 'Example Phone';
@@ -95,8 +128,8 @@ test('a bill whose bank has no data for its day waits under that day, outside th
   await expect(row(waiting, PHONE)).toContainText('No data yet from Example Bank');
   await expect(section(page, 'Late')).toHaveCount(0);
   await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
-  await expect(figureOf(page)).toContainText('1 payment · Next 30 days');
-  await expect(figureOf(page)).toContainText('€30.00 left to pay in October');
+  await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
+  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
   await expect(row(section(page, 'Friday 20 November'), PHONE)).toContainText('Monthly');
 });
 
@@ -122,7 +155,6 @@ test('a payment opened by its link closes without a Back step that opens it agai
 for (const {press, address, shown} of [
   {press: 'a day', address: /upcoming\?day=2026-11-20$/, shown: 'Friday 20 November'},
   {press: 'a kind', address: /upcoming\?kind=income$/, shown: 'Income in the next 30 days'},
-  {press: 'the late count', address: /upcoming$/, shown: 'Late'},
 ])
   test(`a press on ${press} closes an open payment, and Back leaves Upcoming`, async ({
     page,
@@ -133,19 +165,14 @@ for (const {press, address, shown} of [
     await at(page, '2026-10-22');
     const day = calendarDay(page, '2026-11-20');
     const kind = page.getByRole('tab', {name: 'Income'});
-    const lateCount = page.getByRole('button', {name: '1 late', exact: true});
-    const [target, focused] = {
-      'a day': [day, day],
-      'a kind': [kind, kind],
-      'the late count': [lateCount, section(page, 'Late')],
-    }[press]!;
+    const target = {'a day': day, 'a kind': kind}[press]!;
     const pressAndLeave = async () => {
       await expect(detail(page)).toContainText(PHONE);
       await target.click();
       await expect(detail(page)).toBeHidden();
       await expect(page).toHaveURL(address);
       await expect(section(page, shown)).toBeInViewport();
-      await expect(focused).toBeFocused();
+      await expect(target).toBeFocused();
       await page.goBack();
       await expect(page).toHaveURL(/:\d+\/$/);
     };
@@ -159,28 +186,6 @@ for (const {press, address, shown} of [
     await page.goto(link);
     await pressAndLeave();
   });
-
-test('the late count in All recurring ends at Late and leaves no Back step behind', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(phoneBill('2026-10-22'));
-  await at(page, '2026-10-22');
-  await page.goto('/help');
-  await page.goto('/upcoming');
-  await showAllRecurring(page);
-  await row(page, PHONE).first().getByRole('button').click();
-  await expect(detail(page)).toContainText(PHONE);
-  await page.keyboard.press('Escape');
-  await expect(detail(page)).toBeHidden();
-  await page.getByRole('button', {name: '1 late', exact: true}).click();
-  const late = section(page, 'Late');
-  await expect(late).toBeFocused();
-  await expect(late).toBeInViewport({ratio: 1});
-  await expect(row(late, PHONE)).toHaveCount(1);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/help$/);
-});
 
 test('All recurring opens when only the next 30 days fail', async ({page, bankData}) => {
   await bankData(phoneBill('2026-10-15'));
@@ -205,13 +210,13 @@ for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?*
     await expect(page.getByRole('button', {name: 'All recurring'})).toHaveCount(0);
     await page.unroute(failing);
     await page.getByRole('button', {name: 'Try again'}).click();
-    await expect(figureOf(page)).toContainText('€30.00 left to pay in October');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
 
     await rateLimited(page, failing);
     const refused = page.waitForResponse((response) => response.status() === 429);
     await page.context().setOffline(true);
     await page.context().setOffline(false);
     await refused;
-    await expect(figureOf(page)).toContainText('€30.00 left to pay in October');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
     await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
   });

@@ -27,9 +27,9 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Type
 
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
-- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are slightly heavier than body text, to read as pressable.
-- Amounts in lists use equal-width figures and line up right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
-- Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
+- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
+- Amounts in lists use equal-width figures, lined up right. Only a large total shrinks its cents, on the same baseline. Screen readers get the full amount.
+- Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
 
 ## Space and shape
 
@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
-- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, property rows that can be changed and fields grow.
+- On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, changeable property rows and fields grow.
 
 ## Finding your way
 
@@ -97,7 +97,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 - A balance's axis holds zero only when the balance comes near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
-- A payment calendar is a month grid from 1000 px, a date strip below. Only days with payments can be pressed, which narrows only the list.
+- A payment calendar shows whole weeks in equal boxes from 38 px wide, below 1000 px without amounts. A pressed day narrows only the list.
 
 ## States
 
@@ -123,7 +123,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together. Icon files: `config/app-icons.ts`.
-- Interface icons are Lucide at one stroke width, slightly heavier for the open page and smallest marks. Icons that mean something have a text equivalent.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. Beside serif letters they stand level.
 
 ## Enforcement
 

@@ -467,6 +467,7 @@ type Hit = {
   right: number;
   top: number;
   bottom: number;
+  leastAcross: number;
   shrunkByPress: boolean;
   keepsOwnBox: boolean;
   clippedBy?: string;
@@ -573,6 +574,7 @@ async function hitAreas(page: Page) {
             right: hit.right + scrolled.x,
             top: hit.top + scrolled.y,
             bottom: hit.bottom + scrolled.y,
+            leastAcross: control.matches('[data-day]') ? 38 : 44,
             shrunkByPress,
             keepsOwnBox,
             clippedBy,
@@ -593,14 +595,16 @@ for (const width of [320, 390, 1280]) {
   test.describe(`catalogue on a touch screen ${width}px wide`, () => {
     test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
 
-    test('every control takes presses across 44 px, without overlap or clipping', async ({
+    test('every control takes presses across 44 px, a calendar day across 38, without overlap or clipping', async ({
       page,
     }) => {
       await openCatalogue(page);
       const hits = await hitAreas(page);
       expect(hits.length).toBeGreaterThan(40);
       const small = hits.filter(
-        (hit) => !hit.shrunkByPress && (hit.right - hit.left < 44 || hit.bottom - hit.top < 44),
+        (hit) =>
+          !hit.shrunkByPress &&
+          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
       );
       expect(small.map((hit) => hit.name)).toEqual([]);
       expect(

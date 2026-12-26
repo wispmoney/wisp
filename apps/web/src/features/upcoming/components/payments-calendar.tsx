@@ -51,12 +51,19 @@ export function PaymentsCalendar({
   schedule: Schedule | undefined;
   direction: RecurringSeriesDirection;
   currency: string | null;
-} & Omit<Parameters<typeof PaymentCalendar>[0], 'label' | 'payments'>) {
+} & Omit<Parameters<typeof PaymentCalendar>[0], 'label' | 'payments' | 'outside'>) {
   const payments = useMemo(() => {
     if (!schedule) return new Map<string, PaymentDay>();
     const {late, waiting, coming} = schedule[direction];
     const days = groupBy([...late, ...waiting, ...coming], ({date}) => date);
     return new Map([...days].map(([date, items]) => [date, dayOf(items, currency)]));
   }, [schedule, direction, currency]);
-  return <PaymentCalendar label='Payment days' payments={payments} {...props} />;
+  return (
+    <PaymentCalendar
+      label='Payment days'
+      payments={payments}
+      outside='not in the next 30 days'
+      {...props}
+    />
+  );
 }
