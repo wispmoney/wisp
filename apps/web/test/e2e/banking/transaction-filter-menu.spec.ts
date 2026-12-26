@@ -5,10 +5,9 @@ import type {
   TagWithCount,
   TestBankDataRequest,
   TestBankDataResponse,
-  TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
+import {TODAY, history, paying} from '../../data/test-bank-data.data';
 import {
   API_URL,
   expect,
@@ -67,9 +66,6 @@ const FILTERS = [
   'Tags',
   'Category source',
 ];
-
-const paying = (description: string, amount: string): TestBankTransactionInput =>
-  shopRow(0, '2026-11-01', {description, amount});
 
 async function merchantId(page: Page, name: string) {
   const response = await page.request.get(
@@ -564,7 +560,7 @@ test('with more than eight bank accounts, Account narrows them from a search box
   await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText([/Example account 7$/]);
   await search.fill('Example Bank');
-  await expect(panel.getByRole('option')).toHaveText(['Example Card']);
+  await expect(panel.getByRole('option')).toHaveAccessibleName('Example Card');
   await panel.getByRole('option').click();
   await filterPanel(page).close();
   await expect(page).toHaveURL(/bankAccountIds=/);

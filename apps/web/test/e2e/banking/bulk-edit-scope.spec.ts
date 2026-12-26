@@ -437,7 +437,7 @@ const fromTop = async (sheet: Locator, text: string) => {
 
 for (const {width, category, count, size} of [
   {width: 390, category: 84, count: 77, size: '14.4px'},
-  {width: 1440, category: 71, count: 69, size: '13.76px'},
+  {width: 1440, category: 77, count: 75, size: '13.76px'},
 ])
   test.describe(`at ${width}px, under the sheet's title`, () => {
     test.use({viewport: {width, height: 900}});
