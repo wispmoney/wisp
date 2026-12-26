@@ -104,7 +104,8 @@ type VariantRow = {
 	countedDays: string[];
 };
 
-type SpendingRow = {key: string; date: string; category: BankTransactionCategoryFilterValue; cents: bigint};
+type SpendingRow = {key: string; date: string; cents: bigint};
+type CategoryAmount = {key: string; category: BankTransactionCategoryFilterValue; cents: bigint};
 
 type GroupScope = {
 	range?: {from?: string; to?: string};
@@ -295,7 +296,11 @@ export class MerchantSpendingService {
 			this.countRows(accountId, shownIds, start, through ?? start, bankAccountIds),
 		]);
 		const byId = new Map(groups.map((group) => [group.id, group]));
-		const mainCategories = findMainCategories(rows.filter(({date}) => date >= start));
+		await this.withMainCategories(
+			accountId,
+			shownIds.flatMap((groupId) => byId.get(groupId) ?? []),
+			{range: {from: start, to: through ?? start}, bankAccountIds},
+		);
 		const merchants = shown.flatMap(([groupId, spending]): MerchantRankingItem[] => {
 			const group = byId.get(groupId);
 			if (!group) return [];
@@ -307,7 +312,7 @@ export class MerchantSpendingService {
 					logoUrl: group.logoUrl,
 					logoColor: group.logoColor,
 					count: counts.get(groupId) ?? 0,
-					mainCategory: mainCategories.get(groupId) ?? null,
+					mainCategory: group.mainCategory,
 					isNew: group.firstPaymentDate !== null && group.firstPaymentDate >= start,
 					...compareSpending(spending, periods, earlier.get(groupId)),
 				},
@@ -339,21 +344,12 @@ export class MerchantSpendingService {
 		const rows = await query
 			.select(SQL_MERCHANT_GROUP, 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
-			.addSelect(SQL_CATEGORY_KEY, 'category')
 			.addSelect(`SUM(-${SQL_BASE_AMOUNT_CENTS})::text`, 'spent')
 			.andWhere('"transaction"."merchantKey" IS NOT NULL')
 			.groupBy('1')
 			.addGroupBy('2')
-			.addGroupBy('3')
-			.getRawMany<{
-				key: string | null;
-				date: string;
-				category: BankTransactionCategoryFilterValue;
-				spent: string;
-			}>();
-		return rows.flatMap(({key, date, category, spent}) =>
-			key === null ? [] : [{key, date, category, cents: BigInt(spent)}],
-		);
+			.getRawMany<{key: string | null; date: string; spent: string}>();
+		return rows.flatMap(({key, date, spent}) => (key === null ? [] : [{key, date, cents: BigInt(spent)}]));
 	}
 
 	private async findGroups(
@@ -670,7 +666,7 @@ function compareSpent(left: Group, right: Group): number {
 	return left.name.localeCompare(right.name);
 }
 
-function findMainCategories(rows: readonly Omit<SpendingRow, 'date'>[]): Map<string, BankTransactionCategory> {
+function findMainCategories(rows: readonly CategoryAmount[]): Map<string, BankTransactionCategory> {
 	const totals = new Map<string, Map<BankTransactionCategory, bigint>>();
 	for (const {key, category, cents} of rows) {
 		if (category === BANK_TRANSACTION_UNCATEGORIZED) continue;

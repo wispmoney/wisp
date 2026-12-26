@@ -592,13 +592,14 @@ describe('Merchant spending', () => {
 			bankRow('2026-09-19', '-600.00', depot),
 		];
 
-		it('compares a running month’s merchants as its total from shown accounts, and names the category most of their spending went to', async () => {
+		it('compares a running month’s merchants as its total from shown accounts, and names each one’s main category', async () => {
 			const october = [
 				...HISTORY,
 				bankRow('2026-10-02', '-20.00', market),
 				bankRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
 				bankRow('2026-10-04', '2.00', {...market, category: 'REFUND'}),
 				bankRow('2026-10-05', '-8.00', {...depot, category: null}),
+				bankRow('2026-10-05', '3.00', {...depot, category: 'INCOME'}),
 				bankRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
 				bankRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
 				bankRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
@@ -658,8 +659,8 @@ describe('Merchant spending', () => {
 						kind: 'MERCHANT',
 						logoUrl: null,
 						logoColor: null,
-						count: 1,
-						mainCategory: null,
+						count: 2,
+						mainCategory: 'INCOME',
 						isNew: false,
 						spending: '8.00',
 						usual: '10.00',
