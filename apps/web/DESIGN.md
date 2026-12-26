@@ -29,6 +29,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Only a large total shrinks its cents, on the same baseline. Screen readers get the full amount.
+- A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
 
 ## Space and shape
@@ -62,7 +63,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Adding data is a page without navigation: its steps need a full screen on every device, and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon.
 - Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, so changing page moves no title or field. Gaps between fields, button and links are the same everywhere; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Short centred text is balanced over its lines, and a link's words stay together. A title leaves no word alone: its last two stay together, and a short one just over a line shrinks up to 15%.
+- Short centred text is balanced over its lines, and a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.

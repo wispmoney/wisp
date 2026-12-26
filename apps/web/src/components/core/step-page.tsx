@@ -94,9 +94,6 @@ const TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
 const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
 
-const LEAST_SCALE = 0.85;
-const USUAL_TEXT_PX = 16;
-
 function TitleWords({children}: {children: string}) {
   const line = useRef<HTMLSpanElement>(null);
   const [scale, setScale] = useState(1);
@@ -112,8 +109,9 @@ function TitleWords({children}: {children: string}) {
     (element, [copy]) => {
       const fits = widthOf(element) / widthOf(copy);
       setEndFits(fits >= 1);
-      const text = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const least = LEAST_SCALE * Math.min(1, USUAL_TEXT_PX / text);
+      const least = parseFloat(
+        getComputedStyle(element).getPropertyValue('--step-title-least-scale'),
+      );
       const shrinks = alwaysLeavesOneAlone && fits < 1 && fits >= least;
       setScale(shrinks ? Math.floor(fits * 1000) / 1000 : 1);
     },

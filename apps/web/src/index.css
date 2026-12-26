@@ -377,6 +377,7 @@
   --text-step-title--line-height: 1.07;
   --text-step-title--letter-spacing: -0.052em;
   --text-step-title--font-weight: 485;
+  --step-title-least-scale: 0.85;
   --text-subheading: 1.39rem;
   --text-subheading--line-height: 1.1;
   --text-subheading--letter-spacing: -0.04em;
