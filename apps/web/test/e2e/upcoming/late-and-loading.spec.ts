@@ -3,11 +3,13 @@ import type {RecurringSeries} from '@wisp/contracts';
 
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {errorReply, failChunkLoad, holdRequests} from '../../utils/api-mocks';
+import {documentRequests} from '../../utils/documents';
 import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
 import {
   calendar,
   calendarDay,
+  detail,
   doneThisMonth,
   figureOf,
   leftThisMonth,
@@ -577,3 +579,61 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
   await page.context().setOffline(false);
   await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
 });
+
+const PANEL = '**/assets/series-panel-content-*.js';
+const openedPanel = (page: Page, width: number) =>
+  width < 1000
+    ? page.getByRole('dialog', {name: 'Example Phone'})
+    : page.getByRole('complementary', {name: 'Recurring payment'});
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px a payment pressed early opens its panel at once in grey, with the focus in it, then with its details`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await mockRecurringPage(page, recurringLists([PHONE]));
+    const release = await holdRequests(page, PANEL);
+    await page.goto('/upcoming');
+    await row(page, 'Example Phone').getByRole('button').click();
+    const panel = openedPanel(page, width);
+    const close = panel.getByRole('button', {name: 'Close details'});
+    try {
+      await expect(panel.getByRole('status', {name: 'Loading recurring payment'})).toBeVisible();
+      await expect
+        .poll(() => panel.evaluate((shown) => shown.contains(document.activeElement)))
+        .toBe(true);
+      await close.focus();
+    } finally {
+      release();
+    }
+    await expect(detail(page)).toContainText('Example Phone');
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(panel).toBeHidden();
+    await expect(row(page, 'Example Phone').getByRole('button')).toBeFocused();
+  });
+
+  test(`at ${width}px a panel whose code fails leaves the page usable, and says so with Try again once a payment is opened`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await mockRecurringPage(page, recurringLists([PHONE]));
+    const documents = documentRequests(page);
+    await failChunkLoad(page, PANEL);
+    const failed = page.waitForResponse(PANEL);
+    await page.goto('/upcoming');
+    await failed;
+    await calendarDay(page, '2026-10-20').click();
+    await expect(section(page, 'Tuesday 20 October')).toBeVisible();
+    await row(page, 'Example Phone').getByRole('button').click();
+    const panel = openedPanel(page, width);
+    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    expect(documents).toEqual(['/upcoming']);
+    await panel.getByRole('button', {name: 'Try again'}).click();
+    await expect.poll(() => documents).toEqual(['/upcoming', '/upcoming']);
+    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    await page.unroute(PANEL);
+    await panel.getByRole('button', {name: 'Try again'}).click();
+    await expect(detail(page)).toContainText('Example Phone');
+  });
+}

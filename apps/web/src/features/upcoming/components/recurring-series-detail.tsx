@@ -38,7 +38,6 @@ import {
   riseTone,
   signed,
 } from '@/features/banking/utils/recurring-format';
-import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
 import {cn} from '@/utils/cn';
 import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -58,13 +57,11 @@ export function RecurringSeriesDetail({
   series,
   baseCurrency,
   asOf,
-  onClose,
   onOpenPayment,
 }: {
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
-  onClose: () => void;
   onOpenPayment: (transactionId: string) => void;
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
@@ -89,12 +86,7 @@ export function RecurringSeriesDetail({
   const widest = Math.max(headline.length, ...points.map(({amount}) => figure(amount).length));
 
   return (
-    <section
-      aria-label='Recurring payment details'
-      className='@container relative grid grid-cols-1 gap-6'
-      aria-busy={busy || undefined}
-    >
-      <MerchantPanelButtons backLabel='' onClose={onClose} closeLabel='Close details' />
+    <div className='@container grid grid-cols-1 gap-6' aria-busy={busy || undefined}>
       <PropertyHeader
         kind={{icon: Repeat, label: 'Recurring payment'}}
         amount={shown ? figure(shown.amount) : headline}
@@ -265,7 +257,7 @@ export function RecurringSeriesDetail({
         )}
         {query.data && <LoadMore query={more} />}
       </section>
-    </section>
+    </div>
   );
 }
 

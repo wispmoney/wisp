@@ -1,7 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
-import {lazyRouteComponent} from '@tanstack/react-router';
 import {CalendarDays, Repeat, Wallet} from 'lucide-react';
-import {type ReactNode, Suspense, useCallback, useEffect, useMemo, useState} from 'react';
+import {type ReactNode, useCallback, useEffect, useMemo} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
@@ -29,14 +28,15 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useUpcomingAnswers} from '../api/upcoming-answers';
 import {useOpenSeries} from '../hooks/use-open-series';
+import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
 import {itemsOn, scheduleOf} from '../utils/schedule';
 import {AllRecurring, AllRecurringBones} from './all-recurring';
 import {SchedulePage} from './schedule-page';
+import {SeriesPanel} from './series-panel';
 import {UpcomingFrame} from './upcoming-frame';
 
-const SeriesPanel = lazyRouteComponent(() => import('./series-panel'), 'SeriesPanel');
 const AFTER_FIRST_VIEW_MS = 1000;
 
 const FILLS_IN: readonly FillsIn[] = [
@@ -145,11 +145,9 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   }, [dropsDay, change]);
   const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
   usePageContent(isRead);
-  const [loadsPanel, setLoadsPanel] = useState(search.series !== undefined);
-  if (opened && !loadsPanel) setLoadsPanel(true);
   useEffect(() => {
     if (!isRead) return;
-    const timer = window.setTimeout(() => setLoadsPanel(true), AFTER_FIRST_VIEW_MS);
+    const timer = window.setTimeout(preloadPanelContent, AFTER_FIRST_VIEW_MS);
     return () => window.clearTimeout(timer);
   }, [isRead]);
 
@@ -185,18 +183,16 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const panel = loadsPanel && (
-    <Suspense>
-      <SeriesPanel
-        shown={opened}
-        baseCurrency={baseCurrency}
-        asOf={today}
-        onClose={closeSeries}
-        returnFocus={returnFocus}
-        paymentId={search.payment ?? null}
-        onPayment={(payment) => change({payment: payment ?? undefined})}
-      />
-    </Suspense>
+  const panel = (
+    <SeriesPanel
+      shown={opened}
+      baseCurrency={baseCurrency}
+      asOf={today}
+      onClose={closeSeries}
+      returnFocus={returnFocus}
+      paymentId={search.payment ?? null}
+      onPayment={(payment) => change({payment: payment ?? undefined})}
+    />
   );
 
   if (isAll)

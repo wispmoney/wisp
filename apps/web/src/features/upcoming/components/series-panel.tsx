@@ -1,7 +1,12 @@
 import type {RecurringSeries} from '@wisp/contracts';
+import {Repeat} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {DetailsRail} from '@/components/shared/details-rail';
+import {Bone, TextBone, TileRowsSkeleton} from '@/components/shared/loading';
+import {PanelCornerButton} from '@/components/shared/panel-corner-button';
+import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -9,10 +14,9 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {TooltipProvider} from '@/components/ui/tooltip';
-import {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
 import {useHasRail} from '@/hooks/use-has-rail';
 
-import {RecurringSeriesDetail} from './recurring-series-detail';
+import {usePanelContent} from '../hooks/use-panel-content';
 
 type PanelProps = {
   series: RecurringSeries;
@@ -73,7 +77,36 @@ export function SeriesPanel({
   );
 }
 
+function PanelBones() {
+  return (
+    <div role='status' aria-label='Loading recurring payment' aria-busy>
+      <div aria-hidden className='@container grid grid-cols-1 gap-6'>
+        <PropertyHeader
+          kind={{icon: Repeat, label: 'Recurring payment'}}
+          amount={<TextBone className='w-[5em]' />}
+          tile={<Bone className='size-7 rounded-full' />}
+          title={<TextBone className='w-[9em]' />}
+          caption={<TextBone className='w-[10em]' />}
+        />
+        <PropertyList>
+          {['w-[8em]', 'w-[5em]', 'w-[5em]', 'w-[8em]'].map((width, index) => (
+            <PropertyRow key={index} label={<TextBone className='w-[5em]' />}>
+              <span>
+                <TextBone className={width} />
+              </span>
+            </PropertyRow>
+          ))}
+        </PropertyList>
+        <ul className='-mx-3 mt-8'>
+          <TileRowsSkeleton count={3} />
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPayment}: PanelProps) {
+  const {content, failure} = usePanelContent();
   const returnTo = useRef<{id: string; scrollTop: number} | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const viewport = () =>
@@ -97,24 +130,37 @@ function Panel({series, baseCurrency, asOf, onClose, pinClose, paymentId, onPaym
       {/* Radix: ScrollArea wraps its content in a display:table div that grows to its widest row. */}
       <ScrollArea
         type='auto'
-        hidden={paymentId !== null}
+        hidden={content !== undefined && paymentId !== null}
         className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block'
       >
         <div
           ref={listRef}
           className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-dock-band))]'
         >
-          <RecurringSeriesDetail
-            series={series}
-            baseCurrency={baseCurrency}
-            asOf={asOf}
-            onClose={onClose}
-            onOpenPayment={openPayment}
-          />
+          <section aria-label='Recurring payment details' className='relative'>
+            <PanelCornerButton
+              action='close'
+              place='inset'
+              label='Close details'
+              onClick={onClose}
+            />
+            {content && (
+              <content.RecurringSeriesDetail
+                series={series}
+                baseCurrency={baseCurrency}
+                asOf={asOf}
+                onOpenPayment={openPayment}
+              />
+            )}
+            {failure && (
+              <FailedLoad title="Couldn't load this payment" failure={failure} className='pr-10' />
+            )}
+            {!content && !failure && <PanelBones />}
+          </section>
         </div>
       </ScrollArea>
-      {paymentId && (
-        <BankTransactionDetailsPanel
+      {content && paymentId && (
+        <content.BankTransactionDetailsPanel
           transactionId={paymentId}
           onClose={onClose}
           pinClose={pinClose}
