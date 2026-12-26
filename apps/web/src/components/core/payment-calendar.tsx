@@ -179,12 +179,12 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           <span className='sr-only'>{spoken}</span>
           <span aria-hidden className='contents'>
             {payment?.isLate ? (
-              <span className='flex items-center gap-px text-chip leading-tight'>
+              <span className='flex items-center gap-px text-day'>
                 <LateIcon />
                 {number}
               </span>
             ) : (
-              <span className={cn('w-full text-chip leading-tight', isToday && TODAY)}>
+              <span className={cn('w-full text-day', isToday && TODAY)}>
                 {named ? <FittingText texts={[{text: named}, {text: number}]} /> : number}
               </span>
             )}

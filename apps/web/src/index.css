@@ -521,6 +521,10 @@
   --text-chip--line-height: 1.5;
   --text-chip--letter-spacing: -0.015em;
   --text-chip--font-weight: 520;
+  --text-day: var(--text-chip);
+  --text-day--line-height: 1.25;
+  --text-day--letter-spacing: var(--text-chip--letter-spacing);
+  --text-day--font-weight: var(--text-chip--font-weight);
   --text-group-title: 1.39rem;
   --text-group-title--line-height: 1.1;
   --text-group-title--letter-spacing: -0.04em;
@@ -798,7 +802,10 @@
   --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
   --spacing-code-gap: 0.24em;
   --spacing-picker-chrome: 92px;
-  --spacing-day: max(48px, var(--text-chip) * 1.5 + var(--spacing-cell-mark) + 4px);
+  --spacing-day: max(
+    48px,
+    var(--text-day) * var(--text-day--line-height) + var(--spacing-cell-mark) + 8px
+  );
   --spacing-day-gap: 3px;
   --spacing-day-mark: min(var(--spacing-cell-mark), 6.2vw);
   --spacing-day-late: min(13px, 3.4vw);

@@ -12,7 +12,7 @@ export const AMBIGUOUS_NAMES = {
     ...['link', 'control', 'button', 'button-long', 'button-count', 'sheet-title', 'panel-title'],
     ...['option', 'choice', 'group', 'segment', 'notice', 'field', 'field-label', 'code'],
     ...['backup-code', 'tab', 'tab-fit', 'nav', 'nav-title', 'avatar', 'context', 'portfolio'],
-    ...['side-total', 'delta', 'axis', 'tick', 'pin', 'stat', 'count', 'day-more', 'chip'],
+    ...['side-total', 'delta', 'axis', 'tick', 'pin', 'stat', 'count', 'day', 'day-more', 'chip'],
     ...['group-title', 'group-title-fit', 'group-value', 'meta', 'scope', 'date', 'cell'],
     ...[
       'identity',
