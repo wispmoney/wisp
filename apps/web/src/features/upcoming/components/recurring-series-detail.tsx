@@ -10,10 +10,12 @@ import {FormMessage} from '@/components/core/form-message';
 import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Identity} from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
+import {Switch} from '@/components/core/switch';
 import {describeFailure} from '@/components/shared/load-failure';
 import type {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
@@ -160,11 +162,7 @@ export function RecurringSeriesDetail({
       )}
       <PriceHistory series={series} />
       {awaited.isLoading && isWaiting(series, asOf) ? (
-        <PropertyGroup>
-          <div role='status' aria-label='Loading details'>
-            <RowBones count={FIRST_ROWS} />
-          </div>
-        </PropertyGroup>
+        <DetailBones />
       ) : (
         <>
           <SeriesFacts
@@ -323,6 +321,28 @@ function PriceHistory({series}: {series: RecurringSeries}) {
         );
       })}
     </PropertyGroup>
+  );
+}
+
+function DetailBones() {
+  return (
+    <div role='status' aria-label='Loading details'>
+      <div aria-hidden>
+        <PropertyGroup>
+          {['w-20', 'w-12', 'w-16', 'w-20'].map((width, index) => (
+            <PropertyRow key={index} loading label={<WordBone className={width} />} />
+          ))}
+        </PropertyGroup>
+        <PropertyGroup>
+          {['w-48', 'w-32'].map((width) => (
+            <Switch key={width} loading label={<WordBone className={width} />} waitsFor='Loading' />
+          ))}
+        </PropertyGroup>
+        <PropertyGroup>
+          <RowBones count={FIRST_ROWS} />
+        </PropertyGroup>
+      </div>
+    </div>
   );
 }
 
