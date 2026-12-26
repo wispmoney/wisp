@@ -515,12 +515,8 @@ test('counts are read with the figures beside them, and the line of steps stays 
   expect(steps.y + steps.height).toBeLessThanOrEqual(plot.y + plot.height + 1);
   expect(steps.width).toBeGreaterThan(plot.width - 10);
 
-  await expect(bars(page, 'Counts, all zero').locator('[data-chart-axis] > span')).toHaveText([
-    '0',
-    '1',
-    '2',
-    '3',
-  ]);
+  const axis = bars(page, 'Counts, all zero').locator('[data-chart-axis] > span');
+  await expect(axis.filter({visible: true})).toHaveText(['0', '1', '2', '3']);
   await part.getByRole('button', {name: 'Week by week'}).click();
   await expect(layer(page).getByRole('row').nth(5)).toHaveText('Week of 28 Sep1,284840860');
 });

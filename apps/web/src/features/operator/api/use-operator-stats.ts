@@ -5,17 +5,16 @@ import {HttpError, api, errorCode} from '@/utils/api';
 
 export const operatorQueryKey = (path: string) => ['operator', path] as const;
 
-export const operatorQuery = <T>(path: string) => ({
-  queryKey: operatorQueryKey(path),
-  queryFn: () => api.get<T>(path),
-});
-
 export function operatorRefusal(error: unknown): OperatorErrorCode | null {
   return errorCode(error, OPERATOR_ERROR_CODES) ?? null;
 }
 
+export const operatorQuery = <T>(path: string) => ({
+  queryKey: operatorQueryKey(path),
+  queryFn: () => api.get<T>(path),
+  retry: (failureCount: number, error: HttpError) =>
+    !operatorRefusal(error) && ![404, 429].includes(error.status) && failureCount < 2,
+});
+
 export const useOperatorStats = () =>
-  useQuery<OperatorStats, HttpError>({
-    ...operatorQuery<OperatorStats>('/operator/stats'),
-    retry: (failureCount, error) => !operatorRefusal(error) && failureCount < 2,
-  });
+  useQuery<OperatorStats, HttpError>(operatorQuery('/operator/stats'));

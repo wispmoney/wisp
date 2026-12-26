@@ -1,341 +1,284 @@
 import {
   AUTH_ERROR_MESSAGES,
-  type OperatorChange,
-  type OperatorControl,
+  type OperatorChanges,
   type OperatorControlSettings,
   SIGN_UP_DAILY_LIMIT_MAX,
   SUPPORT_BANNER_MAX_LENGTH,
 } from '@wisp/contracts';
-import {format} from 'date-fns';
-import {type ReactNode, useId, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
+import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {TextField} from '@/components/core/field';
+import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {useIsOnline} from '@/hooks/use-connection';
 import {wasToasted} from '@/utils/api';
 
+import {useSetNotCounted, useUpdateOperatorSettings} from '../api/use-operator-panels';
+import {ChangeLog} from './change-log';
 import {
-  useOperatorChanges,
-  useOperatorSettings,
-  useSetNotCounted,
-  useUpdateOperatorSettings,
-} from '../api/use-operator-panels';
+  Part,
+  ReadSection,
+  type SectionPlace,
+  type SectionRead,
+  StatsSection,
+} from './stats-section';
 
-const SAVE_FAILED = "Couldn't save. Try again.";
-
-const CONTROL_LABELS: Record<OperatorControl, string> = {
-  support_banner: 'Support banner',
-  sign_up_daily_limit: 'Daily sign-up limit',
-  not_counted: 'Not counted',
+const SAVE_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save. Try again."};
+const OFFLINE: FormMessageContent = {kind: 'warning', text: 'Offline\u00a0· Connect to save'};
+const CONTROLS = {
+  title: 'Controls',
+  description: 'Changes take effect at once. The log below lists each one.',
 };
 
-export function OperatorControls() {
-  const settings = useOperatorSettings();
-  const savedControls = () => {
-    if (settings.isPending) return null;
-    if (settings.error)
-      return (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load the controls"
-          error={settings.error}
-          onRetry={settings.refetch}
-        />
-      );
-    return (
-      <>
-        <BannerControl saved={settings.data} />
-        <DailyLimitControl saved={settings.data} />
-      </>
-    );
-  };
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Controls</h2>
-        </CardTitle>
-        <CardDescription>
-          Changes take effect at once. The log below lists each one.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='grid gap-6'>
-        {savedControls()}
-        <NotCountedControl />
-        <ChangeLog />
-      </CardContent>
-    </Card>
-  );
-}
+type SettingsRead = SectionRead<OperatorControlSettings>;
 
-function Control({
-  id,
-  title,
-  description,
-  status,
-  children,
+export function OperatorControls({
+  settings,
+  changes,
+  places: [place, logPlace],
 }: {
-  id: string;
-  title: string;
-  description: ReactNode;
-  status: string;
-  children: ReactNode;
+  settings: SettingsRead;
+  changes: SectionRead<OperatorChanges>;
+  places: [SectionPlace, SectionPlace];
 }) {
+  if (place === 'later')
+    return (
+      <ReadSection {...CONTROLS} failedTitle='' read={settings} place='later'>
+        {() => null}
+      </ReadSection>
+    );
+  const saved = place === 'open' ? settings.data : undefined;
   return (
-    <section className='grid gap-2' aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`} className='text-body font-medium'>
-        {title}
-      </h3>
-      <p id={`${id}-description`} className='text-body-small text-muted-foreground'>
-        {description}
-      </p>
-      {children}
-      <p role='status' aria-live='polite' className='min-h-5 text-body-small text-muted-foreground'>
-        {status}
-      </p>
-    </section>
+    <StatsSection {...CONTROLS}>
+      {settings.failure ? (
+        <FailedLoad title="Couldn't load the controls" failure={settings.failure} />
+      ) : (
+        <>
+          <BannerControl saved={saved?.supportBanner} />
+          <DailyLimitControl saved={saved?.signUpDailyLimit} />
+        </>
+      )}
+      <NotCountedControl />
+      <ChangeLog changes={changes} isOpen={logPlace === 'open'} />
+    </StatsSection>
   );
 }
 
-function useSaveSetting() {
-  const {mutateAsync, isPending} = useUpdateOperatorSettings();
-  const [status, setStatus] = useState('');
-  const save = async (update: Partial<OperatorControlSettings>, saved: string) => {
-    setStatus('');
+function useAnswer() {
+  const [answer, setAnswer] = useState<FormMessageContent | null>(null);
+  const online = useIsOnline();
+  const save = async (request: () => Promise<string>) => {
+    setAnswer(null);
     try {
-      await mutateAsync(update);
-      setStatus(saved);
+      setAnswer({kind: 'info', text: await request()});
     } catch (error) {
-      if (!wasToasted(error)) setStatus(SAVE_FAILED);
+      if (!wasToasted(error)) setAnswer(SAVE_FAILED);
     }
   };
-  return {save, isPending, status, clearStatus: () => setStatus('')};
+  return {message: online ? answer : OFFLINE, online, save, clear: () => setAnswer(null)};
 }
 
-function BannerControl({saved}: {saved: OperatorControlSettings}) {
-  const id = useId();
-  const [draft, setDraft] = useState(saved.supportBanner);
-  const {save, isPending, status, clearStatus} = useSaveSetting();
-  const text = draft.trim();
+function ControlForm({
+  title,
+  description,
+  message,
+  field,
+  actions,
+  onSubmit,
+}: {
+  title: string;
+  description: string;
+  message: FormMessageContent | null;
+  field: ReactNode;
+  actions: ReactNode;
+  onSubmit: () => void;
+}) {
   return (
-    <Control
-      id={id}
-      title='Support banner'
-      description='Shows on Help and at the top of Settings, for everyone. Leave it empty to show none.'
-      status={status}
-    >
+    <Part title={title} description={description}>
       <form
-        className='flex flex-col gap-2 sm:flex-row'
+        className='pt-1'
         onSubmit={(event) => {
           event.preventDefault();
-          if (!isPending)
-            void save({supportBanner: text}, text === '' ? 'Banner removed.' : 'Banner saved.');
+          onSubmit();
         }}
       >
-        <Label htmlFor={id} className='sr-only'>
-          Support banner text
-        </Label>
-        <Input
-          id={id}
-          value={draft}
-          maxLength={SUPPORT_BANNER_MAX_LENGTH}
-          autoComplete='off'
-          aria-describedby={`${id}-description`}
-          disabled={isPending}
-          className='max-sm:h-11'
-          onChange={(event) => {
-            setDraft(event.target.value);
-            clearStatus();
-          }}
-        />
-        <Button
-          type='submit'
-          disabled={isPending || text === saved.supportBanner}
-          className='max-sm:h-11'
-        >
-          {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save banner'}
-        </Button>
+        <div className='flex flex-col gap-2.5 wide:flex-row wide:items-end'>
+          {field}
+          {actions}
+        </div>
+        <FormMessage message={message} />
       </form>
-    </Control>
+    </Part>
   );
 }
 
-function DailyLimitControl({saved}: {saved: OperatorControlSettings}) {
-  const id = useId();
-  const [draft, setDraft] = useState(String(saved.signUpDailyLimit));
-  const {save, isPending, status, clearStatus} = useSaveSetting();
-  const limit = /^\d+$/.test(draft.trim()) ? Number(draft.trim()) : null;
-  const valid = limit !== null && limit <= SIGN_UP_DAILY_LIMIT_MAX;
+function SaveButton({
+  type = 'submit',
+  busy,
+  isOff,
+  onClick,
+  children,
+}: {
+  type?: 'submit' | 'button';
+  busy: boolean;
+  isOff: boolean;
+  onClick?: () => void;
+  children: string;
+}) {
   return (
-    <Control
-      id={id}
+    <Button
+      type={type}
+      variant='field'
+      busy={busy}
+      busyLabel='Saving…'
+      locked={isOff}
+      className={isOff && !busy ? 'opacity-50' : undefined}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function BannerControl({saved}: {saved: string | undefined}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const {mutateAsync, isPending} = useUpdateOperatorSettings();
+  const {message, online, save, clear} = useAnswer();
+  const text = (draft ?? saved ?? '').trim();
+  return (
+    <ControlForm
+      title='Support banner'
+      description='Shows on Help and at the top of Settings, for everyone. Leave it empty to show none.'
+      message={message}
+      onSubmit={() =>
+        void save(async () => {
+          await mutateAsync({supportBanner: text});
+          setDraft(null);
+          return text === '' ? 'Banner removed.' : 'Banner saved.';
+        })
+      }
+      field={
+        <div className='min-w-0 flex-1'>
+          <TextField
+            label='Support banner text'
+            value={draft ?? saved ?? ''}
+            maxLength={SUPPORT_BANNER_MAX_LENGTH}
+            autoComplete='off'
+            busy={isPending}
+            disabled={saved === undefined}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              clear();
+            }}
+          />
+        </div>
+      }
+      actions={
+        <SaveButton busy={isPending} isOff={!online || saved === undefined || text === saved}>
+          Save banner
+        </SaveButton>
+      }
+    />
+  );
+}
+
+function DailyLimitControl({saved}: {saved: number | undefined}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const {mutateAsync, isPending} = useUpdateOperatorSettings();
+  const {message, online, save, clear} = useAnswer();
+  const shown = draft ?? String(saved ?? '');
+  const limit = /^\d+$/.test(shown.trim()) ? Number(shown.trim()) : null;
+  const isValid = limit !== null && limit <= SIGN_UP_DAILY_LIMIT_MAX;
+  return (
+    <ControlForm
       title='Daily sign-up limit'
       description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
-      status={status}
-    >
-      <form
-        className='flex flex-col gap-2 sm:flex-row'
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (valid && !isPending)
-            void save(
-              {signUpDailyLimit: limit},
-              limit === 0 ? 'Sign-up is closed.' : `Limit saved: ${limit} a day.`,
-            );
-        }}
-      >
-        <Label htmlFor={id} className='sr-only'>
-          Sign-ups a day
-        </Label>
-        <Input
-          id={id}
-          type='number'
-          inputMode='numeric'
-          min={0}
-          max={SIGN_UP_DAILY_LIMIT_MAX}
-          step={1}
-          value={draft}
-          aria-describedby={`${id}-description`}
-          disabled={isPending}
-          className='numeric max-sm:h-11 sm:w-32'
-          onChange={(event) => {
-            setDraft(event.target.value);
-            clearStatus();
-          }}
-        />
-        <Button
-          type='submit'
-          disabled={isPending || !valid || limit === saved.signUpDailyLimit}
-          className='max-sm:h-11'
-        >
-          {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save limit'}
-        </Button>
-      </form>
-    </Control>
+      message={message}
+      onSubmit={() =>
+        void save(async () => {
+          await mutateAsync({signUpDailyLimit: limit!});
+          setDraft(null);
+          return limit === 0 ? 'Sign-up is closed.' : `Limit saved: ${limit} a day.`;
+        })
+      }
+      field={
+        <div className='wide:w-40'>
+          <TextField
+            label='Sign-ups a day'
+            type='number'
+            inputMode='numeric'
+            min={0}
+            max={SIGN_UP_DAILY_LIMIT_MAX}
+            step={1}
+            value={shown}
+            busy={isPending}
+            disabled={saved === undefined}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              clear();
+            }}
+          />
+        </div>
+      }
+      actions={
+        <SaveButton busy={isPending} isOff={!online || !isValid || limit === saved}>
+          Save limit
+        </SaveButton>
+      }
+    />
   );
 }
 
 function NotCountedControl() {
-  const id = useId();
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState('');
   const {mutateAsync, isPending, variables} = useSetNotCounted();
+  const {message, online, save, clear} = useAnswer();
   const address = email.trim();
-
-  const mark = async (notCounted: boolean) => {
-    setStatus('');
-    try {
+  const isOff = !online || address === '';
+  const mark = (notCounted: boolean) =>
+    void save(async () => {
       const {matched} = await mutateAsync({email: address, notCounted});
-      if (!matched) setStatus('No account has this email.');
-      else setStatus(notCounted ? 'Left out of the counts.' : 'Counted again.');
-    } catch (error) {
-      if (!wasToasted(error)) setStatus(SAVE_FAILED);
-    }
-  };
-
+      if (!matched) return 'No account has this email.';
+      return notCounted ? 'Left out of the counts.' : 'Counted again.';
+    });
   return (
-    <Control
-      id={id}
+    <ControlForm
       title='Not counted'
       description='Leave your own and test accounts out of every count. You only see whether the email matched an account.'
-      status={status}
-    >
-      <form
-        className='flex flex-col gap-2 sm:flex-row'
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (address !== '' && !isPending) void mark(true);
-        }}
-      >
-        <Label htmlFor={id} className='sr-only'>
-          Account email
-        </Label>
-        <Input
-          id={id}
-          type='email'
-          value={email}
-          maxLength={255}
-          autoComplete='off'
-          placeholder='Account email'
-          aria-describedby={`${id}-description`}
-          disabled={isPending}
-          className='max-sm:h-11'
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setStatus('');
-          }}
-        />
-        <Button type='submit' disabled={isPending || address === ''} className='max-sm:h-11'>
-          {isPending && variables?.notCounted ? (
-            <PendingLabel>Saving…</PendingLabel>
-          ) : (
-            'Leave out of counts'
-          )}
-        </Button>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={isPending || address === ''}
-          className='max-sm:h-11'
-          onClick={() => void mark(false)}
-        >
-          {isPending && variables?.notCounted === false ? (
-            <PendingLabel>Saving…</PendingLabel>
-          ) : (
-            'Count again'
-          )}
-        </Button>
-      </form>
-    </Control>
-  );
-}
-
-function changeValue(change: OperatorChange) {
-  if (change.control === 'not_counted')
-    return change.value === 'set' ? 'Left out' : 'Counted again';
-  if (change.control === 'support_banner' && change.value === '') return 'Removed';
-  return change.value;
-}
-
-function ChangeLog() {
-  const changes = useOperatorChanges();
-  const changeList = () => {
-    if (changes.isPending) return null;
-    if (changes.error)
-      return (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load the changes"
-          error={changes.error}
-          onRetry={changes.refetch}
-        />
-      );
-    if (changes.data.changes.length === 0)
-      return <p className='text-body-small text-muted-foreground'>No changes yet.</p>;
-    return (
-      <ul className='divide-y rounded-lg border' aria-label='Latest changes'>
-        {changes.data.changes.map((change, index) => (
-          <li key={`${change.at}-${index}`} className='grid gap-0.5 px-3 py-2'>
-            <p className='text-body wrap-anywhere'>
-              <span className='font-medium'>{CONTROL_LABELS[change.control]}</span>{' '}
-              <span className='text-muted-foreground'>{changeValue(change)}</span>
-            </p>
-            <p className='text-body-small wrap-anywhere text-muted-foreground'>
-              {format(new Date(change.at), 'd MMM yyyy, HH:mm')} by{' '}
-              {change.operator ?? 'a deleted account'}
-            </p>
-          </li>
-        ))}
-      </ul>
-    );
-  };
-  return (
-    <section className='grid gap-2'>
-      <h3 className='text-body font-medium'>Latest changes</h3>
-      {changeList()}
-    </section>
+      message={message}
+      onSubmit={() => mark(true)}
+      field={
+        <div className='min-w-0 flex-1'>
+          <TextField
+            label='Account email'
+            type='email'
+            value={email}
+            maxLength={255}
+            autoComplete='off'
+            busy={isPending}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clear();
+            }}
+          />
+        </div>
+      }
+      actions={
+        <>
+          <SaveButton busy={isPending && variables.notCounted} isOff={isPending || isOff}>
+            Leave out of counts
+          </SaveButton>
+          <SaveButton
+            type='button'
+            busy={isPending && !variables.notCounted}
+            isOff={isPending || isOff}
+            onClick={() => mark(false)}
+          >
+            Count again
+          </SaveButton>
+        </>
+      }
+    />
   );
 }

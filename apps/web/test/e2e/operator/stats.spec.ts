@@ -1,8 +1,10 @@
+import type {Page} from '@playwright/test';
 import {
   type ErrorResponse,
   type NotCountedRequest,
   type NotCountedResult,
   OPERATOR_ERROR_MESSAGES,
+  type OperatorBanks,
   type OperatorChange,
   type OperatorChanges,
   type OperatorControlSettings,
@@ -12,9 +14,14 @@ import {
   type SupportBanner,
 } from '@wisp/contracts';
 
-import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
+import {
+  createOperatorBanks,
+  createOperatorSettings,
+  createOperatorStats,
+} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
+import {fulfillError, fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
+import {outlineFaults} from '../../utils/focus';
 import {
   atLargeText,
   boxOf,
@@ -26,6 +33,18 @@ import {
 import {signInAsOperator} from '../../utils/operator';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
+
+const weekly = (page: Page, source = 'All sources') =>
+  page.getByRole('slider', {
+    name: `Sign-ups per week and accounts activated so far for ${source}`,
+    exact: true,
+  });
+
+async function openStats(page: Page, stats: OperatorStats = createOperatorStats()) {
+  await signInAsOperator(page);
+  await mockApi<OperatorStats>(page, '**/operator/stats', stats);
+  await page.goto('/stats');
+}
 
 for (const width of [1440, 1280, 390, 320]) {
   for (const theme of ['light', 'dark'] as const) {
@@ -43,13 +62,18 @@ for (const width of [1440, 1280, 390, 320]) {
         await expectTheme(page, theme);
         await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
+        await expect(weekly(page)).toHaveAttribute(
+          'aria-valuetext',
+          'Week of 12 Oct, so far, Sign-ups 5, Activated 1, Activated so far 28',
+        );
         await expect(
-          page.getByRole('img', {
-            name: /^Sign-ups per week and accounts activated so far for All sources/,
-          }),
-        ).toBeVisible();
-        const returning = page.getByRole('img', {name: /^Returning per source/});
-        await expect(returning).toContainText('a-very-long-refer…');
+          page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem'),
+        ).toHaveText([
+          'All sources 5',
+          'newsletter 4',
+          'a-very-long-referring-site-name.example 1',
+          'direct 0',
+        ]);
 
         const table = page.getByRole('table', {name: 'Counts by source'});
         await expect(table.getByRole('row').nth(1)).toHaveText(
@@ -57,14 +81,13 @@ for (const width of [1440, 1280, 390, 320]) {
         );
         await expect(table.getByRole('row')).toHaveCount(5);
 
-        await page.getByRole('combobox', {name: 'Source'}).click();
-        await page.getByRole('option', {name: 'newsletter'}).click();
-        const newsletter = page.getByRole('img', {
-          name: /^Sign-ups per week and accounts activated so far for newsletter/,
-        });
-        await expect(newsletter.locator('svg.recharts-surface')).toHaveCSS('cursor', 'crosshair');
-        await page.mouse.move(0, 0);
-        await expect(page.locator('.recharts-tooltip-wrapper .numeric:visible')).toHaveCount(0);
+        await page.getByRole('button', {name: /^Source/}).click();
+        const inSheet = page.getByRole('dialog').getByRole('button', {name: 'newsletter'});
+        await page.getByRole('menuitemradio', {name: 'newsletter'}).or(inSheet).click();
+        await expect(weekly(page, 'newsletter')).toHaveAttribute(
+          'aria-valuetext',
+          'Week of 12 Oct, so far, Sign-ups 3, Activated 1, Activated so far 21',
+        );
 
         await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
         await expect(
@@ -81,7 +104,7 @@ for (const width of [1440, 1280, 390, 320]) {
         await expect(requested).toHaveText(
           'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
         );
-        expect((await boxOf(requested.getByRole('cell').first())).width).toBeGreaterThan(120);
+        expect((await boxOf(requested.getByRole('rowheader'))).width).toBeGreaterThan(120);
         await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
           'Example Bank22',
         );
@@ -132,9 +155,139 @@ test('shows the Returning chart with a scale before any account has returned', a
   });
   await page.goto('/stats');
 
-  const returning = page.getByRole('img', {name: /^Returning per source/});
-  await expect(returning).toBeVisible();
-  await expect(returning).toContainText('4');
+  await expect(
+    page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem').first(),
+  ).toHaveText('All sources 0');
+  await expect(page.getByRole('region', {name: 'Returning', exact: true})).toHaveText(/0123$/);
+});
+
+const secondWeek = async (page: Page) => {
+  const {x, y, width, height} = await boxOf(weekly(page));
+  return {x: x + (width * 1.5) / 6, y: y + height / 2};
+};
+const reading = (page: Page) => page.locator('[data-chart-reading]');
+const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11Activated 6Activated so far 15';
+
+test('a pressed week is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await openStats(page);
+  const chart = weekly(page);
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Week of 12 Oct/);
+  const {x, y} = await secondWeek(page);
+  await page.mouse.click(x, y);
+  await expect(reading(page)).toHaveText(SECOND_WEEK);
+  await chart.press('Home');
+  await expect(reading(page)).toContainText('Week of 7 Sep');
+  await chart.press('Escape');
+  await expect(reading(page)).toContainText('Week of 12 Oct, so far');
+
+  await page.getByRole('button', {name: 'Week by week'}).click();
+  await expect(page.getByRole('dialog').getByRole('table').getByRole('row')).toHaveText([
+    'WeekSign-upsActivatedActivated so far',
+    'Week of 7 Sep1899',
+    'Week of 14 Sep11615',
+    'Week of 21 Sep6318',
+    'Week of 28 Sep7523',
+    'Week of 5 Oct7427',
+    'Week of 12 Oct, so far5128',
+  ]);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({hasTouch: true, viewport: {width: 390, height: 844}});
+
+  test('a tapped week is read above the chart', async ({page, freshAccount: _account}) => {
+    await openStats(page);
+    await expect(weekly(page)).toHaveAttribute('aria-valuetext', /^Week of 12 Oct/);
+    const {x, y} = await secondWeek(page);
+    await page.touchscreen.tap(x, y);
+    await expect(reading(page)).toHaveText(SECOND_WEEK);
+  });
+});
+
+test('at 320px with 150% text, reading the first and the last week never scrolls the page sideways', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await openStats(page);
+  await expect(weekly(page)).toBeVisible();
+  await atLargeText(page, async () => {
+    for (const key of ['Home', 'End']) {
+      await weekly(page).press(key);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});
+
+for (const theme of ['light', 'dark'] as const)
+  test(`at 390px in ${theme}, a table wider than the screen scrolls with the arrow keys and shows its outline`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width: 390, height: 844});
+    await storeTheme(page, theme);
+    await openStats(page);
+    await expectTheme(page, theme);
+    for (const name of ['Counts by source', 'Tell us your bank requests']) {
+      const group = page.getByRole('group', {name});
+      const table = group.getByRole('table');
+      await expect(table).toBeVisible();
+      const left = async () => (await boxOf(table)).x;
+      const before = await left();
+      await group.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(left, name).toBeLessThan(before);
+    }
+    await expectNoHorizontalOverflow(page);
+    expect((await outlineFaults(page, 40)).faults).toEqual([]);
+  });
+
+test('counts in the tens of thousands stay whole on a small phone', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  const stats = createOperatorStats();
+  const weeks = stats.total.weeks.map((week) => ({...week, signUps: 48_250, activated: 31_400}));
+  await openStats(page, {
+    ...stats,
+    total: {...stats.total, signUps: 289_500, activated: 188_400, returning: 94_200, weeks},
+  });
+  await expect(weekly(page)).toHaveAttribute(
+    'aria-valuetext',
+    'Week of 12 Oct, so far, Sign-ups 48,250, Activated 31,400, Activated so far 188,400',
+  );
+  await expect(page.getByRole('table', {name: 'Counts by source'})).toContainText(
+    'All sources289,500188,40094,200',
+  );
+  expect(await brokenAmounts(page)).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('a section that failed is tried again on its own while the others can be used', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  test.setTimeout(30_000);
+  await signInAsOperator(page);
+  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+  let isBroken = true;
+  await stackSetting(page, '**/operator/banks', (route) =>
+    isBroken ? fulfillError(route, 503) : fulfillJson<OperatorBanks>(route, createOperatorBanks()),
+  );
+  await page.goto('/stats');
+  const banks = page.getByRole('region', {name: 'Banks to add or fix'});
+  await expect(banks.getByText("Couldn't load the banks")).toBeVisible({timeout: 15_000});
+  await expect(page.getByRole('table', {name: 'Speed per page'})).toBeVisible();
+  await expect(page.getByRole('textbox', {name: 'Account email'})).toBeEditable();
+  isBroken = false;
+  await banks.getByRole('button', {name: 'Try again'}).click();
+  await expect(banks.getByRole('table', {name: 'Saved layouts'})).toBeVisible();
+  await expect(banks.getByText("Couldn't load the banks")).toHaveCount(0);
 });
 
 test('tells an operator without two-factor authentication to turn it on', async ({
@@ -193,7 +346,7 @@ test('the operator sets the support banner and sees it on Help, with the change 
       text: settings.supportBanner === '' ? null : settings.supportBanner,
     }),
   );
-  const banner = 'Imports are slow today. Your data is safe.';
+  const banner = 'Imports are slow today. Your data is safe. '.repeat(12).slice(0, 500).trim();
 
   await page.goto('/stats');
   await page.getByRole('textbox', {name: 'Support banner text'}).fill(banner);
@@ -236,6 +389,56 @@ test('the not-counted control says only whether the email matched an account', a
     {email: 'test@example.com', notCounted: false},
     {email: 'someone@example.com', notCounted: true},
   ]);
+});
+
+test('the operator sets the daily sign-up limit, and a failed save keeps what was typed', async ({
+  page,
+  context,
+  freshAccount: _account,
+}) => {
+  await signInAsOperator(page);
+  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+  let settings = createOperatorSettings();
+  const updates: OperatorControlSettingsUpdate[] = [];
+  let isBroken = true;
+  await stackSetting(page, '**/operator/settings', (route) => {
+    if (route.request().method() !== 'PATCH')
+      return fulfillJson<OperatorControlSettings>(route, settings);
+    const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
+    updates.push(update);
+    if (isBroken) return fulfillError(route, 503);
+    settings = {...settings, ...update};
+    return fulfillJson<OperatorControlSettings>(route, settings);
+  });
+  await page.goto('/stats');
+  const part = page.getByRole('region', {name: 'Daily sign-up limit'});
+  const limit = part.getByRole('spinbutton', {name: 'Sign-ups a day'});
+  const save = part.getByRole('button', {name: 'Save limit'});
+  await expect(limit).toHaveValue('100');
+  await expect(save).toBeDisabled();
+  await limit.fill('2.5');
+  await expect(save).toBeDisabled();
+
+  await limit.fill('25');
+  await save.click();
+  await expect(part.getByText("Couldn't save. Try again.")).toBeVisible();
+  await expect(limit).toHaveValue('25');
+  isBroken = false;
+  await limit.press('Enter');
+  await expect(part.getByText('Limit saved: 25 a day.')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await limit.fill('0');
+  await save.click();
+  await expect(part.getByText('Sign-up is closed.')).toBeVisible();
+  expect(updates).toEqual([{signUpDailyLimit: 25}, {signUpDailyLimit: 25}, {signUpDailyLimit: 0}]);
+
+  await limit.fill('30');
+  await context.setOffline(true);
+  await expect(part.getByText('Offline · Connect to save')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await context.setOffline(false);
+  await expect(save).toBeEnabled();
+  await expect(limit).toHaveValue('30');
 });
 
 test('Settings links the stats page for the operator only', async ({

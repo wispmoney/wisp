@@ -40,6 +40,10 @@ export function useUpdateOperatorSettings() {
       void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});
       void queryClient.invalidateQueries({queryKey: SUPPORT_BANNER_QUERY_KEY});
     },
+    onError: () => {
+      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/settings')});
+      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});
+    },
   });
 }
 

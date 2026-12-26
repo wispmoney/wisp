@@ -39,7 +39,7 @@ import {
 } from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useGrouping} from '../hooks/use-grouping';
-import {useInOrder} from '../hooks/use-in-order';
+import {useInOrder} from '@/hooks/use-in-order';
 import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
