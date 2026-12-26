@@ -47,14 +47,14 @@ Code imports only from its own folder and from lower layers.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given every read its section needs: a retry holds the message until all have settled. No notice.
 - Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
-- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
+- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
 - One shows at a time, newest first. A covered failure, warning or action waits for its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
 - A write shows as saved once the server confirms it. A failed refresh of the rest isn't a failed save. After a lost connection, find out if it arrived first: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail tests that its failure message appears once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
-- A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). A page for people who are not logged in uses `AccessPage` (`src/features/auth/components/access-page.tsx`), which is built on the same parts, with its form in `StepForm`.
+- A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). Logged-out pages use `AccessPage`.
 
 ## Merchant logo tiles
 
