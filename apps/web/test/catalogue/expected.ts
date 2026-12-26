@@ -2871,7 +2871,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page',
       opener: 'step-page-roomy-open',
-      part: '.step-lead .grid',
+      part: '.step-lead > div:last-child > :last-child',
       both: {height: 185.8},
       wide: {height: 226.48},
     },
@@ -2902,6 +2902,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-form-open',
       part: '.ribbon-edge',
       both: {width: 390},
+      wide: {width: 576.97},
     },
     {
       sample: 'step-form',

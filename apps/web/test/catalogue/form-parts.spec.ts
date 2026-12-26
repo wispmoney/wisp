@@ -565,7 +565,7 @@ test('a message above a button moves nothing on one line, and moves the button o
   const {height} = await boxOf(message);
   await show.click();
   await expect(message.getByRole('alert')).toContainText("Couldn't log in.");
-  expect((await boxOf(message)).height - height).toBeCloseTo(14.56, 0);
+  expect((await boxOf(message)).height - height).toBeCloseTo(11.6, 0);
 });
 
 test.describe('by touch', () => {

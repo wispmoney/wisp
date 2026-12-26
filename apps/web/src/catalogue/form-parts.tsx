@@ -204,7 +204,6 @@ function FieldParts() {
             labelAction={<Button variant='text'>Forgot your password?</Button>}
             autoComplete='current-password'
             defaultValue='example-password'
-            failure={refusal(WRONG_PASSWORD, false)}
           />
         </div>
       </Specimen>

@@ -168,7 +168,7 @@ function FormSample({shown, onClose}: {shown: keyof typeof FORM_STATES; onClose:
           <>
             <Wordmark />
             <Button variant='text' onClick={onClose}>
-              Catalogue
+              Close
             </Button>
           </>
         }

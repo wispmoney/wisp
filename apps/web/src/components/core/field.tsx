@@ -125,11 +125,15 @@ export function FieldFrame({
           <span className={cn(LABEL, 'max-w-full')}>{shownLabel}</span>
           <span
             data-beside
-            className='ml-auto flex h-label-row shrink-0 items-end *:min-h-link *:items-end *:pb-1.5 wide:pointer-coarse:*:pb-1.25'
+            className='ml-auto flex h-label-row shrink-0 items-end *:min-h-link *:items-end *:pb-1.5 wide:pointer-coarse:pb-1.25 wide:pointer-coarse:*:pb-0.25'
           >
             {labelAction}
           </span>
-          {failed && <FailureWidth text={text} />}
+          {failed && (
+            <span className='invisible absolute inset-0 overflow-hidden'>
+              <FailureWidth text={text} />
+            </span>
+          )}
         </div>
       )}
       {children}
