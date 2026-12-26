@@ -137,7 +137,7 @@ test('a bill whose bank has no data for its day waits under that day, outside th
   await expect(properties(page).first()).toHaveText(
     'ExpectedTue 20 OctNo data yet from Example Bank',
   );
-  await expect(detail(page).getByText(/late/)).toHaveCount(0);
+  await expect(detail(page).getByText(/late/).filter({visible: true})).toHaveCount(0);
 });
 
 test('a payment opened by its link closes without a Back step that opens it again', async ({

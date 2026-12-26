@@ -23,6 +23,7 @@ import {
   atLargeText,
   atUsualText,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
@@ -30,6 +31,7 @@ import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
   calendarDay,
+  cancelSwitch,
   closeButton,
   detail,
   doneThisMonth,
@@ -639,18 +641,26 @@ for (const [kind, series] of [
   });
 
 for (const text of [atUsualText, atLargeText])
-  test(`at 320px${text === atLargeText ? ' with large text' : ''}, the name of a bank without data comes into its own room`, async ({
+  test(`at 320px${text === atLargeText ? ' with large text' : ''}, a bill waiting for its bank shows its facts once the bank's name is known, and that it has no data in its own room`, async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
     await mockRecurringPage(page, worstCaseRecurring());
     const release = await holdRequests(page, '**/bank-connections/coverage?**');
+    const nameBanks = await holdRequests(page, '**/bank-connections');
     try {
       await page.goto('/upcoming');
       await row(page, 'ExampleWasserversorgungs').first().getByRole('button').click();
+      const waiting = detail(page).getByRole('status', {name: 'Loading details'});
+      await expect(waiting).toBeAttached();
+      await expect(cancelSwitch(page)).toHaveCount(0);
+      nameBanks();
       await text(page, async () => {
-        await animationsSettled(detail(page));
         const facts = detail(page).locator('[data-facts]');
+        await expect(facts).toContainText('Expected');
+        await expect(waiting).toHaveCount(0);
+        await expectLoaded(detail(page));
+        await animationsSettled(detail(page));
         const before = await boxOf(facts);
         release();
         const said = facts
@@ -671,6 +681,7 @@ for (const text of [atUsualText, atLargeText])
         await expectNoHorizontalOverflow(page);
       });
     } finally {
+      nameBanks();
       release();
     }
   });
@@ -703,6 +714,7 @@ for (const width of [390, 1440]) {
       await expect
         .poll(() => panel.evaluate((shown) => shown.contains(document.activeElement)))
         .toBe(true);
+      await expectLoaded(panel);
       await animationsSettled(panel);
       before = await boxOf(usually);
       await closeButton(page).focus();

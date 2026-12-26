@@ -9,7 +9,13 @@ import {formatBankTransactionCompactDate} from '../../../src/features/banking/ut
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
-import {atLargeText, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  scrollUnderFinger,
+} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -64,6 +70,7 @@ const listedIds = (page: Page, name: string) =>
   );
 
 async function expectMonthLabelsFit(page: Page) {
+  await expectLoaded(paymentChart(page));
   const chart = await boxOf(paymentChart(page));
   const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
   const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
@@ -217,12 +224,9 @@ const openPayment = (page: Page) =>
     .getByRole('complementary', {name: 'Recurring payment'})
     .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
 
-let later: Awaited<ReturnType<typeof failLaterPages>>;
-
 async function openLongHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
-  prepare = () => Promise.resolve(),
 ) {
   const rows = payments(
     longHistory,
@@ -231,7 +235,6 @@ async function openLongHistory(
   );
   const ids = await addSeries(bankData, rows);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await prepare();
   await page.goto('/upcoming');
   await openSeries(page, longHistory);
   return (count: number) => [...ids].reverse().slice(0, count);
@@ -315,6 +318,7 @@ for (const width of [390, 1280]) {
     const link = eighth.getByRole('link');
     const id = newest(8)[7];
     await wheelDetailsTo(page, eighth, 120);
+    await expectLoaded(detail(page));
     const place = await boxOf(eighth);
     const release = await holdRequests(page, `**/bank-transactions/${id}`);
     const payment = page.getByRole('button', {name: 'Close transaction details'});
@@ -436,12 +440,11 @@ test('a later page of payments that fails keeps the listed ones and waits for Tr
   page,
   bankData,
 }) => {
-  const newest = await openLongHistory(page, bankData, async () => {
-    later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
-      const index = params.get('pagination[pageIndex]');
-      return params.has('filter[recurringSeriesKey]') && index !== '0' ? index : null;
-    });
+  const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
+    const index = params.get('pagination[pageIndex]');
+    return params.has('filter[recurringSeriesKey]') && index !== '0' ? index : null;
   });
+  const newest = await openLongHistory(page, bankData);
   const listed = listedPayments(page, longHistory);
   const tryAgain = detail(page).getByRole('button', {name: 'Try again'});
   await wheelDetailsTo(page, tryAgain, 1500);
@@ -452,7 +455,7 @@ test('a later page of payments that fails keeps the listed ones and waits for Tr
   await expect(tryAgain).not.toBeInViewport();
   await wheelDetailsTo(page, tryAgain, 1500);
   expect(later.pages).toHaveLength(asked);
-  await expect(toasts(page)).toBeHidden();
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
   later.failing = false;
   await tryAgain.click();

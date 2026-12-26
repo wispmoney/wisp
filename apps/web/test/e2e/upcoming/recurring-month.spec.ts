@@ -2,7 +2,13 @@ import type {Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {expect, settingsDialog, test} from '../../fixtures';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {
   calendar,
   calendarDay,
@@ -369,11 +375,12 @@ test('the calendar stands still while a payment opens beside it on a wide screen
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto('/upcoming');
   await expect(section(page, 'Late')).toBeVisible();
+  await expectLoaded(page);
   const before = await boxOf(calendar(page));
   await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
   await expect(detail(page)).toContainText(ENERGY);
   await animationsSettled(detail(page));
-  expect(await boxOf(calendar(page))).toEqual(before);
+  expect(layoutShifts(before, await boxOf(calendar(page)))).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(detail(page)).toBeHidden();
   await expect(row(section(page, 'Late'), ENERGY).getByRole('button').first()).toBeFocused();

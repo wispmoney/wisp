@@ -8,6 +8,7 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
@@ -218,6 +219,7 @@ for (const viewport of [
       await expect(paymentReadout(page)).toHaveText('10 Sep 2026 €160.00');
 
       await pressBar(page, 2);
+      await expectLoaded(detail(page));
       const chartPlace = await placesOf(chart);
       await expect(amount(page)).toHaveText('€48.00');
       await expect(paymentReadout(page)).toHaveText('10 Jun 2026 €48.00');
@@ -572,12 +574,13 @@ for (const width of [320, 1280]) {
       const release = await holdRequests(page, '**/recurring-series/*/hidden', {
         then: (route) => fulfillError(route, 404, 'Recurring payment not found.'),
       });
+      await expectLoaded(detail(page));
       await animationsSettled(detail(page));
       await hide.focus();
       const places = () => placesOf(hide, cancelSwitch(page));
       const before = await places();
-      await page.keyboard.press('Space');
       try {
+        await page.keyboard.press('Space');
         await expect(hide).toBeChecked();
         await expect(hide).toHaveAccessibleDescription('Saving…');
         await expect(hide).toHaveAttribute('aria-disabled', 'true');
@@ -599,7 +602,7 @@ for (const width of [320, 1280]) {
       ).toBeInViewport();
       await expect(hide).toBeFocused();
       expect(layoutShifts(before, await places())).toEqual([]);
-      await expect(toasts(page)).toBeHidden();
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await cancelSwitch(page).click();
       await expect(cancelSwitch(page)).toBeChecked();
       await expect(hide).toBeEnabled();
@@ -660,6 +663,7 @@ test('offline, the switches are off and say why', async ({page, context, bankDat
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
+  await expectLoaded(detail(page));
   await animationsSettled(detail(page));
   const before = await placesOf(cancelSwitch(page));
   await context.setOffline(true);

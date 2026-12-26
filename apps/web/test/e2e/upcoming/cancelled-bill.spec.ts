@@ -92,12 +92,11 @@ for (const width of [390, 1280]) {
       const late = section(page, 'Late');
       await expect(leftThisMonth(page)).toHaveText('Left to pay in October€78.50');
       const say = late.getByRole('button', {name: 'I cancelled this'});
-
       const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
         then: (route) => fulfillError(route, 500),
       });
-      await say.click();
       try {
+        await say.click();
         await expect(late.getByRole('button', {name: 'Saving…'})).toHaveAttribute(
           'aria-busy',
           'true',
@@ -185,8 +184,8 @@ for (const width of [390, 1280]) {
       const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
         then: (route) => fulfillError(route, 500),
       });
-      await lastOne.click();
       try {
+        await lastOne.click();
         await expect(warning.getByRole('button', {name: 'Saving…'})).toBeVisible();
         await expect(cancelSwitch(page)).toBeChecked();
         await expect(cancelSwitch(page)).toBeDisabled();
@@ -275,17 +274,28 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
       const refuse = await holdRequests(page, cancelling, {
         then: (route) => fulfillError(route, 500),
       });
-      await warning.getByRole('button', {name: 'It was the last one'}).click();
-      await mockRecurringPage(page, takenOn(['2026-10-03', '2026-10-10']));
-      refuse();
+      try {
+        await warning.getByRole('button', {name: 'It was the last one'}).click();
+        await mockRecurringPage(page, takenOn(['2026-10-03', '2026-10-10']));
+      } finally {
+        refuse();
+      }
+      const failed = page
+        .getByText("Couldn't mark this as cancelled. Try again.")
+        .filter({visible: true});
+      await expect(failed).toBeVisible();
+      expect(await countAfterToasts(page, failed)).toBe(1);
       await expect(warning).toContainText('10 Oct');
 
       const save = await holdRequests(page, cancelling, {
         then: (route) => route.fulfill({status: 204}),
       });
-      await warning.getByRole('button', {name: 'Try again'}).click();
-      await mockRecurringPage(page, takenOn(['2026-10-10'], ['2026-10-03']));
-      save();
+      try {
+        await warning.getByRole('button', {name: 'Try again'}).click();
+        await mockRecurringPage(page, takenOn(['2026-10-10'], ['2026-10-03']));
+      } finally {
+        save();
+      }
 
       await expect(warning).not.toContainText(/2 payments|3 Oct/);
       await expect(warning).toContainText('10 Oct');
@@ -311,11 +321,12 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
       await page.goto('/upcoming');
       const asked = row(section(page, 'Late'), ENERGY);
       await atLargeText(page, async () => {
+        await expect(asked).toContainText('Expected 10 Oct');
         await expectLoaded(page);
-        const before = await boxOf(asked);
+        const {height} = await boxOf(asked);
         await page.context().setOffline(true);
         await expect(asked.getByText(OFFLINE)).toBeVisible();
-        expect((await boxOf(asked)).height).toBe(before.height);
+        expect(layoutShifts(height, (await boxOf(asked)).height)).toEqual([]);
       });
     });
 
@@ -337,6 +348,7 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
       const cancelled = {
         ...waiting,
         status: 'ENDED' as const,
+        flags: [],
         cancellation: {on: AS_OF, paidSince: [], answered: []},
       };
       await mockRecurringPage(page, recurringLists([waiting]));
@@ -351,21 +363,31 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
             .getByText(/^No data yet from/)
             .filter({visible: true}),
         ).toBeVisible();
+        const higher = detail(page)
+          .getByText(/higher than usual$/)
+          .filter({visible: true});
+        await expect(higher).toBeVisible();
+        await expectLoaded(detail(page));
         await animationsSettled(detail(page));
         const before = await place();
         const save = await holdRequests(page, '**/recurring-series/*/cancelled', {
           then: (route) => route.fulfill({status: 204}),
         });
-        save();
-        await mockRecurringPage(page, recurringLists([cancelled]));
-        await said.click();
+        try {
+          await said.click();
+          await mockRecurringPage(page, recurringLists([cancelled]));
+        } finally {
+          save();
+        }
         await expect(properties(page).first()).toContainText('Latest payment');
-        expect(await place()).toBeCloseTo(before, 0);
+        await expect(higher).toHaveCount(0);
+        expect(layoutShifts(before, await place())).toEqual([]);
 
         await mockRecurringPage(page, recurringLists([waiting]));
         await said.click();
         await expect(properties(page).first()).toContainText('Expected');
-        expect(await place()).toBeCloseTo(before, 0);
+        await expect(higher).toBeVisible();
+        expect(layoutShifts(before, await place())).toEqual([]);
       });
     });
   }

@@ -167,13 +167,14 @@ async function closeBesideLastRow(page: Page, lastRow: Locator, width: number) {
   else await page.keyboard.press('Escape');
   await expect(detail).toBeHidden();
   await animationsSettled(lastRow);
-  expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
+  expect(layoutShifts(closeTop, (await boxOf(lastRow)).y)).toEqual([]);
 }
 
 async function readChartOf(page: Page, series: RecurringSeries) {
   if (series.amountKind !== 'VARIABLE') return;
   const chart = paymentChart(page);
   await expect(chart).toBeVisible();
+  await expectLoaded(detailOf(page));
   const before = await boxOf(amount(page));
   await chart.press('Home');
   await expect(amount(page)).not.toHaveText(/about/);
@@ -540,12 +541,15 @@ for (const {width, text} of [1440, 1000, 390, 320].flatMap((width) => [
         await expect(details.getByText('Loading payments chart')).toBeAttached();
         await expect(details.locator('[data-bar-bones]')).toBeVisible();
         await expect(details.getByRole('status', {name: 'Loading payments'})).toBeAttached();
+        await expect(properties(page).first()).toBeVisible();
+        await expectLoaded(details);
         await page.evaluate(() => document.fonts.ready);
         await animationsSettled(details);
         const before = await parts();
         release();
         await expect(paymentChart(page)).toBeVisible();
         await expect(details.getByRole('list', {name: /^Payments to /})).toBeVisible();
+        await expectLoaded(details);
         expect(layoutShifts(before, await parts())).toEqual([]);
       });
     } finally {
