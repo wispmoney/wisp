@@ -42,10 +42,8 @@ export function signedAmount(amount: number, currency: string) {
   return !zero && amount > 0 ? `+${text}` : text;
 }
 
-export const longestSummary = (currency: string | null) =>
-  [countLabel(8888), currency && `Left over ${signedAmount(-888_888.88, currency)}`]
-    .filter(Boolean)
-    .join(' · ');
+export const longestSummary = (currency: string) =>
+  `${countLabel(8888)} · Left over ${signedAmount(-888_888.88, currency)}`;
 
 export type SecondAmount =
   {state: 'known'; label: string; text: string} | {state: 'waiting'; text: string};

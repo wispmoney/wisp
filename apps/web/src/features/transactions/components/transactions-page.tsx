@@ -532,7 +532,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <ListMeta
             inactive={picking}
             failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
-            longest={isFiltered ? longestSummary(currency) : undefined}
+            longest={isFiltered ? longestSummary(currency ?? 'EUR') : undefined}
             action={categorize}
           >
             {metaStart()}

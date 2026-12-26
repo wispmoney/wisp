@@ -60,9 +60,9 @@ const openPanels: HTMLElement[] = [];
 
 const HEADER: Record<Presentation, string> = {
   sheet: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
-  popover: 'min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
+  popover: 'mt-1.5 min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
   panel: 'min-h-panel-header gap-3 [--lid-gap:--spacing(2.5)]',
-  dialog: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
+  dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
@@ -350,7 +350,7 @@ export function Layer({
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
-                'pt-3.875 fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pb-2 font-text text-ink shadow-lift outline-none',
+                'fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
               )}
             >

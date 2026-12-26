@@ -110,8 +110,7 @@ test.describe('the top bar', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 700});
-      const {topBar, navigation} = sidebar(page);
-      const links = navigation.getByRole('link');
+      const links = sidebar(page).navigation.getByRole('link');
       const places = async () => Promise.all((await links.all()).map(boxOf));
       for (const size of ['100%', '150%']) {
         await setTextSize(page, size);
@@ -125,7 +124,7 @@ test.describe('the top bar', () => {
         } finally {
           release();
         }
-        await expect(topBar.getByText('3', {exact: true})).toBeVisible();
+        await expect(links.nth(1)).toHaveAccessibleName('Transactions, 3 uncategorized');
         expect(layoutShifts(before, await places())).toEqual([]);
         await page.unrouteAll();
         await errorReply(page, /\/review-counts$/, {status: 404});

@@ -686,7 +686,7 @@ function ListDemos() {
         </div>
       </Specimen>
       <Specimen state='The list failed to load'>
-        <div data-sample='search-failed'>
+        <div data-sample='search-not-loaded'>
           <SearchList
             label='Find merchant'
             empty={NO_MATCHES}

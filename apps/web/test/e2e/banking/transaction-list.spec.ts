@@ -41,14 +41,22 @@ const markOf = (mark: Locator) =>
 
 const markColours = (page: Page, category?: string) =>
   page.evaluate((name) => {
-    const probe = document.querySelector('main')!.appendChild(document.createElement('span'));
-    probe.style.color = name ? `var(--color-category-${name})` : 'var(--color-ink-soft)';
-    probe.style.backgroundColor = name
-      ? `color-mix(in srgb, var(--color-category-${name}) 12%, var(--color-paper))`
-      : 'var(--color-surface)';
-    const {color, backgroundColor} = getComputedStyle(probe);
-    probe.remove();
-    return {color, fill: backgroundColor};
+    const main = document.querySelector('main')!;
+    const looksOf = (color: string, backgroundColor: string) => {
+      const probe = main.appendChild(document.createElement('span'));
+      Object.assign(probe.style, {color, backgroundColor});
+      const computed = getComputedStyle(probe);
+      const looks = {color: computed.color, fill: computed.backgroundColor};
+      probe.remove();
+      return looks;
+    };
+    const tone = `var(--color-category-${name})`;
+    return {
+      pale: name
+        ? looksOf(tone, `color-mix(in srgb, ${tone} 12%, var(--color-paper))`)
+        : looksOf('var(--color-ink-soft)', 'var(--color-surface)'),
+      solid: looksOf('var(--color-paper)', name ? tone : 'var(--color-ink-quiet)'),
+    };
   }, category);
 
 function recordLedger(page: Page) {
@@ -157,7 +165,7 @@ test('groups the first fifty rows by day, newest first, each under its day’s t
   expect(await colorOf(list.dayTotals.nth(2))).toBe(await colorOf(list.dayTotals.first()));
 });
 
-test('marks each row’s category: a coloured mark and tile, and grey for an own transfer and one with no category', async ({
+test('marks each row’s category: a pale mark in its column and a solid one at the start, grey for an own transfer and one with no category', async ({
   page,
   bankData,
 }) => {
@@ -165,8 +173,8 @@ test('marks each row’s category: a coloured mark and tile, and grey for an own
   await expect(row(0).line).toHaveText('Shopping');
   await expect(row(0).categoryMark.locator('svg')).toBeVisible();
   const shopping = await markColours(page, 'shopping');
-  expect(await markOf(row(0).categoryMark)).toEqual(shopping);
-  expect(await markOf(row(0).tile)).toEqual(shopping);
+  expect(await markOf(row(0).categoryMark)).toEqual(shopping.pale);
+  expect(await markOf(row(0).tile)).toEqual(shopping.solid);
   const grey = await markColours(page);
   expect(grey).not.toEqual(shopping);
   for (const [index, label] of [
@@ -175,11 +183,11 @@ test('marks each row’s category: a coloured mark and tile, and grey for an own
   ] as const) {
     await expect(row(index).line).toHaveText(label);
     await expect(row(index).categoryMark.locator('svg')).toBeVisible();
-    expect(await markOf(row(index).categoryMark), label).toEqual(grey);
-    expect(await markOf(row(index).tile), label).toEqual(grey);
+    expect(await markOf(row(index).categoryMark), label).toEqual(grey.pale);
+    expect(await markOf(row(index).tile), label).toEqual(grey.solid);
   }
   await expect(row(1).line).toHaveText('Uncategorized');
-  expect(await markOf(row(1).categoryMark)).toEqual(grey);
+  expect(await markOf(row(1).categoryMark)).toEqual(grey.pale);
   expect(await row(1).categoryMark.innerHTML()).toBe(await row(3).categoryMark.innerHTML());
   expect((await boxOf(row(1).categoryMark)).width).toBe((await boxOf(row(0).categoryMark)).width);
 });
@@ -676,14 +684,17 @@ for (const width of [320, 390, 1000, 1440])
       let failing = true;
       await errorReply(page, TOTALS, {status: 404, when: () => failing});
       const firstAnswer = await holdRequests(page, TOTALS);
+      const currencyAnswer = await holdRequests(page, /\/reporting-currency$/);
       await page.goto('/transactions?uncategorized=true');
       let loading;
       try {
+        await expect.poll(() => currencyAnswer.held.length).toBeGreaterThan(0);
         await expect(rows).toHaveCount(2);
         await expect(categorize).toBeVisible();
         await expect.poll(() => firstAnswer.held.length).toBeGreaterThan(0);
         loading = await places();
       } finally {
+        currencyAnswer();
         firstAnswer();
       }
       await expect(failure).toBeVisible();

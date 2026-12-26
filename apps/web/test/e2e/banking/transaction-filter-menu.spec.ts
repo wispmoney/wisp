@@ -248,7 +248,7 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   const accounts = layer.root.locator('[aria-pressed]');
   await expect(accounts).toHaveCount(3);
   await expect(layer.root.getByRole('combobox')).toHaveCount(0);
-  await expect(accounts.first()).toHaveText('Example Current');
+  await expect(accounts.first()).toHaveAccessibleName('Example Current');
   await expect.poll(async () => (await boxOf(layer.root)).height).toBeLessThan(fullHeight);
   expect(await scrollAreas(layer.root)).toBe(0);
   await accounts.nth(2).hover();
@@ -486,6 +486,8 @@ for (const width of [1440, 1000, 390, 320])
     await expect(chips).toHaveText(['Largest in first']);
 
     const layer = await openLayer(page);
+    await layer.open('Category');
+    await layer.option('Groceries').click();
     await layer.reset.click();
     await layer.close();
     await expect(chips).toHaveText(['Largest in first']);

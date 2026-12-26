@@ -161,6 +161,11 @@ test.describe('notes and tags', () => {
       await details.findTag.fill('Italy');
       await errorReply(page, '**/tags', {method: 'POST', times: 1});
       const place = await boxOf(details.button('Add "Italy"'));
+      const plus = await boxOf(details.button('Add "Italy"').locator('svg'));
+      expect(plus.x).toBeCloseTo(
+        (await boxOf(details.findTag.locator('xpath=ancestor::*[@data-field][1]'))).x,
+        0,
+      );
       await details.button('Add "Italy"').click();
       const retry = details.button("Couldn't add · Try again");
       await expect(details.root.getByRole('alert')).toHaveText(

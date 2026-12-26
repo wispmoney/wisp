@@ -24,7 +24,7 @@ export function ListMeta({failed, longest, action, inactive = false, children}: 
       <div
         className={cn(
           'grid min-h-meta items-center gap-x-3',
-          action && '@min-[16rem]:grid-cols-[minmax(0,1fr)_auto]',
+          action && '@max-[16rem]:pb-px @min-[16rem]:grid-cols-[minmax(0,1fr)_auto]',
         )}
       >
         <div className='grid grid-cols-1 items-center *:col-start-1 *:row-start-1'>

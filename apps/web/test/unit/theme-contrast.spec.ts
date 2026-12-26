@@ -404,7 +404,6 @@ for (const context of CONTEXTS) {
         name: category,
         colour: utility(`category-${category}`, context.theme),
       })),
-      ...TAGS.map((tag) => ({name: `tag ${tag}`, colour: utility(`tag-${tag}`, context.theme)})),
     ];
     expect(mark.get('color')).toBe('var(--tone)');
     const failures = tones.flatMap(({name, colour}) => {
@@ -419,6 +418,19 @@ for (const context of CONTEXTS) {
 }
 
 for (const context of CONTEXTS) {
+  test(`every tag's icon stands out on its own pale circle: ${contextName(context)}`, () => {
+    const [circle, icon] = [
+      utilityRule('mark-tone').get('background-color')!,
+      utilityRule('mark-tag').get('color')!,
+    ];
+    const failures = TAGS.flatMap((tag) => {
+      const tone = () => utility(`tag-${tag}`, context.theme);
+      const ratio = contrast(mixed(icon, context, tone), mixed(circle, context, tone));
+      return ratio < GRAPHIC ? [`${tag}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
+    expect(failures).toEqual([]);
+  });
+
   test(`a letter reads on the solid circle of every category: ${contextName(context)}`, () => {
     const mark = utilityRule('mark-solid');
     expect(mark.get('background-color')).toBe('var(--tone, var(--color-ink-quiet))');

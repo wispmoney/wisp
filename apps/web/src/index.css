@@ -1022,6 +1022,10 @@
   color: var(--tone);
 }
 
+@utility mark-tag {
+  color: color-mix(in srgb, var(--tone) 84%, var(--color-ink));
+}
+
 @utility mark-solid {
   background-color: var(--tone, var(--color-ink-quiet));
   color: var(--color-paper);
@@ -2077,14 +2081,14 @@
     --hue-dark-transfer-in: #aca7c6;
     --hue-dark-transfer-out: #bbaea5;
 
-    --hue-tag-blue: #6c86cd;
-    --hue-tag-orange: #c27252;
-    --hue-tag-teal: #199883;
-    --hue-tag-pink: #c26d8c;
-    --hue-tag-green: #6b934d;
-    --hue-tag-violet: #a376bc;
-    --hue-tag-amber: #a3832d;
-    --hue-tag-sky: #1d92b3;
+    --hue-tag-blue: #7895e3;
+    --hue-tag-orange: #d67e5a;
+    --hue-tag-teal: #1db098;
+    --hue-tag-pink: #d37798;
+    --hue-tag-green: #7ba858;
+    --hue-tag-violet: #b281cd;
+    --hue-tag-amber: #b79332;
+    --hue-tag-sky: #21a8ce;
 
     --hue-dark-tag-blue: #6e8cd8;
     --hue-dark-tag-orange: #cc7552;

@@ -13,6 +13,7 @@ export type Measured = Partial<{
   paddingLeft: number;
   paddingBottom: number;
   marginLeft: number;
+  marginTop: number;
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
@@ -496,8 +497,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > *',
       both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
-      light: {color: '#6c86cd'},
-      dark: {color: '#6e8cd8'},
+      light: {color: '#6a81c4'},
+      dark: {color: '#849ddd'},
+      lightWide: {color: '#6a82c4'},
+      darkWide: {color: '#849ddd'},
     },
   ],
   'Primary button': [
@@ -1280,8 +1283,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'filters-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 14, paddingLeft: 18, paddingBottom: 16, width: 370},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
       ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      part: 'header',
+      both: {marginTop: 0},
+      wide: {marginTop: 6},
     },
     {
       sample: SHEET,
@@ -1313,8 +1323,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'tall-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 15.5, paddingLeft: 24, paddingBottom: 8, width: 460},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
       ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'tall-open',
+      part: 'header',
+      both: {marginTop: 0},
+      wide: {marginTop: 8},
     },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
@@ -1329,7 +1346,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: 'already-open',
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
-      wide: {borderRadius: '20px', paddingTop: 14, paddingLeft: 18, paddingBottom: 16, width: 370},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
       ...paint('backgroundColor', PAPER),
     },
   ],
@@ -1395,10 +1412,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'search-tags',
       part: '[role="option"] > :first-child',
       both: {width: 32, height: 32},
-      light: {color: '#6c86cd'},
-      dark: {color: '#6e8cd8'},
+      light: {color: '#6a81c4'},
+      dark: {color: '#849ddd'},
+      lightWide: {color: '#6a82c4'},
+      darkWide: {color: '#849ddd'},
     },
-    {sample: 'add-tag', both: {height: 44, marginLeft: -17, paddingLeft: 17}, wide: {height: 34}},
+    {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
     {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child',
