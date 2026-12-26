@@ -1291,7 +1291,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bones-words', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
     {sample: 'bones-words', both: {height: 39.31}, wide: {height: 35.22}},
     {sample: 'bones-grid', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
-    {sample: 'bones-wrapped', part: '[data-bone-row]', both: {height: 84}},
+    {
+      sample: 'bones-wrapped',
+      part: '[data-bone-row]',
+      both: {height: 71.58},
+      wide: {height: 67.48},
+    },
     {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {

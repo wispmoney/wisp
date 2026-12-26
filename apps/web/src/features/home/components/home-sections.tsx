@@ -377,6 +377,7 @@ export function HomeSections({
         {keys.filter(isShown).map((key) => (
           <KeptRoom
             key={key}
+            isLoading={loaded[key] === undefined && !saysFailed(key)}
             isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}

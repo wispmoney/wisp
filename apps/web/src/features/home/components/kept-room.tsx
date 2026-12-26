@@ -1,10 +1,19 @@
 import {type ReactNode, useRef, useState} from 'react';
 
 import {useMeasured, widthOf} from '@/components/core/use-measured';
+import {cn} from '@/utils/cn';
 
 import {roomOf} from '../utils/section-counts';
 
-export function KeptRoom({isKept, children}: {isKept: boolean; children: ReactNode}) {
+export function KeptRoom({
+  isKept,
+  isLoading,
+  children,
+}: {
+  isKept: boolean;
+  isLoading: boolean;
+  children: ReactNode;
+}) {
   const room = useRef<HTMLDivElement>(null);
   const [kept, setKept] = useState({width: 0, height: 0});
   useMeasured(
@@ -21,8 +30,8 @@ export function KeptRoom({isKept, children}: {isKept: boolean; children: ReactNo
   return (
     <div
       ref={room}
-      style={kept.height ? {minHeight: kept.height} : undefined}
-      className='empty:hidden'
+      style={kept.height ? {[isLoading ? 'height' : 'minHeight']: kept.height} : undefined}
+      className={cn('empty:hidden', isLoading && 'overflow-hidden')}
     >
       {children}
     </div>
