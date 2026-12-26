@@ -1,5 +1,6 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
+import {openCatalogue} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
@@ -9,17 +10,7 @@ import {
   scrollSettled,
 } from '../utils/layout';
 import {coloursIn, isLike, tokenOf} from '../utils/pixels';
-import {
-  PHONE,
-  THEMES,
-  WIDE,
-  bars,
-  button,
-  layer,
-  line,
-  openCatalogue,
-  slider,
-} from '../utils/report-catalogue';
+import {PHONE, THEMES, WIDE, bars, button, layer, line, slider} from '../utils/report-catalogue';
 
 const inside = async (locator: Locator) => {
   await locator.evaluate((element) => element.scrollIntoView({block: 'center'}));
@@ -64,7 +55,7 @@ test.describe('reading a chart', () => {
   test('a pressed or dragged bar is read above the chart, keys walk the bars, Escape goes back to the last one, and Enter opens its transactions', async ({
     page,
   }) => {
-    await openCatalogue(page, ['period-bars']);
+    await openCatalogue(page, {sections: ['period-bars']});
     const part = bars(page, 'Every state');
     const chart = slider(part);
     const reading = part.locator('[data-chart-reading]');
@@ -142,7 +133,7 @@ test.describe('reading a chart', () => {
   test('keys walk a line day by day or a week at a time, past days without data', async ({
     page,
   }) => {
-    await openCatalogue(page, ['line-chart']);
+    await openCatalogue(page, {sections: ['line-chart']});
     const chart = slider(line(page, 'Missing days, not compared'));
     await expect(chart).toHaveAttribute('aria-valuetext', '4 Oct, €991.20');
     for (const [key, said] of [
@@ -161,14 +152,14 @@ test.describe('reading a chart', () => {
   test.describe('by touch', () => {
     test.use({viewport: PHONE, hasTouch: true});
 
-    for (const [kind, partOf, first] of [
-      ['bars', (page: Page) => bars(page, 'Every state'), /^October 2026/],
-      ['line', (page: Page) => line(page, 'Balance crossing zero'), /^31 Oct/],
+    for (const [kind, section, partOf, first] of [
+      ['bars', 'period-bars', (page: Page) => bars(page, 'Every state'), /^October 2026/],
+      ['line', 'line-chart', (page: Page) => line(page, 'Balance crossing zero'), /^31 Oct/],
     ] as const)
       test(`${kind}: a tap or a sideways drag reads, and a finger scrolling past reads nothing`, async ({
         page,
       }) => {
-        await openCatalogue(page, ['line-chart', 'period-bars']);
+        await openCatalogue(page, {sections: [section]});
         const chart = slider(partOf(page));
         let at = await inside(chart);
         const said = () => chart.getAttribute('aria-valuetext');
@@ -202,7 +193,7 @@ test.describe('reading a chart', () => {
 });
 
 test('a line is drawn for every state of its days', async ({page}) => {
-  await openCatalogue(page, ['line-chart']);
+  await openCatalogue(page, {sections: ['line-chart']});
   const drawn = (state: string) =>
     line(page, state).evaluate((element) => {
       const slider = element.querySelector('[role="slider"], [role="img"]')!;
@@ -251,7 +242,7 @@ test('a line is drawn for every state of its days', async ({page}) => {
 test('one missing day is hatched over half the plot, and no days at all over the whole', async ({
   page,
 }) => {
-  await openCatalogue(page, ['line-chart']);
+  await openCatalogue(page, {sections: ['line-chart']});
   for (const [state, share] of [
     ['One day, no data', 0.5],
     ['No days', 1],
@@ -269,7 +260,7 @@ test('one missing day is hatched over half the plot, and no days at all over the
 test('a flat line and a day alone have ink, and a value carried on has a fainter line that is still read', async ({
   page,
 }) => {
-  await openCatalogue(page, ['line-chart']);
+  await openCatalogue(page, {sections: ['line-chart']});
   const paper = await tokenOf(page, 'paper');
   const strongestInk = async (part: Locator, [from, to]: [number, number], trim: number) => {
     const box = await boxOf(part);
@@ -311,7 +302,7 @@ for (const theme of THEMES)
   test(`${theme}: the keyboard outline lies whole above the bars, and the usual line has an edge on them`, async ({
     page,
   }) => {
-    await openCatalogue(page, ['period-bars'], theme);
+    await openCatalogue(page, {sections: ['period-bars'], theme});
     const outline = await tokenOf(page, 'action');
     for (const state of ['One payment', 'Every state']) {
       const chart = slider(bars(page, state));
@@ -354,7 +345,7 @@ for (const width of [320, 1440])
   test(`labels keep apart after another year with the same names, also when the window becomes ${width}px`, async ({
     page,
   }) => {
-    await openCatalogue(page, ['period-bars']);
+    await openCatalogue(page, {sections: ['period-bars']});
     await button(page, 'Show another year').click();
     await expect(slider(bars(page, 'Another year'))).toHaveAttribute(
       'aria-valuetext',
@@ -378,7 +369,7 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
           );
     }).observe(document, {childList: true, subtree: true});
   });
-  await openCatalogue(page, ['line-chart', 'period-bars']);
+  await openCatalogue(page, {sections: ['line-chart', 'period-bars']});
   const drawn = await page.evaluate(() => {
     const {firstDrawn} = window as unknown as {firstDrawn: Map<Element, number>};
     return [...firstDrawn].map(([row, labels]) => labels > 0 || row.children.length === 0);
@@ -388,7 +379,7 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
 });
 
 test('the mark of a period still running is whole on all four sides', async ({page}) => {
-  await openCatalogue(page, ['period-bars']);
+  await openCatalogue(page, {sections: ['period-bars']});
   const mark = bars(page, 'Every state').locator('[data-bar-mark="so-far"]').first();
   const [whole, stroked] = await mark.evaluate((svg) => {
     const path = svg.querySelector('path')!;
@@ -408,7 +399,7 @@ test('the mark of a period still running is whole on all four sides', async ({pa
 test('bars take their room before they load, without periods and in every state', async ({
   page,
 }) => {
-  await openCatalogue(page, ['period-bars']);
+  await openCatalogue(page, {sections: ['period-bars']});
   for (const size of [PHONE, WIDE]) {
     await page.setViewportSize(size);
     const heights = await Promise.all(
@@ -427,7 +418,7 @@ test('bars take their room before they load, without periods and in every state'
 test('bars stand on zero, go below it for a refund, and stay under a usual line above them', async ({
   page,
 }) => {
-  await openCatalogue(page, ['period-bars']);
+  await openCatalogue(page, {sections: ['period-bars']});
   const boxesOf = (state: string, selector: string) =>
     bars(page, state)
       .locator(selector)
@@ -460,7 +451,7 @@ for (const width of [320, 390, 1000, 1440])
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await openCatalogue(page, ['line-chart', 'period-bars']);
+    await openCatalogue(page, {sections: ['line-chart', 'period-bars']});
     for (const at of [atUsualText, atLargeText])
       await at(page, async () => {
         expect(await labelFaults(page)).toEqual([]);
@@ -470,7 +461,7 @@ for (const width of [320, 390, 1000, 1440])
 test('Month by month lists what every bar shows, with its link, and gives the focus back', async ({
   page,
 }) => {
-  await openCatalogue(page, ['period-bars']);
+  await openCatalogue(page, {sections: ['period-bars']});
   const part = bars(page, 'Every state');
   const opener = part.getByRole('button', {name: 'Month by month'});
   await opener.press('Enter');
@@ -509,7 +500,7 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
 test('counts are read with the figures beside them, and the line of steps stays in the plot', async ({
   page,
 }) => {
-  await openCatalogue(page, ['period-bars']);
+  await openCatalogue(page, {sections: ['period-bars']});
   const part = bars(page, 'Counts with a line of steps');
   const chart = slider(part);
   await chart.press('Home');
@@ -540,7 +531,7 @@ for (const [pointer, hasTouch] of [
     test('a period with a second line has even room above and below, at usual and 150% text', async ({
       page,
     }) => {
-      await openCatalogue(page, ['period-bars']);
+      await openCatalogue(page, {sections: ['period-bars']});
       await bars(page, 'Every state').getByRole('button', {name: 'Month by month'}).click();
       await animationsSettled(layer(page));
       for (const at of [atUsualText, atLargeText])
