@@ -145,6 +145,10 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   }, [dropsDay, change]);
   const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
   usePageContent(isRead);
+  const namesPayment = search.series !== undefined;
+  useEffect(() => {
+    if (namesPayment) preloadPanelContent();
+  }, [namesPayment]);
   useEffect(() => {
     if (!isRead) return;
     const timer = window.setTimeout(preloadPanelContent, AFTER_FIRST_VIEW_MS);
