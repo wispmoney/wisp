@@ -2,6 +2,7 @@ import type {Locator, Page, Request} from '@playwright/test';
 import type {ErrorTrackingConfig, RecurringSeries} from '@wisp/contracts';
 
 import {
+  SLOW_BANK,
   mockRecurringPage,
   recurringLists,
   recurringSeries,
@@ -25,6 +26,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
   calendarDay,
@@ -627,10 +629,9 @@ for (const [kind, series] of [
     });
     await page.goto('/upcoming');
     await row(page, 'Example Phone').getByRole('button').click();
-    const failed = detail(page).getByText("Couldn't load payments", {exact: true});
+    const failed = page.getByText(/^Couldn't load (payments|the chart)/);
     await expect(failed).toBeVisible();
-    await expect(failed).toHaveCount(1);
-    await expect(detail(page).getByText("Couldn't load the chart")).toHaveCount(0);
+    expect(await countAfterToasts(page, failed)).toBe(1);
     isGone = false;
     await detail(page).getByRole('button', {name: 'Try again'}).click();
     await expect(detail(page).getByRole('list', {name: 'Payments to Example Phone'})).toBeVisible();
@@ -652,7 +653,18 @@ for (const text of [atUsualText, atLargeText])
         const facts = detail(page).locator('[data-facts]');
         const before = await boxOf(facts);
         release();
-        await expect(facts.getByText(/^No data yet/).first()).toBeAttached();
+        const said = facts.getByText(`No data yet from ${SLOW_BANK}`, {exact: true});
+        await expect(said).toBeVisible();
+        const isWhole = await said.evaluate((element) => {
+          const words = document.createRange();
+          words.selectNodeContents(element);
+          const room = element.closest('[data-facts]')!.getBoundingClientRect();
+          return [...words.getClientRects()].every(
+            ({left, right, bottom}) =>
+              left >= room.left && right <= room.right && bottom <= room.bottom,
+          );
+        });
+        expect(isWhole).toBe(true);
         expect(layoutShifts(before, await boxOf(facts))).toEqual([]);
         await expectNoHorizontalOverflow(page);
       });

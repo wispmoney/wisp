@@ -1161,6 +1161,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 216},
     },
     {
+      sample: '[data-bars="While payments load"]',
+      part: '[data-bar-bones]',
+      both: {height: 189},
+      wide: {height: 216},
+    },
+    {
+      sample: '[data-bars="While payments load"]',
+      part: '[data-bar-bones] span span',
+      both: {width: 40},
+    },
+    {
       sample: '[data-bars="Every state"]',
       part: 'ul',
       both: {fontFamily: GEIST, fontSize: 12.8},

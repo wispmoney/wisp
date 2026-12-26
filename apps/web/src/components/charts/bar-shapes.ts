@@ -1,7 +1,7 @@
 export type BarPlace = {left: number; width: number};
 
-const SHARE_OF_SLOT = 0.72;
-const WIDEST = 40;
+export const SHARE_OF_SLOT = 0.72;
+export const WIDEST = 40;
 const CORNER = 3;
 export const BAR_EDGE = 1.5;
 const SMALLEST = 2;

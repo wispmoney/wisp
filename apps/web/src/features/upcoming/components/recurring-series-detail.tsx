@@ -2,11 +2,10 @@ import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {BarBones, ChartRoom} from '@/components/charts/plot-frame';
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
-import {FittingText} from '@/components/core/fitting-text';
 import {FormMessage} from '@/components/core/form-message';
 import {GivesWay} from '@/components/core/gives-way';
 import {Identity} from '@/components/core/identity';
@@ -58,6 +57,10 @@ export type ShownPayments = ReturnType<typeof useListedTransactions> & {
   failure: Failure | undefined;
 };
 
+export type PanelBanks = {
+  now: (item: MonthItem) => string[];
+  possible: (item: MonthItem) => string[][];
+};
 export type PressedPayment = {id: string; top: number};
 
 export function RecurringSeriesDetail({
@@ -77,7 +80,7 @@ export function RecurringSeriesDetail({
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
-  awaited: (item: MonthItem) => string[];
+  awaited: PanelBanks;
   payments: ShownPayments;
   points: PaymentPoint[];
   updates: SeriesUpdates;
@@ -220,7 +223,7 @@ function ChartSection({
             <div className='flex min-h-control items-center pb-1.5'>
               {isLoading && <LineBone className='h-3 w-40' />}
             </div>
-            {isLoading ? <BarBones count={count} currency={currency} /> : <ChartRoom />}
+            {isLoading ? <ChartRoom loadingIn={currency} bars={count} /> : <ChartRoom />}
             <div className='min-h-link' />
           </div>
           {failure && (
@@ -300,7 +303,7 @@ function SeriesFacts({
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
-  awaited: (item: MonthItem) => string[];
+  awaited: PanelBanks;
 }) {
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
@@ -349,7 +352,7 @@ function WhenDue({
 }: {
   series: RecurringSeries;
   asOf: string;
-  awaited: (item: MonthItem) => string[];
+  awaited: PanelBanks;
 }) {
   const {nextExpectedDate: date} = series;
   if (series.status === 'ENDED')
@@ -366,16 +369,24 @@ function WhenDue({
       />
     );
   if (date < asOf) {
-    const banks = awaited({id: series.key, series, date, kind: 'coming', cents: null});
+    const item: MonthItem = {id: series.key, series, date, kind: 'coming', cents: null};
+    const banks = awaited.now(item);
     return (
       <PropertyRow
         label='Expected'
-        oneLine
         value={
           <>
             {weekday(date)}
-            <span className='block min-h-lh text-ink-quiet'>
-              {banks.length > 0 && <FittingText texts={noDataYet(banks)} />}
+            <span className='grid min-h-lh grid-cols-1 text-ink-quiet *:col-start-1 *:row-start-1 *:min-w-0'>
+              <span>{banks.length > 0 && noDataYet(banks)[0].text}</span>
+              {awaited.possible(item).map((possible, index) => (
+                <span
+                  key={index}
+                  aria-hidden
+                  data-words={noDataYet(possible)[0].text}
+                  className='invisible after:content-[attr(data-words)]'
+                />
+              ))}
             </span>
           </>
         }

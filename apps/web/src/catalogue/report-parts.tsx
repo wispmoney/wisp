@@ -4,6 +4,7 @@ import {type ComponentProps, useState} from 'react';
 
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button} from '@/components/core/button';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
@@ -418,6 +419,11 @@ export function ReportParts() {
               </div>
             </Specimen>
           ))}
+          <Specimen state='While payments load'>
+            <div data-bars='While payments load'>
+              <ChartRoom loadingIn='EUR' bars={6} />
+            </div>
+          </Specimen>
           <Specimen state='The same names in another year'>
             <AnotherYear />
           </Specimen>
