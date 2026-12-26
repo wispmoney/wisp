@@ -23,6 +23,7 @@ ruleTester.run('copy/text', copy.rules.text, {
       code: `const a = 'Couldn\\'t save the currency. Try again.';`,
     },
     {name: 'the agreed names', code: `const a = <p>Log in to sync, then reconnect the bank.</p>;`},
+    {name: 'a cancelled bill', code: `const a = 'Example Gym is marked as cancelled.';`},
     {name: 'an id attribute', code: `const a = <section id='sign-in-heading' />;`},
     {name: 'a test id', code: `const a = <button data-testid='sign-out-button' />;`},
     {name: 'a developer error', code: `throw new Error('useAddData needs the signed-in shell');`},
@@ -116,6 +117,11 @@ ruleTester.run('copy/text', copy.rules.text, {
     {
       name: 'base currency',
       code: `const a = 'Totals are in the base currency.';`,
+      errors: [{messageId: 'term'}],
+    },
+    {
+      name: 'cancelled subscription',
+      code: `const a = <h2>Cancelled subscriptions</h2>;`,
       errors: [{messageId: 'term'}],
     },
     {

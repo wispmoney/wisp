@@ -22,6 +22,11 @@ const TERMS = [
     use: "month start day",
   },
   { avoid: /\binsights\b/i, use: "Trends" },
+  {
+    avoid:
+      /\b(?:cancell?ed subscription|canceled bill|terminated (?:bill|subscription))s?\b/i,
+    use: "cancelled bill",
+  },
 ];
 
 const NON_TEXT_ATTRIBUTE =
