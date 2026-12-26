@@ -73,6 +73,7 @@ const BONES = 12;
 type Shared = {
   label: string;
   defaultQuery?: string;
+  maxLength?: number;
   items: SearchItem[];
   empty: string | ((query: string) => string);
   instead?: ReactNode;
@@ -95,7 +96,7 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
+  const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, answer} = props;
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
@@ -248,6 +249,7 @@ export function SearchList(props: SearchListProps) {
         <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField
             label={label}
+            maxLength={maxLength}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}
             onClear={clearable && query ? clear : undefined}
             fromRow={wasFolded}

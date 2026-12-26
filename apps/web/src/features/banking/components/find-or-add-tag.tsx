@@ -1,4 +1,4 @@
-import type {Tag} from '@wisp/contracts';
+import {TAG_NAME_MAX_LENGTH, type Tag} from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {useRef, useState} from 'react';
 
@@ -51,6 +51,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
       <SearchList
         label='Find or add a tag'
         items={items}
+        maxLength={TAG_NAME_MAX_LENGTH}
         empty={name ? 'No tag with this name yet' : 'No tags yet'}
         answer={answer}
         onQueryChange={(next) => {
