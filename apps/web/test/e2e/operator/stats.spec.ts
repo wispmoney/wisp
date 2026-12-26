@@ -206,10 +206,12 @@ test.describe('on a touch screen', () => {
     await expect(reading(page)).toHaveText(SECOND_WEEK);
 
     await page.getByRole('button', {name: 'Week by week'}).tap();
-    const sheet = page.getByRole('dialog');
-    const last = await boxOf(sheet.getByRole('columnheader', {name: 'Activated so far'}));
-    const room = await boxOf(sheet.getByRole('table').locator('..'));
-    expect(last.x + last.width).toBeLessThanOrEqual(room.x + room.width + 1);
+    const table = page.getByRole('dialog').getByRole('table');
+    await expect(table.getByRole('columnheader', {name: 'Activated so far'})).toBeVisible();
+    const hidden = await table
+      .locator('../..')
+      .evaluate(({scrollWidth, clientWidth}) => scrollWidth - clientWidth);
+    expect(hidden).toBe(0);
   });
 });
 
@@ -311,6 +313,12 @@ test('a slow section leaves the others usable, and its answer moves nothing that
   await page.setViewportSize({width: 1440, height: 900});
   await signInAsOperator(page);
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+  const banks = createOperatorBanks();
+  const layouts = Array.from({length: 20}, (_, at) => ({
+    ...banks.layouts[0],
+    bank: `Example Bank ${at + 1}`,
+  }));
+  await mockApi<OperatorBanks>(page, '**/operator/banks', {...banks, layouts});
   const answer = await holdRequests(page, '**/operator/banks');
   try {
     await page.goto('/stats');
