@@ -165,6 +165,33 @@ const weekBars = (amounts: readonly number[]) =>
 const amounts = (count: number, middle: number, swing: number) =>
   wave(count, middle, swing).map((cents) => [cents]);
 
+const SIGN_UPS = {label: 'Sign-ups', tone: 'count'} as const;
+
+const countBars = (signUps: number[], activated: number[]) => ({
+  bars: weekBars(signUps).map((bar, index): PeriodBar => {
+    const {key, tick} = bar;
+    const isLast = index === signUps.length - 1;
+    return {
+      key,
+      tick,
+      name: `Week of ${tick}`,
+      state: isLast ? 'so-far' : 'complete',
+      values: [signUps[index]],
+    };
+  }),
+  series: [SIGN_UPS] as const,
+  beside: [
+    {label: 'Activated', values: activated},
+    {
+      label: 'Activated so far',
+      values: activated.map((_, i) => activated.slice(0, i + 1).reduce((sum, one) => sum + one)),
+      drawnAs: 'steps' as const,
+    },
+  ],
+  currency: null,
+  by: 'week' as const,
+});
+
 const EVERY_STATE = monthBars([null, [98_000], [112_050], null, [84_020], [120_000], [61_010]]).map(
   (bar): PeriodBar =>
     bar.key === '2026-06' && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
@@ -176,6 +203,8 @@ const BARS: {
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
   by?: BarsProps['by'];
+  beside?: BarsProps['beside'];
+  currency?: null;
 }[] = [
   {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
   {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
@@ -206,6 +235,12 @@ const BARS: {
     usual: {label: 'Average month', cents: 214_000},
   },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
+  {
+    state: 'Counts with a line of steps',
+    ...countBars([18, 11, 0, 7, 1_284, 5], [9, 6, 0, 5, 840, 1]),
+  },
+  {state: 'Counts, all zero', ...countBars([0, 0, 0], [0, 0, 0])},
+  {state: 'Counts, loading', ...countBars([], []), bars: undefined},
 ];
 
 function BarsSpecimen({
@@ -213,7 +248,10 @@ function BarsSpecimen({
   series = [OUT],
   usual,
   by = 'month',
-}: Pick<BarsProps, 'bars' | 'usual'> & Partial<Pick<BarsProps, 'series' | 'by'>>) {
+  beside,
+  currency = 'EUR',
+}: Pick<BarsProps, 'bars' | 'usual' | 'beside'> &
+  Partial<Pick<BarsProps, 'series' | 'by' | 'currency'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
     <PeriodBars
@@ -223,9 +261,10 @@ function BarsSpecimen({
       at={read ?? (bars?.length ?? 1) - 1}
       isPicked={read !== null}
       onPick={setRead}
-      currency='EUR'
-      label='Spending by period'
-      linkLabel='Show transactions'
+      beside={beside}
+      currency={currency}
+      label={currency ? 'Spending by period' : 'Sign-ups by week'}
+      linkLabel={currency ? 'Show transactions' : undefined}
       by={by}
     />
   );

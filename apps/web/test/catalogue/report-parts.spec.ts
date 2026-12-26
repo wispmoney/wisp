@@ -498,6 +498,33 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
   await expect(layer(page).getByRole('columnheader')).toHaveText(['Week', 'Spent']);
 });
 
+test('counts are read with the figures beside them, and the line of steps stays in the plot', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const part = bars(page, 'Counts with a line of steps');
+  const chart = slider(part);
+  await chart.press('Home');
+  await expect(chart).toHaveAttribute(
+    'aria-valuetext',
+    'Week of 31 Aug, Sign-ups 18, Activated 9, Activated so far 9',
+  );
+  const steps = await boxOf(part.locator('[data-chart-steps]'));
+  const plot = await boxOf(chart);
+  expect(steps.y).toBeGreaterThanOrEqual(plot.y);
+  expect(steps.y + steps.height).toBeLessThanOrEqual(plot.y + plot.height + 1);
+  expect(steps.width).toBeGreaterThan(plot.width - 10);
+
+  await expect(bars(page, 'Counts, all zero').locator('[data-chart-axis] > span')).toHaveText([
+    '0',
+    '1',
+    '2',
+    '3',
+  ]);
+  await part.getByRole('button', {name: 'Week by week'}).click();
+  await expect(layer(page).getByRole('row').nth(5)).toHaveText('Week of 28 Sep1,284840860');
+});
+
 for (const [pointer, hasTouch] of [
   ['touch', true],
   ['a mouse', false],

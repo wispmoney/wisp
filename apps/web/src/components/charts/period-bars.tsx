@@ -1,14 +1,15 @@
 import {ChevronRight} from 'lucide-react';
-import {type MouseEvent, type RefObject, useId, useRef, useState} from 'react';
+import {Fragment, type MouseEvent, type RefObject, useId, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
+import {DataTable} from '@/components/core/data-table';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
 import {LineBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
-import {centsMoney} from '@/utils/money';
+import {centsMoney, formatWholeMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
@@ -26,18 +27,24 @@ export type PeriodBar = {key: string; tick: string; name: string} & (
   {state: BarState; values: readonly number[]; link?: ChartLink} | {state: 'no-data'}
 );
 
-export type BarSeries = {label: string; tone: 'out' | 'in'};
+export type BarSeries = {label: string; tone: 'out' | 'in' | 'count'};
+export type BesideBars = {label: string; values: readonly number[]; drawnAs?: 'steps'};
 
 type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> & {
   bars: PeriodBar[] | undefined;
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
   usual?: {label: string; cents: number | null};
-  currency: string;
-  linkLabel: string;
+  beside?: readonly BesideBars[];
+  currency: string | null;
+  linkLabel?: string;
   by: keyof typeof PERIODS;
 };
 
-const TONE = {out: 'var(--color-spending)', in: 'var(--color-positive)'} as const;
+const TONE = {
+  out: 'var(--color-spending)',
+  in: 'var(--color-positive)',
+  count: 'var(--color-ink-faint)',
+} as const;
 const PERIODS = {
   week: {title: 'Week by week', name: 'Week'},
   month: {title: 'Month by month', name: 'Month'},
@@ -48,7 +55,7 @@ const STATE_WORDS = {
   'partly-covered': 'some days missing',
 } as const;
 const LONGEST_NAME = '28 Sep – 4 Oct 2026';
-const LARGEST_ROOM_CENTS = 99_999_999;
+const LARGEST_ROOM = {cents: -99_999_999, counts: 99_999};
 const BAR_TOP = 8;
 const MARK = {width: 8, height: 12};
 
@@ -59,6 +66,7 @@ export function PeriodBars({
   bars,
   series,
   usual,
+  beside = [],
   currency,
   linkLabel,
   by,
@@ -70,22 +78,38 @@ export function PeriodBars({
   const bar = bars?.[reading.at];
   const known = (bars ?? []).filter(isKnown);
   const values = known.flatMap(({values}) => values);
-  const scale = valueScale([...values, usual?.cents ?? 0], {top: BAR_TOP});
+  const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
+  const reached = [...values, usual?.cents ?? 0, ...steps.flatMap((line) => line.values)];
+  const scale = valueScale(reached, {top: BAR_TOP, smallest: currency === null ? 1 : 100});
   const line = {series, currency, linkLabel};
+  const roomFor = (known: readonly number[]) => {
+    const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
+    return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
+  };
   const widest: PeriodBar = {
     key: 'widest',
     tick: '',
     name: LONGEST_NAME,
     state: 'partly-covered',
-    values: series.map(() => -Math.max(LARGEST_ROOM_CENTS, ...values.map(Math.abs))),
-    link: {to: '/'},
+    values: series.map(() => roomFor(values)),
+    link: linkLabel ? {to: '/'} : undefined,
   };
   return (
     <div className='@container font-text'>
-      <HoldRoom room={[<BarReading key='widest' bar={widest} {...line} />]}>
+      <HoldRoom
+        room={[
+          <BarReading
+            key='widest'
+            bar={widest}
+            beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
+            at={0}
+            {...line}
+          />,
+        ]}
+      >
         {bars ? (
           <div data-chart-reading=''>
-            <BarReading bar={bar} linkRef={link} {...line} />
+            <BarReading bar={bar} beside={beside} at={reading.at} linkRef={link} {...line} />
           </div>
         ) : (
           <span className='flex min-h-control items-center'>
@@ -101,7 +125,8 @@ export function PeriodBars({
             bars={bars}
             series={series}
             usual={usual?.cents ?? null}
-            valueText={bar ? spokenBar(bar, series, usual, currency) : ''}
+            steps={steps}
+            valueText={bar ? spokenBar(bar, {series, usual, beside, at: reading.at, currency}) : ''}
             onOpen={() => link.current?.click()}
           />
         </PlotFrame>
@@ -109,9 +134,12 @@ export function PeriodBars({
         <ChartRoom />
       )}
       <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        <HoldRoom room={[<Legend key='full' series={series} usual={usual?.label} soFar />]}>
+        <HoldRoom
+          room={[<Legend key='full' series={series} steps={steps} usual={usual?.label} soFar />]}
+        >
           <Legend
             series={series}
+            steps={steps}
             usual={usual?.label}
             soFar={known.some(({state}) => state === 'so-far')}
           />
@@ -140,6 +168,7 @@ export function PeriodBars({
             bars={bars}
             series={series}
             usual={usual}
+            beside={beside}
             currency={currency}
             onFollow={() => setTableOpen(false)}
           />
@@ -152,46 +181,68 @@ export function PeriodBars({
 const nameOf = (bar: PeriodBar) =>
   isKnown(bar) && STATE_WORDS[bar.state] ? `${bar.name}, ${STATE_WORDS[bar.state]}` : bar.name;
 
+const wordsOf = (value: number, currency: string | null) =>
+  currency === null ? formatWholeMoney(value, null) : centsMoney(value, currency);
+
 function spokenBar(
   bar: PeriodBar,
-  series: readonly BarSeries[],
-  usual: PeriodBarsProps['usual'],
-  currency: string,
+  {
+    series,
+    usual,
+    beside,
+    at,
+    currency,
+  }: Pick<PeriodBarsProps, 'series' | 'usual' | 'currency'> & {
+    beside: readonly BesideBars[];
+    at: number;
+  },
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
-  const amounts = bar.values.map((cents, i) => `${series[i].label} ${centsMoney(cents, currency)}`);
+  const words = (value: number) => wordsOf(value, currency);
+  const amounts = [
+    ...bar.values.map((value, i) => `${series[i].label} ${words(value)}`),
+    ...beside.map(({label, values}) => `${label} ${words(values[at])}`),
+  ];
   const compared = usual && usual.cents !== null;
   return [
     nameOf(bar),
     ...amounts,
-    ...(compared ? [`${usual.label} ${centsMoney(usual.cents!, currency)}`] : []),
+    ...(compared ? [`${usual.label} ${words(usual.cents!)}`] : []),
   ].join(', ');
 }
 
 function BarReading({
   bar,
   series,
+  beside,
+  at,
   currency,
   linkLabel,
   linkRef,
 }: {
   bar: PeriodBar | undefined;
   series: readonly BarSeries[];
-  currency: string;
-  linkLabel: string;
+  beside: readonly BesideBars[];
+  at: number;
+  currency: string | null;
+  linkLabel?: string;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
   const known = bar && isKnown(bar) ? bar : undefined;
+  const figures = known && [
+    ...known.values.map((value, i) => ({label: series[i].label, value})),
+    ...beside.map(({label, values}) => ({label, value: values[at]})),
+  ];
   return (
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
         {bar && <span>{nameOf(bar)}</span>}{' '}
-        {known ? (
-          known.values.map((cents, i) => (
-            <span key={series[i].label}>
-              {series.length > 1 && `${series[i].label} `}
+        {figures ? (
+          figures.map(({label, value}) => (
+            <span key={label}>
+              {figures.length > 1 && `${label} `}
               <b className='font-semibold text-ink'>
-                <MoneyWords size='control'>{centsMoney(cents, currency)}</MoneyWords>
+                <MoneyWords size='control'>{wordsOf(value, currency)}</MoneyWords>
               </b>
             </span>
           ))
@@ -213,6 +264,7 @@ function BarsPlot({
   bars,
   series,
   usual,
+  steps,
   ticks,
   y,
   ...reading
@@ -220,6 +272,7 @@ function BarsPlot({
   bars: PeriodBar[];
   series: readonly BarSeries[];
   usual: number | null;
+  steps: readonly BesideBars[];
   ticks: number[];
   y: (cents: number) => number;
 }) {
@@ -290,6 +343,21 @@ function BarsPlot({
             />
           ),
         )}
+        {steps.map(({label, values}) => {
+          const path = stepsPath(values.map(down), slot);
+          return (
+            <Fragment key={label}>
+              <path d={path} fill='none' stroke='var(--color-paper)' strokeWidth='5' />
+              <path
+                data-chart-steps=''
+                d={path}
+                fill='none'
+                stroke={STEPS_COLOUR}
+                strokeWidth='2'
+              />
+            </Fragment>
+          );
+        })}
         {usual !== null && (
           <>
             <path
@@ -345,6 +413,10 @@ function BarsPlot({
   );
 }
 
+const STEPS_COLOUR = 'var(--color-ink)';
+const stepsPath = (tops: readonly number[], slot: number) =>
+  tops.map((top, index) => `${index === 0 ? 'M0 ' : 'V'}${top} H${slot * (index + 1)}`).join(' ');
+
 const edgeOf = (state: BarState) => (state === 'complete' ? 0 : BAR_EDGE);
 
 function barLook(state: BarState, tone: BarSeries['tone'], ids: string) {
@@ -383,22 +455,30 @@ function BarMark({state, tone}: {state: 'complete' | 'so-far'; tone: BarSeries['
 
 function Legend({
   series,
+  steps,
   usual,
   soFar,
 }: {
   series: readonly BarSeries[];
+  steps: readonly BesideBars[];
   usual: string | undefined;
   soFar: boolean;
 }) {
   return (
     <ul className='flex flex-wrap gap-x-4 text-detail text-ink-quiet *:flex *:items-center *:gap-1.5'>
-      {series.length > 1 &&
+      {series.length + steps.length > 1 &&
         series.map(({label, tone}) => (
           <li key={label}>
             <BarMark state='complete' tone={tone} />
             {label}
           </li>
         ))}
+      {steps.map(({label}) => (
+        <li key={label}>
+          <i aria-hidden className='w-4.25 border-t-2 border-ink' />
+          {label}
+        </li>
+      ))}
       {usual && (
         <li>
           <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
@@ -407,7 +487,7 @@ function Legend({
       )}
       {soFar && (
         <li>
-          <BarMark state='so-far' tone='out' />
+          <BarMark state='so-far' tone={series[0].tone} />
           So far
         </li>
       )}
@@ -421,6 +501,7 @@ function BarsTable({
   bars,
   series,
   usual,
+  beside,
   currency,
   onFollow,
 }: {
@@ -429,9 +510,29 @@ function BarsTable({
   bars: PeriodBar[];
   series: readonly BarSeries[];
   usual: PeriodBarsProps['usual'];
-  currency: string;
+  beside: readonly BesideBars[];
+  currency: string | null;
   onFollow: () => void;
 }) {
+  if (currency === null)
+    return (
+      <DataTable
+        label={caption}
+        names='short'
+        head={[periodLabel, ...[...series, ...beside].map(({label}) => label)]}
+        rows={bars.map((bar, at) => ({
+          key: bar.key,
+          cells: [
+            nameOf(bar),
+            ...(isKnown(bar)
+              ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
+                  wordsOf(value, null),
+                )
+              : ['No data']),
+          ],
+        }))}
+      />
+    );
   const money = (cents: number) => centsMoney(cents, currency);
   const follows = ({onClick, ...link}: ChartLink): ChartLink => ({
     ...link,
