@@ -54,6 +54,11 @@ export type MerchantGroupListItem = {
 	kind: MerchantGroupKind;
 	/** Path of a logo of the group's brands, null when no confirmed logo exists. */
 	logoUrl: string | null;
+	/**
+	 * The category most of its spending is in, over the rows counted here; without categorized spending, the category
+	 * most of the money received is in. Null when neither has a category.
+	 */
+	mainCategory: BankTransactionCategory | null;
 	/** Payments minus refunds; negative when more was refunded than paid. */
 	spent: string;
 	/** Money received that is not a refund, such as pay or a friend paying back. */

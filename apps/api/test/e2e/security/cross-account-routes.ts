@@ -494,11 +494,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{route: 'get /merchant-logos/:logoId/:version', request: (a) => ({path: a.logoPath}), status: 404},
-	{
-		route: 'get /merchant-logos/:logoId/:version/:algorithm',
-		request: (a) => ({path: `${a.logoPath}/mask-v3`}),
-		status: 404,
-	},
 	unscopedReport('get /recurring-series'),
 	unscopedReport('get /recurring-series/summary'),
 	unscopedReport('get /recurring-series/expected'),

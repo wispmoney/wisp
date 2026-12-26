@@ -150,7 +150,6 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['delete', `/bank-imports/layouts/${RESOURCE_ID}`],
 	['post', '/bank-imports/bank-requests'],
 	['get', `/merchant-logos/${RESOURCE_ID}/${'a'.repeat(64)}`],
-	['get', `/merchant-logos/${RESOURCE_ID}/${'a'.repeat(64)}/mask-v3`],
 	['get', '/notifications'],
 	['get', '/reporting-currency'],
 	['put', '/reporting-currency'],

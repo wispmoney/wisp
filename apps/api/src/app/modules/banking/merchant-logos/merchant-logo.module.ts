@@ -7,7 +7,6 @@ import {RedisModule} from '@core/redis/redis.module';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BankTransactionCategorizationModule} from '../categorization/bank-transaction-categorization.module';
 import {LogoDevClient} from './logo-dev.client';
-import {MerchantLogoMaskService} from './merchant-logo-mask.service';
 import {MERCHANT_LOGO_QUEUE} from './merchant-logo-queue.constants';
 import {MerchantLogoController} from './merchant-logo.controller';
 import {MerchantLogo} from './merchant-logo.entity';
@@ -25,7 +24,6 @@ import {Merchant} from './merchant.entity';
 	],
 	providers: [
 		MerchantLogoService,
-		MerchantLogoMaskService,
 		MerchantLogoProcessor,
 		LogoDevClient,
 		{provide: MerchantSiteFetcher, useFactory: () => new MerchantSiteFetcher()},
