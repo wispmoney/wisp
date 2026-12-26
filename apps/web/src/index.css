@@ -667,6 +667,7 @@
   --spacing-heading-top: 0.18em;
   --spacing-row-gap: 12px;
   --spacing-share-bar: 10px;
+  --spacing-share-gap: 2px;
   --spacing-soft-gap: 6px;
   --spacing-link-gap: 4px;
   --spacing-inline-action: 22px;
@@ -1366,6 +1367,22 @@
   &:active:not(:disabled, [aria-disabled='true']) {
     scale: var(--press-scale);
     opacity: var(--press-opacity);
+  }
+}
+
+@utility word-bone {
+  &::after {
+    --line: 0.7em;
+    content: attr(data-words);
+    color: transparent;
+    background:
+      radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) left / var(--line)
+        var(--line),
+      radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) right / var(--line)
+        var(--line),
+      linear-gradient(var(--color-bone) 0 0) center / calc(100% - var(--line)) var(--line);
+    background-repeat: no-repeat;
+    box-decoration-break: clone;
   }
 }
 
