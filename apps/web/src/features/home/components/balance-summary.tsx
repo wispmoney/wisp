@@ -119,7 +119,7 @@ function BalanceLink({connections, now}: Omit<BalanceProps, 'failure'>) {
   );
 }
 
-type AccountsRoom = {total: number; count: number; height: number};
+type AccountsRoom = {total: number; hasDay: boolean; count: number; height: number};
 
 export function BalanceColumn({
   connections,
@@ -187,9 +187,10 @@ function BalanceDetail({
   const figure = useRememberedRoom<HTMLParagraphElement>('balanceRoom', balance !== undefined);
   const list = useRememberedRoom<HTMLUListElement>('accountsRoom', balance !== undefined);
   const count = balance?.accounts.length;
+  const hasDay = balance ? balance.day !== undefined : accounts.hasDay;
   useEffect(() => {
-    if (count !== undefined) rememberSectionCounts({accounts: count});
-  }, [count]);
+    if (count !== undefined) rememberSectionCounts({accounts: count, balanceDay: Number(hasDay)});
+  }, [count, hasDay]);
   return (
     <>
       <div className='flex items-start gap-3'>
@@ -213,7 +214,7 @@ function BalanceDetail({
         </Link>
         <AddDataButton />
       </div>
-      {(!balance || balance.day) && (
+      {hasDay && (
         <p className='mt-1 flex text-detail text-ink-quiet'>
           {balance?.day ? `Updated ${shortDate(balance.day, now)}` : <WordBone className='w-24' />}
         </p>

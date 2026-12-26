@@ -10,7 +10,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import {missingDaysNote, newAccountNote} from '../utils/scope-notes';
-import {LONGEST_RANGE} from '../utils/shown-period';
+import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   type SpendingDay,
   type SpendingDays,
@@ -75,7 +75,7 @@ export function SpendingDelta({
     choice: against.choiceRoom?.(name),
   });
   const ofPeriod = roomNamed(against.name, against.title);
-  const ofRange = roomNamed(LONGEST_RANGE);
+  const ofRange = roomNamed(LONGEST_RANGE_IN_A_YEAR);
   const widest = [
     ...[upTo(nines), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
     ...[upTo(ninesOver([])), tooLittle].map((one) => ({...one, against: ofRange})),

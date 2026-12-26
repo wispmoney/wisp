@@ -119,8 +119,11 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
-      className='group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]'
-      {...longPress.handlers}
+      className={cn(
+        'group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
+        picking && 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
+      )}
+      {...(picking && longPress.handlers)}
     >
       {link ? (
         <RowLink look='list' {...drawing} {...link} data-transaction-row />

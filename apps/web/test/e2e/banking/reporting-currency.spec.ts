@@ -565,7 +565,22 @@ test.describe('choosing the main currency', () => {
     await expect(coming.getByRole('listitem').filter({hasText: 'Example Club'})).toContainText(
       '£12.99',
     );
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(6);
+    const {balance, latest} = home(page);
+    await expect(latest.getByRole('listitem')).toHaveCount(6);
+
+    const account = await balance
+      .getByRole('listitem')
+      .getByRole('link')
+      .first()
+      .getAttribute('href');
+    const id = new URL(account!, page.url()).searchParams.get('accountId');
+    await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([id]))}`);
+    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+    await expect(latest.getByRole('listitem')).toHaveCount(6);
+    await expect(latest.getByRole('link', {name: 'All', exact: true})).toHaveAttribute(
+      'href',
+      '/transactions',
+    );
   });
 
   test.describe('the Main currency row in Settings', () => {

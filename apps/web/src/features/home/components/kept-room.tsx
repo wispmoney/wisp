@@ -1,9 +1,9 @@
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {useMeasured, widthOf} from '@/components/core/use-measured';
 import {cn} from '@/utils/cn';
-import {startFont} from '@/utils/start-font';
 
+import {useHeadingFont} from '../hooks/use-heading-font';
 import {roomOf} from '../utils/section-counts';
 
 export function KeptRoom({
@@ -17,10 +17,7 @@ export function KeptRoom({
 }) {
   const room = useRef<HTMLDivElement>(null);
   const [kept, setKept] = useState({width: 0, height: 0});
-  const [hasHeadingFont, setHasHeadingFont] = useState(false);
-  useEffect(() => {
-    void startFont('Newsreader Variable').then(() => setHasHeadingFont(true));
-  }, []);
+  const hasHeadingFont = useHeadingFont();
   useMeasured(
     room,
     `${isKept && hasHeadingFont} ${kept.width}`,

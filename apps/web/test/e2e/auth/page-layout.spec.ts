@@ -481,40 +481,30 @@ test.describe('Pages for people who are not logged in', () => {
   });
 });
 
-test('titles stand where Add data has them: on a phone its first page, on a computer its steps, while its first page keeps a lower title under a larger ribbon', async ({
-  page,
-  freshAccount: _account,
-  browser,
-}) => {
-  const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
-  const titleAt = async (one: Page, width: number, url: string) => {
-    await one.setViewportSize({width, height: HEIGHT});
-    await one.goto(url);
-    await expect(one.locator('h1')).toBeVisible();
-    await expectLoaded(one);
-    await animationsSettled(one.locator('main'));
-    return top(one, 'h1');
-  };
-  try {
-    const loginPage = await signedOut.newPage();
-    const titlesAt = async (width: number) => ({
-      login: await titleAt(loginPage, width, '/login'),
-      first: await titleAt(page, width, '/add-data'),
-      find: await titleAt(page, width, '/add-data?step=find'),
-      import: await titleAt(page, width, '/add-data?step=file'),
-    });
-    for (const width of [320, 390]) {
-      const titles = await titlesAt(width);
-      expect(layoutShifts(titles.login, titles.first), `${width}px`).toEqual([]);
-      expect(layoutShifts(titles.find, titles.import), `${width}px`).toEqual([]);
+for (const width of [320, 390, 1000, 1440])
+  test(`at ${width}px, titles stand where Add data has them: on a phone its first page, on a computer its steps, while its first page keeps a lower title under a larger ribbon`, async ({
+    page,
+    freshAccount: _account,
+    browser,
+  }) => {
+    const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
+    const titleAt = async (one: Page, url: string) => {
+      await one.setViewportSize({width, height: HEIGHT});
+      await one.goto(url);
+      await expect(one.locator('h1')).toBeVisible();
+      await expectLoaded(one);
+      await animationsSettled(one.locator('main'));
+      return top(one, 'h1');
+    };
+    try {
+      const login = await titleAt(await signedOut.newPage(), '/login');
+      const first = await titleAt(page, '/add-data');
+      const find = await titleAt(page, '/add-data?step=find');
+      const file = await titleAt(page, '/add-data?step=file');
+      expect(layoutShifts(find, file)).toEqual([]);
+      expect(layoutShifts(login, width < 1000 ? first : find)).toEqual([]);
+      expect(first > login + 1).toBe(width >= 1000);
+    } finally {
+      await signedOut.close();
     }
-    for (const width of [1000, 1440]) {
-      const titles = await titlesAt(width);
-      expect(layoutShifts(titles.login, titles.find), `${width}px`).toEqual([]);
-      expect(layoutShifts(titles.login, titles.import), `${width}px`).toEqual([]);
-      expect(titles.first, `${width}px`).toBeGreaterThan(titles.login);
-    }
-  } finally {
-    await signedOut.close();
-  }
-});
+  });

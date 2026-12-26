@@ -130,7 +130,7 @@ export const monthNames = (
     return nameOf(shown('month', {from, to: from}, today));
   });
 
-export const LONGEST_RANGE = '28 Sep – 28 Sep';
+export const LONGEST_RANGE_IN_A_YEAR = '28 Sep – 28 Sep';
 
 export function longestNames(
   period: ShownPeriod,
@@ -138,7 +138,7 @@ export function longestNames(
   today: string,
 ) {
   if (isCalendarMonth(period)) return monthNames(period, nameOf, today);
-  return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE} 2026`];
+  return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE_IN_A_YEAR} 2026`];
 }
 
 export function nameInSentence(period: ShownPeriod) {

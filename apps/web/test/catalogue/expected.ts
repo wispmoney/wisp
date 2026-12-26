@@ -2725,6 +2725,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'failed-header', part: 'button', both: {height: 24}, ...paint('color', ACTION)},
+    {sample: 'failed-header-long', part: '[role=alert]', both: {fontSize: 12.8, width: 240}},
     {
       sample: 'failed-section',
       part: '[role=alert] > :first-child',

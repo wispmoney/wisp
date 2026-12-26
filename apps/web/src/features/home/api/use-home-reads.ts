@@ -30,9 +30,12 @@ type LatestChoice = {days: DayRange; accounts: string[] | undefined};
 
 export function useLatestTransactions({days, accounts}: Partial<LatestChoice> = {}) {
   const query = useTransactionPages(
-    days
-      ? [...dashboardQueryKeys.recentTransactions, days.from, days.to, accounts ?? null]
-      : dashboardQueryKeys.recentTransactions,
+    [
+      ...dashboardQueryKeys.recentTransactions,
+      days?.from ?? null,
+      days?.to ?? null,
+      accounts ?? null,
+    ],
     appendBankTransactionFilterParams(new URLSearchParams(), {
       date: days,
       bankAccountIds: accounts,

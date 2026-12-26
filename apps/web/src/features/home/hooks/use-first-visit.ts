@@ -1,9 +1,8 @@
-import {useEffect, useState} from 'react';
-
-import {startFont} from '@/utils/start-font';
+import {useState} from 'react';
 
 import {hasAccountCount, hasSectionCounts} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-names';
+import {useHeadingFont} from './use-heading-font';
 
 type Part = HomeSectionKey | 'balance';
 
@@ -27,12 +26,8 @@ export function useFirstVisit({
       !hasSectionCounts(parts.filter((part) => part !== 'balance')) ||
       (parts.includes('balance') && !hasAccountCount()),
   );
-  const [hasHeadingFont, setHasHeadingFont] = useState(false);
+  const hasHeadingFont = useHeadingFont(isFirst && isFigureSettled);
   const [opened, setOpened] = useState<Part[]>([]);
-  useEffect(() => {
-    if (isFirst && isFigureSettled)
-      void startFont('Newsreader Variable').then(() => setHasHeadingFont(true));
-  }, [isFirst, isFigureSettled]);
   const isTogether = isInTime && !(parts.every(isAnswered) && hasHeadingFont);
   const waiting = columns.map((column) => column.find((key) => !isAnswered(key)));
   const ready = isTogether

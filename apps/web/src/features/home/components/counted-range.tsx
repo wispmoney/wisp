@@ -4,7 +4,7 @@ import {Button} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {WidestLabel} from '@/components/core/widest-label';
-import {LONGEST_RANGE, type ShownPeriod} from '@/features/banking/utils/shown-period';
+import {LONGEST_RANGE_IN_A_YEAR, type ShownPeriod} from '@/features/banking/utils/shown-period';
 import {rangeLabel} from '@/utils/day-labels';
 
 const RANGE = 'flex min-h-link items-center tabular-nums';
@@ -26,7 +26,7 @@ export function CountedRange({
       align='end'
       room={[
         <Button key='widest' variant='text' icon={<X />} className='tabular-nums'>
-          <WidestLabel labels={[LONGEST_RANGE]}>{null}</WidestLabel>
+          <WidestLabel labels={[LONGEST_RANGE_IN_A_YEAR]}>{null}</WidestLabel>
         </Button>,
       ]}
     >

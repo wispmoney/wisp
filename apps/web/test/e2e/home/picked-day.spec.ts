@@ -3,9 +3,10 @@ import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
-import {movedPlaces, recordPlaces, watchSections} from '../../utils/placed';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {categoryRows, chooseDays, choosePeriod} from '../../utils/trends';
 
 const OCTOBER = [
@@ -37,10 +38,9 @@ const HISTORY = bank([
   paid('2026-11-02', '-11.00', 'Example Market', 'GROCERIES'),
 ]);
 
-const latest = (page: Page) => home(page).latest;
 const nothingThatDay = (page: Page) =>
-  latest(page).getByText('Nothing that day').filter({visible: true});
-const lines = (page: Page) => latest(page).getByRole('listitem');
+  home(page).latest.getByText('Nothing that day').filter({visible: true});
+const lines = (page: Page) => home(page).latest.getByRole('listitem');
 const day = (from: string, to: string) => encodeURIComponent(JSON.stringify({from, to}));
 
 const pressKeys = async (page: Page, from: number, to: number) => {
@@ -94,7 +94,7 @@ for (const [way, pick] of Object.entries(WAYS))
       'Health and fitness€7.00',
       '3 more-€23.00',
     ]);
-    await expect(latest(page)).toHaveAccessibleName('Up to 31 Oct');
+    await expect(home(page).latest).toHaveAccessibleName('Up to 31 Oct');
 
     await pick(page, 31, 8);
     await expect(chart).toHaveAttribute('aria-valuetext', /^8 October, €1,097\.00 spent/);
@@ -111,7 +111,7 @@ for (const [way, pick] of Object.entries(WAYS))
       'Health and fitness€0.00',
       '3 more-€28.00',
     ]);
-    await expect(latest(page)).toHaveAccessibleName('Up to 8 Oct');
+    await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
 
     await section('By category')
       .getByRole('button', {name: '1 – 8 Oct, show the whole period'})
@@ -119,7 +119,7 @@ for (const [way, pick] of Object.entries(WAYS))
     await expect(chart).toBeFocused();
     await expect(figure).toHaveText('€1,126.00');
     await expect(countedDays).toHaveText('1 – 31 Oct');
-    await expect(latest(page)).toHaveAccessibleName('Up to 31 Oct');
+    await expect(home(page).latest).toHaveAccessibleName('Up to 31 Oct');
   });
 
 test("the transactions follow the picked day: that day's first, with their dates standing out, and a day without any says so", async ({
@@ -130,7 +130,7 @@ test("the transactions follow the picked day: that day's first, with their dates
   await page.goto('/?period=2026-10-01');
   await expect(lines(page).first()).toContainText('Example Pharmacy');
   await pressKeys(page, 31, 8);
-  await expect(latest(page)).toHaveAccessibleName('Up to 8 Oct');
+  await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
   await expect(lines(page)).toHaveCount(5);
   await expect(lines(page).nth(1)).toContainText(/8 Oct.*Example Store/);
   await expect(lines(page).nth(2)).toContainText('6 Oct');
@@ -144,7 +144,7 @@ test("the transactions follow the picked day: that day's first, with their dates
   await expect(nothingThatDay(page)).toBeHidden();
 
   await pressKeys(page, 8, 9);
-  await expect(latest(page)).toHaveAccessibleName('Up to 9 Oct');
+  await expect(home(page).latest).toHaveAccessibleName('Up to 9 Oct');
   await expect(nothingThatDay(page)).toBeVisible();
 });
 
@@ -160,8 +160,8 @@ test('the transactions are those of the period alone, and All and each payment o
   await bankData(HISTORY);
   await page.goto('/');
   const {section} = home(page);
-  const all = latest(page).getByRole('link', {name: 'All', exact: true});
-  await expect(latest(page)).toHaveAccessibleName('Latest transactions');
+  const all = home(page).latest.getByRole('link', {name: 'All', exact: true});
+  await expect(home(page).latest).toHaveAccessibleName('Latest transactions');
   await expect.poll(() => datesOf(page)).toEqual(['2 Nov']);
   const november = `date=${day('2026-11-01', '2026-11-30')}`;
   expect(await all.getAttribute('href')).toContain(november);
@@ -170,26 +170,76 @@ test('the transactions are those of the period alone, and All and each payment o
   await page.goto('/?interval=custom&period=2026-10-08&to=2026-10-10');
   await expect.poll(() => datesOf(page)).toEqual(['10 Oct', '8 Oct', '8 Oct']);
   await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
-  await expect(latest(page)).toContainText('No transactions in this period.');
+  await expect(home(page).latest).toContainText('No transactions in this period.');
   await expect(section('By category')).toContainText('No spending in this period.');
   expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-09', '2026-10-09')}`);
 });
 
-test('with a picked day in the address and spending that fails, the transactions and All go up to that day', async ({
+test('after days without payments, Latest transactions keeps its place while other days load and after a reload', async ({
   page,
   bankData,
 }) => {
   await bankData(HISTORY);
-  await rateLimited(page, '**/bank-transactions/spending-pace?**', {
-    body: {statusCode: 429, message: 'Too Many Requests'},
-  });
-  await page.goto('/?period=2026-10-01&day=2026-10-08');
-  await expect(home(page).spending).toContainText("Couldn't load your spending");
-  await expect(latest(page)).toHaveAccessibleName('Up to 8 Oct');
-  await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct', '6 Oct', '6 Oct', '1 Oct']);
-  const all = latest(page).getByRole('link', {name: 'All', exact: true});
-  expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-01', '2026-10-08')}`);
+  await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
+  const {latest, previousPeriod} = home(page);
+  await expect(latest).toContainText('No transactions in this period.');
+  await expectLoaded(page.getByRole('main'));
+  for (const open of [() => previousPeriod.click(), () => page.reload()]) {
+    const list = await holdRequests(page, '**/bank-transactions?**');
+    try {
+      await open();
+      await expect(latest.locator('[aria-busy="true"]')).toBeVisible();
+    } finally {
+      list();
+    }
+    await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct']);
+  }
 });
+
+test('with an account whose balance has no date, what follows Total balance keeps its place on a repeat visit', async ({
+  page,
+  bankData,
+}) => {
+  const {accounts} = HISTORY;
+  await bankData({...HISTORY, syncedAt: null, accounts: [{...accounts[0], balance: '100.00'}]});
+  await page.goto('/');
+  const {balance, section} = home(page);
+  await expect(balance).toContainText('€100.00');
+  await expect(balance).not.toContainText('Updated');
+  await expectLoaded(page.getByRole('main'));
+  const {y} = await boxOf(section('By category'));
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  const connections = await holdRequests(page, '**/bank-connections');
+  try {
+    await page.reload();
+    await expect(section('By category')).toContainText('€11.00');
+    expect(layoutShifts(y, (await boxOf(section('By category'))).y)).toEqual([]);
+  } finally {
+    connections();
+  }
+  await expect(balance).toContainText('€100.00');
+  expect(layoutShifts(y, (await boxOf(section('By category'))).y)).toEqual([]);
+});
+
+for (const {address, seeded} of [
+  {address: '/?period=2026-10-01&day=2026-10-08', seeded: HISTORY},
+  {address: '/?day=2026-10-08', seeded: bank(OCTOBER)},
+])
+  test(`with ${address} and spending that fails, the transactions and All go up to that day`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(seeded);
+    await rateLimited(page, '**/bank-transactions/spending-pace?**', {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+    });
+    await page.goto(address);
+    await expect(home(page).spending).toContainText("Couldn't load your spending");
+    await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
+    await expect.poll(() => datesOf(page)).toEqual(['8 Oct', '8 Oct', '6 Oct', '6 Oct', '1 Oct']);
+    const all = home(page).latest.getByRole('link', {name: 'All', exact: true});
+    expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-01', '2026-10-08')}`);
+  });
 
 test('on a picked day every link opens the days up to it, and without one a category opens its page', async ({
   page,
@@ -204,17 +254,45 @@ test('on a picked day every link opens the days up to it, and without one a cate
   );
 
   await pressKeys(page, 31, 8);
-  await expect(latest(page)).toHaveAccessibleName('Up to 8 Oct');
+  await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
   const upTo = day('2026-10-01', '2026-10-08');
   for (const [link, href] of [
     [figure, `date=${upTo}`],
     [flow('Income'), `date=${upTo}`],
     [categoryRows(page).nth(1).getByRole('link'), `date=${upTo}`],
-    [latest(page).getByRole('link', {name: 'All', exact: true}), `date=${upTo}`],
+    [home(page).latest.getByRole('link', {name: 'All', exact: true}), `date=${upTo}`],
     [categoryRows(page).nth(5).getByRole('link'), '/trends?period=2026-10-01&day=2026-10-08'],
   ] as const)
     expect(await link.getAttribute('href')).toContain(href);
 });
+
+declare global {
+  interface Window {
+    __sections: Map<string, number[][]>;
+  }
+}
+
+async function watchSections(page: Page) {
+  await page.evaluate(() => {
+    window.__sections = new Map();
+    const look = () => {
+      document.querySelectorAll('main section[aria-label]').forEach((section, index) => {
+        const {x, y, width, height} = section.getBoundingClientRect();
+        const boxes = window.__sections.get(String(index)) ?? [];
+        window.__sections.set(String(index), [...boxes, [x, y, width, height]]);
+      });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return async () => {
+    await nextFrames(page);
+    const sections = await page.evaluate(() => [...window.__sections]);
+    return sections.flatMap(([index, [first, ...rest]]) =>
+      rest.flatMap((box) => layoutShifts(first, box).map((shift) => `section ${index}, ${shift}`)),
+    );
+  };
+}
 
 for (const {width, text} of [
   {width: 1440, text: '100%'},
@@ -248,7 +326,7 @@ for (const {width, text} of [
       await page.mouse.move(...(await across(page, onDay)), {steps: 6});
     await page.mouse.up();
     await expect(home(page).chart).toHaveAttribute('aria-valuetext', /^1 October/);
-    await expect(latest(page)).toHaveAccessibleName('Up to 1 Oct');
+    await expect(home(page).latest).toHaveAccessibleName('Up to 1 Oct');
     await expectLoaded(page.getByRole('main'));
     const isListed = /^(Latest transactions|Up to [^:]+): (li|a|p) /;
     expect((await movedPlaces(page)).filter((what) => !isListed.test(what))).toEqual([]);
@@ -256,7 +334,7 @@ for (const {width, text} of [
     expect(asked[asked.length - 1]).toBe('2026-10-01');
     expect(asked.length).toBeLessThan(5);
 
-    const heading = latest(page).getByRole('heading');
+    const heading = home(page).latest.getByRole('heading');
     const {y} = await boxOf(heading);
     await page.mouse.click(...(await across(page, 4)));
     await expect(nothingThatDay(page)).toBeVisible();
@@ -275,7 +353,7 @@ for (const width of [390, 1440])
     const {balance, countedDays, figure, periodButton, section} = home(page);
     await expect(periodButton).toHaveAccessibleName(/^Period, Nov(ember)? 2026$/);
     await expect(figure).toHaveText('€11.00');
-    await expect(latest(page)).toHaveAccessibleName('Latest transactions');
+    await expect(home(page).latest).toHaveAccessibleName('Latest transactions');
     await expectLoaded(page.getByRole('main'));
     const steady = () =>
       Promise.all([balance, section('Coming up')].map((part) => part.textContent()));
@@ -315,7 +393,7 @@ for (const width of [390, 1440])
       await expect(page).toHaveURL(address);
       await expect(figure).toHaveText(spent);
       await expect(countedDays).toHaveText(range);
-      await expect(latest(page)).toHaveAccessibleName(title);
+      await expect(home(page).latest).toHaveAccessibleName(title);
       expect(await steady()).toEqual(before);
     }
     await page.reload();
@@ -341,7 +419,7 @@ test('a period before the data starts and one inside a gap say so, hold no categ
   const {delta, figure, nextPeriod, periodButton, previousPeriod, section} = home(page);
   await expect(delta).toHaveText('No data for June 2025');
   await expect(section('By category')).toContainText('Your data starts on 1 April 2026.');
-  await expect(latest(page)).toContainText('Your data starts on 1 April 2026.');
+  await expect(home(page).latest).toContainText('Your data starts on 1 April 2026.');
   await expect(previousPeriod).toBeDisabled();
   await nextPeriod.click();
   await expect(periodButton).toHaveAccessibleName('Period, July 2025');
@@ -349,7 +427,7 @@ test('a period before the data starts and one inside a gap say so, hold no categ
   await page.goto('/?period=2026-08-01');
   await expect(delta).toHaveText('No data for August 2026');
   await expect(section('By category')).toContainText("Your data doesn't cover these days.");
-  await expect(latest(page)).toContainText("Your data doesn't cover these days.");
+  await expect(home(page).latest).toContainText("Your data doesn't cover these days.");
   await expect(categoryRows(page)).toHaveCount(0);
   await expect(previousPeriod).toBeEnabled();
   await nextPeriod.click();
@@ -387,6 +465,7 @@ const TWELVE: Parameters<typeof paid>[3][] = [
 
 for (const {categories, rows, last} of [
   {categories: 1, rows: 1, last: 'Housing and utilities€20.00'},
+  {categories: 2, rows: 2, last: 'Groceries€19.00'},
   {categories: 5, rows: 5, last: 'Shopping€16.00'},
   {categories: 6, rows: 6, last: 'Health and fitness€15.00'},
   {categories: 12, rows: 6, last: '7 more€84.00'},
@@ -454,7 +533,7 @@ for (const {width, text} of [
     await setTextSize(page, text);
     await page.goto('/?period=2026-10-01');
     const main = page.getByRole('main');
-    await expectLoaded(main);
+    await expect(home(page).figure).toHaveText('€1,126.00');
     const places = async () => {
       await expectLoaded(main);
       const from = (await boxOf(home(page).spending)).y;

@@ -99,7 +99,7 @@ export function HomeSections({
 
   const calendar = {today, startDay};
   const isAsked = search.period !== undefined;
-  const asked = shownPeriod(search, calendar);
+  const asked = shownPeriod(isAsked ? search : {period: search.day}, calendar);
   const {accounts} = search;
   const scope = {accounts, period: isAsked ? asked.query : undefined};
   const reading = useSpendingReading(today, scope);
@@ -122,7 +122,7 @@ export function HomeSections({
   useFocusOpener();
   const comingFailure = useHeldFailure(recurring);
   const all = useSpendingReading(today, {...scope, accounts: undefined});
-  const {coverage, pace, hasNotes, isRoomKnown, ...notes} = useSpendingNotes({
+  const {coverage, pace, hasNotes, isRoomKnown, isFailureSettled, ...notes} = useSpendingNotes({
     today,
     scope,
     periodEnd: isAsked ? asked.end : undefined,
@@ -160,9 +160,9 @@ export function HomeSections({
   const restedDay = isPartOfPeriod(lastRested) ? lastRested : undefined;
   const listPeriod = JSON.stringify(scope);
   const latestTo = restedDay ?? period.end;
-  const daysTo = (to: string) => (hasBand ? undefined : {from: period.start, to});
-  const wholePeriod = useLatestTransactions({days: daysTo(period.end), accounts});
-  const latest = useLatestTransactions({days: daysTo(latestTo), accounts});
+  const listedTo = (to: string) => (hasBand ? {} : {days: {from: period.start, to}, accounts});
+  const wholePeriod = useLatestTransactions(listedTo(period.end));
+  const latest = useLatestTransactions(listedTo(latestTo));
   const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo}`});
   const isPeriodKnown = isAsked || hasBand || Boolean(pace ?? spendingFailure);
   const isListBelieved = isPeriodKnown && isBelieved(Boolean(latest.data?.transactions.length));
@@ -171,7 +171,7 @@ export function HomeSections({
     to === period.end && period.isRunning ? undefined : to;
   const allTransactions: TransactionsSearch = {
     ...(!hasBand && periodDrill(period.start, throughDay ?? period.end)),
-    ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
+    ...(!hasBand && accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
   };
 
   const standsOut =
@@ -188,7 +188,7 @@ export function HomeSections({
   const due = dueRead && isBelieved(dueRead.shown.length > 0) ? dueRead : undefined;
 
   const rows = latestRows(wide);
-  const isChosen = isAsked || accounts !== undefined;
+  const isChosen = !hasBand && (isAsked || accounts !== undefined);
   const view = isChosen
     ? ({
         categories: 'chosenCategories',
@@ -206,7 +206,7 @@ export function HomeSections({
   const periodRows = isListBelieved
     ? wholePeriod.data && Math.min(rows, wholePeriod.data.transactions.length)
     : undefined;
-  const latestCount = periodRows && Math.max(1, periodRows);
+  const latestCount = periodRows === undefined ? undefined : Math.max(1, periodRows);
   const standsOutCount = standsOut && Math.min(STANDS_OUT_ROWS, standsOut.items.length);
   const dueCount = due?.shown.length;
   const dueMore = due?.more ?? 0;
@@ -256,7 +256,7 @@ export function HomeSections({
     columns: [main, wide ? ['balance', ...side] : side],
     isRoomKnown: isRoomKnown || hasBand,
     isInTime: isVisitInTime,
-    isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
+    isFigureSettled: Boolean(pace ?? band ?? (isFailureSettled && spendingFailure)),
     isAnswered: (key) =>
       key === 'balance'
         ? (known && isRead) || failure !== undefined
@@ -439,6 +439,7 @@ export function HomeSections({
               now={now}
               accounts={{
                 total: counts.balanceRoom,
+                hasDay: counts.balanceDay > 0,
                 count: hasAccountCount()
                   ? counts.accounts
                   : (all.data?.scope.bankAccountIds.length ?? counts.accounts),

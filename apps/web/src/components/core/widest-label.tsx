@@ -23,7 +23,7 @@ export function WidestLabel({
       className={cn(
         'grid *:col-start-1 *:row-start-1',
         holdsHeight && 'items-center',
-        inLines && 'leading-tight whitespace-pre',
+        inLines && 'leading-tight whitespace-pre-line',
         className,
       )}
     >

@@ -120,11 +120,13 @@ export function useSpendingNotes({
   const isRoundOver = !isReading || (!isRoundInTime && reading.fetchStatus !== 'fetching');
   const isUsable = isCurrencyKnown && reading.pace !== undefined && isAccepted(reading.pace);
   const expectsNotes = hadNotes || accounts !== undefined;
+  const hasNotesOfFailure =
+    reading.isError && coverage.fetchStatus !== 'fetching' && (!needsNames || areNamesRead);
   const latest = (): SpendingSet => {
     if (isUsable && isRoundOver) return next;
     if (isUsable && held.scopeKey !== scopeKey)
       return {...next, coverage: held.coverage ?? coverage.data, all: held.all};
-    if (!held.pace && !isInTime && expectsNotes)
+    if (!held.pace && expectsNotes && (!isInTime || hasNotesOfFailure))
       return {...held, coverage: next.coverage, names: next.names};
     return held;
   };
@@ -147,6 +149,7 @@ export function useSpendingNotes({
     coverage,
     hasNotes,
     isRoomKnown,
+    isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
     room: [set.pace, accounts && set.all].filter((of) => of !== undefined),

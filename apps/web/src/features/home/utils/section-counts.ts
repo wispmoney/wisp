@@ -6,13 +6,15 @@ const PAGE = 'home';
 
 const FIRST = {
   line: 1,
-  layout: 0,
+  windowWidth: 0,
+  textSize: 0,
   hasNotes: 1,
   notesRoom: 0,
   chosenNotesRoom: 0,
   deltaRoom: 0,
   chosenDeltaRoom: 0,
   balanceRoom: 0,
+  balanceDay: 1,
   accounts: 1,
   accountsRoom: 0,
   categories: 6,
@@ -41,12 +43,17 @@ const NO_ROOMS = Object.fromEntries(
     .map((key) => [key, 0]),
 ) as Record<RoomKey, number>;
 
-const layoutNow = () =>
-  window.innerWidth * 1000 + parseFloat(getComputedStyle(document.documentElement).fontSize);
+const layoutNow = () => ({
+  windowWidth: window.innerWidth,
+  textSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+});
+
+const isLaidOutAs = (saved: SectionCounts, {windowWidth, textSize}: ReturnType<typeof layoutNow>) =>
+  saved.windowWidth === windowWidth && saved.textSize === textSize;
 
 export function readSectionCounts(): SectionCounts {
   const saved = readRowCounts(PAGE, FIRST);
-  return saved.layout === layoutNow() ? saved : {...saved, ...NO_ROOMS};
+  return isLaidOutAs(saved, layoutNow()) ? saved : {...saved, ...NO_ROOMS};
 }
 
 export const rememberSectionCounts = (counts: Partial<Omit<SectionCounts, RoomKey>>) =>
@@ -54,9 +61,9 @@ export const rememberSectionCounts = (counts: Partial<Omit<SectionCounts, RoomKe
 
 export function rememberRoom(room: RoomKey, element: HTMLElement) {
   const layout = layoutNow();
-  const isSameLayout = readRowCounts(PAGE, FIRST).layout === layout;
+  const isSameLayout = isLaidOutAs(readRowCounts(PAGE, FIRST), layout);
   rememberRowCounts(PAGE, {
-    ...(isSameLayout ? undefined : {...NO_ROOMS, layout}),
+    ...(isSameLayout ? undefined : {...NO_ROOMS, ...layout}),
     [room]: roomOf(element),
   });
 }

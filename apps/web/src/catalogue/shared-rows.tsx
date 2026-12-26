@@ -815,14 +815,19 @@ function FailedLoads() {
           />
         </div>
       </Specimen>
+      <Specimen state='In a header: usual, long title, trying again'>
+        {(
+          [
+            ['failed-header', "Couldn't load your balance"],
+            ['failed-header-long', `Couldn't load ${LONG_NAME}`],
+          ] as const
+        ).map(([sample, title]) => (
+          <div key={sample} data-sample={sample} className='w-60'>
+            <FailedLoad size='header' title={title} failure={{error: REFUSED, retry: waits}} />
+          </div>
+        ))}
+      </Specimen>
       <Specimen state='In a section'>
-        <div data-sample='failed-header' className='w-60'>
-          <FailedLoad
-            size='header'
-            title="Couldn't load your balance"
-            failure={{error: REFUSED, retry: waits}}
-          />
-        </div>
         <div data-sample='failed-section'>
           <FailedLoad
             title="Couldn't load bank accounts"

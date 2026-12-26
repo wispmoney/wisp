@@ -273,19 +273,29 @@ test('a reload of a chosen period, and going back to it, loads with the rows it 
       ['By category', 'Stands out this month', 'Coming up'].map((name) => boxOf(section(name))),
     );
   const loaded = await places();
-  const reads = await holdRequests(page, PACE);
-  try {
+  const returns = async () => {
+    await page.goto('/');
+    await expect(home(page).figure).toHaveText('€1,700.50');
     await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
-    await page.reload();
-    await expect(section('By category').locator('[aria-busy="true"]')).toBeVisible();
-    await expect(section('Stands out this month')).toContainText('€');
-    await expect(section('Coming up')).toContainText('Example Mobile');
+    await page.goBack();
+  };
+  for (const open of [() => page.reload(), returns]) {
+    await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+    const reads = await holdRequests(page, PACE, {
+      when: (request) => paceQuery(request).get('scope[period]') === '2026-10-01',
+    });
+    try {
+      await open();
+      await expect(section('By category').locator('[aria-busy="true"]')).toBeVisible();
+      await expect(section('Stands out this month')).toContainText('€');
+      await expect(section('Coming up')).toContainText('Example Mobile');
+      expect(layoutShifts(loaded, await places())).toEqual([]);
+    } finally {
+      reads();
+    }
+    await expect(section('By category')).toContainText('€');
     expect(layoutShifts(loaded, await places())).toEqual([]);
-  } finally {
-    reads();
   }
-  await expect(section('By category')).toContainText('€');
-  expect(layoutShifts(loaded, await places())).toEqual([]);
 });
 
 test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
@@ -498,6 +508,36 @@ for (const {url, name} of [
       await expectLoaded(page);
       expect(layoutShifts(failed, await places())).toEqual([]);
     });
+
+for (const {width, text} of [
+  {width: 390, text: '100%'},
+  {width: 1000, text: '150%'},
+])
+  test(`at ${width}px and ${text} text, when Spending fails on a first visit with an account that counts from October, nothing readable moves`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      bankName: 'ING',
+      accounts: [
+        {
+          alias: 'Example savings for the new kitchen',
+          transactionsFetchedThrough: '2026-11-05',
+          transactions: [paid('2026-10-20', '-5.00', 'Example Transit', 'TRANSPORTATION')],
+        },
+      ],
+    });
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, text);
+    await errorReply(page, PACE, {status: 404});
+    await recordPlaces(page);
+    await page.goto('/');
+    await expect(home(page).spending).toContainText("Couldn't load your spending");
+    await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+    await page.waitForFunction(() => performance.now() > 3000);
+    await expectLoaded(page.getByRole('main'));
+    expect(await movedPlaces(page)).toEqual([]);
+  });
 
 const isMonthOfAll = (query: URLSearchParams) =>
   query.has('scope[period]') && asksForAllAccounts(query);
