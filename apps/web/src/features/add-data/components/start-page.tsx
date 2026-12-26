@@ -2,7 +2,6 @@ import {FileUp, History, Landmark} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Mark} from '@/components/core/mark';
-import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
@@ -40,7 +39,7 @@ export function StartPage({
 }: StartPageProps) {
   const left = leftImport(importStep);
   return (
-    <StepPage opens art={<Ribbon look='weave' />} title='Add data'>
+    <StepPage ribbon='weave' title='Add data'>
       <div>
         {left && (
           <Row
