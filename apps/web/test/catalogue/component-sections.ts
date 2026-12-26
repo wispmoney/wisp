@@ -57,6 +57,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Filter chip and filter button': ['lists'],
   'List end': ['lists'],
   'Page of steps': ['step-pages'],
+  'Page with a form': ['step-forms'],
   Ribbon: ['ribbons'],
   'Ways to start': ['ways'],
 };

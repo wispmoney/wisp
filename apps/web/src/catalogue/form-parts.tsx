@@ -208,6 +208,36 @@ function FieldParts() {
           />
         </div>
       </Specimen>
+      <Specimen state='Password, its hint beside the label'>
+        <div data-sample='password-hint-beside'>
+          <PasswordField
+            label='New password'
+            autoComplete='new-password'
+            hint='Use at least 8 characters.'
+            hintBeside
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Password with an action, a problem that fits beside it'>
+        <div data-sample='password-action-short'>
+          <PasswordField
+            label='Password'
+            labelAction={<Button variant='text'>Forgot your password?</Button>}
+            autoComplete='current-password'
+            failure={{text: 'Required'}}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Password with an action, a problem that goes under the field'>
+        <div data-sample='password-action-long'>
+          <PasswordField
+            label='Password'
+            labelAction={<Button variant='text'>Forgot your password?</Button>}
+            autoComplete='current-password'
+            failure={{text: "This password doesn't match. Check it, then try again."}}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Password, focus'>
         <Forced sample='password-focus'>
           <PasswordField
@@ -802,18 +832,27 @@ const LOGIN_FAILED: FormMessageContent = {
   kind: 'failure',
   text: "Couldn't log in. Check your connection, then try again in a moment.",
 };
-const LOGIN_ROOM = [LOGIN_FAILED];
+
+const WRONG_PAIR: FormMessageContent = {
+  kind: 'failure',
+  text: AUTH_ERROR_MESSAGES.invalid_credentials,
+};
+const NEXT_MESSAGE = new Map([
+  [null, WRONG_PAIR],
+  [WRONG_PAIR, LOGIN_FAILED],
+  [LOGIN_FAILED, null],
+]);
 
 function MessageDemo() {
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   return (
     <div>
       <div data-sample='form-message'>
-        <FormMessage message={message} room={LOGIN_ROOM} />
+        <FormMessage message={message} />
       </div>
       <Button
         data-sample='form-message-show'
-        onClick={() => setMessage(message ? null : LOGIN_FAILED)}
+        onClick={() => setMessage(NEXT_MESSAGE.get(message) ?? null)}
       >
         Log in
       </Button>
@@ -824,7 +863,7 @@ function MessageDemo() {
 function MessageParts() {
   return (
     <Specimens>
-      <Specimen state='Above a button, its room kept'>
+      <Specimen state='Above a button, room for one line'>
         <MessageDemo />
       </Specimen>
       <Specimen state='Failure'>

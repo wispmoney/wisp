@@ -54,7 +54,7 @@ Code imports only from its own folder and from lower layers.
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail tests that its failure message appears once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
-- A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`).
+- A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). A page for people who are not logged in uses `AccessPage` (`src/features/auth/components/access-page.tsx`), which is built on the same parts, with its form in `StepForm`.
 
 ## Merchant logo tiles
 

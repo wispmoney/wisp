@@ -1,87 +1,64 @@
 import {ArrowLeft} from 'lucide-react';
-import {type ReactNode, useContext, useEffect, useId, useRef, useState} from 'react';
+import {type ComponentProps, type ReactNode, useContext, useEffect, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
+import {StepPage, StepSheet} from '@/components/core/step-page';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
-import {cn} from '@/utils/cn';
+import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 
-type AccessStepProps = {
-  title: string;
-  intro?: ReactNode;
-  children: ReactNode;
-};
+type AccessStepProps = Pick<
+  ComponentProps<typeof StepPage>,
+  'title' | 'intro' | 'ribbon' | 'children'
+>;
 
 let accessPageShown = false;
 
-function AccessStep({title, intro, children}: AccessStepProps) {
+function AccessStep(page: AccessStepProps) {
   // Chrome: counts text as the largest contentful paint only once it is painted visibly.
   const [follows] = useState(() => accessPageShown);
-  const introId = useId();
-  const step = useRef<HTMLElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const isKeyboardOpen = useHeightAboveKeyboard() !== null;
   useEffect(() => {
     accessPageShown = true;
-    if (!follows || step.current!.matches(':focus-within')) return;
-    window.scrollTo(0, 0);
-    heading.current!.focus({preventScroll: true});
+    if (follows) window.scrollTo(0, 0);
   }, [follows]);
   return (
-    <section
-      ref={step}
-      aria-labelledby='auth-title'
+    <StepPage
+      hidesRibbon={isKeyboardOpen}
+      opensVisit={!follows}
+      arrives={follows}
       data-testid='auth-content'
-      className={cn('access-grid', follows && 'motion-safe:animate-arrive')}
-    >
-      <div>
-        <h1
-          id='auth-title'
-          ref={heading}
-          tabIndex={-1}
-          aria-describedby={intro ? introId : undefined}
-          className='font-display text-access-title text-balance wrap-anywhere outline-none wide:max-w-[11ch]'
-        >
-          {title}
-        </h1>
-        {intro && (
-          <div
-            id={introId}
-            className='mt-3 max-w-[34ch] space-y-2 font-text text-access-intro text-pretty wrap-anywhere text-ink-quiet'
-          >
-            {intro}
-          </div>
-        )}
-      </div>
-      <div>{children}</div>
-    </section>
+      {...page}
+    />
   );
 }
 
-export function AccessPage({onBack, ...step}: AccessStepProps & {onBack?: () => void}) {
+type AccessPageProps = Omit<AccessStepProps, 'ribbon'> & {
+  hasRibbon?: boolean;
+  onBack?: () => void;
+  onHelp?: () => void;
+};
+
+export function AccessPage({hasRibbon = false, onBack, onHelp, ...page}: AccessPageProps) {
   const isInApp = useContext(InAppContext);
-  return (
-    <div data-testid='auth-page' className='min-h-dvh bg-paper text-ink'>
-      <div className='access-page'>
-        <header className='flex h-access-top shrink-0 items-center'>
-          {onBack ? (
-            <Button variant='text' icon={<ArrowLeft aria-hidden />} onClick={onBack}>
-              Back
-            </Button>
-          ) : (
-            !isInApp && <Wordmark />
-          )}
-        </header>
-        <AccessStep key={step.title} {...step} />
-      </div>
-    </div>
+  const top = !isInApp && (
+    <>
+      {onBack ? (
+        <Button variant='text' icon={<ArrowLeft aria-hidden />} onClick={onBack}>
+          Back
+        </Button>
+      ) : (
+        <Wordmark />
+      )}
+      <TextLink look='quiet' to='/help' onClick={onHelp}>
+        Help
+      </TextLink>
+    </>
   );
-}
-
-export function AccessLinks({children}: {children: ReactNode}) {
   return (
-    <div className='mt-4 flex flex-col items-center gap-2 text-center font-text text-copy text-ink-quiet'>
-      {children}
-    </div>
+    <StepSheet top={top}>
+      <AccessStep key={page.title} ribbon={hasRibbon ? 'edge' : 'room'} {...page} />
+    </StepSheet>
   );
 }
 
@@ -89,4 +66,8 @@ export const Address = ({children, ...data}: {children: string; 'data-testid'?: 
   <strong className='font-medium text-ink' {...data}>
     {children}
   </strong>
+);
+
+export const Paragraphs = ({children}: {children: ReactNode}) => (
+  <div className='space-y-2'>{children}</div>
 );

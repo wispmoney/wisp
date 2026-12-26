@@ -14,7 +14,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
+import {expectResent, expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
@@ -110,9 +110,7 @@ test.describe('Email Verification', () => {
       const places = await watchPlaces(page.locator('h1'), page.locator('main button, main input'));
       await resend.click();
 
-      await expect(page.getByText('New verification email sent')).toBeVisible();
-      await expect(resend).toHaveText(/Resend in 5\ds$/);
-      await expect(resend).toBeDisabled();
+      await expectResent(resend, 'Email sent');
       expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
     });
@@ -133,6 +131,7 @@ test.describe('Email Verification', () => {
         failureAtButton(page, "Couldn't send a new verification email. Try again."),
       );
       await expect(verifyEmailForm(page).resend).toBeEnabled();
+      await expect(verifyEmailForm(page).resend).toBeFocused();
     });
 
     test('the tab that signed up moves on once the link is confirmed in another tab', async ({

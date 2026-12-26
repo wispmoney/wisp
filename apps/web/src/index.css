@@ -732,6 +732,9 @@
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
+  --spacing-label-row: calc(
+    var(--text-field-label--line-height) * var(--text-field-label) + --spacing(1.5)
+  );
   --spacing-field-glyph: 18px;
   --spacing-chip: 40px;
   --spacing-chip-glyph: 15px;
@@ -860,15 +863,18 @@
   --spacing-symbol-splash: 80px;
   --spacing-symbol-link: 32px;
   --spacing-message: 24rem;
-  --spacing-access-top: 54px;
-  --spacing-access-column: 394px;
-  --spacing-access-side: 36px;
-  --spacing-access-columns: 960px;
-  --spacing-access-form-least: 330px;
-  --spacing-access-form: 390px;
+  --spacing-step-side: 36px;
   --spacing-step-columns: 1056px;
   --spacing-step-column: 506px;
+  --spacing-step-start: clamp(92px, 13svh, 126px);
+  --spacing-step-kicker: calc(var(--text-fold--line-height) * var(--text-fold) + --spacing(3));
   --spacing-step-weave: 74px;
+  --spacing-ribbon-above: clamp(18px, 5svh, 52px);
+  --spacing-ribbon-below: clamp(22px, 4svh, 40px);
+  --spacing-step-ribbon: calc(
+    var(--spacing-ribbon-above) + var(--spacing-step-weave) + var(--spacing-ribbon-below)
+  );
+  --spacing-ribbon-bleed: max(var(--spacing-step-side), (100vw - var(--spacing-step-columns)) / 2);
   --spacing-nav-start: clamp(14px, 3vw, 55px);
   --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
   --spacing-nav-glyph: 17px;
@@ -1048,48 +1054,18 @@
   }
 }
 
-@utility access-page {
+@utility page-lines {
   display: flex;
   flex-direction: column;
-  margin-inline: auto;
-  min-height: 100dvh;
-  max-width: calc(var(--spacing-access-columns) + 2 * var(--spacing-access-side));
-  padding: calc(env(safe-area-inset-top) + 10px) var(--spacing-edge)
-    calc(env(safe-area-inset-bottom) + 14px);
-  @media (width >= 1000px) {
-    padding-inline: var(--spacing-access-side);
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+  text-wrap: balance;
+  & a {
+    white-space: nowrap;
   }
-}
-
-@utility access-grid {
-  display: grid;
-  flex: 1;
-  align-content: center;
-  gap: 26px;
-  margin-inline: auto;
-  width: 100%;
-  max-width: var(--spacing-access-column);
-  padding-block: 24px clamp(18px, 7vh, 86px);
-  & > * {
-    min-width: 0;
-  }
-  @media (width >= 1000px) {
-    grid-template-columns: minmax(0, 1fr) minmax(
-        var(--spacing-access-form-least),
-        var(--spacing-access-form)
-      );
-    align-items: center;
-    gap: clamp(54px, 9vw, 128px);
-    max-width: none;
-    padding-bottom: 12vh;
-  }
-  @media (width < 1000px) and (height <= 710px) {
-    gap: 20px;
-    padding-block: 14px;
-  }
-  @media (height <= 510px) {
-    align-content: start;
-    padding-block: 12px;
+  & > [data-variant='text'] {
+    margin-block: calc((1.5 * var(--text-copy) - var(--spacing-link)) / 2);
   }
 }
 
@@ -1116,8 +1092,8 @@
   max-width: calc(var(--spacing-step-column) + 2 * var(--spacing-edge));
   padding: env(safe-area-inset-top) var(--spacing-edge) 0;
   @media (width >= 1000px) {
-    max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-access-side));
-    padding-inline: var(--spacing-access-side);
+    max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-step-side));
+    padding-inline: var(--spacing-step-side);
   }
 }
 
@@ -1149,7 +1125,7 @@
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
     align-items: start;
     gap: clamp(52px, 8vw, 130px);
-    padding: clamp(92px, 13svh, 126px) 0 42px;
+    padding: var(--spacing-step-start) 0 42px;
   }
 }
 
@@ -1249,36 +1225,50 @@
 }
 
 @utility step-opens {
-  padding-top: 0;
-  & .step-art {
-    position: static;
-    display: block;
-    margin: 0;
-  }
   @media (width >= 1000px) {
-    padding-top: clamp(55px, 13vh, 130px);
     & .step-lead {
       top: calc(var(--spacing-chrome) + 24px);
     }
   }
 }
 
+@utility step-ribbon {
+  position: relative;
+  height: var(--spacing-step-ribbon);
+}
+
+@utility step-ribbon-gives-way {
+  &[data-hidden] {
+    --spacing-step-ribbon: 0px;
+    & > * {
+      display: none;
+    }
+  }
+  @media (height <= 530px) {
+    --spacing-step-ribbon: 0px;
+    & > * {
+      display: none;
+    }
+  }
+  @media (width >= 1000px) {
+    height: var(--spacing-step-kicker);
+  }
+}
+
 @utility ribbon-weave {
   pointer-events: none;
+  position: absolute;
+  right: calc(50% - 50vw);
+  bottom: var(--spacing-ribbon-below);
   width: min(100vw, 50vw + 276px);
-  margin: clamp(18px, 5svh, 52px) 0 clamp(22px, 4svh, 40px)
-    calc(50% + 50vw - min(100vw, 50vw + 276px));
   & > svg {
     display: block;
     width: 100%;
     height: var(--spacing-step-weave);
   }
   @media (width >= 1000px) {
-    --weave-bleed: calc(
-      max(var(--spacing-access-side), (100vw - var(--spacing-step-columns)) / 2) + 25px
-    );
-    width: calc(100% + var(--weave-bleed));
-    margin: 0 0 30px calc(-1 * var(--weave-bleed));
+    right: 0;
+    width: calc(100% + var(--spacing-ribbon-bleed) + 25px);
     & > svg {
       transform: scaleX(-1);
     }
@@ -1288,8 +1278,8 @@
 @utility ribbon-edge {
   pointer-events: none;
   position: absolute;
-  right: calc((100% - 100vw) / 2);
-  bottom: calc(100% + 14px);
+  right: calc(50% - 50vw);
+  bottom: 14px;
   width: min(100vw, 50vw + 228px);
   & > svg {
     display: block;
@@ -1300,19 +1290,16 @@
   @media (width >= 1000px) {
     --ribbon-tip: 0.75;
     right: -6%;
-    bottom: calc(100% + 24px);
-    width: calc(106% + max(50vw - 480px, 36px));
+    bottom: 24px;
+    width: calc(106% + var(--spacing-ribbon-bleed));
     & > svg {
-      max-height: clamp(94px, 22svh - 28px, 190px);
+      max-height: calc(var(--spacing-step-start) + var(--spacing-step-kicker) - 34px);
       transform: scaleX(-1);
     }
   }
   @media (width < 1000px) and (height <= 710px) {
-    bottom: calc(100% + 10px);
+    bottom: 10px;
     width: min(84vw, 270px);
-  }
-  @media (height <= 530px) {
-    display: none;
   }
 }
 
@@ -2658,6 +2645,8 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --text-context--font-weight: 535;
       --spacing-chart-gap: 12px;
       --spacing-chart-after: 48px;
+      --spacing-ribbon-above: 0px;
+      --spacing-ribbon-below: 30px;
       --text-title: 2rem;
       --text-access-title: clamp(3rem, 4.7vw, 3.8rem);
       --text-access-title--line-height: 0.98;

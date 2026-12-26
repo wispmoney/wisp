@@ -1,5 +1,7 @@
 import type {Page} from '@playwright/test';
 
+import {RESEND} from '../utils/access-pages';
+
 export function verifyEmailForm(page: Page) {
   const code = page.getByRole('textbox', {name: '6-digit verification code'});
   const password = page.getByRole('textbox', {name: 'Password', exact: true});
@@ -10,7 +12,7 @@ export function verifyEmailForm(page: Page) {
     password,
     verify,
     sentTo: (address: string) => page.getByRole('main').getByText(address, {exact: true}),
-    resend: page.getByRole('button', {name: /^(Send new verification email|Resend in \d+s)$/}),
+    resend: page.getByRole('button', {name: RESEND}),
     signUpAgain: page.getByRole('button', {name: 'Sign up again'}),
     signUpAgainLink: page.getByRole('link', {name: 'Sign up again'}),
     async enterCode(value: string) {

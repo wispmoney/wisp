@@ -12,11 +12,14 @@ import {
   test,
 } from '../../fixtures';
 import {
+  RESEND,
+  expectResent,
   expectSaidOnce,
   expectUnrecognizedFailures,
   failureAtButton,
 } from '../../utils/access-pages';
-import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {fulfillError, holdRequests, loseConnection, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, recordAuthPageEntrances, watchPlaces} from '../../utils/layout';
 import {withSearchParams} from '../../utils/url';
@@ -30,7 +33,7 @@ function resetPassword(page: Page) {
     email,
     send,
     logIn: page.getByRole('link', {name: 'Log in', exact: true}),
-    resend: page.getByRole('button', {name: 'Resend email'}),
+    resend: page.getByRole('button', {name: RESEND}),
     useDifferentEmail: page.getByRole('button', {name: 'Use a different email'}),
     newPassword,
     reset,
@@ -137,14 +140,17 @@ test.describe('Password Reset', () => {
       expect(message).toBeUndefined();
     });
 
-    test('sends the link again on Resend', async ({page, request}) => {
+    test('sends the link again where Resend was pressed, by keyboard, says why when it cannot, and offers it again after a minute', async ({
+      page,
+      request,
+    }) => {
       const {email} = await createVerifiedAccount(request);
       const signUpCode = await EmailUtils.countEmailsByRecipient(email, 1);
       expect(signUpCode).toBe(1);
       await requestReset(page, email);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
 
-      const {resend, useDifferentEmail} = resetPassword(page);
+      const {resend} = resetPassword(page);
       const sent = page.getByRole('heading', {level: 1, name: 'Check your email'});
       await expect(sent).toBeFocused();
       await animationsSettled(page.locator('main'));
@@ -155,8 +161,8 @@ test.describe('Password Reset', () => {
         then: (route) => fulfillError(route, 500),
       });
       try {
-        await resend.click();
-        await expect(page.getByRole('button', {name: 'Sending link…'})).toBeVisible();
+        await resend.press('Enter');
+        await expect(resend).toHaveAccessibleName('Sending…');
         await expect(sent).toBeVisible();
         await expect(resetPassword(page).email).toHaveCount(0);
       } finally {
@@ -164,13 +170,20 @@ test.describe('Password Reset', () => {
       }
       await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
 
-      await resend.click();
-      await expectSaidOnce(
-        page,
-        page.getByRole('status').filter({hasText: 'New reset link sent.'}),
-      );
-      await expect(resend).toBeHidden();
-      await expect(useDifferentEmail).toBeFocused();
+      const url = '**/auth/reset-password/request';
+      await rateLimited(page, url, {times: 1});
+      await resend.press('Enter');
+      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await loseConnection(page, url, {times: 1});
+      await resend.press('Enter');
+      await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
+
+      await page.clock.install();
+      await resend.press('Enter');
+      await expectResent(resend, 'Link sent');
+      await skipClock(page, 60_000);
+      await expect(resend).toHaveAccessibleName('Resend email');
+      await expect(resend).toBeEnabled();
       expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 3)).toBe(3);
     });

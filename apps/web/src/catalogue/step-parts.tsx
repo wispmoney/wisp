@@ -1,14 +1,18 @@
 import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
 import {useRef, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {TextField} from '@/components/core/field';
+import type {FormMessageContent} from '@/components/core/form-message';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {SearchList} from '@/components/core/search-list';
-import {StepFrame, StepPage, StepPoint} from '@/components/core/step-page';
+import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
+import {StepFrame, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {Wordmark} from '@/components/core/wordmark';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -101,7 +105,7 @@ function StepSample({initial, onClose}: {initial: Shown; onClose: () => void}) {
             </StepPoint>
           </StepPage>
         ) : (
-          <StepPage opens title='Add data' art={<Ribbon look='weave' />}>
+          <StepPage ribbon='weave' title='Add data'>
             <Row
               look='way'
               leading={LAND}
@@ -137,6 +141,100 @@ function StepPages() {
       {shown && (
         <StepSample
           initial={shown}
+          onClose={() => {
+            setShown(null);
+            opener.current?.focus();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const FORM_STATES = {
+  'step-form-open': 'A form with a ribbon and a note',
+  'step-form-intro-open': 'An intro and a form that failed',
+  'step-form-links-open': 'An intro and links alone',
+} as const;
+const FORM_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save it. Try again."};
+
+function FormSample({shown, onClose}: {shown: keyof typeof FORM_STATES; onClose: () => void}) {
+  const hasRibbon = shown === 'step-form-open';
+  const isLinksAlone = shown === 'step-form-links-open';
+  return (
+    <div data-sample='step-form' className='fixed inset-0 z-50 overflow-auto bg-paper'>
+      <StepSheet
+        top={
+          <>
+            <Wordmark />
+            <Button variant='text' onClick={onClose}>
+              Catalogue
+            </Button>
+          </>
+        }
+      >
+        <StepPage
+          arrives
+          title={hasRibbon ? 'Create your account' : 'Check your email'}
+          ribbon={hasRibbon ? 'edge' : 'room'}
+          intro={hasRibbon ? undefined : `A link is on its way to ${UNBROKEN}@example.com.`}
+        >
+          {!isLinksAlone && (
+            <StepForm
+              message={hasRibbon ? null : FORM_FAILED}
+              action={<Button>Create account</Button>}
+            >
+              <TextField label='Email' />
+              <TextField label='Name' />
+            </StepForm>
+          )}
+          <StepLinks
+            isAlone={isLinksAlone}
+            above={
+              hasRibbon && (
+                <StepNote>
+                  <StepPhrase>
+                    By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>
+                  </StepPhrase>{' '}
+                  <StepPhrase>
+                    and have read the <InlineLink to='/privacy'>Privacy notice</InlineLink>.
+                  </StepPhrase>
+                </StepNote>
+              )
+            }
+          >
+            <p>
+              Already have an account? <InlineLink to='/login'>Log in</InlineLink>
+            </p>
+            {isLinksAlone && <TextLink to='/login'>Use a different email</TextLink>}
+          </StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  );
+}
+
+function StepForms() {
+  const [shown, setShown] = useState<keyof typeof FORM_STATES | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  return (
+    <div className='flex flex-wrap gap-2.5'>
+      {(Object.keys(FORM_STATES) as (keyof typeof FORM_STATES)[]).map((sample) => (
+        <Button
+          key={sample}
+          variant='soft'
+          data-sample={sample}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            setShown(sample);
+          }}
+        >
+          {FORM_STATES[sample]}
+        </Button>
+      ))}
+      {shown && (
+        <FormSample
+          shown={shown}
           onClose={() => {
             setShown(null);
             opener.current?.focus();
@@ -226,6 +324,9 @@ export function StepParts() {
     <>
       <Chapter id='step-pages' title='Page of steps'>
         <StepPages />
+      </Chapter>
+      <Chapter id='step-forms' title='Page with a form'>
+        <StepForms />
       </Chapter>
       <Chapter id='ribbons' title='Ribbon'>
         <Ribbons />

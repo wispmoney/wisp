@@ -10,7 +10,7 @@ A value or component named here but missing in code comes with the first change 
 
 ## The idea
 
-Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon where adding data opens.
+Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
 The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop shows list and details side by side.
 
@@ -60,6 +60,8 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - Adding data is a page without navigation: its steps need a full screen on every device, and an address to come back to from a bank or a file. From 1000 px the title stands beside the content, at one height on every step.
+- Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, never centred in the window, so moving between pages moves no title or field. Gaps between fields, button and links are the same in every form.
+- Short centred text is balanced over its lines, and a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A sheet never opens another.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one stays until it is over. It fades in with a small rise and fades out faster. A swipe left, right or down puts it away. Failures, warnings and waiting messages have an icon.
@@ -106,6 +108,8 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Loading** has the shape of what comes. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total, and Trends' tabs until known. Upcoming's days wait for its payments. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
+- **The answer to a press** appears where the press was. A button that sends something again stays, in one size: "Sending…", what was sent, the wait, then ready again.
+- **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing. A longer message makes its room when it appears and moves what is below once; no empty line is kept for it. Nothing else may move the page, loading included.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure takes the place of text that is already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. For a field it is the line under it, or its label when there is no line. Beside an action or another field, an empty line is kept under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again" in the same size. The longer text's room is kept from the start. The failure has the negative colour and an icon, and gives way on the next try, on a change to what failed, or when the sheet opens again. If the sheet closed before the answer, it is a message.
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.

@@ -1616,11 +1616,22 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {
       sample: 'password-action',
-      part: 'div > div > button',
+      part: '[data-beside] > button',
       both: {height: 44, fontSize: 14.8},
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'password-hint-beside',
+      part: 'label + span',
+      both: {fontSize: 12.64},
+      ...paint('color', INK_QUIET),
+    },
+    ...['password-action-short', 'password-action-long'].map((sample) => ({
+      sample,
+      part: '[role=alert]:not(:empty)',
+      ...paint('color', COLOURS.negative),
+    })),
     {
       sample: 'code',
       part: 'button',
@@ -1794,8 +1805,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'form-message',
       part: ':scope > div',
-      both: {height: 46.53, fontFamily: GEIST, fontSize: 12.8},
-      wide: {height: 32},
+      both: {height: 32, fontFamily: GEIST, fontSize: 12.8},
     },
     {
       sample: 'form-message-failure',
@@ -2861,7 +2871,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page',
       opener: 'step-page-roomy-open',
-      part: '.step-lead > :last-child',
+      part: '.step-lead .grid',
       both: {height: 185.8},
       wide: {height: 226.48},
     },
@@ -2878,6 +2888,40 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '.step-holds-foot > .step-body',
       both: {width: 350},
       wide: {width: 514.95},
+    },
+  ],
+  'Page with a form': [
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form > div:first-child',
+      both: {rowGap: 21},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: '.ribbon-edge',
+      both: {width: 390},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form + div',
+      both: {height: 68},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form + div p',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-links-open',
+      part: '.step-body > .page-lines',
+      both: {fontSize: 14.4, rowGap: 22, textAlign: 'center'},
+      ...paint('color', INK_QUIET),
     },
   ],
   Ribbon: [
