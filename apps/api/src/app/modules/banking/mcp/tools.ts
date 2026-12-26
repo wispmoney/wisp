@@ -129,7 +129,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const merchantId = z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN));
 	dataTool(
 		'list_recurring',
-		`Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. ${asOfDefault}`,
+		`Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. cancellation is set for a bill the owner says they cancelled, which counts as ended. Its paidSince lists the payments still taken after that day. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.listRecurring({asOf: asOf ?? today()}),
 	);

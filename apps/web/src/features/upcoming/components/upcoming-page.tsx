@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {CalendarDays, Repeat, Wallet} from 'lucide-react';
-import {type ReactNode, useCallback, useEffect, useMemo} from 'react';
+import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
@@ -22,7 +22,6 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
-import {useHasRail} from '@/hooks/use-has-rail';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 
@@ -100,15 +99,16 @@ function Gate(props: PageProps) {
 }
 
 function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
-  const {change, openSeries, closeSeries, returnFocus, show, openAll, leaveAll, isAll} = address;
+  const {change, openSeries, closeSeries, seriesOpener, returnFocus, show} = address;
+  const {openAll, leaveAll, isAll, showPayment} = address;
   const today = useLocalDate();
-  const hasRail = useHasRail();
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
   const {lists, expected, read, shown, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
     listsOnly: isAll,
   });
-  const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
+  const coverage = useQuery(dataCoverageQueryOptions(today));
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
   const failure = useHeldFailure({...read, data: shown});
 
@@ -192,17 +192,20 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       shown={opened}
       baseCurrency={baseCurrency}
       asOf={today}
+      awaited={awaited}
+      host={host}
       onClose={closeSeries}
+      opener={seriesOpener}
       returnFocus={returnFocus}
       paymentId={search.payment ?? null}
-      onPayment={(payment) => change({payment: payment ?? undefined})}
+      onPayment={showPayment}
     />
   );
 
   if (isAll)
     return (
       <>
-        <UpcomingFrame title={{onBack: leaveAll}}>
+        <UpcomingFrame title={{onBack: leaveAll}} panel={{ref: setHost, isOpen: opened !== null}}>
           {lists && isShown ? (
             <AllRecurring lists={lists} today={today} rows={rows} />
           ) : (
@@ -220,9 +223,9 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       search={search}
       onShow={show}
       title={{onAll: openAll, waits: !isShown}}
-      awaited={awaited}
+      awaited={awaited.of}
       rows={rows}
-      hidesList={hasRail && opened !== null}
+      side={{ref: setHost, isOpen: opened !== null}}
       panel={panel}
     />
   );

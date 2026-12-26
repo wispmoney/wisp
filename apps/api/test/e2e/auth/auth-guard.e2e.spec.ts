@@ -118,6 +118,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', `/bank-transactions/${RESOURCE_ID}/category`],
 	['patch', `/bank-transactions/${RESOURCE_ID}/own-transfer`],
 	['patch', `/recurring-series/${SERIES_KEY}/hidden`],
+	['patch', `/recurring-series/${SERIES_KEY}/cancelled`],
 	['patch', `/recurring-series/${SERIES_KEY}/continuation`],
 	['post', '/bank-connections/authorize'],
 	['post', `/bank-connections/${RESOURCE_ID}/refresh`],

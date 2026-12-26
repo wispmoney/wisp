@@ -111,7 +111,7 @@ export function HomeSections({
   });
   const awaited = useAwaitedBanks({
     today,
-    coverage: coverage.data,
+    coverage,
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.data?.baseCurrency ?? settings?.currency ?? 'EUR';
@@ -214,7 +214,7 @@ export function HomeSections({
         height={counts.dueRoom}
       >
         {(due) => (
-          <ComingUp late={due.late.length} coming={due.coming} today={today} awaited={awaited} />
+          <ComingUp late={due.late.length} coming={due.coming} today={today} awaited={awaited.of} />
         )}
       </Section>
     ),
