@@ -110,7 +110,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(rows).toHaveText([/^S?Sparkasse\s*Germany$/, 'Another bank']);
     await chooseCountry('All countries', 'France');
     await expect(rows).toHaveText(['Another bank']);
-    await expect(sheet.getByRole('status')).toContainText(
+    await expect(sheet.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
       'No bank called "sparkasse" in France. Choose "Another bank" for steps that work for most banks.',
     );
 
