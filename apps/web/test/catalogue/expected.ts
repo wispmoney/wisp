@@ -3067,8 +3067,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'List end': [
-    {sample: 'list-end', both: {height: 37.27}},
-    {sample: 'list-end-loaded', both: {height: 37.27}},
+    {sample: 'list-end-loaded', both: {height: 16}},
     {
       sample: 'list-end-failed',
       part: 'button',

@@ -88,7 +88,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const PAGE_SIZE = 50;
 const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
@@ -466,8 +465,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <ListEnd
             pages={pages}
             loaded={rows.length}
-            total={total}
-            pageSize={PAGE_SIZE}
             noun={NOUN}
             cells
             failure={
@@ -600,7 +597,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <p role='status' className='sr-only'>
         <span key={announced.view}>{announced.text}</span>
       </p>
-      <PageFrame>
+      <PageFrame className='mb-6'>
         <PageColumns
           main={main()}
           side={side || undefined}

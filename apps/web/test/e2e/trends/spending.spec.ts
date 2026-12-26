@@ -17,7 +17,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {atLargeText, boxOf, expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
@@ -178,10 +178,13 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   );
   await page.setViewportSize({width: 320, height: 900});
   const narrow = rows(page).filter({hasText: 'Groceries'});
-  await expect(narrow.getByText('€500.00 more', {exact: true})).toBeVisible();
-  await expect(narrow.getByRole('link')).toHaveAccessibleName(
-    /€500\.00 €500\.00 more than 17 Feb – 4 Mar$/,
-  );
+  await expect(narrow.getByText('€500.00 more than 17 Feb – 4 Mar', {exact: true})).toBeVisible();
+  await atLargeText(page, async () => {
+    await expect(narrow.getByText('€500.00 more', {exact: true})).toBeVisible();
+    await expect(narrow.getByRole('link')).toHaveAccessibleName(
+      /€500\.00 €500\.00 more than 17 Feb – 4 Mar$/,
+    );
+  });
   await page.setViewportSize({width: 1280, height: 720});
   const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);

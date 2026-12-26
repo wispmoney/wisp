@@ -1,6 +1,5 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
-import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {Button} from './button';
@@ -16,8 +15,6 @@ export type NextPages = {
 type ListEndProps = {
   pages: NextPages;
   loaded: number;
-  total: number;
-  pageSize: number;
   noun: string;
   cells?: boolean;
   failure: string | null;
@@ -45,37 +42,23 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
   return <span ref={edge} aria-hidden className='block h-px' />;
 }
 
-const LIST_END = 'font-text text-detail text-ink-quiet';
+type LoadedListEndProps = {shown: number; total: number; onMore: () => void};
 
-function AllShown({total, noun}: {total: number; noun: string}) {
+export function LoadedListEnd({shown, total, onMore}: LoadedListEndProps) {
   return (
-    <p className='pt-5 text-center'>
-      All {total.toLocaleString()} {noun}
-    </p>
+    shown < total && (
+      <div className='-mt-px'>
+        <ListEdge shown={shown} onNear={onMore} />
+      </div>
+    )
   );
 }
 
-type LoadedListEndProps = {
-  shown: number;
-  total: number;
-  noun: string;
-  onMore: () => void;
-};
-
-export function LoadedListEnd({shown, total, noun, onMore}: LoadedListEndProps) {
-  return (
-    <div data-list-end className={LIST_END}>
-      {shown < total && <ListEdge shown={shown} onNear={onMore} />}
-      {shown >= total && total > ROWS_AT_ONCE && <AllShown total={total} noun={noun} />}
-    </div>
-  );
-}
-
-export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: ListEndProps) {
+export function ListEnd({pages, loaded, noun, cells, failure}: ListEndProps) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
   const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
   return (
-    <div data-list-end className={LIST_END}>
+    <div data-list-end className='font-text text-detail text-ink-quiet'>
       {hasNextPage && (
         <ListEdge shown={loaded} isWatched={waiting} onNear={() => void fetchNextPage()} />
       )}
@@ -85,13 +68,12 @@ export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: 
       </p>
       {isFetchNextPageError && (
         <div role='alert' className='flex flex-col items-center gap-1 pt-4 text-center'>
-          {failure && <p>{failure}</p>}
+          {failure && <p className='text-balance'>{failure}</p>}
           <Button variant='text' onClick={() => void fetchNextPage()}>
             Try again
           </Button>
         </div>
       )}
-      {!hasNextPage && total > pageSize && <AllShown total={total} noun={noun} />}
     </div>
   );
 }

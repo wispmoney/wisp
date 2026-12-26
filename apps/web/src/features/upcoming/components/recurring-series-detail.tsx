@@ -518,8 +518,6 @@ function PaymentRows({
           <ListEnd
             pages={more}
             loaded={listed.length}
-            total={total}
-            pageSize={FIRST_ROWS}
             noun='payments'
             failure={more.isFetchNextPageError ? describeFailure(more.error).description : null}
           />

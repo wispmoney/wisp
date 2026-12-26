@@ -21,8 +21,6 @@ import {formatCurrency} from '@/utils/format-currency';
 import {shortDate, signedAmount} from '../../utils/lines';
 import {IdentityMark} from './details-step';
 
-const PAGE_SIZE = 10;
-
 function merchantFacts(merchant: MerchantGroup) {
   const {baseCurrency, count, spent} = merchant;
   const {notInTotals} = merchantSummary(merchant);
@@ -50,7 +48,6 @@ export function HistoryStep({
   const pages = useGetMerchantTransactions(merchantGroupId);
   const failure = useHeldFailure(pages);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
-  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? merchant?.count ?? 0;
   return (
     <div className='flex flex-col'>
       <div className='flex items-center gap-3 pb-4'>
@@ -100,8 +97,6 @@ export function HistoryStep({
         <ListEnd
           pages={pages}
           loaded={rows.length}
-          total={total}
-          pageSize={PAGE_SIZE}
           noun='transactions'
           failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
         />

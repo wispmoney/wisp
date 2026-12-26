@@ -81,7 +81,7 @@ test('grouping by merchant stays in the address and lists the merchants by share
 });
 
 for (const width of [390, 1440])
-  test(`at ${width}px the merchants grow while they are scrolled, up to a line that counts them`, async ({
+  test(`at ${width}px the merchants grow while they are scrolled, to the last one`, async ({
     page,
     bankData,
   }) => {
@@ -89,15 +89,14 @@ for (const width of [390, 1440])
     await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
     const list = byMerchant(page).getByRole('listitem');
     await expect(list).toHaveCount(FIRST_ROWS);
-    await expect(byMerchant(page).getByText(`All ${SHOP_COUNT} merchants`)).toHaveCount(0);
     await growList(list);
-    const all = byMerchant(page).getByText(`All ${SHOP_COUNT} merchants`);
+    const last = list.nth(SHOP_COUNT - 1);
     await expect(async () => {
       await page.mouse.wheel(0, 6000);
-      await expect(all).toBeInViewport({timeout: 300});
+      await expect(last).toBeInViewport({ratio: 1, timeout: 300});
     }).toPass();
     await expect(list).toHaveCount(SHOP_COUNT);
-    await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1.00New$/);
+    await expect(last).toContainText(/^Example \w+ Shop<1%€1.00New$/);
     await expect(page).toHaveURL('/trends?period=2026-10-01&by=merchant');
   });
 

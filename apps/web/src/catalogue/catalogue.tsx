@@ -1760,26 +1760,22 @@ export function Catalogue() {
               </Button>
             </div>
           </Specimen>
-          <Specimen state='List end: loading more, failed, all loaded, and of a list that is loaded whole'>
+          <Specimen state='List end: loading more, the edge of a list that is loaded whole, failed'>
             <div className='flex flex-col gap-4'>
               <ListEnd
                 pages={{...NEXT_PAGES, isFetchingNextPage: true}}
                 loaded={50}
-                total={120}
-                pageSize={50}
                 noun='transactions'
                 failure={null}
               />
-              <div data-sample='list-end-loaded'>
-                <LoadedListEnd shown={120} total={120} noun='merchants' onMore={() => undefined} />
+              <div data-sample='list-end-loaded' className='pt-4'>
+                <LoadedListEnd shown={50} total={120} onMore={() => undefined} />
               </div>
               <div data-sample='list-end-cells'>
                 <ListEnd
                   cells
                   pages={{...NEXT_PAGES, isFetchingNextPage: true}}
                   loaded={50}
-                  total={120}
-                  pageSize={50}
                   noun='transactions'
                   failure={null}
                 />
@@ -1788,20 +1784,8 @@ export function Catalogue() {
                 <ListEnd
                   pages={{...NEXT_PAGES, isFetchNextPageError: true}}
                   loaded={50}
-                  total={120}
-                  pageSize={50}
                   noun='transactions'
                   failure="Couldn't load more transactions."
-                />
-              </div>
-              <div data-sample='list-end'>
-                <ListEnd
-                  pages={{...NEXT_PAGES, hasNextPage: false}}
-                  loaded={120}
-                  total={120}
-                  pageSize={50}
-                  noun='transactions'
-                  failure={null}
                 />
               </div>
             </div>

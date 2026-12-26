@@ -214,14 +214,7 @@ export function MerchantRows({
     <Rows
       currency={baseCurrency}
       comparedWith={comparedWith}
-      end={
-        <LoadedListEnd
-          shown={grown.count}
-          total={merchants.length}
-          noun='merchants'
-          onMore={grown.showMore}
-        />
-      }
+      end={<LoadedListEnd shown={grown.count} total={merchants.length} onMore={grown.showMore} />}
       rows={merchants.slice(0, grown.count).map((merchant) => {
         const cents = toCents(merchant.spending);
         const share = cents / toCents(total);
@@ -287,9 +280,7 @@ export function TagRows({
       <Rows
         currency={baseCurrency}
         comparedWith={comparedWith}
-        end={
-          <LoadedListEnd shown={grown.count} total={count} noun='tags' onMore={grown.showMore} />
-        }
+        end={<LoadedListEnd shown={grown.count} total={count} onMore={grown.showMore} />}
         rows={tags.slice(0, grown.count).map((tag) => {
           const cents = toCents(tag.spending);
           return {
