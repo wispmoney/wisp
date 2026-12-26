@@ -143,7 +143,11 @@ export function FieldFrame({
   );
   return (
     <div data-failed={failed || undefined} className='flex flex-col font-text'>
-      <div ref={row} className='relative flex items-end gap-x-3 text-field-label text-ink-quiet'>
+      <div
+        ref={row}
+        data-failed={failed || undefined}
+        className='relative flex items-end gap-x-3 text-field-label text-ink-quiet'
+      >
         <span className={cn(LABEL, labelAction === undefined ? 'flex-1' : 'max-w-full')}>
           {shownLabel}
         </span>
