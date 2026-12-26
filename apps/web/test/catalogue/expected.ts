@@ -1641,7 +1641,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'search-loading',
       part: '[role="status"] > :last-child > :first-child',
       both: {width: 32, height: 32},
-      ...paint('backgroundColor', SURFACE),
+      ...paint('backgroundColor', BONE),
     },
     {
       sample: 'search-tags',
