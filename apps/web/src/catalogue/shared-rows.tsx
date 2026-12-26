@@ -339,6 +339,13 @@ function PropertyRows() {
   );
 }
 
+const linkRows = (titles: string[]) =>
+  titles.map((title) => (
+    <li key={title}>
+      <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
+    </li>
+  ));
+
 function LinkRows() {
   return (
     <Specimens>
@@ -473,23 +480,13 @@ function LinkRows() {
         <Specimen state='Two columns where there is room'>
           <div data-sample='row-list'>
             <RowList label='Merchants' columns={2}>
-              {['Example Shop', 'Example Market', 'City Transit', LONG_NAME].map((title) => (
-                <li key={title}>
-                  <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
-                </li>
-              ))}
+              {linkRows(['Example Shop', 'Example Market', 'City Transit', LONG_NAME])}
             </RowList>
           </div>
         </Specimen>
         <Specimen state='One column'>
           <div data-sample='row-list-single'>
-            <RowList label='Categories'>
-              {['Groceries', LONG_NAME].map((title) => (
-                <li key={title}>
-                  <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
-                </li>
-              ))}
-            </RowList>
+            <RowList label='Categories'>{linkRows(['Groceries', LONG_NAME])}</RowList>
           </div>
         </Specimen>
       </div>

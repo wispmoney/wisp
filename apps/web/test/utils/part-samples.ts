@@ -7,6 +7,11 @@ import type {Expectation} from '../catalogue/expected';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const CORE = 'src/components/core/';
 const CATALOGUE = 'src/catalogue/';
+const CHOOSES = [
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+];
 const OPENED_BY = ['opener', 'onOpenChange'];
 
 export type Sources = Record<string, string>;
@@ -53,13 +58,30 @@ const textOfLiteral = (value: ts.Expression) => {
   return ts.isLiteralExpression(value) ? value.text : undefined;
 };
 
-function propsOf(checker: ts.TypeChecker, given: ts.Symbol) {
+function bindingsOf(checker: ts.TypeChecker, part: ts.Symbol) {
+  const functionIn = (node: ts.Node): ts.SignatureDeclaration | undefined =>
+    ts.isFunctionLike(node) ? node : ts.forEachChild(node, functionIn);
+  const body = part.valueDeclaration && functionIn(part.valueDeclaration);
+  const given = body?.parameters[0]?.name;
+  if (!body || !given) return [];
+  if (ts.isObjectBindingPattern(given)) return [...given.elements];
+  const bindings: ts.BindingElement[] = [];
+  const walk = (node: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.initializer &&
+      checker.getSymbolAtLocation(node.initializer) === checker.getSymbolAtLocation(given)
+    )
+      bindings.push(...node.name.elements);
+    ts.forEachChild(node, walk);
+  };
+  walk(body);
+  return bindings;
+}
+
+function propsOf(checker: ts.TypeChecker, given: ts.Symbol, bindings: ts.BindingElement[]) {
   const members = membersOf(checker.getTypeOfSymbol(given));
-  const declared = given.valueDeclaration;
-  const bindings =
-    declared && ts.isParameter(declared) && ts.isObjectBindingPattern(declared.name)
-      ? declared.name.elements
-      : [];
   const props = new Map<string, Prop>();
   for (const name of new Set(
     members.flatMap((type) => type.getProperties().map((one) => one.name)),
@@ -94,7 +116,9 @@ function partsOf(program: ts.Program) {
       const [signature] = checker.getTypeOfSymbol(symbol).getCallSignatures();
       if (!signature) continue;
       const [given] = signature.parameters;
-      const props = given ? propsOf(checker, given) : new Map<string, Prop>();
+      const props = given
+        ? propsOf(checker, given, bindingsOf(checker, symbol))
+        : new Map<string, Prop>();
       parts.set(symbol, {name: symbol.name, file, props});
     }
   }
@@ -127,14 +151,30 @@ function textsOf(checker: ts.TypeChecker, value: ts.Expression): string[] {
   );
 }
 
+const isChoice = (node: ts.Node) =>
+  ts.isConditionalExpression(node) ||
+  (ts.isBinaryExpression(node) && CHOOSES.includes(node.operatorToken.kind));
+
+const isSameVariable = (checker: ts.TypeChecker, one: ts.Expression, other: ts.Expression) =>
+  ts.isIdentifier(one) &&
+  ts.isIdentifier(other) &&
+  checker.getSymbolAtLocation(one) === checker.getSymbolAtLocation(other) &&
+  checker.getTypeAtLocation(one) === checker.getTypeAtLocation(other);
+
+const isInName = (checker: ts.TypeChecker, value: ts.Expression, name: ts.Expression) =>
+  (ts.isTemplateExpression(name)
+    ? name.templateSpans.map(({expression}) => expression)
+    : [name]
+  ).some((part) => isSameVariable(checker, part, value));
+
 function outcomesOf(checker: ts.TypeChecker, {name, props}: Part, element: Element) {
-  const outcomes = new Map<string, Set<string | undefined>>();
+  const outcomes = new Map<string, {states: Set<string | undefined>; value?: ts.Expression}>();
   const omitted = (prop: string) => {
     const {default: standard, isFixed} = props.get(prop)!;
     if (standard === undefined) return undefined;
     return isFixed ? `${name} ${prop}=${standard}` : `${name} ${prop}`;
   };
-  const set = (prop: string, types: (ts.Type | string)[]) => {
+  const set = (prop: string, types: (ts.Type | string)[], value?: ts.Expression) => {
     const known = props.get(prop);
     const outcome = (type: ts.Type | string): string | undefined => {
       if (typeof type === 'string')
@@ -147,19 +187,31 @@ function outcomesOf(checker: ts.TypeChecker, {name, props}: Part, element: Eleme
         ? outcome(String(type.value))
         : `${name} ${prop}`;
     };
-    if (known) outcomes.set(prop, new Set(types.map(outcome)));
+    if (known) outcomes.set(prop, {states: new Set(types.map(outcome)), value});
   };
-  for (const prop of props.keys()) outcomes.set(prop, new Set([omitted(prop)]));
+  const spread = (members: ts.Type[]) => {
+    for (const prop of props.keys()) {
+      const given = members.map((type) => type.getProperty(prop));
+      if (!given.some(Boolean)) continue;
+      const before = given.every(Boolean) ? [] : outcomes.get(prop)!.states;
+      set(
+        prop,
+        given.flatMap((one) => (one ? membersOf(checker.getTypeOfSymbol(one)) : [])),
+      );
+      for (const state of before) outcomes.get(prop)!.states.add(state);
+    }
+  };
+  for (const prop of props.keys()) outcomes.set(prop, {states: new Set([omitted(prop)])});
   for (const attribute of element.attributes.properties)
     if (ts.isJsxSpreadAttribute(attribute))
-      for (const prop of checker.getTypeAtLocation(attribute.expression).getProperties())
-        set(prop.name, membersOf(checker.getTypeOfSymbolAtLocation(prop, attribute)));
+      spread(membersOf(checker.getTypeAtLocation(attribute.expression)));
     else {
       const value = valueOf(attribute);
       const isText = !value || ts.isStringLiteral(value);
       set(
         attribute.name.getText(),
         isText ? [value?.text ?? 'true'] : membersOf(checker.getTypeAtLocation(value)),
+        value,
       );
     }
   return [...outcomes.values()];
@@ -168,17 +220,18 @@ function outcomesOf(checker: ts.TypeChecker, {name, props}: Part, element: Eleme
 function sampleOf(checker: ts.TypeChecker, element: Element, tests: Expectation[]) {
   const names = (sample: ts.JsxAttribute) => textsOf(checker, valueOf(sample)!);
   let isOpened = false;
+  let isSure = true;
   let outermost: ts.Node = element;
   for (let at: ts.Node = element; !ts.isSourceFile(at); at = at.parent) {
     const around = at === element ? element : elementOf(at);
+    isSure &&= isOpened || !isChoice(at);
     if (around || ts.isJsxFragment(at)) outermost = at;
     if (!around) continue;
     isOpened ||= OPENED_BY.some((name) => attributeOf(around, name));
     const sample = isOpened ? undefined : attributeOf(around, 'data-sample');
     if (!sample) continue;
-    const all = names(sample);
-    const isMeasured = all.every((name) => tests.some((test) => test.sample === name));
-    return {isMeasured, isOnePerName: all.length > 1};
+    const isMeasured = names(sample).every((name) => tests.some((test) => test.sample === name));
+    return {isMeasured: isMeasured && isSure, name: valueOf(sample)};
   }
   const openers: boolean[] = [];
   const walk = (node: ts.Node) => {
@@ -194,7 +247,7 @@ function sampleOf(checker: ts.TypeChecker, element: Element, tests: Expectation[
     ts.forEachChild(node, walk);
   };
   if (isOpened) walk(outermost);
-  return {isMeasured: openers.length > 0 && openers.every(Boolean), isOnePerName: false};
+  return {isMeasured: isSure && openers.length > 0 && openers.every(Boolean)};
 }
 
 export function missingSamples(sources: Sources, tests: Expectation[], exceptions: Exceptions) {
@@ -213,16 +266,16 @@ export function missingSamples(sources: Sources, tests: Expectation[], exception
       const isAlias = symbol && symbol.flags & ts.SymbolFlags.Alias;
       const part = symbol && parts.get(isAlias ? checker.getAliasedSymbol(symbol) : symbol);
       if (!part) return;
-      const outcomes = [new Set([part.name]), ...outcomesOf(checker, part, node)];
+      const outcomes = [{states: new Set([part.name])}, ...outcomesOf(checker, part, node)];
       const at = `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
       if (!file.startsWith(CATALOGUE)) {
-        for (const state of outcomes.flatMap((states) => [...states]))
+        for (const state of outcomes.flatMap(({states}) => [...states]))
           if (state) uses.push({state, at});
         return;
       }
-      const {isMeasured, isOnePerName} = sampleOf(checker, node, tests);
-      for (const states of outcomes)
-        if (isMeasured && (isOnePerName || states.size === 1))
+      const {isMeasured, name} = sampleOf(checker, node, tests);
+      for (const {states, value} of outcomes)
+        if (isMeasured && (states.size === 1 || (value && name && isInName(checker, value, name))))
           for (const state of states) if (state) shown.add(state);
     };
     walk(source);

@@ -60,12 +60,18 @@ const PARTS = `import {type ReactNode} from 'react';
     Filled | {variant: 'text'; label?: undefined; width?: undefined}) {
     return <p className={[variant, label, width].join()} />;
   }`;
-type Extra = {parts?: string; demo?: string; imports?: string; exceptions?: Partial<Exceptions>};
+type Extra = {
+  parts?: string;
+  demo?: string;
+  setup?: string;
+  imports?: string;
+  exceptions?: Partial<Exceptions>;
+};
 const found = (
   screen: string,
   catalogue: string,
   measured: (string | Expectation)[],
-  {parts = '', demo = '', imports = '', exceptions}: Extra = {},
+  {parts = '', demo = '', setup = '', imports = '', exceptions}: Extra = {},
 ) =>
   missingSamples(
     {
@@ -74,6 +80,7 @@ const found = (
         export const Page = ({tone, on}: {tone?: 'good' | 'bad'; on: boolean}) => <>${screen}</>;`,
       'src/catalogue/example.tsx': `import {useState} from 'react';
         import {Example, Press} from '@/components/core/example'; ${imports}
+        ${setup}
         export function Samples() { const [on, setOn] = useState(false); return <>${catalogue}</>; }
         export const Demo = () => <>${demo}</>;`,
     },
@@ -122,6 +129,111 @@ test('a sample counts only by a measured name and for what it surely draws', PRO
   expect(found(screen, wraps(`data-sample='wraps' wraps={on}`), [...plain, 'wraps'])).toEqual(
     missing,
   );
+});
+
+const STATES = `const STATES: Record<'wide' | 'plain-one', {wraps?: boolean}> = {
+  wide: {wraps: true}, 'plain-one': {}};`;
+const TONES = "'good' | 'bad'";
+
+for (const {what, sample, setup, names, missing} of [
+  {
+    what: 'a state looked up by the name of its sample',
+    sample: `{(['wide', 'plain-one'] as const).map((state) => <Example data-sample={\`x-\${state}\`} wraps={STATES[state].wraps}>A</Example>)}`,
+    setup: STATES,
+    names: ['x-wide', 'x-plain-one'],
+    missing: ['wraps', 'tone=good', 'tone=bad'],
+  },
+  {
+    what: 'a component typed for more than its uses pass',
+    sample: `<Of name='x-one' tone='good' /><Of name='x-two' tone='good' />`,
+    setup: `const Of = ({name, tone}: {name: 'x-one' | 'x-two'; tone: ${TONES}}) =>
+      <Example data-sample={name} tone={tone} wraps>A</Example>;`,
+    names: ['x-one', 'x-two'],
+    missing: ['tone=good', 'tone=bad'],
+  },
+  {
+    what: 'the variable that is also in its name',
+    sample: `<Of tone='good' /><Of tone='bad' />`,
+    setup: `const Of = ({tone}: {tone: ${TONES}}) =>
+      <Example data-sample={\`x-\${tone}\`} tone={tone} wraps>A</Example>;`,
+    names: ['x-good', 'x-bad'],
+    missing: [],
+  },
+  {
+    what: 'a list of names, each with its value',
+    sample: `{([['x-one', 'good'], ['x-two', 'bad']] as const).map(([name, tone]) => <Example data-sample={name} tone={tone} wraps>A</Example>)}`,
+    setup: '',
+    names: ['x-one', 'x-two'],
+    missing: ['tone=good', 'tone=bad'],
+  },
+  {
+    what: 'a variable whose type is wider than its value',
+    sample: `<Example data-sample='x' {...LOOK} wraps>A</Example>`,
+    setup: `const LOOK: {tone: ${TONES}} = {tone: 'good'};`,
+    names: ['x'],
+    missing: ['tone=good', 'tone=bad'],
+  },
+  {
+    what: 'a variable of one value',
+    sample: `<Example data-sample='x' {...LOOK} wraps>A</Example><Example data-sample='y' tone='bad'>A</Example>`,
+    setup: `const LOOK = {tone: 'good'} as const;`,
+    names: ['x', 'y'],
+    missing: [],
+  },
+  {
+    what: 'a part drawn on a condition inside its sample',
+    sample: `<p data-sample='x'>{on && <Example tone='good' wraps>A</Example>}{on ? <Example tone='bad'>A</Example> : null}</p>`,
+    setup: '',
+    names: ['x'],
+    missing: ['wraps', 'tone=good', 'tone=bad'],
+  },
+  {
+    what: 'a sample shown on a condition',
+    sample: `{on && <p data-sample='x'><Example tone='good' wraps>A</Example></p>}{on && <Example data-sample='y' tone='bad'>A</Example>}`,
+    setup: '',
+    names: ['x', 'y'],
+    missing: [],
+  },
+])
+  test(`${what} counts for what a named sample surely passes`, PROGRAM, () => {
+    const screen = `<Shown wraps tone={tone}>A</Shown>`;
+    const given = found(screen, `${PLAIN}${sample}`, [...plain, ...names], {setup});
+    expect(given).toEqual(expect.arrayContaining(missing.map((state) => `Example ${state} ${AT}`)));
+    expect(given).toHaveLength(missing.length);
+  });
+
+const TAKES = `({look = 'calm', floats = true}: Given) => <p className={look + floats} />`;
+
+for (const [written, part] of [
+  ['typed by annotation', `export const Card: FC<Given> = ${TAKES};`],
+  ['wrapped in memo', `export const Card = memo<Given>(${TAKES});`],
+  [
+    'taking its props apart in its body',
+    `export function Card(props: Given) {
+      const {look = 'calm', floats = true} = props;
+      return <p className={look + floats} />;
+    }`,
+  ],
+] as const)
+  test(`a part ${written} needs a sample of its defaults`, PROGRAM, () => {
+    const parts = `import {type FC, memo} from 'react';
+      type Given = {look?: 'calm' | 'loud'; floats?: boolean}; ${part}`;
+    const imports = "import {Card} from '@/components/core/example';";
+    const sample = `${PLAIN}<Card data-sample='loud' look='loud' />`;
+    const given = found('<Card /><Card floats={false} />', sample, [...plain, 'loud'], {
+      parts,
+      imports,
+    });
+    expect(given).toEqual([`Card look=calm ${AT}`, `Card floats=false ${AT}`]);
+  });
+
+test('props a screen spreads on a condition need a sample, set or left out', PROGRAM, () => {
+  const screen = `<Shown tone='bad' {...(on && {tone: 'good' as const, wraps: true})}>A</Shown>`;
+  expect(found(screen, PLAIN, plain)).toEqual([
+    `Example tone=good ${AT}`,
+    `Example tone=bad ${AT}`,
+    `Example wraps ${AT}`,
+  ]);
 });
 
 const pressed = (name: string) => `<button data-sample='${name}' onClick={() => undefined} />`;

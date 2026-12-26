@@ -1,5 +1,5 @@
 import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
@@ -18,155 +18,230 @@ const nothing = () => undefined;
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
 
-type Shown = {
-  second?: boolean;
-  holdsFoot?: boolean;
-  roomy?: boolean;
+const FAILED = "Couldn't start. Try again in a moment.";
+const TITLE = 'Connect Example Bank';
+const LONG_TITLE = `Connect ${LONG_NAME} ${UNBROKEN}`;
+const INTRO = 'You approve access there, then come back here.';
+const OVERLAY = 'fixed inset-0 z-50 bg-paper';
+
+const POINTS = (
+  <>
+    <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
+      Your bank sets the date.
+    </StepPoint>
+    <StepPoint icon={<LogIn />} title='You approve it with your bank'>
+      Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
+      bank password.
+    </StepPoint>
+  </>
+);
+
+const CALM = (
+  <FailingLine failure={{text: undefined, room: [FAILED]}}>You can stop at any time.</FailingLine>
+);
+
+function Foot({
+  name = 'Example Bank',
+  children = CALM,
+  ...state
+}: {
+  name?: string;
   busy?: boolean;
   failed?: boolean;
-  long?: boolean;
-};
-
-const FIRST: Shown = {};
-const STATES = {
-  first: ['First step, then the next', FIRST],
-  busy: ['On its way: Back and Close wait', {second: true, busy: true}],
-  failed: ['Failed in place', {second: true, failed: true}],
-  roomy: ['Room kept for a longer title', {second: true, roomy: true}],
-  'holds-foot': ['The way on stays while content arrives', {second: true, holdsFoot: true}],
-  long: ['A long name', {second: true, long: true}],
-} satisfies Record<string, [words: string, state: Shown]>;
-type StateName = keyof typeof STATES;
-
-function StepSample({state, onClose}: {state: StateName; onClose: () => void}) {
-  const initial: Shown = STATES[state][1];
-  const [{second, busy = false, failed, long}, setShown] = useState(initial);
-  const {roomy, holdsFoot} = initial;
-  useEscape(onClose);
-  const name = long ? `${LONG_NAME} ${UNBROKEN}` : 'Example Bank';
+  children?: ReactNode;
+}) {
   return (
-    <div data-sample={`step-page-${state}`} className='fixed inset-0 z-50'>
-      <StepFrame
-        label='Sample steps'
-        step={second ? 'second' : 'first'}
-        place={second ? 1 : 0}
-        leave={
-          second
-            ? {label: 'Back', onLeave: () => setShown(FIRST)}
-            : {label: 'Catalogue', onLeave: onClose}
-        }
-        onClose={onClose}
-        locked={busy}
-        quiet={
-          <Button variant='text' tone='quiet'>
-            What happens with your data
-          </Button>
-        }
-      >
-        {second ? (
-          <StepPage
-            kicker='Bank sync'
-            holdsFoot={holdsFoot}
-            title={`Connect ${name}`}
-            art={LAND}
-            intro='You approve access there, then come back here.'
-            room={
-              roomy
-                ? [{title: LONG_NAME, intro: 'New transactions arrive by themselves.'}]
-                : undefined
-            }
-            foot={
-              <>
-                <Button busy={busy} busyLabel={`Taking you to ${name}…`} failed={failed}>
-                  Continue to {name}
-                </Button>
-                <div className='w-full pt-2.5 text-detail'>
-                  <FailingLine
-                    failure={{
-                      text: failed ? "Couldn't start. Try again in a moment." : undefined,
-                      room: ["Couldn't start. Try again in a moment."],
-                    }}
-                  >
-                    You can stop at any time.
-                  </FailingLine>
-                </div>
-              </>
-            }
-          >
-            <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
-              Your bank sets the date.
-            </StepPoint>
-            <StepPoint icon={<LogIn />} title='You approve it with your bank'>
-              Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for
-              your bank password.
-            </StepPoint>
-          </StepPage>
-        ) : (
-          <StepPage opens title='Add data' art={<Ribbon look='weave' />}>
-            <Row
-              look='way'
-              leading={LAND}
-              title='Connect a bank'
-              detail='Automatic updates'
-              onClick={() => setShown({second: true})}
-            />
-          </StepPage>
-        )}
-      </StepFrame>
-    </div>
+    <>
+      <Button {...state} busyLabel={`Taking you to ${name}…`}>
+        Continue to {name}
+      </Button>
+      <div className='w-full pt-2.5 text-detail'>{children}</div>
+    </>
   );
 }
 
-function StepPages() {
-  const [shown, setShown] = useState<StateName | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
+type Moves = {show: (sample: SampleName) => void; close: () => void};
+
+const frame = ({close}: Moves) => ({
+  label: 'Sample steps',
+  onClose: close,
+  quiet: (
+    <Button variant='text' tone='quiet'>
+      What happens with your data
+    </Button>
+  ),
+});
+const second = (moves: Moves) => ({
+  ...frame(moves),
+  step: 'second',
+  place: 1,
+  leave: {label: 'Back', onLeave: () => moves.show('step-page-first')},
+});
+
+type SampleName =
+  | 'step-page-first'
+  | 'step-page-second'
+  | 'step-page-busy'
+  | 'step-page-failed'
+  | 'step-page-roomy'
+  | 'step-page-holds-foot'
+  | 'step-page-long'
+  | 'scroll-page';
+
+const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
+  'step-page-first': (moves) => (
+    <div data-sample='step-page-first' className={OVERLAY}>
+      <StepFrame
+        {...frame(moves)}
+        step='first'
+        place={0}
+        leave={{label: 'Catalogue', onLeave: moves.close}}
+      >
+        <StepPage opens title='Add data' art={<Ribbon look='weave' />}>
+          <Row
+            look='way'
+            leading={LAND}
+            title='Connect a bank'
+            detail='Automatic updates'
+            onClick={() => moves.show('step-page-second')}
+          />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-second': (moves) => (
+    <div data-sample='step-page-second' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot />}>
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-busy': (moves) => (
+    <div data-sample='step-page-busy' className={OVERLAY}>
+      <StepFrame {...second(moves)} locked>
+        <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot busy />}>
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-failed': (moves) => (
+    <div data-sample='step-page-failed' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={
+            <Foot failed>
+              <FailingLine failure={{text: FAILED, room: [FAILED]}}>
+                You can stop at any time.
+              </FailingLine>
+            </Foot>
+          }
+        >
+          <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
+            Your bank sets the date.
+          </StepPoint>
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-roomy': (moves) => (
+    <div data-sample='step-page-roomy' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          room={[{title: LONG_NAME, intro: 'New transactions arrive by themselves.'}]}
+          foot={<Foot />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-holds-foot': (moves) => (
+    <div data-sample='step-page-holds-foot' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          holdsFoot
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={<Foot />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-long': (moves) => (
+    <div data-sample='step-page-long' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={LONG_TITLE}
+          art={LAND}
+          intro={INTRO}
+          foot={<Foot name={`${LONG_NAME} ${UNBROKEN}`} />}
+        >
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'scroll-page': ({close}) => (
+    <div data-sample='scroll-page' className={OVERLAY}>
+      <ScrollArea isPage label='Sample page' className='h-dvh'>
+        <div className='p-6 font-text'>
+          <Button variant='soft' onClick={close}>
+            Close
+          </Button>
+          <p className='py-3'>{LONG_NAME.repeat(80)}</p>
+        </div>
+      </ScrollArea>
+    </div>
+  ),
+};
+
+const OPENERS: readonly [opens: SampleName, words: string][] = [
+  ['step-page-first', 'First step, then the next'],
+  ['step-page-busy', 'On its way: Back and Close wait'],
+  ['step-page-failed', 'Failed in place'],
+  ['step-page-roomy', 'Room kept for a longer title'],
+  ['step-page-holds-foot', 'The way on stays while content arrives'],
+  ['step-page-long', 'A long name'],
+  ['scroll-page', 'A page that scrolls as a whole'],
+];
+
+function WholePages() {
+  const [shown, setShown] = useState<{sample: SampleName; opener: HTMLElement} | null>(null);
+  const show = (sample: SampleName) => setShown((now) => now && {...now, sample});
+  const close = () => {
+    setShown(null);
+    shown?.opener.focus();
+  };
+  useEscape(close);
   return (
     <div className='flex flex-wrap gap-2.5'>
-      {Object.entries(STATES).map(([state, [words]]) => (
+      {OPENERS.map(([opens, words]) => (
         <Button
-          key={state}
+          key={opens}
           variant='soft'
-          data-sample={`step-page-${state}-open`}
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setShown(state as StateName);
-          }}
+          data-sample={`${opens}-open`}
+          onClick={({currentTarget}) => setShown({sample: opens, opener: currentTarget})}
         >
           {words}
         </Button>
       ))}
-      {shown && (
-        <StepSample
-          state={shown}
-          onClose={() => {
-            setShown(null);
-            opener.current?.focus();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function PageArea() {
-  const [isShown, setIsShown] = useState(false);
-  return (
-    <div className='mt-2.5'>
-      <Button variant='soft' data-sample='scroll-page-open' onClick={() => setIsShown(true)}>
-        A page that scrolls as a whole
-      </Button>
-      {isShown && (
-        <div data-sample='scroll-page' className='fixed inset-0 z-50 bg-paper'>
-          <ScrollArea isPage label='Sample page' className='h-dvh'>
-            <div className='p-6 font-text'>
-              <Button variant='soft' onClick={() => setIsShown(false)}>
-                Close
-              </Button>
-              <p className='py-3'>{LONG_NAME.repeat(80)}</p>
-            </div>
-          </ScrollArea>
-        </div>
-      )}
+      {shown && SAMPLES[shown.sample]({show, close})}
     </div>
   );
 }
@@ -252,8 +327,7 @@ export function StepParts() {
   return (
     <>
       <Chapter id='step-pages' title='Page of steps'>
-        <StepPages />
-        <PageArea />
+        <WholePages />
       </Chapter>
       <Chapter id='ribbons' title='Ribbon'>
         <Ribbons />

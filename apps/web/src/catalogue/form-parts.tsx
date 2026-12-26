@@ -263,19 +263,28 @@ function FieldParts() {
           />
         </Forced>
       </Specimen>
-      {(['copied', 'refused'] as const).map((state) => (
-        <Specimen key={state} state={{copied: 'Copied', refused: "Couldn't copy"}[state]}>
-          <div data-sample={`copy-${state}`}>
-            <CopyFieldLook
-              label='Access token'
-              value='wisp_example_token_0123456789abcdef0123456789'
-              copied={state === 'copied'}
-              refused={state === 'refused'}
-              onCopy={nothing}
-            />
-          </div>
-        </Specimen>
-      ))}
+      <Specimen state='Copied'>
+        <div data-sample='copy-copied'>
+          <CopyFieldLook
+            label='Access token'
+            value='wisp_example_token_0123456789abcdef0123456789'
+            copied={true}
+            refused={false}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state="Couldn't copy">
+        <div data-sample='copy-refused'>
+          <CopyFieldLook
+            label='Access token'
+            value='wisp_example_token_0123456789abcdef0123456789'
+            copied={false}
+            refused={true}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Amount, empty'>
         <div data-sample='amount'>
           <AmountField
