@@ -105,6 +105,9 @@ const propertyRow = (scope: Locator, label: string) =>
     .last();
 
 test.describe('notes and tags', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
+
   test('adds a note to a row on a phone, and the row says it has a note', async ({
     page,
     bankData,
@@ -491,9 +494,6 @@ test.describe('notes and tags', () => {
     };
 
     test.describe('merging', () => {
-      // Playwright: page.route misses requests a service worker answers.
-      test.use({serviceWorkers: 'block'});
-
       test.beforeEach(async ({bankData}) => {
         await addPayments(bankData, {
           'Example Bakery': [ITALY],
