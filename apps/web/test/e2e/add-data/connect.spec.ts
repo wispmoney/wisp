@@ -485,17 +485,27 @@ test.describe('Connect a bank from Add data', () => {
     await expect(heading(`Reconnect ${BANK.name}`)).toBeVisible();
     await animationsSettled(root);
     expect(await boxOf(leave)).toEqual(place);
+    const ended = root.locator('[data-gives-way]', {
+      hasText: 'Its access ended, so it no longer syncs',
+    });
     await expect(root.getByRole('status')).toHaveText('Its access ended, so it no longer syncs');
+    await expect(ended).toHaveCSS('opacity', '1');
     const reconnect = root.getByRole('button', {name: 'Reconnect'});
+    const line = await boxOf(root.getByRole('status'));
     const before = await boxOf(reconnect);
     await reconnect.click();
-    await expect(root.getByRole('alert')).toHaveText(START_FAILED);
-    expect(await boxOf(reconnect)).toEqual(before);
+    const retry = root.getByRole('button', {name: 'Try again'});
+    await expect(retry).toBeFocused();
+    await expect(root.getByRole('status').getByRole('alert')).toHaveText(START_FAILED);
+    await expect(ended).toHaveCSS('opacity', '0');
+    expect(await boxOf(root.getByRole('status'))).toEqual(line);
+    expect(await boxOf(retry)).toEqual(before);
+    expect(await boxOf(leave)).toEqual(place);
 
     refuses = false;
     isExpired = false;
     whileValid = 'SUCCEEDED';
-    await reconnect.click();
+    await retry.click();
     await expect(heading(`${BANK.name} connected`)).toBeVisible();
     expect(authorizations).toEqual([{aspspName: BANK.name, aspspCountry: BANK.country}]);
     await leave.click();
