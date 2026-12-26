@@ -115,6 +115,7 @@ const CHARTS: Chart[] = [
   },
   {
     name: "a recurring payment's last payments",
+    height: 640,
     open: async (page) => {
       await openUpcoming(page);
       await openSeries(page, 'Example Energy');
