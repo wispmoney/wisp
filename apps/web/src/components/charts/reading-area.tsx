@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  useId,
   useImperativeHandle,
 } from 'react';
 
@@ -13,6 +14,7 @@ export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & 
   ref?: RefObject<HTMLDivElement | null>;
   label: string;
   valueText: string;
+  description?: string;
   at: number;
   isPicked: boolean;
   onPick: (index: number | null) => void;
@@ -31,6 +33,7 @@ export function ReadingArea({
   ref,
   label,
   valueText,
+  description,
   at,
   isPicked,
   count,
@@ -42,6 +45,7 @@ export function ReadingArea({
   children,
   ...data
 }: AreaProps) {
+  const descriptionId = useId();
   const pick = (area: HTMLElement | null, clientX: number) => {
     const box = area!.getBoundingClientRect();
     onPick(indexAt(Math.min(1, Math.max(0, (clientX - box.left) / box.width))));
@@ -86,6 +90,7 @@ export function ReadingArea({
         aria-valuemax={count}
         aria-valuenow={at + 1}
         aria-valuetext={valueText}
+        aria-describedby={description && descriptionId}
         className={cn(CHART_TOUCH_AREA, 'relative cursor-crosshair outline-none')}
         {...data}
         {...handlers}
@@ -102,6 +107,11 @@ export function ReadingArea({
       >
         {children}
       </div>
+      {description && (
+        <p id={descriptionId} hidden>
+          {description}
+        </p>
+      )}
     </div>
   );
 }

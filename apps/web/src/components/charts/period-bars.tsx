@@ -30,7 +30,7 @@ export type PeriodBar = {key: string; tick: string; name: string} & (
 export type BarSeries = {label: string; tone: 'out' | 'in' | 'count'};
 export type BesideBars = {label: string; values: readonly number[]; drawnAs?: 'steps'};
 
-type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'onOpen'> & {
+type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onOpen'> & {
   bars: PeriodBar[] | undefined;
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
   usual?: {label: string; cents: number | null};
@@ -127,6 +127,7 @@ export function PeriodBars({
             usual={usual?.cents ?? null}
             steps={steps}
             valueText={bar ? spokenBar(bar, {series, usual, beside, at: reading.at, currency}) : ''}
+            description={`${PERIODS[by].title} shows these figures in a table.`}
             onOpen={() => link.current?.click()}
           />
         </PlotFrame>
@@ -184,6 +185,27 @@ const nameOf = (bar: PeriodBar) =>
 const wordsOf = (value: number, currency: string | null) =>
   currency === null ? formatWholeMoney(value, null) : centsMoney(value, currency);
 
+function figuresOf(
+  bar: PeriodBar | undefined,
+  {
+    series,
+    beside,
+    at,
+    currency,
+  }: {
+    series: readonly BarSeries[];
+    beside: readonly BesideBars[];
+    at: number;
+    currency: string | null;
+  },
+) {
+  if (!bar || !isKnown(bar)) return [];
+  return [
+    ...bar.values.map((value, i) => ({label: series[i].label, value})),
+    ...beside.map(({label, values}) => ({label, value: values[at]})),
+  ].map(({label, value}) => ({label, words: wordsOf(value, currency)}));
+}
+
 function spokenBar(
   bar: PeriodBar,
   {
@@ -198,16 +220,11 @@ function spokenBar(
   },
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
-  const words = (value: number) => wordsOf(value, currency);
-  const amounts = [
-    ...bar.values.map((value, i) => `${series[i].label} ${words(value)}`),
-    ...beside.map(({label, values}) => `${label} ${words(values[at])}`),
-  ];
   const compared = usual && usual.cents !== null;
   return [
     nameOf(bar),
-    ...amounts,
-    ...(compared ? [`${usual.label} ${words(usual.cents!)}`] : []),
+    ...figuresOf(bar, {series, beside, at, currency}).map(({label, words}) => `${label} ${words}`),
+    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, currency)}`] : []),
   ].join(', ');
 }
 
@@ -229,20 +246,17 @@ function BarReading({
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
   const known = bar && isKnown(bar) ? bar : undefined;
-  const figures = known && [
-    ...known.values.map((value, i) => ({label: series[i].label, value})),
-    ...beside.map(({label, values}) => ({label, value: values[at]})),
-  ];
+  const figures = figuresOf(bar, {series, beside, at, currency});
   return (
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
         {bar && <span>{nameOf(bar)}</span>}{' '}
-        {figures ? (
-          figures.map(({label, value}) => (
+        {known ? (
+          figures.map(({label, words}) => (
             <span key={label}>
               {figures.length > 1 && `${label} `}
               <b className='font-semibold text-ink'>
-                <MoneyWords size='control'>{wordsOf(value, currency)}</MoneyWords>
+                <MoneyWords size='control'>{words}</MoneyWords>
               </b>
             </span>
           ))
@@ -523,7 +537,14 @@ function BarsTable({
         rows={bars.map((bar, at) => ({
           key: bar.key,
           cells: [
-            nameOf(bar),
+            <>
+              {bar.tick}
+              {isKnown(bar) && STATE_WORDS[bar.state] && (
+                <span className='block text-detail text-ink-quiet'>
+                  {capitalized(STATE_WORDS[bar.state])}
+                </span>
+              )}
+            </>,
             ...(isKnown(bar)
               ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
                   wordsOf(value, null),

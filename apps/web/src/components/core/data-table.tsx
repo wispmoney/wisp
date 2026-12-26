@@ -26,7 +26,7 @@ export function DataTable({label, head, rows, names = 'long', isWide = false}: D
   const [nameHead, ...cellHeads] = head;
   return (
     <ScrollArea sideways label={label}>
-      <div className='pb-scrollbar'>
+      <div className='w-fit min-w-full pb-scrollbar'>
         <table aria-label={label} className={cn(TABLE, isWide && 'min-w-110')}>
           <thead className='text-detail whitespace-nowrap text-ink-quiet'>
             <tr className={LINE}>

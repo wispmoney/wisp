@@ -6,9 +6,13 @@ export const PHONE = {width: 390, height: 844};
 export const WIDE = {width: 1280, height: 900};
 export const THEMES = ['light', 'dark'] as const;
 
-export const openCatalogue = (page: Page, theme?: (typeof THEMES)[number]) =>
+export const openCatalogue = (
+  page: Page,
+  sections: readonly string[],
+  theme?: (typeof THEMES)[number],
+) =>
   openSections(page, {
-    sections: ['line-chart', 'period-bars', 'data-tables', 'report-scope'],
+    sections,
     theme,
   });
 

@@ -21,7 +21,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     test('a period is chosen by its length and by stepping, without the layer changing height', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       const opener = button(page, 'Choose period');
       const chosen = page.getByRole('status', {name: 'Chosen period'});
       const label = layer(page).getByRole('status').first();
@@ -82,7 +82,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     });
 
     test('a range that cannot be shown says why, and closing chooses nothing', async ({page}) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       await button(page, 'Choose period').click();
       await layer(page).getByRole('tab', {name: 'Custom'}).click();
       const from = layer(page).getByRole('textbox', {name: 'From'});
@@ -128,7 +128,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     test('accounts are ticked one by one or all at once, and none ticked cannot be shown', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       const opener = button(page, 'Choose accounts');
       const chosen = opener.locator('xpath=following-sibling::output');
       const account = (name: RegExp) => layer(page).getByRole('button', {name});
@@ -154,7 +154,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     test('Select all and Clear are there while they can do something, keep their place and hand over the focus', async ({
       page,
     }) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       await button(page, 'Choose accounts').click();
       const account = (name: RegExp) => layer(page).getByRole('button', {name});
       const [daily, savings] = [account(/^Daily account/), account(/^Savings account/)];
@@ -188,7 +188,7 @@ for (const [size, viewport] of Object.entries(SIZES))
 
 test('unfinished choices stay when the window crosses 1000px', async ({page}) => {
   await page.setViewportSize(WIDE);
-  await openCatalogue(page);
+  await openCatalogue(page, ['report-scope']);
   await button(page, 'Choose period').click();
   await layer(page).getByRole('tab', {name: 'Custom'}).click();
   await layer(page).getByRole('textbox', {name: 'From'}).fill('2026-02-03');
@@ -214,7 +214,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     test.use({viewport, reducedMotion: 'reduce'});
 
     test('accounts land on the placeholders they had while loading', async ({page}) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       const placesOf = async (lines: Locator) => {
         await animationsSettled(layer(page));
         const {y} = await boxOf(layer(page).getByRole('heading', {name: 'Accounts'}));
@@ -238,7 +238,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     });
 
     test('accounts that are all hidden or not loaded say so', async ({page}) => {
-      await openCatalogue(page);
+      await openCatalogue(page, ['report-scope']);
       await button(page, 'Every account hidden').click();
       await expect(layer(page)).toContainText('No accounts to choose from');
       await expect(layer(page).getByRole('link', {name: 'Open Accounts'})).toHaveAttribute(
@@ -256,7 +256,7 @@ for (const [size, viewport] of Object.entries(SIZES))
 
 test('at 320px and 150% text, placeholders for accounts stay inside the sheet', async ({page}) => {
   await page.setViewportSize({width: 320, height: 844});
-  await openCatalogue(page);
+  await openCatalogue(page, ['report-scope', 'period-bars']);
   await button(page, 'Accounts still loading').click();
   await atLargeText(page, async () => {
     const [sheet, last] = await layer(page)
@@ -291,7 +291,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         test(`${name} meets WCAG 2.2 AA in its own font, with a hand on what works`, async ({
           page,
         }) => {
-          await openCatalogue(page, theme);
+          await openCatalogue(page, ['report-scope', 'period-bars'], theme);
           await open(page);
           await expect(layer(page)).toBeVisible();
           await expectOwnFonts(layer(page));
@@ -305,7 +305,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 
     for (const [name, open] of Object.entries(LAYERS))
       test(`every control of ${name} takes a press across 44 px`, async ({page}) => {
-        await openCatalogue(page);
+        await openCatalogue(page, ['report-scope', 'period-bars']);
         await open(page);
         await animationsSettled(layer(page));
         await expectPressableAcross44px(layer(page));
