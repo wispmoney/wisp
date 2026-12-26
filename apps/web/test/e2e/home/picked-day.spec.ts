@@ -657,6 +657,8 @@ for (const {width, text} of [
     await expect(countedDays).toHaveText('1 – 5 Nov');
     await expectLoaded(main);
     await page.goto('/?period=2026-09-01');
+    await expect(section('By category')).toContainText('No spending in this period.');
+    await expectLoaded(main);
     await page.reload();
     await expect(section('By category')).toContainText('No spending in this period.');
     const places = async () => {

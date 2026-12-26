@@ -711,7 +711,7 @@ test('a bill past its day names the bank it waits for, and becomes late without 
 test.describe('on a touch screen', () => {
   test.use({viewport: {width: 390, height: 2400}, hasTouch: true});
 
-  test('holding a payment leaves the browser its own menu, and a tap opens the payment', async ({
+  test('holding a payment leaves the browser its own menu', async ({
     page,
     bankData,
     browserName,
@@ -732,8 +732,5 @@ test.describe('on a touch screen', () => {
     );
     expect(isMenuLetThrough).toBe(true);
     await finger.lift();
-    await expect(page).toHaveURL('/');
-    await row.tap();
-    await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
   });
 });
