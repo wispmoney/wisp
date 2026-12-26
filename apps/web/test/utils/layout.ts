@@ -149,6 +149,21 @@ export const outOfReach = (controls: Locator) =>
   });
 
 /** WebKit: rejects `finished` when an animation is cancelled. Base UI: marks an entry that has not started yet. */
+export async function scrolledToEnd(inside: Locator) {
+  await expect
+    .poll(() =>
+      inside.evaluate((el) => {
+        let scroller = el.parentElement;
+        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+          scroller = scroller.parentElement;
+        return scroller
+          ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
+          : Infinity;
+      }),
+    )
+    .toBeLessThan(1);
+}
+
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
