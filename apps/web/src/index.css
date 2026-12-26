@@ -1750,7 +1750,8 @@
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
   --sheet-most: calc(
-    100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) - var(--drawer-keyboard-inset, 0px)
+    min(100%, 100dvh - max(env(safe-area-inset-top), var(--spacing) * 3)) -
+      var(--drawer-keyboard-inset, 0px)
   );
   max-height: var(--sheet-most);
   &:has([data-fills]) {
