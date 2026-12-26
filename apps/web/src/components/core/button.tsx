@@ -163,13 +163,11 @@ export function InlineLink({
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {look?: 'action' | 'note'; children: ReactNode}) {
   const own =
-    look === 'action' ? INLINE_LINK.className : cn('hit-area hit-words active:bg-tint', NOTE_LOOK);
+    look === 'action'
+      ? INLINE_LINK.className
+      : cn(NOTE_LOOK, 'hit-area hit-words focus-ring focus-outside active:bg-tint');
   return (
-    <Link
-      data-variant={look === 'action' ? 'inline' : undefined}
-      className={cn(own, className)}
-      {...props}
-    >
+    <Link data-variant='inline' className={cn(own, className)} {...props}>
       <span>{children}</span>
     </Link>
   );
