@@ -64,10 +64,10 @@ export const monthLabels = (page: Page) =>
 export const wheelDetailsTo = (page: Page, target: Locator, by = 400) =>
   wheelTo(detail(page), target, by);
 
-export async function wheelTo(frame: Locator, target: Locator, by = 400) {
-  const page = frame.page();
-  await animationsSettled(frame);
-  await frame.hover();
+export async function wheelTo(over: Locator, target: Locator, by = 400) {
+  const page = over.page();
+  await animationsSettled(over);
+  await over.hover();
   await expect(async () => {
     const isThere = (await target.count()) > 0 && (await isInScroller(target));
     if (!isThere) await page.mouse.wheel(0, by);
