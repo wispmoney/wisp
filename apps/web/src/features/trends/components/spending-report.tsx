@@ -18,12 +18,7 @@ import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {type Against, againstOf} from '@/features/banking/utils/against';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {noData} from '@/features/banking/utils/no-data';
-import {
-  LONGEST_RANGE,
-  type ShownPeriod,
-  comparisonOf,
-  comparisonsOf,
-} from '@/features/banking/utils/shown-period';
+import {type ShownPeriod, comparisonOf, comparisonsOf} from '@/features/banking/utils/shown-period';
 import {type SpendingDay, chosenAccounts} from '@/features/banking/utils/spending-days';
 import {
   reportingCurrencyKnown,
@@ -380,7 +375,7 @@ function useAgainst({
     choice: isOffered ? (
       <ComparisonChoice period={period} value={comparison} name={name} onChange={onChange} />
     ) : undefined,
-    widestChoice: <ComparisonRoom name={LONGEST_RANGE} />,
+    choiceRoom: (one) => <ComparisonRoom name={one} />,
   };
 }
 

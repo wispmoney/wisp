@@ -160,15 +160,17 @@ export function HomeSections({
   const restedDay = isPartOfPeriod(lastRested) ? lastRested : undefined;
   const listPeriod = JSON.stringify(scope);
   const latestTo = restedDay ?? period.end;
-  const wholePeriod = useLatestTransactions({days: {from: period.start, to: period.end}, accounts});
-  const latest = useLatestTransactions({days: {from: period.start, to: latestTo}, accounts});
+  const daysTo = (to: string) => (hasBand ? undefined : {from: period.start, to});
+  const wholePeriod = useLatestTransactions({days: daysTo(period.end), accounts});
+  const latest = useLatestTransactions({days: daysTo(latestTo), accounts});
   const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo}`});
-  const isPeriodKnown = isAsked || Boolean(pace ?? spendingFailure);
+  const isPeriodKnown = isAsked || hasBand || Boolean(pace ?? spendingFailure);
   const isListBelieved = isPeriodKnown && isBelieved(Boolean(latest.data?.transactions.length));
   const listed = useHeldAnswer(isListBelieved ? latest.answer : undefined, listPeriod);
-  const headedTo = (to: string) => (to === period.end && period.isRunning ? undefined : to);
+  const headedTo = (to: string | undefined) =>
+    to === period.end && period.isRunning ? undefined : to;
   const allTransactions: TransactionsSearch = {
-    ...periodDrill(period.start, throughDay ?? period.end),
+    ...(!hasBand && periodDrill(period.start, throughDay ?? period.end)),
     ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
   };
 
@@ -298,7 +300,7 @@ export function HomeSections({
     latest: listed && (
       <LatestTransactions
         transactions={listed.transactions.slice(0, rows)}
-        headedTo={headedTo(listed.to!)}
+        headedTo={headedTo(listed.to)}
         pickedDay={listed.to === period.end ? undefined : listed.to}
         today={today}
         all={allTransactions}

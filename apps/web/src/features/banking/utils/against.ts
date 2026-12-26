@@ -8,7 +8,7 @@ export type Against = {
   name: string;
   title: string;
   choice?: ReactNode;
-  widestChoice?: ReactNode;
+  choiceRoom?: (name: string) => ReactNode;
   roundsSmallChanges?: boolean;
 };
 

@@ -61,10 +61,24 @@ export function SpendingDelta({
     const {counted, comparison} = spendingDays(of, {against: against.value, today});
     return counted ? [{comparison, ...counted, missingDays: of.scope.missingDays}] : [];
   });
-  const widest: Compared[] = [
-    {comparison: 'compared', compared: nines, through: 2 * nines, missingDays: []},
-    {comparison: 'too-little-history', compared: null, through: null, missingDays: []},
-    ...counted,
+  const upTo = (cents: number): Compared => ({
+    comparison: 'compared',
+    compared: cents,
+    through: 2 * cents,
+    missingDays: [],
+  });
+  const tooLittle: Compared = {...upTo(0), comparison: 'too-little-history', compared: null};
+  const roomNamed = (name: string, title = name) => ({
+    ...against,
+    name,
+    title,
+    choice: against.choiceRoom?.(name),
+  });
+  const ofPeriod = roomNamed(against.name, against.title);
+  const ofRange = roomNamed(LONGEST_RANGE);
+  const widest = [
+    ...[upTo(nines), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
+    ...[upTo(ninesOver([])), tooLittle].map((one) => ({...one, against: ofRange})),
   ];
   const words = () => {
     if (!pace || !reading)
@@ -92,17 +106,9 @@ export function SpendingDelta({
   };
   return (
     <HoldRoom
-      room={widest.map(({comparison, compared, through, missingDays}, i) => (
+      room={widest.map((one, i) => (
         <div key={i} className={DELTA}>
-          <Comparison
-            {...{comparison, compared, through, missingDays, newAccounts, currency, names}}
-            against={{
-              ...against,
-              name: LONGEST_RANGE,
-              title: LONGEST_RANGE,
-              choice: against.widestChoice,
-            }}
-          />
+          <Comparison {...one} {...{newAccounts, currency, names}} />
         </div>
       ))}
     >
