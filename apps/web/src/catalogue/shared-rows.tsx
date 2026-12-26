@@ -481,18 +481,18 @@ function LinkRows() {
             </RowList>
           </div>
         </Specimen>
+        <Specimen state='One column'>
+          <div data-sample='row-list-single'>
+            <RowList label='Categories'>
+              {['Groceries', LONG_NAME].map((title) => (
+                <li key={title}>
+                  <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
+                </li>
+              ))}
+            </RowList>
+          </div>
+        </Specimen>
       </div>
-      <Specimen state='One column'>
-        <div data-sample='row-list-single'>
-          <RowList label='Categories'>
-            {['Groceries', LONG_NAME].map((title) => (
-              <li key={title}>
-                <RowLink to='/' leading={BASKET} title={title} detail='4 transactions' />
-              </li>
-            ))}
-          </RowList>
-        </div>
-      </Specimen>
       <Specimen state='A bill waiting for a bank'>
         <div data-sample='row-awaiting'>
           {[

@@ -2526,7 +2526,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
     {sample: 'row-ruled-loading', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
-    {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 118.48}},
+    {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 102}},
   ],
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
