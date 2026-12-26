@@ -11,21 +11,17 @@ import {
 } from '@/features/banking/api/use-category-correction';
 import {useGetBankTransaction} from '@/features/banking/api/use-get-bank-transaction';
 import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/use-notes-and-tags';
+import {SaveDraft} from '@/features/banking/components/transaction-draft';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {type DraftKind, noticeUnsaved} from '@/features/banking/utils/unsaved-draft';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 
-import {
-  DRAFT_FAILURE,
-  MAKE_AGAIN,
-  canUndo,
-  correctionFailure,
-  undoMessage,
-} from '../../utils/details';
+import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
-import {NoteStep, SaveDraft, TagsStep} from './edit-steps';
+import {NoteStep, TagsStep} from './edit-steps';
 import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
 import {TotalsStep} from './totals-step';
@@ -53,14 +49,12 @@ const PLACES: Record<Step, number> = {
   history: 1,
 };
 
-export type DraftKind = 'note' | 'tags';
-
 export type Draft = {
   category: BankTransactionCategory | null;
   ticked: string[];
   note: string | null;
   tags: string[] | null;
-  sent: Partial<Record<DraftKind, 'sent' | 'failed'>>;
+  sent: Partial<Record<DraftKind, 'sent' | 'failed' | 'changed'>>;
 };
 
 export type DraftChange = Partial<Draft> | ((current: Draft) => Partial<Draft>);
@@ -181,11 +175,8 @@ function DetailsSession({
       if (isReportedElsewhere(error)) return;
       mark('failed');
       const now = latest.current;
-      const kept = now.open && now.draft[kind] !== null;
-      if (kept && now.step === kind) return;
-      notice.failure(`${DRAFT_FAILURE[kind]} ${kept ? 'Try again.' : MAKE_AGAIN[kind]}`, {
-        description: resolveBankTransactionDisplayTitle(current),
-      });
+      const isKept = now.open && now.draft[kind] !== null;
+      if (!isKept || now.step !== kind) noticeUnsaved(kind, current, {isKept});
       return;
     }
     const unchanged = latest.current.draft[kind] === draft[kind];
@@ -248,7 +239,8 @@ function DetailsSession({
         <SaveDraft
           kind={step}
           transactionId={transactionId}
-          draft={draft}
+          changed={draft[step] !== null}
+          failed={draft.sent[step] === 'failed'}
           onSave={() => void saveDraft(step, transaction)}
         />
       );

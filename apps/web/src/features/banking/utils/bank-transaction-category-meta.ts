@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Banknote,
   CarFront,
-  CircleHelp,
   Clapperboard,
   Gift,
   GraduationCap,
@@ -26,6 +25,7 @@ import {
 import type {LucideIcon} from 'lucide-react';
 
 import {MoneyBag} from '@/components/icons/money-bag';
+import {QuestionMark} from '@/components/icons/question-mark';
 
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
@@ -191,7 +191,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   NEEDS_REVIEW: createCategoryMeta(
     'NEEDS_REVIEW',
-    CircleHelp,
+    QuestionMark,
     'border-muted-foreground/30 bg-muted text-muted-foreground',
     'var(--color-muted-foreground)',
   ),

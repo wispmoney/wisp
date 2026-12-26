@@ -1,12 +1,11 @@
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
-import {GroupHeading} from '@/components/core/group-heading';
 import {WordBone} from '@/components/core/line-bone';
-import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
+import {GroupBones} from '@/components/shared/group-bones';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
@@ -56,14 +55,7 @@ const alertOf = ({late, paidSince}: KindSchedule) =>
 function ListBones() {
   return (
     <div role='status' aria-label='Loading recurring payments' aria-busy>
-      <div aria-hidden className='flex flex-col gap-2.75'>
-        {BONES.map((count, index) => (
-          <div key={index}>
-            <GroupHeading title={<WordBone className='w-32' />} />
-            <RowBones count={count} />
-          </div>
-        ))}
-      </div>
+      <GroupBones counts={BONES} />
     </div>
   );
 }

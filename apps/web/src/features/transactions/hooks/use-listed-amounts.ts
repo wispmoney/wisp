@@ -10,12 +10,14 @@ import {longestOf} from '@/utils/figure-text';
 import {secondAmount, signedAmount} from '../utils/lines';
 
 export function useListedAmounts(transactions: BankTransaction[]) {
-  const {rowAccount} = useActiveBankAccounts();
+  const {accountNameOf, rowAccount, awaitsAccounts} = useActiveBankAccounts();
   const settings = useReportingCurrency();
   const main = reportingCurrencyKnown(settings) ? settings.data : 'loading';
+  const isAccountAwaited = awaitsAccounts(transactions);
   const items = transactions.map((transaction) => ({
     transaction,
-    account: rowAccount(transaction),
+    account: isAccountAwaited ? accountNameOf(transaction) : rowAccount(transaction, transactions),
+    isAccountAwaited,
     second: secondAmount(transaction, main),
   }));
   const longest = longestOf(

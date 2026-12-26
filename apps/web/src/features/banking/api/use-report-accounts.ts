@@ -9,8 +9,8 @@ import {accountFreshness, coveredThroughOf} from '../utils/account-freshness';
 import {importedBesideSync} from '../utils/account-groups';
 import type {ReportAccount} from '../utils/report-account';
 import {dataCoverageQueryOptions} from './data-coverage';
+import {useAccountArtwork} from './use-account-artwork';
 import {useAccountNames} from './use-account-names';
-import {useBankArtwork} from './use-bank-artwork';
 import {useHeldBankConnections} from './use-held-bank-connections';
 
 export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Failure} {
@@ -24,7 +24,7 @@ export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Fail
       .filter(({isHidden}) => !isHidden)
       .map((account) => ({account, connection})),
   );
-  const artwork = useBankArtwork(shown.map(({account}) => account.bankName));
+  const artwork = useAccountArtwork(shown.map(({account}) => account.id));
   if (failure) return {failure};
   if (!bankConnections) return {};
   return {
@@ -32,7 +32,7 @@ export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Fail
       id: account.id,
       name: names.get(account.id)!,
       bankName: account.bankName,
-      artwork: artwork(account.bankName, connection),
+      artwork: artwork(account.id),
       freshness: accountFreshness({
         connection,
         coveredThrough: coveredThroughOf(coverage, account.id),

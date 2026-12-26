@@ -16,6 +16,9 @@ export const shopRow = (
   ...overrides,
 });
 
+export const paying = (description: string, amount: string) =>
+  shopRow(0, '2026-11-01', {description, amount});
+
 const historyDate = (index: number) => {
   if (index < 2) return '2026-11-10';
   if (index < 4) return '2026-11-09';

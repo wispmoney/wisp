@@ -1,28 +1,20 @@
-import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction, type Tag} from '@wisp/contracts';
+import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {Layer} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
-import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
-import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {fieldVariants} from '@/components/ui/field';
-import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {useIsMobile} from '@/hooks/use-is-mobile';
-import {wasToasted} from '@/utils/api';
+import {isReportedElsewhere, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {
-  tagSaveFailure,
-  useCreateTag,
-  useUpdateNote,
-  useUpdateTransactionTags,
-} from '../api/use-notes-and-tags';
-import {TagPicker} from './tag-picker';
+import {useUpdateNote, useUpdateTransactionTags} from '../api/use-notes-and-tags';
+import {noticeUnsaved} from '../utils/unsaved-draft';
 import {TagPill} from './tag-pill';
+import {SaveDraft, TagsDraft, type TagsEdit} from './transaction-draft';
 
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
   return (
@@ -41,23 +33,26 @@ function Note({transaction}: {transaction: BankTransaction}) {
   const id = `note-${transaction.id}`;
   const typed = useRef<string | null>(null);
   const sending = useRef<string | null>(null);
-  const stored = useRef(saved);
+  const refusal = useRef<string | null>(null);
+  const stored = useRef(transaction);
   useEffect(() => {
-    stored.current = saved;
-  }, [saved]);
+    stored.current = transaction;
+  }, [transaction]);
 
   const save = useCallback(async () => {
     const sent = typed.current;
     if (sent === null) return;
     const next = sent.trim();
     if (next === sending.current) return;
-    if (next !== (sending.current ?? stored.current)) {
+    if (next !== (sending.current ?? stored.current.note ?? '')) {
       sending.current = next;
       try {
         await updateNote({id: transaction.id, note: next || null});
         setLastSaved(next);
+        if (refusal.current) notice.close(refusal.current);
       } catch (error) {
-        if (!wasToasted(error)) notice.failure("Couldn't save the note. Try again.");
+        if (!wasToasted(error))
+          refusal.current = noticeUnsaved('note', stored.current, {isKept: true});
         return;
       } finally {
         if (sending.current === next) sending.current = null;
@@ -109,56 +104,60 @@ function Note({transaction}: {transaction: BankTransaction}) {
 
 function Tags({transaction}: {transaction: BankTransaction}) {
   const {updateTransactionTags} = useUpdateTransactionTags();
-  const {createTag} = useCreateTag();
+  const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const phone = useIsMobile();
-  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
-  const [wanted, setWanted] = useState<string[] | null>(null);
-  const latest = useRef<string[] | null>(null);
-  const ids = wanted ?? transaction.tags.map(({id}) => id);
-  const current = () => latest.current ?? transaction.tags.map(({id}) => id);
+  const [visit, setVisit] = useState(0);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const shown = useRef({open, visit, draft});
+  useEffect(() => {
+    shown.current = {open, visit, draft};
+    return () => {
+      shown.current = {...shown.current, open: false};
+    };
+  }, [open, visit, draft]);
+  const isShown = () => shown.current.open && shown.current.visit === visit;
+  const saved = transaction.tags.map(({id}) => id);
+  const [sending, setSending] = useState<string[] | null>(null);
+  const wanted = sending ?? saved;
 
-  const save = async (tagIds: string[]) => {
-    latest.current = tagIds;
-    setWanted(tagIds);
+  const send = async (tagIds: string[]) => {
+    setSending(tagIds);
     try {
       await updateTransactionTags({id: transaction.id, tagIds});
-    } catch (error) {
-      if (!wasToasted(error)) notice.failure("Couldn't save the tags. Try again.");
-    }
-    if (latest.current === tagIds) {
-      latest.current = null;
-      setWanted(null);
+    } finally {
+      setSending((current) => (current === tagIds ? null : current));
     }
   };
-  const toggle = (tag: Tag) => {
-    const now = current();
-    void save(now.includes(tag.id) ? now.filter((id) => id !== tag.id) : [...now, tag.id]);
-  };
-  const create = async (name: string) => {
+  const remove = async (tag: string) => {
     try {
-      const tag = await createTag({name});
-      await save([...current(), tag.id]);
+      await send(wanted.filter((id) => id !== tag));
     } catch (error) {
-      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
-      if (failure) notice.failure(failure);
+      if (!isReportedElsewhere(error)) noticeUnsaved('tags', transaction, {isKept: true});
     }
   };
-
-  const trigger = (
-    <Button variant='quiet' size='sm' className='h-8'>
-      <Plus aria-hidden='true' className='-ml-0.75' />
-      Add tag
-    </Button>
-  );
-  const picker = (sheet: boolean) => (
-    <TagPicker
-      selectedIds={ids}
-      onPick={toggle}
-      onCreate={(name) => void create(name)}
-      sheet={sheet}
-    />
-  );
+  const saveDraft = async (sent: string[]) => {
+    setFailed(false);
+    try {
+      await send(sent);
+      if (isShown() && shown.current.draft === sent) setOpen(false);
+    } catch (error) {
+      if (isReportedElsewhere(error)) return;
+      if (isShown()) setFailed(true);
+      else noticeUnsaved('tags', transaction);
+    }
+  };
+  const editDraft = (edit: TagsEdit) => {
+    if (shown.current.visit !== visit) return;
+    setFailed(false);
+    setDraft(edit);
+  };
+  const openPicker = () => {
+    setVisit((current) => current + 1);
+    setDraft(null);
+    setFailed(false);
+    setOpen(true);
+  };
 
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
@@ -169,7 +168,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
               <button
                 type='button'
                 aria-label={`Remove tag ${tag.name}`}
-                onClick={() => void save(current().filter((id) => id !== tag.id))}
+                onClick={() => void remove(tag.id)}
                 className='relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2 hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-ring'
               >
                 <X aria-hidden='true' className='size-3.5' />
@@ -178,40 +177,41 @@ function Tags({transaction}: {transaction: BankTransaction}) {
           </li>
         ))}
         <li>
-          {phone ? (
-            <Drawer open={open} onOpenChange={setOpen}>
-              <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-              <PickerSheetContent
-                ref={escapeRef}
-                onEscapeKeyDown={escapeToTopmost}
-                data-testid='add-tag-sheet'
-                title='Tags'
-                description='Choose the tags for this transaction, or create one'
-              >
-                <div className='flex h-[78dvh] min-h-0 flex-col'>
-                  <div className='flex min-h-0 flex-1 flex-col'>{picker(true)}</div>
-                  <div className='border-t p-3'>
-                    <Button className='h-11 w-full' onClick={() => setOpen(false)}>
-                      Done
-                    </Button>
-                  </div>
-                </div>
-              </PickerSheetContent>
-            </Drawer>
-          ) : (
-            <Popover open={open} onOpenChange={setOpen}>
-              <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-              <PopoverContent
-                align='start'
-                className='w-72 p-0'
-                onOpenAutoFocus={(event) => {
-                  if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
-                }}
-              >
-                {picker(false)}
-              </PopoverContent>
-            </Popover>
-          )}
+          <Button
+            ref={opener}
+            variant='quiet'
+            size='sm'
+            className='h-8'
+            aria-haspopup='dialog'
+            aria-expanded={open}
+            onClick={openPicker}
+          >
+            <Plus aria-hidden='true' className='-ml-0.75' />
+            Add tag
+          </Button>
+          <Layer
+            open={open}
+            title='Tags'
+            opener={() => opener.current}
+            onClose={() => setOpen(false)}
+            footer={
+              <SaveDraft
+                kind='tags'
+                transactionId={transaction.id}
+                changed={draft !== null}
+                failed={failed}
+                onSave={() => void saveDraft(draft!)}
+              />
+            }
+          >
+            <TagsDraft
+              key={visit}
+              draft={draft}
+              saved={wanted}
+              onEdit={editDraft}
+              isShown={isShown}
+            />
+          </Layer>
         </li>
       </ul>
     </PropertyRow>
