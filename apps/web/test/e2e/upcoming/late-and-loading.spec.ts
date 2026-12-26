@@ -641,7 +641,7 @@ for (const [kind, series] of [
   });
 
 for (const text of [atUsualText, atLargeText])
-  test(`at 320px${text === atLargeText ? ' with large text' : ''}, a bill waiting for its bank shows its facts once the bank's name is known, and that it has no data in its own room`, async ({
+  test(`at 320px${text === atLargeText ? ' with large text' : ''}, a bill waiting for its bank shows its facts, with the bank's whole name, once that is known`, async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
@@ -654,15 +654,11 @@ for (const text of [atUsualText, atLargeText])
       const waiting = detail(page).getByRole('status', {name: 'Loading details'});
       await expect(waiting).toBeAttached();
       await expect(cancelSwitch(page)).toHaveCount(0);
-      nameBanks();
+      release();
       await text(page, async () => {
         const facts = detail(page).locator('[data-facts]');
-        await expect(facts).toContainText('Expected');
-        await expect(waiting).toHaveCount(0);
-        await expectLoaded(detail(page));
-        await animationsSettled(detail(page));
-        const before = await boxOf(facts);
-        release();
+        await expect(facts).toHaveCount(0);
+        nameBanks();
         const said = facts
           .getByText(`No data yet from ${SLOW_BANK}`, {exact: true})
           .filter({visible: true});
@@ -677,7 +673,8 @@ for (const text of [atUsualText, atLargeText])
           );
         });
         expect(isWhole).toBe(true);
-        expect(layoutShifts(before, await boxOf(facts))).toEqual([]);
+        await expect(waiting).toHaveCount(0);
+        await expect(cancelSwitch(page)).toBeVisible();
         await expectNoHorizontalOverflow(page);
       });
     } finally {

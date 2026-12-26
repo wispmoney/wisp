@@ -83,6 +83,7 @@ function Session({
   open: boolean;
   alreadyOpen: boolean;
 }) {
+  const [opened] = useState(series);
   const loading = usePanelContent(open);
   const query = useGetRecurringPayments(series.key);
   const payments = {...useListedTransactions(query), query, failure: useHeldFailure(query)};
@@ -125,6 +126,7 @@ function Session({
               <RecurringSeriesDetail
                 pressedRef={pressedRef}
                 series={series}
+                opened={opened}
                 baseCurrency={baseCurrency}
                 asOf={asOf}
                 awaited={awaited}

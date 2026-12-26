@@ -11,7 +11,7 @@ import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
-import {useAwaitableBanks, useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
+import {useAwaitedBanks, useIsAwaitedLoading} from '@/features/banking/api/use-awaited-banks';
 import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {
   moneyFiguresReady,
@@ -110,7 +110,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   });
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
-  const awaitable = useAwaitableBanks(lists?.scope);
+  const isAwaitedLoading = useIsAwaitedLoading(today);
   const failure = useHeldFailure({...read, data: shown});
 
   const all = useMemo(
@@ -193,7 +193,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       shown={opened}
       baseCurrency={baseCurrency}
       asOf={today}
-      awaited={{now: awaited, possible: awaitable}}
+      awaited={{of: awaited, isLoading: isAwaitedLoading}}
       host={host}
       onClose={closeSeries}
       opener={seriesOpener}

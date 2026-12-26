@@ -17,6 +17,7 @@ import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -329,66 +330,76 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
         expect(layoutShifts(height, (await boxOf(asked)).height)).toEqual([]);
       });
     });
+  }
 
-    test(`at ${width}px with large text, cancelling a bill and taking it back moves no switch`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 844});
-      const lists = worstCaseRecurring();
-      const waiting = {
-        ...lists.expenses.series.find(({name}) => name.startsWith('ExampleWasser'))!,
-        category: 'HOUSING_AND_UTILITIES' as const,
-        latestAmount: '2345.60',
-        flags: ['HIGHER_THAN_USUAL' as const],
-        priceHistory: [
-          {amount: '1000.00', from: '2025-09-13', to: '2026-03-13', count: 7},
-          {amount: '1234.56', from: '2026-04-13', to: '2026-09-13', count: 6},
-        ],
-      };
-      const cancelled = {
-        ...waiting,
-        status: 'ENDED' as const,
-        flags: [],
-        cancellation: {on: AS_OF, paidSince: [], answered: []},
-      };
-      await mockRecurringPage(page, recurringLists([waiting]));
-      await page.goto('/upcoming');
-      await row(page, waiting.name).getByRole('button').first().click();
-      const said = cancelSwitch(page);
-      const place = async () =>
-        (await boxOf(said)).y - (await boxOf(detail(page).getByText(waiting.name).first())).y;
-      await atLargeText(page, async () => {
-        await expect(
-          detail(page)
-            .getByText(/^No data yet from/)
-            .filter({visible: true}),
-        ).toBeVisible();
-        const higher = detail(page)
-          .getByText(/higher than usual$/)
-          .filter({visible: true});
-        await expect(higher).toBeVisible();
-        await expectLoaded(detail(page));
-        await animationsSettled(detail(page));
-        const before = await place();
+  for (const {kind, first, ...said} of [
+    {
+      kind: 'a late bill',
+      first: 'Expected',
+      flags: ['LATE' as const],
+      nextExpectedDate: '2026-10-10',
+    },
+    {kind: 'a bill waiting for its bank', first: 'No data yet from', flags: []},
+    {
+      kind: 'a bill with a higher latest payment',
+      first: 'No data yet from',
+      flags: ['HIGHER_THAN_USUAL' as const],
+      latestAmount: '2345.60',
+    },
+    {kind: 'a usual bill', first: 'Next payment', flags: [], nextExpectedDate: '2026-11-03'},
+  ])
+    for (const width of [320, 390, 1440])
+      test(`at ${width}px, cancelling ${kind} and taking it back moves no switch`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width, height: 844});
+        const bill = {
+          ...worstCaseRecurring().expenses.series.find(({name}) =>
+            name.startsWith('ExampleWasser'),
+          )!,
+          category: 'HOUSING_AND_UTILITIES' as const,
+          priceHistory: [
+            {amount: '1000.00', from: '2025-09-13', to: '2026-03-13', count: 7},
+            {amount: '1234.56', from: '2026-04-13', to: '2026-09-13', count: 6},
+          ],
+          thisMonth: null,
+          ...said,
+        };
+        const cancelled = {
+          ...bill,
+          status: 'ENDED' as const,
+          flags: [],
+          cancellation: {on: AS_OF, paidSince: [], answered: []},
+        };
         const save = await holdRequests(page, '**/recurring-series/*/cancelled', {
           then: (route) => route.fulfill({status: 204}),
         });
-        try {
-          await said.click();
-          await mockRecurringPage(page, recurringLists([cancelled]));
-        } finally {
-          save();
-        }
-        await expect(properties(page).first()).toContainText('Latest payment');
-        await expect(higher).toHaveCount(0);
-        expect(layoutShifts(before, await place())).toEqual([]);
+        save();
+        await mockRecurringPage(page, recurringLists([bill]));
+        await page.goto('/upcoming');
+        await showAllRecurring(page);
+        await row(page, bill.name).getByRole('button').first().click();
+        const facts = properties(page);
+        const place = async () =>
+          (await boxOf(cancelSwitch(page))).y -
+          (await boxOf(detail(page).getByText(bill.name).first())).y;
+        for (const text of [atUsualText, atLargeText])
+          await text(page, async () => {
+            await expect(facts.first()).toContainText(first);
+            await expectLoaded(detail(page));
+            await animationsSettled(detail(page));
+            const before = await place();
 
-        await mockRecurringPage(page, recurringLists([waiting]));
-        await said.click();
-        await expect(properties(page).first()).toContainText('Expected');
-        await expect(higher).toBeVisible();
-        expect(layoutShifts(before, await place())).toEqual([]);
+            await mockRecurringPage(page, recurringLists([cancelled]));
+            await cancelSwitch(page).click();
+            await expect(facts.first()).toContainText('Latest payment');
+            await expect(facts.filter({hasText: 'higher than usual'})).toHaveCount(0);
+            expect(layoutShifts(before, await place())).toEqual([]);
+
+            await mockRecurringPage(page, recurringLists([bill]));
+            await cancelSwitch(page).click();
+            await expect(facts.first()).toContainText(first);
+            expect(layoutShifts(before, await place())).toEqual([]);
+          });
       });
-    });
-  }
 });

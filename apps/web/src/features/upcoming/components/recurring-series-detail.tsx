@@ -58,14 +58,15 @@ export type ShownPayments = ReturnType<typeof useListedTransactions> & {
 };
 
 export type PanelBanks = {
-  now: (item: MonthItem) => string[];
-  possible: (item: MonthItem) => string[][] | undefined;
+  of: (item: MonthItem) => string[];
+  isLoading: boolean;
 };
 export type PressedPayment = {id: string; top: number};
 
 export function RecurringSeriesDetail({
   pressedRef,
   series,
+  opened,
   baseCurrency,
   asOf,
   awaited,
@@ -78,6 +79,7 @@ export function RecurringSeriesDetail({
 }: {
   pressedRef: RefObject<PressedPayment | null>;
   series: RecurringSeries;
+  opened: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
   awaited: PanelBanks;
@@ -157,7 +159,7 @@ export function RecurringSeriesDetail({
         </ChartSection>
       )}
       <PriceHistory series={series} />
-      {mayWait(series, asOf) && !awaited.possible(monthItem(series)) ? (
+      {awaited.isLoading && isWaiting(series, asOf) ? (
         <PropertyGroup>
           <div role='status' aria-label='Loading details'>
             <RowBones count={FIRST_ROWS} />
@@ -165,7 +167,13 @@ export function RecurringSeriesDetail({
         </PropertyGroup>
       ) : (
         <>
-          <SeriesFacts series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
+          <SeriesFacts
+            series={series}
+            opened={opened}
+            baseCurrency={baseCurrency}
+            asOf={asOf}
+            awaited={awaited}
+          />
           <SeriesSwitches series={series} asOf={asOf} updates={updates} />
           <PaymentRows
             series={series}
@@ -318,42 +326,48 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   );
 }
 
-function SeriesFacts({
-  series,
-  baseCurrency,
-  asOf,
-  awaited,
-}: {
+const isWaiting = ({nextExpectedDate, flags, status}: RecurringSeries, asOf: string) =>
+  status === 'ACTIVE' && nextExpectedDate < asOf && !flags.includes('LATE');
+
+type FactsProps = {
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
   awaited: PanelBanks;
-}) {
+};
+
+function SeriesFacts({opened, ...now}: FactsProps & {opened: RecurringSeries}) {
+  return (
+    <PropertyGroup data-facts=''>
+      <HoldRoom room={[<FactRows key='opened' {...now} series={opened} />]}>
+        <FactRows {...now} />
+      </HoldRoom>
+    </PropertyGroup>
+  );
+}
+
+function FactRows({series, baseCurrency, asOf, awaited}: FactsProps) {
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
-  const isHigher = flags.includes('HIGHER_THAN_USUAL');
-  const [wasHigher, setWasHigher] = useState(isHigher);
-  if (isHigher && !wasHigher) setWasHigher(true);
-  const higher = (
-    <PropertyRow
-      label='Latest payment'
-      value={
-        <span className={RISE[riseTone(series)]}>
-          {formatMoney(series.latestAmount, currency)} · higher than usual
-        </span>
-      }
-    />
-  );
   return (
-    <PropertyGroup data-facts=''>
+    <>
       <WhenDue series={series} asOf={asOf} awaited={awaited} />
       {isVariable ? (
         <PropertyRow label='Usually' value={formatWholeMoney(typicalAmount, currency)} />
       ) : (
         <PropertyRow label={price} value={formatMoney(typicalAmount, currency)} />
       )}
-      {isHigher && higher}
+      {flags.includes('HIGHER_THAN_USUAL') && (
+        <PropertyRow
+          label='Latest payment'
+          value={
+            <span className={RISE[riseTone(series)]}>
+              {formatMoney(series.latestAmount, currency)} · higher than usual
+            </span>
+          }
+        />
+      )}
       {monthlyEquivalent !== null && (
         <PropertyRow
           label='Per year'
@@ -369,65 +383,42 @@ function SeriesFacts({
           </>
         }
       />
-      {wasHigher && !isHigher && (
-        <div aria-hidden className='invisible'>
-          {higher}
-        </div>
-      )}
-    </PropertyGroup>
+    </>
   );
 }
 
-const monthItem = (series: RecurringSeries): MonthItem => ({
-  id: series.key,
-  series,
-  date: series.nextExpectedDate,
-  kind: 'coming',
-  cents: null,
-});
-
-const mayWait = ({nextExpectedDate, flags, status, cancellation}: RecurringSeries, asOf: string) =>
-  nextExpectedDate < asOf && !flags.includes('LATE') && (status === 'ACTIVE' || !!cancellation);
-
-function WhenDue({
-  series,
-  asOf,
-  awaited,
-}: {
-  series: RecurringSeries;
-  asOf: string;
-  awaited: PanelBanks;
-}) {
-  const {nextExpectedDate: date, lastDate, status, direction, cancellation} = series;
-  const isPast = date < asOf;
-  const isEnded = status === 'ENDED';
-  const isLate = series.flags.includes('LATE');
+function WhenDue({series, asOf, awaited}: Omit<FactsProps, 'baseCurrency'>) {
+  const {nextExpectedDate: date, lastDate, status, flags} = series;
   const relative = formatRelativeDays(date, asOf);
-  const latest = <PropertyRow label='Latest payment' value={weekday(lastDate)} />;
-  const late = (
-    <PropertyRow
-      label='Expected'
-      value={
-        <span className='text-attention'>
-          {weekday(date)} · {relative}
-        </span>
-      }
-    />
-  );
-  const waitingFor = (banks: string[]) => (
-    <PropertyRow
-      label='Expected'
-      value={
-        <>
-          {weekday(date)}
-          <span className='block min-h-lh text-ink-quiet'>
-            {banks.length > 0 && noDataYet(banks)[0].text}
+  if (status === 'ENDED') return <PropertyRow label='Latest payment' value={weekday(lastDate)} />;
+  if (flags.includes('LATE'))
+    return (
+      <PropertyRow
+        label='Expected'
+        value={
+          <span className='text-attention'>
+            {weekday(date)} · {relative}
           </span>
-        </>
-      }
-    />
-  );
-  const next = (
+        }
+      />
+    );
+  if (isWaiting(series, asOf)) {
+    const banks = awaited.of({id: series.key, series, date, kind: 'coming', cents: null});
+    return (
+      <PropertyRow
+        label='Expected'
+        value={
+          <>
+            {weekday(date)}
+            {banks.length > 0 && (
+              <span className='block text-ink-quiet'>{noDataYet(banks)[0].text}</span>
+            )}
+          </>
+        }
+      />
+    );
+  }
+  return (
     <PropertyRow
       label='Next payment'
       value={
@@ -438,21 +429,6 @@ function WhenDue({
       }
     />
   );
-  const item = monthItem(series);
-  const shown = () => {
-    if (isEnded) return latest;
-    if (isLate) return late;
-    return isPast ? waitingFor(awaited.now(item)) : next;
-  };
-  const running = [
-    isPast ? late : next,
-    ...((mayWait(series, asOf) && awaited.possible(item)) || []).map(waitingFor),
-  ];
-  const room = [
-    ...(direction === 'EXPENSE' ? [latest] : []),
-    ...(isEnded && !cancellation ? [] : running),
-  ];
-  return <HoldRoom room={room}>{shown()}</HoldRoom>;
 }
 
 function PaymentRows({
