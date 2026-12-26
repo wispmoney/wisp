@@ -67,7 +67,7 @@ const RAW_SQL_FILES = {
 		`${BANKING}/join-undo/restore-rows.ts`,
 		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
 		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
-		`${BANKING}/recurring/recurring-series-hides.ts`,
+		`${BANKING}/recurring/recurring-series-decisions.ts`,
 		`${BANKING}/recurring/recurring-series.service.ts`,
 		`${BANKING}/reports/bank-transaction-summary.service.ts`,
 		`${BANKING}/reports/report-scope.service.ts`,

@@ -1,7 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {openCatalogue} from '../utils/catalogue';
+import {CATALOGUE_SECTIONS, openCatalogue} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
@@ -29,6 +29,11 @@ test.use({reducedMotion: 'reduce'});
 
 const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
+const SECTIONS_PER_SCAN = 8;
+const SCANS = Array.from(
+  {length: Math.ceil(CATALOGUE_SECTIONS.length / SECTIONS_PER_SCAN)},
+  (_, at) => CATALOGUE_SECTIONS.slice(at * SECTIONS_PER_SCAN, (at + 1) * SECTIONS_PER_SCAN),
+);
 
 type Width = keyof typeof WIDTHS;
 type Theme = (typeof THEMES)[number];
@@ -212,10 +217,11 @@ for (const theme of THEMES) {
         }
       });
 
-      test('meets WCAG 2.2 AA', async ({page}) => {
-        await openCatalogue(page, {theme});
-        await expectAccessible(page);
-      });
+      for (const sections of SCANS)
+        test(`${sections.join(', ')} meet WCAG 2.2 AA`, async ({page}) => {
+          await openCatalogue(page, {sections, theme});
+          await expectAccessible(page);
+        });
     });
   }
 

@@ -4,6 +4,7 @@ const SIZES = {
   row: 'size-mark',
   cell: 'size-cell-mark',
   preview: 'size-preview-mark',
+  identity: 'size-identity-mark wide:size-identity-mark-wide',
 } as const;
 
 export type LogoSize = keyof typeof SIZES;

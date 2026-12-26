@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
 
+import {SHARE_OF_SLOT, WIDEST} from './bar-shapes';
 import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
 
 const SMALLEST_AXIS = {cents: 150_000, counts: 100};
@@ -60,15 +61,22 @@ export function PlotFrame({
   );
 }
 
-export function ChartRoom({loadingIn}: {loadingIn?: string}) {
-  if (loadingIn) return <LoadingChart currency={loadingIn} />;
-  return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
+type ChartRoomProps = {loadingIn?: undefined} | {loadingIn: string | null; bars?: number};
+
+export function ChartRoom(props: ChartRoomProps) {
+  if (props.loadingIn === undefined)
+    return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
+  return props.bars === undefined ? (
+    <LineBones currency={props.loadingIn} />
+  ) : (
+    <BarBones count={props.bars} currency={props.loadingIn} />
+  );
 }
 
 const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS.cents], {zero: 'always'});
 const LOADING_DATES = 3;
 
-function LoadingChart({currency}: {currency: string}) {
+function LineBones({currency}: {currency: string | null}) {
   const {ticks, y} = LOADING_SCALE;
   return (
     <PlotFrame isLoading ticks={ticks} y={y} currency={currency}>
@@ -85,6 +93,29 @@ function LoadingChart({currency}: {currency: string}) {
             <WordBone key={index} className='w-9' />
           ))}
         </div>
+      </div>
+    </PlotFrame>
+  );
+}
+
+const BONE_HEIGHTS = [56, 72, 48, 64, 80, 52, 68, 60, 44, 76, 58, 70];
+
+function BarBones({count, currency}: {count: number; currency: string | null}) {
+  return (
+    <PlotFrame ticks={[]} y={() => 0} currency={currency}>
+      <div aria-hidden data-bar-bones='' className='flex items-end'>
+        {Array.from({length: count}, (_, index) => (
+          <span key={index} className='flex h-full flex-1 items-end justify-center'>
+            <span
+              className='bg-bone motion-safe:animate-breathe'
+              style={{
+                width: `${SHARE_OF_SLOT * 100}%`,
+                maxWidth: WIDEST,
+                height: `${BONE_HEIGHTS[index % BONE_HEIGHTS.length]}%`,
+              }}
+            />
+          </span>
+        ))}
       </div>
     </PlotFrame>
   );

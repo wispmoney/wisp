@@ -138,7 +138,7 @@ export function HomeSections({
   const period = isAsked || !pace ? asked : shownPeriod({period: pace.start}, calendar);
   const awaited = useAwaitedBanks({
     today,
-    coverage: coverage.data,
+    coverage,
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.data?.baseCurrency ?? settings?.currency ?? 'EUR';
@@ -296,7 +296,9 @@ export function HomeSections({
     ),
     needs: needs && <NeedsYou needs={needs} remindersFailure={remindersFailure} />,
     standsOut: standsOut && <StandsOut standsOut={standsOut} now={now} />,
-    coming: due && <ComingUp items={due.shown} more={due.more} today={today} awaited={awaited} />,
+    coming: due && (
+      <ComingUp items={due.shown} more={due.more} today={today} awaited={awaited.of} />
+    ),
     latest: listed && (
       <LatestTransactions
         transactions={listed.transactions.slice(0, rows)}
