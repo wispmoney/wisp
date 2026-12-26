@@ -27,6 +27,7 @@ export function MerchantColumn({id, onClose}: MerchantDetailsProps) {
       className='-mt-side-lead -ml-3 flex max-h-side-scroll flex-col outline-none'
     >
       <ScrollArea
+        isBesidePage
         label='Merchant details'
         className='min-h-0 flex-1'
         viewportClassName='px-3 pt-side-lead pb-3'

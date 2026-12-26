@@ -131,6 +131,7 @@ export function Breakdown({
       {wide ? (
         <ScrollArea
           key={`${by} ${period.start} ${period.end}`}
+          isBesidePage
           label={`Spending by ${by}`}
           data-side-scroller=''
           className='-mx-3 min-h-0 flex-1'

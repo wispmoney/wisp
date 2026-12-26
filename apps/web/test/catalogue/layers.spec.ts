@@ -674,7 +674,9 @@ test.describe('on a touch phone', () => {
     await swipeDrawerDown(page, layer(page));
   });
 
-  test('a dialog taller than the window scrolls to its buttons by touch', async ({page}) => {
+  test('a dialog taller than the window scrolls to its buttons by touch, and a pull past its top stays in it', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: PHONE.width, height: 150});
     await openCatalogue(page);
     await page.locator('[data-sample="dialog-open"]').tap();
@@ -685,6 +687,10 @@ test.describe('on a touch phone', () => {
     const box = await boxOf(dialog);
     await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height / 2}, -60);
     await expect(confirm).toBeInViewport({ratio: 1});
+    await expect(dialog.getByRole('group', {name: 'Delete this account?'})).toHaveCSS(
+      'overscroll-behavior-y',
+      'contain',
+    );
   });
 
   test('with a keyboard on a touch screen, the dialog draws the outline of its confirm button outside the fill', async ({

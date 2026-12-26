@@ -204,6 +204,7 @@ export function SchedulePage({
           wide && (
             <ScrollArea
               key={`${direction} ${day}`}
+              isBesidePage
               label='Expected payments'
               className={cn('-mx-3 max-h-side-height short:max-h-none', hidesList && 'invisible')}
               viewportClassName='px-3'
