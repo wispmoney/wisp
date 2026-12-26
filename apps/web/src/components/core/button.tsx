@@ -45,7 +45,11 @@ const VARIANTS = {
     'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-glyph',
   ),
   text: TEXT_VARIANT,
-  note: cn('hit-text', NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),
+  note: cn(
+    'hit-text focus-inside',
+    NOTE_LOOK,
+    'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4',
+  ),
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     TEXT_STATES,
@@ -175,13 +179,11 @@ export function InlineLink({
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {look?: 'action' | 'note'; children: ReactNode}) {
   const own =
-    look === 'action' ? INLINE_LINK.className : cn('hit-area hit-words active:bg-tint', NOTE_LOOK);
+    look === 'action'
+      ? INLINE_LINK.className
+      : cn(NOTE_LOOK, 'hit-area hit-words focus-ring focus-outside active:bg-tint');
   return (
-    <Link
-      data-variant={look === 'action' ? 'inline' : undefined}
-      className={cn(own, className)}
-      {...props}
-    >
+    <Link data-variant='inline' className={cn(own, className)} {...props}>
       <span>{children}</span>
     </Link>
   );

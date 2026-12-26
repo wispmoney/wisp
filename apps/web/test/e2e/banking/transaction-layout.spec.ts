@@ -10,12 +10,14 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  filterPanel,
   rowParts,
   test,
   transactionDetails,
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -30,7 +32,8 @@ import {
   wheelPage,
 } from '../../utils/layout';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"ASC"}')}`;
 
@@ -114,6 +117,104 @@ for (const width of [1440, 390])
       expect(await placesOf(page), `${filter} removed`).toEqual(places);
     }
   });
+
+test('a row names its account before the accounts have loaded, so its tag stays in place when they do', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: ['Example Current', 'Example Savings'].map((name, index) => ({
+      name,
+      transactions: [
+        shopRow(index, `2026-11-0${9 - index}`, {
+          tags: [{name: 'Example trip', color: 'blue' as const}],
+        }),
+      ],
+    })),
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {rows} = transactionList(page);
+  const lines = rowParts(rows).line;
+  const named = [
+    /^Groceries · Example Current · Example trip$/,
+    /^Groceries · Example Savings · Example trip$/,
+  ];
+  const release = await holdRequests(page, /\/bank-connections$/);
+  try {
+    await page.goto('/transactions');
+    await expect(lines).toHaveCount(2);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(lines).toHaveText(named);
+  } finally {
+    release();
+  }
+  await expect(filterPanel(page).trigger).toBeVisible();
+  await expect(lines).toHaveText(named);
+});
+
+test('while it is unknown whether there are more accounts, the only account in the list keeps a grey place, and its tag stays when the name comes', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        name: 'Example Current',
+        transactions: [shopRow(0, '2026-11-09', {tags: [{name: 'Example trip', color: 'blue'}]})],
+      },
+      {name: 'Example Savings', transactions: []},
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {line} = rowParts(transactionList(page).rows.first());
+  const account = line.getByText('Example Current');
+  const tag = line.getByText('Example trip');
+  const release = await holdRequests(page, /\/bank-connections$/);
+  let loading;
+  try {
+    await page.goto('/transactions');
+    await expect(tag).toBeVisible();
+    await expect(account).toBeHidden();
+    loading = await boxOf(tag);
+  } finally {
+    release();
+  }
+  await expect(account).toBeVisible();
+  expect(layoutShifts(loading, await boxOf(tag))).toEqual([]);
+});
+
+test('when the accounts fail to load on a first visit, the row names its account and its tag stays', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        name: 'Example Current',
+        transactions: [shopRow(0, '2026-11-09', {tags: [{name: 'Example trip', color: 'blue'}]})],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {line} = rowParts(transactionList(page).rows.first());
+  const tag = line.getByText('Example trip');
+  const release = await holdRequests(page, /\/bank-connections$/, {
+    then: (route) => fulfillError(route, 500),
+  });
+  let loading;
+  try {
+    await page.goto('/transactions');
+    await expect(tag).toBeVisible();
+    loading = await boxOf(tag);
+  } finally {
+    release();
+  }
+  await expect(line.getByText('Example Current')).toBeVisible();
+  expect(layoutShifts(loading, await boxOf(tag))).toEqual([]);
+});
 
 test('a day has a total from two payments on, also when the list has loaded only the first of them', async ({
   page,

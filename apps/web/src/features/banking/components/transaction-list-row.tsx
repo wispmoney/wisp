@@ -15,7 +15,7 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
-import {MerchantLogoTile} from './merchant-logo-tile';
+import {PaymentMark} from './merchant-mark';
 
 const INSET = {
   padded: 'rounded-md px-3',
@@ -54,7 +54,7 @@ export function TransactionListRow({
         current ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
       )}
     >
-      <MerchantLogoTile transaction={transaction} />
+      <PaymentMark transaction={transaction} size='older' />
       <div className='@container flex min-w-0 flex-wrap items-center gap-x-3'>
         <div className='min-w-0 flex-[1_1_6rem]'>
           <p className='truncate text-body'>{resolveBankTransactionDisplayTitle(transaction)}</p>

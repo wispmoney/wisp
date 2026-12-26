@@ -5,7 +5,7 @@ import type {Ref} from 'react';
 import {FigureRoom} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
-import {MerchantMark} from '@/features/banking/components/merchant-mark';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
 
 import {useListedAmounts} from '../hooks/use-listed-amounts';
 import {shortDate} from '../utils/lines';
@@ -26,14 +26,15 @@ export function TransactionLinks({
   return (
     <FigureRoom as='column' longest={longest}>
       <RowList ref={ref} columns={2}>
-        {items.map(({transaction, account, second}) => (
+        {items.map(({transaction, account, isAccountAwaited, second}) => (
           <li key={transaction.id} className='@container/rows min-h-row'>
             <RowLink
               look='list'
-              leading={<MerchantMark transaction={transaction} />}
+              leading={<PaymentMark transaction={transaction} />}
               {...drawTransaction({
                 transaction,
                 account,
+                isAccountAwaited,
                 second,
                 dateInDetail: shortDate(
                   transaction.date,

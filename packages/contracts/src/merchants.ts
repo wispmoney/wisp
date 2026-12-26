@@ -54,6 +54,11 @@ export type MerchantGroupListItem = {
 	kind: MerchantGroupKind;
 	/** Path of a logo of the group's brands, null when no confirmed logo exists. */
 	logoUrl: string | null;
+	/**
+	 * The category most of its spending is in, over the rows counted here; without categorized spending, the category
+	 * most of the money received is in. Null when neither has a category.
+	 */
+	mainCategory: BankTransactionCategory | null;
 	/** Payments minus refunds; negative when more was refunded than paid. */
 	spent: string;
 	/** Money received that is not a refund, such as pay or a friend paying back. */
@@ -172,7 +177,7 @@ export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'k
 	count: number;
 	/** The logo's main colour as `#rrggbb`; null without a logo, or when it has too little colour. */
 	logoColor: string | null;
-	/** The category most of its spending in the period went to; null when none of that has a category. */
+	/** As in the merchant list, over the period. */
 	mainCategory: BankTransactionCategory | null;
 	/** Nothing was paid to it before this period. */
 	isNew: boolean;

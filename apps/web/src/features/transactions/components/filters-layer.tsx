@@ -7,7 +7,10 @@ import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {listTotalsQueryOptions} from '@/features/banking/api/use-bank-transaction-ledger';
+import {BANK_TRANSACTION_FILTER_KEYS} from '@/features/banking/types/bank-transaction';
+import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {showTransactionsLabel} from '@/features/banking/utils/transaction-filter-list';
+import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
@@ -65,6 +68,8 @@ export function FiltersLayer({
   const [draft, setDraft] = useState(filters);
   const [amountText, setAmountText] = useState<AmountText>(() => amountTextOf(filters));
   const [facet, setFacet] = useState<Facet | undefined>(direct);
+  const [resets, setResets] = useState(0);
+  useMerchantOptions('', open);
   const {showsAccountFilter} = useActiveBankAccounts();
   const amount = readAmountText(amountText);
   const typingSettled = useDebouncedValue(amountText) === amountText;
@@ -79,7 +84,18 @@ export function FiltersLayer({
   const matches = error || count.isPlaceholderData ? undefined : count.data?.count;
 
   const patch = (change: Partial<Filters>) => setDraft((current) => ({...current, ...change}));
+  const canReset = () => {
+    const hasAmount = amountText.exact || amountText.min !== '' || amountText.max !== '';
+    if (facet) return facet === 'amount' ? hasAmount : isFilterSet(draft[facet]);
+    return (
+      hasAmount ||
+      BANK_TRANSACTION_FILTER_KEYS.some(
+        (key) => key !== 'search' && key !== 'amount' && isFilterSet(draft[key]),
+      )
+    );
+  };
   const reset = () => {
+    setResets(resets + 1);
     if (facet === 'amount') setAmountText({exact: false, min: '', max: ''});
     else if (facet) patch({[facet]: undefined});
     else {
@@ -110,7 +126,7 @@ export function FiltersLayer({
     const props = {filters: draft, onChange: patch};
     switch (facet) {
       case 'date':
-        return <DatesPane {...props} today={today} />;
+        return <DatesPane key={resets} {...props} today={today} />;
       case 'merchantGroup':
         return (
           <MerchantPane
@@ -158,7 +174,7 @@ export function FiltersLayer({
       onBack={facet && !direct ? () => setFacet(undefined) : undefined}
       footer={
         <>
-          <Button variant='text' onClick={reset}>
+          <Button variant='text' locked={!canReset()} onClick={reset}>
             Reset
           </Button>
           <div className='@container flex-[1_1_10rem]'>

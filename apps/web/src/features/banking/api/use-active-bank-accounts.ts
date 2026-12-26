@@ -1,6 +1,8 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {useMemo} from 'react';
 
+import {useKnownSize} from '@/hooks/use-known-size';
+
 import {transactionAccountName} from '../utils/bank-account-name';
 import {useAccountNames} from './use-account-names';
 import {useHeldBankConnections} from './use-held-bank-connections';
@@ -14,6 +16,9 @@ export type ActiveBankAccount = {
 
 type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
   Parameters<typeof transactionAccountName>[0];
+
+const countAccounts = (rows: NamedByAccount[]) =>
+  new Set(rows.map(({bankAccountId}) => bankAccountId)).size;
 
 export const useActiveBankAccounts = () => {
   const {bankConnections, failure, isPending} = useHeldBankConnections();
@@ -30,8 +35,14 @@ export const useActiveBankAccounts = () => {
 
   const accountNameOf = (transaction: NamedByAccount) =>
     names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
-  const rowAccount = (transaction: NamedByAccount) =>
-    accounts.length < 2 ? null : accountNameOf(transaction);
+  const count = useKnownSize('active-accounts', bankConnections && accounts.length);
+  const isCountLost = failure !== undefined && count === undefined;
+  const countWith = (rows: NamedByAccount[]) =>
+    bankConnections ? accounts.length : Math.max(count ?? 0, countAccounts(rows));
+  const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) =>
+    countWith(rows) < 2 && !isCountLost ? null : accountNameOf(transaction);
+  const awaitsAccounts = (rows: NamedByAccount[]) =>
+    isPending && count === undefined && countWith(rows) < 2;
 
   const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 
@@ -39,6 +50,7 @@ export const useActiveBankAccounts = () => {
     accounts,
     accountNameOf,
     rowAccount,
+    awaitsAccounts,
     showsAccountFilter,
     isPending,
     failure,

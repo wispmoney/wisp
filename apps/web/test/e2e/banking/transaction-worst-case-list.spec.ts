@@ -32,6 +32,7 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   visibleText,
 } from '../../utils/layout';
@@ -312,7 +313,9 @@ for (const theme of ['light', 'dark'] as const) {
       const list = transactionList(page);
       const placeholders = page.getByRole('main').locator('[aria-busy="true"] [data-bone-row]');
       const releaseList = await holdRequests(page, /\/bank-transactions\?/);
+      const loading = page.getByRole('main').locator('[aria-busy="true"] [data-group-heading]');
       let placeholder: number;
+      let heading;
       try {
         await page.clock.setFixedTime(TODAY);
         await page.setViewportSize({width, height: 900});
@@ -322,6 +325,7 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
         placeholder = Math.round((await boxOf(placeholders.first())).height);
+        heading = await boxOf(loading.first());
       } finally {
         releaseList();
       }
@@ -329,6 +333,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list.dayTotals).toHaveCount(2);
       const row = await boxOf(rowParts(list.rows.nth(5)).open);
       expect(placeholder, `${width}px placeholder`).toBe(Math.round(row.height));
+      const arrived = await boxOf(list.dayHeadings.first().locator('xpath=..'));
+      expect(layoutShifts(heading, arrived), "the first day's heading").toEqual([]);
     });
 
     test(`fits the worst-case rows, day totals and side totals at ${width}px in ${theme}`, async ({

@@ -4,7 +4,7 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {test as base, expect, paymentDetails} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {noteFromAnotherDevice, recordNoteSaves, savedNote} from '../../utils/notes';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 import {detail, openSeries} from '../../utils/upcoming';
 
 const HOTEL = 'Example Hotel';
@@ -156,13 +156,16 @@ test.describe('a payment’s note', () => {
     }
     const failure = page.getByText("Couldn't save the note. Try again.");
     await expect(failure).toBeVisible();
+    await expect(toasts(page)).toContainText(HOTEL);
     expect(await countAfterToasts(page, failure)).toBe(1);
     await expect(note).toHaveValue('Two nights');
 
     await page.unroute(url);
+    await setToastsPaused(page, true);
     await note.focus();
     await note.blur();
     await expect(root.getByRole('status').getByText('Saved')).toBeVisible();
+    await expect(failure).toBeHidden();
     expect(await savedNote(page, hotel)).toBe('Two nights');
   });
 });
