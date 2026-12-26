@@ -8,7 +8,9 @@ type DroppedFile = {name: string; content: string | number[]};
 export function statementImport(page: Page) {
   const addData = addDataPage(page);
   const {root: sheet, importStatements, goesOn} = addData;
-  const importButton = sheet.getByRole('button', {name: /^Import ([\d,]+ transactions?|this file|these files)$/});
+  const importButton = sheet.getByRole('button', {
+    name: /^Import ([\d,]+ transactions?|this file|these files)$/,
+  });
   return {
     sheet,
     leave: () => addData.leave(),
