@@ -14,7 +14,7 @@ Rules for code that writes values computed from bank transactions: categories, o
 - Undoing one: `docs/corrections-and-undo.md`.
 - A correction changes only that row and the rows the user selected. A past manual choice is never applied to new, re-synced or re-processed sibling rows; it reaches the model only as a history hint. Migrations and scripts that write categories mirror the field resets in `src/app/modules/banking/categorization/category-fields.ts` exactly and leave rows that were not selected alone.
 - Each write path has its own provenance marker. The own-transfer rule writes `categoryProvider = 'own-transfer'` with rule version `own-transfer-category-v1` and no `categorySource` (`src/app/modules/banking/own-transfer/own-transfer-category.ts`); applied follow-ups write `HISTORY`; the model writes `AI`; the user writes `MANUAL`. A new path that reuses another's markers cannot be told apart from it by a later cleanup.
-- Decisions about groups computed on read store the decided member ids. A hidden recurring series keeps the payments it was hidden on (`src/app/modules/banking/recurring/recurring-series-hide.entity.ts`), because a series' key changes when it is reclassified.
+- Decisions about groups computed on read store the decided member ids. A hidden or cancelled recurring series keeps the payments it was decided on (`src/app/modules/banking/recurring/recurring-series-decision.entity.ts`), because a series' key changes when it is reclassified.
 
 ## Writes
 

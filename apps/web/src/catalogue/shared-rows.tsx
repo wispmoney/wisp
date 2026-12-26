@@ -681,9 +681,17 @@ function SwitchRows() {
         <Switch
           data-sample='switch-saving'
           label='Weekly summary'
-          detail='Saving…'
+          detail='Sent on Monday'
           checked
-          disabled
+          saving
+          onCheckedChange={nothing}
+        />
+        <Switch
+          data-sample='switch-why-off'
+          label='Weekly summary'
+          detail='Sent on Monday'
+          checked
+          whyOff='Offline · Connect to change this'
           onCheckedChange={nothing}
         />
         <Switch
@@ -695,6 +703,18 @@ function SwitchRows() {
           onCheckedChange={nothing}
         />
         <Switch label={LONG_NAME} detail={UNBROKEN} checked onCheckedChange={nothing} />
+      </Specimen>
+      <Specimen state='Room held for the longest line'>
+        <div className='w-44'>
+          <Switch
+            data-sample='switch-line-room'
+            label='Weekly summary'
+            detail='Sent on Monday'
+            lineRoom='Offline · Connect to change this'
+            checked
+            onCheckedChange={nothing}
+          />
+        </div>
       </Specimen>
     </Specimens>
   );

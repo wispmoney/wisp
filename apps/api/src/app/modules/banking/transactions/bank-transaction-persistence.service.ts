@@ -33,7 +33,7 @@ import {manualCategoryValues, modelCategorizableSql, syncRecheckValues} from '..
 import {leaveEditedRowsOutOfUndo, lockOwnedTransactions} from '../corrections/correction-records';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
+import {replaceDecidedSeriesPayments} from '../recurring/recurring-series-decisions';
 import type {FinalSyncDays, SyncCoverage} from '../sync/sync-coverage';
 import {type CarryRow, pickCarryTargets} from '../sync/sync-sweep';
 import {BankTransactionTag} from '../tags/bank-transaction-tag.entity';
@@ -807,7 +807,7 @@ export class BankTransactionPersistenceService {
 			if (applied.ownTransferOverride) recomputeIds.push(target);
 		}
 
-		await replaceHiddenSeriesPayments(
+		await replaceDecidedSeriesPayments(
 			repository.manager,
 			ownerId,
 			bankAccount.id,
@@ -885,7 +885,7 @@ export class BankTransactionPersistenceService {
 			replaced.set(row.id, bankRows[index].id);
 		}
 		if (replaced.size > 0) {
-			await replaceHiddenSeriesPayments(repository.manager, ownerId, imported.id, replaced);
+			await replaceDecidedSeriesPayments(repository.manager, ownerId, imported.id, replaced);
 			await this.importedRowRecords.records.recordTakenOver(repository.manager, ownerId, imported.id, [
 				...replaced.keys(),
 			]);

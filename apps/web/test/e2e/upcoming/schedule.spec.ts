@@ -2,13 +2,20 @@ import type {Locator, Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {animationsSettled, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
   calendarDay,
+  cancelSwitch,
+  closeButton,
+  closeDetails,
   detail,
   figureOf,
+  hideSwitch,
   leftThisMonth,
+  properties,
   row,
   section,
 } from '../../utils/upcoming';
@@ -117,7 +124,7 @@ const phoneBill = (through: string) =>
     ),
   );
 
-test('a bill whose bank has no data for its day waits under that day, outside the total', async ({
+test('a bill whose bank has no data for its day waits under that day, outside the total, and its details say so too', async ({
   page,
   bankData,
 }) => {
@@ -131,7 +138,64 @@ test('a bill whose bank has no data for its day waits under that day, outside th
   await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
   await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
   await expect(row(section(page, 'Friday 20 November'), PHONE)).toContainText('Monthly');
+  await row(waiting, PHONE).getByRole('button').click();
+  await expect(properties(page).first()).toHaveText(
+    'ExpectedTue 20 OctNo data yet from Example Bank',
+  );
+  await expect(detail(page).getByText(/late/).filter({visible: true})).toHaveCount(0);
 });
+
+for (const width of [320, 390, 1440])
+  test(`at ${width}px the details of a bill waiting for its bank stay in place, with the focus, while a failed read of what the banks covered is tried again and succeeds, and name the bank at the next opening`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await bankData(phoneBill('2026-10-18'));
+    await at(page, '2026-10-22');
+    const coverage = '**/bank-connections/coverage?**';
+    let isDown = true;
+    await errorReply(page, coverage, {
+      when: () => isDown,
+      status: 404,
+      body: {statusCode: 404, message: 'Not found.'},
+    });
+    await page.goto('/upcoming');
+    const open = () => row(section(page, 'Tuesday 20 October'), PHONE).getByRole('button').click();
+    await open();
+    await expect(properties(page).first()).toHaveText('ExpectedTue 20 Oct');
+    const payments = detail(page).getByRole('list', {name: `Payments to ${PHONE}`});
+    await expect(payments).toBeVisible();
+    await expectLoaded(detail(page));
+    await animationsSettled(detail(page));
+    const places = () =>
+      Promise.all(
+        [properties(page).last(), hideSwitch(page), cancelSwitch(page), payments].map(boxOf),
+      );
+    const before = await places();
+    await hideSwitch(page).focus();
+    const release = await holdRequests(page, coverage);
+    isDown = false;
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      await expect.poll(() => release.held.length).toBe(1);
+      expect(await countAfterToasts(page, hideSwitch(page))).toBe(1);
+      await expect(hideSwitch(page)).toBeFocused();
+      const answered = page.waitForResponse(coverage);
+      release();
+      await (await answered).finished();
+      expect(await countAfterToasts(page, hideSwitch(page))).toBe(1);
+      await expect(hideSwitch(page)).toBeFocused();
+      expect(layoutShifts(before, await places())).toEqual([]);
+    } finally {
+      release();
+    }
+    await closeDetails(page);
+    await open();
+    await expect(properties(page).first()).toHaveText(
+      'ExpectedTue 20 OctNo data yet from Example Bank',
+    );
+  });
 
 test('a payment opened by its link closes without a Back step that opens it again', async ({
   page,
@@ -146,7 +210,7 @@ test('a payment opened by its link closes without a Back step that opens it agai
   await page.goto('/help');
   await page.goto(link);
   await expect(detail(page)).toContainText(PHONE);
-  await detail(page).getByRole('button', {name: 'Close details'}).click();
+  await closeButton(page).click();
   await expect(detail(page)).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/help$/);
@@ -179,7 +243,7 @@ for (const {press, address, shown} of [
 
     await page.goto('/');
     await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
-    await row(section(page, 'Late'), PHONE).getByRole('button').click();
+    await row(section(page, 'Late'), PHONE).getByRole('button').first().click();
     await expect(page).toHaveURL(/series=/);
     const link = page.url();
     await pressAndLeave();

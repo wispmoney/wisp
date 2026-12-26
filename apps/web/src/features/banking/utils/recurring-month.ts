@@ -62,7 +62,8 @@ export function nextMonthItems(lists: RecurringSeriesLists): MonthItem[] {
 export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
   return counted(lists)
     .filter(
-      ({thisMonth, nextMonth}) =>
+      ({status, thisMonth, nextMonth}) =>
+        status === 'ACTIVE' &&
         thisMonth.paid.length + thisMonth.due.length + nextMonth.due.length === 0,
     )
     .sort(

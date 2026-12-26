@@ -302,15 +302,19 @@ export const contentBox = (page: Page) =>
   });
 
 /** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
-export const scrollSettled = (scroller: Locator) =>
-  scroller.evaluate(async (element) => {
+const staysStill = (locator: Locator, by: 'scrollTop' | 'place') =>
+  locator.evaluate(async (element, by) => {
+    const read = () => (by === 'place' ? element.getBoundingClientRect().top : element.scrollTop);
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     for (let last = NaN, still = 0; still < 10;) {
       await frame();
-      still = element.scrollTop === last ? still + 1 : 0;
-      last = element.scrollTop;
+      still = read() === last ? still + 1 : 0;
+      last = read();
     }
-  });
+  }, by);
+
+export const scrollSettled = (scroller: Locator) => staysStill(scroller, 'scrollTop');
+export const placeSettled = (locator: Locator) => staysStill(locator, 'place');
 
 export const pageScrollSettled = (page: Page) => scrollSettled(pageScroller(page));
 
