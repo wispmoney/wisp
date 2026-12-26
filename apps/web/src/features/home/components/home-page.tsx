@@ -1,8 +1,9 @@
 import {getRouteApi} from '@tanstack/react-router';
 import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
-import type {ReactNode} from 'react';
+import {type ReactNode, useEffect} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
+import {useWide} from '@/components/core/use-wide';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
@@ -23,9 +24,11 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {writeStorage} from '@/utils/storage';
 
 import {useLatestTransactions} from '../api/use-home-reads';
 import {latestRows} from '../utils/section-counts';
@@ -39,14 +42,21 @@ const route = getRouteApi('/');
 
 export function HomePage() {
   const now = useNow();
+  const wide = useWide();
   const profile = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
+  const start = useHomeStart();
+  useForgetSectionLayout();
   return (
     <PageFrame
       className='mb-6'
       phoneRow={
         <>
-          <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
+          <BalanceButton
+            connections={bankConnections?.filter(isConnectedBank)}
+            failure={wide || start.connections ? undefined : start.failure}
+            now={now}
+          />
           <AddDataButton className='ml-auto' />
           <ProfileButton
             data-opener-part='title'
@@ -59,14 +69,20 @@ export function HomePage() {
     >
       <h1 className='sr-only'>Home</h1>
       <WaitingPage name='Home'>
-        <HomeBody />
+        <HomeBody start={start} />
       </WaitingPage>
     </PageFrame>
   );
 }
 
-function HomeBody() {
-  const search = route.useSearch();
+function useForgetSectionLayout() {
+  const accountId = useCurrentAccountId();
+  useEffect(() => {
+    if (accountId) writeStorage('local', `wisp-home-sections:${accountId}`, null);
+  }, [accountId]);
+}
+
+function useHomeStart() {
   const reporting = useReportingCurrency();
   const connectionsRead = useGetAllBankConnections();
   const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
@@ -77,9 +93,22 @@ function HomeBody() {
       section: {missing: !connections || !known, reads: [reporting]},
     },
   );
+  return {
+    settings: reporting.data,
+    connectionsRead,
+    isEmpty,
+    mayBeEmpty,
+    connections,
+    known,
+    failure,
+  };
+}
+
+function HomeBody({start}: {start: ReturnType<typeof useHomeStart>}) {
+  const search = route.useSearch();
+  const {settings, connectionsRead, isEmpty, mayBeEmpty, connections, known, failure} = start;
   if (isEmpty) return <NoDataHome />;
 
-  const {data: settings} = reporting;
   const band = bandOf(known ? settings : undefined);
   const sections = (
     <HomeSections
@@ -109,12 +138,13 @@ function bandOf(settings: ReportingCurrency | undefined) {
 }
 
 function FirstFetch({connections, children}: {connections: BankConnection[]; children: ReactNode}) {
+  const wide = useWide();
   const {data, isError} = useLatestTransactions();
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
     <HomeStack startsWithText>
       <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
-      <LoadingSection part='latest' count={latestRows({standsOut: 0, due: 1})} still />
+      <LoadingSection part='latest' count={latestRows(wide)} still />
     </HomeStack>
   ) : (
     children

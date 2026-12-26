@@ -1,3 +1,4 @@
+import {PERIOD_INTERVALS} from '@wisp/contracts';
 import {isValid, parseISO} from 'date-fns';
 import {z} from 'zod';
 
@@ -14,3 +15,12 @@ export const accountsParam = lenientListParam(z.string().uuid())
   .pipe(z.array(z.string()).min(1))
   .optional()
   .catch(undefined);
+
+export const periodParams = {
+  interval: z.enum(PERIOD_INTERVALS).optional().catch(undefined),
+  period: dayParam,
+  to: dayParam,
+};
+
+type PeriodParams = typeof periodParams;
+export type PeriodSearch = {[Name in keyof PeriodParams]?: z.infer<PeriodParams[Name]>};

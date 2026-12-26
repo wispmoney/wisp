@@ -1,10 +1,17 @@
 import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
+import {useEffect, useRef} from 'react';
 
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
+import {WordBone} from '@/components/core/line-bone';
+import {RowBones} from '@/components/core/row-bones';
 import {SmallCents} from '@/components/core/total';
+import {useRetry} from '@/components/core/use-retry';
+import {describeFailure} from '@/components/shared/load-failure';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
@@ -19,6 +26,9 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
+
+import {useRememberedRoom} from '../hooks/use-remembered-room';
+import {rememberSectionCounts} from '../utils/section-counts';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -44,7 +54,53 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
   return {total, accounts, day: balanceDays(connections)?.oldest};
 }
 
-export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
+export function BalanceButton({connections, failure, now}: BalanceProps) {
+  return failure ? (
+    <FailedBalance failure={failure} />
+  ) : (
+    <BalanceLink connections={connections} now={now} />
+  );
+}
+
+function FailedBalance({failure}: {failure: Failure}) {
+  const root = useRef<HTMLDivElement>(null);
+  const {retrying, tries, retry} = useRetry(root, failure.retry);
+  const {offline} = describeFailure(failure.error);
+  return (
+    <div className='relative min-w-0 flex-1 font-text'>
+      <span aria-hidden className='invisible flex min-h-control flex-col justify-center'>
+        <small className='text-detail'>{'\u00a0'}</small>
+        <strong className='flex'>
+          <Figure size='portfolio' longest={{text: '0'}}>
+            {'\u00a0'}
+          </Figure>
+        </strong>
+      </span>
+      <div
+        ref={root}
+        data-opener-part='balance'
+        className='absolute inset-0 flex flex-col items-start justify-center'
+      >
+        <small key={tries} role='alert' className='block max-w-full truncate text-detail text-ink'>
+          {offline ? "You're offline" : "Couldn't load your balance"}
+        </small>
+        <Button
+          variant='text'
+          height='line'
+          data-retry
+          busy={retrying}
+          busyLabel='Trying again…'
+          waitsAt='start'
+          onClick={retry}
+        >
+          Try again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BalanceLink({connections, now}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
   const balance = useBalance(connections, now);
   const banksToCheck = useBanksToCheck();
@@ -82,7 +138,14 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
   );
 }
 
-export function BalanceColumn({connections, failure, now}: BalanceProps) {
+type AccountsRoom = {total: number; count: number; height: number};
+
+export function BalanceColumn({
+  connections,
+  failure,
+  now,
+  accounts,
+}: BalanceProps & {accounts: AccountsRoom}) {
   const balance = useBalance(connections, now);
   return (
     <section
@@ -92,21 +155,39 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
       className='font-text'
     >
       {!balance && failure ? (
-        <div className='flex items-start gap-3'>
-          <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
-          <AddDataButton />
-        </div>
+        <HoldRoom
+          room={[<BalanceDetail key='detail' balance={undefined} now={now} accounts={accounts} />]}
+        >
+          <div className='flex items-start gap-3'>
+            <FailedLoad title="Couldn't load your balance" failure={failure} className='flex-1' />
+            <AddDataButton />
+          </div>
+        </HoldRoom>
       ) : (
-        <BalanceDetail balance={balance} now={now} />
+        <BalanceDetail balance={balance} now={now} accounts={accounts} />
       )}
     </section>
   );
 }
 
-function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+function BalanceDetail({
+  balance,
+  now,
+  accounts,
+}: {
+  balance: ReturnType<typeof useBalance>;
+  now: number;
+  accounts: AccountsRoom;
+}) {
   const linkFrom = useOpenerLinks('balance');
   const names = useAccountNames();
   const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
+  const figure = useRememberedRoom<HTMLParagraphElement>('balanceRoom', balance !== undefined);
+  const list = useRememberedRoom<HTMLUListElement>('accountsRoom', balance !== undefined);
+  const count = balance?.accounts.length;
+  useEffect(() => {
+    if (count !== undefined) rememberSectionCounts({accounts: count});
+  }, [count]);
   return (
     <>
       <div className='flex items-start gap-3'>
@@ -118,7 +199,11 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p className='flex text-ink'>
+          <p
+            ref={figure}
+            style={!balance && accounts.total ? {height: accounts.total} : undefined}
+            className='flex text-ink'
+          >
             <Figure size='side-total' longest={totalText(balance)}>
               <BalanceTotal balance={balance} />
             </Figure>
@@ -126,31 +211,47 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
         </Link>
         <AddDataButton />
       </div>
-      {balance?.day && (
-        <p className='mt-1 text-detail text-ink-quiet'>Updated {shortDate(balance.day, now)}</p>
+      {(!balance || balance.day) && (
+        <p className='mt-1 flex text-detail text-ink-quiet'>
+          {balance?.day ? `Updated ${shortDate(balance.day, now)}` : <WordBone className='w-24' />}
+        </p>
       )}
-      <ul className='mt-4 border-t border-rule'>
-        {balance?.accounts.map(({account, bank}) => {
-          const money = accountBalance(account);
-          const amount = money ? formatMoney(money.amount, money.currency) : '—';
-          return (
-            <li key={account.id} className='flex min-h-row border-b border-rule'>
-              <Link
-                {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
-                className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
-              >
-                <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
-                  <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
-                  <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
-                </span>
-                <Figure size='control' longest={{text: amount}} className='ml-auto'>
-                  {amount}
-                </Figure>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {!balance && (
+        <div
+          style={accounts.height ? {height: accounts.height} : undefined}
+          className='mt-4 overflow-hidden border-t border-rule'
+        >
+          <RowBones count={accounts.count} />
+        </div>
+      )}
+      {balance && (
+        <ul ref={list} className='mt-4 border-t border-rule'>
+          {balance.accounts.map(({account, bank}) => {
+            const money = accountBalance(account);
+            const amount = money ? formatMoney(money.amount, money.currency) : '—';
+            return (
+              <li key={account.id} className='flex min-h-row border-b border-rule'>
+                <Link
+                  {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
+                  className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
+                >
+                  <span className='flex min-w-0 flex-[1_1_7.5rem] items-center gap-2.5'>
+                    <BankMark
+                      round
+                      name={bank.name}
+                      artwork={artwork(bank.name, bank.connection)}
+                    />
+                    <span className='min-w-0 wrap-anywhere'>{names.get(account.id)}</span>
+                  </span>
+                  <Figure size='control' longest={{text: amount}} className='ml-auto'>
+                    {amount}
+                  </Figure>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }

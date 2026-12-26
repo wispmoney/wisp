@@ -6,17 +6,13 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
-import {
-  type DayRange,
-  neighbour,
-  periodAround,
-  rangeProblem,
-} from '@/features/banking/utils/report-period';
 import {datedRangeLabel} from '@/utils/day-labels';
 import {monthDates} from '@/utils/month';
 
-import type {TrendsSearch} from '../types/trends-search';
-import type {CalendarPeriod} from './spending-period';
+import type {PeriodSearch} from '../types/report-search';
+import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
+
+export type CalendarPeriod = string | number;
 
 export type ShownPeriod = {
   query: ReportPeriodQuery;
@@ -27,7 +23,7 @@ export type ShownPeriod = {
   isRunning: boolean;
 };
 
-type Calendar = {today: string; startDay: number};
+export type Calendar = {today: string; startDay: number};
 
 const isCalendarMonth = ({interval, start}: Pick<ShownPeriod, 'interval' | 'start'>) =>
   interval === 'month' && start.endsWith('-01');
@@ -50,7 +46,7 @@ function shown(interval: PeriodInterval, {from, to}: DayRange, today: string): S
 }
 
 export function shownPeriod(
-  {interval = 'month', period, to}: Pick<TrendsSearch, 'interval' | 'period' | 'to'>,
+  {interval = 'month', period, to}: PeriodSearch,
   {today, startDay}: Calendar,
 ): ShownPeriod {
   if (period && period <= today) {
@@ -70,11 +66,7 @@ export function besidePeriod(
   return shown(interval, neighbour(interval, {from: start, to: end}, direction, startDay), today);
 }
 
-export const periodSearch = ({
-  interval,
-  period,
-  to,
-}: ReportPeriodQuery): Pick<TrendsSearch, 'interval' | 'period' | 'to'> => ({
+export const periodSearch = ({interval, period, to}: ReportPeriodQuery): PeriodSearch => ({
   interval: interval === 'month' ? undefined : interval,
   period,
   to,
@@ -92,15 +84,6 @@ export const calendarSearch = (period: CalendarPeriod) =>
     ? ({interval: 'year', period: `${period}-01-01`} as const)
     : {period: `${period}-01`};
 
-export function periodOnTab(search: TrendsSearch, {today, startDay}: Calendar) {
-  if (search.tab !== 'cash' || !search.period?.endsWith('-01'))
-    return {period: shownPeriod(search, {today, startDay}), startDay};
-  const calendar = {today, startDay: 1};
-  const period = shownPeriod(search, calendar);
-  const at = calendarPeriodOf(period);
-  return {period: at === null ? period : shownPeriod(calendarSearch(at), calendar), startDay: 1};
-}
-
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
 }
@@ -112,7 +95,7 @@ export function comparisonsOf({interval}: ShownPeriod): readonly SpendingCompari
   );
 }
 
-export function comparisonOf(compare: TrendsSearch['compare'], period: ShownPeriod) {
+export function comparisonOf(compare: SpendingComparison | undefined, period: ShownPeriod) {
   const offered = comparisonsOf(period);
   return compare && offered.includes(compare) ? compare : offered[0];
 }

@@ -1,5 +1,5 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {useEffect, useEffectEvent, useLayoutEffect, useState} from 'react';
+import {type ComponentProps, useEffect, useEffectEvent, useLayoutEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {TextLink} from '@/components/core/button';
@@ -15,8 +15,10 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
-import type {Against} from '@/features/banking/utils/against';
+import {type Against, againstOf} from '@/features/banking/utils/against';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {noData} from '@/features/banking/utils/no-data';
+import {type ShownPeriod, comparisonOf, comparisonsOf} from '@/features/banking/utils/shown-period';
 import {type SpendingDay, chosenAccounts} from '@/features/banking/utils/spending-days';
 import {
   reportingCurrencyKnown,
@@ -28,6 +30,7 @@ import {useIsInTime} from '@/hooks/use-is-in-time';
 import type {KeptRoom} from '@/hooks/use-kept-room';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {usePickedDay} from '@/hooks/use-picked-day';
 import {dayLabel} from '@/utils/day-labels';
 
 import {
@@ -43,9 +46,7 @@ import {useInOrder} from '../hooks/use-in-order';
 import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {LISTS} from '../utils/list-names';
-import {noData} from '../utils/no-data';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
-import {type ShownPeriod, comparedName, comparisonOf, comparisonsOf} from '../utils/shown-period';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
 import {MerchantColumn} from './merchant-details';
@@ -286,7 +287,7 @@ export function SpendingReport({
           className='@container'
         >
           {notesAbove}
-          <SpendingReading
+          <PickedReading
             key={round}
             part={PART}
             today={today}
@@ -345,6 +346,13 @@ export function SpendingReport({
   );
 }
 
+function PickedReading({
+  openDay,
+  ...reading
+}: Omit<ComponentProps<typeof SpendingReading>, 'pickedDay'> & {openDay: string | undefined}) {
+  return <SpendingReading pickedDay={usePickedDay(openDay)} {...reading} />;
+}
+
 function useAgainst({
   period,
   comparison,
@@ -358,12 +366,11 @@ function useAgainst({
   startDay: number;
   onChange: (value: SpendingComparison) => void;
 }): Against {
-  const name = comparedName(period, comparison, {today, startDay});
+  const against = againstOf(period, comparison, {today, startDay});
+  const {name} = against;
   const isOffered = comparisonsOf(period).length > 1;
   return {
-    value: comparison,
-    name,
-    title: comparison === 'usual' ? 'Usual' : name,
+    ...against,
     roundsSmallChanges: true,
     choice: isOffered ? (
       <ComparisonChoice period={period} value={comparison} name={name} onChange={onChange} />

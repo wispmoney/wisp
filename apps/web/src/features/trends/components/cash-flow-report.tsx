@@ -2,10 +2,10 @@ import {ChevronRight} from 'lucide-react';
 
 import {LinkEnd, TextLink} from '@/components/core/button';
 import {BandMessage} from '@/components/shared/band-message';
+import {type ShownPeriod, calendarPeriodOf} from '@/features/banking/utils/shown-period';
 import {formatMonth} from '@/utils/month';
 
 import type {TrendsSearch} from '../types/trends-search';
-import {type ShownPeriod, calendarPeriodOf} from '../utils/shown-period';
 import {spendingComparison, spendingPeriod} from '../utils/spending-period';
 import {cashFlowSearch} from '../utils/trends-links';
 import {CashFlowTab} from './cash-flow-tab';

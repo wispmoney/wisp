@@ -1,46 +1,61 @@
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useState} from 'react';
+import {type ComponentProps, type ReactNode, useEffect, useRef, useState} from 'react';
 
-import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
-import {LoadingTogether} from '@/components/shared/list-section';
 import {usePageContent} from '@/components/shared/page-status';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {periodDrill} from '@/features/banking/utils/drill-links';
+import {noData} from '@/features/banking/utils/no-data';
+import {shownPeriod} from '@/features/banking/utils/shown-period';
+import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useHeldAnswer} from '@/hooks/use-held-answer';
 import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useNow} from '@/hooks/use-now';
 import {useFocusOpener} from '@/hooks/use-opener';
+import {usePickedDay} from '@/hooks/use-picked-day';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useFirstVisit} from '../hooks/use-first-visit';
-import {dueRowCount, dueSoon} from '../utils/due-soon';
+import {countedDays, periodDays} from '../utils/counted-days';
+import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
 import {
+  STANDS_OUT_ROWS,
+  categoryRowCount,
   hasSectionCounts,
   latestRows,
   readSectionCounts,
   rememberSectionCounts,
 } from '../utils/section-counts';
-import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
-import {ArrangeHome} from './arrange-home';
+import {type HomeSectionKey, latestHeading} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
+import {ByCategory} from './by-category';
 import {ComingUp} from './coming-up';
-import {FailedSection, LoadingSection} from './home-section';
+import {CountedRange} from './counted-range';
+import {HomeBones} from './home-bones';
+import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
 import {HomeStack} from './home-stack';
+import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsYou} from './needs-you';
 import {SpendingPanel} from './spending-panel';
 import {StandsOut} from './stands-out';
+
+const FIGURES: readonly HomeSectionKey[] = ['categories', 'standsOut'];
+const RESTS_AFTER_MS = 120;
 
 export function HomeSections({
   connections,
@@ -60,27 +75,35 @@ export function HomeSections({
   mayBeEmpty: boolean;
 }) {
   const today = useLocalDate();
-  const [layout, setLayout] = useSectionLayout();
+  const startDay = useMonthStartDay();
   const now = useNow();
-  const onScreen = layout.order.filter(
-    (key) => !layout.hidden.includes(key) && !(key === 'standsOut' && band),
-  );
+  const wide = useWide();
   const hasBand = band !== undefined;
+  const onScreen = (keys: HomeSectionKey[]) =>
+    keys.filter((key) => !(hasBand && FIGURES.includes(key)));
+  const main = onScreen(
+    wide ? ['needs', 'latest'] : ['categories', 'needs', 'standsOut', 'coming', 'latest'],
+  );
+  const side = onScreen(wide ? ['categories', 'standsOut', 'coming'] : []);
+  const sections = [...main, ...side];
   const [earlier, setEarlier] = useState(() => ({hasBand, counts: readSectionCounts()}));
   if (earlier.hasBand !== hasBand) setEarlier({hasBand, counts: readSectionCounts()});
-  const counts = hasSectionCounts(onScreen) ? readSectionCounts() : earlier.counts;
+  const counts = hasSectionCounts(sections) ? readSectionCounts() : earlier.counts;
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
   const accepted = useFiguresCurrencyAccepted();
   const isVisitInTime = useIsInTime('visit');
 
-  const period = search.period ? {interval: 'month' as const, period: search.period} : undefined;
-  const scope = {accounts: search.accounts, period};
+  const calendar = {today, startDay};
+  const isAsked = search.period !== undefined;
+  const asked = shownPeriod(search, calendar);
+  const {accounts} = search;
+  const scope = {accounts, period: isAsked ? asked.query : undefined};
   const reading = useSpendingReading(today, scope);
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
-  const latest = useLatestTransactions();
-  const isEmptyKnown = !mayBeEmpty || Boolean(latest.data?.total);
+  const everything = useLatestTransactions();
+  const isEmptyKnown = !mayBeEmpty || Boolean(everything.data?.total);
   const isBelieved = (hasData: boolean) => hasData || isEmptyKnown;
   const {
     needs,
@@ -95,11 +118,11 @@ export function HomeSections({
 
   useFocusOpener();
   const comingFailure = useHeldFailure(recurring);
-  const latestFailure = useHeldFailure(latest);
-  const all = useSpendingReading(today, {accounts: undefined, period});
+  const all = useSpendingReading(today, {...scope, accounts: undefined});
   const {coverage, pace, hasNotes, isRoomKnown, ...notes} = useSpendingNotes({
     today,
     scope,
+    periodEnd: isAsked ? asked.end : undefined,
     reading,
     all,
     isCurrencyKnown: known,
@@ -109,6 +132,7 @@ export function HomeSections({
     areNamesRead: connectionsRead.fetchStatus !== 'fetching',
     isInTime: isVisitInTime,
   });
+  const period = isAsked || !pace ? asked : shownPeriod({period: pace.start}, calendar);
   const awaited = useAwaitedBanks({
     today,
     coverage: coverage.data,
@@ -116,9 +140,29 @@ export function HomeSections({
   });
   const fallbackCurrency = reading.data?.baseCurrency ?? settings?.currency ?? 'EUR';
   const spendingFailure = useHeldFailure(reading, {
-    scope: JSON.stringify([search.period, search.accounts]),
+    scope: JSON.stringify(scope),
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
+
+  const pickedDay = usePickedDay(search.day);
+  const chart = useRef<HTMLDivElement>(null);
+  const inPeriod = pace && periodDays(pace, today);
+  const counted = (inPeriod && countedDays(inPeriod, pickedDay.day)) ?? undefined;
+  const restedDay = useDebouncedValue(
+    counted?.isPicked ? counted.through.date : undefined,
+    RESTS_AFTER_MS,
+  );
+  const listPeriod = JSON.stringify(scope);
+  const latestTo = restedDay ?? (isAsked && !asked.isRunning ? asked.end : undefined);
+  const latest = useLatestTransactions({to: latestTo, accounts});
+  const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo ?? ''}`});
+  const listed = useHeldAnswer(isEmptyKnown ? latest.answer : undefined, listPeriod);
+  const isPart = isAsked || counted?.isPicked;
+  const allTransactions: TransactionsSearch = {
+    ...(isPart && periodDrill(period.start, counted?.through.date ?? period.end)),
+    ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
+  };
+
   const standsOut =
     known &&
     standsOutRead.data &&
@@ -129,172 +173,219 @@ export function HomeSections({
   const standsOutFailure = useHeldFailure(standsOutRead, {
     section: {missing: !standsOut, reads: [reporting]},
   });
-  const standsOutRows = band
-    ? 0
-    : (standsOut?.items.length ?? (standsOutFailure ? 1 : counts.standsOut));
-  const dueRead = recurring.data && dueSoon(recurring.data, today);
-  const due = dueRead && isBelieved(dueRowCount(dueRead) > 0) ? dueRead : undefined;
-  const dueRows = due && dueRowCount(due);
-  const rows = latestRows({
-    standsOut: standsOutRows,
-    due: dueRows ?? (comingFailure ? 1 : counts.due),
-  });
-  const transactions = isEmptyKnown ? latest.data?.transactions.slice(0, rows) : undefined;
+  const dueRead = recurring.data && dueRows(dueSoon(recurring.data, today));
+  const due = dueRead && isBelieved(dueRead.shown.length > 0) ? dueRead : undefined;
 
-  useEffect(() => {
-    if (hasNotes !== undefined && !search.period)
-      rememberSectionCounts({hasNotes: Number(hasNotes)});
-  }, [hasNotes, search.period]);
-  const latestCount = transactions?.length;
-  const wide = useWide();
-  const balanceFailed = !wide && failure !== undefined && !connections;
-  const standsOutCount = standsOut?.items.length;
+  const rows = latestRows(wide);
+  const categoriesView = accounts ? 'chosenCategories' : 'categories';
+  const hasSeenChosen = Boolean(accounts) && counts.chosenCategories >= 0;
+  const latestCount = everything.data && Math.min(rows, everything.data.transactions.length);
+  const standsOutCount = standsOut && Math.min(STANDS_OUT_ROWS, standsOut.items.length);
+  const dueCount = due?.shown.length;
+  const categoryCount = !isAsked && pace ? categoryRowCount(pace.categories.length).all : undefined;
   const isRead = connections !== undefined;
   useEffect(() => {
+    if (hasNotes !== undefined && !isAsked) rememberSectionCounts({hasNotes: Number(hasNotes)});
+  }, [hasNotes, isAsked]);
+  useEffect(() => {
     if (!isRead) return;
+    if (categoryCount !== undefined) rememberSectionCounts({[categoriesView]: categoryCount});
     if (latestCount !== undefined) rememberSectionCounts({latest: latestCount});
     if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
-    if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
-  }, [isRead, latestCount, standsOutCount, dueRows]);
+    if (dueCount !== undefined) rememberSectionCounts({due: dueCount});
+  }, [isRead, categoriesView, categoryCount, latestCount, standsOutCount, dueCount]);
 
-  const isAnswered: Record<HomeSectionKey, boolean> = {
-    needs: Boolean(needs ?? needsFailure),
-    standsOut: Boolean(standsOut ?? standsOutFailure),
-    coming: Boolean(due ?? comingFailure),
-    latest: Boolean(transactions ?? latestFailure),
+  const loaded: Record<HomeSectionKey, unknown> = {
+    categories: pace,
+    needs,
+    standsOut,
+    coming: due,
+    latest: listed,
   };
-  const loaded = {needs, standsOut, coming: due, latest: transactions};
-  usePageContent(!band && Boolean(pace) && onScreen.every((key) => loaded[key] !== undefined));
+  const failures: Record<HomeSectionKey, Failure | undefined> = {
+    categories: spendingFailure,
+    needs: needsFailure,
+    standsOut: standsOutFailure,
+    coming: comingFailure,
+    latest: latestFailure,
+  };
+  usePageContent(!band && Boolean(pace) && sections.every((key) => loaded[key] !== undefined));
   const firstVisit = useFirstVisit({
-    sections: onScreen,
-    isRoomKnown: isRoomKnown || band !== undefined,
+    columns: [main, wide ? ['balance', ...side] : side],
+    isRoomKnown: isRoomKnown || hasBand,
     isInTime: isVisitInTime,
     isFigureSettled: Boolean(pace ?? spendingFailure ?? band),
-    isAnswered: (key) => isAnswered[key],
+    isAnswered: (key) =>
+      key === 'balance' ? known || failure !== undefined : Boolean(loaded[key] ?? failures[key]),
   });
   const rowsLoading: Record<HomeSectionKey, number> = {
+    categories: hasSeenChosen ? counts.chosenCategories : counts.categories,
     needs: hasSectionCounts(['needs']) ? counts.needs : 1,
-    standsOut: counts.standsOut,
+    standsOut: Math.min(STANDS_OUT_ROWS, counts.standsOut),
     coming: counts.due,
     latest: Math.min(rows, counts.latest),
   };
+  const reset = () => {
+    pickedDay.reset();
+    chart.current?.focus({preventScroll: true});
+  };
 
-  const sections: Record<HomeSectionKey, ReactNode> = {
-    needs: (
-      <Section
-        part='needs'
-        failedTitle="Couldn't load what needs you"
-        loaded={needs}
-        failure={needsFailure}
-        count={rowsLoading.needs}
-        height={counts.needsRoom}
-      >
-        {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
-      </Section>
-    ),
-    standsOut: (
-      <Section
-        part='standsOut'
-        failedTitle="Couldn't load what stands out"
-        loaded={standsOut}
-        failure={standsOutFailure}
-        count={rowsLoading.standsOut}
-        height={counts.standsOutRoom}
-      >
-        {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
-      </Section>
-    ),
-    coming: (
-      <Section
-        part='coming'
-        failedTitle="Couldn't load what's coming up"
-        loaded={due}
-        failure={comingFailure}
-        count={rowsLoading.coming}
-        height={counts.dueRoom}
-      >
-        {(due) => (
-          <ComingUp late={due.late.length} coming={due.coming} today={today} awaited={awaited} />
+  const rangeRoom = <CountedRange period={period} />;
+
+  const content: Record<HomeSectionKey, ReactNode> = {
+    categories: pace && (
+      <>
+        {inPeriod && counted ? (
+          <ByCategory
+            pace={pace}
+            period={period}
+            periodDays={inPeriod}
+            counted={counted}
+            chosen={accounts}
+            onReset={reset}
+            remembersAs={isAsked ? undefined : categoriesView}
+          />
+        ) : (
+          <HomeSection part='categories' note={rangeRoom}>
+            <SectionNote>
+              {noData({...pace, through: pace.scope.through}, period)?.detail ??
+                'No spending in this period.'}
+            </SectionNote>
+          </HomeSection>
         )}
-      </Section>
+      </>
     ),
-    latest: (
-      <Section
-        part='latest'
-        failedTitle="Couldn't load your latest transactions"
-        loaded={transactions}
-        failure={latestFailure}
-        count={rowsLoading.latest}
-        height={counts.latestRoom}
-        action={<AllTransactionsLink />}
-      >
-        {(transactions) => <LatestTransactions transactions={transactions} today={today} />}
-      </Section>
+    needs: needs && <NeedsYou needs={needs} remindersFailure={remindersFailure} />,
+    standsOut: standsOut && <StandsOut standsOut={standsOut} now={now} />,
+    coming: due && <ComingUp items={due.shown} more={due.more} today={today} awaited={awaited} />,
+    latest: listed && (
+      <LatestTransactions
+        transactions={listed.transactions.slice(0, rows)}
+        to={listed.to}
+        pickedDay={listed.to === restedDay ? restedDay : undefined}
+        today={today}
+        all={allTransactions}
+        roomFor={counted?.isPicked ? Math.min(rows, everything.data?.transactions.length ?? 0) : 0}
+      />
     ),
+  };
+  const failedTitles: Record<HomeSectionKey, string> = {
+    categories: '',
+    needs: "Couldn't load what needs you",
+    standsOut: "Couldn't load what stands out",
+    coming: "Couldn't load what's coming up",
+    latest: "Couldn't load your latest transactions",
+  };
+  const heights: Partial<Record<HomeSectionKey, number>> = {
+    ...(!isAsked && {
+      categories: hasSeenChosen ? counts.chosenCategoriesRoom : counts.categoriesRoom,
+      latest: counts.latestRoom,
+    }),
+    needs: counts.needsRoom,
+    standsOut: counts.standsOutRoom,
+    coming: counts.dueRoom,
+  };
+  const headings: Partial<
+    Record<HomeSectionKey, Omit<ComponentProps<typeof HomeSection>, 'part' | 'children'>>
+  > = {
+    categories: {note: rangeRoom},
+    latest: {
+      ...latestHeading(latestTo, today),
+      action: <AllTransactionsLink search={allTransactions} />,
+    },
+  };
+  const sectionOf = (key: HomeSectionKey) => {
+    const count = rowsLoading[key];
+    const failed = failures[key];
+    if (loaded[key] !== undefined) return content[key];
+    if (failed)
+      return key === 'categories' ? (
+        <FailedSection part={key} count={count} height={heights[key]} note={rangeRoom}>
+          <SectionNote>Your categories appear once your spending loads.</SectionNote>
+        </FailedSection>
+      ) : (
+        <FailedSection
+          part={key}
+          count={count}
+          height={heights[key]}
+          title={failedTitles[key]}
+          failure={failed}
+        />
+      );
+    return <LoadingSection part={key} count={count} height={heights[key]} {...headings[key]} />;
+  };
+  const isFailedAt = (key: HomeSectionKey) => loaded[key] === undefined && Boolean(failures[key]);
+  const columnOf = (keys: HomeSectionKey[]) => {
+    const isShown = (key: HomeSectionKey) => firstVisit.isOpen(key) || firstVisit.isPlaced(key);
+    const grey = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);
+    return (
+      <>
+        {keys.filter(isShown).map((key) => (
+          <KeptRoom
+            key={key}
+            isFailed={isFailedAt(key)}
+            scope={key === 'categories' ? listPeriod : ''}
+          >
+            {sectionOf(key)}
+          </KeptRoom>
+        ))}
+        {grey.length > 0 && (
+          <HomeBones
+            label={keys === main ? 'Loading the rest of Home' : undefined}
+            sections={grey.map((part) => ({
+              part,
+              count: rowsLoading[part],
+              ...headings[part],
+            }))}
+          />
+        )}
+      </>
+    );
   };
 
   return (
     <PageColumns
+      sideScrolls
       main={
-        <HomeStack
-          startsWithText={band !== undefined || (balanceFailed && !settings?.setupRequired)}
-        >
-          {balanceFailed && <FailedLoad title="Couldn't load your balance" failure={failure} />}
+        <HomeStack startsWithText={hasBand}>
           {band ?? (
             <SpendingPanel
               today={today}
+              startDay={startDay}
+              period={period}
               search={search}
               pace={pace}
+              firstDate={reading.data?.firstDate ?? undefined}
+              periodDays={inPeriod}
+              counted={counted}
+              pickedDay={pickedDay}
+              chart={chart}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
               isRoomKnown={isRoomKnown}
               {...notes}
             />
           )}
-          {firstVisit.isTogether ? (
-            <LoadingTogether
-              label='Loading the rest of Home'
-              counts={onScreen.map((key) => rowsLoading[key]).filter((count) => count > 0)}
-            />
-          ) : (
-            onScreen.map((key) => <Fragment key={key}>{sections[key]}</Fragment>)
-          )}
-          {firstVisit.hasSettled && <ArrangeHome layout={layout} onChange={setLayout} />}
+          {columnOf(main)}
         </HomeStack>
       }
       side={
         wide && (
-          <BalanceColumn
-            connections={known ? connections : undefined}
-            failure={failure}
-            now={now}
-          />
+          <HomeStack>
+            <BalanceColumn
+              connections={known ? connections : undefined}
+              failure={failure}
+              now={now}
+              accounts={{
+                total: counts.balanceRoom,
+                count: counts.accounts,
+                height: counts.accountsRoom,
+              }}
+            />
+            {columnOf(side)}
+          </HomeStack>
         )
       }
     />
   );
-}
-
-function Section<T>({
-  part,
-  failedTitle,
-  loaded,
-  failure,
-  count,
-  height,
-  action,
-  children,
-}: {
-  part: HomeSectionKey;
-  failedTitle: string;
-  loaded: T | undefined;
-  failure: Failure | undefined;
-  count: number;
-  height?: number;
-  action?: ReactNode;
-  children: (loaded: T) => ReactNode;
-}) {
-  if (loaded !== undefined) return children(loaded);
-  if (failure) return <FailedSection part={part} title={failedTitle} failure={failure} />;
-  return <LoadingSection {...{part, count, height, action}} />;
 }

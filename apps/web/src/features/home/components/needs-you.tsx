@@ -1,6 +1,6 @@
 import type {BankConnection} from '@wisp/contracts';
 import {Bell, CircleAlert, Clock, FileUp, ListChecks, Smartphone} from 'lucide-react';
-import {type MouseEvent, useLayoutEffect, useRef} from 'react';
+import {type MouseEvent, useEffect} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -20,8 +20,9 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
+import {useRememberedRoom} from '../hooks/use-remembered-room';
 import type {Need} from '../utils/needs';
-import {rememberSectionCounts, roomOf} from '../utils/section-counts';
+import {rememberSectionCounts} from '../utils/section-counts';
 import {HomeSection} from './home-section';
 
 export function NeedsYou({
@@ -31,13 +32,8 @@ export function NeedsYou({
   needs: Need[];
   remindersFailure: Failure | undefined;
 }) {
-  const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => {
-    rememberSectionCounts({
-      needs: needs.length,
-      needsRoom: roomOf(list.current),
-    });
-  }, [needs]);
+  const list = useRememberedRoom<HTMLUListElement>('needsRoom', needs.length > 0);
+  useEffect(() => rememberSectionCounts({needs: needs.length}), [needs.length]);
   if (needs.length === 0 && !remindersFailure) return null;
   return (
     <HomeSection
@@ -48,7 +44,7 @@ export function NeedsYou({
         )
       }
     >
-      <RowList ref={list} columns={2}>
+      <RowList ref={list}>
         {needs.map((need) => (
           <li key={'id' in need ? need.id : need.kind}>
             <NeedRow need={need} />

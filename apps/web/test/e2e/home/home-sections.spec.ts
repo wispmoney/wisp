@@ -1,9 +1,9 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {
+  Account,
   BankConnectionAuthorizationResponse,
   BankLogo,
   BankTransactionCategory,
-  ScopedRecurringSeriesLists,
   TestBankDataRequest,
   TestBankTransactionInput,
 } from '@wisp/contracts';
@@ -15,7 +15,6 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
-import {homeRecurring} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -37,6 +36,12 @@ const sectionNames = (page: Page) =>
     .getByRole('main')
     .getByRole('region')
     .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
+
+const CATEGORIES = [
+  'Housing and utilities€1,200.00',
+  'Shopping€480.00',
+  'Health and fitness€20.50',
+];
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
@@ -68,29 +73,31 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     'Shopping is €423 above usual€480 so far · usually €57 by 5 Nov',
     'Example Mobile went up €2.50€15.00 since 14 Oct',
     'New recurring payment: Example Gym€20.50 · first on 20 Oct',
-    'One-off purchase: Example Furniture€480.00 on 2 Nov · Shopping',
   ]);
+  const byCategory = home(page).section('By category');
+  await expect(byCategory).toContainText('1 – 5 Nov');
+  await expect(byCategory.getByRole('listitem')).toHaveText(CATEGORIES);
   const coming = home(page).section('Coming up');
   await expect(coming.getByRole('listitem')).toHaveText([
-    '1 late payment',
+    'Example EnergyLate€35.00',
     'Example GymTue 10 Nov€20.50',
     'Example MobileSat 14 Nov€15.00',
-    'Example GymTue 17 Nov€20.50',
   ]);
   const latest = home(page).section('Latest transactions');
   await expect(latest.getByRole('listitem')).toHaveCount(6);
   await expect(latest.getByRole('listitem').first()).toHaveText(
-    'Example Gym3 Nov · Health and fitness-€20.50',
+    /3 NovExample Gym.*Health and fitness.*-€20\.50$/,
   );
   await expect
     .poll(() => sectionNames(page))
     .toEqual([
       'Spending',
       'Needs you',
-      'Stands out this month',
-      'Coming up',
       'Latest transactions',
       'Total balance',
+      'By category',
+      'Stands out this month',
+      'Coming up',
     ]);
   await expectAccessible(page);
 
@@ -107,14 +114,14 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     [standsOut.getByRole('link', {name: /^Example Mobile went up/}), series],
     [standsOut.getByRole('link', {name: /^New recurring payment/}), series],
     [
-      standsOut.getByRole('link', {name: /^One-off purchase/}),
-      `/transactions?transactionId=${idOf('Example Furniture', '2026-11-02')}`,
+      byCategory.getByRole('link', {name: /^Shopping/}),
+      '/trends/categories/SHOPPING?period=2026-11',
     ],
-    [coming.getByRole('link', {name: '1 late payment'}), '/upcoming'],
+    [coming.getByRole('link', {name: /^Example Energy Late/}), series],
     [coming.getByRole('link', {name: /^Example Mobile/}), mobile!],
-    [coming.getByRole('link', {name: 'All', exact: true}), '/upcoming'],
+    [coming.getByRole('link', {name: '1 more', exact: true}), '/upcoming'],
     [
-      latest.getByRole('link', {name: /^Example Gym 3 Nov/}),
+      latest.getByRole('link', {name: /^Example Gym.*3 Nov/}),
       `/transactions?transactionId=${idOf('Example Gym', '2026-11-03')}`,
     ],
     [latest.getByRole('link', {name: 'All', exact: true}), '/transactions'],
@@ -277,11 +284,11 @@ test('a line about a recurring payment opens it, and hiding the payment there ta
   await detail.getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
   await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
   await sidebar(page).link('Home').click();
-  await expect(standsOut.getByRole('listitem')).toHaveCount(3);
+  await expect(standsOut.getByRole('listitem').last()).toContainText('One-off purchase');
   await expect(mobile).toHaveCount(0);
 });
 
-test('a category below its usual reads so, and a month with nothing unusual gives the section’s place to the latest transactions', async ({
+test('a category below its usual reads so, and a month with nothing unusual has no such section', async ({
   page,
   bankData,
 }) => {
@@ -317,30 +324,8 @@ test('a category below its usual reads so, and a month with nothing unusual give
     ],
   });
   await page.reload();
-  await expect(latest).toHaveCount(8);
+  await expect(latest).toHaveCount(6);
   await expect(home(page).section('Stands out this month')).toHaveCount(0);
-});
-
-test('with nothing standing out and nothing coming up, the latest transactions take the free rows', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({
-    syncedAt: '2026-11-05T11:00:00.000Z',
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-11-05',
-        transactions: Array.from({length: 15}, (_, index) =>
-          paid(`2026-10-${10 + index}`, '-3.00', `Example Shop ${index + 1}`, 'SHOPPING'),
-        ),
-      },
-    ],
-  });
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/');
-  await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(12);
-  await expect(home(page).section('Stands out this month')).toHaveCount(0);
-  await expect(home(page).section('Coming up')).toHaveCount(0);
 });
 
 test('while the month has no data yet, Home opens on the month the data runs to, names a bank holding it back, and keeps a bill due after the data ends coming up, not late', async ({
@@ -351,8 +336,9 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
 
-  const {balance, chart, heldBack, missingDays, monthButton, section} = home(page);
-  await expect(monthButton).toHaveText('1 – 28 Oct');
+  const {balance, chart, heldBack, missingDays, countedDays, periodButton, section} = home(page);
+  await expect(periodButton).toHaveText('October 2026');
+  await expect(countedDays).toHaveText('1 – 28 Oct');
   await expect(chart).toHaveAttribute('aria-valuemax', '31');
   await expect(missingDays).toHaveCount(1);
   await expect(chart).toHaveAttribute('aria-valuetext', /^28 October, €/);
@@ -361,7 +347,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(section('Coming up').getByRole('listitem')).toHaveText([
     'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
-  await expect(section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+  await expect(section('Latest transactions').getByRole('listitem')).toHaveCount(6);
 
   await bankData({
     bankName: 'Sample Bank',
@@ -377,7 +363,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(heldBack).toHaveText(
     'Example Account Holder has no data after 28 Oct Leave out Example Account Holder',
   );
-  await expect(monthButton).toHaveText('1 – 28 Oct');
+  await expect(countedDays).toHaveText('1 – 28 Oct');
 });
 
 for (const {device, viewport, balanceLinks} of [
@@ -466,94 +452,31 @@ test('a row opens in a new tab with the modifier key, and Home stays', async ({p
   await expect(page).toHaveURL('/');
 });
 
-async function openArrangeHome(page: Page) {
+test('sections someone had moved or hidden stand in their usual order, and that setting leaves the device', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(standingOutHome());
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
-  await expect(home(page).section('Latest transactions')).toBeVisible();
+  await expect(home(page).figure).toBeVisible();
   await expectLoaded(page);
-  const open = page.getByRole('button', {name: 'Arrange Home'});
-  await open.click();
-  const arrange = page.getByRole('dialog', {name: 'Arrange Home'});
-  await expect(arrange).toBeVisible();
-  return {
-    open,
-    arrange,
-    standsOut: arrange.getByRole('switch', {name: 'Stands out this month'}),
-  };
-}
-
-test('Arrange Home moves a section and hides one, and Home keeps that order', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(standingOutHome());
-  const {arrange, standsOut} = await openArrangeHome(page);
-  await arrange.getByRole('button', {name: 'Move Latest transactions up'}).click();
-  await standsOut.click();
-  await page.keyboard.press('Escape');
-  const arranged = ['Spending', 'Needs you', 'Latest transactions', 'Coming up', 'Total balance'];
-  await expect.poll(() => sectionNames(page)).toEqual(arranged);
-
+  const usual = await sectionNames(page);
+  const {id} = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
+  const setting = `wisp-home-sections:${id}`;
+  await page.evaluate(
+    (key) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({order: ['latest', 'coming', 'standsOut', 'needs'], hidden: ['coming']}),
+      ),
+    setting,
+  );
   await page.reload();
-  await expect(home(page).section('Latest transactions')).toBeVisible();
-  await expect.poll(() => sectionNames(page)).toEqual(arranged);
-});
-
-test('with Coming up hidden, Latest transactions loads in the room of the rows it showed last', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(standingOutHome());
-  const {arrange} = await openArrangeHome(page);
-  await arrange.getByRole('switch', {name: 'Coming up'}).click();
-  const recurring = homeRecurring();
-  await mockApi<ScopedRecurringSeriesLists>(page, '**/recurring-series?**', {
-    ...recurring,
-    income: {...recurring.income, series: []},
-    expenses: {...recurring.expenses, series: []},
-  });
-  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
-  await page.reload();
-  const latest = home(page).section('Latest transactions');
-  await expect(latest.getByRole('listitem')).toHaveCount(10);
-  const {height} = await boxOf(latest);
-
-  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
-  const releases = [
-    await holdRequests(page, '**/recurring-series?**'),
-    await holdRequests(page, '**/bank-transactions?**'),
-  ];
-  try {
-    await page.reload();
-    await expect(latest).toContainText('Loading latest transactions');
-    await expect(latest.locator('[data-bone-row]')).toHaveCount(10);
-    expect((await boxOf(latest)).height).toBeCloseTo(height, 0);
-  } finally {
-    releases.forEach((release) => release());
-  }
-});
-
-test('a section hidden in Arrange Home comes back in its place', async ({page, bankData}) => {
-  await bankData(standingOutHome());
-  const {open, standsOut} = await openArrangeHome(page);
-  await standsOut.click();
-  await page.keyboard.press('Escape');
-  await expect
-    .poll(() => sectionNames(page))
-    .toEqual(['Spending', 'Needs you', 'Coming up', 'Latest transactions', 'Total balance']);
-  await open.click();
-  await standsOut.click();
-  await page.keyboard.press('Escape');
-  await expect
-    .poll(() => sectionNames(page))
-    .toEqual([
-      'Spending',
-      'Needs you',
-      'Stands out this month',
-      'Coming up',
-      'Latest transactions',
-      'Total balance',
-    ]);
+  await expect(home(page).figure).toBeVisible();
+  await expectLoaded(page);
+  expect(await sectionNames(page)).toEqual(usual);
+  expect(await page.evaluate((key) => localStorage.getItem(key), setting)).toBeNull();
 });
 
 test('Needs you lists a bank that stopped, then one whose access ends soon, and Reconnect goes to the bank', async ({
@@ -667,7 +590,7 @@ async function billsAt(
     });
 }
 
-test('Coming up shows the waiting and coming bills in their own currencies in six rows, with the late ones as one', async ({
+test('Coming up lists each late payment, then the waiting and coming bills in their own currencies, three at most', async ({
   page,
   bankData,
 }) => {
@@ -697,14 +620,15 @@ test('Coming up shows the waiting and coming bills in their own currencies in si
 
   const coming = home(page).section('Coming up');
   await expect(coming.getByRole('listitem')).toHaveText([
-    '1 late payment',
+    'Example LateLate€40.00',
     'Example WaitingNo data yet from Example Behind Bank€24.00',
     'Example WeeklyToday€10.00',
-    'Example GymTomorrow€20.50',
-    'Example AbroadSat 7 Nov£90.00',
-    'Example WeeklyThu 12 Nov€10.00',
   ]);
-  await expect(coming.getByRole('link', {name: '3 more'})).toBeVisible();
+  await expect(coming.getByRole('link', {name: '6 more'})).toBeVisible();
+  await coming.getByRole('link', {name: /^Example Late/}).click();
+  await expect(page.getByRole('region', {name: 'Recurring payment details'})).toContainText(
+    'Example Late',
+  );
 });
 
 for (const {name, bills, coming} of [
@@ -716,17 +640,17 @@ for (const {name, bills, coming} of [
   {
     name: 'a missed bill as a late payment',
     bills: {euro: monthly('Example Phone', '-15.00', '04'), pound: []},
-    coming: '1 late payment',
+    coming: 'Example PhoneLate€15.00',
   },
   {
     name: 'a missed bill in another currency as a late payment',
     bills: {euro: [], pound: monthly('Example Abroad', '-90.00', '04')},
-    coming: '1 late payment',
+    coming: 'Example AbroadLate£90.00',
   },
   {
     name: 'missed income as a late payment',
     bills: {euro: monthly('Example Employer', '3000.00', '04', 'INCOME'), pound: []},
-    coming: '1 late payment',
+    coming: 'Example EmployerLate+€3,000.00',
   },
 ])
   test(`Coming up shows ${name}`, async ({page, bankData}) => {
@@ -769,5 +693,5 @@ test('a bill past its day names the bank it waits for, and becomes late without 
 
   await furtherAlong(bankB, covering('Bank B', '2026-11-05', interest));
   await runClock(page, 31_000);
-  await expect(coming).toHaveText(['1 late payment']);
+  await expect(coming).toHaveText(['Example WaterLate€24.00']);
 });

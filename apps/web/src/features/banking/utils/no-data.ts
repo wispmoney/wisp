@@ -1,15 +1,17 @@
-import type {ScopedPeriodSpending} from '@wisp/contracts';
+import {format, parseISO} from 'date-fns';
 
-import {formatDay} from './spending-period';
+type Known = {firstDate: string | null; lastCoveredDay: string | null; through: string | null};
+
+const fullDay = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 
 export function noData(
-  {firstDate, lastCoveredDay, through}: ScopedPeriodSpending,
+  {firstDate, lastCoveredDay, through}: Known,
   {name: label, end}: {name: string; end: string},
 ) {
   if (firstDate !== null && end < firstDate)
     return {
       title: `No data for ${label}`,
-      detail: `Your data starts on ${formatDay(firstDate, 'd MMMM yyyy')}.`,
+      detail: `Your data starts on ${fullDay(firstDate)}.`,
     };
   if (through !== null) return null;
   if (lastCoveredDay !== null && lastCoveredDay > end)
@@ -17,7 +19,7 @@ export function noData(
   return {
     title: `No data for ${label} yet`,
     detail: lastCoveredDay
-      ? `Your data ends on ${formatDay(lastCoveredDay, 'd MMMM yyyy')}.`
+      ? `Your data ends on ${fullDay(lastCoveredDay)}.`
       : 'Your spending appears here once your transactions arrive.',
   };
 }

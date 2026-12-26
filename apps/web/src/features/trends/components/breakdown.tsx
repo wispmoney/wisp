@@ -10,6 +10,7 @@ import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import type {useMerchants, useTagTotals} from '../api/report-reads';
@@ -18,7 +19,6 @@ import type {Grouping, useGrouping} from '../hooks/use-grouping';
 import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {trendsRows} from '../utils/remembered-rows';
-import type {ShownPeriod} from '../utils/shown-period';
 import {BreakdownText, CategoryRows, MerchantRows, TagRows} from './breakdown-rows';
 
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};

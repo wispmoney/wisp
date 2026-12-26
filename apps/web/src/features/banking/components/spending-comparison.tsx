@@ -66,7 +66,7 @@ export function SpendingDelta({
   ];
   const words = () => {
     if (!pace || !reading) return <span className='h-[1lh] w-48 rounded-focus bg-bone' />;
-    if (!day) return noData;
+    if (!day || !reading.counted) return noData;
     if (!day.known) return `No data for ${longDayLabel(day.date)}`;
     return (
       <Comparison

@@ -7,16 +7,27 @@ const HEADING =
 
 type SectionHeadingProps = {
   title: ReactNode;
+  note?: ReactNode;
   action?: ReactNode;
   id?: string;
 };
 
-export function SectionHeading({title, action, id}: SectionHeadingProps) {
+export function SectionHeading({title, note, action, id}: SectionHeadingProps) {
+  const heading = (
+    <h2 id={id} className={cn('my-1.5 min-w-0', HEADING)}>
+      {title}
+    </h2>
+  );
   return (
     <div className='flex min-h-11.5 items-center justify-between gap-2.5 font-text'>
-      <h2 id={id} className={cn('my-1.5 min-w-0', HEADING)}>
-        {title}
-      </h2>
+      {note ? (
+        <div className='flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2.5'>
+          {heading}
+          <div className='ml-auto min-w-0 text-right text-link text-ink-quiet'>{note}</div>
+        </div>
+      ) : (
+        heading
+      )}
       {action && <span className='-mr-0.75 shrink-0'>{action}</span>}
     </div>
   );

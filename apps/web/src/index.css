@@ -286,6 +286,7 @@
   --container-tab: 3.375rem;
   --container-reading: 11rem;
   --container-day-line: 13.5rem;
+  --container-stat: 19rem;
   --container-notice: 26rem;
   --container-notice-text: 9rem;
   --breakpoint-wide: 1000px;
@@ -665,6 +666,7 @@
   --spacing-display-top: 0.12em;
   --spacing-heading-top: 0.18em;
   --spacing-row-gap: 12px;
+  --spacing-share-bar: 10px;
   --spacing-soft-gap: 6px;
   --spacing-link-gap: 4px;
   --spacing-inline-action: 22px;

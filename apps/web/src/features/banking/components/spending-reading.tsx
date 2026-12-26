@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useRef, useState} from 'react';
+import {type ReactNode, type RefObject, useRef, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -11,14 +11,14 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total} from '@/components/core/total';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
-import {usePickedDay} from '@/hooks/use-picked-day';
+import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {AGAINST_USUAL, type Against} from '../utils/against';
+import type {Against} from '../utils/against';
 import {
   type SpendingDay,
   type TransactionsSearch,
@@ -38,11 +38,12 @@ type SpendingReadingProps = {
   fallbackCurrency: string;
   names: (id: string) => string;
   chosen: string[] | undefined;
-  openDay: string | undefined;
+  pickedDay: PickedDay;
+  chart?: RefObject<HTMLDivElement | null>;
   noData: string;
   isRoomKnown: boolean;
   failed?: ReactNode;
-  against?: Against;
+  against: Against;
   above?: (picked: SpendingDay | null) => ReactNode;
   children?: ReactNode;
 };
@@ -57,11 +58,12 @@ export function SpendingReading({
   fallbackCurrency,
   names,
   chosen,
-  openDay,
+  pickedDay,
+  chart: givenChart,
   noData,
   isRoomKnown,
   failed,
-  against = AGAINST_USUAL,
+  against,
   above,
   children,
 }: SpendingReadingProps) {
@@ -71,10 +73,10 @@ export function SpendingReading({
   const reading = pace && spendingDays(pace, compares);
   const days = reading?.days ?? [];
   const unscopedDays = unscoped ? spendingDays(unscoped, compares).days : [];
-  const pickedDay = usePickedDay(openDay);
   const found = days.findIndex(({date}) => date === pickedDay.day);
   const picked = found >= 0 ? found : null;
-  const chart = useRef<HTMLDivElement>(null);
+  const ownChart = useRef<HTMLDivElement>(null);
+  const chart = givenChart ?? ownChart;
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = reading?.counted ? reading.counted.day - 1 : days.length - 1;
@@ -104,8 +106,7 @@ export function SpendingReading({
         picked={picked !== null}
         link={day?.known && links ? toRows('figure', links.through) : undefined}
         onReset={() => {
-          pickedDay.read(undefined);
-          pickedDay.save();
+          pickedDay.reset();
           chart.current?.focus({preventScroll: true});
         }}
       />

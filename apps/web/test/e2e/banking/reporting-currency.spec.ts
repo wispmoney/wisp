@@ -551,7 +551,7 @@ test.describe('choosing the main currency', () => {
     await expect(coming.getByRole('listitem').filter({hasText: 'Example Club'})).toContainText(
       '£12.99',
     );
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(6);
   });
 
   test.describe('the Main currency row in Settings', () => {

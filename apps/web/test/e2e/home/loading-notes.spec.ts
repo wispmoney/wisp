@@ -128,11 +128,13 @@ for (const {who, banks, note} of [
         await page.clock.install({time: HOME_NOW});
         await openRecorded(page);
         await expect(home(page).spending).toContainText(note);
-        await expect(page.getByRole('button', {name: 'Arrange Home'})).toBeVisible();
+        await expect(
+          home(page).section('Latest transactions').getByRole('link').last(),
+        ).toBeVisible();
         expect(await movedPlaces(page)).toEqual([]);
       });
 
-test('on a first visit whose figures come after the lower sections, the notes come into room already kept for them', async ({
+test('on a first visit whose figures come last, the notes come into room already kept for them, together with the sections below', async ({
   page,
   bankData,
 }) => {
@@ -145,7 +147,7 @@ test('on a first visit whose figures come after the lower sections, the notes co
   const placed = await placedOn(page);
   const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
   const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
-  expect(heading.frame).toBeLessThan(figure.frame);
+  expect(heading.frame).toBeLessThanOrEqual(figure.frame);
   expect(await movedPlaces(page)).toEqual([]);
 });
 
@@ -269,8 +271,7 @@ test('with accounts chosen, another month keeps the room of the notes until all 
   const release = await holdRequests(page, PACE, {when: ofAll});
   await page.evaluate(() => window.__placed.clear());
   try {
-    await home(page).monthButton.click();
-    await page.getByRole('button', {name: 'October', exact: true}).click();
+    await home(page).previousPeriod.click();
     await expect(home(page).figure).toHaveText('€2,101.50');
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
   } finally {

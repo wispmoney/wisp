@@ -21,10 +21,16 @@ export function usePickedDay(savedDay: Day) {
     void keep({search: unsaved.current});
     unsaved.current = null;
   };
+  const reset = () => {
+    read(undefined);
+    save();
+  };
   const day = isHere ? reading.day : savedDay;
   const takeAlong = () => {
     unsaved.current = null;
     return {day};
   };
-  return {day, read, save, takeAlong};
+  return {day, read, save, reset, takeAlong};
 }
+
+export type PickedDay = ReturnType<typeof usePickedDay>;

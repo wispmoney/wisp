@@ -45,7 +45,8 @@ test.describe('Home', () => {
     await page.clock.setFixedTime(OCTOBER_NOW);
     await page.goto('/');
 
-    await expect(home(page).monthButton).toHaveText('1 – 2 Oct');
+    await expect(home(page).periodButton).toHaveText('October 2026');
+    await expect(home(page).countedDays).toHaveText('1 – 2 Oct');
     await expect(home(page).figure).toHaveText('€965.00');
     await expect(home(page).delta).toHaveText('€15.00 more than usual Usual €950.00');
     await expect(home(page).balance).toContainText('Total balance€7,584.60Updated 2 Oct');
@@ -63,7 +64,8 @@ test.describe('Home', () => {
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
 
-    await expect(home(page).monthButton).toHaveText('1 – 2 Oct');
+    await expect(home(page).periodButton).toHaveText('October 2026');
+    await expect(home(page).countedDays).toHaveText('1 – 2 Oct');
     await expect(home(page).figure).toHaveText('€965.00');
     await expect(home(page).chart).toHaveAttribute('aria-valuetext', /^2 October, €965\.00 spent/);
   });
@@ -128,11 +130,6 @@ async function underTheMonth(page: Page) {
     ].map(boxOf),
   );
   return after.map(({y}) => y - title.y);
-}
-
-async function chooseMonth(page: Page, month: string) {
-  await home(page).monthButton.click();
-  await page.getByRole('dialog').or(page.getByRole('menu')).getByText(month).click();
 }
 
 const MONTHS: Record<string, Record<string, number>> = {
@@ -274,16 +271,24 @@ test.describe('Home on a phone', () => {
       await bankData(data);
       await page.setViewportSize({width, height: 844});
       await page.goto('/');
-      const {dayByDay} = home(page);
+      const {dayByDay, section} = home(page);
       await expect(dayByDay).toBeVisible();
       await expectLoaded(page);
       await at(page, async () => {
         const before = await underTheMonth(page);
-        for (const month of ['October', 'August']) {
+        for (const [month, back] of [
+          ['October', 1],
+          ['August', 2],
+        ] as const) {
           const release = await holdRequests(page, SPENDING_PACE);
           try {
-            await chooseMonth(page, month);
+            for (let step = 0; step < back; step++) await home(page).previousPeriod.click();
             await expect(dayByDay).toBeHidden();
+            await expect(
+              section(/^Up to /)
+                .getByRole('listitem')
+                .first(),
+            ).toBeVisible();
             await animationsSettled(page.locator('body'));
             expect(layoutShifts(before, await underTheMonth(page)), `while ${month} loads`).toEqual(
               [],
@@ -321,7 +326,7 @@ test.describe('Home on a phone', () => {
         const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
         await page.goto('/');
         await coverage;
-        await expect(section('Needs you')).toBeVisible();
+        await expect(section('By category')).toBeVisible();
         await at(page, async () => {
           const loading = await underTheMonth(page);
           await expect(dayByDay).toBeHidden();

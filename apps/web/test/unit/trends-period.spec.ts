@@ -1,12 +1,12 @@
 import {defaultParseSearch} from '@tanstack/react-router';
 import {expect, test} from 'vitest';
 
-import {trendsSearchSchema} from '../../src/features/trends/types/trends-search';
 import {
   comparedName,
   comparisonOf,
   shownPeriod,
-} from '../../src/features/trends/utils/shown-period';
+} from '../../src/features/banking/utils/shown-period';
+import {trendsSearchSchema} from '../../src/features/trends/types/trends-search';
 
 const TODAY = {today: '2026-11-18', startDay: 1};
 const open = (address: string, calendar = TODAY) =>

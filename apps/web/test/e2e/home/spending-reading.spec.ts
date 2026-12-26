@@ -123,16 +123,12 @@ for (const {device, viewport} of [
 
     test('Back from another month returns to the picked day', async ({page}) => {
       await readCurrentAccount(page);
-      const {chart, delta, monthButton} = home(page);
+      const {chart, delta, periodButton, previousPeriod} = home(page);
       await chart.focus();
       await page.keyboard.press('Home');
       await expect(delta).toHaveText('Same as usual Usual €950.00');
-      await monthButton.click();
-      const september = {name: 'September', exact: true};
-      await page
-        .getByRole('menuitemradio', september)
-        .or(page.getByRole('button', september))
-        .click();
+      await previousPeriod.click();
+      await expect(periodButton).toHaveText(/^Sep(tember)? 2026$/);
       await expect(page).toHaveURL(/[?&]period=/);
       await expect(chart).not.toHaveAttribute('aria-valuetext', /^1 October/);
       await page.goBack();

@@ -357,6 +357,20 @@ function LinkRows() {
           title='Example Shop'
           detail='Monthly · next on 18 Jul'
         />
+        <div className='@container/rows'>
+          <RowLink
+            data-sample='row-link-line'
+            className='[--lead-width:var(--spacing-date)]'
+            to='/'
+            look='list'
+            lead='18 Jun'
+            leading={BASKET}
+            title='Example Shop'
+            detail='Groceries'
+            cells={[<span key='category'>Groceries</span>, <span key='account'>Example Bank</span>]}
+            value='−€11.71'
+          />
+        </div>
         <RowLink
           data-sample='row-link-amount'
           to='/'

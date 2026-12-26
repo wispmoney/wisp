@@ -1096,6 +1096,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {
+      sample: 'section-heading-note',
+      part: 'h2 + div',
+      both: {fontSize: 14.72},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'section-heading-note', part: ':scope > div', both: {height: 46}},
+    {sample: 'section-heading-note-below', part: ':scope > div', both: {height: 60}},
+    {
+      sample: 'share-bar',
+      part: ':scope > div',
+      both: {height: 10},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'share-bar',
+      part: '[data-share="uncategorized"]',
+      both: {height: 10},
+      ...paint('backgroundColor', INK_QUIET),
+    },
+    {sample: 'share-bar-part', part: '[data-share-rest]', ...paint('backgroundColor', SURFACE)},
+    {sample: 'share-bar-one', part: '[data-share]', both: {height: 10, width: 240}},
+    {sample: 'share-bar-empty', part: '[data-share-rest]', ...paint('backgroundColor', SURFACE)},
     {sample: 'message-heading', part: 'h2', both: {fontSize: 22.8}, wide: {fontSize: 24.8}},
   ],
   'Line chart': [
@@ -2435,6 +2458,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
+    {sample: 'row-link-line', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
     {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
     {
@@ -2885,6 +2909,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
     {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
     {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'page-columns-scroll', part: 'aside', both: {position: 'static'}},
+    {sample: 'side-column-scroll', part: 'aside', both: {position: 'static'}},
     {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
     {
       sample: 'page-title-row',

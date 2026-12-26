@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 export function home(page: Page) {
   const main = page.getByRole('main');
   const title = main.getByRole('heading', {level: 1, name: 'Home', exact: true});
-  const section = (name: string) => main.getByRole('region', {name, exact: true});
+  const section = (name: string | RegExp) => main.getByRole('region', {name, exact: true});
   const spending = section('Spending');
   const chart = spending.getByRole('slider', {name: 'Spending up to and including the day'});
   const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
@@ -18,7 +18,11 @@ export function home(page: Page) {
     spending,
     figure: spending.getByRole('link', {name: /^Spending up to and including /}),
     delta: line(/\busual\b|^No data for /),
-    monthButton: spending.getByRole('button', {name: /^Month, /}),
+    periodButton: spending.getByRole('button', {name: /^Period, /}),
+    previousPeriod: spending.getByRole('button', {name: /^Previous /}),
+    countedDays: section('By category')
+      .getByText(/^\d+( \w+)?( – \d+ \w+)?$/)
+      .first(),
     reset,
     pickedReading: reset.locator('xpath=..'),
     chart,

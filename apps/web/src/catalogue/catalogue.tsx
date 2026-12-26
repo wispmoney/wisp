@@ -49,6 +49,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SmallCents, Total} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
@@ -395,6 +396,13 @@ function FigureColumn({
   );
 }
 
+const SHARES: SharePart[] = [
+  {key: 'housing', size: 600, tone: 'var(--color-category-housing)'},
+  {key: 'none', size: 0, tone: 'var(--color-category-transportation)'},
+  {key: 'groceries', size: 300, tone: 'var(--color-category-groceries)'},
+  {key: 'uncategorized', size: 100},
+];
+
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
   return (
@@ -555,6 +563,36 @@ export function Catalogue() {
                   </Button>
                 }
               />
+            </div>
+          </Specimen>
+          <Specimen state='Section heading with a note, and where the note takes a line of its own'>
+            <div className='flex flex-col'>
+              {(
+                [
+                  ['section-heading-note', 'max-w-100'],
+                  ['section-heading-note-below', 'max-w-52'],
+                ] as const
+              ).map(([sample, width]) => (
+                <div key={sample} data-sample={sample} className={width}>
+                  <SectionHeading title='Up to 10 Jun' note='Nothing that day' />
+                </div>
+              ))}
+            </div>
+          </Specimen>
+          <Specimen state='Bar of shares: whole, up to a day, one share, nothing yet'>
+            <div className='flex w-60 flex-col gap-3'>
+              {(
+                [
+                  ['share-bar', 1, SHARES],
+                  ['share-bar-part', 0.5, SHARES],
+                  ['share-bar-one', 1, SHARES.slice(0, 1)],
+                  ['share-bar-empty', 0, []],
+                ] as const
+              ).map(([sample, filled, parts]) => (
+                <div key={sample} data-sample={sample}>
+                  <ShareBar filled={filled} parts={[...parts]} />
+                </div>
+              ))}
             </div>
           </Specimen>
           <Specimen state='Heading of a message'>
@@ -1600,6 +1638,21 @@ export function Catalogue() {
             <div data-sample='side-column' className='wide:grid wide:grid-cols-2'>
               <GroupHeading title='Main column' value='−€42.10' />
               <SideColumn label='Side column of its own'>
+                <GroupHeading title='Side column' value='+€12.00' />
+              </SideColumn>
+            </div>
+          </Specimen>
+          <Specimen state='Page columns whose side column scrolls with the page'>
+            <div data-sample='page-columns-scroll'>
+              <PageColumns
+                sideScrolls
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+                side={<GroupHeading title='Side column' value='+€12.00' />}
+              />
+            </div>
+            <div data-sample='side-column-scroll' className='wide:grid wide:grid-cols-2'>
+              <GroupHeading title='Main column' value='−€42.10' />
+              <SideColumn scrolls>
                 <GroupHeading title='Side column' value='+€12.00' />
               </SideColumn>
             </div>

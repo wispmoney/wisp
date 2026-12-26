@@ -63,6 +63,24 @@ const SECTION_SPACE = 32;
 const PHONE_HEADER_LINE = 1;
 const WIDE = 1000;
 
+const WIDE_SECTIONS = [
+  'Spending',
+  'Needs you',
+  'Latest transactions',
+  'Total balance',
+  'By category',
+  'Stands out this month',
+  'Coming up',
+];
+const PHONE_SECTIONS = [
+  'Spending',
+  'By category',
+  'Needs you',
+  'Stands out this month',
+  'Coming up',
+  'Latest transactions',
+];
+
 const homeSections = (page: Page) =>
   page
     .getByRole('main')
@@ -84,14 +102,7 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   await expect(home(page).figure).toBeVisible();
   await expect
     .poll(() => homeSections(page))
-    .toEqual([
-      'Spending',
-      'Needs you',
-      'Stands out this month',
-      'Coming up',
-      'Latest transactions',
-      ...(width >= WIDE ? ['Total balance'] : []),
-    ]);
+    .toEqual(width >= WIDE ? WIDE_SECTIONS : PHONE_SECTIONS);
   await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
   await capturePolish(page, `home-${name}-${theme}-${width}.png`, width >= 640);
@@ -100,7 +111,7 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   const latest = home(page).section('Latest transactions').getByRole('link').nth(1);
   expect.soft((await boxOf(latest)).height).toBe(width >= WIDE ? 51 : 64);
   expect.soft((await boxOf(markIn(latest))).height).toBe(markSize(width));
-  expect.soft((await boxOf(markIn(oneOffOf(page)))).height).toBe(markSize(width));
+  expect.soft((await boxOf(markIn(standsOutOf(page)))).height).toBe(markSize(width));
   const spending = home(page).spending.getByRole('heading', {name: 'Spending'});
   expect.soft((await boxOf(spending)).height).toBeLessThan(30);
 }
@@ -120,9 +131,9 @@ async function expectAwaitedRow(page: Page) {
   expect.soft(line, 'lines the late bank takes').toBeCloseTo(1, 1);
 }
 
-async function expectOneOffRow(page: Page, width: number) {
+async function expectStandsOutRow(page: Page, width: number) {
   if (width === 1440 || width === 390)
-    expect.soft((await boxOf(oneOffOf(page))).height).toBe(width >= WIDE ? 51 : 64);
+    expect.soft((await boxOf(standsOutOf(page))).height).toBe(width >= WIDE ? 51 : 64);
 }
 
 async function expectPriceRiseWhole(page: Page) {
@@ -171,10 +182,8 @@ const brokenOnHome = async (page: Page) => ({
 
 const markIn = (row: Locator) => row.locator('span[aria-hidden]').first();
 
-const oneOffOf = (page: Page) =>
-  home(page)
-    .section('Stands out this month')
-    .getByRole('link', {name: /^One-off purchase/});
+const standsOutOf = (page: Page) =>
+  home(page).section('Stands out this month').getByRole('link').first();
 
 for (const {width, theme} of layouts) {
   test(`Home fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
@@ -183,7 +192,7 @@ for (const {width, theme} of layouts) {
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
     await expectHomeFits(page, 'demo', width, theme);
-    await expectOneOffRow(page, width);
+    await expectStandsOutRow(page, width);
     await expectPhoneTargets(page, width);
     expect(errors).toEqual([]);
   });
@@ -221,9 +230,9 @@ test.describe('with worst-case data', () => {
         '52,840 transactions will be categorized from 28 Oct 2027',
         'Set an import reminder',
       ]);
-      await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(6);
+      await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
-        4,
+        3,
       );
       await expect(home(page).spendingLines).toHaveCount(2);
       await home(page).chart.focus();
@@ -310,14 +319,14 @@ test.describe('with worst-case data', () => {
     });
 
   for (const height of [800, 600])
-    test(`in a desktop window ${height}px tall the top bar and the total balance stay on screen while Home scrolls`, async ({
+    test(`in a desktop window ${height}px tall the top bar stays on screen while Home scrolls`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 1280, height});
       await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
       await mockWorstHome(page);
       await page.goto('/');
-      const {balance, chart, section} = home(page);
+      const {chart, section} = home(page);
       await expect(chart).toBeVisible();
       await expectLoaded(page);
       const needs = section('Needs you');
@@ -326,9 +335,6 @@ test.describe('with worst-case data', () => {
       await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
       await expect(chart).not.toBeInViewport();
       await expect(sidebar(page).topBar).toBeInViewport({ratio: 1});
-      await expect(balance.getByRole('heading', {name: 'Total balance'})).toBeInViewport({
-        ratio: 1,
-      });
       const action = needs.getByRole('button', {name: 'Reconnect'}).first();
       await action.focus();
       const bar = await boxOf(sidebar(page).topBar);
