@@ -1,9 +1,16 @@
-import type {Locator, Page} from '@playwright/test';
-import type {RecurringSeries} from '@wisp/contracts';
+import type {Locator, Page, Request} from '@playwright/test';
+import type {ErrorTrackingConfig, RecurringSeries} from '@wisp/contracts';
 
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
-import {errorReply, failChunkLoad, holdRequests} from '../../utils/api-mocks';
+import {
+  errorReply,
+  failChunkLoad,
+  holdRequests,
+  loseConnection,
+  mockApi,
+  outsideService,
+} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
 import {
@@ -581,6 +588,9 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
 });
 
 const PANEL = '**/assets/series-panel-content-*.js';
+const isPageUrl = (url: URL) => url.pathname === '/upcoming';
+const isPageAsked = (request: Request) =>
+  request.method() === 'HEAD' && isPageUrl(new URL(request.url()));
 const openedPanel = (page: Page, width: number) =>
   width < 1000
     ? page.getByRole('dialog', {name: 'Example Phone'})
@@ -618,8 +628,17 @@ for (const width of [390, 1440]) {
   }) => {
     await page.setViewportSize({width, height: 844});
     await mockRecurringPage(page, recurringLists([PHONE]));
+    await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
+      dsn: 'https://e2e0web0key@errors.example.test/2',
+    });
+    const reports: string[] = [];
+    await outsideService(page, 'https://errors.example.test/**', async (route) => {
+      reports.push(route.request().postData() ?? '');
+      await route.fulfill({status: 200});
+    });
     const documents = documentRequests(page);
     await failChunkLoad(page, PANEL);
+    await loseConnection(page, isPageUrl, {method: 'HEAD'});
     const failed = page.waitForResponse(PANEL);
     await page.goto('/upcoming');
     await failed;
@@ -628,8 +647,34 @@ for (const width of [390, 1440]) {
     await row(page, 'Example Phone').getByRole('button').click();
     const panel = openedPanel(page, width);
     await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+
+    const tryAgain = panel.getByRole('button', {name: 'Try again'});
+    const unreachable = page.waitForEvent('requestfailed', isPageAsked);
+    await tryAgain.click();
+    await unreachable;
+    await expect(tryAgain).toBeEnabled();
+    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    expect(reports).toEqual([]);
+    await page.unroute(isPageUrl);
+
+    const release = await holdRequests(page, isPageUrl);
+    const asked = page.waitForRequest(isPageAsked);
+    const answered = page.waitForEvent('requestfinished', isPageAsked);
+    try {
+      await tryAgain.click();
+      await asked;
+      await panel.getByRole('button', {name: 'Close details'}).click();
+      await expect(panel).toBeHidden();
+    } finally {
+      release();
+    }
+    await answered;
+    await row(page, 'Example Phone').getByRole('button').click();
+    await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
+    await expect.poll(() => reports.length).toBe(1);
     expect(documents).toEqual(['/upcoming']);
-    await panel.getByRole('button', {name: 'Try again'}).click();
+
+    await tryAgain.click();
     await expect.poll(() => documents).toEqual(['/upcoming', '/upcoming']);
     await expect(panel.getByRole('alert')).toContainText("Couldn't load this payment");
     await page.unroute(PANEL);

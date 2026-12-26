@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {Failure} from '@/hooks/use-held-failure';
 
@@ -6,7 +6,26 @@ type Content = typeof import('../components/series-panel-content');
 
 let loaded: Content | undefined;
 
-const loadContent = async () => (loaded ??= await import('../components/series-panel-content'));
+const serverAnswers = () =>
+  fetch(window.location.pathname, {method: 'HEAD', cache: 'no-store'}).then(
+    ({ok}) => ok,
+    () => false,
+  );
+
+async function reportUnlessUnreachable(error: unknown) {
+  if (!(await serverAnswers())) return;
+  const {reportCaughtError} = await import('@/utils/monitoring');
+  reportCaughtError(error);
+}
+
+async function loadContent() {
+  try {
+    return (loaded ??= await import('../components/series-panel-content'));
+  } catch (error) {
+    void reportUnlessUnreachable(error);
+    throw error;
+  }
+}
 
 const reloadForDeployedFiles = () => window.location.reload();
 
@@ -15,6 +34,13 @@ export const preloadPanelContent = () => void loadContent().catch(() => undefine
 export function usePanelContent(): {content?: Content; failure?: Failure} {
   const [content, setContent] = useState(loaded);
   const [error, setError] = useState<unknown>();
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const load = useCallback(
     () =>
       loadContent().then(
@@ -39,7 +65,8 @@ export function usePanelContent(): {content?: Content; failure?: Failure} {
   if (content) return {content};
   if (error === undefined) return {};
   const retry = async () => {
-    if (!(await load()) && navigator.onLine) reloadForDeployedFiles();
+    if (await load()) return;
+    if ((await serverAnswers()) && isOpen.current) reloadForDeployedFiles();
   };
   return {failure: {error, retry}};
 }
