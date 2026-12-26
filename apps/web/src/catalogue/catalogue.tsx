@@ -1909,7 +1909,7 @@ export function Catalogue() {
           <p data-sample='bones-word' className='text-row'>
             <WordBone className='w-24' />
           </p>
-          <p data-sample='bones-words' className='text-row'>
+          <p data-sample='bones-words' className='font-text text-row'>
             <WordsBone>Example Savings</WordsBone>
           </p>
         </Specimen>
