@@ -120,17 +120,25 @@ export function comparedName(period: ShownPeriod, value: SpendingComparison, cal
     : earlier.name;
 }
 
+export const monthNames = (
+  {start}: ShownPeriod,
+  nameOf: (period: ShownPeriod) => string,
+  today: string,
+) =>
+  Array.from({length: 12}, (_, month) => {
+    const from = format(new Date(Number(start.slice(0, 4)), month, 1), 'yyyy-MM-dd');
+    return nameOf(shown('month', {from, to: from}, today));
+  });
+
+export const LONGEST_RANGE = '28 Sep – 28 Sep';
+
 export function longestNames(
   period: ShownPeriod,
   nameOf: (period: ShownPeriod) => string,
   today: string,
 ) {
-  if (isCalendarMonth(period))
-    return Array.from({length: 12}, (_, month) => {
-      const from = format(new Date(Number(period.start.slice(0, 4)), month, 1), 'yyyy-MM-dd');
-      return nameOf(shown('month', {from, to: from}, today));
-    });
-  return isCalendarYear(period) ? ['2000'] : ['28 Sep – 28 Sep 2026'];
+  if (isCalendarMonth(period)) return monthNames(period, nameOf, today);
+  return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE} 2026`];
 }
 
 export function nameInSentence(period: ShownPeriod) {

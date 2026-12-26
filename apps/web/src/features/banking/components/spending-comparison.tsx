@@ -10,6 +10,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import {missingDaysNote, newAccountNote} from '../utils/scope-notes';
+import {LONGEST_RANGE} from '../utils/shown-period';
 import {
   type SpendingDay,
   type SpendingDays,
@@ -95,7 +96,12 @@ export function SpendingDelta({
         <div key={i} className={DELTA}>
           <Comparison
             {...{comparison, compared, through, missingDays, newAccounts, currency, names}}
-            against={{...against, choice: against.widestChoice}}
+            against={{
+              ...against,
+              name: LONGEST_RANGE,
+              title: LONGEST_RANGE,
+              choice: against.widestChoice,
+            }}
           />
         </div>
       ))}

@@ -7,8 +7,17 @@ import {IconButton} from '@/components/core/icon-button';
 import {useWide} from '@/components/core/use-wide';
 import {WidestLabel} from '@/components/core/widest-label';
 
-import {type ShownPeriod, besidePeriod, longestNames, shortName} from '../utils/shown-period';
+import {
+  LONGEST_RANGE,
+  type ShownPeriod,
+  besidePeriod,
+  longestNames,
+  monthNames,
+  shortName,
+} from '../utils/shown-period';
 import {PeriodChooser} from './period-chooser';
+
+const inTwoLines = (name: string) => name.replace(/(?<!–) (?!\d{4})/g, '\u00a0');
 
 export function PeriodStepper({
   period,
@@ -30,13 +39,13 @@ export function PeriodStepper({
   const [isOpen, setIsOpen] = useState(false);
 
   const calendar = {today, startDay};
-  const exists = ({start, end}: ShownPeriod) =>
-    start <= today && (firstDate === undefined || end >= firstDate);
+  const hasStarted = ({start}: ShownPeriod) => start <= today;
+  const reachesData = ({end}: ShownPeriod) => firstDate === undefined || end >= firstDate;
   const step = (direction: -1 | 1) => {
     const next = besidePeriod(period, direction, calendar);
-    const prepare = (one: ShownPeriod) => exists(one) && onAboutToOpen(one);
+    const prepare = (one: ShownPeriod) => hasStarted(one) && reachesData(one) && onAboutToOpen(one);
     return {
-      locked: !exists(next),
+      locked: direction === -1 ? !reachesData(next) : !hasStarted(next),
       onPointerEnter: () => prepare(next),
       onFocus: () => prepare(next),
       onClick: () => {
@@ -60,9 +69,17 @@ export function PeriodStepper({
           setIsOpen(true);
         }}
       >
-        <WidestLabel labels={longestNames(period, nameOf, today)} className='text-center'>
-          {nameOf(period)}
-        </WidestLabel>
+        {wide ? (
+          <WidestLabel labels={longestNames(period, nameOf, today)} className='text-center'>
+            {period.name}
+          </WidestLabel>
+        ) : (
+          <WidestLabel labels={monthNames(period, nameOf, today)} className='text-center'>
+            <WidestLabel labels={[inTwoLines(LONGEST_RANGE)]} wraps>
+              {inTwoLines(nameOf(period))}
+            </WidestLabel>
+          </WidestLabel>
+        )}
       </Button>
       <IconButton label={`Next ${noun}`} icon={<ChevronRight />} {...step(1)} />
       <span aria-live='polite' className='sr-only'>
