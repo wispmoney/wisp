@@ -100,7 +100,7 @@ function Gate(props: PageProps) {
 
 function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const {change, openSeries, closeSeries, seriesOpener, returnFocus, show} = address;
-  const {openAll, leaveAll, isAll} = address;
+  const {openAll, leaveAll, isAll, showPayment} = address;
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
@@ -198,7 +198,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       opener={seriesOpener}
       returnFocus={returnFocus}
       paymentId={search.payment ?? null}
-      onPayment={(payment) => change({payment: payment ?? undefined})}
+      onPayment={showPayment}
     />
   );
 

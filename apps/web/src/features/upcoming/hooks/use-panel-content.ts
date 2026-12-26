@@ -31,16 +31,16 @@ const reloadForDeployedFiles = () => window.location.reload();
 
 export const preloadPanelContent = () => void loadContent().catch(() => undefined);
 
-export function usePanelContent(): {content?: Content; failure?: Failure} {
+export function usePanelContent(open: boolean): {content?: Content; failure?: Failure} {
   const [content, setContent] = useState(loaded);
   const [error, setError] = useState<unknown>();
   const isOpen = useRef(false);
   useEffect(() => {
-    isOpen.current = true;
+    isOpen.current = open;
     return () => {
       isOpen.current = false;
     };
-  }, []);
+  }, [open]);
   const load = useCallback(
     () =>
       loadContent().then(

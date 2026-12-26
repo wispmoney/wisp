@@ -1,5 +1,3 @@
-import {useRef} from 'react';
-
 import {FailedLoad} from '@/components/core/failed-load';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {Bone, TextBone} from '@/components/shared/loading';
@@ -27,15 +25,10 @@ type OpenedPaymentProps = {
 export function OpenedPayment(props: OpenedPaymentProps) {
   const {id, name, onClose, returnFocus} = props;
   const hasRail = useHasRail();
-  const goesBack = useRef(false);
-  const onOpen = (next: string | null) => {
-    goesBack.current = next === null;
-    props.onOpen(next);
-  };
   const details = id && (
     // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
     <TooltipProvider delayDuration={300}>
-      <Details {...props} id={id} onOpen={onOpen} pinClose={hasRail} />
+      <Details {...props} id={id} pinClose={hasRail} />
     </TooltipProvider>
   );
   if (hasRail)
@@ -57,7 +50,7 @@ export function OpenedPayment(props: OpenedPaymentProps) {
         dismiss='own'
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!goesBack.current) returnFocus();
+          returnFocus();
         }}
         ownScroll
         aria-label='Recurring payment'

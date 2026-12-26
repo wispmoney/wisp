@@ -1,20 +1,19 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {RecurringContinuationUpdate, ScopedRecurringSeriesLists} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
-  barFills,
-  chartBars,
-  inspectBar,
-  panelChart,
-  themeColour,
-  valueTicks,
-} from '../../utils/panel-chart';
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
+  amount,
+  cancelSwitch,
   closeDetails,
   detail,
   doneThisMonth,
@@ -23,6 +22,7 @@ import {
   hideSwitch,
   leftThisMonth,
   openSeries,
+  paymentChart,
   paymentReadout,
   properties,
   row,
@@ -105,18 +105,31 @@ const bills = () =>
     ]),
   ]);
 
-async function coveredByMessage(page: Page) {
-  const panel = page.locator('[data-side-sheet]');
-  if ((await panel.count()) === 0) return 0;
-  const message = await boxOf(toasts(page));
-  return Math.max(0, message.x + message.width - (await boxOf(panel)).x);
+const valueTicks = (page: Page) =>
+  detail(page).locator('[data-chart-axis] > span').filter({visible: true, hasText: /^€/});
+const bars = (page: Page) => paymentChart(page).locator('[data-bar]');
+
+const placesOf = async (...rows: Locator[]) =>
+  (await Promise.all(rows.map(boxOf))).map(({x, y, width, height}) =>
+    [x, y, width, height].map(Math.round),
+  );
+
+async function pressBar(page: Page, index: number) {
+  await animationsSettled(detail(page));
+  const box = await boxOf(bars(page).nth(index));
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function openTable(page: Page, payments: number) {
+  await detail(page).getByRole('button', {name: 'Payment by payment'}).click();
+  return page.getByRole('table', {name: `Last ${payments} payments`}).getByRole('row');
 }
 
 for (const viewport of [
   {width: 1280, height: 800},
   {width: 390, height: 844},
 ]) {
-  const wide = viewport.width >= 1024;
+  const wide = viewport.width >= 1000;
 
   test.describe(`bills paid and still due at ${viewport.width}px`, () => {
     test.use({viewport});
@@ -175,31 +188,24 @@ for (const viewport of [
 
     test('a late bill opens its details at its address', async ({page}) => {
       await page.goto('/upcoming');
-      await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
+      await row(section(page, 'Late'), 'Example Energy').getByRole('button').first().click();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
       await closeDetails(page);
     });
 
-    test('a late bill charts its last payments, and inspecting a bar shows that payment', async ({
+    test('a late bill charts its last payments, and pressing a bar shows that payment', async ({
       page,
     }) => {
       await page.goto('/upcoming');
-      await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
-      const header = detail(page).locator('header');
-      await expect(header).toHaveText(
-        'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
+      await row(section(page, 'Late'), 'Example Energy').getByRole('button').first().click();
+      await expect(detail(page)).toContainText('Example EnergyMonthly · Housing and utilities');
+      await expect(amount(page)).toHaveText('about €79');
+      const chart = paymentChart(page);
+      await expect(chart).toHaveAccessibleName(
+        '6 payments from 10 Apr to 10 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79.',
       );
-      await expect(
-        detail(page).getByRole('img', {
-          name: '6 payments from 10 Apr to 10 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79. The table below lists every payment.',
-        }),
-      ).toBeVisible();
-      const table = detail(page).getByRole('table', {name: 'Last 6 payments'}).getByRole('row');
-      await expect(table).toHaveCount(7);
-      await expect(table.nth(3)).toHaveText('10 Jun 2026€48.00');
-      await expect(table.last()).toHaveText('10 Sep 2026€160.00');
-      await expect(valueTicks(detail(page))).toHaveText([
+      await expect(valueTicks(page)).toHaveText([
         '€0',
         '€30',
         '€60',
@@ -208,39 +214,38 @@ for (const viewport of [
         '€150',
         '€180',
       ]);
-      const billFill = await themeColour(page, 'chart-primary');
-      await expect.poll(() => barFills(detail(page))).toEqual([billFill]);
-      await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(
-        1,
+      await expect(bars(page)).toHaveCount(6);
+      await expect(bars(page).first()).toHaveAttribute('data-tone', 'out');
+      await expect(chart.getByTestId('usual-line')).toHaveCount(1);
+      await expect(paymentReadout(page)).toHaveText('10 Sep 2026 €160.00');
+
+      await pressBar(page, 2);
+      const chartPlace = await placesOf(chart);
+      await expect(amount(page)).toHaveText('€48.00');
+      await expect(paymentReadout(page)).toHaveText('10 Jun 2026 €48.00');
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        '10 Jun 2026, Paid €48.00, Usually €78.50',
       );
-      const note = paymentReadout(page);
-      const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
-      await expect(note).toHaveText('');
-      await animationsSettled(detail(page));
-      const chartTop = (await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y;
-      await inspectBar(page, chartBars(detail(page)).last());
-      await expect(header).toHaveText(
-        'Recurring payment€160.00Example EnergyMonthly · Housing and utilities',
-      );
-      await expect(note).toHaveText('On 10 Sep');
-      const [noteBox, titleBox] = await Promise.all([boxOf(note), boxOf(chartTitle)]);
-      expect(
-        Math.abs(noteBox.y + noteBox.height / 2 - (titleBox.y + titleBox.height / 2)),
-      ).toBeLessThan(2);
-      expect(noteBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-      expect((await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y).toBe(
-        chartTop,
-      );
-      await inspectBar(page, chartBars(detail(page)).nth(2));
-      await expect(header).toHaveText(
-        'Recurring payment€48.00Example EnergyMonthly · Housing and utilities',
-      );
-      await expect(note).toHaveText('On 10 Jun');
-      await header.hover();
-      await expect(header).toHaveText(
-        'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
-      );
-      await expect(note).toHaveText('');
+      await chart.press('End');
+      await expect(amount(page)).toHaveText('€160.00');
+      expect(await placesOf(chart)).toEqual(chartPlace);
+      await chart.press('Escape');
+      await expect(amount(page)).toHaveText('about €79');
+
+      const table = await openTable(page, 6);
+      await expect(table).toHaveText([
+        'DatePaid',
+        '10 Apr 2026€61.00',
+        '10 May 2026€95.00',
+        '10 Jun 2026€48.00',
+        '10 Jul 2026€80.00',
+        '10 Aug 2026€77.00',
+        '10 Sep 2026€160.00',
+        'Usually€78.50',
+      ]);
+      await page.getByRole('button', {name: 'Back', exact: true}).click();
+      await expect(chart).toBeVisible();
       await closeDetails(page);
     });
 
@@ -267,7 +272,7 @@ for (const viewport of [
       await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
         'Amount€2,500.00',
       );
-      await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
+      await expect(detail(page).getByRole('heading', {name: 'Amount history'})).toBeVisible();
       await closeDetails(page);
     });
 
@@ -283,39 +288,33 @@ for (const viewport of [
         'Per year€180',
         'Payments7 since Apr 2026',
       ]);
-      const prices = detail(page)
-        .getByRole('region', {name: 'Price history'})
-        .getByRole('listitem');
+      const prices = detail(page).locator('[data-price-history] dl');
       await expect(prices).toHaveText([
-        'Since Aug 2026 · 3 payments€14.99+€2.00',
-        'Jun 2026 to Jul 2026 · 2 payments€12.99−€1.00',
-        'Apr 2026 to May 2026 · 2 payments€13.99',
+        'Since Aug 20263 payments€14.99+€2.00',
+        'Jun 2026 to Jul 20262 payments€12.99−€1.00',
+        'Apr 2026 to May 20262 payments€13.99',
       ]);
-      await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-warning/);
-      await expect(prices.nth(1).getByText('−€1.00')).not.toHaveClass(/text-warning/);
+      await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-attention/);
+      await expect(prices.nth(1).getByText('−€1.00')).toHaveClass(/text-ink-quiet/);
       await expectPropertiesOnOneLine(page);
       await expectNoHorizontalOverflow(page);
       await closeDetails(page);
     });
 
-    test('income charts its payments in the income colour, and inspecting one puts it in the headline', async ({
+    test('income charts its payments as received, and pressing one puts it in the headline', async ({
       page,
     }) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
       await openSeries(page, 'Example Rentals');
-      await expect(detail(page).locator('header')).toContainText('about +€2,200');
-      await expect(chartBars(detail(page))).toHaveCount(3);
-      const incomeFill = await themeColour(page, 'chart-in');
-      await expect.poll(() => barFills(detail(page))).toEqual([incomeFill]);
-      await inspectBar(page, chartBars(detail(page)).nth(1));
-      await expect(detail(page).locator('header')).toHaveText(
-        'Recurring payment+€2,600.00Example RentalsMonthly · Income',
-      );
-      await expect(paymentReadout(page)).toHaveText('On 20 Aug');
-      await detail(page).locator('header').hover();
-      await expect(detail(page).locator('header')).toContainText('about +€2,200');
-      await closeDetails(page);
+      await expect(amount(page)).toHaveText('about +€2,200');
+      await expect(cancelSwitch(page)).toHaveCount(0);
+      await expect(bars(page)).toHaveCount(3);
+      await expect(bars(page).first()).toHaveAttribute('data-tone', 'in');
+      await pressBar(page, 1);
+      await expect(amount(page)).toHaveText('+€2,600.00');
+      await expect(paymentReadout(page)).toHaveText('20 Aug 2026 €2,600.00');
+      await expect((await openTable(page, 3)).first()).toHaveText('DateReceived');
     });
 
     test('All hints at a price change, a higher latest payment and an amount that differs from the usual one', async ({
@@ -339,9 +338,7 @@ for (const viewport of [
       );
       await expectNoHorizontalOverflow(page);
       await openSeries(page, 'Example Old Plan');
-      await expect(detail(page).locator('header')).toHaveText(
-        'Recurring payment€30.00Example Old PlanMonthly · Services · Ended',
-      );
+      await expect(detail(page)).toContainText('Example Old PlanMonthly · Services · Ended€30.00');
       await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
       await closeDetails(page);
     });
@@ -364,27 +361,8 @@ for (const viewport of [
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
-      const undo = toasts(page).getByRole('button', {name: 'Undo'});
-      await expect(undo).toBeVisible();
-      expect(await coveredByMessage(page)).toBe(0);
-      await page.keyboard.press('F6');
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
-      await expect(undo).toBeFocused();
-      await page.keyboard.press('Enter');
-      await expect(toasts(page)).toHaveText('Counted as recurring again.');
-      await expect(hideSwitch(page)).not.toBeChecked();
-      await expect(hideSwitch(page)).toBeFocused();
-      await hideSwitch(page).click();
-      await expect(undo).toBeVisible();
-      await hideSwitch(page).click();
-      await expect(toasts(page)).toContainText('Counted as recurring again.');
-      expect(await countAfterToasts(page, page.getByText('Hidden from recurring payments.'))).toBe(
-        0,
-      );
-      await hideSwitch(page).click();
-      await expect(hideSwitch(page)).toBeChecked();
       await closeDetails(page);
+      await expect(toasts(page)).toContainText('Hidden from recurring payments.');
       await expect(figureOf(page)).toHaveText('Monthly bills cost about€118.18€1,418.16 a year');
       await expect(row(page, 'Example Gym')).toHaveCount(1);
       await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
@@ -395,7 +373,8 @@ for (const viewport of [
       await showAllRecurring(page);
       await openSeries(page, 'Example Gym');
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+      await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
+      await expect(hideSwitch(page)).toBeChecked();
       await page.reload();
     };
 
@@ -440,9 +419,22 @@ const joinedHistory = () =>
     ),
   ]);
 
-for (const viewport of [
-  {width: 1280, height: 800},
-  {width: 390, height: 844},
+const undoUnlinkingBeside = async (page: Page) => {
+  await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd.');
+  await toasts(page).getByRole('button', {name: 'Undo'}).click();
+};
+
+for (const {undoUnlinking, ...viewport} of [
+  {width: 1280, height: 800, undoUnlinking: undoUnlinkingBeside},
+  {
+    width: 390,
+    height: 844,
+    undoUnlinking: async (page: Page) => {
+      await closeDetails(page);
+      await undoUnlinkingBeside(page);
+      await openSeries(page, 'Example Motion Exampletown');
+    },
+  },
 ]) {
   test.describe(`a joined history at ${viewport.width}px`, () => {
     test.use({viewport});
@@ -473,22 +465,16 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
 
       await joinedSwitch(page).click();
-      await expect(
-        toasts(page).filter({hasText: 'Unlinked from Example Motion Ltd.'}),
-      ).toBeVisible();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments4 since Jul 2026');
       await expect(joinedSwitch(page)).toBeFocused();
-      await expect(detail(page)).not.toHaveAttribute('aria-busy');
       await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
-      await page.getByRole('button', {name: 'Undo'}).click();
+      await undoUnlinking(page);
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
-      await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
-      await expect(detail(page)).not.toHaveAttribute('aria-busy');
     });
 
     test('links an unlinked merchant again from its switch, and keeps the joined series after a reload', async ({
@@ -499,13 +485,9 @@ for (const viewport of [
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).not.toBeChecked();
       await joinedSwitch(page).click();
-      await expect(
-        toasts(page).filter({hasText: 'Linked with Example Motion Ltd again.'}),
-      ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();
       await expect(joinedSwitch(page)).toBeFocused();
-      await expect(detail(page)).not.toHaveAttribute('aria-busy');
 
       await page.reload();
       await expect(joinedSwitch(page)).toBeChecked();
@@ -546,30 +528,109 @@ const gym = () =>
     ),
   );
 
-test('shows a series hidden at once, then shown again when hiding could not be saved', async ({
+for (const width of [320, 1280]) {
+  test(`at ${width}px a switch says it is saving, goes back with the reason in its own row when that failed, and works on the next press`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await bankData(gym());
+    await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+    await page.goto('/upcoming');
+    await openSeries(page, 'Example Gym');
+    const hide = hideSwitch(page);
+    await atLargeText(page, async () => {
+      const release = await holdRequests(page, '**/recurring-series/*/hidden', {
+        then: (route) => fulfillError(route, 404, 'Recurring payment not found.'),
+      });
+      await animationsSettled(detail(page));
+      await hide.focus();
+      const places = () => placesOf(hide, cancelSwitch(page));
+      const before = await places();
+      await page.keyboard.press('Space');
+      try {
+        await expect(hide).toBeChecked();
+        await expect(hide).toHaveAccessibleDescription('Saving…');
+        await expect(hide).toHaveAttribute('aria-disabled', 'true');
+        await expect(cancelSwitch(page)).toBeDisabled();
+        await expect(hide).toBeFocused();
+        expect(await places()).toEqual(before);
+        await page.keyboard.press('Space');
+        await expect(hide).toBeChecked();
+      } finally {
+        release();
+      }
+      expect(release.held).toHaveLength(1);
+      await expect(hide).not.toBeChecked();
+      await expect(hide).toHaveAccessibleDescription(
+        /Couldn't hide this recurring payment\. Try again\.$/,
+      );
+      await expect(
+        hide.getByText("Couldn't hide this recurring payment. Try again."),
+      ).toBeInViewport();
+      await expect(hide).toBeFocused();
+      expect(await places()).toEqual(before);
+      await expect(toasts(page)).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+    });
+
+    await page.unroute('**/recurring-series/*/hidden');
+    await hide.click();
+    await expect(hide).toBeChecked();
+    await expect(hide).toHaveAccessibleDescription("It goes on, but isn't counted as recurring");
+    await closeDetails(page);
+    await expect(toasts(page)).toContainText('Hidden from recurring payments.');
+  });
+}
+
+test('beside the panel, a saved switch is told at once, and Undo turns it back with the panel open', async ({
   page,
   bankData,
 }) => {
+  await page.setViewportSize({width: 1280, height: 800});
   await bankData(gym());
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  const release = await holdRequests(page, '**/recurring-series/*/hidden', {
-    then: (route) => fulfillError(route, 404, 'Recurring payment not found.'),
-  });
   await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
-  const hide = hideSwitch(page);
-  await hide.click();
-  try {
-    await expect(hide).toBeChecked();
-    await expect(detail(page)).toHaveAttribute('aria-busy', 'true');
-  } finally {
-    release();
+  await hideSwitch(page).click();
+  await expect(toasts(page)).toContainText('Hidden from recurring payments.');
+  await toasts(page).getByRole('button', {name: 'Undo'}).click();
+  await expect(toasts(page)).toHaveText('Counted as recurring again.');
+  await expect(hideSwitch(page)).not.toBeChecked();
+});
+
+test('over a phone’s list, a saved switch is told once its sheet has closed', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData(gym());
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming');
+  await openSeries(page, 'Example Gym');
+  await hideSwitch(page).click();
+  await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
+  const message = page.getByText('Hidden from recurring payments.');
+  expect(await countAfterToasts(page, message)).toBe(0);
+  await closeDetails(page);
+  await expect(message).toBeVisible();
+});
+
+test('offline, the switches are off and say why', async ({page, context, bankData}) => {
+  await bankData(gym());
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming');
+  await openSeries(page, 'Example Gym');
+  await animationsSettled(detail(page));
+  const before = await placesOf(cancelSwitch(page));
+  await context.setOffline(true);
+  for (const control of [hideSwitch(page), cancelSwitch(page)]) {
+    await expect(control).toBeDisabled();
+    await expect(control).toHaveAccessibleDescription('Offline\u00a0· Connect to change this');
   }
-  const failed = page.getByText("Couldn't hide this recurring payment. Try again.");
-  await expect(failed).toBeVisible();
-  expect(await countAfterToasts(page, failed)).toBe(1);
-  await expect(hide).not.toBeChecked();
-  await expect(hide).toBeEnabled();
+  expect(await placesOf(cancelSwitch(page))).toEqual(before);
+  await context.setOffline(false);
+  await expect(hideSwitch(page)).toBeEnabled();
 });
 
 test('when the session ends, its messages go and only the expiry is told', async ({

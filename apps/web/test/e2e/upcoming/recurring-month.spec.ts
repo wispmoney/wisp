@@ -278,7 +278,7 @@ for (const viewport of [
       const opened = row(section(page, 'Thursday 12 November'), ENERGY).getByRole('button');
       await opened.focus();
       await page.keyboard.press('Enter');
-      const frame = page.locator('[data-details-rail], [role="dialog"]');
+      const frame = detail(page);
       await expect(frame).toContainText(ENERGY);
       await expect
         .poll(() => frame.evaluate((one) => one.contains(document.activeElement)))
@@ -292,10 +292,11 @@ for (const viewport of [
       page,
     }) => {
       await page.goto('/upcoming');
-      await row(section(page, 'Late'), ENERGY).getByRole('button').click();
+      await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+      await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
       await closeDetails(page);
+      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
       await expect(leftThisMonth(page)).toHaveText('Left to pay in October€40.00');
       await expect(figureOf(page)).toContainText('€69.99');
       await expect(section(page, 'Late')).toBeHidden();
@@ -369,13 +370,13 @@ test('the calendar stands still while a payment opens beside it on a wide screen
   await page.goto('/upcoming');
   await expect(section(page, 'Late')).toBeVisible();
   const before = await boxOf(calendar(page));
-  await row(section(page, 'Late'), ENERGY).getByRole('button').click();
+  await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
   await expect(detail(page)).toContainText(ENERGY);
   await animationsSettled(detail(page));
   expect(await boxOf(calendar(page))).toEqual(before);
   await page.keyboard.press('Escape');
   await expect(detail(page)).toBeHidden();
-  await expect(row(section(page, 'Late'), ENERGY).getByRole('button')).toBeFocused();
+  await expect(row(section(page, 'Late'), ENERGY).getByRole('button').first()).toBeFocused();
 });
 
 test('an address with a day that has no payments shows every date', async ({page}) => {
@@ -389,7 +390,7 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
 }) => {
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto('/upcoming');
-  await row(section(page, 'Late'), ENERGY).getByRole('button').click();
+  await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
   await hideSwitch(page).click();
   await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
   await closeDetails(page);

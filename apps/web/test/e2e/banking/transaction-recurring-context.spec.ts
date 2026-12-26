@@ -20,6 +20,7 @@ import {openedPaymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
+import {detail} from '../../utils/upcoming';
 
 const MERCHANT = 'Example Subscription';
 const NOW = new Date('2026-11-02T12:00:00+01:00');
@@ -396,5 +397,5 @@ test('Enter on the recurring payment in a transaction’s details opens it on Up
   const address = await seriesUrl(series);
   await series.press('Enter');
   await expect(page).toHaveURL(address);
-  await expect(page.getByRole('region', {name: 'Recurring payment details'})).toBeVisible();
+  await expect(detail(page)).toBeVisible();
 });

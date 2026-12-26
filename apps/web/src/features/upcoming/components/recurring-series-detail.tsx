@@ -28,6 +28,7 @@ import {
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {drawTransaction} from '@/features/transactions/components/transaction-drawing';
 import type {Failure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -101,7 +102,7 @@ export function RecurringSeriesDetail({
   );
 
   return (
-    <div ref={root} data-testid='recurring-payment' className='flex flex-col'>
+    <div ref={root} className='flex flex-col'>
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
         title={series.name}
@@ -110,7 +111,6 @@ export function RecurringSeriesDetail({
           <Figure
             size='figure'
             longest={longest}
-            data-testid='recurring-amount'
             className={series.direction === 'INCOME' ? 'text-positive' : 'text-ink'}
           >
             {point ? figure(point.cents) : usual}
@@ -254,12 +254,22 @@ function PriceHistory({series}: {series: RecurringSeries}) {
         return (
           <PropertyRow
             key={run.from}
-            label={`${period(run, index === 0)} · ${paymentsLabel(run.count)}`}
+            label={
+              <>
+                {period(run, index === 0)}
+                <span className='block text-detail'>{paymentsLabel(run.count)}</span>
+              </>
+            }
             value={
-              <span className='flex flex-wrap justify-end gap-x-3 tabular-nums *:whitespace-nowrap'>
-                <span>{formatMoney(run.amount, series.currency)}</span>
+              <span className='block text-right tabular-nums'>
+                {formatMoney(run.amount, series.currency)}
                 {change !== 0 && (
-                  <span className={change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet'}>
+                  <span
+                    className={cn(
+                      'block text-detail',
+                      change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet',
+                    )}
+                  >
                     {change > 0 ? '+' : '−'}
                     {centsMoney(Math.abs(change), series.currency)}
                   </span>
@@ -409,14 +419,6 @@ function PaymentRows({
           <ul
             aria-label={`Payments ${isIncome ? 'from' : 'to'} ${series.name}`}
             className='flex flex-col'
-            // TanStack Router: a Link skips its navigation for a click whose default is already prevented.
-            onClickCapture={(event) => {
-              if (opensNewTab(event)) return;
-              const row = (event.target as Element).closest<HTMLElement>('[data-transaction-id]');
-              if (!row) return;
-              event.preventDefault();
-              onOpen(row.dataset.transactionId!);
-            }}
           >
             {listed.map((transaction) => (
               <li
@@ -428,6 +430,11 @@ function PaymentRows({
                   look='list'
                   to='/transactions'
                   search={{recurringSeriesKey: series.key, transactionId: transaction.id}}
+                  onClick={(event) => {
+                    if (opensNewTab(event)) return;
+                    event.preventDefault();
+                    onOpen(transaction.id);
+                  }}
                   leading={<MerchantMark transaction={transaction} />}
                   {...drawTransaction({
                     transaction,

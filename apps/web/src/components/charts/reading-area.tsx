@@ -60,6 +60,7 @@ export function ReadingArea({
     if (event.key === 'Escape') {
       if (!isPicked) return;
       event.preventDefault();
+      event.stopPropagation();
       return onPick(null);
     }
     const to = {

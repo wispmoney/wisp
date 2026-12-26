@@ -1,6 +1,12 @@
 import {expect, test} from 'vitest';
 
-import {PLOT_HEIGHT, axisLabels, valueScale} from '../../src/components/charts/value-scale';
+import {axisTicks} from '../../src/components/charts/chart-axis';
+import {
+  PLOT_HEIGHT,
+  axisLabels,
+  paymentScale,
+  valueScale,
+} from '../../src/components/charts/value-scale';
 
 const labelled = (values: number[], zero: 'always' | 'when-near' = 'always') =>
   valueScale(values, {zero}).ticks.map((cents) => cents / 100);
@@ -51,6 +57,15 @@ test('every value lies inside the plot, and the base is zero or the end of the a
       expect(Math.abs(base), where).toBe(nearest);
       if (zero === 'always') expect(base, where).toBe(0);
     }
+});
+
+test('an axis for payments ends at a round amount above the largest one', () => {
+  const {ticks, y} = paymentScale([1_240, 1_310, 2_999], 10);
+  const top = axisTicks(0, 2_999).pop()!;
+  expect(top).toBeGreaterThan(29.99);
+  expect(ticks[ticks.length - 1]).toBe(top * 100);
+  expect(y(ticks[ticks.length - 1])).toBe(10);
+  expect(y(2_999)).toBeGreaterThan(10);
 });
 
 test('an axis label states the amount of its line', () => {

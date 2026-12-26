@@ -8,6 +8,7 @@ import type {RecurringSearch} from '../types/recurring-search';
 declare module '@tanstack/react-router' {
   interface HistoryState {
     seriesOpenedAt?: number;
+    paymentOpenedAt?: number;
     allRecurringOpenedAt?: number;
   }
 }
@@ -20,8 +21,9 @@ const focusTitle = () => pageTitle()?.focus({preventScroll: true});
 const rows = () => [...document.querySelectorAll<HTMLElement>(ROWS)];
 const rowButton = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>('button');
 
-const sameEntry = ({seriesOpenedAt, allRecurringOpenedAt}: HistoryState) => ({
+const sameEntry = ({seriesOpenedAt, paymentOpenedAt, allRecurringOpenedAt}: HistoryState) => ({
   seriesOpenedAt,
+  paymentOpenedAt,
   allRecurringOpenedAt,
 });
 
@@ -96,7 +98,9 @@ export function useUpcomingAddress(search: RecurringSearch) {
   const openSeries = (key: string, button: HTMLElement) => {
     opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
     keepInPlace(button);
-    const {__TSR_index: index} = router.history.location.state;
+    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
+    if (search.payment)
+      return goBackTo(paymentOpenedAt, {series: key, payment: undefined}, {changesEntry: true});
     void navigate({
       replace: series !== undefined,
       resetScroll: false,
@@ -105,6 +109,17 @@ export function useUpcomingAddress(search: RecurringSearch) {
         ...sameEntry(prev),
         ...(series === undefined && {seriesOpenedAt: index + 1}),
       }),
+    });
+  };
+
+  const showPayment = (payment: string | null) => {
+    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
+    if (payment === null) return goBackTo(paymentOpenedAt, {payment: undefined});
+    if (search.payment) return change({payment});
+    void navigate({
+      resetScroll: false,
+      search: (prev) => ({...prev, payment}),
+      state: (prev) => ({...sameEntry(prev), paymentOpenedAt: index + 1}),
     });
   };
 
@@ -149,6 +164,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
   return {
     change,
     openSeries,
+    showPayment,
     closeSeries,
     seriesOpener,
     returnFocus,

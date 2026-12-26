@@ -6,6 +6,7 @@ import {rateLimited} from '../../utils/api-mocks';
 import {
   calendar,
   calendarDay,
+  closeButton,
   detail,
   figureOf,
   leftThisMonth,
@@ -146,7 +147,7 @@ test('a payment opened by its link closes without a Back step that opens it agai
   await page.goto('/help');
   await page.goto(link);
   await expect(detail(page)).toContainText(PHONE);
-  await detail(page).getByRole('button', {name: 'Close details'}).click();
+  await closeButton(page).click();
   await expect(detail(page)).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/help$/);
@@ -179,7 +180,7 @@ for (const {press, address, shown} of [
 
     await page.goto('/');
     await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
-    await row(section(page, 'Late'), PHONE).getByRole('button').click();
+    await row(section(page, 'Late'), PHONE).getByRole('button').first().click();
     await expect(page).toHaveURL(/series=/);
     const link = page.url();
     await pressAndLeave();

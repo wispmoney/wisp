@@ -18,11 +18,20 @@ import {
   layoutShifts,
   pageScroller,
   storeTheme,
-  wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
-import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
-import {calendar, figureOf, leftThisMonth, showAllRecurring} from '../../utils/upcoming';
+import {
+  amount,
+  calendar,
+  closeButton,
+  detail as detailOf,
+  figureOf,
+  leftThisMonth,
+  paymentChart,
+  properties,
+  showAllRecurring,
+  wheelDetailsTo,
+} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -51,7 +60,7 @@ const offRows = (page: Page) =>
       .map((tile) => ({
         tile,
         row: tile.closest<HTMLElement>(
-          'main [data-series-key] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
+          'main [data-series-key] > button, [data-layer] [data-transaction-id] > a',
         ),
       }))
       .filter(({row}) => row !== null && row.offsetParent !== null)
@@ -67,18 +76,15 @@ const offRows = (page: Page) =>
   );
 
 const cutProperties = (page: Page) =>
-  page
-    .getByRole('region', {name: 'Recurring payment details'})
-    .locator('dl > div')
-    .evaluateAll((rows) =>
-      rows
-        .filter((row) =>
-          [row, ...row.querySelectorAll<HTMLElement>('dt, dd, .numeric')].some(
-            (element) => element.scrollWidth > element.clientWidth + 1,
-          ),
-        )
-        .map((row) => row.textContent),
-    );
+  properties(page).evaluateAll((rows) =>
+    rows
+      .filter((row) =>
+        [row, ...row.querySelectorAll<HTMLElement>('dt, dd, dd > span')].some(
+          (element) => element.scrollWidth > element.clientWidth + 1,
+        ),
+      )
+      .map((row) => row.textContent),
+  );
 
 const cutDays = (page: Page) =>
   calendar(page)
@@ -149,33 +155,32 @@ function detailsAtLargeText(page: Page, width: number, browserName: string) {
 async function leaveLastRow(page: Page, lastRow: Locator, width: number, scrolls: boolean) {
   if (scrolls) await closeBesideLastRow(page, lastRow, width);
   await page.setViewportSize({width, height: 1000});
-  if (width < 1024 && !scrolls) await page.keyboard.press('Escape');
+  if (width < 1000 && !scrolls) await page.keyboard.press('Escape');
 }
 
 async function closeBesideLastRow(page: Page, lastRow: Locator, width: number) {
-  const detail = page.getByRole('region', {name: 'Recurring payment details'});
-  if (width >= 1024) await wheelPage(lastRow, -50);
+  const detail = detailOf(page);
+  if (width >= 1000) await wheelPage(lastRow, -50);
   const closeTop = (await boxOf(lastRow)).y;
-  if (width >= 1024) await detail.getByRole('button', {name: 'Close details'}).click();
+  if (width >= 1000) await closeButton(page).click();
   else await page.keyboard.press('Escape');
   await expect(detail).toBeHidden();
   await animationsSettled(lastRow);
   expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
 }
 
-async function readChartOf(page: Page, detail: Locator, series: RecurringSeries) {
+async function readChartOf(page: Page, series: RecurringSeries) {
   if (series.amountKind !== 'VARIABLE') return;
-  await expect(panelChart(detail)).toBeVisible();
-  await expectAxisLabelsInside(detail);
-  const headline = detail.locator('header');
-  const before = await boxOf(headline);
-  await inspectBar(page, chartBars(detail).last());
-  await expect(headline).not.toHaveText(/about/);
-  expect.soft(layoutShifts(before.height, (await boxOf(headline)).height)).toEqual([]);
+  const chart = paymentChart(page);
+  await expect(chart).toBeVisible();
+  const before = await boxOf(amount(page));
+  await chart.press('Home');
+  await expect(amount(page)).not.toHaveText(/about/);
+  expect.soft(layoutShifts(before.height, (await boxOf(amount(page))).height)).toEqual([]);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  await detail.getByRole('heading', {level: 2}).hover();
-  await expect(headline).toHaveText(/about/);
+  await chart.press('Escape');
+  await expect(amount(page)).toHaveText(/about/);
 }
 
 async function loadAllPayments(
@@ -188,15 +193,12 @@ async function loadAllPayments(
     (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
   );
   if (!long) return;
-  if (width < 1024) await page.keyboard.press('Escape');
-  const detail = page.getByRole('region', {name: 'Recurring payment details'});
-  await seriesRow(page, long).getByRole('button').click();
+  if (width < 1000) await page.keyboard.press('Escape');
+  const detail = detailOf(page);
+  await seriesRow(page, long).getByRole('button').first().click();
   await expect(detail).toContainText(long.name);
-  const loadMore = detail.getByRole('button', {name: 'Load more'});
-  await wheelIntoView(page, loadMore);
-  await large(() => expectNoHorizontalOverflow(page));
-  await loadMore.click();
-  await expect(loadMore).toBeHidden();
+  const end = detail.getByText(/^All \d+ payments$/);
+  await wheelDetailsTo(page, end, 1500);
   await expectLoaded(detail);
   await expectNoHorizontalOverflow(page);
   expect.soft(await offRows(page)).toEqual([]);
@@ -288,8 +290,8 @@ async function expectDetailsFit(
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(
     Number(scrolls),
   );
-  await lastRow.getByRole('button').click();
-  const detail = page.getByRole('region', {name: 'Recurring payment details'});
+  await lastRow.getByRole('button').first().click();
+  const detail = detailOf(page);
   await expect(detail).toContainText(opened.name);
   await expect(lastRow).toBeInViewport();
   await expectLoaded(detail);
@@ -298,21 +300,21 @@ async function expectDetailsFit(
   expect.soft(await brokenAmounts(page)).toEqual([]);
   const [frameBox, closeBox] = await Promise.all([
     boxOf(detail.locator('..')),
-    boxOf(detail.getByRole('button', {name: 'Close details'})),
+    boxOf(closeButton(page)),
   ]);
   expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
   await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
   await leaveLastRow(page, lastRow, width, scrolls);
 
   const counted = all.find(({thisMonth}) => thisMonth !== null)!;
-  await seriesRow(page, counted).getByRole('button').click();
+  await seriesRow(page, counted).getByRole('button').first().click();
   await expect(detail).toContainText(counted.name);
   await expectLoaded(detail);
-  await expect(detail.locator('dl > div').first()).toBeVisible();
+  await expect(properties(page).first()).toBeVisible();
   await animationsSettled(detail);
   expect.soft(await offRows(page)).toEqual([]);
   expect.soft(await cutProperties(page)).toEqual([]);
-  await readChartOf(page, detail, counted);
+  await readChartOf(page, counted);
   await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
   await loadAllPayments(page, data, width, withDetailsAtLargeText);
 
@@ -383,9 +385,8 @@ test.describe('with worst-case data', () => {
 });
 
 for (const {width, isSheet} of [
-  {width: 1000, isSheet: true},
-  {width: 1023, isSheet: true},
-  {width: 1024, isSheet: false},
+  {width: 999, isSheet: true},
+  {width: 1000, isSheet: false},
 ])
   test(`at ${width}px a payment opens in ${isSheet ? 'a sheet' : 'the panel'} alone`, async ({
     page,
@@ -395,10 +396,12 @@ for (const {width, isSheet} of [
     await page.clock.setFixedTime(NOW);
     await bankData(everydayRecurring());
     await page.goto('/upcoming');
-    await seriesRows(page).first().getByRole('button').click();
-    await expect(page.getByRole('region', {name: 'Recurring payment details'})).toHaveCount(1);
+    await seriesRows(page).first().getByRole('button').first().click();
+    await expect(detailOf(page)).toHaveCount(1);
     await expect(page.getByRole('dialog')).toHaveCount(Number(isSheet));
-    await expect(page.locator('[data-details-rail]')).toHaveCount(Number(!isSheet));
+    await expect(page.getByRole('complementary', {name: 'Recurring payment'})).toHaveCount(
+      Number(!isSheet),
+    );
   });
 
 test.describe('on a touch screen with worst-case data', () => {

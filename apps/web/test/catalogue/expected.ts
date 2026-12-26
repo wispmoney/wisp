@@ -1002,6 +1002,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 37, height: 37},
       wide: {width: 32, height: 32},
     },
+    {
+      sample: 'mark-identity',
+      both: {width: 53, height: 53},
+      wide: {width: 42, height: 42},
+    },
     {sample: 'mark-cell', both: {width: 23, height: 23}},
     {sample: 'mark-cell', part: 'svg', both: {width: 14, height: 14, strokeWidth: 2.1}},
     {
@@ -1148,6 +1153,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: '[data-bars="Twelve months, money out and in"]',
       part: '[data-bar-mark]',
       both: {width: 8, height: 12},
+    },
+    {
+      sample: '[data-bars="Payments, two in one month"]',
+      part: '[role="slider"]',
+      both: {height: 189},
+      wide: {height: 216},
     },
     {
       sample: '[data-bars="Every state"]',
@@ -2552,6 +2563,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
     {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
     {sample: 'switch-saving', both: {opacity: '0.5'}},
+    {sample: 'switch-why-off', both: {opacity: '0.5'}},
   ],
   'Failed loads': [
     {

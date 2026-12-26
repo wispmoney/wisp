@@ -1,0 +1,148 @@
+import type {Page} from '@playwright/test';
+import type {RecurringSeriesCancelledUpdate, ScopedRecurringSeriesLists} from '@wisp/contracts';
+
+import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {toasts} from '../../utils/toasts';
+import {
+  cancelSwitch,
+  closeDetails,
+  detail,
+  doneThisMonth,
+  leftThisMonth,
+  openSeries,
+  properties,
+  row,
+  section,
+  showAllRecurring,
+} from '../../utils/upcoming';
+
+const AS_OF = '2026-10-15';
+const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+const ENERGY = 'Example Energy';
+const STREAMING = 'Example Streaming';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const bills = () =>
+  fetchedThrough(AS_OF, [
+    ...payments(
+      ENERGY,
+      'HOUSING_AND_UTILITIES',
+      onDay(SIX_MONTHS, 10).map((date) => [date, '-78.50']),
+    ),
+    ...payments(
+      STREAMING,
+      'ENTERTAINMENT',
+      onDay([...SIX_MONTHS, '2026-10'], 3).map((date) => [date, '-14.99']),
+    ),
+  ]);
+
+async function cancelOn(page: Page, name: string, cancelledOn: string) {
+  const lists = await page.request.get(`${API_URL}/recurring-series?asOf=${AS_OF}`, {
+    headers: APP_ORIGIN_HEADERS,
+  });
+  const {expenses} = (await lists.json()) as ScopedRecurringSeriesLists;
+  const {key} = expenses.series.find((series) => series.name === name)!;
+  const saved = await page.request.patch(`${API_URL}/recurring-series/${key}/cancelled`, {
+    data: {cancelledOn} satisfies RecurringSeriesCancelledUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(saved.status()).toBe(204);
+}
+
+for (const width of [390, 1280]) {
+  test.describe(`at ${width}px`, () => {
+    test.use({viewport: {width, height: 844}});
+
+    test.beforeEach(async ({page, bankData}) => {
+      await bankData(bills());
+      await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+    });
+
+    test('a late bill the person cancelled leaves Upcoming and what is left to pay, and is expected again after Undo or from its details', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      const late = section(page, 'Late');
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€78.50');
+      const say = late.getByRole('button', {name: 'I cancelled this'});
+
+      const release = await holdRequests(page, '**/recurring-series/*/cancelled', {
+        then: (route) => fulfillError(route, 500),
+      });
+      await say.click();
+      try {
+        await expect(late.getByRole('button', {name: 'Saving…'})).toHaveAttribute(
+          'aria-busy',
+          'true',
+        );
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toContainText("Couldn't mark this as cancelled. Try again.");
+      await expect(say).toBeEnabled();
+      await toasts(page).getByRole('button', {name: 'Close'}).click();
+      await page.unroute('**/recurring-series/*/cancelled');
+
+      await say.click();
+      await expect(late).toBeHidden();
+      await expect(row(page, ENERGY)).toHaveCount(0);
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€0.00');
+      await expect(doneThisMonth(page)).toHaveText('Paid in October€14.99');
+      await expect(row(page, STREAMING).first().getByRole('button').first()).toBeFocused();
+      await expect(toasts(page)).toContainText(`${ENERGY} is marked as cancelled.`);
+      await toasts(page).getByRole('button', {name: 'Undo'}).click();
+      await expect(row(late, ENERGY)).toBeVisible();
+      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€78.50');
+
+      await openSeries(page, ENERGY);
+      await cancelSwitch(page).click();
+      await expect(detail(page)).toContainText(
+        'Monthly · Housing and utilities · Cancelled 15 Oct',
+      );
+      await expect(cancelSwitch(page)).toBeChecked();
+      await expect(properties(page).first()).toHaveText('Latest paymentThu 10 Sep');
+      await closeDetails(page);
+
+      await showAllRecurring(page);
+      await page.getByRole('button', {name: '1 ended'}).click();
+      await expect(row(section(page, 'Ended'), ENERGY)).toContainText(
+        'Monthly · cancelled 15 Oct 2026',
+      );
+      await openSeries(page, ENERGY);
+      await cancelSwitch(page).click();
+      await expect(cancelSwitch(page)).not.toBeChecked();
+      await expect(properties(page).first()).toHaveText('ExpectedSat 10 Oct · 5 days late');
+    });
+
+    test('a payment after the person cancelled a bill is told with that payment, and either answer settles it', async ({
+      page,
+    }) => {
+      await cancelOn(page, STREAMING, '2026-10-01');
+      await page.goto('/upcoming');
+      const taken = section(page, 'Paid after you cancelled');
+      await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
+      await expect(row(taken, STREAMING)).toContainText('€14.99');
+      await expectNoHorizontalOverflow(page);
+      await taken.getByRole('button', {name: 'It was the last one'}).click();
+      await expect(taken).toBeHidden();
+      await toasts(page).getByRole('button', {name: 'Undo'}).click();
+      await expect(taken).toBeVisible();
+
+      await row(taken, STREAMING).getByRole('button').first().click();
+      const warning = detail(page).locator('[data-paid-since]');
+      await expect(warning).toContainText(
+        'You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.',
+      );
+      await warning.getByRole('button', {name: 'It goes on after all'}).click();
+      await expect(warning).toBeHidden();
+      await expect(cancelSwitch(page)).not.toBeChecked();
+      await expect(properties(page).first()).toHaveText('Next paymentTue 3 Nov · in 19 days');
+      await closeDetails(page);
+      await expect(row(section(page, 'Tuesday 3 November'), STREAMING)).toBeVisible();
+    });
+  });
+}

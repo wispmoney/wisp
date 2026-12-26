@@ -80,7 +80,7 @@ function Session({
   open: boolean;
   alreadyOpen: boolean;
 }) {
-  const loading = usePanelContent();
+  const loading = usePanelContent(open);
   const query = useGetRecurringPayments(series.key);
   const payments = {...useListedTransactions(query), query, failure: useHeldFailure(query)};
   const points = series.amountKind === 'VARIABLE' ? paymentPoints(series, payments.loaded) : [];
@@ -142,7 +142,9 @@ function Session({
           loading={loading}
           onClose={onClose}
           onOpen={onPayment}
-          returnFocus={returnFocus}
+          returnFocus={() => {
+            if (!latest.current.open) returnFocus();
+          }}
         />
       )}
     </>
