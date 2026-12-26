@@ -223,7 +223,7 @@ const manyAccounts = (count: number) => ({
   statementFiles: true,
   accounts: Array.from({length: count}, (_, index) => ({
     name: `Example account ${index + 1}`,
-    alias: `Example account ${index + 1}`,
+    alias: `Example savings for the summer house, part ${index + 1}`,
     bankName: 'ING',
     balance: '10.00',
     transactions: [],
