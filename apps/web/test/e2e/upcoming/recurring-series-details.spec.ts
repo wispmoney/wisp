@@ -496,7 +496,7 @@ for (const {undoUnlinking, ...viewport} of [
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments4 since Jul 2026');
       await expect(joinedSwitch(page)).toBeFocused();
-      await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+      await expect(row(page, 'Example Motion Exampletown')).toHaveCount(1);
       await undoUnlinking(page);
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();

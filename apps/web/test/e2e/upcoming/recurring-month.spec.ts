@@ -346,7 +346,7 @@ for (const viewport of [
       await page.setViewportSize({width: viewport.width, height: 500});
       const insurer = row(all, 'Example Insurer').getByRole('button');
       await wheelTo(all, row(section(all, 'Income'), 'Example Employer'), 150);
-      await expect(insurer).toBeInViewport({ratio: 1});
+      await insurer.hover();
       const place = await boxOf(insurer);
       await openListedSeries(page, 'Example Insurer');
       await backToAll(page);

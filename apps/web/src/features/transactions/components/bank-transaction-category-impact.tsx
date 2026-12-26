@@ -40,7 +40,7 @@ const HAIRLINE = 'border-border/60';
 const ROWS = cn('divide-y divide-border/60 border-t', HAIRLINE);
 const ROW_TRACKS = 'grid min-h-15 items-center gap-3 px-5 py-2';
 
-const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
+const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center text-balance whitespace-normal';
 
 const tickState = (ticked: number, total: number): boolean | 'indeterminate' => {
   if (ticked === total) return true;

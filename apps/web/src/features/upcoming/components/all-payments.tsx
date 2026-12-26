@@ -125,6 +125,7 @@ export function AllPayments({
 
   const row = (series: RecurringSeries) => {
     const {cadence, currency, monthlyEquivalent, nextExpectedDate} = series;
+    const next = shortDay(nextExpectedDate, today);
     const showsEach =
       monthlyEquivalent !== null && (cadence !== 'MONTHLY' || currency !== baseCurrency);
     const each: Hint | null = showsEach ? {text: `${formatAmount(series)} each`} : null;
@@ -133,7 +134,14 @@ export function AllPayments({
         key={series.key}
         rows={rows}
         series={series}
-        detail={`${RECURRING_CADENCE_LABELS[cadence]} · next ${shortDay(nextExpectedDate, today)}`}
+        detail={
+          <FittingText
+            texts={[
+              {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
+              {text: `Next ${next}`},
+            ]}
+          />
+        }
         amount={signed(
           series,
           monthlyEquivalent === null ? formatAmount(series) : money(monthlyCents(series)),

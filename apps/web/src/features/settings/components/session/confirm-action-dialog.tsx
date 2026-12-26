@@ -76,7 +76,7 @@ export function ConfirmActionDialog({
     <ResponsiveDialog open={isOpen} onOpenChange={changeOpen}>
       <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
       <ResponsiveDialogContent dismiss='cancel' className={contentClassName}>
-        <ResponsiveDialogHeader>
+        <ResponsiveDialogHeader className='text-balance sm:text-wrap'>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>

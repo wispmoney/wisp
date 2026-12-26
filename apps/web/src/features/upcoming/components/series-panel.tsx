@@ -100,7 +100,7 @@ export function SeriesPanel({
     <>
       {paymentId === null && (
         <Layer
-          key={last.layer}
+          key={`layer ${last.layer}`}
           open={last.open}
           alreadyOpen={last.alreadyOpen || reopenedLayer === last.layer}
           title={tableTitle ?? title}
@@ -127,7 +127,7 @@ export function SeriesPanel({
       )}
       {last.shown && (
         <Session
-          key={last.visit}
+          key={`visit ${last.visit}`}
           {...props}
           series={last.shown.series}
           open={last.open}

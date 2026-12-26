@@ -28,6 +28,7 @@ export type Measured = Partial<{
   position: string;
   textDecorationLine: string;
   textAlign: string;
+  textWrapStyle: string;
   paddingRight: number;
   scrollPaddingTop: number;
   scrollPaddingBottom: number;
@@ -1339,9 +1340,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'empty',
       part: 'p',
-      both: {height: 21.61, fontSize: 14.4},
+      both: {height: 21.61, fontSize: 14.4, textWrapStyle: 'balance'},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-state', part: ':scope > div > p', both: {textWrapStyle: 'balance'}},
     {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
     {
       sample: 'full-page',
@@ -1426,8 +1428,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'tall-panel-open',
-      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 832},
-      wide: {paddingTop: 0, paddingBottom: 0, width: 404, height: 96},
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 888},
+      wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],
   'Layer that is already open': [
@@ -2509,7 +2511,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'identity',
       part: 'h3 + p',
-      both: {fontSize: 13.44, fontWeight: '450'},
+      both: {fontSize: 13.44, fontWeight: '450', textWrapStyle: 'balance'},
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },
