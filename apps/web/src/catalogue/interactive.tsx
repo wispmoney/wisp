@@ -605,7 +605,7 @@ function FocusedMenuDemo() {
       <span
         hidden
         ref={(content) => {
-          if (content) content.parentElement!.dataset.force = 'focus';
+          content?.closest<HTMLElement>('[data-popup-body]')?.setAttribute('data-force', 'focus');
         }}
       />
       <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
