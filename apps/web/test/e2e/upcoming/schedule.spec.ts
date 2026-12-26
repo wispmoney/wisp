@@ -10,6 +10,7 @@ import {
   detail,
   figureOf,
   leftThisMonth,
+  properties,
   row,
   section,
 } from '../../utils/upcoming';
@@ -118,7 +119,7 @@ const phoneBill = (through: string) =>
     ),
   );
 
-test('a bill whose bank has no data for its day waits under that day, outside the total', async ({
+test('a bill whose bank has no data for its day waits under that day, outside the total, and its details say so too', async ({
   page,
   bankData,
 }) => {
@@ -132,6 +133,11 @@ test('a bill whose bank has no data for its day waits under that day, outside th
   await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
   await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
   await expect(row(section(page, 'Friday 20 November'), PHONE)).toContainText('Monthly');
+  await row(waiting, PHONE).getByRole('button').click();
+  await expect(properties(page).first()).toHaveText(
+    'ExpectedTue 20 OctNo data yet from Example Bank',
+  );
+  await expect(detail(page).getByText(/late/)).toHaveCount(0);
 });
 
 test('a payment opened by its link closes without a Back step that opens it again', async ({

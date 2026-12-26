@@ -52,7 +52,8 @@ export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
   await animationsSettled(detail(page));
   await detail(page).hover();
   await expect(async () => {
-    if (!(await isInScroller(target))) await page.mouse.wheel(0, by);
+    const isThere = (await target.count()) > 0 && (await isInScroller(target));
+    if (!isThere) await page.mouse.wheel(0, by);
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
 }

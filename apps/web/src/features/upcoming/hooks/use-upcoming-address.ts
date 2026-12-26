@@ -75,7 +75,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     return rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ?? pageTitle();
   }, []);
 
-  const seriesOpener = useCallback(() => openerNow(shown.current), [openerNow]);
+  const seriesOpener = useCallback(() => opener.current && openerNow(shown.current), [openerNow]);
   const returnFocus = useCallback(
     () => seriesOpener()?.focus({preventScroll: true}),
     [seriesOpener],
