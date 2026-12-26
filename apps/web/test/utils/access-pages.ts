@@ -2,8 +2,15 @@ import {type Locator, type Page, expect} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
 import {errorReply} from './api-mocks';
+import {EmailUtils} from './email-utils';
 import {animationsSettled, watchPlaces} from './layout';
 import {countAfterToasts, toasts} from './toasts';
+
+export async function resetLinkFor(address: string) {
+  const link = () => EmailUtils.getResetPasswordLink(address);
+  await expect.poll(link).not.toBe('');
+  return link();
+}
 
 export const failureAtButton = (page: Page, text: string) =>
   page.getByRole('alert').filter({hasText: text});

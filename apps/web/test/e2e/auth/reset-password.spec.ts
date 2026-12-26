@@ -17,6 +17,7 @@ import {
   expectSaidOnce,
   expectUnrecognizedFailures,
   failureAtButton,
+  resetLinkFor,
 } from '../../utils/access-pages';
 import {fulfillError, holdRequests, loseConnection, rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
@@ -60,9 +61,7 @@ async function requestReset(page: Page, address: string) {
 
 async function openResetLink(page: Page, address: string) {
   await requestReset(page, address);
-  const resetLink = () => EmailUtils.getResetPasswordLink(address);
-  await expect.poll(resetLink).not.toBe('');
-  await page.goto(await resetLink());
+  await page.goto(await resetLinkFor(address));
 }
 
 async function expectVerifyForm(page: Page) {

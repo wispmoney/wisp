@@ -9,6 +9,7 @@ import {
   signupForm,
   test,
 } from '../../fixtures';
+import {resetLinkFor} from '../../utils/access-pages';
 import {loseConnection, worstCaseReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
@@ -18,6 +19,7 @@ import {
   expectNoHorizontalOverflow,
   gapBetween,
   layoutShifts,
+  setTextSize,
 } from '../../utils/layout';
 import {turnOnThroughApi} from '../../utils/two-factor';
 import {withSearchParams} from '../../utils/url';
@@ -66,9 +68,7 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
       const {email} = await createVerifiedAccount(request);
       await requestReset(page, email);
       await expect(title(page, 'Check your email')).toBeVisible();
-      const link = () => EmailUtils.getResetPasswordLink(email);
-      await expect.poll(link).not.toBe('');
-      await setNewPassword(page, await link());
+      await setNewPassword(page, await resetLinkFor(email));
     },
   ],
   ["This link doesn't work or has expired", (page) => setNewPassword(page, RESET_LINK)],
@@ -225,11 +225,7 @@ test.describe('Pages for people who are not logged in', () => {
     request,
   }) => {
     await page.setViewportSize({width: 390, height: 300});
-    await page.addInitScript(() =>
-      addEventListener('DOMContentLoaded', () => {
-        document.documentElement.style.fontSize = '150%';
-      }),
-    );
+    await setTextSize(page, '150%');
     await openCodeStep(page, request);
     await settled(page, 'Enter your code');
     await expect(loginForm(page).code).toBeFocused();
@@ -244,6 +240,7 @@ test.describe('Pages for people who are not logged in', () => {
         ['Log in to Wisp', (one) => one.goto('/login')],
         ['Create your account', (one) => one.goto('/signup')],
         ['Reset your password', (one) => one.goto('/reset-password')],
+        ['Choose a new password', (one) => one.goto(RESET_LINK)],
         ["This link doesn't work or has expired", (one) => setNewPassword(one, RESET_LINK)],
       ] satisfies [string, (one: Page) => Promise<unknown>][]) {
         await open(page);
@@ -252,18 +249,20 @@ test.describe('Pages for people who are not logged in', () => {
         const field = page.locator('[data-field]').last();
         gaps.push({
           name,
-          toLinks: Math.round(await gapBetween(button, page.locator('.page-lines').last())),
+          toLinks: await gapBetween(button, page.locator('.page-lines').last()),
           ...((await field.count()) > 0 && {
-            toButton: Math.round(await gapBetween(field, button)),
+            toButton: await gapBetween(field, button),
           }),
         });
       }
-      expect(gaps).toEqual([
+      const expected = [
         {name: 'Log in to Wisp', toButton: 32, toLinks: 68},
         {name: 'Create your account', toButton: 32, toLinks: 68},
         {name: 'Reset your password', toButton: 32, toLinks: 32},
+        {name: 'Choose a new password', toButton: 32, toLinks: 32},
         {name: "This link doesn't work or has expired", toLinks: 32},
-      ]);
+      ];
+      expect(layoutShifts(expected, gaps)).toEqual([]);
     });
 
   for (const width of [320, 390, 1440])
@@ -279,6 +278,7 @@ test.describe('Pages for people who are not logged in', () => {
       await login.submitWith(email, `${PASSWORD}-wrong`);
       const refused = page.getByRole('alert').filter({hasText: 'The email or password is wrong.'});
       await expect(refused).toBeVisible();
+      await expectLoaded(page);
       const [line, button] = [await boxOf(refused), await boxOf(login.submit)];
       expect(line.y + line.height).toBeLessThanOrEqual(button.y);
       expect(layoutShifts(loginAtRest, await formPlaces(page))).toEqual([]);
@@ -316,6 +316,7 @@ test.describe('Pages for people who are not logged in', () => {
     const problem = page.getByRole('alert').filter({hasText: 'Too short.'});
     await expect(problem).toBeVisible();
     await expect(password).toHaveAccessibleDescription('Too short. Must be at least 8 characters.');
+    await expectLoaded(page);
     expect((await boxOf(problem)).y).toBeGreaterThan((await boxOf(password)).y);
     expect((await boxOf(submit)).y).toBeGreaterThan(atRest.top);
     const answered = await formPlaces(page);
@@ -333,6 +334,48 @@ test.describe('Pages for people who are not logged in', () => {
     await password.fill('1');
     await expect(page.getByRole('alert').filter({hasText: /\S/})).toHaveCount(0);
     expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
+  });
+
+  test('at 320px with large text a problem of two lines gives way without moving the field being typed in', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: HEIGHT});
+    await setTextSize(page, '150%');
+    await page.goto('/signup');
+    const {email, password, submit} = signupForm(page);
+    const atRest = await formPlaces(page);
+    await email.fill('someone@yopmail.com');
+    await password.fill('123');
+    await submit.click();
+    const short = page.getByText('Too short. Must be at least 8 characters.');
+    await expect(short).toBeVisible();
+    const tooShort = await formPlaces(page);
+    expect(tooShort[2].top).toBeGreaterThan(atRest[2].top);
+    await password.fill(PASSWORD);
+    await expect(short).toBeHidden();
+    expect(layoutShifts(tooShort, await formPlaces(page))).toEqual([]);
+
+    await submit.click();
+    const disposable = page.getByText("That's a disposable address.");
+    await expect(disposable).toBeVisible();
+    const refused = await formPlaces(page);
+    expect(refused[1].top).toBeGreaterThan(atRest[1].top);
+    await email.fill(EMAIL);
+    await expect(disposable).toBeHidden();
+    expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
+  });
+
+  test('a title shrinks by 15% at most to fit one line, also with large text', async ({page}) => {
+    await page.setViewportSize({width: 320, height: HEIGHT});
+    const words = title(page, 'Reset your password').getByText('Reset your password');
+    const size = () => words.evaluate((one) => parseFloat(getComputedStyle(one).fontSize));
+    await page.goto('/reset-password');
+    await settled(page, 'Reset your password');
+    const usual = await size();
+    await setTextSize(page, '150%');
+    await page.reload();
+    await settled(page, 'Reset your password');
+    expect(await size()).toBeGreaterThanOrEqual(0.85 * 1.5 * usual);
   });
 
   test('fields keep one gap at 320px, also where a hint does not fit beside its label', async ({
@@ -367,13 +410,14 @@ test.describe('Pages for people who are not logged in', () => {
   });
 });
 
-test('titles stand where Add data has them: its first page on a phone, its second on a computer, where the first keeps a lower title under a larger ribbon', async ({
+test('titles stand where Add data has them: on a phone its first page, on a computer its steps, while its first page keeps a lower title under a larger ribbon', async ({
   page,
   freshAccount: _account,
   browser,
 }) => {
   const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
-  const titleAt = async (one: Page, url: string) => {
+  const titleAt = async (one: Page, width: number, url: string) => {
+    await one.setViewportSize({width, height: HEIGHT});
     await one.goto(url);
     await expect(one.locator('h1')).toBeVisible();
     await expectLoaded(one);
@@ -382,20 +426,23 @@ test('titles stand where Add data has them: its first page on a phone, its secon
   };
   try {
     const loginPage = await signedOut.newPage();
-    const inTurn = [];
-    for (const width of [390, 1440]) {
-      for (const one of [page, loginPage]) await one.setViewportSize({width, height: HEIGHT});
-      const login = await titleAt(loginPage, '/login');
-      const [first, second] = [
-        await titleAt(page, '/add-data'),
-        await titleAt(page, '/add-data?step=find'),
-      ];
-      inTurn.push({login, first, second});
+    const titlesAt = async (width: number) => ({
+      login: await titleAt(loginPage, width, '/login'),
+      first: await titleAt(page, width, '/add-data'),
+      find: await titleAt(page, width, '/add-data?step=find'),
+      import: await titleAt(page, width, '/add-data?step=file'),
+    });
+    for (const width of [320, 390]) {
+      const titles = await titlesAt(width);
+      expect(layoutShifts(titles.login, titles.first), `${width}px`).toEqual([]);
+      expect(layoutShifts(titles.find, titles.import), `${width}px`).toEqual([]);
     }
-    const [phone, computer] = inTurn;
-    expect(layoutShifts(phone.login, phone.first)).toEqual([]);
-    expect(layoutShifts(computer.login, computer.second)).toEqual([]);
-    expect(computer.first).toBeGreaterThan(computer.login);
+    for (const width of [1000, 1440]) {
+      const titles = await titlesAt(width);
+      expect(layoutShifts(titles.login, titles.find), `${width}px`).toEqual([]);
+      expect(layoutShifts(titles.login, titles.import), `${width}px`).toEqual([]);
+      expect(titles.first, `${width}px`).toBeGreaterThan(titles.login);
+    }
   } finally {
     await signedOut.close();
   }
