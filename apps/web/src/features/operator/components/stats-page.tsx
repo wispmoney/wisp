@@ -1,5 +1,14 @@
 import {useRouter} from '@tanstack/react-router';
-import {OPERATOR_ERROR_COPY, type OperatorErrorCode} from '@wisp/contracts';
+import {
+  OPERATOR_ERROR_COPY,
+  type OperatorAiSpend,
+  type OperatorBanks,
+  type OperatorChanges,
+  type OperatorControlSettings,
+  type OperatorErrorCode,
+  type OperatorStats,
+  type OperatorWebVitals,
+} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {ArrowLeft, LockKeyhole} from 'lucide-react';
 
@@ -11,8 +20,8 @@ import {PageFrame, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
-import {type ReadOfData, useHeldFailure} from '@/hooks/use-held-failure';
-import {useInOrder} from '@/hooks/use-in-order';
+import {type Failure, type ReadOfData, useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLogOut} from '@/hooks/use-logout';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -24,10 +33,11 @@ import {
   useOperatorWebVitals,
 } from '../api/use-operator-panels';
 import {operatorRefusal, useOperatorStats} from '../api/use-operator-stats';
+import {useInPlace} from '../hooks/use-in-place';
 import {ReturningSection, SourcesSection, WeeklySection} from './account-sections';
 import {OperatorControls} from './operator-controls';
 import {AiSpendSection, BanksSection, SpeedSection} from './operator-panels';
-import type {SectionPlace} from './stats-section';
+import type {SectionPlace, SectionRead} from './stats-section';
 
 export function StatsPage() {
   const wide = useWide();
@@ -56,10 +66,14 @@ export function StatsPage() {
 }
 
 function useRead<Query extends ReadOfData>(query: Query) {
-  const failure = useHeldFailure(query);
+  const failure = useHeldFailure(query, {countsFailedRefresh: true});
   const data = query.data as Query['data'];
-  return {data, failure, error: query.error, isSettled: Boolean(data ?? failure)};
+  return {data, failure, error: query.error};
 }
+
+const isSettled = ({data, failure}: SectionRead<unknown>) => Boolean(data ?? failure);
+const stateOf = ({data, failure}: SectionRead<unknown>) =>
+  `${data === undefined ? 'missing' : 'here'} ${failure ? 'failed' : ''}`;
 
 function Stats() {
   const stats = useRead(useOperatorStats());
@@ -68,20 +82,40 @@ function Stats() {
   const speed = useRead(useOperatorWebVitals());
   const settings = useRead(useOperatorSettings());
   const changes = useRead(useOperatorChanges());
-  const reads = [stats, aiSpend, banks, speed, settings, changes];
-  const isOpen = useInOrder(
-    'stats',
-    reads.map(({isSettled}) => isSettled),
-  );
+  const isInTime = useIsInTime('visit');
+  const reads = {stats, aiSpend, banks, speed, settings, changes};
+  const states = Object.values(reads).map(stateOf);
+  const shown = useInPlace({reads, isInTime}, [...states, isInTime].join());
+  return <Sections {...shown} />;
+}
+
+type Reads = {
+  stats: SectionRead<OperatorStats>;
+  aiSpend: SectionRead<OperatorAiSpend>;
+  banks: SectionRead<OperatorBanks>;
+  speed: SectionRead<OperatorWebVitals>;
+  settings: SectionRead<OperatorControlSettings>;
+  changes: SectionRead<OperatorChanges>;
+};
+
+function Sections({
+  reads,
+  isInTime,
+}: {
+  reads: Reads & Record<keyof Reads, {error: unknown}>;
+  isInTime: boolean;
+}) {
+  const {stats, aiSpend, banks, speed, settings, changes} = reads;
+  const all = [stats, aiSpend, banks, speed, settings, changes];
   const place = (section: number): SectionPlace => {
-    if (isOpen(section)) return 'open';
-    return section === 0 || isOpen(section - 1) ? 'next' : 'later';
+    if (isInTime && !all.slice(0, section).every(isSettled)) return 'later';
+    return isSettled(all[section]) ? 'open' : 'next';
   };
 
-  const refusal = reads.map(({error}) => operatorRefusal(error)).find((code) => code !== null);
+  const refusal = all.map(({error}) => operatorRefusal(error)).find((code) => code !== null);
   if (refusal) return <Refusal code={refusal} />;
-  const failures = reads.flatMap(({failure}) => failure ?? []);
-  if (failures.length === reads.length)
+  const failures = all.flatMap(({data, failure}) => (data === undefined && failure) || []);
+  if (failures.length === all.length)
     return (
       <FailedLoad
         size='page'
@@ -93,17 +127,22 @@ function Stats() {
       />
     );
 
+  const hasStatsFailed = !stats.data && stats.failure;
+  const counts = {data: stats.data, failure: undefined};
   return (
     <>
       <p role='status' className='sr-only'>
-        {isOpen(reads.length - 1) ? '' : 'Loading the stats'}
+        {all.every(isSettled) ? '' : 'Loading the stats'}
       </p>
-      <CountedOn day={stats.data?.asOf} isOpen={isOpen(0)} />
+      <CountedOn day={stats.data?.asOf} failure={stats.failure} />
       <WeeklySection read={stats} place={place(0)} />
-      {!stats.failure && (
+      {!hasStatsFailed && (
         <>
-          <ReturningSection read={stats} place={place(0)} />
-          <SourcesSection read={stats} place={isOpen(0) ? 'open' : 'later'} />
+          <ReturningSection read={counts} place={place(0)} />
+          <SourcesSection
+            read={counts}
+            place={isInTime && !isSettled(stats) ? 'later' : place(0)}
+          />
         </>
       )}
       <AiSpendSection read={aiSpend} place={place(1)} />
@@ -119,12 +158,18 @@ const LONGEST_DAY = '2026-09-30';
 const LEFT_OUT =
   'Accounts marked not counted are left out. Deleted accounts still count through their anonymous tally.';
 
-function CountedOn({day, isOpen}: {day: string | undefined; isOpen: boolean}) {
-  const dated = (of: string) =>
-    `Counts on ${format(parseCalendarDate(of), 'd MMMM yyyy')}. ${LEFT_OUT}`;
+function CountedOn({day, failure}: {day: string | undefined; failure: Failure | undefined}) {
+  const long = (of: string) => format(parseCalendarDate(of), 'd MMMM yyyy');
+  const dated = (of: string) => `Counts on ${long(of)}. ${LEFT_OUT}`;
+  const words = () => {
+    if (!day) return failure && LEFT_OUT;
+    if (!failure) return dated(day);
+    const title = `Couldn't update the counts of ${long(day)}`;
+    return <FailedLoad size='line' isInRow title={title} failure={failure} />;
+  };
   return (
     <div className='max-w-[70ch] pt-2 font-text text-meta text-pretty text-ink-quiet'>
-      <HoldRoom room={[dated(LONGEST_DAY)]}>{isOpen && (day ? dated(day) : LEFT_OUT)}</HoldRoom>
+      <HoldRoom room={[dated(LONGEST_DAY)]}>{words()}</HoldRoom>
     </div>
   );
 }

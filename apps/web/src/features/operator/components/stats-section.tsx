@@ -1,32 +1,35 @@
-import type {ReactNode} from 'react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {TableBones} from '@/components/core/data-table';
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {Failure} from '@/hooks/use-held-failure';
 
-export type SectionRead<T> = {data: T | undefined; failure: Failure | undefined};
+import {type SectionPart, rememberRoom, roomOf} from '../utils/section-rooms';
 
+export type SectionRead<T> = {data: T | undefined; failure: Failure | undefined};
 export type SectionPlace = 'later' | 'next' | 'open';
 
 type StatsSectionProps = {
   title: string;
   description: ReactNode;
+  isRead: boolean;
   children: ReactNode;
 };
 
-export function StatsSection({title, description, children}: StatsSectionProps) {
+export function StatsSection({title, description, isRead, children}: StatsSectionProps) {
   return (
-    <section aria-label={title} className='pt-7 font-text'>
+    <section aria-label={title} data-read={isRead ? '' : undefined} className='pt-7 font-text'>
       <SectionHeading title={title} />
-      <p className='max-w-[70ch] text-meta text-pretty text-ink-quiet'>{description}</p>
+      <div className='max-w-[70ch] text-meta text-pretty text-ink-quiet'>{description}</div>
       <div className='flex flex-col gap-4 pt-3'>{children}</div>
     </section>
   );
 }
 
-function LaterSection({children}: {children: ReactNode}) {
+export function LaterSection({children}: {children: ReactNode}) {
   return (
     <div aria-hidden className='pt-7 font-text'>
       <div className='flex min-h-11.5 items-center'>
@@ -38,27 +41,89 @@ function LaterSection({children}: {children: ReactNode}) {
   );
 }
 
+function KeptRoom({
+  part,
+  isLoaded,
+  children,
+}: {
+  part: SectionPart;
+  isLoaded: boolean;
+  children: ReactNode;
+}) {
+  const content = useRef<HTMLDivElement>(null);
+  const [room] = useState(() => roomOf(part));
+  useEffect(() => {
+    if (isLoaded) rememberRoom(part, content.current!.offsetHeight);
+  }, [part, isLoaded]);
+  return (
+    <div style={{minHeight: room}}>
+      <div ref={content} className='flex flex-col gap-4'>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function StaleLine({
+  title,
+  failure,
+  children,
+}: {
+  title: string;
+  failure: Failure | undefined;
+  children: ReactNode;
+}) {
+  if (!failure) return children;
+  return (
+    <HoldRoom room={[children]}>
+      <FailedLoad size='line' isInRow title={title} failure={failure} />
+    </HoldRoom>
+  );
+}
+
 export function ReadSection<T>({
+  part,
   read: {data, failure},
   place,
-  failedTitle,
+  what,
+  description,
   bones = <TableBones count={4} />,
   children,
   ...words
-}: Omit<StatsSectionProps, 'children'> & {
+}: Omit<StatsSectionProps, 'children' | 'isRead'> & {
+  part: SectionPart;
   read: SectionRead<T>;
   place: SectionPlace;
-  failedTitle: string;
+  what: string;
   bones?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
-  if (place === 'later') return <LaterSection>{bones}</LaterSection>;
+  const isLoaded = place === 'open' && data !== undefined;
   const content = () => {
-    if (place === 'next') return bones;
-    if (data !== undefined) return children(data);
-    return failure ? <FailedLoad title={failedTitle} failure={failure} /> : bones;
+    if (isLoaded) return children(data);
+    if (place === 'open' && failure)
+      return <FailedLoad title={`Couldn't load ${what}`} failure={failure} />;
+    return bones;
   };
-  return <StatsSection {...words}>{content()}</StatsSection>;
+  const room = (
+    <KeptRoom part={part} isLoaded={isLoaded}>
+      {content()}
+    </KeptRoom>
+  );
+  if (place === 'later') return <LaterSection>{room}</LaterSection>;
+  return (
+    <StatsSection
+      {...words}
+      isRead={place === 'open'}
+      description={
+        <StaleLine title={`Couldn't update ${what}`} failure={isLoaded ? failure : undefined}>
+          {description}
+        </StaleLine>
+      }
+    >
+      {room}
+    </StatsSection>
+  );
 }
 
 export function Empty({children}: {children: ReactNode}) {

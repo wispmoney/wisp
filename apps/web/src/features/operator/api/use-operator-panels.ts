@@ -35,6 +35,7 @@ export function useUpdateOperatorSettings() {
   return useMutation({
     mutationFn: (update: OperatorControlSettingsUpdate) =>
       api.patch<OperatorControlSettings>('/operator/settings', update),
+    onMutate: () => queryClient.cancelQueries({queryKey: operatorQueryKey('/operator/settings')}),
     onSuccess: (settings) => {
       queryClient.setQueryData(operatorQueryKey('/operator/settings'), settings);
       void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});

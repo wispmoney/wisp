@@ -27,10 +27,17 @@ export function ChangeLog({
 }) {
   const content = () => {
     if (isOpen && data)
-      return data.changes.length === 0 ? (
-        <Empty>No changes yet.</Empty>
-      ) : (
-        <ChangeList changes={data.changes} />
+      return (
+        <>
+          {data.changes.length === 0 ? (
+            <Empty>No changes yet.</Empty>
+          ) : (
+            <ChangeList changes={data.changes} />
+          )}
+          {failure && (
+            <FailedLoad size='line' title="Couldn't update the changes" failure={failure} />
+          )}
+        </>
       );
     if (isOpen && failure)
       return <FailedLoad title="Couldn't load the changes" failure={failure} />;

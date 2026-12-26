@@ -3,7 +3,9 @@ import {
   type ErrorResponse,
   type NotCountedRequest,
   type NotCountedResult,
+  OPERATOR_ERROR_COPY,
   OPERATOR_ERROR_MESSAGES,
+  type OperatorAiSpend,
   type OperatorBanks,
   type OperatorChange,
   type OperatorChanges,
@@ -11,28 +13,42 @@ import {
   type OperatorControlSettingsUpdate,
   type OperatorErrorCode,
   type OperatorStats,
+  type OperatorWebVitals,
   type SupportBanner,
 } from '@wisp/contracts';
 
 import {
+  createOperatorAiSpend,
   createOperatorBanks,
   createOperatorSettings,
   createOperatorStats,
+  createOperatorWebVitals,
 } from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
-import {fulfillError, fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
+import {
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  stackSetting,
+} from '../../utils/api-mocks';
 import {outlineFaults} from '../../utils/focus';
 import {
   atLargeText,
+  atUsualText,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
+  expectOwnFonts,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
+
+const LONGEST_BANNER = 'Imports are slow. '.repeat(28).slice(0, 499) + '.';
 
 const weekly = (page: Page, source = 'All sources') =>
   page.getByRole('slider', {
@@ -119,27 +135,11 @@ for (const width of [1440, 1280, 390, 320]) {
         await expect(page.getByRole('textbox', {name: 'Support banner text'})).toHaveValue('');
         await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
         await expect(page.getByText('No changes yet.')).toBeVisible();
+        await expectOwnFonts(page.getByRole('main'));
         await expectNoHorizontalOverflow(page);
       });
     });
   }
-}
-
-for (const width of [1440, 320]) {
-  test(`at ${width}px with 150% text, the stats keep their amounts whole and fit the screen`, async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await signInAsOperator(page);
-    await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
-    await page.goto('/stats');
-    await expect(page.getByRole('table', {name: 'Counts by source'})).toBeVisible();
-    await atLargeText(page, async () => {
-      expect(await brokenAmounts(page), '150% text').toEqual([]);
-      await expectNoHorizontalOverflow(page);
-    });
-  });
 }
 
 test('shows the Returning chart with a scale before any account has returned', async ({
@@ -186,12 +186,12 @@ test('a pressed week is read above the chart, keys walk the weeks, and Week by w
   await page.getByRole('button', {name: 'Week by week'}).click();
   await expect(page.getByRole('dialog').getByRole('table').getByRole('row')).toHaveText([
     'WeekSign-upsActivatedActivated so far',
-    'Week of 7 Sep1899',
-    'Week of 14 Sep11615',
-    'Week of 21 Sep6318',
-    'Week of 28 Sep7523',
-    'Week of 5 Oct7427',
-    'Week of 12 Oct, so far5128',
+    '7 Sep1899',
+    '14 Sep11615',
+    '21 Sep6318',
+    '28 Sep7523',
+    '5 Oct7427',
+    '12 OctSo far5128',
   ]);
 });
 
@@ -204,6 +204,12 @@ test.describe('on a touch screen', () => {
     const {x, y} = await secondWeek(page);
     await page.touchscreen.tap(x, y);
     await expect(reading(page)).toHaveText(SECOND_WEEK);
+
+    await page.getByRole('button', {name: 'Week by week'}).tap();
+    const sheet = page.getByRole('dialog');
+    const last = await boxOf(sheet.getByRole('columnheader', {name: 'Activated so far'}));
+    const room = await boxOf(sheet.getByRole('table').locator('..'));
+    expect(last.x + last.width).toBeLessThanOrEqual(room.x + room.width + 1);
   });
 });
 
@@ -246,42 +252,96 @@ for (const theme of ['light', 'dark'] as const)
     expect((await outlineFaults(page, 40)).faults).toEqual([]);
   });
 
-test('counts in the tens of thousands stay whole on a small phone', async ({
+for (const width of [1440, 390, 320])
+  test(`at ${width}px large counts, a long source and a 500-character banner stay whole, also at 150% text`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const stats = createOperatorStats();
+    const weeks = stats.total.weeks.map((week) => ({...week, signUps: 48_250, activated: 31_400}));
+    const large = {signUps: 289_500, activated: 188_400, returning: 94_200, weeks};
+    const source = 'a-very-long-referring-site-name-without-any-space.newsletter.example';
+    await signInAsOperator(page);
+    await mockApi<OperatorControlSettings>(
+      page,
+      '**/operator/settings',
+      createOperatorSettings({supportBanner: LONGEST_BANNER}),
+    );
+    await mockApi<OperatorChanges>(page, '**/operator/changes', {
+      changes: [
+        {
+          control: 'support_banner',
+          value: LONGEST_BANNER,
+          operator: 'user@example.com',
+          at: '2026-10-15T09:30:00.000Z',
+        },
+      ],
+    });
+    await mockApi<OperatorStats>(page, '**/operator/stats', {
+      ...stats,
+      total: large,
+      sources: [{source, ...large}],
+    });
+    await page.goto('/stats');
+    await expect(weekly(page)).toHaveAttribute(
+      'aria-valuetext',
+      'Week of 12 Oct, so far, Sign-ups 48,250, Activated 31,400, Activated so far 188,400',
+    );
+    await expect(page.getByRole('table', {name: 'Counts by source'})).toContainText(
+      `${source}289,500188,40094,200`,
+    );
+    const returning = page.getByRole('region', {name: 'Returning', exact: true});
+    const bars = await boxOf(returning.getByRole('list'));
+    const label = await boxOf(returning.getByText('50k', {exact: true}));
+    await expect(returning).toHaveText(/050k100k150k$/);
+    expect(label.x + label.width / 2).toBeCloseTo(bars.x + bars.width / 3, 0);
+    await expect(page.getByRole('list', {name: 'Latest changes'})).toContainText(LONGEST_BANNER);
+    for (const at of [atUsualText, atLargeText])
+      await at(page, async () => {
+        expect(await brokenAmounts(page)).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
+  });
+
+test('a slow section leaves the others usable, and its answer moves nothing that is being read', async ({
   page,
   freshAccount: _account,
 }) => {
-  await page.setViewportSize({width: 320, height: 640});
-  const stats = createOperatorStats();
-  const weeks = stats.total.weeks.map((week) => ({...week, signUps: 48_250, activated: 31_400}));
-  await openStats(page, {
-    ...stats,
-    total: {...stats.total, signUps: 289_500, activated: 188_400, returning: 94_200, weeks},
-  });
-  await expect(weekly(page)).toHaveAttribute(
-    'aria-valuetext',
-    'Week of 12 Oct, so far, Sign-ups 48,250, Activated 31,400, Activated so far 188,400',
-  );
-  await expect(page.getByRole('table', {name: 'Counts by source'})).toContainText(
-    'All sources289,500188,40094,200',
-  );
-  expect(await brokenAmounts(page)).toEqual([]);
-  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({width: 1440, height: 900});
+  await signInAsOperator(page);
+  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+  const answer = await holdRequests(page, '**/operator/banks');
+  try {
+    await page.goto('/stats');
+    const speed = page.getByRole('region', {name: 'Speed on real devices'});
+    await expect(speed.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
+    await expect(page.getByRole('table', {name: 'Saved layouts'})).toHaveCount(0);
+    await speed.evaluate((section) => section.scrollIntoView({block: 'center'}));
+    const {y} = await boxOf(speed);
+    answer();
+    await expect(page.getByRole('table', {name: 'Saved layouts'})).toBeAttached();
+    await expect.poll(async () => Math.abs((await boxOf(speed)).y - y)).toBeLessThan(2);
+  } finally {
+    answer();
+  }
 });
 
 test('a section that failed is tried again on its own while the others can be used', async ({
   page,
   freshAccount: _account,
 }) => {
-  test.setTimeout(30_000);
   await signInAsOperator(page);
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   let isBroken = true;
   await stackSetting(page, '**/operator/banks', (route) =>
-    isBroken ? fulfillError(route, 503) : fulfillJson<OperatorBanks>(route, createOperatorBanks()),
+    isBroken ? fulfillError(route, 429) : fulfillJson<OperatorBanks>(route, createOperatorBanks()),
   );
   await page.goto('/stats');
   const banks = page.getByRole('region', {name: 'Banks to add or fix'});
-  await expect(banks.getByText("Couldn't load the banks")).toBeVisible({timeout: 15_000});
+  await expect(banks.getByText("Couldn't load the banks")).toBeVisible();
+  expect(await countAfterToasts(page, page.getByRole('alert').filter({hasText: /./}))).toBe(1);
   await expect(page.getByRole('table', {name: 'Speed per page'})).toBeVisible();
   await expect(page.getByRole('textbox', {name: 'Account email'})).toBeEditable();
   isBroken = false;
@@ -290,31 +350,58 @@ test('a section that failed is tried again on its own while the others can be us
   await expect(banks.getByText("Couldn't load the banks")).toHaveCount(0);
 });
 
-test('tells an operator without two-factor authentication to turn it on', async ({
+for (const [code, action] of [
+  ['not_operator', null],
+  ['operator_two_factor_off', 'Open Security'],
+  ['operator_two_factor_session', 'Log out'],
+] as const)
+  test(`says why the page can't be opened: ${code}`, async ({page, freshAccount: _account}) => {
+    await signInAsOperator(page);
+    await mockApi<ErrorResponse<OperatorErrorCode>>(
+      page,
+      '**/operator/stats',
+      {statusCode: 403, message: OPERATOR_ERROR_MESSAGES[code], code},
+      403,
+    );
+    await page.goto('/stats');
+    const {title, description} = OPERATOR_ERROR_COPY[code];
+    await expect(page.getByRole('heading', {name: title})).toBeVisible();
+    await expect(page.getByText(description)).toBeVisible();
+    const ways = page.getByRole('main').locator('a, button').filter({hasText: /./});
+    await expect(ways).toHaveText(action ? [action] : []);
+  });
+
+test('a new Wisp says in every section that there is nothing yet', async ({
   page,
   freshAccount: _account,
 }) => {
+  const stats = createOperatorStats();
   await signInAsOperator(page);
-  await mockApi<ErrorResponse<OperatorErrorCode>>(
-    page,
-    '**/operator/stats',
-    {
-      statusCode: 403,
-      message: OPERATOR_ERROR_MESSAGES.operator_two_factor_off,
-      code: 'operator_two_factor_off',
-    },
-    403,
-  );
+  await mockApi<OperatorStats>(page, '**/operator/stats', {
+    ...stats,
+    total: {signUps: 0, activated: 0, returning: 0, weeks: []},
+    sources: [],
+  });
+  await mockApi<OperatorAiSpend>(page, '**/operator/ai-spend', {
+    ...createOperatorAiSpend(),
+    kinds: [],
+  });
+  await mockApi<OperatorBanks>(page, '**/operator/banks', {requests: [], layouts: [], misses: []});
+  await mockApi<OperatorWebVitals>(page, '**/operator/web-vitals', {
+    ...createOperatorWebVitals(),
+    vitals: [],
+  });
   await page.goto('/stats');
-
-  await expect(page.getByRole('heading', {name: 'Two-factor authentication is off'})).toBeVisible();
-  await expect(
-    page.getByText('Turn it on in Settings › Security to open the stats page.'),
-  ).toBeVisible();
-  await expect(page.getByRole('link', {name: 'Open Security'})).toHaveAttribute(
-    'href',
-    '/settings/security',
-  );
+  for (const words of [
+    'No sign-ups yet.',
+    'No model calls since 1 Nov.',
+    'No requests yet.',
+    'No saved layouts yet.',
+    'No missed files.',
+    'No samples yet.',
+    'No changes yet.',
+  ])
+    await expect(page.getByText(words)).toBeVisible();
 });
 
 test('the operator sets the support banner and sees it on Help, with the change logged', async ({
@@ -324,7 +411,14 @@ test('the operator sets the support banner and sees it on Help, with the change 
   await signInAsOperator(page);
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   let settings: OperatorControlSettings = createOperatorSettings();
-  const changes: OperatorChange[] = [];
+  const changes: OperatorChange[] = [
+    {
+      control: 'sign_up_daily_limit',
+      value: '50',
+      operator: null,
+      at: '2026-10-14T09:30:00.000Z',
+    },
+  ];
   await stackSetting(page, '**/operator/settings', async (route) => {
     if (route.request().method() === 'PATCH') {
       const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
@@ -346,15 +440,24 @@ test('the operator sets the support banner and sees it on Help, with the change 
       text: settings.supportBanner === '' ? null : settings.supportBanner,
     }),
   );
-  const banner = 'Imports are slow today. Your data is safe. '.repeat(12).slice(0, 500).trim();
+  const banner = LONGEST_BANNER;
 
   await page.goto('/stats');
   await page.getByRole('textbox', {name: 'Support banner text'}).fill(banner);
   await page.getByRole('button', {name: 'Save banner'}).click();
-  await expect(page.getByText('Banner saved.')).toBeVisible();
+  const answer = page.getByRole('region', {name: 'Support banner'}).getByRole('status');
+  await expect(answer).toHaveText('Banner saved.');
   const log = page.getByRole('list', {name: 'Latest changes'});
   await expect(log).toContainText(`Support banner ${banner}`);
   await expect(log).toContainText('15 Oct 2026, 11:30 by user@example.com');
+  await expect(log).toContainText('Daily sign-up limit 5014 Oct 2026, 11:30 by a deleted account');
+
+  await page.getByRole('textbox', {name: 'Support banner text'}).fill('');
+  await page.getByRole('button', {name: 'Save banner'}).click();
+  await expect(answer).toHaveText('Banner removed.');
+  await page.getByRole('textbox', {name: 'Support banner text'}).fill(banner);
+  await page.getByRole('button', {name: 'Save banner'}).click();
+  await expect(answer).toHaveText('Banner saved.');
 
   await page.goto('/help');
   await expect(page.getByRole('main').getByRole('status')).toHaveText(banner);
@@ -366,24 +469,40 @@ test('the not-counted control says only whether the email matched an account', a
 }) => {
   await signInAsOperator(page);
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+  let isBroken = false;
+  await stackSetting(page, '**/operator/stats', (route) =>
+    isBroken ? fulfillError(route, 429) : fulfillJson<OperatorStats>(route, createOperatorStats()),
+  );
   const requests: NotCountedRequest[] = [];
   await stackSetting(page, '**/operator/not-counted', (route) => {
     const body = route.request().postDataJSON() as NotCountedRequest;
     requests.push(body);
+    isBroken = requests.length === 1;
     return fulfillJson<NotCountedResult>(route, {matched: body.email === 'test@example.com'});
   });
 
   await page.goto('/stats');
-  const email = page.getByRole('textbox', {name: 'Account email'});
+  const part = page.getByRole('region', {name: 'Not counted'});
+  const answer = part.getByRole('status');
+  const email = part.getByRole('textbox', {name: 'Account email'});
+  await email.fill('invalid');
+  await expect(page.getByRole('button', {name: 'Leave out of counts'})).toBeDisabled();
+  await expect(page.getByRole('button', {name: 'Count again'})).toBeDisabled();
   await email.fill(' test@example.com ');
   await page.getByRole('button', {name: 'Leave out of counts'}).click();
-  await expect(page.getByText('Left out of the counts.')).toBeVisible();
+  await expect(answer).toHaveText('Left out of the counts.');
+  const stale = page.getByText("Couldn't update the counts of 15 October 2026.");
+  await expect(stale).toBeVisible();
+  await expect(page.getByRole('table', {name: 'Counts by source'})).toBeVisible();
+  isBroken = false;
+  await page.getByRole('main').getByRole('button', {name: 'Try again'}).click();
+  await expect(stale).toHaveCount(0);
   await page.getByRole('button', {name: 'Count again'}).click();
-  await expect(page.getByText('Counted again.')).toBeVisible();
+  await expect(answer).toHaveText('Counted again.');
 
   await email.fill('someone@example.com');
   await page.getByRole('button', {name: 'Leave out of counts'}).click();
-  await expect(page.getByText('No account has this email.')).toBeVisible();
+  await expect(answer).toHaveText('No account has this email.');
   expect(requests).toEqual([
     {email: 'test@example.com', notCounted: true},
     {email: 'test@example.com', notCounted: false},
@@ -401,9 +520,14 @@ test('the operator sets the daily sign-up limit, and a failed save keeps what wa
   let settings = createOperatorSettings();
   const updates: OperatorControlSettingsUpdate[] = [];
   let isBroken = true;
-  await stackSetting(page, '**/operator/settings', (route) => {
-    if (route.request().method() !== 'PATCH')
-      return fulfillJson<OperatorControlSettings>(route, settings);
+  let answerLate!: () => void;
+  const late = new Promise<void>((resolve) => (answerLate = resolve));
+  await stackSetting(page, '**/operator/settings', async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      const stored = settings;
+      if (updates.length === 1) await late;
+      return fulfillJson<OperatorControlSettings>(route, stored);
+    }
     const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
     updates.push(update);
     if (isBroken) return fulfillError(route, 503);
@@ -421,20 +545,31 @@ test('the operator sets the daily sign-up limit, and a failed save keeps what wa
 
   await limit.fill('25');
   await save.click();
-  await expect(part.getByText("Couldn't save. Try again.")).toBeVisible();
+  await expect(part.getByRole('alert')).toHaveText("Couldn't save. Try again.");
+  expect(await countAfterToasts(page, page.getByRole('alert').filter({hasText: /./}))).toBe(1);
   await expect(limit).toHaveValue('25');
   isBroken = false;
-  await limit.press('Enter');
-  await expect(part.getByText('Limit saved: 25 a day.')).toBeVisible();
+  const lateAnswer = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/operator/settings') && response.request().method() === 'GET',
+  );
+  try {
+    await limit.press('Enter');
+    await expect(part.getByRole('status')).toHaveText('Limit saved: 25 a day.');
+  } finally {
+    answerLate();
+  }
+  await (await lateAnswer).finished();
+  await expect(limit).toHaveValue('25');
   await expect(save).toBeDisabled();
   await limit.fill('0');
   await save.click();
-  await expect(part.getByText('Sign-up is closed.')).toBeVisible();
+  await expect(part.getByRole('status')).toHaveText('Sign-up is closed.');
   expect(updates).toEqual([{signUpDailyLimit: 25}, {signUpDailyLimit: 25}, {signUpDailyLimit: 0}]);
 
   await limit.fill('30');
   await context.setOffline(true);
-  await expect(part.getByText('Offline · Connect to save')).toBeVisible();
+  await expect(part.getByRole('status')).toHaveText('Offline · Connect to save');
   await expect(save).toBeDisabled();
   await context.setOffline(false);
   await expect(save).toBeEnabled();

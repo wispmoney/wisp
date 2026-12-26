@@ -8,17 +8,21 @@ import {
 import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {TableBones} from '@/components/core/data-table';
 import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
+import {HoldRoom} from '@/components/core/hold-room';
 import {useIsOnline} from '@/hooks/use-connection';
+import {emailSchema} from '@/types/validation';
 import {wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {useSetNotCounted, useUpdateOperatorSettings} from '../api/use-operator-panels';
 import {ChangeLog} from './change-log';
 import {
+  LaterSection,
   Part,
-  ReadSection,
   type SectionPlace,
   type SectionRead,
   StatsSection,
@@ -26,6 +30,8 @@ import {
 
 const SAVE_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save. Try again."};
 const OFFLINE: FormMessageContent = {kind: 'warning', text: 'Offline\u00a0· Connect to save'};
+const limitSaved = (limit: number) => `Limit saved: ${limit} a day.`;
+const answerOf = (text: string): FormMessageContent => ({kind: 'info', text});
 const CONTROLS = {
   title: 'Controls',
   description: 'Changes take effect at once. The log below lists each one.',
@@ -44,15 +50,16 @@ export function OperatorControls({
 }) {
   if (place === 'later')
     return (
-      <ReadSection {...CONTROLS} failedTitle='' read={settings} place='later'>
-        {() => null}
-      </ReadSection>
+      <LaterSection>
+        <TableBones count={4} />
+      </LaterSection>
     );
   const saved = place === 'open' ? settings.data : undefined;
+  const failure = saved ? undefined : settings.failure;
   return (
-    <StatsSection {...CONTROLS}>
-      {settings.failure ? (
-        <FailedLoad title="Couldn't load the controls" failure={settings.failure} />
+    <StatsSection {...CONTROLS} isRead>
+      {failure ? (
+        <FailedLoad title="Couldn't load the controls" failure={failure} />
       ) : (
         <>
           <BannerControl saved={saved?.supportBanner} />
@@ -71,7 +78,7 @@ function useAnswer() {
   const save = async (request: () => Promise<string>) => {
     setAnswer(null);
     try {
-      setAnswer({kind: 'info', text: await request()});
+      setAnswer(answerOf(await request()));
     } catch (error) {
       if (!wasToasted(error)) setAnswer(SAVE_FAILED);
     }
@@ -82,6 +89,8 @@ function useAnswer() {
 function ControlForm({
   title,
   description,
+  answers,
+  isShort = false,
   message,
   field,
   actions,
@@ -89,6 +98,8 @@ function ControlForm({
 }: {
   title: string;
   description: string;
+  answers: readonly string[];
+  isShort?: boolean;
   message: FormMessageContent | null;
   field: ReactNode;
   actions: ReactNode;
@@ -97,17 +108,28 @@ function ControlForm({
   return (
     <Part title={title} description={description}>
       <form
-        className='pt-1'
+        className={cn(
+          'grid grid-cols-1 pt-1 wide:items-end wide:gap-x-2.5',
+          isShort
+            ? 'wide:grid-cols-[--spacing(40)_auto] wide:justify-start'
+            : 'wide:grid-cols-[1fr_auto]',
+        )}
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <div className='flex flex-col gap-2.5 wide:flex-row wide:items-end'>
-          {field}
-          {actions}
+        {field}
+        <div className='wide:order-last wide:col-span-2'>
+          <HoldRoom
+            room={[SAVE_FAILED, OFFLINE, ...answers.map(answerOf)].map((one, index) => (
+              <FormMessage key={index} message={one} />
+            ))}
+          >
+            <FormMessage message={message} />
+          </HoldRoom>
         </div>
-        <FormMessage message={message} />
+        <div className='flex flex-col gap-2.5 wide:flex-row'>{actions}</div>
       </form>
     </Part>
   );
@@ -133,7 +155,6 @@ function SaveButton({
       busy={busy}
       busyLabel='Saving…'
       locked={isOff}
-      className={isOff && !busy ? 'opacity-50' : undefined}
       onClick={onClick}
     >
       {children}
@@ -150,6 +171,7 @@ function BannerControl({saved}: {saved: string | undefined}) {
     <ControlForm
       title='Support banner'
       description='Shows on Help and at the top of Settings, for everyone. Leave it empty to show none.'
+      answers={['Banner saved.', 'Banner removed.']}
       message={message}
       onSubmit={() =>
         void save(async () => {
@@ -159,7 +181,7 @@ function BannerControl({saved}: {saved: string | undefined}) {
         })
       }
       field={
-        <div className='min-w-0 flex-1'>
+        <div className='min-w-0'>
           <TextField
             label='Support banner text'
             value={draft ?? saved ?? ''}
@@ -194,16 +216,18 @@ function DailyLimitControl({saved}: {saved: number | undefined}) {
     <ControlForm
       title='Daily sign-up limit'
       description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
+      isShort
+      answers={[limitSaved(SIGN_UP_DAILY_LIMIT_MAX), 'Sign-up is closed.']}
       message={message}
       onSubmit={() =>
         void save(async () => {
           await mutateAsync({signUpDailyLimit: limit!});
           setDraft(null);
-          return limit === 0 ? 'Sign-up is closed.' : `Limit saved: ${limit} a day.`;
+          return limit === 0 ? 'Sign-up is closed.' : limitSaved(limit!);
         })
       }
       field={
-        <div className='wide:w-40'>
+        <div>
           <TextField
             label='Sign-ups a day'
             type='number'
@@ -235,7 +259,7 @@ function NotCountedControl() {
   const {mutateAsync, isPending, variables} = useSetNotCounted();
   const {message, online, save, clear} = useAnswer();
   const address = email.trim();
-  const isOff = !online || address === '';
+  const isOff = !online || !emailSchema().safeParse(address).success;
   const mark = (notCounted: boolean) =>
     void save(async () => {
       const {matched} = await mutateAsync({email: address, notCounted});
@@ -246,10 +270,11 @@ function NotCountedControl() {
     <ControlForm
       title='Not counted'
       description='Leave your own and test accounts out of every count. You only see whether the email matched an account.'
+      answers={['No account has this email.', 'Left out of the counts.', 'Counted again.']}
       message={message}
       onSubmit={() => mark(true)}
       field={
-        <div className='min-w-0 flex-1'>
+        <div className='min-w-0'>
           <TextField
             label='Account email'
             type='email'

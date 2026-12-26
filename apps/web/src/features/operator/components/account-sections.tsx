@@ -1,16 +1,22 @@
 import type {OperatorCounts, OperatorStats} from '@wisp/contracts';
-import {addDays, format} from 'date-fns';
 import {useState} from 'react';
 
 import {type PeriodBar, PeriodBars} from '@/components/charts/period-bars';
-import {valueScale} from '@/components/charts/value-scale';
+import {axisLabels, valueScale} from '@/components/charts/value-scale';
 import {DataTable} from '@/components/core/data-table';
+import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ShareBar} from '@/components/core/meter';
 import {SelectField} from '@/components/core/select-field';
-import {parseCalendarDate} from '@/utils/month';
+import {dayLabel, daysAfter} from '@/utils/day-labels';
 
-import {Empty, ReadSection, type SectionPlace, type SectionRead} from './stats-section';
+import {
+  Empty,
+  ReadSection,
+  type SectionPlace,
+  type SectionRead,
+  StatsSection,
+} from './stats-section';
 
 const ALL_SOURCES = 'All sources';
 const SIGN_UPS = [{label: 'Sign-ups', tone: 'count'}] as const;
@@ -24,14 +30,12 @@ const rowsOf = (stats: OperatorStats): SourceRow[] => [
 ];
 
 function weekBar({week, signUps}: OperatorCounts['weeks'][number], asOf: string): PeriodBar {
-  const monday = parseCalendarDate(week);
-  const tick = format(monday, 'd MMM');
-  const isRunning = format(addDays(monday, 7), 'yyyy-MM-dd') > asOf;
+  const tick = dayLabel(week);
   return {
     key: week,
     tick,
     name: `Week of ${tick}`,
-    state: isRunning ? 'so-far' : 'complete',
+    state: daysAfter(week, 7) > asOf ? 'so-far' : 'complete',
     values: [signUps],
   };
 }
@@ -68,16 +72,18 @@ export function WeeklySection({read, place}: {read: StatsRead; place: SectionPla
   const stats = place === 'open' ? read.data : undefined;
   const rows = stats && rowsOf(stats);
   const source = rows?.find((row) => row.source === chosen) ?? rows?.[0];
-  const chart = <WeeklyChart key={source?.source} source={source} stats={stats} />;
+  const hasFailed = place === 'open' && !read.data && read.failure;
   return (
-    <ReadSection
+    <StatsSection
       title='Sign-ups and activated accounts'
       description='Bars are sign-ups per week. The line is accounts activated so far.'
-      failedTitle="Couldn't load the stats"
-      read={{data: read.failure ? undefined : true, failure: read.failure}}
-      place='open'
+      isRead={place === 'open'}
     >
-      {() => (
+      {hasFailed ? (
+        <HoldRoom room={[<WeeklyChart key='room' source={undefined} />]}>
+          <FailedLoad title="Couldn't load the stats" failure={hasFailed} />
+        </HoldRoom>
+      ) : (
         <>
           <div className='wide:max-w-side'>
             <SelectField
@@ -96,20 +102,21 @@ export function WeeklySection({read, place}: {read: StatsRead; place: SectionPla
               <Empty>No sign-ups yet.</Empty>
             </HoldRoom>
           ) : (
-            chart
+            <WeeklyChart key={source?.source} source={source} stats={stats} />
           )}
         </>
       )}
-    </ReadSection>
+    </StatsSection>
   );
 }
 
 export function ReturningSection({read, place}: {read: StatsRead; place: SectionPlace}) {
   return (
     <ReadSection
+      part='returning'
       title='Returning'
       description='Activated accounts that came back at least 21 days after their first import: they kept another import, or opened Wisp in the last 30 days.'
-      failedTitle="Couldn't load the stats"
+      what='the stats'
       read={read}
       place={place}
     >
@@ -137,9 +144,15 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
           </li>
         ))}
       </ul>
-      <div aria-hidden className='flex justify-between pt-2 text-axis text-ink-quiet tabular-nums'>
-        {ticks.map((tick) => (
-          <span key={tick}>{tick.toLocaleString()}</span>
+      <div aria-hidden className='relative mt-2 h-[1lh] text-axis text-ink-quiet tabular-nums'>
+        {axisLabels(ticks, null, false).map((label, index) => (
+          <span
+            key={label}
+            className='absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full'
+            style={{left: `${(ticks[index] / top) * 100}%`}}
+          >
+            {label}
+          </span>
         ))}
       </div>
     </div>
@@ -149,9 +162,10 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
 export function SourcesSection({read, place}: {read: StatsRead; place: SectionPlace}) {
   return (
     <ReadSection
+      part='sources'
       title='By source'
-      description="An account's source is its sign-up link's ref, else the site that sent it, else direct."
-      failedTitle="Couldn't load the stats"
+      description="An account's source is the name in its sign-up link, else the site that sent it, else direct."
+      what='the stats'
       read={read}
       place={place}
     >

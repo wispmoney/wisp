@@ -8,10 +8,11 @@ import {
   type WebVitalMetric,
 } from '@wisp/contracts';
 import {format} from 'date-fns';
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {DataTable} from '@/components/core/data-table';
 import {Meter} from '@/components/core/meter';
+import {dayLabel} from '@/utils/day-labels';
 import {formatCurrency} from '@/utils/format-currency';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -29,7 +30,7 @@ const PROBLEM_SHARE = 0.8;
 
 const usd = (amount: number) => formatCurrency(amount, 'USD');
 const count = (value: number) => value.toLocaleString();
-const dayLabel = (day: string) => format(parseCalendarDate(day), 'd MMM yyyy');
+const fullDay = (day: string) => format(parseCalendarDate(day), 'd MMM yyyy');
 const Whole = ({children}: {children: ReactNode}) => (
   <span className='whitespace-nowrap'>{children}</span>
 );
@@ -43,9 +44,10 @@ export function AiSpendSection({
 }) {
   return (
     <ReadSection
+      part='aiSpend'
       title='AI spend'
       description='Model calls at list price, from every account.'
-      failedTitle="Couldn't load the AI spend"
+      what='the AI spend'
       read={read}
       place={place}
     >
@@ -56,9 +58,7 @@ export function AiSpendSection({
 
 function AiSpend({spend}: {spend: OperatorAiSpend}) {
   const {spentUsd, creditUsd, unpricedCalls} = spend;
-  const [from, to] = [spend.periodStart, spend.periodEnd].map((day) =>
-    format(parseCalendarDate(day), 'd MMM'),
-  );
+  const [from, to] = [spend.periodStart, spend.periodEnd].map(dayLabel);
   return (
     <>
       <div className='flex flex-col gap-2'>
@@ -107,77 +107,75 @@ export function BanksSection({
 }) {
   return (
     <ReadSection
+      part='banks'
       title='Banks to add or fix'
       description='From counted accounts. Each list has the most first.'
-      failedTitle="Couldn't load the banks"
+      what='the banks'
       read={read}
       place={place}
     >
       {({requests, layouts, misses}) => (
         <>
-          <Part title='Tell us your bank requests'>
-            {requests.length === 0 ? (
-              <Empty>No requests yet.</Empty>
-            ) : (
-              <DataTable
-                label='Tell us your bank requests'
-                isWide
-                head={['Bank', 'Countries', 'Requests', 'Accounts', 'PDF only']}
-                rows={requests.map((bank) => ({
-                  key: bank.bank,
-                  cells: [
-                    bank.bank,
-                    bank.countries.join(', '),
-                    count(bank.requests),
-                    count(bank.accounts),
-                    count(bank.pdfOnlyAccounts),
-                  ],
-                }))}
-              />
-            )}
-          </Part>
-          <Part
+          <BankTable
+            title='Tell us your bank requests'
+            empty='No requests yet.'
+            isWide
+            head={['Bank', 'Countries', 'Requests', 'Accounts', 'PDF only']}
+            rows={requests.map((bank) => ({
+              key: bank.bank,
+              cells: [
+                bank.bank,
+                bank.countries.join(', '),
+                count(bank.requests),
+                count(bank.accounts),
+                count(bank.pdfOnlyAccounts),
+              ],
+            }))}
+          />
+          <BankTable
             title='Saved layouts'
             description='Column layouts that account owners confirmed, grouped by the bank they chose.'
-          >
-            {layouts.length === 0 ? (
-              <Empty>No saved layouts yet.</Empty>
-            ) : (
-              <DataTable
-                label='Saved layouts'
-                head={['Bank', 'Layouts', 'Accounts']}
-                rows={layouts.map((bank) => ({
-                  key: bank.bank,
-                  cells: [bank.bank, count(bank.layouts), count(bank.accounts)],
-                }))}
-              />
-            )}
-          </Part>
-          <Part
+            empty='No saved layouts yet.'
+            head={['Bank', 'Layouts', 'Accounts']}
+            rows={layouts.map((bank) => ({
+              key: bank.bank,
+              cells: [bank.bank, count(bank.layouts), count(bank.accounts)],
+            }))}
+          />
+          <BankTable
             title='Missed built-in layouts'
             description="Files from a verified bank that none of that bank's layouts could read."
-          >
-            {misses.length === 0 ? (
-              <Empty>No missed files.</Empty>
-            ) : (
-              <DataTable
-                label='Missed built-in layouts'
-                head={['Bank', 'Files', 'Accounts', 'Latest']}
-                rows={misses.map((bank) => ({
-                  key: bank.bankId,
-                  cells: [
-                    bank.bank,
-                    count(bank.misses),
-                    count(bank.accounts),
-                    <Whole key='latest'>{dayLabel(bank.lastOn)}</Whole>,
-                  ],
-                }))}
-              />
-            )}
-          </Part>
+            empty='No missed files.'
+            head={['Bank', 'Files', 'Accounts', 'Latest']}
+            rows={misses.map((bank) => ({
+              key: bank.bankId,
+              cells: [
+                bank.bank,
+                count(bank.misses),
+                count(bank.accounts),
+                <Whole key='latest'>{fullDay(bank.lastOn)}</Whole>,
+              ],
+            }))}
+          />
         </>
       )}
     </ReadSection>
+  );
+}
+
+function BankTable({
+  title,
+  description,
+  empty,
+  ...table
+}: {title: string; description?: string; empty: string} & Omit<
+  ComponentProps<typeof DataTable>,
+  'label'
+>) {
+  return (
+    <Part title={title} description={description}>
+      {table.rows.length === 0 ? <Empty>{empty}</Empty> : <DataTable label={title} {...table} />}
+    </Part>
   );
 }
 
@@ -193,9 +191,10 @@ export function SpeedSection({
 }) {
   return (
     <ReadSection
+      part='speed'
       title='Speed on real devices'
       description='The 75th percentile of each measure per page over the last 28 days, with its number of samples.'
-      failedTitle="Couldn't load the speed"
+      what='the speed'
       read={read}
       place={place}
     >
@@ -212,7 +211,7 @@ function Speed({speed}: {speed: OperatorWebVitals}) {
   return (
     <>
       <p className='text-meta text-ink'>
-        {dayLabel(speed.from)} to {dayLabel(speed.to)}
+        {fullDay(speed.from)} to {fullDay(speed.to)}
       </p>
       <DataTable
         label='Speed per page'
