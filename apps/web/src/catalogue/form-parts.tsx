@@ -263,19 +263,28 @@ function FieldParts() {
           />
         </Forced>
       </Specimen>
-      {(['copied', 'refused'] as const).map((state) => (
-        <Specimen key={state} state={{copied: 'Copied', refused: "Couldn't copy"}[state]}>
-          <div data-sample={`copy-${state}`}>
-            <CopyFieldLook
-              label='Access token'
-              value='wisp_example_token_0123456789abcdef0123456789'
-              copied={state === 'copied'}
-              refused={state === 'refused'}
-              onCopy={nothing}
-            />
-          </div>
-        </Specimen>
-      ))}
+      <Specimen state='Copied'>
+        <div data-sample='copy-copied'>
+          <CopyFieldLook
+            label='Access token'
+            value='wisp_example_token_0123456789abcdef0123456789'
+            copied={true}
+            refused={false}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state="Couldn't copy">
+        <div data-sample='copy-refused'>
+          <CopyFieldLook
+            label='Access token'
+            value='wisp_example_token_0123456789abcdef0123456789'
+            copied={false}
+            refused={true}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Amount, empty'>
         <div data-sample='amount'>
           <AmountField
@@ -330,6 +339,18 @@ function FieldParts() {
               <>
                 <TextField label='At least' defaultValue='300' />
                 <TextField label='At most' defaultValue='25' {...wrongField} />
+              </>
+            )}
+          </FieldPair>
+        </div>
+      </Specimen>
+      <Specimen state='Two dates'>
+        <div data-sample='dates'>
+          <FieldPair holds='dates' failure={refusal(WRONG_AMOUNTS, false)}>
+            {() => (
+              <>
+                <TextField label='From' defaultValue='1 Jun 2026' />
+                <TextField label='To' defaultValue='18 Jun 2026' />
               </>
             )}
           </FieldPair>
@@ -903,7 +924,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
   return (
     <div className='flex flex-col gap-4'>
       <Switch
-        data-sample='fails-switch'
         label='Hide from lists'
         detail='And from every total'
         failure={hide.inPlace}
@@ -935,7 +955,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
         />
       </div>
       <TextField
-        data-sample='fails-name'
         label='Name'
         hint='Your bank does not see this name.'
         value={name}
@@ -959,7 +978,6 @@ function FailingBody({open, error}: {open: boolean; error?: HttpError}) {
         </Button>
       </div>
       <TextField
-        data-sample='fails-place'
         label='Place'
         value={place}
         onChange={(event) => {

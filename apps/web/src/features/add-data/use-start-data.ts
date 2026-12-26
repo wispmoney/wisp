@@ -7,7 +7,7 @@ import {useAddData} from './use-add-data';
 
 export function useStartData() {
   const {bankConnections, ...read} = useGetAllBankConnections();
-  const failure = useHeldFailure(read, !bankConnections);
+  const failure = useHeldFailure({...read, data: bankConnections});
   const {awaitsImportAnswer} = useAddData();
   const connections = bankConnections?.filter(isConnectedBank);
   const hasNone = connections !== undefined && hasNoData(connections);

@@ -29,6 +29,7 @@ import {
   layoutShifts,
   watchPlaces,
 } from '../../utils/layout';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -94,7 +95,7 @@ test('with file import switched off, Try again in Needs you reads only what fail
   expect(reads).not.toContain('/bank-imports');
 });
 
-test('when the reminders fail to load, Home lists the rest of what needs you and Try again adds the statements', async ({
+test('when the reminders fail to load, Home lists the rest of what needs you and Try again adds the statements, which stay when a later check fails', async ({
   page,
   bankData,
 }) => {
@@ -129,6 +130,14 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   }
   await expect(needs(page).first()).toContainText('Import your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
+
+  failing = true;
+  await refocus(page);
+  await expect(section).toContainText("Couldn't check for new statements");
+  await expect(needs(page).first()).toContainText('Import your Example Card statement');
+  failing = false;
+  await retry.click();
+  await expect(section).not.toContainText("Couldn't check for new statements");
 });
 
 for (const {name, viewport, pickTwelfth} of [

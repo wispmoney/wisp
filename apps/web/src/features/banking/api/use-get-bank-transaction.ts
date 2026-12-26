@@ -31,6 +31,7 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
   const queryClient = useQueryClient();
   const {
     data: transaction,
+    isPlaceholderData,
     isPending,
     isFetching,
     fetchStatus,
@@ -45,7 +46,16 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
     retry: false,
   });
 
-  return {transaction, isPending, isFetching, fetchStatus, isError, error, refetch};
+  return {
+    transaction,
+    isPlaceholderData,
+    isPending,
+    isFetching,
+    fetchStatus,
+    isError,
+    error,
+    refetch,
+  };
 };
 
 export const useReadStoredTransaction = () => {

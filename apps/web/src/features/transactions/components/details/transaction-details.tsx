@@ -138,7 +138,7 @@ function DetailsSession({
     }
   }
   const {transaction, ...reading} = useGetBankTransaction(transactionId);
-  const unavailable = useHeldFailure(reading, transaction === undefined);
+  const unavailable = useHeldFailure({...reading, data: transaction});
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));

@@ -246,15 +246,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const status = savedDataStatus(pages);
   const failure = useHeldFailure(
     {...pages, isError: status.isError},
-    pages.data === undefined || pages.isPlaceholderData,
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(
-    totalsRead,
-    totals === undefined || totalsRead.isPlaceholderData,
-    {scope: JSON.stringify(filters)},
-  );
-  const countsFailure = useHeldFailure(countsRead, !reviewCounts);
+  const totalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const countsFailure = useHeldFailure({...countsRead, data: reviewCounts});
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
@@ -307,9 +302,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         return (
           <FailedLoad
             size='line'
+            isInRow
             title="Couldn't load the totals"
             failure={totalsFailure}
-            className='min-w-0 flex-1 py-0'
+            className='min-w-0 flex-1'
           />
         );
       return (
@@ -327,9 +323,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       return (
         <FailedLoad
           size='line'
+          isInRow
           title="Couldn't load what's uncategorized"
           failure={countsFailure}
-          className='min-w-0 flex-1 py-0'
+          className='min-w-0 flex-1'
         />
       );
     if (!reviewCounts) return null;

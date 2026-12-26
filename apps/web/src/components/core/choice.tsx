@@ -169,6 +169,7 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &
     checked: boolean;
     mark?: ReactNode;
     many?: boolean;
+    isPartOfAbove?: boolean;
     locked?: 'saving' | 'off';
     saves?: ChoiceSaving;
     children: ReactNode;
@@ -178,6 +179,7 @@ export function Choice({
   checked,
   mark,
   many = false,
+  isPartOfAbove = false,
   detail,
   outcome,
   locked,
@@ -198,6 +200,7 @@ export function Choice({
       className={cn(
         CHOICE,
         detail && 'min-h-choice-lines',
+        isPartOfAbove && 'pl-8',
         locked === 'off' && 'opacity-50',
         className,
       )}

@@ -6,6 +6,7 @@ declare const plugin: {
     exceptions: Rule.RuleModule;
     bans: Rule.RuleModule;
     values: Rule.RuleModule;
+    restyle: Rule.RuleModule;
   };
 };
 export default plugin;

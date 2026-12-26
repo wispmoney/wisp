@@ -31,7 +31,7 @@ export function BulkReviewStep({
   preview: UseQueryResult<BankTransactionBulkCategoryPreview, Error>;
   onIncludeSimilar: (included: boolean) => void;
 }) {
-  const failure = useHeldFailure(preview, preview.data === undefined);
+  const failure = useHeldFailure(preview);
   const [last, setLast] = useState(preview.data);
   if (preview.data && preview.data !== last) setLast(preview.data);
   const listed = failure ? undefined : (preview.data ?? last);

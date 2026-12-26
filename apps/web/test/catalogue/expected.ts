@@ -29,6 +29,9 @@ export type Measured = Partial<{
   textDecorationLine: string;
   textAlign: string;
   paddingRight: number;
+  scrollPaddingTop: number;
+  scrollPaddingBottom: number;
+  overscrollBehaviorY: string;
   rotate: string;
 }>;
 
@@ -489,6 +492,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1', filter: 'none'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
+    {
+      sample: 'primary-long',
+      both: {height: 48, paddingLeft: 8, fontSize: 14.57},
+      wide: {height: 40, fontSize: 14.5},
+    },
+    {
+      sample: 'primary-count',
+      both: {height: 48, paddingLeft: 8, fontSize: 15.36},
+      wide: {height: 40, fontSize: 14.5},
+    },
+    {
+      sample: 'primary-why-off',
+      both: {height: 48, paddingLeft: 8, fontSize: 14.57, opacity: '1'},
+      wide: {height: 40, fontSize: 14.5},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {sample: 'primary-failed', both: {height: 48}, wide: {height: 40}},
   ],
   'Soft button': [
     {
@@ -577,6 +597,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Text button': [
+    {sample: 'text-busy-start', both: {height: 44}, wide: {height: 34}, ...paint('color', ACTION)},
     {
       sample: 'text',
       both: {
@@ -645,6 +666,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Button inside a sentence': [
     {
+      sample: 'button-inline',
+      both: {height: 22, paddingLeft: 6, fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'inline',
       both: {
         height: 22,
@@ -688,6 +715,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'header-busy', part: ':scope > span > span:first-child', both: {opacity: '0'}},
   ],
   'Icon button': [
+    {
+      sample: 'icon-disabled',
+      both: {width: 44, height: 44, opacity: '0.5'},
+      wide: {width: 36, height: 36},
+    },
+    {sample: 'icon-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
+    {
+      sample: 'icon-inverse',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', PAPER),
+    },
     {
       sample: 'icon-locked',
       both: {width: 44, height: 44, opacity: '0.5'},
@@ -860,6 +899,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
   ],
   Row: [
+    {sample: 'mark-effect', both: {width: 28, height: 28}},
+    {sample: 'mark-effect', part: 'svg', both: {width: 14.27, height: 14.27}},
     {
       sample: 'row',
       both: {height: 64, columnGap: 12, fontSize: 15.36},
@@ -970,8 +1011,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       lightWide: {backgroundColor: '#e1ecea', color: '#026956'},
       darkWide: {backgroundColor: '#1e2927', color: '#77d9bd'},
     },
+    {sample: 'row-wrapped', both: {height: 69.19}, wide: {height: 51}},
   ],
   'Totals and headings': [
+    {sample: 'small-cents', part: '.text-cents', both: {fontSize: 9.79}},
     {
       sample: 'total',
       part: ':scope > span',
@@ -1004,10 +1047,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     ...statLines,
     {sample: 'figure-line', part: '.figure', both: {width: 148}},
     {sample: 'figure-line-wrapped', part: '.figure', both: {width: 176}},
-    {sample: 'figure-column', part: ':scope > :last-child', both: {width: 88}},
+    {sample: 'figure-column', part: ':scope > div > :last-child', both: {width: 88}},
     {
       sample: 'figure-column-wide',
-      part: ':scope > :last-child',
+      part: ':scope > div > :last-child',
       both: {width: 143.16},
       wide: {width: 128.24},
     },
@@ -1053,6 +1096,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {sample: 'message-heading', part: 'h2', both: {fontSize: 22.8}, wide: {fontSize: 24.8}},
   ],
   'Line chart': [
     {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
@@ -1172,6 +1216,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Loading: [
+    {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
+    {
+      sample: 'bones-shape',
+      part: 'span',
+      both: {width: 96, height: 39},
+      wide: {height: 32},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'bones-word',
+      part: 'span > span',
+      both: {width: 96, height: 10.75},
+      wide: {height: 9.63},
+      ...paint('backgroundColor', SURFACE),
+    },
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
@@ -1239,6 +1298,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Sheet and popover': [
+    {
+      sample: SHEET,
+      opener: 'back-open',
+      part: 'header > button:first-child',
+      both: {width: 36, height: 36},
+      wide: {borderRadius: '8px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {sample: 'unfold-open', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: SHEET,
+      opener: 'above-open',
+      both: {borderRadius: '28px 28px 0px 0px', width: 390},
+      wide: {borderRadius: '20px', width: 370},
+    },
     {
       sample: SHEET,
       opener: 'filters-open',
@@ -1459,6 +1533,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 256, height: 51},
       wide: {height: 44},
     })),
+    {sample: 'choice-part', both: {height: 51, paddingLeft: 32}, wide: {height: 44}},
   ],
   'Search field': [
     {
@@ -1497,6 +1572,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Fields: [
     {
+      sample: 'text-field-disabled',
+      part: '[data-field]',
+      both: {height: 46, opacity: '0.5'},
+      wide: {height: 40},
+    },
+    {sample: 'text-field-action', part: 'button', ...paint('color', ACTION)},
+    {sample: 'text-field-action', both: {height: 90}, wide: {height: 74}},
+    {
       sample: 'field',
       part: 'label',
       both: {fontSize: 12.64, height: 18.95},
@@ -1523,6 +1606,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Fields in forms': [
+    {sample: 'dates', both: {height: 100.22}, wide: {height: 94.22}},
+    {sample: 'dates', part: '[data-field]', both: {width: 170.5}, wide: {width: 277.5}},
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
@@ -1880,6 +1965,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
     },
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
+    {sample: 'switch-hover', both: {height: 54}},
   ],
   Tabs: [
     {
@@ -2028,6 +2114,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 
   'Selection bar': [
+    {
+      sample: 'bar-floating',
+      opener: 'bar-floating-open',
+      part: '.selection-bar',
+      both: {height: 107, position: 'fixed'},
+      wide: {height: 60},
+    },
+    {sample: 'bar-all', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
     {
       sample: 'bar',
       part: '.selection-bar',
@@ -2178,6 +2272,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Facts and settings': [
+    {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
+    ...['steady', 'steady-long', 'steady-loading'].map((sample) => ({
+      sample,
+      both: {height: 254.48},
+      wide: {height: 252.33},
+    })),
+    {sample: 'steady-low', part: ':scope > div', both: {height: 161.28}, wide: {height: 159.13}},
+    ...['steady-line', 'steady-long-line'].map((sample) => ({sample, both: {height: 24}})),
     {
       sample: 'property-group',
       part: 'h3',
@@ -2320,9 +2422,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'steady', part: 'button', both: {height: 24}},
+    {sample: 'property-busy', both: {height: 46}, wide: {height: 39}},
+    {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
+    {
+      sample: 'row-link-incoming',
+      part: ':scope > span > span:last-child',
+      ...paint('color', COLOURS.positive),
+    },
+    {sample: 'row-link-quiet', part: 'svg', ...paint('color', INK_QUIET)},
+    {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
     {sample: 'row-link', part: '::before', ...paint('backgroundColor', TRANSPARENT)},
@@ -2412,6 +2523,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-hover', ...paint('textDecorationColor', ACTION)},
     {sample: 'link-inline-focus', ...FOCUS_INSIDE},
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
+    {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
+    {sample: 'row-ruled-loading', both: {height: 67.81}},
+    {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
+    {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 102}},
   ],
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
@@ -2425,8 +2540,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
+    {sample: 'task-close', both: {height: 75.58}, wide: {height: 53.88}},
+    {sample: 'task-long', both: {height: 162.5}, wide: {height: 88.75}},
   ],
   'Rows with a switch': [
+    {
+      sample: 'switch-waiting',
+      both: {height: 67.92, opacity: '0.5'},
+      wide: {height: 65.88},
+    },
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
     {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
     {sample: 'switch-saving', both: {opacity: '0.5'}},
@@ -2456,8 +2578,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'failed-beside-close', part: ':scope > div', both: {paddingRight: 40}},
     {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
+    {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
@@ -2601,6 +2725,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Standalone search field': [
     {
+      sample: 'search-clear',
+      part: 'button',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', INK_QUIET),
+    },
+    {
       sample: 'search',
       part: 'label',
       both: {height: 46, borderRadius: '16px', columnGap: 10, paddingLeft: 12},
@@ -2635,6 +2766,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=alert]',
       both: {fontSize: 12.8},
       ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'date-range-wrong-from',
+      part: ':has(~ * input) [aria-invalid=true]',
+      both: {height: 46},
+      wide: {height: 40},
     },
     {
       sample: 'date-range',
@@ -2745,6 +2882,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > div > div > :last-child',
       wide: {height: 154.4},
     },
+    {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
+    {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
+    {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
     {
       sample: 'page-title-row',
       part: 'header',
@@ -2790,6 +2931,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
+    {sample: 'bank-mark-unnamed', both: {width: 31, height: 31}},
   ],
   'Filter chip and filter button': [
     {
@@ -2841,43 +2983,70 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {sample: 'list-end-cells', both: {height: 129}, wide: {height: 103}},
   ],
   'Page of steps': [
     {
-      sample: 'step-page',
-      opener: 'step-page-open',
+      sample: 'step-page-first',
+      opener: 'step-page-first-open',
       part: 'header',
       both: {height: 58},
       wide: {width: 1056, height: 75},
     },
     {
-      sample: 'step-page',
-      opener: 'step-page-open',
+      sample: 'step-page-first',
+      opener: 'step-page-first-open',
       part: 'h1',
       both: {fontSize: 36.27},
       wide: {fontSize: 45.76},
       ...paint('color', INK),
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-roomy',
       opener: 'step-page-roomy-open',
       part: '.step-lead > :last-child',
       both: {height: 185.8},
       wide: {height: 226.48},
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
       both: {width: 350, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {
-      sample: 'step-page',
+      sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-body',
       both: {width: 350},
       wide: {width: 514.95},
+    },
+    {
+      sample: 'step-page-busy',
+      opener: 'step-page-busy-open',
+      part: 'header > :last-child',
+      both: {opacity: '0.5'},
+    },
+    {
+      sample: 'step-page-failed',
+      opener: 'step-page-failed-open',
+      part: '.step-foot [role=alert]',
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'step-page-long',
+      opener: 'step-page-long-open',
+      part: 'h1',
+      both: {height: 310.38},
+      wide: {height: 440.72},
+    },
+    {
+      sample: 'scroll-page',
+      opener: 'scroll-page-open',
+      part: '[data-page-scroller]',
+      both: {scrollPaddingTop: 12, scrollPaddingBottom: 94},
+      wide: {scrollPaddingBottom: 12},
     },
   ],
   Ribbon: [
@@ -2887,6 +3056,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Ways to start': [
     {sample: 'row-way', part: 'button', both: {height: 78, columnGap: 14}},
     {sample: 'row-way', part: 'button > span', both: {width: 44, height: 44}},
+    {sample: 'mark-way', both: {width: 44, height: 44}},
+    {sample: 'mark-way', part: 'svg', both: {width: 22.44, height: 22.44}},
+    {sample: 'way-bone', part: ':scope > div', both: {height: 78, columnGap: 14}},
+    {sample: 'search-list-leads-on', part: '[role=option]', both: {height: 51}, wide: {height: 44}},
+    {sample: 'search-list-leads-on', part: '[role=option] > svg', both: {width: 16, height: 16}},
   ],
 };
 
