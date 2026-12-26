@@ -1,6 +1,5 @@
 import {Landmark} from 'lucide-react';
-import {useRef, useState} from 'react';
-import {flushSync} from 'react-dom';
+import {useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
@@ -8,8 +7,8 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {Layer} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
+import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
-import {cn} from '@/utils/cn';
 
 import type {ReportAccount} from '../utils/report-account';
 import {BankMark} from './bank-mark';
@@ -42,21 +41,9 @@ export function AccountChooser({
   }
   const listed = accounts?.map(({id}) => id) ?? [];
   const ticked = draft ? listed.filter((id) => draft.includes(id)) : listed;
-  const isEvery = ticked.length === listed.length;
+  const isEvery = accounts ? ticked.length === listed.length : draft === undefined;
   const toggle = (id: string) =>
     setDraft(ticked.includes(id) ? ticked.filter((one) => one !== id) : [...ticked, id]);
-  const canSelectAll = accounts ? !isEvery : draft !== undefined;
-  const canClear = accounts ? ticked.length > 0 : true;
-  const selectAll = useRef<HTMLButtonElement>(null);
-  const clear = useRef<HTMLButtonElement>(null);
-  const tickAll = () => {
-    flushSync(() => setDraft(undefined));
-    clear.current!.focus();
-  };
-  const tickNone = () => {
-    flushSync(() => setDraft([]));
-    selectAll.current!.focus();
-  };
 
   return (
     <Layer
@@ -104,22 +91,13 @@ export function AccountChooser({
             {accounts ? `${ticked.length} of ${listed.length}` : <WordBone className='w-10' />}
           </p>
           <Button
-            ref={selectAll}
             variant='text'
             disabled={!accounts}
-            className={cn(!canSelectAll && 'invisible')}
-            onClick={tickAll}
+            onClick={() => setDraft(isEvery ? [] : undefined)}
           >
-            Select all
-          </Button>
-          <Button
-            ref={clear}
-            variant='text'
-            disabled={!accounts}
-            className={cn(!canClear && 'invisible')}
-            onClick={tickNone}
-          >
-            Clear
+            <WidestLabel labels={['Select all', 'Clear']} className='justify-items-end'>
+              {isEvery ? 'Clear' : 'Select all'}
+            </WidestLabel>
           </Button>
         </div>
       )}
