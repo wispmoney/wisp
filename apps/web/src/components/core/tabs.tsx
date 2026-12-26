@@ -1,4 +1,5 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
+import {CircleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -8,7 +9,7 @@ type TabsProps = {
   value: string;
   onValueChange: (value: string) => void;
   wraps?: boolean;
-  items: ({value: string; label: string} & {[data: `data-${string}`]: string})[];
+  items: ({value: string; label: string; alert?: string} & {[data: `data-${string}`]: string})[];
   children?: ReactNode;
 };
 
@@ -21,20 +22,26 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
           'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
           wraps
             ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
-            : 'auto-cols-fr grid-flow-col',
+            : 'auto-cols-[1fr] grid-flow-col',
         )}
       >
-        {items.map(({value: tab, label: name, ...data}) => (
+        {items.map(({value: tab, label: name, alert, ...data}) => (
           <BaseTabs.Tab
             key={tab}
             value={tab}
+            aria-label={alert && `${name}, ${alert}`}
             {...data}
-            className={cn(
-              'hit-area min-h-control press rounded-segment text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink',
-              wraps ? 'px-0.5' : 'px-2',
-            )}
+            className='hit-area min-h-control press rounded-segment px-0.5 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
-            {name}
+            <span className='relative'>
+              {alert && (
+                <CircleAlert
+                  aria-hidden
+                  className='absolute inset-y-0 right-full my-auto mr-1 size-4 icon-stroke text-attention'
+                />
+              )}
+              {name}
+            </span>
           </BaseTabs.Tab>
         ))}
         <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
@@ -43,6 +50,12 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
     </BaseTabs.Root>
   );
 }
+
+export const TabsBone = () => (
+  <div aria-hidden className='rounded-tabs bg-surface p-0.75'>
+    <div className='min-h-control' />
+  </div>
+);
 
 export function TabPanel({
   value,

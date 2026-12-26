@@ -11,6 +11,7 @@ import {useEffect} from 'react';
 
 import {isMobileScreen} from '@/hooks/use-is-mobile';
 import {type SettingsView, isSettingsView, validateSettingsSearch} from '@/hooks/use-settings-view';
+import {withoutOpener} from '@/hooks/use-shown-entry';
 
 let appShown = false;
 
@@ -85,7 +86,7 @@ export function openSettingsOverPage(location: ParsedLocation) {
     to: (page?.pathname ?? (isMobileScreen() ? '/settings' : '/')) as '/',
     search: {...page?.search, settings: view},
     mask: {to: settingsAddress(view)},
-    state: {settingsOver: page !== undefined},
+    state: {...(page && withoutOpener(page.state)), settingsOver: page !== undefined},
     replace: true,
     resetScroll: false,
   });

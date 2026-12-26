@@ -7,9 +7,10 @@ import {signed} from '@/utils/format';
 import {shiftMonth} from '@/utils/month';
 
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import {MONTHS_SHOWN, shownMonths, usualLeftOver} from '../utils/cash-flow-months';
-import {type SpendingPeriod, insightsPeriod} from '../utils/spending-period';
+import type {SpendingPeriod} from '../utils/spending-period';
+import {cashFlowSearch} from '../utils/trends-links';
 import {LeftOverBars, MonthLabel, PLOT} from './left-over-bars';
 
 const TITLE = 'Left over each month';
@@ -23,7 +24,7 @@ export function LeftOverMonths({
   cashFlow: ReturnType<typeof useCashFlowHistory>;
   period: SpendingPeriod;
   last: string;
-  compare: InsightsSearch['compare'];
+  compare: TrendsSearch['compare'];
 }) {
   const months = useMemo(() => history && shownMonths(history, last), [history, last]);
   if (isError)
@@ -49,7 +50,7 @@ export function LeftOverMonths({
         usual={usual}
         currency={currency}
         isChosen={(month) => month.startsWith(period.at)}
-        searchOf={(month) => ({tab: 'cash', period: insightsPeriod(month), compare})}
+        searchOf={(month) => ({...cashFlowSearch(month), compare})}
       />
     </PageSection>
   );

@@ -42,7 +42,7 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
-import {reportScope} from '../data/report-scope.data';
+import {askedPeriod, reportScope} from '../data/report-scope.data';
 import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
@@ -422,10 +422,10 @@ export async function mockEmptyHome(page: Page) {
   );
   await page.route('**/tags/spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
+    const {interval, period: start} = askedPeriod(params);
     return fulfillJson<ScopedTagSpending>(route, {
       baseCurrency: 'EUR',
-      interval: params.get('interval') as ScopedTagSpending['interval'],
+      interval,
       start,
       end: start,
       through: null,
@@ -449,10 +449,10 @@ export async function mockEmptyHome(page: Page) {
   });
   await page.route('**/bank-transactions/period-spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
+    const {interval, period: start} = askedPeriod(params);
     return fulfillJson<ScopedPeriodSpending>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as ScopedPeriodSpending['interval'],
+      interval,
       start,
       end: start,
       through: null,
@@ -468,10 +468,10 @@ export async function mockEmptyHome(page: Page) {
   });
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
+    const {interval, period: start} = askedPeriod(params);
     return fulfillJson<ScopedOneOffPurchases>(route, {
       baseCurrency: 'EUR',
-      interval: params.get('interval') as ScopedOneOffPurchases['interval'],
+      interval,
       start,
       end: start,
       through: start,
@@ -481,7 +481,7 @@ export async function mockEmptyHome(page: Page) {
   });
   await page.route('**/recurring-series/changes?**', (route) =>
     fulfillJson<RecurringChanges>(route, {
-      month: new URL(route.request().url()).searchParams.get('month') ?? '',
+      month: askedPeriod(new URL(route.request().url()).searchParams).period.slice(0, 7),
       changes: [],
     }),
   );
@@ -560,10 +560,10 @@ export function mockEmptyRecurringLists(page: Page) {
 export function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const period = params.get('period') ?? '';
+    const {interval, period} = askedPeriod(params);
     return fulfillJson<ScopedMerchantRanking>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as ScopedMerchantRanking['interval'],
+      interval,
       start: period,
       end: period,
       through: period,

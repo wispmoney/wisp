@@ -18,8 +18,8 @@ import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
+import {useOpenerLinks} from '@/hooks/use-opener';
 
-import {useHomeLinks} from '../hooks/use-home-opener';
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
@@ -75,7 +75,7 @@ const closing = (close: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
 };
 
 function NeedRow({need}: {need: Need}) {
-  const linkFrom = useHomeLinks('needs');
+  const linkFrom = useOpenerLinks('needs');
   switch (need.kind) {
     case 'reconnect':
     case 'ending':
@@ -136,7 +136,7 @@ function NeedRow({need}: {need: Need}) {
 }
 
 function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
-  const linkFrom = useHomeLinks('needs');
+  const linkFrom = useOpenerLinks('needs');
   const dismiss = useDismissWaitingNote();
   return (
     <TaskRow

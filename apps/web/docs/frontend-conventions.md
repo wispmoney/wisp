@@ -36,7 +36,7 @@ Code imports only from its own folder and from lower layers.
 - A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls and dock tabs. Standalone text buttons pad 12 px each side inside an equal negative margin.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
-- `cn` (`src/utils/cn.ts`) must list every named type style, or merging drops it.
+- `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
 - Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
@@ -54,12 +54,12 @@ Code imports only from its own folder and from lower layers.
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail tests that its failure message appears once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
-- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet stays mounted after first use.
+- A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`).
 
 ## Merchant logo tiles
 
 - Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
-- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Tiles and the merchant donut on Trends read the choice live.
+- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile reads the choice live.
 - A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized.
 - Missing or failed images show the fallback glyph. Failure is keyed to the full source URL: new versions recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
@@ -83,13 +83,13 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Phone layouts
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
-- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
+- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field); `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title` tooltip.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Only `no-scrollbar` does, for Safari before 18.2.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
 - A long list asks for its next rows before its end comes into view, where a failed later page offers another try. A failed first page shows the list's own error state. Older lists end in `LoadMore` (`src/components/shared/load-more.tsx`).
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
@@ -105,7 +105,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - New screens draw with `LineChart` and `PeriodBars` in `src/components/charts/`. Both take amounts in cents and a controlled reading: the screen holds which point is read, and null means the latest.
 - A chart is drawn as Wisp's own SVG. Reading it with a finger, mouse or keys sends no request and adds no history entry; opening the transactions does.
-- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. Once held on a ring's slice, it reads every way and the page stays still. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
+- Touch reading begins with a brief hold or a sideways drag, so the page still scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, its flow or category, and its accounts only when the person chose accounts on that screen. It never narrows to rows in the totals, and doesn't change after it is shown.
 
 ## Settings
@@ -138,7 +138,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refreshing goes by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
-- Home's figures poll together on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
+- Spending's reads on Home and Trends (the figures and the days covered) poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch. Other sections have a timer of their own.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly, as its retry drops the oldest view when a save throws.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Categorize reads under its own root, one key per opening: a changed currency drops those reads, a saved transaction doesn't.

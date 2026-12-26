@@ -1,8 +1,9 @@
 import type {LinkProps} from '@tanstack/react-router';
 
 import {InlineAnchor, TextLink} from '@/components/core/button';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS, SUPPORT_EMAIL} from '../constants';
+import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS} from '../constants';
 import {DocumentLayout, type DocumentSection} from './document-layout';
 import {OfficialAddresses} from './official-addresses';
 import {SupportBanner} from './support-banner';

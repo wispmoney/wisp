@@ -48,11 +48,9 @@ function summaryFacts(summary: BankImportSummary): Fact[] {
 export function ImportSummaryBody({
   summary,
   onImport,
-  onClose,
 }: {
   summary: BankImportSummary;
   onImport?: () => void;
-  onClose?: () => void;
 }) {
   const known = useKnownAccounts();
   const facts = summaryFacts(summary);
@@ -80,9 +78,7 @@ export function ImportSummaryBody({
             </div>
           ))}
         </dl>
-        {summary.accounts.length > 0 && (
-          <ImportAccounts summary={summary} known={known} onOpen={onClose} />
-        )}
+        {summary.accounts.length > 0 && <ImportAccounts summary={summary} known={known} />}
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
@@ -157,11 +153,9 @@ function StatementGaps({
 function ImportAccounts({
   summary,
   known,
-  onOpen,
 }: {
   summary: BankImportSummary;
   known: Map<string, KnownAccount>;
-  onOpen?: () => void;
 }) {
   const logos = useBankLogos(true);
   return (
@@ -189,7 +183,6 @@ function ImportAccounts({
                 <Link
                   to='/accounts'
                   search={{accountId: account.id}}
-                  onClick={onOpen}
                   className='block text-body wrap-anywhere outline-none after:absolute after:inset-0'
                 >
                   {name}

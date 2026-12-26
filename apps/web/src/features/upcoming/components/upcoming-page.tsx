@@ -1,5 +1,4 @@
 import {useQuery} from '@tanstack/react-query';
-import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {CalendarDays, Repeat, Wallet} from 'lucide-react';
 import {type ReactNode, useCallback, useEffect, useMemo} from 'react';
 
@@ -29,13 +28,16 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useUpcomingAnswers} from '../api/upcoming-answers';
 import {useOpenSeries} from '../hooks/use-open-series';
+import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
-import {itemsOn, lateItems, scheduleOf} from '../utils/schedule';
+import {itemsOn, scheduleOf} from '../utils/schedule';
 import {AllRecurring, AllRecurringBones} from './all-recurring';
 import {SchedulePage} from './schedule-page';
 import {SeriesPanel} from './series-panel';
 import {UpcomingFrame} from './upcoming-frame';
+
+const AFTER_FIRST_VIEW_MS = 1000;
 
 const FILLS_IN: readonly FillsIn[] = [
   {
@@ -43,7 +45,11 @@ const FILLS_IN: readonly FillsIn[] = [
     title: 'Bills due in the next 30 days',
     detail: 'On a calendar and in a list',
   },
-  {icon: Wallet, title: 'What is left to pay this month', detail: 'And what you already paid'},
+  {
+    icon: Wallet,
+    title: 'What is left to pay this month',
+    detail: 'At the end of the list, with what you already paid',
+  },
   {icon: Repeat, title: 'Every recurring payment', detail: 'With its cost per month and year'},
 ];
 
@@ -95,7 +101,6 @@ function Gate(props: PageProps) {
 
 function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const {change, openSeries, closeSeries, returnFocus, show, openAll, leaveAll, isAll} = address;
-  const {lateFrom, leadToLate, giveUpLate} = address;
   const today = useLocalDate();
   const hasRail = useHasRail();
   const {mayBeEmpty, connections} = useStartData();
@@ -140,10 +145,15 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   }, [dropsDay, change]);
   const isRead = isAll ? lists !== undefined && !isOldCurrency : schedule !== undefined;
   usePageContent(isRead);
-  const failedOnWayToLate = failure !== undefined && lateFrom !== undefined;
+  const namesPayment = search.series !== undefined;
   useEffect(() => {
-    if (failedOnWayToLate) giveUpLate();
-  }, [failedOnWayToLate, giveUpLate]);
+    if (namesPayment) preloadPanelContent();
+  }, [namesPayment]);
+  useEffect(() => {
+    if (!isRead) return;
+    const timer = window.setTimeout(preloadPanelContent, AFTER_FIRST_VIEW_MS);
+    return () => window.clearTimeout(timer);
+  }, [isRead]);
 
   if (failure)
     return (
@@ -177,18 +187,6 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const late = isShown && lists ? lateItems(lists) : [];
-  const onLate = () => {
-    const isHere = late.some(({series}) => series.direction === direction);
-    const from = isHere ? direction : otherOf(direction);
-    if (isAll || !isHere || opened)
-      show({
-        view: undefined,
-        kind: from === 'INCOME' ? 'income' : undefined,
-        ...((isAll || !isHere) && {day: undefined}),
-      });
-    leadToLate(from);
-  };
   const panel = (
     <SeriesPanel
       shown={opened}
@@ -204,7 +202,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   if (isAll)
     return (
       <>
-        <UpcomingFrame title={{late: late.length, onLate, onBack: leaveAll}}>
+        <UpcomingFrame title={{onBack: leaveAll}}>
           {lists && isShown ? (
             <AllRecurring lists={lists} today={today} rows={rows} />
           ) : (
@@ -221,9 +219,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       today={today}
       search={search}
       onShow={show}
-      title={{late: late.length, onLate, onAll: openAll, waits: !isShown}}
-      lateFrom={lateFrom}
-      onLateShown={() => leadToLate(undefined)}
+      title={{onAll: openAll, waits: !isShown}}
       awaited={awaited}
       rows={rows}
       hidesList={hasRail && opened !== null}
@@ -231,6 +227,3 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     />
   );
 }
-
-const otherOf = (direction: RecurringSeriesDirection) =>
-  direction === 'INCOME' ? 'EXPENSE' : 'INCOME';

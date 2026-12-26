@@ -17,8 +17,8 @@ export function OfficialAddresses() {
   return (
     <>
       <p>
-        Wisp uses only these addresses. Wisp never asks for your bank password. You log in to your
-        bank only on your bank&apos;s own site.
+        Wisp uses only these addresses. Wisp never asks for your bank password. To connect a bank,
+        Enable Banking&apos;s page opens first and takes you to your bank.
       </p>
       <FactsList
         facts={ADDRESSES.map(({label, name, href}) => [
@@ -28,7 +28,7 @@ export function OfficialAddresses() {
           </InlineAnchor>,
         ])}
       />
-      <BankConnectionLine look='new' />
+      <BankConnectionLine />
     </>
   );
 }

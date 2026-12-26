@@ -73,7 +73,7 @@ export class StandsOutService {
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null || through === null) return {baseCurrency, month, items: []};
 		const bills = await this.recurringSeriesService.findBills(owner.id, through, bankAccountIds);
-		const active = bills.activeInAccounts;
+		const active = bills.shownInAccounts.filter(({status}) => status === 'ACTIVE');
 
 		const priceRises = active.flatMap((entry) => {
 			const rise = recentPriceRise(entry.priceHistory ?? [], through);

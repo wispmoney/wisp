@@ -10,7 +10,7 @@ import type {
 } from '@wisp/contracts';
 
 import {toCategorize} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, addDataSheet, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, test} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -179,12 +179,13 @@ for (const {name, viewport, pickTwelfth} of [
       await expectAccessible(page);
 
       await needs(page).first().getByRole('button', {name: 'Import'}).click();
-      const sheet = addDataSheet(page).root;
+      const sheet = addDataPage(page).root;
       await expect(
         sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
       ).toBeVisible();
-      await page.keyboard.press('Escape');
+      await page.goBack();
       await expect(sheet).toBeHidden();
+      await expect(needs(page)).toHaveCount(3);
     });
 
     test('Set on Home opens the reminder emails, one per account', async ({page, bankData}) => {

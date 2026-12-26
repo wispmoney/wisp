@@ -1,0 +1,14 @@
+import {createFileRoute} from '@tanstack/react-router';
+
+import {addDataSearchSchema} from '@/features/add-data/utils/add-data-address';
+import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
+import {pageHead} from '@/utils/page-title';
+
+export const Route = createFileRoute('/add-data')({
+  head: pageHead('Add data'),
+  component: () => null,
+  validateSearch: addDataSearchSchema,
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
+  },
+});

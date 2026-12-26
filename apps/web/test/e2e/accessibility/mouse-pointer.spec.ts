@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
 import {
   API_URL,
+  addDataPage,
   bulkEditing,
   expect,
   filterPanel,
@@ -62,7 +63,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
     await expect(bulkEditing(page).category).toBeVisible();
   },
   'the comparison menu on Trends': async (page) => {
-    await page.goto('/trends?period=2026-10');
+    await page.goto('/trends?period=2026-10-01');
     await page.getByRole('button', {name: /^Compare/}).click();
     await expect(page.getByRole('menuitemradio').first()).toBeVisible();
   },
@@ -76,7 +77,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   'adding data': async (page) => {
     await page.goto('/accounts');
     await page.getByRole('button', {name: 'Add data'}).first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(addDataPage(page).start).toBeVisible();
   },
 };
 

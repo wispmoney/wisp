@@ -1,0 +1,74 @@
+import {useRef, useState} from 'react';
+
+import {Button, InlineAnchor, InlineLink} from '@/components/core/button';
+import {Layer} from '@/components/core/layer';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
+
+const TITLE = 'What happens with your data';
+const SOURCE_CODE = 'https://github.com/wispmoney/wisp';
+
+const POINTS = [
+  [
+    'What Wisp saves',
+    "Your transactions, accounts and balances. It doesn't keep the files you import, and it never has your bank password.",
+  ],
+  ["Where it's stored", 'In the EU.'],
+  [
+    'What an AI service does',
+    "It sorts transactions into categories, partly in the United States. Email addresses, IBANs and card numbers are removed first, but a name in a payment's text is sent with it. The service doesn't train its models on your data. You can turn categorizing off in Settings. Finding merchants and reading unknown files still use AI.",
+  ],
+  [
+    'How to take it or delete it',
+    'You can export your data and delete your account yourself in Settings. Backups are deleted within 45 days.',
+  ],
+  [
+    'If Wisp stops',
+    "Wisp is new. If it stops, you get at least 30 days' notice by email, so you can export your data.",
+  ],
+] as const;
+
+export function YourData() {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={opener}
+        variant='text'
+        tone='quiet'
+        className='text-center'
+        onClick={() => setOpen(true)}
+      >
+        {TITLE}
+      </Button>
+      <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
+        <dl className='divide-y divide-rule font-text text-copy text-pretty text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-ink [&>div]:py-3.25'>
+          {POINTS.map(([title, text]) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>How to check it</dt>
+            <dd>
+              Wisp&apos;s{' '}
+              <InlineAnchor href={SOURCE_CODE} target='_blank' rel='noreferrer'>
+                code
+              </InlineAnchor>{' '}
+              is public to read, and every detail is in the{' '}
+              <InlineLink to='/privacy' target='_blank'>
+                Privacy notice
+              </InlineLink>
+              .
+            </dd>
+          </div>
+        </dl>
+        <p className='border-t border-rule py-3.25 font-text text-copy text-ink-soft'>
+          Questions? Write to{' '}
+          <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
+        </p>
+      </Layer>
+    </>
+  );
+}

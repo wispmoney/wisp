@@ -13,9 +13,9 @@ import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
+import {useOpenerLinks} from '@/hooks/use-opener';
 import {parseCalendarDate} from '@/utils/month';
 
-import {useHomeLinks} from '../hooks/use-home-opener';
 import {DUE_ROWS} from '../utils/due-soon';
 import {rememberSectionCounts, roomOf} from '../utils/section-counts';
 import {HomeSection} from './home-section';
@@ -39,7 +39,7 @@ export function ComingUp({
   today: string;
   awaited: (item: MonthItem) => string[];
 }) {
-  const linkFrom = useHomeLinks('coming');
+  const linkFrom = useOpenerLinks('coming');
   const list = useRef<HTMLUListElement>(null);
   const shown = coming.slice(0, DUE_ROWS - (late > 0 ? 1 : 0));
   const more = coming.length - shown.length;

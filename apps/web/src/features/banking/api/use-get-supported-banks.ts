@@ -24,9 +24,11 @@ export const useGetSupportedBanks = (
   const {
     data: supportedBanks,
     dataUpdatedAt,
+    isPlaceholderData,
     isPending,
     isError,
     error,
+    fetchStatus,
     refetch,
   } = useQuery({...supportedBanksQueryOptions, enabled: enabled && bankSync});
   const isSessionRefused = error instanceof HttpError && error.status === 401;
@@ -34,5 +36,14 @@ export const useGetSupportedBanks = (
     if (isSessionRefused && !asArtwork) endExpiredSession();
   }, [isSessionRefused, asArtwork]);
 
-  return {supportedBanks, dataUpdatedAt, isPending, isError, error, refetch};
+  return {
+    supportedBanks,
+    dataUpdatedAt,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 };

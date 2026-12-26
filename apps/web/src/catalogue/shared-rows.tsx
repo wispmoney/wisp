@@ -21,7 +21,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
-import {Fold, FoldBones} from '@/components/core/fold';
+import {Fold, FoldBones, FoldLine} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
 import {
   IDENTITY_MARK,
@@ -227,6 +227,12 @@ function PropertyRows() {
           <Fold title='Payment details'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
+        </div>
+        <div data-sample='fold-line'>
+          <FoldLine title='Still to come in June' value='+€77.00' />
+        </div>
+        <div data-sample='fold-line-above'>
+          <FoldLine title='Left to pay in June' value='€77.00' aboveFold />
         </div>
         <div data-sample='fold-value'>
           <Fold title='Paid in June' value='€1,025.00'>
@@ -795,7 +801,7 @@ function PageStates() {
         <div data-sample='fills-in'>
           <FillsInList
             items={[
-              {icon: Shapes, title: 'Spending by category', detail: 'For any month or year'},
+              {icon: Shapes, title: 'Spending by category', detail: 'For any period you choose'},
               {icon: Receipt, title: LONG_NAME, detail: LONG_NAME},
             ]}
           />

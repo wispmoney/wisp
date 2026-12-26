@@ -2,7 +2,14 @@ import type {Page} from '@playwright/test';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test} from '../../fixtures';
-import {animationsSettled, atLargeText, atUsualText, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  layoutShifts,
+  scrolledToEnd,
+} from '../../utils/layout';
 import {pressUntil} from '../../utils/transaction-category';
 
 test.beforeEach(async ({page, bankData}) => {
@@ -74,6 +81,7 @@ for (const viewport of [
     await page.mouse.wheel(0, 2000);
     await expect(walk.allCategories).toBeInViewport({ratio: 0.9});
     await expect(walk.skip).toBeInViewport({ratio: 0.9});
+    await scrolledToEnd(walk.header);
     const left = await boxOf(walk.header);
     await walk.skip.click();
     await expect(walk.merchant('City Transit')).toBeInViewport({ratio: 0.9});

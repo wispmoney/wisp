@@ -1,5 +1,7 @@
 import {type ReactNode, useEffect, useRef} from 'react';
 
+import {useEscape} from '@/hooks/use-escape';
+
 export function DetailsRail({
   label,
   onClose,
@@ -11,17 +13,11 @@ export function DetailsRail({
   focusOnOpen?: boolean;
   children: ReactNode;
 }) {
+  useEscape(onClose);
   const rail = useRef<HTMLElement>(null);
   useEffect(() => {
     if (focusOnOpen) rail.current!.focus({preventScroll: true});
   }, [focusOnOpen]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
   return (
     <aside
       ref={rail}

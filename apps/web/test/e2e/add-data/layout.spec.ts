@@ -1,13 +1,36 @@
-import type {Locator, Page} from '@playwright/test';
-import {BANK_LIST, type BankConnectionAspsp} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import {
+  BANK_LIST,
+  type BankAccount,
+  type BankConnection,
+  type BankConnectionAspsp,
+  type BankImportDoubtfulRow,
+  type BankImportLayoutProposal,
+} from '@wisp/contracts';
 
-import {addDataSheet, expect, profileSettings, sidebar, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {candidate} from '../../data/bank-import-doubtful-row.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
+import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {keepConnectingBank} from '../../utils/bank-connections';
+import {
+  CHECKING,
+  created,
+  importFound,
+  importSummary,
+  mockFileImport,
+  openImport,
+  refused,
+  statement,
+} from '../../utils/file-import';
 import {
   animationsSettled,
+  atLargeText,
+  atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
-  expectOnCard,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -16,71 +39,101 @@ const LONG_BANK = {
   name: 'Example Raiffeisenlandesbank Niederösterreich-Wien-Burgenland Genossenschaft',
   country: 'AT',
 };
+const LONGEST = [...BANK_LIST].sort((left, right) => right.name.length - left.name.length)[0];
 
-async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
-  await page.goto('/settings/profile');
-  await expect(profileSettings(page).changeName).toBeVisible();
-  await page.evaluate(
-    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
-    LONG_BANK,
-  );
-  await page.goto(`/accounts?result=${result}`);
-  const sheet = addDataSheet(page).root;
-  await expect(sheet.getByRole('alert')).toBeVisible();
-  await animationsSettled(sheet);
-  return sheet;
-}
+const LONG_FILE = `${'example-bank-statement-current-account-'.repeat(3)}.csv`;
+const LONG_ACCOUNT = 'Household shared everyday spending account with a long alias';
+const PREVIEW = {
+  rowCount: 9,
+  dateFrom: '2026-03-02',
+  dateTo: '2026-03-10',
+  firstRows: [
+    {
+      date: '2026-03-02',
+      amount: '-1234567.89',
+      currency: 'EUR',
+      counterparty: LONG_BANK.name,
+      description: LONG_ACCOUNT,
+      balanceAfter: null,
+    },
+  ],
+  lastRows: [],
+  totals: [{currency: 'EUR', moneyIn: '1234567.89', moneyOut: '7654321.99'}],
+  accounts: ['DE89370400440532013000'],
+};
+const PROPOSAL: BankImportLayoutProposal = {
+  id: '00000000-0000-4000-8000-000000000701',
+  expiresAt: '2036-11-12T10:00:00.000Z',
+  bankName: LONG_BANK.name,
+  currencyNeeded: false,
+  defaultCurrency: 'EUR',
+  mapping: {
+    columns: [
+      {field: 'date', column: 1, header: 'Buchungstag'},
+      {field: 'moneyOut', column: 5, header: 'Soll'},
+      {field: 'moneyIn', column: 6, header: 'Haben'},
+      {field: 'description', column: 4, header: 'Verwendungszweck'},
+    ],
+    amount: 'debitCredit',
+    direction: null,
+    balance: null,
+    accountLine: 2,
+    dateFormat: 'DD.MM.YYYY',
+  },
+  dateCheck: null,
+  endCheck: null,
+  preview: PREVIEW,
+};
+const DOUBTFUL_ROW: BankImportDoubtfulRow = {
+  id: '00000000-0000-4000-8000-000000000801',
+  bankAccountId: CHECKING.id,
+  row: fileRow({date: '2026-10-01', amount: '-1234567.89', description: LONG_ACCOUNT}),
+  candidates: [
+    candidate({
+      id: '00000000-0000-4000-8000-000000000901',
+      date: '2026-10-01',
+      amount: '-1234567.89',
+      description: LONG_ACCOUNT,
+    }),
+  ],
+  importedTransactionId: null,
+};
 
-async function expectInside(page: Page, sheet: Locator) {
-  await expectNoHorizontalOverflow(page);
-  const viewport = page.viewportSize()!;
-  const box = await boxOf(sheet);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(viewport.width);
-  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  for (const scroller of await sheet.locator('[data-radix-scroll-area-viewport]').all()) {
-    const own = await boxOf(scroller);
-    expect(own.y + own.height).toBeLessThanOrEqual(viewport.height + 0.5);
-  }
-  const outside = await sheet.evaluate(
-    (element, {sheetBox, height}) =>
-      [...element.querySelectorAll<HTMLElement>('button, [role="button"]')]
-        .filter((button) => button.checkVisibility() && button.getBoundingClientRect().width > 0)
-        .filter((button) => {
-          const scroller = button.closest('[data-radix-scroll-area-viewport]');
-          if (!scroller) return true;
-          const [own, view] = [button.getBoundingClientRect(), scroller.getBoundingClientRect()];
-          return own.bottom <= view.bottom + 0.5 && own.top >= view.top - 0.5;
+const longConnection = (balance: string | null): BankConnection => ({
+  ...MOCK_CONNECTION,
+  aspspName: LONG_BANK.name,
+  aspspCountry: LONG_BANK.country,
+  lastSyncedAt: balance && '2026-11-12T09:00:00.000Z',
+  syncStatus: balance ? 'SUCCEEDED' : 'RUNNING',
+  bankAccounts: MOCK_CONNECTION.bankAccounts.map((account): BankAccount => ({
+    ...account,
+    alias: LONG_ACCOUNT,
+    currentBalanceAmount: balance,
+  })),
+});
+
+async function expectWhole(page: Page) {
+  const {root} = addDataPage(page);
+  await animationsSettled(root);
+  const check = async () => {
+    await expectNoHorizontalOverflow(page);
+    const cut = await root.evaluate((element) =>
+      [...element.querySelectorAll<HTMLElement>('h1, p, [data-variant="primary"]')]
+        .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > 0)
+        .filter((part) => {
+          const {left, right} = part.getBoundingClientRect();
+          if (getComputedStyle(part).textOverflow === 'ellipsis') return false;
+          return left < 0 || right > window.innerWidth || part.scrollWidth > part.clientWidth + 1;
         })
-        .filter((button) => {
-          const own = button.getBoundingClientRect();
-          return (
-            own.x < sheetBox.x ||
-            own.right > sheetBox.x + sheetBox.width + 0.5 ||
-            own.bottom > height + 0.5 ||
-            button.scrollWidth > button.clientWidth + 1
-          );
-        })
-        .map((button) => button.textContent ?? button.getAttribute('aria-label')),
-    {sheetBox: box, height: viewport.height},
-  );
-  expect(outside).toEqual([]);
-  const title = await boxOf(sheet.getByRole('heading').first());
-  expect(title.x + title.width).toBeLessThanOrEqual(box.x + box.width);
+        .map((part) => part.textContent),
+    );
+    expect(cut).toEqual([]);
+  };
+  await check();
+  await atLargeText(page, check);
 }
 
-async function openAddData(page: Page, theme: 'light' | 'dark') {
-  await page.goto('/accounts');
-  await expectTheme(page, theme);
-  await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-  await animationsSettled(sheet);
-  await expectInside(page, sheet);
-  return sheet;
-}
-
-test.describe('Add data sheet layout', () => {
+test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
@@ -88,82 +141,302 @@ test.describe('Add data sheet layout', () => {
     await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [LONG_BANK]);
   });
 
-  for (const {width, height, edges} of [
-    {width: 320, height: 568, edges: {left: 0, right: 320, bottom: 568}},
-    {width: 390, height: 844, edges: {left: 0, right: 390, bottom: 844}},
-    {width: 1440, height: 900, edges: {right: 1440 - 8, top: 8, bottom: 900 - 8}},
-  ])
-    for (const theme of ['light', 'dark'] as const)
-      test.describe(`at ${width}px in ${theme}`, () => {
-        test.beforeEach(async ({page}) => {
-          await page.setViewportSize({width, height});
-          await storeTheme(page, theme);
-        });
-
-        test('keeps Add data and every file import step inside the sheet with a long bank name', async ({
-          page,
-        }) => {
-          const sheet = await openAddData(page, theme);
-          await expectOnCard(sheet);
-          const box = await boxOf(sheet);
-          expect({
-            left: Math.round(box.x),
-            right: Math.round(box.x + box.width),
-            top: Math.round(box.y),
-            bottom: Math.round(box.y + box.height),
-          }).toMatchObject(edges);
-          await sheet.getByRole('button', {name: /^Import a statement file/}).click();
-          await expect(
-            sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
-          ).toBeVisible();
-          await expectInside(page, sheet);
-          const longest = [...BANK_LIST].sort(
-            (left, right) =>
-              right.name.length - left.name.length ||
-              right.exportSteps.steps.join('').length - left.exportSteps.steps.join('').length,
-          )[0];
-          await sheet.getByRole('button', {name: /Change$/}).click();
-          await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
-          await expectInside(page, sheet);
-          await sheet.getByRole('button', {name: 'Back'}).click();
-          await sheet
-            .getByRole('searchbox', {name: 'Search banks in every country'})
-            .fill(longest.name.slice(0, 12));
-          await sheet.getByRole('button', {name: longest.name}).click();
-          await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-          await expectInside(page, sheet);
-
-          await sheet.getByRole('button', {name: 'Back to the banks'}).click();
-          await sheet.getByRole('button', {name: 'Back to Add data'}).click();
-          await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-        });
-
-        test('keeps the bank connect step inside the sheet with a long bank name', async ({
-          page,
-        }) => {
-          const sheet = await openAddData(page, theme);
-          await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-          await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
-          await expect(
-            sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
-          ).toBeVisible();
-          await expectInside(page, sheet);
-          await expectOnCard(sheet);
-        });
-
-        for (const [result, outcome] of [
-          ['cancelled', 'unfinished'],
-          ['error', 'failed'],
-        ] as const)
-          test(`keeps the ${outcome} step back from the bank inside the sheet with a long bank name`, async ({
-            page,
-          }) => {
-            const returned = await returnFromBank(page, result);
-            await expectTheme(page, theme);
-            await expect(returned.getByRole('heading').first()).toContainText(LONG_BANK.name);
-            await expectInside(page, returned);
-            await page.keyboard.press('Escape');
-            await expect(returned).toBeHidden();
-          });
+  for (const text of [atUsualText, atLargeText])
+    test(`on a desktop, Save answer stands on the line pinned under it ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1440, height: 800});
+      const summary = importSummary({rowsDoubtful: 8});
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: Array.from({length: 8}, (_, index) => ({
+          ...DOUBTFUL_ROW,
+          id: `00000000-0000-4000-8000-00000000080${index}`,
+        })),
       });
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      const {root} = addDataPage(page);
+      const save = root.getByRole('button', {name: 'Save answer'});
+      await expect(save).toBeVisible();
+      await animationsSettled(root);
+      await text(page, async () => {
+        const [bar, line] = await Promise.all([
+          boxOf(save.locator('..')),
+          boxOf(root.locator('footer')),
+        ]);
+        expect(bar.y + bar.height).toBeCloseTo(line.y, 0);
+      });
+    });
+
+  for (const {width, theme} of [
+    {width: 320, theme: 'dark'},
+    {width: 390, theme: 'light'},
+    {width: 1000, theme: 'dark'},
+    {width: 1440, theme: 'light'},
+  ] as const)
+    test(`shows every step whole with long bank names at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(45_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      await page.goto('/accounts');
+      await expectTheme(page, theme);
+      await sidebar(page).addData.click();
+      const {root, start, heading, connect, importStatements, back} = addDataPage(page);
+      await expect(start).toBeFocused();
+      await expectWhole(page);
+      await expectAccessible(page);
+
+      await connect.click();
+      await expect(heading('Find your bank')).toBeFocused();
+      await root.getByRole('option', {name: LONG_BANK.name}).click();
+      await expect(heading(`Connect ${LONG_BANK.name}`)).toBeFocused();
+      await expectWhole(page);
+      await expectAccessible(page);
+      await back.click();
+      await back.click();
+
+      await importStatements.click();
+      await expect(heading('Which bank is the file from?')).toBeFocused();
+      await expectWhole(page);
+      await root.getByRole('searchbox').fill(LONGEST.name.slice(0, 12));
+      await root.getByRole('button', {name: LONGEST.name}).click();
+      await expect(heading('Import a file')).toBeFocused();
+      await expectWhole(page);
+
+      await page.goto('/add-data?step=file&bank=ing-nl');
+      await expect(root.getByText('Netherlands', {exact: true})).toBeVisible();
+      await expectWhole(page);
+    });
+
+  for (const {width, theme} of [
+    {width: 320, theme: 'light'},
+    {width: 1440, theme: 'dark'},
+  ] as const) {
+    test(`shows every way back from the bank whole with a long bank name at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      let connection = longConnection(null);
+      await mockBankConnections(page, () => [connection]);
+      const {root, heading, start} = addDataPage(page);
+      const {name, country} = LONG_BANK;
+      const back = `/add-data?step=returned&country=${country}&bank=${encodeURIComponent(name)}`;
+      await page.goto(`${back}&result=connected`);
+      await expectTheme(page, theme);
+      await expect(root.getByRole('list', {name: 'Accounts'})).toContainText(LONG_ACCOUNT);
+      await expectWhole(page);
+      connection = longConnection('-1234567.89');
+      await page.reload();
+      await expect(heading(`${name} connected`)).toBeVisible();
+      await expect(root.getByRole('list', {name: 'Accounts'})).toContainText('1,234,567.89');
+      await expectWhole(page);
+      connection = {...connection, status: 'EXPIRED', syncStatus: 'EXPIRED'};
+      await page.reload();
+      await expect(heading(`Reconnect ${name}`)).toBeVisible();
+      await expectWhole(page);
+      for (const {result, title} of [
+        {result: 'cancelled', title: `You didn't finish at ${name}`},
+        {result: 'no_accounts', title: `${name} didn't share any accounts`},
+        {result: 'error', title: `${name} didn't connect`},
+      ]) {
+        await page.goto(`${back}&result=${result}`);
+        await expect(heading(title)).toBeVisible();
+        await expectWhole(page);
+      }
+      await page.goto('/add-data?step=unavailable');
+      await expect(root.getByRole('heading', {level: 1})).toBeVisible();
+      await expectWhole(page);
+      await keepConnectingBank(page, LONG_BANK);
+      await page.goto('/add-data');
+      await expect(start).toBeVisible();
+      await expect(root.getByRole('button', {name: `Resume ${name}`})).toBeVisible();
+      await expectWhole(page);
+    });
+
+    test(`shows every step of an import whole with long names at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      const summary = importSummary({
+        filesCount: 1,
+        rowsAdded: 1_234_567,
+        rowsAlreadyPresent: 7_654_321,
+        rowsDoubtful: 1,
+      });
+      await mockBankConnections(page, [longConnection('-1234567.89')]);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await mockFileImport(page, {
+        mapper: true,
+        imports: [summary],
+        doubtfulRows: [DOUBTFUL_ROW],
+        proposals: [(route) => fulfillJson<BankImportLayoutProposal>(route, PROPOSAL, 201)],
+        uploads: [
+          refused({code: 'layout_unknown', file: 1}),
+          refused({
+            statusCode: 409,
+            code: 'target_account_unconfirmed',
+            accountQuestions: [
+              {
+                bank: LONG_BANK.name,
+                currency: 'EUR',
+                candidates: [],
+                newAccount: true,
+                layoutPreview: PREVIEW,
+              },
+            ],
+          }),
+          Object.assign(
+            async (...[route, api]: Parameters<ReturnType<typeof created>>) => {
+              await held;
+              await created(summary)(route, api);
+            },
+            {summary},
+          ),
+        ],
+      });
+      await page.goto('/accounts');
+      await expectTheme(page, theme);
+      const root = await openImport(page);
+      const {heading, goesOn, back} = addDataPage(page);
+      const choose = () =>
+        root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
+      await choose();
+      await root.getByRole('button', {name: 'Work out the columns'}).click();
+      await expect(root.getByRole('button', {name: 'Not right'})).toBeVisible();
+      await expectWhole(page);
+      await root.getByRole('button', {name: 'Not right'}).click();
+      await expect(root.getByRole('alert')).toContainText('Nothing was imported');
+      await expectWhole(page);
+
+      await choose();
+      await expect(root.getByRole('button', {name: 'Continue', exact: true})).toBeVisible();
+      await expectWhole(page);
+      await root.getByRole('button', {name: 'Cancel'}).click();
+      await choose();
+      await expect(heading('Check before you import')).toBeVisible();
+      await expectWhole(page);
+      await addDataPage(page).leave();
+      await sidebar(page).addData.click();
+      await expect(goesOn).toBeVisible();
+      await expectWhole(page);
+      await goesOn.click();
+      try {
+        await importFound(root);
+        await expect(root.getByRole('button', {name: 'Importing…'})).toBeVisible();
+        await expectWhole(page);
+      } finally {
+        release();
+      }
+      await expect(heading('Imported 1 file')).toBeVisible();
+      await expectWhole(page);
+      await root.getByRole('button', {name: /possible duplicate/}).click();
+      await expect(root.getByText(LONG_ACCOUNT).first()).toBeVisible();
+      await expectWhole(page);
+      await back.click();
+      await root.getByRole('button', {name: 'Remove import'}).click();
+      await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
+      await expectWhole(page);
+    });
+
+    test(`shows Import history and Tell us your bank whole at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      await mockBankConnections(page, [longConnection('-1234567.89')]);
+      await mockFileImport(page, {
+        imports: [importSummary({rowsAdded: 1_234_567, rowsAlreadyPresent: 7_654_321})],
+        uploads: [refused({code: 'pdf_not_supported', file: 1})],
+      });
+      const {root, heading} = addDataPage(page);
+      await page.goto('/add-data?step=history');
+      await expectTheme(page, theme);
+      await expect(heading('Import history')).toBeVisible();
+      await expect(root.getByRole('button', {name: /1,234,567 new/})).toBeVisible();
+      await expectWhole(page);
+      await page.goto('/add-data?step=file');
+      await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
+      await root.getByRole('button', {name: 'Tell us your bank'}).click();
+      await expect(heading('Tell us your bank')).toBeVisible();
+      await expectWhole(page);
+    });
+  }
+
+  test("the ribbon runs off the window's left edge from 1000 to 1600px, and a focused way keeps its whole outline", async ({
+    page,
+  }) => {
+    await page.goto('/add-data');
+    const {root, connect, importStatements} = addDataPage(page);
+    const ribbon = root.locator('.ribbon-weave');
+    for (const width of [1000, 1040, 1075, 1200, 1600]) {
+      await page.setViewportSize({width, height: 800});
+      await animationsSettled(root);
+      expect((await boxOf(ribbon)).x).toBeLessThanOrEqual(-24);
+      await expectNoHorizontalOverflow(page);
+    }
+    const divider = () =>
+      importStatements.evaluate((way) => getComputedStyle(way, '::after').borderTopColor);
+    await expect(importStatements).toBeVisible();
+    expect(await divider()).not.toBe('rgba(0, 0, 0, 0)');
+    await connect.focus();
+    await page.keyboard.press('Tab');
+    await expect(importStatements).toBeFocused();
+    expect(await divider()).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('at 1440px the title keeps its height from step to step, and the step stays when the window narrows', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/add-data?step=bank');
+    const {root, heading} = addDataPage(page);
+    const top = async (name: string) => {
+      await animationsSettled(root);
+      return (await boxOf(heading(name))).y;
+    };
+    await expect(heading('Which bank is the file from?')).toBeVisible();
+    const titleAt = await top('Which bank is the file from?');
+    await page.goto(`/add-data?step=connect&country=AT&bank=${encodeURIComponent('Example Bank')}`);
+    await expect(heading('Connect Example Bank')).toBeVisible();
+    expect(await top('Connect Example Bank')).toBe(titleAt);
+
+    await page.goto('/add-data?step=find');
+    await expect(heading('Find your bank')).toBeVisible();
+    expect(await top('Find your bank')).toBe(titleAt);
+    const search = root.getByRole('combobox', {name: 'Search all banks'});
+    await search.fill('Example Raif');
+    await page.setViewportSize({width: 999, height: 900});
+    await expect(search).toHaveValue('Example Raif');
+    await expect(root.getByRole('option')).toHaveCount(1);
+  });
+
+  test('"What happens with your data" opens over a step and gives it back as it was', async ({
+    page,
+  }) => {
+    await page.goto('/add-data?step=find');
+    const {root} = addDataPage(page);
+    const search = root.getByRole('combobox', {name: 'Search all banks'});
+    await search.fill('Example');
+    const opener = root.getByRole('button', {name: 'What happens with your data'});
+    await opener.click();
+    const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
+    await expect(sheet.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect(search).toHaveValue('Example');
+  });
 });

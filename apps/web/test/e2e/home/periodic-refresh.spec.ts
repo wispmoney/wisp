@@ -38,8 +38,8 @@ async function countReads(page: Page) {
 }
 
 const readsAugust = (request: Request) =>
-  request.url().includes('/bank-transactions/period-spending?') &&
-  new URL(request.url()).searchParams.get('period')!.startsWith('2026-08');
+  request.url().includes('/bank-transactions/spending-pace?') &&
+  new URL(request.url()).searchParams.get('scope[period]')?.startsWith('2026-08') === true;
 
 test('Home refreshes its figures and the review badge every 30 seconds while visible', async ({
   page,
@@ -124,7 +124,7 @@ for (const {name, path, read, shown} of [
   {name: 'payments coming up', path: '/', read: 'recurring-series', shown: homeFigure},
   {
     name: 'merchants',
-    path: '/trends?period=2026-09&by=merchant',
+    path: '/trends?period=2026-09-01&by=merchant',
     read: 'merchants',
     shown: septemberFigure,
   },
@@ -252,26 +252,30 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   const reads: string[] = [];
   page.on('request', (request) => {
     const {pathname, searchParams} = new URL(request.url());
-    if (/\/(period-spending|one-off-purchases|recurring-series\/changes)$/.test(pathname))
-      reads.push((searchParams.get('period') ?? searchParams.get('month')!).slice(0, 7));
+    if (
+      /\/(spending-pace|period-spending|one-off-purchases|recurring-series\/changes)$/.test(
+        pathname,
+      )
+    )
+      reads.push(searchParams.get('scope[period]')!.slice(0, 7));
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
-  await page.goto('/trends?period=2026-09');
+  await page.goto('/trends?period=2026-09-01');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
-  await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
+  await expect.poll(() => reads).toEqual(Array(4).fill('2026-09'));
 
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
-  await expect.poll(() => readsOf('2026-08')).toBe(3);
+  await expect.poll(() => readsOf('2026-08')).toBe(4);
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
   await expect(spentFigure(page, 'August 2026')).toContainText('€1,965');
-  await expect.poll(() => readsOf('2026-07')).toBe(3);
+  await expect.poll(() => readsOf('2026-07')).toBe(4);
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(shownPeriod(page, 'September 2026')).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
-  expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([3, 3]);
+  expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([4, 4]);
 });
 
 test('a month that can’t be read ahead says nothing and loads once it is opened', async ({
@@ -283,11 +287,11 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   page.on('request', (request) => {
     if (limited && readsAugust(request)) refused++;
   });
-  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+  await rateLimited(page, '**/bank-transactions/spending-pace?**', {
     body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
     when: (request) => limited && readsAugust(request),
   });
-  await page.goto('/trends?period=2026-09');
+  await page.goto('/trends?period=2026-09-01');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();

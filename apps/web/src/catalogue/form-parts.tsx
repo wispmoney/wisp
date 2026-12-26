@@ -23,6 +23,7 @@ import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
+import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
@@ -441,6 +442,10 @@ const CURRENCIES = [
     'USD US Dollar',
   ].map((label) => ({label, group: 'Other currencies'})),
 ].map((currency) => ({...currency, value: currency.label.slice(0, 3)}));
+const COUNTRIES = [
+  {value: 'NL', label: 'Netherlands', mark: <CountryFlag code='NL' />},
+  {value: 'FI', label: 'Finland', mark: <CountryFlag code='FI' />},
+];
 const CURRENCY_SEARCH = {
   label: 'Search by code or name',
   noMatch: 'No matching currency. Clear the search to see them all.',
@@ -643,6 +648,18 @@ function SelectParts() {
             failure={refusal(SAVE_FAILED, false)}
             onValueChange={nothing}
             options={REMINDER_DAYS}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='As text, the chosen option has a mark'>
+        <div data-sample='select-text-mark'>
+          <SelectField
+            look='text'
+            label='Country'
+            value='NL'
+            onValueChange={nothing}
+            options={COUNTRIES}
+            search={{label: 'Search countries', noMatch: (name) => `No country called "${name}"`}}
           />
         </div>
       </Specimen>

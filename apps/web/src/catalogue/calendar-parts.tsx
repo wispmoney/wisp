@@ -4,11 +4,15 @@ import {useState} from 'react';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {Mark} from '@/components/core/mark';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
+import {LogoImage} from '@/features/banking/components/merchant-logo-tile';
+import {logoSize} from '@/features/banking/utils/logo-size';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
+import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 
 const ICONS = [Zap, House, Tv, Dumbbell, ShoppingBasket];
-const FROM = '2026-06-15';
+const LOGOS: SampleLogo[] = ['stripes', 'diamond', 'steps', 'moons', 'corner'];
+const FROM = '2026-06-16';
 const TODAY = '2026-06-18';
 const TO = '2026-07-17';
 
@@ -25,7 +29,7 @@ function due(count: number, amount: FittingTexts, isLate = false): PaymentDay {
 }
 
 const PAYMENTS = new Map([
-  ['2026-06-15', due(1, [{text: '€77.00'}], true)],
+  ['2026-06-16', due(1, [{text: '€77.00'}], true)],
   ['2026-06-18', due(1, [{text: '€9.99'}])],
   ['2026-06-22', due(2, [{text: '€55.11'}])],
   ['2026-06-25', due(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
@@ -36,19 +40,56 @@ const PAYMENTS = new Map([
   ['2026-07-17', due(1, [{text: '€30.00'}])],
 ]);
 
-const RANGE = {label: 'Payment days', from: FROM, to: TO, today: TODAY};
+const logoMarks = (logos: SampleLogo[]) =>
+  logos.map((logo, index) => (
+    <LogoImage key={index} src={sampleLogoUrl(logo)} className={logoSize('cell')} />
+  ));
+
+function withLogos(count: number, amount: FittingTexts, isLate = false): PaymentDay {
+  const logos = Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]);
+  return {...due(count, amount, isLate), marks: logoMarks(logos)};
+}
+
+const WITH_LOGOS = new Map([
+  ['2026-06-16', withLogos(1, [{text: '€77.00'}], true)],
+  ['2026-06-18', withLogos(1, [{text: '€9.99'}])],
+  ['2026-06-19', withLogos(2, [{text: '€55.11'}])],
+  ['2026-06-22', withLogos(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
+  ['2026-06-24', due(1, [{text: '€18.50'}])],
+  ['2026-06-26', withLogos(5, [{text: '€980.40'}])],
+  ['2026-06-30', {...due(2, [{text: '€20.00'}]), marks: logoMarks(['wide', 'transparent'])}],
+  ['2026-07-03', {...due(2, [{text: '€24.00'}]), marks: logoMarks(['white', 'small'])}],
+  ['2026-07-01', withLogos(12, [{text: '€12,345.67'}, {text: '€12,346'}, {text: '€12.3k'}])],
+]);
+
+const RANGE = {
+  label: 'Payment days',
+  from: FROM,
+  to: TO,
+  today: TODAY,
+  outside: 'not in the next 30 days',
+};
 const TWO_WEEKS = {...RANGE, to: '2026-06-28'};
 
-function Demo({sample, starts}: {sample: string; starts?: string}) {
+function Demo({
+  sample,
+  starts,
+  payments = PAYMENTS,
+}: {
+  sample: string;
+  starts?: string;
+  payments?: ReadonlyMap<string, PaymentDay>;
+}) {
   const [chosen, setChosen] = useState(starts);
   return (
     <div data-sample={sample}>
-      <PaymentCalendar {...RANGE} payments={PAYMENTS} chosen={chosen} onChoose={setChosen} />
+      <PaymentCalendar {...RANGE} payments={payments} chosen={chosen} onChoose={setChosen} />
     </div>
   );
 }
 
 const NO_PAYMENTS = new Map<string, PaymentDay>();
+const TODAY_DUE = new Map([[TODAY, due(1, [{text: '€9.99'}])]]);
 const nothing = () => undefined;
 
 export function CalendarParts() {
@@ -57,6 +98,9 @@ export function CalendarParts() {
       <div className='flex max-w-184 flex-col gap-8'>
         <Specimen state='A late day, today, one payment, several and many'>
           <Demo sample='payment-calendar' />
+        </Specimen>
+        <Specimen state='With logos: one, two, three, more, a day without one, and wide, transparent, white and small ones'>
+          <Demo sample='payment-calendar-logos' payments={WITH_LOGOS} starts='2026-06-26' />
         </Specimen>
         <Specimen state='A chosen day'>
           <Demo sample='payment-calendar-chosen' starts='2026-06-22' />
@@ -86,6 +130,24 @@ export function CalendarParts() {
             />
           </ForcedWithin>
         </Specimen>
+        {(
+          [
+            ['plain', NO_PAYMENTS, undefined],
+            ['due', TODAY_DUE, undefined],
+            ['chosen', TODAY_DUE, TODAY],
+          ] as const
+        ).map(([name, payments, chosen]) => (
+          <Specimen key={name} state={`Today on a phone without room for its word, ${name}`}>
+            <div data-sample={`payment-calendar-today-${name}`} className='max-wide:max-w-72'>
+              <PaymentCalendar
+                {...TWO_WEEKS}
+                payments={payments}
+                chosen={chosen}
+                onChoose={nothing}
+              />
+            </div>
+          </Specimen>
+        ))}
         <Specimen state='A day marked from its payment in the list'>
           <div data-sample='payment-calendar-lit'>
             <PaymentCalendar

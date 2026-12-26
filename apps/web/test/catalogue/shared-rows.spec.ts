@@ -2,9 +2,16 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {nextFrames} from '../utils/bank-refresh';
 import {openCatalogue as openSections} from '../utils/catalogue';
-import {atLargeText, atUsualText, bandAcross, boxOf, layoutShifts} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  bandAcross,
+  boxOf,
+  layoutShifts,
+} from '../utils/layout';
 import {themeColour} from '../utils/panel-chart';
-import {coloursIn} from '../utils/pixels';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 
 const sample = (page: Page, name: string) => page.locator(`[data-sample="${name}"]`);
 
@@ -295,6 +302,65 @@ const sizesAt = (widths: number[]) =>
     {width, text: atUsualText, at: `${width}px`},
     {width, text: atLargeText, at: `${width}px, 150% text`},
   ]);
+
+test('a line without an action keeps its height on one line, and room above and below once it wraps or its text is larger', async ({
+  page,
+}) => {
+  await openSections(page, {sections: ['lists']});
+  const roomIn = (name: string) =>
+    sample(page, name)
+      .locator(':scope > div')
+      .evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        const parts = [...row.children].map((part) => part.getBoundingClientRect());
+        return {
+          height: line.height,
+          wraps: parts[1].top >= parts[0].bottom - 1,
+          room: Math.min(
+            ...parts.map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+          ),
+        };
+      });
+  for (const [width, height] of [
+    [320, 64],
+    [390, 64],
+    [999, 64],
+    [1440, 51],
+  ]) {
+    await page.setViewportSize({width, height: 900});
+    for (const name of ['row-line', 'row-line-detail'])
+      expect(await roomIn(name), `${name} at ${width}px`).toMatchObject({height, wraps: false});
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        expect((await roomIn('row-line-wrapped')).wraps).toBe(true);
+        for (const name of ['row-line', 'row-line-detail', 'row-line-wrapped'])
+          expect((await roomIn(name)).room, `${name} at ${width}px`).toBeGreaterThanOrEqual(6);
+      });
+  }
+});
+
+test('from 1000 px, a row on two lines keeps its height, and room above and below at 150% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await openSections(page, {sections: ['lists']});
+  for (const name of ['row-dated', 'row-cells'])
+    expect((await boxOf(sample(page, name))).height, name).toBe(51);
+  await atLargeText(page, async () => {
+    for (const name of ['row-dated', 'row-cells']) {
+      const room = await sample(page, name).evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        return Math.min(
+          ...[...row.querySelectorAll('span')]
+            .map((part) => part.getBoundingClientRect())
+            .filter(({width}) => width > 1)
+            .map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+        );
+      });
+      expect(room, name).toBeGreaterThanOrEqual(6);
+    }
+  });
+});
 
 test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
   page,
@@ -657,3 +723,51 @@ for (const theme of ['light', 'dark'] as const) {
       }
     });
 }
+
+test('a scroll bar stands over the pinned heading it runs past', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openSections(page, {sections: ['lists']});
+  const area = sample(page, 'scroll-pinned');
+  await area.locator('[data-group-heading]').hover();
+  const thumb = area.locator('[data-orientation="vertical"] > *');
+  await expect(thumb).toBeVisible();
+  const [bar, heading] = [await boxOf(thumb), await boxOf(area.locator('[data-group-heading]'))];
+  expect(bar.y).toBeLessThan(heading.y + heading.height);
+  expect(bar.x).toBeLessThan(heading.x + heading.width + 12);
+  await animationsSettled(area);
+  const paper = await tokenOf(page, 'paper');
+  const across = await coloursIn(page, {
+    x: Math.ceil(bar.x),
+    y: Math.round(bar.y + bar.height / 2),
+    width: Math.floor(bar.width),
+    height: 1,
+  });
+  expect(across.filter((colour) => isLike(colour, paper))).toEqual([]);
+});
+
+for (const width of [390, 1440])
+  for (const at of [atUsualText, atLargeText])
+    test(`at ${width}px${at === atLargeText ? ' and large text' : ''}, a heading's icon stands level with its capitals`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await openSections(page, {sections: ['lists']});
+      await at(page, async () => {
+        const off = await sample(page, 'group-heading-icon')
+          .locator('h2')
+          .evaluate((heading) => {
+            const mark = document.createElement('span');
+            mark.style.display = 'inline-block';
+            heading.querySelector('span')!.append(mark);
+            const baseline = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            const context = document.createElement('canvas').getContext('2d')!;
+            const {fontWeight, fontSize, fontFamily} = getComputedStyle(heading);
+            context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+            const capitals = context.measureText('L').actualBoundingBoxAscent;
+            const icon = heading.querySelector('svg')!.getBoundingClientRect();
+            return icon.top + icon.height / 2 - (baseline - capitals / 2);
+          });
+        expect(Math.abs(off)).toBeLessThanOrEqual(1);
+      });
+    });

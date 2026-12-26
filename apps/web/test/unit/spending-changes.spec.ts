@@ -1,11 +1,7 @@
 import type {PeriodSpending} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {
-  biggestChange,
-  rowChange,
-  totalChange,
-} from '../../src/features/trends/utils/spending-changes';
+import {rowChange, totalChange} from '../../src/features/trends/utils/spending-changes';
 
 const spendingOf = (usual: string | null, previous: string): PeriodSpending => ({
   baseCurrency: 'EUR',
@@ -74,14 +70,12 @@ test('nothing is new in the period the data starts in, nor where the owner’s c
   expect(rowChange(isNew, spendingOf('2000.00', '2000.00'), 'usual')).toBeNull();
 });
 
-test('the biggest change counts every row, and there is none without a comparison', () => {
-  const rows = [
-    {label: 'Example Shop', change: {cents: 2_000, isNew: false}},
-    {label: 'Example Market', change: {cents: -5_000, isNew: false}},
-  ];
-  expect(biggestChange(rows, spendingOf('2000.00', '2000.00'), 'usual')).toEqual({
-    label: 'Example Market',
-    cents: -5_000,
+test('a custom range, which has no usual, measures a row against its own earlier spending', () => {
+  const spending = {...spendingOf(null, '2000.00'), interval: 'custom' as const};
+  const ranged = {...row, usual: null};
+  expect(rowChange({...ranged, previous: '116.00'}, spending, 'previous')).toEqual({
+    cents: 2_400,
+    isNew: false,
   });
-  expect(biggestChange(rows, spendingOf(null, '2000.00'), 'usual')).toBeNull();
+  expect(rowChange({...ranged, previous: '117.00'}, spending, 'previous')).toBeNull();
 });

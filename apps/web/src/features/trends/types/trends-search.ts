@@ -1,30 +1,31 @@
-import {MERCHANT_GROUP_ID_PATTERN} from '@wisp/contracts';
+import {MERCHANT_GROUP_ID_PATTERN, PERIOD_INTERVALS} from '@wisp/contracts';
 import {z} from 'zod';
 
-import {MONTH_PATTERN} from '@/utils/month';
+import {accountsParam, dayParam} from '@/features/banking/types/report-search';
 
 import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
 
-// TanStack Router: parses a search value that looks like a number as one.
-const year = z.number().int().min(1900).max(2099);
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
-
 const tab = z.literal('cash').optional().catch(undefined);
 
-export const insightsSearchSchema = z.object({
+export const trendsSearchSchema = z.object({
   tab,
-  period: z
-    .union([z.string().regex(MONTH_PATTERN), year])
-    .optional()
-    .catch(undefined),
+  interval: z.enum(PERIOD_INTERVALS).optional().catch(undefined),
+  period: dayParam,
+  to: dayParam,
+  accounts: accountsParam,
   compare,
   by: z.enum(['merchant', 'tag']).optional().catch(undefined),
   merchant: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional().catch(undefined),
+  day: dayParam,
 });
 
-export type InsightsSearch = z.infer<typeof insightsSearchSchema>;
+export type TrendsSearch = z.infer<typeof trendsSearchSchema>;
 
-export const insightsSubPageSearchSchema = z.object({
+// TanStack Router: parses a search value that looks like a number as one.
+const year = z.number().int().min(1900).max(2099);
+
+export const trendsSubPageSearchSchema = z.object({
   period: z
     .union([z.string().regex(CATEGORY_PERIOD_PATTERN), year])
     .optional()
@@ -33,4 +34,4 @@ export const insightsSubPageSearchSchema = z.object({
   tab,
 });
 
-export type InsightsSubPageSearch = z.infer<typeof insightsSubPageSearchSchema>;
+export type TrendsSubPageSearch = z.infer<typeof trendsSubPageSearchSchema>;

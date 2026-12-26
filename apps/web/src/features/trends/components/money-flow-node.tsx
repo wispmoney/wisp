@@ -3,13 +3,13 @@ import type {ComponentProps, ReactNode} from 'react';
 
 import {sourceDrill} from '@/features/banking/utils/drill-links';
 
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import type {MoneyFlowNode} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
 
 export type FlowLinks = {
   period: SpendingPeriod;
-  compare: InsightsSearch['compare'];
+  compare: TrendsSearch['compare'];
 };
 
 export function NodeLink({

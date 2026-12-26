@@ -3,6 +3,7 @@ import {BankConnection} from '@wisp/contracts';
 
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {api} from '@/utils/api';
+import {loadedThisPage} from '@/utils/saved-data';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
@@ -36,26 +37,42 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
-export const useGetAllBankConnections = () => {
+export const useGetAllBankConnections = ({
+  isIncomplete,
+}: {
+  isIncomplete?: (connections: BankConnection[], isLoadedThisPage: boolean) => boolean;
+} = {}) => {
   const {
     data: bankConnections,
     isPlaceholderData,
     isPending,
     isError,
     error,
+    dataUpdatedAt,
     fetchStatus,
     refetch,
   } = useQuery({
     ...bankConnectionsQueryOptions,
-    refetchInterval: (query) =>
-      query.state.data?.some(
-        (connection) =>
-          isSyncInProgress(connection) ||
-          (connection.syncStatus === 'RATE_LIMITED' && connection.lastSyncedAt === null),
-      )
+    refetchInterval: ({state: {data, dataUpdatedAt}}) =>
+      data &&
+      (isIncomplete?.(data, loadedThisPage(dataUpdatedAt)) ||
+        data.some(
+          (connection) =>
+            isSyncInProgress(connection) ||
+            (connection.syncStatus === 'RATE_LIMITED' && connection.lastSyncedAt === null),
+        ))
         ? AUTOMATIC_SYNC_POLL_INTERVAL_MS
         : false,
   });
 
-  return {bankConnections, isPlaceholderData, isPending, isError, error, fetchStatus, refetch};
+  return {
+    bankConnections,
+    isLoadedThisPage: loadedThisPage(dataUpdatedAt),
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 };

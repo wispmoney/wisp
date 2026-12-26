@@ -18,7 +18,7 @@ export const recordPlaces = (page: Page) =>
       frame++;
       const seen = new Map<string, number>();
       for (const one of document.querySelectorAll(
-        'main :is(h2, a, li, button), section[aria-label="Spending"] span',
+        'main :is(h2, p, a, li, button), section[aria-label="Spending"] span',
       )) {
         const region = one.closest('section[aria-label]')?.getAttribute('aria-label');
         if (
@@ -27,6 +27,7 @@ export const recordPlaces = (page: Page) =>
           one.closest('[aria-hidden="true"]')
         )
           continue;
+        if (one.localName === 'p' && !one.textContent.trim()) continue;
         if (one.localName === 'span' && !/^(Income|Left over)/.test(one.textContent)) continue;
         const name = `${region}: ${one.localName} ${one.textContent}`;
         const nth = (seen.get(name) ?? 0) + 1;

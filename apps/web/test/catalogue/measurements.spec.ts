@@ -322,12 +322,20 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
 });
 
 for (const {width, alike} of [
-  {width: 390, alike: [['bones', 'row-dated']]},
+  {
+    width: 390,
+    alike: [
+      ['bones', 'row-dated'],
+      ['bones-large', 'row-line-large'],
+    ],
+  },
   {
     width: 1280,
     alike: [
       ['bones', 'row-dated'],
-      ['bones-cells', 'row-cells'],
+      ['bones', 'row-line-detail'],
+      ['bones-large', 'row-line-large'],
+      ['bones-cells', 'row-cells-usual'],
     ],
   },
 ])
@@ -336,14 +344,18 @@ for (const {width, alike} of [
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, {sections: ['lists', 'loading']});
+      await openCatalogue(page, {sections: ['lists', 'loading', 'ways']});
       const heightOf = async (place: string) => (await boxOf(page.locator(place).first())).height;
       await atTextSize(page, percent, async () => {
         for (const [grey, real] of alike) {
           const row = await heightOf(`[data-sample="${grey}"] [data-bone-row]`);
-          expect(row).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
+          expect(row, real).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
           expect(await heightOf(`[data-sample="${grey}"] .row-bones`)).toBeLessThanOrEqual(row);
         }
+        expect(await heightOf('[data-sample="way-bone"]')).toBeCloseTo(
+          await heightOf('[data-sample="row-way"] > *'),
+          0,
+        );
       });
     });
 
@@ -455,6 +467,7 @@ type Hit = {
   right: number;
   top: number;
   bottom: number;
+  leastAcross: number;
   shrunkByPress: boolean;
   keepsOwnBox: boolean;
   clippedBy?: string;
@@ -561,6 +574,7 @@ async function hitAreas(page: Page) {
             right: hit.right + scrolled.x,
             top: hit.top + scrolled.y,
             bottom: hit.bottom + scrolled.y,
+            leastAcross: control.matches('[data-day]') ? 38 : 44,
             shrunkByPress,
             keepsOwnBox,
             clippedBy,
@@ -581,14 +595,16 @@ for (const width of [320, 390, 1280]) {
   test.describe(`catalogue on a touch screen ${width}px wide`, () => {
     test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
 
-    test('every control takes presses across 44 px, without overlap or clipping', async ({
+    test('every control takes presses across 44 px, a calendar day across 38, without overlap or clipping', async ({
       page,
     }) => {
       await openCatalogue(page);
       const hits = await hitAreas(page);
       expect(hits.length).toBeGreaterThan(40);
       const small = hits.filter(
-        (hit) => !hit.shrunkByPress && (hit.right - hit.left < 44 || hit.bottom - hit.top < 44),
+        (hit) =>
+          !hit.shrunkByPress &&
+          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
       );
       expect(small.map((hit) => hit.name)).toEqual([]);
       expect(

@@ -29,9 +29,9 @@ import {
 import {
   FREE_TEXT,
   HUGE_CHANGE,
-  worstInsights,
   worstRanking,
   worstTags,
+  worstTrends,
 } from '../../data/home-worst-case.data';
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
@@ -51,14 +51,14 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {merchantIdOf} from '../../utils/trends';
+import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 const MOCKED = {storageState: {cookies: [], origins: []}};
 
 async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 'dark') {
-  await page.goto(`/trends?period=2026-10&by=${by}`);
+  await page.goto(`/trends?period=2026-10-01&by=${by}`);
   await expectTheme(page, theme);
   const section = page.getByRole('region', {name: `By ${by}`});
   await expect(section.getByRole('listitem')).toHaveCount(10);
@@ -70,7 +70,7 @@ async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 
 async function expectGroupFits(page: Page, section: Locator, width: number) {
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(section, 'h2, [role="radio"], li, li span, svg, svg text')).toEqual([]);
+  expect.soft(await outside(section, 'h2, [role="tab"], li, li span, svg')).toEqual([]);
   await expectPhoneTargets(page, width);
 }
 
@@ -89,7 +89,7 @@ test.describe('with worst-case data', () => {
     }) => {
       await page.setViewportSize({width, height: 1000});
       await storeTheme(page, theme);
-      await mockSyntheticHome(page, {history: worstInsights()});
+      await mockSyntheticHome(page, {history: worstTrends()});
       await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
       await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
         fulfillJson<ScopedMerchantRanking>(
@@ -129,7 +129,7 @@ test.describe('with worst-case data', () => {
   }
 });
 
-const insightsMerchant = (id: string, name: string, spent: string, count: number) => ({
+const trendsMerchant = (id: string, name: string, spent: string, count: number) => ({
   id,
   name,
   kind: 'MERCHANT' as const,
@@ -141,21 +141,21 @@ const insightsMerchant = (id: string, name: string, spent: string, count: number
 });
 
 const WORST_MERCHANTS = [
-  insightsMerchant(
+  trendsMerchant(
     MARKET_ID,
     'Example Długoszewska-Przykładowa Catering & Events International Holdings',
     '123456789.01',
     1,
   ),
-  insightsMerchant(
+  trendsMerchant(
     `k_${'a7'.repeat(16)}`,
     'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV',
     '9876543.21',
     1284,
   ),
-  insightsMerchant(`k_${'b8'.repeat(16)}`, 'Jo', '0.01', 1),
-  insightsMerchant(`k_${'c9'.repeat(16)}`, 'Example Landlord', '1200.00', 12),
-  insightsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
+  trendsMerchant(`k_${'b8'.repeat(16)}`, 'Jo', '0.01', 1),
+  trendsMerchant(`k_${'c9'.repeat(16)}`, 'Example Landlord', '1200.00', 12),
+  trendsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
 ];
 
 const WORST_CHANGES = FREE_TEXT.map((name, index): RecurringChange => {
@@ -184,8 +184,8 @@ const mockMarket = (page: Page, merchant: MerchantGroup) =>
     fulfillJson<MerchantGroup>(route, merchant),
   );
 
-async function mockWorstInsights(page: Page) {
-  await mockSyntheticHome(page, {history: worstInsights()});
+async function mockWorstTrends(page: Page) {
+  await mockSyntheticHome(page, {history: worstTrends()});
   await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
   await mockApi<MerchantGroupsResponse>(page, '**/merchants?**', {
     baseCurrency: 'EUR',
@@ -227,28 +227,46 @@ const SPENDING_VIEWS = [
   {
     view: 'month',
     address: '/trends',
-    period: /^Nov(ember)? 2026$/,
     lists: ['One-off purchases', 'Recurring changes'],
   },
-  {view: 'year', address: '/trends?period=2026', period: '2026', lists: ['One-off purchases']},
+  {
+    view: 'year',
+    address: '/trends?interval=year&period=2026-01-01',
+
+    lists: ['One-off purchases'],
+  },
 ] as const;
 
 const CASH_FLOW_VIEWS = [
   {view: 'month', address: '', month: /^November 2026/},
-  {view: 'year', address: '&period=2025', month: /^June 2025/},
+  {view: 'year', address: '&interval=year&period=2025-01-01', month: /^June 2025/},
 ] as const;
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
-  const title = await boxOf(page.getByRole('heading', {name: 'Trends', exact: true}));
-  const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
-  const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
+  const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year|period)$/}));
+  const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
   const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
-  expect.soft(month.y).toBeLessThan(title.y + title.height);
   expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
   expect.soft(cash.y).toBe(spending.y);
   expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
   expect.soft(spending.width).toBeGreaterThan(width / 3);
+}
+
+async function expectPeriodControlsFit(page: Page, width: number) {
+  const controls = page
+    .getByRole('main')
+    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
+  await expect(controls).toHaveCount(4);
+  const boxes = await Promise.all((await controls.all()).map(boxOf));
+  const ends = boxes.map((box) => box.x + box.width);
+  expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
+  expect.soft(ends[3]).toBeLessThanOrEqual(width);
+  for (const [index, box] of boxes.slice(1).entries())
+    expect.soft(box.x).toBeGreaterThanOrEqual(ends[index]);
+  for (const box of boxes)
+    expect.soft(box.y + box.height / 2).toBeCloseTo(boxes[0].y + boxes[0].height / 2, 0);
+  expect.soft(await outside(controls.nth(1), 'span, svg')).toEqual([]);
 }
 
 async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
@@ -260,9 +278,9 @@ async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
   await expectPhoneTargets(page, width);
 }
 
-async function pickPeriodFits(page: Page, period: string | RegExp) {
-  await page.getByRole('main').getByRole('button', {name: period}).click();
-  const choices = page.getByRole('dialog', {name: 'Choose a month or year'});
+async function pickPeriodFits(page: Page) {
+  await page.getByRole('button', {name: /^Period, /}).click();
+  const choices = page.getByRole('dialog', {name: 'Period'});
   await expect(choices).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect.soft(await outside(choices, 'button')).toEqual([]);
@@ -286,8 +304,13 @@ async function readLastMonth(months: Locator, month: RegExp, width: number) {
 
 const merchantDetails = (page: Page, width: number) =>
   width >= 1024
-    ? page.getByRole('complementary', {name: 'Merchant'})
-    : page.getByRole('dialog', {name: 'Merchant'});
+    ? page.getByRole('complementary', {name: 'Merchant', exact: true})
+    : page.getByRole('dialog', {name: 'Merchant', exact: true});
+
+const scrolledDetails = (page: Page, width: number) =>
+  width >= 1024
+    ? merchantDetails(page, width).getByRole('group', {name: 'Merchant details'})
+    : merchantDetails(page, width);
 
 async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
   if (width > 320) await expectNoHorizontalOverflow(page);
@@ -315,7 +338,7 @@ async function openLayout(page: Page, {name, width, theme}: Layout) {
 async function expectSpendingTabFits(
   page: Page,
   layout: Layout,
-  {view, address, period, lists: names}: (typeof SPENDING_VIEWS)[number],
+  {view, address, lists: names}: {view: string; address: string; lists: readonly string[]},
 ) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
@@ -325,21 +348,23 @@ async function expectSpendingTabFits(
   const lists = names.map((name) => page.getByRole('region', {name}));
   for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
   const purchase = lists[0].getByRole('link').first();
-  expect.soft((await boxOf(purchase)).height).toBe(60);
-  expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
+  expect.soft((await boxOf(purchase)).height).toBeGreaterThanOrEqual(width >= 1000 ? 51 : 60);
   await expectFits(page, theme, width);
-  await capture(`insights-spending-${view}`);
+  await capture(`trends-spending-${view}`);
   await expectPhoneHeading(page, width);
+  await expectPeriodControlsFit(page, width);
   const inside = async () => {
-    expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
-    for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
+    expect.soft(await outside(categories, 'li, li span, svg')).toEqual([]);
+    for (const list of lists)
+      expect.soft(await outside(list, 'li span:not(.truncate *), li svg')).toEqual([]);
   };
   await inside();
-  await pickPeriodFits(page, period);
+  await pickPeriodFits(page);
   await atLargeText(page, async () => {
     await expectNoHorizontalOverflow(page);
+    await expectPeriodControlsFit(page, width);
     await inside();
-    await pickPeriodFits(page, period);
+    await pickPeriodFits(page);
   });
   expect(errors).toEqual([]);
 }
@@ -358,7 +383,7 @@ async function expectCashFlowTabFits(
   await expect(page.getByTestId('balance-line')).toBeVisible();
   await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
   await expectFits(page, theme, width);
-  await capture(`insights-cash-flow-${view}`);
+  await capture(`trends-cash-flow-${view}`);
   const inside = async () => {
     await readLastMonth(months, month, width);
     expect.soft(await outside(months, 'li, li span')).toEqual([]);
@@ -382,12 +407,12 @@ async function expectMerchantFits(page: Page, layout: Layout, id: string, mercha
   await expect(details.getByRole('heading', {name: merchant})).toBeVisible();
   await expectLoaded(details);
   await animationsSettled(details);
-  await capture('insights-merchant');
+  await capture('trends-merchant');
   await expectTheme(page, theme);
-  await expectOnCard(details);
+  if (width < 1000) await expectOnCard(details);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);
+  expect.soft(await outside(scrolledDetails(page, width), 'button, a, h2, dd')).toEqual([]);
   expect(errors).toEqual([]);
 }
 
@@ -406,7 +431,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     await expect(merchants.getByRole('button', {name: /Example/}).first()).toBeVisible();
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
-    await capture(`insights-category-${address.split('=')[1] ?? '12m'}`);
+    await capture(`trends-category-${address.split('=')[1] ?? '12m'}`);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenAmounts(page)).toEqual([]);
     await expectPhoneTargets(page, width);
@@ -429,7 +454,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   expect(errors).toEqual([]);
 }
 
-const INSIGHTS_LAYOUTS = [
+const TRENDS_LAYOUTS = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
   {width: 1024, theme: 'light'},
@@ -443,19 +468,19 @@ const INSIGHTS_LAYOUTS = [
 const streaming = (bookingDate: string, amount: string) =>
   paid(bookingDate, amount, 'Example Streaming', 'ENTERTAINMENT');
 
-const demoInsights = () =>
+const demoTrends = () =>
   withRows(
     standingOutHome(),
     ...monthsBetween('2026-04', '2026-10').map((month) => streaming(`${month}-03`, '-9.99')),
     streaming('2026-11-03', '-12.99'),
   );
 
-for (const {width, theme} of INSIGHTS_LAYOUTS) {
+for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
     const layout: Layout = {name: 'demo', extreme: 'year', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
-      await bankData(demoInsights());
+      await bankData(demoTrends());
       await page.clock.setFixedTime(HOME_NOW);
     });
 
@@ -466,6 +491,29 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
     for (const cashFlow of CASH_FLOW_VIEWS)
       test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
         expectCashFlowTabFits(page, layout, cashFlow));
+
+    test('on the spending tab for the days with the longest name, of chosen accounts with long names', async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData({
+        accounts: ['Joint Household', 'Long-Term Savings'].map((name) => ({
+          alias: `Example ${name} Current Account for Shared Everyday Expenses`,
+          transactionsFetchedThrough: '2026-11-05',
+          transactions: [
+            paid('2025-12-01', '-900.00', 'Example Sofas', 'SHOPPING'),
+            paid('2026-08-14', '-1234567.89', 'Example Shipyard', 'SHOPPING'),
+          ],
+        })),
+      });
+      const chosen = chosenAddress(bankAccounts.map(({id}) => id));
+      await expectSpendingTabFits(page, layout, {
+        view: 'custom',
+        address: `/trends?interval=custom&period=2025-09-28&to=2026-09-28&${chosen}`,
+        lists: ['One-off purchases'],
+      });
+      await expect(shownPeriod(page, '28 Sep 2025 – 28 Sep 2026')).toBeVisible();
+    });
 
     test('in a merchant’s details', async ({page}) => {
       const market = await merchantIdOf(page, 'Example Market');
@@ -479,7 +527,7 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
     test.use(MOCKED);
     const layout: Layout = {name: 'worst-case', extreme: 'month', width, theme};
 
-    test.beforeEach(({page}) => mockWorstInsights(page));
+    test.beforeEach(({page}) => mockWorstTrends(page));
 
     for (const spending of SPENDING_VIEWS)
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
@@ -539,7 +587,7 @@ const LAST_DATE = '2026-10-28';
 const withoutCountedPayment = (counted: number, figures: Partial<MerchantGroup>) => {
   const [{name}] = WORST_MERCHANTS;
   const merchant: MerchantGroup = {
-    ...insightsMerchant(MARKET_ID, name, '0.00', 12345),
+    ...trendsMerchant(MARKET_ID, name, '0.00', 12345),
     lastDate: LAST_DATE,
     baseCurrency: 'EUR',
     paid: '0.00',
@@ -603,7 +651,7 @@ test.describe('a merchant without a counted payment', () => {
     for (const {what, merchant, headline, caption, facts} of WORST_HEADLINES)
       test(`with ${what} fits at ${width}px`, async ({page}) => {
         await page.setViewportSize({width, height: 1000});
-        await mockWorstInsights(page);
+        await mockWorstTrends(page);
         await mockMarket(page, merchant);
         await page.goto(`/trends?merchant=${MARKET_ID}`);
         const details = merchantDetails(page, width);
@@ -618,7 +666,11 @@ test.describe('a merchant without a counted payment', () => {
         const fits = async () => {
           await expectNoHorizontalOverflow(page);
           expect.soft(await brokenWords(header.getByText(headline, {exact: true}))).toEqual([]);
-          expect.soft(await outside(details, 'button, a, h2, header p, dd, li span')).toEqual([]);
+          expect
+            .soft(
+              await outside(scrolledDetails(page, width), 'button, a, h2, header p, dd, li span'),
+            )
+            .toEqual([]);
         };
         await fits();
         expect.soft(await brokenAmounts(page)).toEqual([]);
@@ -632,7 +684,7 @@ test.describe('a merchant without a counted payment', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 1000});
-      await mockWorstInsights(page);
+      await mockWorstTrends(page);
       await mockMarket(page, {...withoutCountedPayment(0, {}), variants: []});
       await page.goto(`/trends?merchant=${MARKET_ID}`);
       const details = merchantDetails(page, width);

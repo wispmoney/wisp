@@ -57,6 +57,7 @@ function notesOf(
   covered: readonly DataCoverageAccount[],
   chosen: string[] | undefined,
   today: string,
+  countedTo: string,
 ): ScopeNotes {
   const oldest = daysAfter(today, -MAX_DAYS_BEHIND);
   const counted = covered.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId));
@@ -65,7 +66,7 @@ function notesOf(
   const current = counted.filter(isCurrent);
   const through = current.map(({coveredThrough}) => coveredThrough!).sort()[0] ?? null;
   const isBehind = ({coveredThrough}: DataCoverageAccount) =>
-    coveredThrough === through && through !== null && through < today;
+    coveredThrough === through && through !== null && through < countedTo;
   const behind = idsOf(current.filter(isBehind));
   return {
     chosen,
@@ -80,10 +81,12 @@ export function reachableNotes(
   covered: readonly DataCoverageAccount[],
   chosen: string[] | undefined,
   today: string,
+  periodEnd = today,
 ) {
+  const countedTo = periodEnd < today ? periodEnd : today;
   const reachable: ScopeNotes[] = [];
   const follow = (from: string[] | undefined) => {
-    const notes = notesOf(covered, from, today);
+    const notes = notesOf(covered, from, today, countedTo);
     reachable.push(notes);
     if (canLeaveOut(notes)) follow(notes.others);
   };

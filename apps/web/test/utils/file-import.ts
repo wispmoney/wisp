@@ -20,7 +20,7 @@ import type {
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {addDataSheet} from '../parts/add-data-sheet';
+import {addDataPage} from '../parts/add-data-page';
 import {sidebar} from '../parts/sidebar';
 import {fulfillError, fulfillJson} from './api-mocks';
 import {boxOf} from './layout';
@@ -413,15 +413,17 @@ export async function pickAnotherBank(sheet: Locator) {
 
 export async function openImport(page: Page) {
   await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+  const {root: sheet, importStatements} = addDataPage(page);
+  await importStatements.click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
   await sidebar(page).addData.click();
-  return addDataSheet(page).root;
+  const {root, goesOn} = addDataPage(page);
+  await goesOn.click();
+  return root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

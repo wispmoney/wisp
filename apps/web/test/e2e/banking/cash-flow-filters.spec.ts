@@ -391,7 +391,7 @@ for (const width of [1440, 390]) {
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await page.goto('/trends?period=2026-08');
+    await page.goto('/trends?period=2026-08-01');
     await page
       .getByRole('region', {name: 'By category'})
       .getByRole('listitem')

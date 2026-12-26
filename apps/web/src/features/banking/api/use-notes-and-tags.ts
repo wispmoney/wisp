@@ -39,11 +39,12 @@ export const useGetTags = () => {
     isPlaceholderData,
     isPending,
     isError,
+    isFetched,
     error,
     fetchStatus,
     refetch,
   } = useQuery(tagsQueryOptions);
-  return {tags, isPlaceholderData, isPending, isError, error, fetchStatus, refetch};
+  return {tags, isPlaceholderData, isPending, isError, isFetched, error, fetchStatus, refetch};
 };
 
 function refreshFiltered(

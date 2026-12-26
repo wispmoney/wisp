@@ -22,7 +22,6 @@ export function MerchantLogoTile({
   className,
   iconClassName = 'h-4 w-4',
 }: MerchantLogoTileProps) {
-  const filterId = useId();
   const [logoStyle] = useMerchantLogoStyle();
   const brand = logoStyle === 'brand';
   const src = transaction.merchantLogoUrl
@@ -47,24 +46,44 @@ export function MerchantLogoTile({
   }
 
   return (
+    <LogoImage
+      src={src}
+      tint={brand ? undefined : (categoryMeta?.color ?? 'var(--color-transaction-tile-foreground)')}
+      className={cn(!brand && recipe, className)}
+      onError={() => setFailedSrc(src)}
+    />
+  );
+}
+
+export function LogoImage({
+  src,
+  tint,
+  className,
+  onError,
+}: {
+  src: string;
+  tint?: string;
+  className?: string;
+  onError?: () => void;
+}) {
+  const filterId = useId();
+  return (
     <span
       aria-hidden='true'
       data-testid='merchant-logo-tile'
       className={cn(
         'relative inline-flex overflow-hidden',
         TILE_SHAPE,
-        brand ? PLATE_TILE : recipe,
+        !tint && PLATE_TILE,
         className,
       )}
     >
       {/* https://www.w3.org/TR/css-masking-1/#the-mask-image: a cross-origin mask image is fetched without cookies. */}
-      {!brand && (
+      {tint && (
         <svg aria-hidden='true' className='absolute h-0 w-0 overflow-hidden'>
           <defs>
             <filter id={filterId} colorInterpolationFilters='sRGB'>
-              <feFlood
-                floodColor={categoryMeta?.color ?? 'var(--color-transaction-tile-foreground)'}
-              />
+              <feFlood floodColor={tint} />
               <feComposite in2='SourceAlpha' operator='in' />
             </filter>
           </defs>
@@ -75,8 +94,8 @@ export function MerchantLogoTile({
         alt=''
         loading='lazy'
         className='h-full w-full object-cover'
-        style={brand ? undefined : {filter: `url("#${filterId}")`}}
-        onError={() => setFailedSrc(src)}
+        style={tint ? {filter: `url("#${filterId}")`} : undefined}
+        onError={onError}
       />
     </span>
   );

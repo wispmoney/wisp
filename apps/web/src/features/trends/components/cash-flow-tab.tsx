@@ -4,7 +4,7 @@ import {BandMessage} from '@/components/shared/band-message';
 import {usePageContent} from '@/components/shared/page-status';
 
 import {useCashFlowHistory} from '../api/use-cash-flow-history';
-import type {InsightsSearch} from '../types/trends-search';
+import type {TrendsSearch} from '../types/trends-search';
 import {hasData, lastCompletePeriod, lastMonthOf} from '../utils/cash-flow-months';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {BalanceFigure} from './balance-figure';
@@ -22,7 +22,7 @@ export function CashFlowTab({
   period: SpendingPeriod;
   comparison: SpendingComparison;
   onCompare: (comparison: SpendingComparison) => void;
-  compare: InsightsSearch['compare'];
+  compare: TrendsSearch['compare'];
   today: string;
 }) {
   const cashFlow = useCashFlowHistory(today);

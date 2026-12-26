@@ -7,7 +7,7 @@ import {fileRow} from '../../data/bank-import-file-row.data';
 import {
   API_URL,
   accountsPage,
-  addDataSheet,
+  addDataPage,
   expect,
   sidebar,
   statementImport,
@@ -144,8 +144,7 @@ test.describe('statement file uploads on Accounts', () => {
     try {
       await files.confirm();
       await expect(files.importing).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
       await expect(sidebar(page).addData).toBeFocused();
     } finally {
       release();
@@ -169,8 +168,7 @@ test.describe('statement file uploads on Accounts', () => {
     try {
       await files.confirm();
       await expect(files.importing).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
 
       const transfer = await page.evaluateHandle((content) => {
         const data = new DataTransfer();
@@ -233,7 +231,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(sent.uploads).toHaveLength(0);
   });
 
-  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after Add data was left is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
     bankData,
   }) => {
@@ -259,8 +257,7 @@ test.describe('statement file uploads on Accounts', () => {
     try {
       await files.confirm();
       await expect(files.importing).toBeDisabled();
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
     } finally {
       release();
     }
@@ -317,7 +314,7 @@ test.describe('statement file uploads on Accounts', () => {
     ).toBeVisible();
   });
 
-  test('a rename that fails once the sheet has closed is told after the summary', async ({
+  test('a rename that fails once Add data was left is told after the summary', async ({
     page,
     bankData,
   }) => {
@@ -338,8 +335,7 @@ test.describe('statement file uploads on Accounts', () => {
     try {
       await files.confirm();
       await expect(files.importing).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
       await page.mouse.move(0, 0);
     } finally {
       release();
@@ -354,7 +350,7 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(toasts(page)).toContainText("Couldn't rename Example Holder");
   });
 
-  test('Check brings back a file read with the sheet closed, also after Add data was opened for something else', async ({
+  test('Check brings back a file read after Add data was left, also after Add data was opened for something else', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -364,8 +360,7 @@ test.describe('statement file uploads on Accounts', () => {
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
     try {
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
       await setToastsPaused(page, true);
     } finally {
       release();
@@ -373,13 +368,11 @@ test.describe('statement file uploads on Accounts', () => {
     const check = toasts(page).getByRole('button', {name: 'Check'});
     await expect(check).toBeVisible();
 
-    await addDataSheet(page).openConnect();
-    await page.keyboard.press('Escape');
-    await expect(files.sheet).toBeHidden();
+    await addDataPage(page).openConnect();
+    await files.leave();
     await expect(check).toBeVisible();
     await files.open();
-    await page.keyboard.press('Escape');
-    await expect(files.sheet).toBeHidden();
+    await files.leave();
 
     await check.click();
     await expect(files.checkHeading).toBeVisible();
@@ -399,8 +392,7 @@ test.describe('statement file uploads on Accounts', () => {
     try {
       await files.confirm();
       await expect(files.importing).toBeDisabled();
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
       await setToastsPaused(page, true);
     } finally {
       release();

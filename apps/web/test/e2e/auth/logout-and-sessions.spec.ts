@@ -545,7 +545,7 @@ test('confirms a saved session before routing on an online reload', async ({page
   await expect
     .poll(async () =>
       (await readSavedData(page))?.clientState.queries.some(
-        (query) => query.queryKey[1] === 'home-spending',
+        (query) => query.queryKey[1] === 'spending-pace',
       ),
     )
     .toBe(true);

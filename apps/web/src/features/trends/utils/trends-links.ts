@@ -1,14 +1,48 @@
-import {MONTH_PATTERN} from '@/utils/month';
+import {MONTH_PATTERN, monthDates} from '@/utils/month';
 
-import type {InsightsSearch, InsightsSubPageSearch} from '../types/trends-search';
+import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
+import {type ShownPeriod, calendarPeriodOf, calendarSearch} from './shown-period';
+import type {CalendarPeriod} from './spending-period';
 import {DEFAULT_PERIOD} from './trends-period';
 
-export function periodSearch(period: string): Pick<InsightsSubPageSearch, 'period'> {
+export function subPagePeriod(period: string): Pick<TrendsSubPageSearch, 'period'> {
   if (period === DEFAULT_PERIOD) return {};
   return {period: /^\d+$/.test(period) ? Number(period) : period};
 }
 
-export function insightsSearch({period, compare, tab}: InsightsSubPageSearch): InsightsSearch {
-  const known = typeof period === 'number' || (period !== undefined && MONTH_PATTERN.test(period));
-  return {...(tab && {tab}), ...(known && {period}), ...(compare && {compare})};
+type PeriodSearch = Pick<TrendsSearch, 'interval' | 'period' | 'to'>;
+
+export const cashFlowSearch = (period: CalendarPeriod): PeriodSearch & {tab: 'cash'} => ({
+  tab: 'cash',
+  ...calendarSearch(period),
+});
+
+export function spendingSearch(period: CalendarPeriod, startDay: number): PeriodSearch {
+  if (startDay === 1) return calendarSearch(period);
+  return {
+    interval: 'custom',
+    period: calendarSearch(period).period,
+    to: monthDates(typeof period === 'number' ? `${period}-12` : period).to,
+  };
+}
+
+export function tabSearch(
+  tab: TrendsSearch['tab'],
+  period: ShownPeriod,
+  startDay: number,
+): Partial<TrendsSearch> {
+  const at = calendarPeriodOf(period);
+  return tab === 'cash' || at === null || startDay === 1
+    ? {tab}
+    : {tab, ...spendingSearch(at, startDay)};
+}
+
+export function trendsSearch(
+  {period, compare, tab}: TrendsSubPageSearch,
+  startDay: number,
+): TrendsSearch {
+  const kept = compare && {compare};
+  if (period === undefined || (typeof period === 'string' && !MONTH_PATTERN.test(period)))
+    return {...(tab && {tab}), ...kept};
+  return {...(tab ? cashFlowSearch(period) : spendingSearch(period, startDay)), ...kept};
 }

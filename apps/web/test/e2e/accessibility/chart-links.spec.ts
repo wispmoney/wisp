@@ -4,7 +4,6 @@ import {mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {loseConnection} from '../../utils/api-mocks';
 import {boxOf, expectLoaded} from '../../utils/layout';
-import {byCategory} from '../../utils/trends';
 
 test.use({
   storageState: {cookies: [], origins: []},
@@ -13,13 +12,6 @@ test.use({
 });
 
 const CHARTS = [
-  {
-    name: "a slice of Trends' ring",
-    address: '/trends?period=2026-10',
-    frame: (page: Page) => byCategory(page).getByRole('group', {name: 'Share by category'}),
-    across: 0.92,
-    opens: /HOUSING_AND_UTILITIES/,
-  },
   {
     name: "a month of Trends' left over chart",
     address: '/trends?tab=cash',

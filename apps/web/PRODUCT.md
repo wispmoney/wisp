@@ -55,7 +55,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Trends.** One period applies to every figure. Spending splits by category, merchant or tag. A tag's share is of all spending, because a transaction can carry several.
 
-**Upcoming.** Expected bills and income, one kind at a time. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet count in what is left this month instead. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank.
+**Upcoming.** Expected bills and income, one kind at a time. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet count in what is left this month instead, at the end of the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank.
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
@@ -63,7 +63,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Rules for figures
 
-- A total and its comparison cover the same days. Usual is read on the same day of the month, never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
+- A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods, also when one is a day longer. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual".

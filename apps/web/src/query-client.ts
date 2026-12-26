@@ -22,6 +22,7 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
+import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
@@ -57,7 +58,10 @@ export function signIn(account: Account) {
 
 export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
-  else forgetReturnPage();
+  else {
+    forgetReturnPage();
+    forgetConnectingBank();
+  }
   changeAccount(null);
   void router.navigate({to: '/login', replace: expired});
 }

@@ -229,7 +229,7 @@ export async function mockWorstHome(page: Page) {
   });
 }
 
-export function worstInsights() {
+export function worstTrends() {
   const base = worstCase();
   const extra = [
     'HOME_IMPROVEMENT',

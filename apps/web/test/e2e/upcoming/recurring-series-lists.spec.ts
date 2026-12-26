@@ -5,7 +5,16 @@ import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {calendarDay, detail, figureOf, row, section, showAllRecurring} from '../../utils/upcoming';
+import {
+  calendarDay,
+  detail,
+  doneThisMonth,
+  figureOf,
+  leftThisMonth,
+  row,
+  section,
+  showAllRecurring,
+} from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
 
@@ -106,7 +115,8 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(figureOf(page)).toContainText('€0.00 left to pay in October · €30.00 paid');
+  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€0.00');
+  await expect(doneThisMonth(page)).toHaveText('Paid in October€30.00');
   await expect(
     page.getByText('3 more are left out of the figures until their payments are converted.'),
   ).toBeVisible();
@@ -152,7 +162,8 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date('2026-10-02T10:00:00Z'));
     await page.goto('/upcoming');
 
-    await expect(figureOf(page)).toContainText('€60.00 left to pay in October · €650.00 paid');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€60.00');
+    await expect(doneThisMonth(page)).toHaveText('Paid in October€650.00');
     await expect(calendarDay(page, '2026-09-28')).toHaveAccessibleName(/late$/);
     await expect(row(section(page, 'Late'), 'Example Phone')).toContainText(
       'Expected 28 Sep · 4 days late',
@@ -201,12 +212,12 @@ for (const {when, crossMidnight} of [
     await expect(row(section(page, 'Late'), 'Example Gym')).toContainText(
       'Expected 13 Jun · 5 days late',
     );
-    await expect(figureOf(page)).toContainText('€30.00 left to pay in June');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in June€30.00');
 
     await crossMidnight(page);
     await expect.poll(lastAsOf).toBe('2026-06-19');
     await expect(section(page, 'Late')).toBeHidden();
-    await expect(figureOf(page)).toContainText('Nothing recurring is due in June.');
+    await expect(leftThisMonth(page)).toHaveText('Left to pay in June€0.00');
     await expect(page.getByText('No bills due in the next 30 days')).toBeVisible();
     await showAllRecurring(page);
     await page.getByRole('button', {name: '1 ended'}).click();

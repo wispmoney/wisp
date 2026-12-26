@@ -38,7 +38,7 @@ import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
 import {Switch} from '@/components/core/switch';
-import {TabPanel, Tabs} from '@/components/core/tabs';
+import {TabPanel, Tabs, TabsBone} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {HttpError} from '@/utils/api';
@@ -736,6 +736,11 @@ function ListDemos() {
           <ChoiceBones detailed label='Loading accounts…' count={2} />
         </div>
       </Specimen>
+      <Specimen state='Loading lines with a mark that lead on'>
+        <div data-sample='choice-bones-leading-on'>
+          <ChoiceBones leadsOn label='Loading banks…' count={2} />
+        </div>
+      </Specimen>
       <Specimen state='Failed to load'>
         <SearchList
           label='Find or add a tag'
@@ -927,6 +932,7 @@ function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
   const [span, setSpan] = useState('month');
+  const [grouping, setGrouping] = useState('category');
   return (
     <Specimens>
       <Specimen state='Two, with panels'>
@@ -949,6 +955,19 @@ function TabsDemo() {
               <p className='py-3 font-text text-copy text-ink-soft'>Income through 18 June.</p>
             </TabPanel>
           </Tabs>
+        </div>
+      </Specimen>
+      <Specimen state='Something late under the other tab'>
+        <div data-sample='tabs-alert' className='max-w-64'>
+          <Tabs
+            label='Kind with something late'
+            value='bills'
+            onValueChange={() => undefined}
+            items={[
+              {value: 'bills', label: 'Bills'},
+              {value: 'income', label: 'Income', alert: '1 late'},
+            ]}
+          />
         </div>
       </Specimen>
       <Specimen state='Focus on a panel'>
@@ -979,6 +998,25 @@ function TabsDemo() {
             {value: 'custom', label: 'Custom dates'},
           ]}
         />
+      </Specimen>
+      <Specimen state='Three, one name shorter'>
+        <div data-sample='tabs-three'>
+          <Tabs
+            label='Group by'
+            value={grouping}
+            onValueChange={setGrouping}
+            items={[
+              {value: 'category', label: 'Category'},
+              {value: 'merchant', label: 'Merchant'},
+              {value: 'tag', label: 'Tag'},
+            ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='While its choices are not known'>
+        <div data-sample='tabs-bone'>
+          <TabsBone />
+        </div>
       </Specimen>
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>

@@ -1,0 +1,69 @@
+import {type LinkProps, type NavigateOptions, useNavigate} from '@tanstack/react-router';
+import {type MouseEvent, useEffect, useRef} from 'react';
+
+import {isShown} from '@/utils/is-shown';
+import {opensNewTab} from '@/utils/opens-new-tab';
+
+import {useKeepInEntry, useShownEntry} from './use-shown-entry';
+
+type Opener = {part: string; name: string};
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    opener?: Opener;
+  }
+}
+
+export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
+
+export type OpenerLink = PageLink & {
+  'data-report-opener': string;
+  onClick: (event: MouseEvent) => void;
+};
+
+export function useLeavePage() {
+  const navigate = useNavigate();
+  const keep = useKeepInEntry();
+  return (opener: Opener, next: NavigateOptions, search?: {day: string | undefined}) =>
+    void keep({search, state: {opener}}).then(() => navigate(next));
+}
+
+export function useOpenerLinks(part: string) {
+  const leave = useLeavePage();
+  return (name: string, link: PageLink): OpenerLink => ({
+    ...link,
+    'data-report-opener': name,
+    onClick: (event) => {
+      if (opensNewTab(event)) return;
+      event.preventDefault();
+      leave({part, name}, link);
+    },
+  });
+}
+
+const shownIn = (part: string, selector: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-opener-part='${part}'] ${selector}, [data-opener-part='${part}']${selector}`,
+    ),
+  ].find(isShown);
+
+export function useFocusOpener() {
+  const {__TSR_key: key, opener} = useShownEntry();
+  const isRestored = useRef(false);
+  useEffect(() => {
+    isRestored.current = false;
+    const movedOn = () => (isRestored.current = true);
+    document.addEventListener('focusin', movedOn);
+    return () => document.removeEventListener('focusin', movedOn);
+  }, [key]);
+  useEffect(() => {
+    if (!opener || isRestored.current) return;
+    const target =
+      shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
+      shownIn(opener.part, '[data-retry]');
+    if (!target) return;
+    isRestored.current = true;
+    target.focus({preventScroll: true});
+  });
+}
