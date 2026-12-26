@@ -2560,9 +2560,6 @@
   body {
     @apply bg-background font-sans text-body text-foreground;
   }
-  :where(h1, h2, h3, h4, h5, h6) {
-    @apply font-sans;
-  }
 }
 
 /* apps/web/DESIGN.md, "Controls": the pointer is a hand on everything a click acts on. */
