@@ -143,7 +143,7 @@ export const test = base.extend<Fixtures>({
 export {expect};
 export {accountDeletion} from './parts/account-deletion';
 export {accountsPage} from './parts/accounts-page';
-export {addDataSheet} from './parts/add-data-sheet';
+export {addDataPage} from './parts/add-data-page';
 export {categorizeWalk} from './parts/categorize-walk';
 export {filterPanel} from './parts/filter-panel';
 export {home, onlyMainAccount} from './parts/home';

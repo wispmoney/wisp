@@ -6,6 +6,6 @@ export const Route = createFileRoute('/import')({
   beforeLoad: ({context, location}) => {
     if (!context.isAuthenticated) throw redirect({to: '/login', search: {redirect: location.href}});
     handleAuthenticatedRedirect(context);
-    throw redirect({to: '/', state: {importAsked: true}, replace: true});
+    throw redirect({to: '/add-data', search: {step: 'bank'}, replace: true});
   },
 });

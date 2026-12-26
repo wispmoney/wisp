@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {FittingText, type FittingTexts} from './fitting-text';
 import {WordBone} from './line-bone';
-import {COLUMNS, LEAD_COLUMNS} from './row-columns';
+import {CELLS_ROW, COLUMNS, FOLDED_ROOM, LEAD_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
@@ -34,7 +34,11 @@ type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     | ({look?: 'list'} & ListLook & RowDetail)
-    | ({look: 'wrapped' | 'ruled'; wholeDetail?: undefined; secondValue?: undefined} & FreeLook)
+    | ({
+        look: 'wrapped' | 'ruled' | 'way';
+        wholeDetail?: undefined;
+        secondValue?: undefined;
+      } & FreeLook)
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
@@ -50,7 +54,8 @@ const ICON_TONES = {
 const NARROW = {
   row: cn(
     '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
-    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:py-1 folded-row:pl-(--row-inset)',
+    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:pl-(--row-inset)',
+    FOLDED_ROOM,
     'folded-row:after:order-2 folded-row:after:basis-full',
   ),
   text: 'folded-row:contents',
@@ -87,24 +92,34 @@ export function PendingTitle({children}: {children: ReactNode}) {
   );
 }
 
-const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
+const LINE = cn(
+  'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums',
+  ROW_ROOM,
+);
 const ONE_LINE = 'flex flex-wrap content-center';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 
 export function RowLine({
   leading,
   title,
+  detail,
   value,
 }: {
   leading?: ReactNode;
   title: ReactNode;
+  detail?: ReactNode;
   value: ReactNode;
 }) {
   return (
     <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-row-gap'>
         {leading}
-        <span className='min-w-0 truncate'>{title}</span>
+        <span className='min-w-0'>
+          <span className='block truncate'>{title}</span>
+          {detail && (
+            <span className='mt-0.75 block truncate text-detail text-ink-quiet'>{detail}</span>
+          )}
+        </span>
       </span>
       <span className={VALUE}>{value}</span>
     </div>
@@ -116,10 +131,11 @@ const CELL =
 
 const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
-  wrapped: 'tabular-nums min-h-row py-1.5 text-row',
+  wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
+  way: cn('way-rule text-nav-title', WAY_ROOM),
 };
-const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3'};
+const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3', way: 'gap-x-3.5'};
 
 type Drawn = {className: string; children: ReactNode};
 
@@ -147,7 +163,9 @@ function drawList({
   return {
     className: cn(
       LINE,
-      detail || cells ? ['grid', cells ? cellColumns : plain, detail && NARROW.row] : ONE_LINE,
+      detail || cells
+        ? ['grid', cells ? cellColumns : plain, cells && CELLS_ROW, detail && NARROW.row]
+        : ONE_LINE,
     ),
     children: (
       <>

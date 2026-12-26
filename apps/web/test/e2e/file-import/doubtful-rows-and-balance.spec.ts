@@ -14,6 +14,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   accountsPage,
+  addDataPage,
   expect,
   statementImport,
   test,
@@ -21,15 +22,7 @@ import {
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../utils/file-import';
-import {
-  animationsSettled,
-  boxOf,
-  expectOnCard,
-  expectTheme,
-  pastTheCover,
-  storeTheme,
-} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
+import {animationsSettled, boxOf, expectTheme, pastTheCover, storeTheme} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -67,7 +60,7 @@ async function openReview(page: Page, count: number) {
     .getByRole('button', {name: /files? ·/})
     .filter({hasText: 'possible duplicate'})
     .click();
-  const dialog = overSettings(page);
+  const dialog = addDataPage(page).root;
   const title = new RegExp(`^Review ${count} possible duplicates?$`);
   await dialog.getByRole('button', {name: title}).click();
   await expect(dialog.getByRole('heading', {name: title})).toBeVisible();
@@ -178,7 +171,6 @@ test.describe('possible duplicates and balances', () => {
     await expect(blocks).toHaveCount(2);
     const first = blocks.nth(0);
     await animationsSettled(dialog);
-    await expectOnCard(dialog);
     await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
     await expect(dialog.getByText(/^Some are in Wisp twice/)).toHaveCount(0);
     await expect(first).toContainText('Example Grocer');
@@ -265,7 +257,6 @@ test.describe('possible duplicates and balances', () => {
     const [grocer, refund, bakery] = [0, 1, 2].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
     await animationsSettled(dialog);
-    await expectOnCard(dialog);
     await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
     await expect(refund).toContainText('Nothing already in Wisp matches it now');
     await expect(refund.getByRole('radio')).toHaveCount(1);
@@ -468,7 +459,7 @@ test.describe('possible duplicates and balances', () => {
       boxOf(prompt.getByRole('button', {name: 'Save'})),
     ]);
     expect(saveBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await field.fill('1250.405');
     await prompt.getByRole('button', {name: 'Save'}).click();

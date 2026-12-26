@@ -132,3 +132,12 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
   });
   await mockEmptyHome(page);
 }
+
+export async function keepConnectingBank(page: Page, bank: {name: string; country: string}) {
+  const me = await page.request.get(`${API_URL}/accounts/me`);
+  const {id: accountId} = (await me.json()) as Account;
+  await page.evaluate(
+    (saved) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(saved)),
+    {...bank, accountId},
+  );
+}

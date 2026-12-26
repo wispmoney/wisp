@@ -8,6 +8,8 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 import {matchesSearch} from '@/utils/text-search';
 
+import {CountryFlag} from './country-flag';
+
 export type CountryOption = {code: string; label: string; bankCount: number};
 
 export const ROW_SHAPE =
@@ -49,7 +51,7 @@ export function CountryStep({
               aria-current={country.code === selected || undefined}
               onClick={() => onSelect(country.code)}
             >
-              <CountryTile code={country.code} />
+              <CountryFlag code={country.code} />
               <span className='min-w-0 truncate text-body'>{country.label}</span>
               <span className='numeric text-body-small text-muted-foreground'>
                 {countOf(country.bankCount, 'bank', 'banks')}
@@ -108,44 +110,6 @@ export function List({children, empty}: {children: ReactNode; empty: string | nu
   );
 }
 
-// apps/web/docs/pwa.md, "Offline shell": the offline shell leaves these flags out.
-const FLAGS = import.meta.glob<string>('./*.svg', {
-  base: '/node_modules/flag-icons/flags/4x3/',
-  eager: true,
-  query: '?url&no-inline',
-  import: 'default',
-});
-
-export const COUNTRY_TILE = 'inline-flex aspect-4/3 w-7 shrink-0 rounded-sm';
-
-export function CountryTile({code}: {code: string}) {
-  const src = FLAGS[`./${code.toLowerCase()}.svg`];
-  const [failedSrc, setFailedSrc] = useState<string>();
-  if (!src || failedSrc === src)
-    return (
-      <span
-        aria-hidden='true'
-        className={cn(
-          COUNTRY_TILE,
-          'items-center justify-center border border-border text-caption font-medium text-muted-foreground',
-        )}
-      >
-        {code.toUpperCase()}
-      </span>
-    );
-  return (
-    <span
-      aria-hidden='true'
-      className={cn(
-        COUNTRY_TILE,
-        'relative overflow-hidden after:absolute after:inset-0 after:rounded-sm after:ring-1 after:ring-foreground/15 after:ring-inset',
-      )}
-    >
-      <img src={src} alt='' className='size-full object-cover' onError={() => setFailedSrc(src)} />
-    </span>
-  );
-}
-
 export function CountryButton({
   code,
   label,
@@ -167,7 +131,7 @@ export function CountryButton({
         'hover:wash-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
     >
-      <CountryTile code={code} />
+      <CountryFlag code={code} />
       <span className='min-w-0 flex-1 truncate'>{label}</span>
       <span className='text-primary'>Change</span>
     </button>

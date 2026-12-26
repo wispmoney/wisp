@@ -10,7 +10,7 @@ import type {
 import {format, subDays, subMonths} from 'date-fns';
 
 import {bankImport} from '../../data/bank-import.data';
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -25,7 +25,6 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -415,9 +414,8 @@ async function expectImportsWhole(page: Page, width: number, count: number) {
   }
   await expectNoHorizontalOverflow(page);
   await importRows.first().click();
-  const summary = overSettings(page);
-  await expect(summary).toHaveAccessibleName(/^Imported /);
-  await expect(summary).toBeVisible();
+  const summary = addDataPage(page).root;
+  await expect(summary.getByRole('heading', {name: /^Imported /, level: 1})).toBeVisible();
   await animationsSettled(summary);
   const summaryBox = await boxOf(summary);
   for (const part of await summary.locator('dd, li').all()) {

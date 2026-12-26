@@ -1,19 +1,23 @@
 # File import screens
 
-The statement file import's screens, in the Add data sheet. The design rules they follow are in `DESIGN.md`; the API behind them is `apps/api/docs/file-import.md`.
+The statement file import's screens, as steps of the Add data page. The design rules they follow are in `DESIGN.md`; the API behind them is `apps/api/docs/file-import.md`.
 
-Statement file import runs in the Add data sheet, on any signed-in page, and only while the
-deployment has it on: until the import list answers, Add data opens Connect a bank alone. Add data
-opens the sheet on its ways in, **Import a statement file** and **Connect a bank**; the first step of each goes back to them. An
-account without bank sync has the import alone, so Add data opens it directly, and a bank's answer
-to a connection started before bank sync was taken away opens nothing.
+Add data is a page of its own, `/add-data`, without the app's navigation. Every step has an address there
+(`src/features/file-import/utils/step-address.ts`, `src/features/add-data/utils/add-data-address.ts`), so Back,
+the browser's Back and a reload do what the address says.
+
+- **Chosen files live in memory.** After a reload, a step that needs them leads to the one before it, which asks for the file again and says why. An import's summary, possible duplicates and removal are read again by the import's id.
+- **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
+- **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too.
+- **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
+- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows and its step says it isn't available yet.
+
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
-open the sheet at the import's first step. `/import`, for links in emails, opens it once over Home.
+open the import's first step. `/import`, for links in emails, leads there too.
 No copy calls import a fallback or assumes a bank is connected.
 
-- **Bank picker.** Import a file starts at "Which bank is the file from?", built from Connect a
-  bank's picker parts over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
-  defaults to the browser's region, then the account's time zone, and stays while the sheet closes
+- **Bank picker.** Import statements starts at "Which bank is the file from?", over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
+  defaults to the browser's region, then the account's time zone, and stays while Add data closes
   and opens. A search matches names and countries across every country and always keeps Another
   bank. Whether a bank is verified shows nowhere in the list; once picked, an unverified bank gets
   one muted line saying its columns may need checking once. Logos come from the connectable bank
@@ -27,17 +31,14 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert`
   says banking apps usually can't export a statement but the bank's website can, then **Choose the
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
-  over any signed-in page show a full-column overlay while the sheet is closed and no import runs;
-  it is the only drop target outside the sheet.
+  over any signed-in page show a full-column overlay while Add data is closed and no import runs;
+  it is the only drop target outside the step.
 - **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step, one block per account it goes to. A name changed there is saved as the
   account's own name once the import is in, with the same write as Rename on Accounts. An import
   refused as busy or failed for a lost connection stays on this step with the names typed; Add data and Check on the failure's notice reopen it there.
-- **First run.** While the empty Home shows, Add data opens the same steps in a centred dialog (a
-  bottom sheet on phones). The dialog closes on the filled Home once the account list has the new
+- **First run.** From the empty Home, the page closes on the filled Home once the account list has the new
   accounts, and the summary arrives as the notice.
-- **One sheet.** The footer stays in reach on every step. Closing the sheet does not cancel an upload; the outcome
-  then arrives as a notice, and Add data reopens at a running import or a refusal that kept its files.
 - **Refusals.** A drop is all or nothing, so a refusal is a `destructive` `Alert` whose description
   ends with "Nothing was imported." and names the refused file when the drop held several. Offers
   and answers from working out a file's columns are `default` Alerts; the footer carries the

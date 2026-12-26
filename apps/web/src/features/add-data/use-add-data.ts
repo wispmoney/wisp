@@ -1,8 +1,9 @@
 import {createContext, useContext} from 'react';
 
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {Connecting} from '@/utils/connecting-bank';
 
-import type {ConnectingBank, ReturnedResult} from './components/connect-bank-steps';
+export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
 
 export type ConnectResult = 'connected' | ReturnedResult;
 
@@ -10,27 +11,25 @@ export type Opener = {currentTarget: EventTarget | null};
 
 export type AddDataAsk =
   | {kind: 'menu'}
-  | {kind: 'import'; fromAddress?: boolean}
+  | {kind: 'import'}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
-  | {kind: 'returned'; result: ReturnedResult; bank: ConnectingBank | null};
+  | {kind: 'returned'; result: ConnectResult; connecting: Connecting | null; entry: string};
 
-export type SheetState = {open: boolean; busy: boolean};
+export type StepsState = {open: boolean; busy: boolean};
 
 export type AddData = {
   openMenu: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
-  openImportFromAddress: () => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
-  connectReturned: (result: ConnectResult) => void;
+  connectReturned: (result: ConnectResult, entry: string) => void;
   importOn: boolean;
   importSettled: boolean;
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   isStarting: boolean;
-  sheetOpen: boolean;
   dropEnabled: boolean;
   importDropped: (files: File[]) => void;
   setFirstRun: (shown: boolean) => void;

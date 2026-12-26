@@ -70,7 +70,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     },
     {
       name: 'a part reads a screen',
-      filename: inSrc('features/add-data/components/add-data-sheet.tsx'),
+      filename: inSrc('features/add-data/components/add-data-steps.tsx'),
       code: `import {useJoinAccounts} from '@/features/accounts/api/use-join-accounts';`,
       errors: [
         {

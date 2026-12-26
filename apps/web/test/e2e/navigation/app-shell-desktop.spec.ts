@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {HOME_NOW} from '../../data/home-bank-data.data';
 import {
   accountsPage,
-  addDataSheet,
+  addDataPage,
   expect,
   home,
   settingsDialog,
@@ -255,16 +255,16 @@ test.describe('the top bar', () => {
     await expect(current).toHaveAccessibleName('Trends');
   });
 
-  test('the wordmark opens Home, whose Add data opens over it', async ({page}) => {
+  test('the wordmark opens Home, whose Add data leads back to it', async ({page}) => {
     await page.goto('/trends');
     await sidebar(page).wordmark.click();
     await expect(page).toHaveURL(HOME);
     await sidebar(page).addData.click();
-    const sheet = addDataSheet(page).root;
+    const sheet = addDataPage(page).root;
     await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-    await expect(page).toHaveURL(HOME);
-    await page.keyboard.press('Escape');
+    await sheet.getByRole('button', {name: 'Home', exact: true}).click();
     await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(HOME);
   });
 
   test('is taller in a tall window, and below 1211px shows its items by name alone', async ({
@@ -523,11 +523,10 @@ test('old Connections and Transactions links open the pages that hold them', asy
   await addHistory(page, bankData);
 
   await page.goto('/bank-connections?result=cancelled');
-  await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+  await expect(page).toHaveURL(/\/add-data\?step=returned/);
   await expect(
-    addDataSheet(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
+    addDataPage(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
 
   await page.goto('/bank-transactions?search=Example%20Market');
   await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);

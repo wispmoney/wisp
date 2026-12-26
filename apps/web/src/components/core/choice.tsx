@@ -37,10 +37,12 @@ export function ChoiceBones({
   label,
   count,
   detailed = false,
+  leadsOn = false,
 }: {
   label: string;
   count: number;
   detailed?: boolean;
+  leadsOn?: boolean;
 }) {
   return (
     <div role='status'>
@@ -48,7 +50,10 @@ export function ChoiceBones({
       {Array.from({length: count}, (_, index) => (
         <span
           key={index}
-          className={cn('flex min-h-choice items-center gap-3', detailed && 'min-h-choice-lines')}
+          className={cn(
+            'flex min-h-choice items-center gap-3 py-1.5 font-text text-choice',
+            detailed && 'min-h-choice-lines',
+          )}
         >
           {detailed ? (
             <>
@@ -60,7 +65,18 @@ export function ChoiceBones({
               <LineBone className='size-check rounded-check' />
             </>
           ) : (
-            <LineBone className='h-3 w-28' />
+            <>
+              {leadsOn && <LineBone className='size-bank-mark' />}
+              <span className='flex h-lh min-w-0 items-center'>
+                <LineBone className='h-3 w-28' />
+              </span>
+              {leadsOn && (
+                <ChevronRight
+                  aria-hidden
+                  className='ml-auto size-4 shrink-0 icon-stroke text-ink-quiet'
+                />
+              )}
+            </>
           )}
         </span>
       ))}
@@ -71,18 +87,26 @@ export function ChoiceBones({
 export function ChoiceLabel({
   mark,
   checked,
+  cut = false,
   failure,
   children,
 }: {
   mark?: ReactNode;
   checked: boolean;
+  cut?: boolean;
   failure?: FailureInPlace;
   children: ReactNode;
 }) {
   return (
     <>
       {mark}
-      <span className={cn('min-w-0 flex-1 wrap-anywhere', checked && 'text-action')}>
+      <span
+        className={cn(
+          'min-w-0 flex-1',
+          cut ? 'truncate' : 'wrap-anywhere',
+          checked && 'text-action',
+        )}
+      >
         {failure ? (
           <GivesWay announced={false} failure={failure} className='text-message'>
             <span className='text-choice'>{children}</span>
