@@ -2,13 +2,13 @@ import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/cont
 
 import {FIELD_LOOK} from '@/components/core/field';
 import {notice} from '@/components/core/notice';
+import {CommitButton} from '@/components/shared/commit-button';
 import {useIsWritingTransaction} from '@/features/banking/api/transaction-writes';
 import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 
 import {DRAFT_FAILURE} from '../../utils/details';
-import {CommitButton} from './commit-button';
 import type {Draft, DraftChange, DraftKind} from './transaction-details';
 
 type StepProps = {

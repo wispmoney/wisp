@@ -10,7 +10,7 @@ import {
 import {TODAY, history} from '../../data/test-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, paymentDetails, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {holdRequests} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -31,6 +31,7 @@ const RAILWAYS: TestBankTransactionInput = {
   bookingDate: '2026-10-11',
   description: 'Example Railways',
 };
+const SAVE_TAGS = '**/bank-transactions/*/tags';
 const LONG_TAG = 'A rather long tag name for work';
 
 async function openPayment(page: Page, bankData: BankData, transaction = RAILWAYS) {
@@ -39,6 +40,16 @@ async function openPayment(page: Page, bankData: BankData, transaction = RAILWAY
   await page.clock.setFixedTime(TODAY);
   await page.goto(await paymentPath(page, bankData, id, TODAY));
   return paymentDetails(page);
+}
+
+async function createTags(page: Page, names: string[]) {
+  for (const name of names) {
+    const created = await page.request.post(`${API_URL}/tags`, {
+      data: {name} satisfies TagSaveRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(created.status()).toBe(201);
+  }
 }
 
 function recordTagSaves(page: Page) {
@@ -192,16 +203,19 @@ test('a note typed in a payment on a phone saves on leaving the field without mo
   await expectAccessible(page);
 });
 
-test("on a desktop, a payment's tag picker keeps its size while the tags load, and each tag has its mark", async ({
+test("on a desktop, a payment's tag picker keeps its size and place while the tags load and more are chosen, and saves them together, on Try again after a refusal", async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
+  await createTags(page, ['Example holiday with friends', 'Example work']);
   const {addTag, tags} = await openPayment(page, bankData, {
     ...RAILWAYS,
     tags: [{name: 'Example trip', color: 'blue'}],
   });
   const picker = page.getByRole('dialog', {name: 'Tags'});
+  const option = (name: string) => picker.getByRole('option', {name, exact: true});
+  const save = picker.getByRole('button', {name: 'Save tags'});
   const release = await holdRequests(page, /\/tags$/);
   let loading;
   try {
@@ -212,27 +226,48 @@ test("on a desktop, a payment's tag picker keeps its size while the tags load, a
   } finally {
     release();
   }
-  const option = picker.getByRole('option', {name: 'Example trip', exact: true});
-  await expect(option).toHaveAttribute('aria-selected', 'true');
-  await expect(option.locator('.mark-tag')).toBeVisible();
-  expect(layoutShifts(loading, await boxOf(picker))).toEqual([]);
-  await option.click();
-  await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(0);
+  await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
+  await expect(option('Example trip').locator('.mark-tag')).toBeVisible();
+  await expect(save).toBeDisabled();
+  for (const name of ['Example holiday with friends', 'Example work']) {
+    await option(name).click();
+    await expect(option(name)).toHaveAttribute('aria-selected', 'true');
+    expect(layoutShifts(loading, await boxOf(picker)), name).toEqual([]);
+  }
+  await errorReply(page, SAVE_TAGS, {times: 1});
+  await save.click();
+  await picker.getByRole('button', {name: "Couldn't save · Try again"}).click();
+  await expect(picker).toBeHidden();
+  await expect(addTag).toBeFocused();
+  await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
+  await tags.getByRole('button', {name: 'Remove tag Example trip'}).click();
+  await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(2);
+});
+
+test("a payment's tag search stops at the longest name a tag can have, and is empty when the picker opens again", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 700, height: 900});
+  const {addTag} = await openPayment(page, bankData);
+  const picker = page.getByRole('dialog', {name: 'Tags'});
+  const search = picker.getByRole('combobox', {name: 'Find or add a tag'});
+  await addTag.click();
+  await search.pressSequentially('W'.repeat(TAG_NAME_MAX_LENGTH + 1));
+  const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
+  await expect(search).toHaveValue(longest);
+  await expect(picker.getByRole('button', {name: `Add "${longest}"`})).toBeVisible();
+  await picker.getByRole('button', {name: 'Close'}).click();
+  await expect(picker).toBeHidden();
+  await addTag.click();
+  await expect(search).toHaveValue('');
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`a payment's tag picker on a 320 px phone in ${colorScheme}`, () => {
     const openTagPicker = async (page: Page, bankData: BankData) => {
       const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
-      const created = await Promise.all(
-        [longest, 'Example trip'].map((name) =>
-          page.request.post(`${API_URL}/tags`, {
-            data: {name} satisfies TagSaveRequest,
-            headers: APP_ORIGIN_HEADERS,
-          }),
-        ),
-      );
-      const statuses = created.map((response) => response.status());
+      await createTags(page, [longest, 'Example trip']);
       await storeTheme(page, colorScheme);
       await page.setViewportSize({width: 320, height: 640});
       const details = await openPayment(page, bankData);
@@ -240,12 +275,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await details.addTag.click();
       const picker = page.getByRole('dialog', {name: 'Tags'});
       await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
-      return {statuses, longest, details, picker};
+      return {longest, details, picker};
     };
 
     test('fits the longest tag and a new one without sideways scroll', async ({page, bankData}) => {
-      const {statuses, longest, picker} = await openTagPicker(page, bankData);
-      expect(statuses).toEqual([201, 201]);
+      const {longest, picker} = await openTagPicker(page, bankData);
       await animationsSettled(picker);
       await expectOnPaper(picker);
       const search = picker.getByRole('combobox', {name: 'Find or add a tag'});
@@ -263,12 +297,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page);
     });
 
-    test('saves one tag at a time and lines the tags up with the other values', async ({
+    test('saves the chosen tags together and lines the tags up with the other values', async ({
       page,
       bankData,
     }) => {
-      const {statuses, longest, details, picker} = await openTagPicker(page, bankData);
-      expect(statuses).toEqual([201, 201]);
+      const {longest, details, picker} = await openTagPicker(page, bankData);
       const saves = recordTagSaves(page);
       const search = picker.getByRole('combobox', {name: 'Find or add a tag'});
       await search.fill(LONG_TAG);
@@ -277,19 +310,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
         picker.getByRole('option', {name: LONG_TAG, exact: true, selected: true}),
       ).toBeVisible();
       await search.fill('');
-      const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
-      try {
-        await picker.getByRole('option', {name: longest, exact: true}).click();
-        await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
-      } finally {
-        releaseFirstSave();
-      }
-      await picker.getByRole('button', {name: 'Done'}).click();
+      await picker.getByRole('option', {name: longest, exact: true}).click();
+      await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
+      expect(saves).toEqual([]);
+      await picker.getByRole('button', {name: 'Save tags'}).click();
       await expect(picker).toBeHidden();
       await expect(details.addTag).toBeFocused();
       const {tags} = details;
       await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
-      await expect.poll(() => saves.join(' ')).toMatch(/^sent finished( sent finished)+$/);
+      await expect.poll(() => saves).toEqual(['sent', 'finished']);
       for (const name of [LONG_TAG, longest, 'Example trip'])
         await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
       await expectNoHorizontalOverflow(page);
@@ -300,10 +329,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(Math.abs(dot.x - value.x), "a tag's dot lines up with the values").toBeLessThan(1);
     });
 
-    test('closes on Escape and leaves the payment open', async ({page, bankData}) => {
-      const {statuses, details, picker} = await openTagPicker(page, bankData);
-      expect(statuses).toEqual([201, 201]);
+    test('takes the focus and keeps Tab inside, closes on Escape and leaves the payment open', async ({
+      page,
+      bankData,
+    }) => {
+      const {details, picker} = await openTagPicker(page, bankData);
       await animationsSettled(picker);
+      await expect(picker.getByRole('heading', {name: 'Tags'})).toBeFocused();
+      for (const name of ['Close', 'Tags', 'Find or add a tag']) {
+        await page.keyboard.press('Tab');
+        await expect(picker.locator(':focus')).toHaveAccessibleName(name);
+      }
       await page.keyboard.press('Escape');
       await expect(picker).toBeHidden();
       await expect(details.root).toBeVisible();
