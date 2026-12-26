@@ -1,7 +1,8 @@
 import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {Ribbon} from '@/components/core/ribbon';
@@ -9,7 +10,9 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
-import {StepFrame, StepPage, StepPoint} from '@/components/core/step-page';
+import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
+import {StepFrame, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {Wordmark} from '@/components/core/wordmark';
 import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -23,6 +26,28 @@ const TITLE = 'Connect Example Bank';
 const LONG_TITLE = `Connect ${LONG_NAME} ${UNBROKEN}`;
 const INTRO = 'You approve access there, then come back here.';
 const OVERLAY = 'fixed inset-0 z-50 bg-paper';
+const LONG_INTRO = `A link is on its way to ${UNBROKEN}@example.com.`;
+
+const FIELDS = (
+  <>
+    <TextField label='Email' />
+    <TextField label='Name' />
+  </>
+);
+const OTHER_WAY = (
+  <p>
+    Already have an account? <InlineLink to='/login'>Log in</InlineLink>
+  </p>
+);
+
+const FormTop = ({onClose}: {onClose: () => void}) => (
+  <>
+    <Wordmark />
+    <Button variant='text' onClick={onClose}>
+      Close
+    </Button>
+  </>
+);
 
 const POINTS = (
   <>
@@ -86,7 +111,12 @@ type SampleName =
   | 'step-page-roomy'
   | 'step-page-holds-foot'
   | 'step-page-long'
-  | 'scroll-page';
+  | 'scroll-page'
+  | 'step-form'
+  | 'step-form-low'
+  | 'step-form-intro'
+  | 'step-form-links'
+  | 'step-form-button';
 
 const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
   'step-page-first': (moves) => (
@@ -97,7 +127,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         place={0}
         leave={{label: 'Catalogue', onLeave: moves.close}}
       >
-        <StepPage opens title='Add data' art={<Ribbon look='weave' />}>
+        <StepPage ribbon='weave' title='Add data'>
           <Row
             look='way'
             leading={LAND}
@@ -209,9 +239,87 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
       </ScrollArea>
     </div>
   ),
+  'step-form': ({close}) => (
+    <div data-sample='step-form' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage arrives ribbon='edge' title='Create your account'>
+          <StepForm message={null} action={<Button>Create account</Button>}>
+            {FIELDS}
+          </StepForm>
+          <StepLinks
+            note={
+              <StepNote>
+                <StepPhrase>
+                  By signing up, you agree to the <InlineLink to='/terms'>Terms</InlineLink>
+                </StepPhrase>{' '}
+                <StepPhrase>
+                  and have read the <InlineLink to='/privacy'>Privacy notice</InlineLink>.
+                </StepPhrase>
+              </StepNote>
+            }
+          >
+            {OTHER_WAY}
+          </StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-low': ({close}) => (
+    <div data-sample='step-form-low' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage hidesRibbon ribbon='edge' title='Create your account'>
+          <StepForm message={null} action={<Button>Create account</Button>}>
+            {FIELDS}
+          </StepForm>
+          <StepLinks keepsNoteRoom>{OTHER_WAY}</StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-intro': ({close}) => (
+    <div data-sample='step-form-intro' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage opensVisit ribbon='room' title='Check your email' intro={LONG_INTRO}>
+          <StepForm
+            messageId='step-form-problem'
+            message={{kind: 'failure', text: "Couldn't save it. Try again."}}
+            action={<Button>Create account</Button>}
+          >
+            {FIELDS}
+          </StepForm>
+          <StepLinks>{OTHER_WAY}</StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-links': ({close}) => (
+    <div data-sample='step-form-links' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage ribbon='room' title='Check your email' intro={LONG_INTRO}>
+          <StepLinks message={{kind: 'failure', text: "Couldn't send it. Try again."}}>
+            <Button variant='text'>Resend email</Button>
+            <TextLink to='/login'>Use a different email</TextLink>
+            {OTHER_WAY}
+          </StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
+  'step-form-button': ({close}) => (
+    <div data-sample='step-form-button' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet top={<FormTop onClose={close} />}>
+        <StepPage ribbon='room' title='Password reset successful'>
+          <Button>Go to log in</Button>
+          <StepLinks>{OTHER_WAY}</StepLinks>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
 };
 
-const OPENERS: readonly [opens: SampleName, words: string][] = [
+type Openers = readonly [opens: SampleName, words: string][];
+
+const PAGE_OPENERS: Openers = [
   ['step-page-first', 'First step, then the next'],
   ['step-page-busy', 'On its way: Back and Close wait'],
   ['step-page-failed', 'Failed in place'],
@@ -220,8 +328,15 @@ const OPENERS: readonly [opens: SampleName, words: string][] = [
   ['step-page-long', 'A long name'],
   ['scroll-page', 'A page that scrolls as a whole'],
 ];
+const FORM_OPENERS: Openers = [
+  ['step-form', 'A ribbon, a form and a note'],
+  ['step-form-low', 'The ribbon gives way above the keyboard'],
+  ['step-form-intro', 'An intro and a form that failed'],
+  ['step-form-links', 'An intro and links alone, one of them failed'],
+  ['step-form-button', 'A button first, level with the title, whose words fit one line'],
+];
 
-function WholePages() {
+function WholePages({openers}: {openers: Openers}) {
   const [shown, setShown] = useState<{sample: SampleName; opener: HTMLElement} | null>(null);
   const show = (sample: SampleName) => setShown((now) => now && {...now, sample});
   const close = () => {
@@ -231,7 +346,7 @@ function WholePages() {
   useEscape(close);
   return (
     <div className='flex flex-wrap gap-2.5'>
-      {OPENERS.map(([opens, words]) => (
+      {openers.map(([opens, words]) => (
         <Button
           key={opens}
           variant='soft'
@@ -327,7 +442,10 @@ export function StepParts() {
   return (
     <>
       <Chapter id='step-pages' title='Page of steps'>
-        <WholePages />
+        <WholePages openers={PAGE_OPENERS} />
+      </Chapter>
+      <Chapter id='step-forms' title='Page with a form'>
+        <WholePages openers={FORM_OPENERS} />
       </Chapter>
       <Chapter id='ribbons' title='Ribbon'>
         <Ribbons />

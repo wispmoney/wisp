@@ -222,7 +222,7 @@ test.describe('Signup', () => {
 
       await expect(signupForm(page).email).toBeFocused();
       await expect(signupForm(page).email).toHaveAccessibleDescription(
-        "This looks like a disposable email address. Sign up with an address you'll keep.",
+        "That's a disposable address. Use one you'll keep.",
       );
       await expect(page).toHaveURL(/\/signup/);
     });

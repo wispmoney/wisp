@@ -23,7 +23,7 @@ import {
 } from '../../utils/access-pages';
 import {holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {CORRECTED, OTHERS, SHOP} from '../../utils/category-correction';
-import {recordAuthPageEntrances} from '../../utils/layout';
+import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {chooseCategory} from '../../utils/transaction-details';
 
@@ -62,9 +62,9 @@ test.describe('Login', () => {
     }) => {
       const entrances = await recordAuthPageEntrances(page);
       await page.goto('/signup');
-      await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your account');
       expect(await entrances()).toEqual([
-        {element: 'Create your Wisp account', shownAtOnce: true},
+        {element: 'Create your account', shownAtOnce: true},
         {element: 'form', shownAtOnce: true},
       ]);
     });
@@ -248,10 +248,7 @@ test.describe('Login', () => {
       await loginForm(page).forgotPassword.click();
       await expect(page).toHaveURL('/reset-password');
       await expect(page.getByRole('heading', {level: 1})).toBeFocused();
-      await expect(page.getByRole('region', {name: 'Reset your password'})).toHaveCSS(
-        'opacity',
-        '1',
-      );
+      await animationsSettled(page.locator('main'));
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', shownAtOnce: true},

@@ -16,11 +16,6 @@ export type FormMessageContent = {
   action?: ReactNode;
 };
 
-type FormMessageProps = {
-  message: FormMessageContent | null;
-  room?: readonly FormMessageContent[];
-};
-
 function Words({kind, title, text, action}: FormMessageContent) {
   const {icon: Icon, tone} = KINDS[kind];
   return (
@@ -37,15 +32,15 @@ function Words({kind, title, text, action}: FormMessageContent) {
   );
 }
 
-export function FormMessage({message, room = []}: FormMessageProps) {
+export function FormMessage({id, message}: {id?: string; message: FormMessageContent | null}) {
   const isFailure = message?.kind === 'failure';
   return (
-    <div className='grid min-h-8 grid-cols-1 items-center py-1.5 font-text text-detail text-ink-soft *:col-start-1 *:row-start-1'>
-      {room.map((content, index) => (
-        <div key={index} inert className='invisible'>
-          <Words {...content} />
-        </div>
-      ))}
+    <div
+      id={id}
+      data-form-message
+      data-failed={message ? true : undefined}
+      className='grid min-h-8 grid-cols-1 items-center py-1.5 font-text text-detail text-ink-soft *:col-start-1 *:row-start-1'
+    >
       <div role='alert'>{isFailure && <Words {...message} />}</div>
       <div role='status'>{message && !isFailure && <Words {...message} />}</div>
     </div>

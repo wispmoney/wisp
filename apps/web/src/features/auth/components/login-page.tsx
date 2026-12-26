@@ -1,69 +1,50 @@
-import {zodResolver} from '@hookform/resolvers/zod';
-import {useRouter} from '@tanstack/react-router';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
-import {type FormEvent, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type FormEvent, useId, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {CodeField, PasswordField} from '@/components/core/field';
-import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
-import {PASSWORD_PROBLEMS} from '@/types/validation';
+import type {FormMessageContent} from '@/components/core/form-message';
+import {StepForm, StepLinks} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
-import {REFUSED, reauthFailure, refuseField} from '@/utils/reauth';
+import {reauthFailure} from '@/utils/reauth';
 import type {SourceTagSearch} from '@/utils/source-tag';
 
 import {useLogIn} from '../api/use-login';
+import {useAccessForm} from '../hooks/use-access-form';
+import {useTypedEmail} from '../hooks/use-typed-email';
 import {type LogInDto, logInDtoSchema} from '../types/login.dto';
-import {accessFailure, accessFailureRoom} from '../utils/access-failure';
-import {emptyAsMissing} from '../utils/typed-value';
-import {AccessLinks, AccessPage} from './access-page';
+import {accessFailure, asFailure} from '../utils/access-failure';
+import {AccessPage} from './access-page';
 import {EmailField} from './email-field';
 import {useTwoFactorStep} from './use-two-factor-step';
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    logInEmail?: string;
-  }
-}
-
 const LOG_IN_FAILED = "Couldn't log you in. Try again.";
-const LOG_IN_ROOM = accessFailureRoom(LOG_IN_FAILED);
-const WRONG_PAIR = AUTH_ERROR_MESSAGES.invalid_credentials;
-const CODE_PROBLEMS = [
-  AUTH_ERROR_MESSAGES.two_factor_invalid,
-  AUTH_ERROR_MESSAGES.two_factor_required,
-] as const;
+const WRONG_PAIR = asFailure(AUTH_ERROR_MESSAGES.invalid_credentials);
 
 type LogInPageProps = {search: {redirect?: string; email?: string} & SourceTagSearch};
 
 export function LogInPage({search}: LogInPageProps) {
   const {redirect, email, ref} = search;
-  const router = useRouter();
+  const typedEmail = useTypedEmail();
+  const messageId = useId();
   const codeStep = useTwoFactorStep();
   const {logIn, isPending} = useLogIn({redirectTo: redirect, onAccepted: codeStep.finish});
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
+  const isWrongPair = failure === WRONG_PAIR;
   const [code, setCode] = useState('');
   const [codeProblem, setCodeProblem] = useState<string>();
   const {
-    register,
+    field,
     handleSubmit,
     getValues,
-    clearErrors,
-    setError,
     formState: {errors},
-  } = useForm<LogInDto>({
-    resolver: zodResolver(logInDtoSchema),
-    defaultValues: {email: router.history.location.state.logInEmail ?? email},
+  } = useAccessForm(logInDtoSchema, {
+    defaultValues: {email: typedEmail.typed ?? email},
+    onTyped: () => {
+      setFailure(null);
+      codeStep.forget();
+    },
   });
-  const isWrongPair = errors.password?.type === REFUSED;
-
-  const onTyped = () => {
-    setFailure(null);
-    codeStep.forget();
-    if (isWrongPair) clearErrors('password');
-  };
-
-  const refusePair = () => refuseField({setError}, 'password', WRONG_PAIR);
 
   const sendPair = (pair: LogInDto) => {
     setFailure(null);
@@ -73,7 +54,7 @@ export function LogInPage({search}: LogInPageProps) {
           setCode('');
           setCodeProblem(undefined);
           codeStep.open();
-        } else if (errorCode(error, ['invalid_credentials'])) refusePair();
+        } else if (errorCode(error, ['invalid_credentials'])) setFailure(WRONG_PAIR);
         else setFailure(accessFailure(error, LOG_IN_FAILED));
       },
     });
@@ -92,7 +73,7 @@ export function LogInPage({search}: LogInPageProps) {
           const refusal = reauthFailure(error);
           if (refusal) setCodeProblem(refusal.message);
           else if (errorCode(error, ['invalid_credentials'])) {
-            refusePair();
+            setFailure(WRONG_PAIR);
             codeStep.back();
           } else setFailure(accessFailure(error, LOG_IN_FAILED));
         },
@@ -100,29 +81,23 @@ export function LogInPage({search}: LogInPageProps) {
     );
   };
 
-  const keepEmail = () => {
-    const {href, state} = router.history.location;
-    router.history.replace(href, {...state, logInEmail: getValues('email')});
-    router.history.flush();
-  };
+  const keepEmail = () => typedEmail.keep(getValues('email'));
 
   const submit = (
-    <>
-      <FormMessage message={failure} room={LOG_IN_ROOM} />
-      <Button type='submit' busy={isPending} busyLabel='Logging in…' data-testid='login-submit'>
-        Log in
-      </Button>
-    </>
+    <Button type='submit' busy={isPending} busyLabel='Logging in…' data-testid='login-submit'>
+      Log in
+    </Button>
   );
 
   if (codeStep.shown)
     return (
       <AccessPage
         title='Enter your code'
-        intro={<p>Two-factor authentication is on for this account.</p>}
+        intro='Two-factor authentication is on for this account.'
         onBack={codeStep.back}
+        onHelp={keepEmail}
       >
-        <form onSubmit={sendCode} noValidate>
+        <StepForm onSubmit={sendCode} message={failure} action={submit}>
           <CodeField
             label='Code from your authenticator app'
             value={code}
@@ -131,45 +106,47 @@ export function LogInPage({search}: LogInPageProps) {
               setCodeProblem(undefined);
               setFailure(null);
             }}
-            failure={{text: codeProblem, room: CODE_PROBLEMS}}
+            failure={{text: codeProblem}}
             refused={codeProblem !== undefined}
             busy={isPending}
             offersBackupCode
             autoFocus
           />
-          {submit}
-        </form>
+        </StepForm>
       </AccessPage>
     );
 
   return (
-    <AccessPage title='Log in to Wisp'>
-      <form onSubmit={handleSubmit(sendPair)} noValidate>
-        <div className='flex flex-col gap-5'>
-          <EmailField
-            {...register('email', {setValueAs: emptyAsMissing, onChange: onTyped})}
-            problem={errors.email?.message}
-            aria-invalid={errors.email !== undefined || isWrongPair || undefined}
-            busy={isPending}
-            data-testid='login-email-input'
-          />
-          <PasswordField
-            {...register('password', {setValueAs: emptyAsMissing, onChange: onTyped})}
-            label='Password'
-            labelAction={
-              <TextLink to='/reset-password' data-testid='forgot-password-link'>
-                Forgot your password?
-              </TextLink>
-            }
-            autoComplete='current-password'
-            failure={{text: errors.password?.message, room: [WRONG_PAIR, ...PASSWORD_PROBLEMS]}}
-            refused={isWrongPair}
-            busy={isPending}
-          />
-        </div>
-        {submit}
-      </form>
-      <AccessLinks>
+    <AccessPage title='Log in to Wisp' hasRibbon onHelp={keepEmail}>
+      <StepForm
+        onSubmit={handleSubmit(sendPair)}
+        message={failure}
+        messageId={messageId}
+        action={submit}
+      >
+        <EmailField
+          {...field('email')}
+          problem={errors.email?.message}
+          aria-invalid={errors.email !== undefined || isWrongPair || undefined}
+          busy={isPending}
+          data-testid='login-email-input'
+        />
+        <PasswordField
+          {...field('password')}
+          label='Password'
+          labelAction={
+            <TextLink height='label' to='/reset-password' data-testid='forgot-password-link'>
+              Forgot your password?
+            </TextLink>
+          }
+          autoComplete='current-password'
+          failure={{text: errors.password?.message}}
+          {...(isWrongPair && {'aria-invalid': true, 'aria-describedby': messageId})}
+          refused={isWrongPair}
+          busy={isPending}
+        />
+      </StepForm>
+      <StepLinks keepsNoteRoom>
         <p>
           Don&apos;t have an account?{' '}
           <InlineLink
@@ -180,10 +157,7 @@ export function LogInPage({search}: LogInPageProps) {
             Sign up
           </InlineLink>
         </p>
-        <TextLink to='/help' onClick={keepEmail}>
-          Help
-        </TextLink>
-      </AccessLinks>
+      </StepLinks>
     </AccessPage>
   );
 }

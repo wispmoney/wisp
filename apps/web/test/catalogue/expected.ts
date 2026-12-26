@@ -1577,8 +1577,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, opacity: '0.5'},
       wide: {height: 40},
     },
-    {sample: 'text-field-action', part: 'button', ...paint('color', ACTION)},
-    {sample: 'text-field-action', both: {height: 90}, wide: {height: 74}},
+    {sample: 'text-field-action', part: 'a', ...paint('color', ACTION)},
+    {sample: 'text-field-action', both: {height: 70.95}, wide: {height: 64.95}},
     {
       sample: 'field',
       part: 'label',
@@ -1701,11 +1701,33 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {
       sample: 'password-action',
-      part: 'div > div > button',
+      part: '[data-beside] > a',
       both: {height: 44, fontSize: 14.8},
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    ...['password-hint-beside', 'field-hint-beside'].map((sample) => ({
+      sample,
+      part: 'label + span',
+      both: {fontSize: 12.64},
+      ...paint('color', INK_QUIET),
+    })),
+    {
+      sample: 'failure-words',
+      part: 'svg',
+      both: {width: 14.08, height: 14.08},
+      ...paint('color', COLOURS.negative),
+    },
+    {
+      sample: 'failure-width',
+      part: ':scope > span',
+      both: {position: 'absolute'},
+    },
+    ...['password-action-short', 'password-action-long'].map((sample) => ({
+      sample,
+      part: '[role=alert]:not(:empty)',
+      ...paint('color', COLOURS.negative),
+    })),
     {
       sample: 'code',
       part: 'button',
@@ -1879,8 +1901,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'form-message',
       part: ':scope > div',
-      both: {height: 46.53, fontFamily: GEIST, fontSize: 12.8},
-      wide: {height: 32},
+      both: {height: 32, fontFamily: GEIST, fontSize: 12.8},
     },
     {
       sample: 'form-message-failure',
@@ -3004,7 +3025,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page-roomy',
       opener: 'step-page-roomy-open',
-      part: '.step-lead > :last-child',
+      part: '.step-lead > div:last-child > :last-child',
       both: {height: 185.8},
       wide: {height: 226.48},
     },
@@ -3039,7 +3060,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-long-open',
       part: 'h1',
       both: {height: 310.38},
-      wide: {height: 440.72},
+      wide: {height: 342.78},
     },
     {
       sample: 'scroll-page',
@@ -3047,6 +3068,78 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-page-scroller]',
       both: {scrollPaddingTop: 12, scrollPaddingBottom: 94},
       wide: {scrollPaddingBottom: 12},
+    },
+  ],
+  'Page with a form': [
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form > div:first-child',
+      both: {rowGap: 21},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: '.ribbon-edge',
+      both: {width: 390},
+      wide: {width: 576.97},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form + div > div:first-child',
+      both: {height: 68},
+    },
+    {
+      sample: 'step-form',
+      opener: 'step-form-open',
+      part: 'form + div > div:first-child p',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form-low',
+      opener: 'step-form-low-open',
+      part: 'form + div > div:first-child',
+      both: {height: 68},
+    },
+    {
+      sample: 'step-form-low',
+      opener: 'step-form-low-open',
+      part: '.step-ribbon',
+      both: {height: 0},
+      wide: {height: 31.01},
+    },
+    {
+      sample: 'step-form-intro',
+      opener: 'step-form-intro-open',
+      part: '#step-form-problem',
+      both: {height: 32},
+    },
+    {
+      sample: 'step-form-intro',
+      opener: 'step-form-intro-open',
+      part: '#step-form-problem [role=alert] span',
+      both: {fontSize: 12.8},
+    },
+    {
+      sample: 'step-form-links',
+      opener: 'step-form-links-open',
+      part: '.step-body [role=alert] span',
+      both: {fontSize: 12.8},
+    },
+    {
+      sample: 'step-form-links',
+      opener: 'step-form-links-open',
+      part: '.step-body .page-lines',
+      both: {fontSize: 14.4, rowGap: 22, textAlign: 'center'},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form-button',
+      opener: 'step-form-button-open',
+      part: '.step-body > div',
+      both: {height: 53.6},
     },
   ],
   Ribbon: [

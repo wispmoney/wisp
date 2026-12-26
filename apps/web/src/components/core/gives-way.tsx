@@ -4,11 +4,29 @@ import {type ReactNode, useEffect, useRef} from 'react';
 import {cn} from '@/utils/cn';
 
 export type FailureInPlace = {text: string | undefined; room: readonly [string, ...string[]]};
+export type GrowingFailure = Pick<FailureInPlace, 'text'> & Partial<FailureInPlace>;
 
 const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
 
+export const FailureWords = ({text}: {text: string}) => (
+  <span className='font-text'>
+    {ICON}
+    {text}
+  </span>
+);
+
+export const FailureWidth = ({text}: {text: string}) => (
+  <span
+    aria-hidden
+    data-words={text}
+    className='invisible absolute font-text whitespace-nowrap after:content-[attr(data-words)]'
+  >
+    {ICON}
+  </span>
+);
+
 type GivesWayProps = {
-  failure: FailureInPlace;
+  failure: GrowingFailure;
   id?: string;
   announced?: boolean;
   className?: string;
@@ -35,7 +53,7 @@ export function GivesWay({
       >
         {children}
       </span>
-      {room.map((words) => (
+      {room?.map((words) => (
         <span
           key={words}
           aria-hidden
@@ -46,12 +64,7 @@ export function GivesWay({
         </span>
       ))}
       <span id={id} role={announced ? 'alert' : undefined} className='text-negative'>
-        {text !== undefined && (
-          <>
-            {ICON}
-            {text}
-          </>
-        )}
+        {text !== undefined && <FailureWords text={text} />}
       </span>
     </span>
   );

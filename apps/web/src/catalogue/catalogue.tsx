@@ -763,7 +763,7 @@ export function Catalogue() {
                 data-force='focus'
                 to='/privacy'
               >
-                Official addresses
+                What Wisp stores
               </TextLink>
               <TextLink look='quiet' data-sample='link-quiet-current' aria-current='page' to='/'>
                 Contact support

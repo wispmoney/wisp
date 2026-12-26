@@ -554,11 +554,9 @@ export async function recordAuthPageEntrances(page: Page) {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
           if (!(node instanceof Element)) continue;
-          const heading = node.id === 'auth-title' ? node : node.querySelector('#auth-title');
+          const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
-          const form = node.matches('section[aria-labelledby="auth-title"]')
-            ? node
-            : node.querySelector('section[aria-labelledby="auth-title"]');
+          const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
           if (form) record('form', form);
         }
     }).observe(document, {childList: true, subtree: true});

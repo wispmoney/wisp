@@ -1,27 +1,24 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES, type Account} from '@wisp/contracts';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
 
 import {Button, ButtonLink, TextLink} from '@/components/core/button';
 import {PasswordField} from '@/components/core/field';
-import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
-import {PASSWORD_PROBLEMS} from '@/types/validation';
+import type {FormMessageContent} from '@/components/core/form-message';
+import {StepForm, StepLinks} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 import {REFUSED, refuseField} from '@/utils/reauth';
 
 import {usePasswordResetVerify} from '../../api/use-password-reset-verify';
+import {useAccessForm} from '../../hooks/use-access-form';
 import {
   type PasswordResetVerifyDto,
   passwordResetVerifyDtoSchema,
 } from '../../types/password-reset-verify.dto';
-import {accessFailure, accessFailureRoom} from '../../utils/access-failure';
-import {emptyAsMissing} from '../../utils/typed-value';
-import {AccessLinks, AccessPage, Address} from '../access-page';
+import {accessFailure} from '../../utils/access-failure';
+import {AccessPage, Address} from '../access-page';
 import {AccountForPasswordManager} from '../account-for-password-manager';
 
 const RESET_FAILED = "Couldn't reset your password. Try again.";
-const RESET_ROOM = accessFailureRoom(RESET_FAILED);
 
 type ResetPasswordVerifyProps = {
   token: string;
@@ -32,13 +29,13 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
   const {verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const {
-    register,
+    field,
     handleSubmit,
     setError,
     formState: {errors},
-  } = useForm<PasswordResetVerifyDto>({
-    resolver: zodResolver(passwordResetVerifyDtoSchema),
+  } = useAccessForm(passwordResetVerifyDtoSchema, {
     defaultValues: {token},
+    onTyped: () => setFailure(null),
   });
 
   const onSubmit = (reset: PasswordResetVerifyDto) => {
@@ -57,12 +54,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
     return (
       <AccessPage
         title='Password reset successful'
-        intro={
-          <p>
-            Every device was logged out, and your access tokens no longer work. Log in with your new
-            password.
-          </p>
-        }
+        intro='Every device was logged out, and your access tokens no longer work. Log in with your new password.'
       >
         <ButtonLink to='/login' data-testid='return-to-login-link'>
           Go to log in
@@ -74,16 +66,16 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
     return (
       <AccessPage
         title={AUTH_ERROR_COPY.invalid_token.title}
-        intro={<p>{AUTH_ERROR_COPY.invalid_token.description}</p>}
+        intro={AUTH_ERROR_COPY.invalid_token.description}
       >
         <ButtonLink to='/reset-password' data-testid='request-new-link'>
           Request a new link
         </ButtonLink>
-        <AccessLinks>
+        <StepLinks>
           <TextLink to='/login' data-testid='return-to-login-link'>
             Log in
           </TextLink>
-        </AccessLinks>
+        </StepLinks>
       </AccessPage>
     );
 
@@ -91,43 +83,41 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
     <AccessPage
       title='Choose a new password'
       intro={
-        <p>
+        <>
           For <Address>{email}</Address>
-        </p>
+        </>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <StepForm
+        onSubmit={handleSubmit(onSubmit)}
+        message={failure}
+        action={
+          <Button
+            type='submit'
+            busy={isPending}
+            busyLabel='Resetting password…'
+            data-testid='reset-button'
+          >
+            Reset password
+          </Button>
+        }
+      >
         <AccountForPasswordManager email={email} />
         <PasswordField
-          {...register('newPassword', {
-            setValueAs: emptyAsMissing,
-            onChange: () => setFailure(null),
-          })}
+          {...field('newPassword')}
           label='New password'
-          hint='Use at least 8 characters.'
+          hintBeside='Use at least 8 characters.'
           autoComplete='new-password'
-          failure={{
-            text: errors.newPassword?.message,
-            room: [...PASSWORD_PROBLEMS, AUTH_ERROR_MESSAGES.password_unchanged],
-          }}
+          failure={{text: errors.newPassword?.message}}
           refused={errors.newPassword?.type === REFUSED}
           busy={isPending}
         />
-        <FormMessage message={failure} room={RESET_ROOM} />
-        <Button
-          type='submit'
-          busy={isPending}
-          busyLabel='Resetting password…'
-          data-testid='reset-button'
-        >
-          Reset password
-        </Button>
-      </form>
-      <AccessLinks>
+      </StepForm>
+      <StepLinks>
         <TextLink to='/login' data-testid='return-to-login-link'>
           Return to log in
         </TextLink>
-      </AccessLinks>
+      </StepLinks>
     </AccessPage>
   );
 }
