@@ -139,13 +139,13 @@ export const COLOURS: Record<string, Themed> = {
   positive: POSITIVE,
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
   attention: ATTENTION,
-  'sample-brand': {light: '#9244b3', dark: '#d298f0', lightWide: '#9244b3', darkWide: '#d298f0'},
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
     lightWide: '#f4f0f2',
     darkWide: '#efeff1',
   },
+  'logo-plate': {light: '#ffffff', dark: '#efeff1', lightWide: '#ffffff', darkWide: '#efeff1'},
   'ribbon-hem': {light: '#54152f', dark: '#842648', lightWide: '#54152f', darkWide: '#842648'},
   'ribbon-back': {light: '#832149', dark: '#b83866', lightWide: '#832149', darkWide: '#b83866'},
   'ribbon-turn': {light: '#bc4168', dark: '#ed759b', lightWide: '#bc4168', darkWide: '#ed759b'},
@@ -462,7 +462,44 @@ const statLines = ['figure-stat', 'figure-stat-fitted'].map((sample) => ({
   wide: {lineHeight: 22.27},
 }));
 
+const GROCERIES = {
+  light: '#038654',
+  dark: '#65c692',
+  lightWide: '#038654',
+  darkWide: '#65c692',
+};
+
+const SOLID_MARKS: [string, Themed][] = [
+  ['mark-payment', GROCERIES],
+  ['mark-merchant', GROCERIES],
+  ['mark-payment-neutral', INK_QUIET],
+  ['mark-merchant-neutral', INK_QUIET],
+];
+
 export const COMPONENTS: Record<string, Expectation[]> = {
+  Marks: [
+    ...SOLID_MARKS.map(([sample, colour]) => ({
+      sample,
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
+    })),
+    {
+      sample: 'mark-logo',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', COLOURS['logo-plate']),
+    },
+    {
+      sample: 'mark-tag',
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      light: {color: '#6c86cd'},
+      dark: {color: '#6e8cd8'},
+    },
+  ],
   'Primary button': [
     {
       sample: 'primary',

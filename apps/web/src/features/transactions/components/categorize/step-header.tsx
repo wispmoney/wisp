@@ -5,9 +5,8 @@ import type {ReactNode, Ref} from 'react';
 import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
 import {SteadyIdentity} from '@/components/core/identity';
+import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {cn} from '@/utils/cn';
-
-import {IdentityMark} from '../details/details-step';
 
 const tone = (incoming: boolean) => (incoming ? 'text-positive' : 'text-ink');
 
@@ -30,7 +29,16 @@ export function StepHeader({
 }) {
   return (
     <SteadyIdentity
-      mark={<IdentityMark transaction={payment} />}
+      mark={
+        <MerchantMark
+          merchant={{
+            name: title,
+            logoUrl: payment.merchantLogoUrl,
+            mainCategory: payment.category,
+          }}
+          size='identity'
+        />
+      }
       title={title}
       titleRef={titleRef}
       amountRef={figureRef}

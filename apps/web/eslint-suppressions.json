@@ -306,11 +306,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/merchant-logo-tile.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/banking/components/picker-parts.tsx": {
     "design/values": {
       "count": 12

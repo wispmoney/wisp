@@ -7,7 +7,7 @@ import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchList} from '@/components/core/search-list';
 import {tagSaveFailure, useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
-import {TagDot} from '@/features/banking/components/tag-pill';
+import {TagMark} from '@/features/banking/components/tag-mark';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
@@ -36,7 +36,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
   const name = query.trim();
   const items = (tags ?? [])
     .filter((tag) => tag.name.toLowerCase().includes(name.toLowerCase()))
-    .map((tag) => ({value: tag.id, label: tag.name, mark: <TagDot color={tag.color} />}));
+    .map((tag) => ({value: tag.id, label: tag.name, mark: <TagMark color={tag.color} />}));
   const exists = tags?.some((tag) => tag.name.toLowerCase() === name.toLowerCase());
   const create = async () => {
     setFailure(null);

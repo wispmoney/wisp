@@ -2,10 +2,8 @@ import {Dumbbell, House, ShoppingBasket, Tv, Zap} from 'lucide-react';
 import {useState} from 'react';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
-import {Mark} from '@/components/core/mark';
+import {LogoMark, Mark} from '@/components/core/mark';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
-import {LogoImage} from '@/features/banking/components/merchant-logo-tile';
-import {logoSize} from '@/features/banking/utils/logo-size';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
@@ -20,7 +18,7 @@ function due(count: number, amount: FittingTexts, isLate = false): PaymentDay {
   return {
     marks: Array.from({length: count}, (_, index) => {
       const Icon = ICONS[index % ICONS.length];
-      return <Mark key={index} size='cell' icon={<Icon />} />;
+      return <Mark key={index} solid size='cell' icon={<Icon />} />;
     }),
     amount,
     isLate,
@@ -41,9 +39,7 @@ const PAYMENTS = new Map([
 ]);
 
 const logoMarks = (logos: SampleLogo[]) =>
-  logos.map((logo, index) => (
-    <LogoImage key={index} src={sampleLogoUrl(logo)} className={logoSize('cell')} />
-  ));
+  logos.map((logo, index) => <LogoMark key={index} src={sampleLogoUrl(logo)} size='cell' />);
 
 function withLogos(count: number, amount: FittingTexts, isLate = false): PaymentDay {
   const logos = Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]);

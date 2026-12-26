@@ -62,6 +62,7 @@ import {longestOf} from '@/utils/figure-text';
 import {CalendarParts} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
+import {MarkParts} from './marks';
 import {
   Chapter,
   ForcedWithin,
@@ -132,8 +133,8 @@ const COLOURS = [
   'positive',
   'negative',
   'attention',
-  'sample-brand',
   'bank-mark-plate',
+  'logo-plate',
   'ribbon-hem',
   'ribbon-back',
   'ribbon-turn',
@@ -1168,6 +1169,8 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
       </Chapter>
+
+      <MarkParts />
 
       <Chapter id='rows' title='Rows'>
         <div className='grid gap-x-12 wide:grid-cols-2'>

@@ -5,7 +5,7 @@ import {useLayoutEffect, useRef} from 'react';
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
-import {CategoryMark, MerchantMark, SeriesMark} from '@/features/banking/components/merchant-mark';
+import {CategoryMark, PaymentMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {PriceChange} from '@/features/banking/components/price-change';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -98,7 +98,7 @@ function OneOffCategory({item}: {item: StandsOutItem}) {
 
 function ItemMark({item}: {item: StandsOutItem}) {
   if ('series' in item) return <SeriesMark series={item.series} />;
-  if ('transaction' in item) return <MerchantMark transaction={item.transaction} />;
+  if ('transaction' in item) return <PaymentMark transaction={item.transaction} />;
   return (
     <CategoryMark
       size='row'

@@ -20,7 +20,7 @@ The phone comes first, not as a small desktop: held in one hand, often for ten s
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**; dark isn't light inverted.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
-- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name. The made-up merchant in Settings has its own colour.
+- **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
@@ -76,6 +76,14 @@ A phone sheet and a desktop panel or popover show one content and share its unfi
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
+
+## Marks
+
+A round mark starts a row and only decorates. One shared part draws each kind.
+
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without any category the circle is grey, with a question mark for a payment.
+- **A category or a tag by itself** (`CategoryMark`, `TagMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle. A tag is a dot only inside a small label or beside running text.
+- **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions
 

@@ -4,7 +4,7 @@ import {
   BANK_TRANSACTION_UNCATEGORIZED,
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
-import {Landmark, Tag} from 'lucide-react';
+import {Landmark} from 'lucide-react';
 import {useState} from 'react';
 
 import {Choice} from '@/components/core/choice';
@@ -17,6 +17,7 @@ import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
+import {TagMark} from '@/features/banking/components/tag-mark';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
@@ -297,7 +298,7 @@ export function TagsPane({filters, onChange}: PaneProps) {
       items={(tags ?? []).map((tag) => ({
         value: tag.id,
         label: tag.name,
-        mark: <Mark size='choice' icon={<Tag />} />,
+        mark: <TagMark color={tag.color} />,
       }))}
       empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
       value={filters.tagIds ?? []}

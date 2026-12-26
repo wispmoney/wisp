@@ -1,7 +1,7 @@
 import {PreviewRow} from '@/components/core/preview-row';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {MerchantMark} from '@/features/banking/components/merchant-mark';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 
@@ -73,7 +73,7 @@ export function BulkTotalsStep({
         {rows.slice(0, EXAMPLES).map((row) => (
           <li key={row.id}>
             <PreviewRow
-              leading={<MerchantMark transaction={row} size='preview' />}
+              leading={<PaymentMark transaction={row} size='preview' />}
               title={resolveBankTransactionDisplayTitle(row)}
               detail={[shortDate(row.date, true), rowAccount(row)].filter(Boolean).join(' · ')}
               value={signedAmount(Number(row.amount), row.currency)}

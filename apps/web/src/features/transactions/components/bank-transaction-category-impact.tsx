@@ -14,7 +14,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {useUpdateBankTransactionCategory} from '@/features/banking/api/use-update-bank-transaction-category';
 import type {CategoryDraft} from '@/features/banking/components/bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
-import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {useEscapeBeforeSheet} from '@/features/banking/use-escape-before-sheet';
 import {
   formatBankTransactionCategory,
@@ -116,7 +116,8 @@ function RowFacts({
 }) {
   return (
     <>
-      <MerchantLogoTile
+      <PaymentMark
+        size='older'
         transaction={{
           merchantLogoUrl: logoUrl,
           category: row.category,
