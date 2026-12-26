@@ -1,6 +1,13 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
-import {animationsSettled, atLargeText, atUsualText, boxOf, fingerOn} from '../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  fingerOn,
+  scrollSettled,
+} from '../utils/layout';
 import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 import {
   PHONE,
@@ -174,6 +181,7 @@ test.describe('reading a chart', () => {
         await finger.moveTo({y: at(0.2).y - 160});
         await finger.lift();
         await expect.poll(scrolled).toBeGreaterThan(top + 60);
+        await scrollSettled(page.locator('html'));
         await expect(chart).toHaveAttribute('aria-valuetext', first);
 
         at = await inside(chart);
