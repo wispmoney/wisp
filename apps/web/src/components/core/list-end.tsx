@@ -25,11 +25,14 @@ type ListEndProps = {
 
 const AHEAD = '0px 0px 800px 0px';
 
-function ListEdge({shown, onNear}: {shown: number; onNear: () => void}) {
+type ListEdgeProps = {shown: number; isWatched?: boolean; onNear: () => void};
+
+function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
   const edge = useRef<HTMLSpanElement>(null);
   const near = useEffectEvent(onNear);
   useEffect(() => {
-    const node = edge.current!;
+    const node = edge.current;
+    if (!node || !isWatched) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) near();
@@ -38,8 +41,8 @@ function ListEdge({shown, onNear}: {shown: number; onNear: () => void}) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [shown]);
-  return <span ref={edge} aria-hidden className='-mt-px block h-px' />;
+  }, [shown, isWatched]);
+  return <span ref={edge} aria-hidden className='block h-px' />;
 }
 
 const LIST_END = 'font-text text-detail text-ink-quiet';
@@ -73,7 +76,9 @@ export function ListEnd({pages, loaded, total, pageSize, noun, cells, failure}: 
   const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
   return (
     <div data-list-end className={LIST_END}>
-      {waiting && <ListEdge shown={loaded} onNear={() => void fetchNextPage()} />}
+      {hasNextPage && (
+        <ListEdge shown={loaded} isWatched={waiting} onNear={() => void fetchNextPage()} />
+      )}
       {isFetchingNextPage && <RowBones count={2} cells={cells} />}
       <p role='status' className='sr-only'>
         {isFetchingNextPage && `Loading more ${noun}`}

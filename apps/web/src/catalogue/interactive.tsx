@@ -952,7 +952,9 @@ function TabsDemo() {
               </p>
             </TabPanel>
             <TabPanel value='income'>
-              <p className='py-3 font-text text-copy text-ink-soft'>Income up to and including 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>
+                Income up to and including 18 June.
+              </p>
             </TabPanel>
           </Tabs>
         </div>

@@ -1773,9 +1773,6 @@ export function Catalogue() {
               <div data-sample='list-end-loaded'>
                 <LoadedListEnd shown={120} total={120} noun='merchants' onMore={() => undefined} />
               </div>
-              <div data-sample='list-end-loaded-more'>
-                <LoadedListEnd shown={50} total={120} noun='merchants' onMore={() => undefined} />
-              </div>
               <div data-sample='list-end-cells'>
                 <ListEnd
                   cells
