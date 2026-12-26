@@ -1,6 +1,8 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {useMemo} from 'react';
 
+import {useKnownSize} from '@/hooks/use-known-size';
+
 import {transactionAccountName} from '../utils/bank-account-name';
 import {useAccountNames} from './use-account-names';
 import {useHeldBankConnections} from './use-held-bank-connections';
@@ -14,6 +16,9 @@ export type ActiveBankAccount = {
 
 type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
   Parameters<typeof transactionAccountName>[0];
+
+const countAccounts = (rows: NamedByAccount[]) =>
+  new Set(rows.map(({bankAccountId}) => bankAccountId)).size;
 
 export const useActiveBankAccounts = () => {
   const {bankConnections, failure, isPending} = useHeldBankConnections();
@@ -30,8 +35,11 @@ export const useActiveBankAccounts = () => {
 
   const accountNameOf = (transaction: NamedByAccount) =>
     names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
-  const rowAccount = (transaction: NamedByAccount) =>
-    accounts.length < 2 ? null : accountNameOf(transaction);
+  const count = useKnownSize('active-accounts', bankConnections && accounts.length) ?? 0;
+  const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) => {
+    const known = bankConnections ? count : Math.max(count, countAccounts(rows));
+    return known < 2 ? null : accountNameOf(transaction);
+  };
 
   const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 

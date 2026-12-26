@@ -151,7 +151,10 @@ export function SelectionBar({
           aria-label='Cancel selection'
           disabled={isCancelDisabled}
           onClick={onCancel}
-          className={cn(BAR_BUTTON, 'min-w-touch disabled:opacity-50')}
+          className={cn(
+            BAR_BUTTON,
+            'min-w-touch disabled:opacity-50 max-wide:mr-1.5 max-wide:-ml-1.5',
+          )}
         >
           <X aria-hidden />
         </button>

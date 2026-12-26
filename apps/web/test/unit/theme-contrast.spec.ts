@@ -376,7 +376,6 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
   {fg: 'action', on: GROUNDS, min: GRAPHIC, job: 'the focus outline'},
   {fg: 'spending', on: ['paper'], min: GRAPHIC, job: 'the spending line'},
   {fg: 'usual', on: ['paper'], min: GRAPHIC, job: 'the usual line'},
-  {fg: 'paper', on: ['sample-brand'], min: GRAPHIC, job: 'the made-up merchant’s icon'},
 ];
 
 for (const context of CONTEXTS) {
@@ -413,6 +412,39 @@ for (const context of CONTEXTS) {
         mixed(mark.get('background-color')!, context, () => colour),
       );
       return ratio < GRAPHIC ? [`${name}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
+    expect(failures).toEqual([]);
+  });
+}
+
+for (const context of CONTEXTS) {
+  test(`every tag's icon stands out on its own pale circle: ${contextName(context)}`, () => {
+    const [circle, icon] = [
+      utilityRule('mark-tone').get('background-color')!,
+      utilityRule('mark-tag').get('color')!,
+    ];
+    const failures = TAGS.flatMap((tag) => {
+      const tone = () => utility(`tag-${tag}`, context.theme);
+      const ratio = contrast(mixed(icon, context, tone), mixed(circle, context, tone));
+      return ratio < GRAPHIC ? [`${tag}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
+    expect(failures).toEqual([]);
+  });
+
+  test(`a letter reads on the solid circle of every category: ${contextName(context)}`, () => {
+    const mark = utilityRule('mark-solid');
+    expect(mark.get('background-color')).toBe('var(--tone, var(--color-ink-quiet))');
+    expect(mark.get('color')).toBe('var(--color-paper)');
+    const paper = designColour('paper', context);
+    const failures = [
+      {name: 'no category', colour: designColour('ink-quiet', context)},
+      ...CATEGORIES.map((category) => ({
+        name: category,
+        colour: utility(`category-${category}`, context.theme),
+      })),
+    ].flatMap(({name, colour}) => {
+      const ratio = contrast(paper, colour);
+      return ratio < TEXT ? [`${name}: ${ratio.toFixed(2)}:1, needs ${TEXT}:1`] : [];
     });
     expect(failures).toEqual([]);
   });

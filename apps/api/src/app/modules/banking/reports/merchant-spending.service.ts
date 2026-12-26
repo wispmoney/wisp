@@ -104,7 +104,15 @@ type VariantRow = {
 	countedDays: string[];
 };
 
-type SpendingRow = {key: string; date: string; category: BankTransactionCategoryFilterValue; cents: bigint};
+type SpendingRow = {key: string; date: string; cents: bigint};
+type CategoryAmount = {key: string; category: BankTransactionCategoryFilterValue; cents: bigint};
+
+type GroupScope = {
+	range?: {from?: string; to?: string};
+	category?: BankTransactionCategoryFilterValue;
+	bankAccountIds?: Report['bankAccountIds'];
+	shownAccountsOnly?: boolean;
+};
 
 type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
@@ -124,9 +132,8 @@ export class MerchantSpendingService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
-		const groups = (
-			await this.findGroups(accountId, undefined, {range: {from, to}, category, shownAccountsOnly: true})
-		)
+		const scope: GroupScope = {range: {from, to}, category, shownAccountsOnly: true};
+		const groups = (await this.findGroups(accountId, undefined, scope))
 			.filter(
 				(group) =>
 					!needle ||
@@ -135,15 +142,18 @@ export class MerchantSpendingService {
 					),
 			)
 			.sort(compareSpent);
-		const page = await this.withLogos(accountId, groups.slice(offset, offset + limit));
+		const page = groups.slice(offset, offset + limit);
+		await Promise.all([this.withLogos(accountId, page), this.withMainCategories(accountId, page, scope)]);
 		return {baseCurrency, merchants: page.map(toListItem), total: groups.length};
 	}
 
 	async get(owner: ReportingOwner, groupId: string): Promise<MerchantGroup> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const [group] = await this.withLogos(accountId, await this.findGroups(accountId, [groupId]));
+		const groups = await this.findGroups(accountId, [groupId]);
+		const [group] = groups;
 		if (!group) throw merchantError(404, 'merchant_not_found');
+		await Promise.all([this.withLogos(accountId, groups), this.withMainCategories(accountId, groups)]);
 		const {spentCents: _spentCents, logoColor: _logoColor, ...response} = group;
 		return {...response, baseCurrency};
 	}
@@ -286,7 +296,11 @@ export class MerchantSpendingService {
 			this.countRows(accountId, shownIds, start, through ?? start, bankAccountIds),
 		]);
 		const byId = new Map(groups.map((group) => [group.id, group]));
-		const mainCategories = findMainCategories(rows.filter(({date}) => date >= start));
+		await this.withMainCategories(
+			accountId,
+			shownIds.flatMap((groupId) => byId.get(groupId) ?? []),
+			{range: {from: start, to: through ?? start}, bankAccountIds},
+		);
 		const merchants = shown.flatMap(([groupId, spending]): MerchantRankingItem[] => {
 			const group = byId.get(groupId);
 			if (!group) return [];
@@ -298,7 +312,7 @@ export class MerchantSpendingService {
 					logoUrl: group.logoUrl,
 					logoColor: group.logoColor,
 					count: counts.get(groupId) ?? 0,
-					mainCategory: mainCategories.get(groupId) ?? null,
+					mainCategory: group.mainCategory,
 					isNew: group.firstPaymentDate !== null && group.firstPaymentDate >= start,
 					...compareSpending(spending, periods, earlier.get(groupId)),
 				},
@@ -330,41 +344,22 @@ export class MerchantSpendingService {
 		const rows = await query
 			.select(SQL_MERCHANT_GROUP, 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
-			.addSelect(SQL_CATEGORY_KEY, 'category')
 			.addSelect(`SUM(-${SQL_BASE_AMOUNT_CENTS})::text`, 'spent')
 			.andWhere('"transaction"."merchantKey" IS NOT NULL')
 			.groupBy('1')
 			.addGroupBy('2')
-			.addGroupBy('3')
-			.getRawMany<{
-				key: string | null;
-				date: string;
-				category: BankTransactionCategoryFilterValue;
-				spent: string;
-			}>();
-		return rows.flatMap(({key, date, category, spent}) =>
-			key === null ? [] : [{key, date, category, cents: BigInt(spent)}],
-		);
+			.getRawMany<{key: string | null; date: string; spent: string}>();
+		return rows.flatMap(({key, date, spent}) => (key === null ? [] : [{key, date, cents: BigInt(spent)}]));
 	}
 
 	private async findGroups(
 		accountId: string,
 		groupIds?: readonly string[],
-		{
-			range,
-			category,
-			bankAccountIds,
-			shownAccountsOnly = false,
-		}: {
-			range?: {from?: string; to?: string};
-			category?: BankTransactionCategoryFilterValue;
-			bankAccountIds?: Report['bankAccountIds'];
-			shownAccountsOnly?: boolean;
-		} = {},
+		scope: GroupScope = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
 		// PostgreSQL: COLLATE "C" groups exactly like the deterministic default collation and sorts much faster.
-		const variants = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
+		const variants = this.queryRows(accountId, scope)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect(
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
@@ -398,12 +393,9 @@ export class MerchantSpendingService {
 			.addSelect(sqlDays(COUNTED), 'countedDays')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.groupBy('1');
-		const filters = {date: range, categories: category ? [category] : undefined};
-		applyBankTransactionFilters(variants, filters);
-		if (shownAccountsOnly) variants.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		// apps/api/docs/totals-and-reports.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
-		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
+		const payees = this.queryRows(accountId, scope)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect('"transaction"."counterpartyName"', 'payee')
 			.addSelect(displayName, 'displayName')
@@ -421,8 +413,6 @@ export class MerchantSpendingService {
 			.addGroupBy('2')
 			.addGroupBy('3')
 			.addGroupBy('4');
-		applyBankTransactionFilters(payees, filters);
-		if (shownAccountsOnly) payees.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		// PostgreSQL: a key compared in the default collation can use the merchants key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', ':accountId')} END`;
 		const grouped = this.bankTransactionRepository.manager
@@ -450,6 +440,33 @@ export class MerchantSpendingService {
 			variantsByGroup.set(row.groupId, variants);
 		}
 		return [...variantsByGroup.entries()].map(([id, rows]) => toGroup(id, rows, brandNames.get(id), payeeNames));
+	}
+
+	private queryRows(accountId: string, {range, category, bankAccountIds, shownAccountsOnly = false}: GroupScope) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+		applyBankTransactionFilters(query, {date: range, categories: category ? [category] : undefined});
+		return shownAccountsOnly ? query.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`) : query;
+	}
+
+	private async withMainCategories(accountId: string, groups: Group[], scope: GroupScope = {}): Promise<void> {
+		const groupOfKey = new Map(groups.flatMap(({id, variants}) => variants.map(({key}) => [key, id] as const)));
+		if (groupOfKey.size === 0) return;
+		const rows = await this.queryRows(accountId, scope)
+			.select(SQL_MERCHANT_KEY_NAME, 'key')
+			.addSelect(SQL_CATEGORY_KEY, 'category')
+			.addSelect(`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
+			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+			.andWhere(`${SQL_MERCHANT_KEY_NAME} = ANY(:keys::text[])`, {keys: [...groupOfKey.keys()]})
+			.groupBy('1')
+			.addGroupBy('2')
+			.getRawMany<{key: string; category: BankTransactionCategoryFilterValue; spent: string; received: string}>();
+		const amounts = (flow: 'spent' | 'received') =>
+			rows.map((row) => ({key: groupOfKey.get(row.key)!, category: row.category, cents: BigInt(row[flow])}));
+		const bySpending = findMainCategories(amounts('spent'));
+		const byIncome = findMainCategories(amounts('received'));
+		for (const group of groups) {
+			group.mainCategory = bySpending.get(group.id) ?? byIncome.get(group.id) ?? null;
+		}
 	}
 
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
@@ -568,6 +585,7 @@ function toGroup(
 		kind,
 		logoUrl: null,
 		logoColor: null,
+		mainCategory: null,
 		spentCents: paid - refunded,
 		spent: formatCents(paid - refunded),
 		received: formatCents(sum((row) => BigInt(row.received))),
@@ -639,8 +657,8 @@ function mostFrequentPayeeName(countsPerKey: Array<Map<string, number> | undefin
 }
 
 function toListItem(group: Group): MerchantGroupListItem {
-	const {id, name, kind, logoUrl, spent, received, count, lastDate} = group;
-	return {id, name, kind, logoUrl, spent, received, count, lastDate};
+	const {id, name, kind, logoUrl, mainCategory, spent, received, count, lastDate} = group;
+	return {id, name, kind, logoUrl, mainCategory, spent, received, count, lastDate};
 }
 
 function compareSpent(left: Group, right: Group): number {
@@ -648,7 +666,7 @@ function compareSpent(left: Group, right: Group): number {
 	return left.name.localeCompare(right.name);
 }
 
-function findMainCategories(rows: readonly SpendingRow[]): Map<string, BankTransactionCategory> {
+function findMainCategories(rows: readonly CategoryAmount[]): Map<string, BankTransactionCategory> {
 	const totals = new Map<string, Map<BankTransactionCategory, bigint>>();
 	for (const {key, category, cents} of rows) {
 		if (category === BANK_TRANSACTION_UNCATEGORIZED) continue;

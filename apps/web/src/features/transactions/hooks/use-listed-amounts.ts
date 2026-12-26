@@ -15,7 +15,7 @@ export function useListedAmounts(transactions: BankTransaction[]) {
   const main = reportingCurrencyKnown(settings) ? settings.data : 'loading';
   const items = transactions.map((transaction) => ({
     transaction,
-    account: rowAccount(transaction),
+    account: rowAccount(transaction, transactions),
     second: secondAmount(transaction, main),
   }));
   const longest = longestOf(

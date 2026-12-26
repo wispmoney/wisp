@@ -13,11 +13,11 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
-import {boxOf, layoutShifts, visibleText, wheelPage} from '../../utils/layout';
+import {boxOf, layoutShifts, setTextSize, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
-import {editChip, filterChip, showUncategorized} from '../../utils/transaction-filters';
+import {editChip, filterChip} from '../../utils/transaction-filters';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 const HISTORY_TOTALS =
@@ -29,7 +29,8 @@ const REVIEW_COUNTS = /\/bank-transactions\/review-counts$/;
 const LIST = /\/bank-transactions\?/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -41,14 +42,22 @@ const markOf = (mark: Locator) =>
 
 const markColours = (page: Page, category?: string) =>
   page.evaluate((name) => {
-    const probe = document.querySelector('main')!.appendChild(document.createElement('span'));
-    probe.style.color = name ? `var(--color-category-${name})` : 'var(--color-ink-soft)';
-    probe.style.backgroundColor = name
-      ? `color-mix(in srgb, var(--color-category-${name}) 12%, var(--color-paper))`
-      : 'var(--color-surface)';
-    const {color, backgroundColor} = getComputedStyle(probe);
-    probe.remove();
-    return {color, fill: backgroundColor};
+    const main = document.querySelector('main')!;
+    const looksOf = (color: string, backgroundColor: string) => {
+      const probe = main.appendChild(document.createElement('span'));
+      Object.assign(probe.style, {color, backgroundColor});
+      const computed = getComputedStyle(probe);
+      const looks = {color: computed.color, fill: computed.backgroundColor};
+      probe.remove();
+      return looks;
+    };
+    const tone = `var(--color-category-${name})`;
+    return {
+      pale: name
+        ? looksOf(tone, `color-mix(in srgb, ${tone} 12%, var(--color-paper))`)
+        : looksOf('var(--color-ink-soft)', 'var(--color-surface)'),
+      solid: looksOf('var(--color-paper)', name ? tone : 'var(--color-ink-quiet)'),
+    };
   }, category);
 
 function recordLedger(page: Page) {
@@ -157,7 +166,7 @@ test('groups the first fifty rows by day, newest first, each under its day’s t
   expect(await colorOf(list.dayTotals.nth(2))).toBe(await colorOf(list.dayTotals.first()));
 });
 
-test('marks each row’s category: a coloured mark and tile, and grey for an own transfer and one with no category', async ({
+test('marks each row’s category: a pale mark in its column and a solid one at the start, grey for an own transfer and one with no category', async ({
   page,
   bankData,
 }) => {
@@ -165,8 +174,8 @@ test('marks each row’s category: a coloured mark and tile, and grey for an own
   await expect(row(0).line).toHaveText('Shopping');
   await expect(row(0).categoryMark.locator('svg')).toBeVisible();
   const shopping = await markColours(page, 'shopping');
-  expect(await markOf(row(0).categoryMark)).toEqual(shopping);
-  expect(await markOf(row(0).tile)).toEqual(shopping);
+  expect(await markOf(row(0).categoryMark)).toEqual(shopping.pale);
+  expect(await markOf(row(0).tile)).toEqual(shopping.solid);
   const grey = await markColours(page);
   expect(grey).not.toEqual(shopping);
   for (const [index, label] of [
@@ -175,11 +184,11 @@ test('marks each row’s category: a coloured mark and tile, and grey for an own
   ] as const) {
     await expect(row(index).line).toHaveText(label);
     await expect(row(index).categoryMark.locator('svg')).toBeVisible();
-    expect(await markOf(row(index).categoryMark), label).toEqual(grey);
-    expect(await markOf(row(index).tile), label).toEqual(grey);
+    expect(await markOf(row(index).categoryMark), label).toEqual(grey.pale);
+    expect(await markOf(row(index).tile), label).toEqual(grey.solid);
   }
   await expect(row(1).line).toHaveText('Uncategorized');
-  expect(await markOf(row(1).categoryMark)).toEqual(grey);
+  expect(await markOf(row(1).categoryMark)).toEqual(grey.pale);
   expect(await row(1).categoryMark.innerHTML()).toBe(await row(3).categoryMark.innerHTML());
   expect((await boxOf(row(1).categoryMark)).width).toBe((await boxOf(row(0).categoryMark)).width);
 });
@@ -650,55 +659,78 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await expect(rowParts(list.rows.first()).open).toBeVisible();
 });
 
-for (const [screen, viewport] of Object.entries({
-  phone: {width: 390, height: 844},
-  desktop: {width: 1440, height: 900},
-}))
-  test(`on a ${screen}, a filter's totals that fail to load say so in their line until Try again brings them, and no row moves`, async ({
+for (const {width, isNoteUnderList} of [
+  {width: 320, isNoteUnderList: true},
+  {width: 390, isNoteUnderList: true},
+  {width: 1000, isNoteUnderList: false},
+  {width: 1440, isNoteUnderList: false},
+])
+  test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, however long they are and with a payment left out of them`, async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize(viewport);
+    test.slow();
+    await page.setViewportSize({width, height: 900});
     await bankData({
       accounts: [
         {
-          transactions: ['2026-11-10', '2026-11-09'].map((day, index) =>
-            shopRow(index, day, {category: 'NEEDS_REVIEW'}),
+          transactions: ['EUR', 'EUR', 'CHF'].map((currency, index) =>
+            shopRow(index, `2026-11-0${9 - index}`, {
+              category: 'NEEDS_REVIEW',
+              amount: '-444444444444.10',
+              currency,
+            }),
           ),
         },
       ],
     });
     await page.clock.setFixedTime(TODAY);
-    const loaded = page.waitForResponse(TOTALS);
-    await page.goto('/transactions');
-    await loaded;
-    const {rows, summary, categorize, totals} = transactionList(page);
-    await expect(rows).toHaveCount(2);
-    let failing = true;
-    await errorReply(page, TOTALS, {status: 404, when: () => failing});
-    await showUncategorized(page);
-    await expect(categorize).toBeVisible();
-    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
-    await expect(failure).toBeVisible();
-    const before = await boxOf(rows.first());
-    failing = false;
-    const release = await holdRequests(page, TOTALS);
+    const {rows, summary, categorize, totals, missingAmounts} = transactionList(page);
     const main = page.getByRole('main');
-    try {
-      await main.getByRole('button', {name: 'Try again'}).click();
-      await expect(main.getByRole('button', {name: 'Trying again…'})).toBeFocused();
+    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
+    const places = () => Promise.all([categorize, rows.first()].map(boxOf));
+    for (const size of ['100%', '150%']) {
+      await setTextSize(page, size);
+      let failing = true;
+      await errorReply(page, TOTALS, {status: 404, when: () => failing});
+      const firstAnswer = await holdRequests(page, TOTALS);
+      const currencyAnswer = await holdRequests(page, /\/reporting-currency$/);
+      await page.goto('/transactions?uncategorized=true');
+      let loading;
+      try {
+        await expect.poll(() => currencyAnswer.held.length).toBeGreaterThan(0);
+        await expect(rows).toHaveCount(3);
+        await expect(categorize).toBeVisible();
+        await expect.poll(() => firstAnswer.held.length).toBeGreaterThan(0);
+        loading = await places();
+      } finally {
+        currencyAnswer();
+        firstAnswer();
+      }
       await expect(failure).toBeVisible();
-      await expect(summary).toHaveCount(0);
-      await expect(totals.getByText('€')).toHaveCount(0);
-    } finally {
-      release();
+      expect(layoutShifts(loading, await places())).toEqual([]);
+      failing = false;
+      const secondAnswer = await holdRequests(page, TOTALS);
+      try {
+        await main.getByRole('button', {name: 'Try again'}).click();
+        await expect(main.getByRole('button', {name: 'Trying again…'})).toBeFocused();
+        await expect(failure).toBeVisible();
+        await expect(summary).toHaveCount(0);
+        await expect(totals.getByText('€')).toHaveCount(0);
+        expect(layoutShifts(loading, await places())).toEqual([]);
+      } finally {
+        secondAnswer();
+      }
+      await expect(summary).toBeVisible();
+      await expect(failure).toHaveCount(0);
+      expect(layoutShifts(loading, await places())).toEqual([]);
+      const [note, last] = await Promise.all([missingAmounts, rows.last()].map(boxOf));
+      expect(note.y >= last.y + last.height).toBe(isNoteUnderList);
+      await page.unrouteAll();
     }
-    await expect(summary).toBeVisible();
-    await expect(failure).toHaveCount(0);
-    expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
   });
 
-test('review counts that fail to load say so in their line until Try again brings them, and no row moves', async ({
+test('at 320px with 150% text, review counts that fail to load say so in their line until Try again brings them, and no row moves', async ({
   page,
   bankData,
 }) => {
@@ -709,16 +741,24 @@ test('review counts that fail to load say so in their line until Try again bring
   await page.clock.setFixedTime(TODAY);
   let failing = true;
   await errorReply(page, REVIEW_COUNTS, {status: 404, when: () => failing});
+  const release = await holdRequests(page, REVIEW_COUNTS);
+  await setTextSize(page, '150%');
   await page.goto('/transactions');
   const {rows} = transactionList(page);
-  await expect(rows).toHaveCount(1);
+  let loading;
+  try {
+    await expect(rows).toHaveCount(1);
+    loading = await boxOf(rows.first());
+  } finally {
+    release();
+  }
   const main = page.getByRole('main');
   const failure = main.getByRole('alert').filter({hasText: "Couldn't load what's uncategorized."});
   await expect(failure).toBeVisible();
-  const before = await boxOf(rows.first());
+  expect(layoutShifts(loading, await boxOf(rows.first()))).toEqual([]);
   failing = false;
   await main.getByRole('button', {name: 'Try again'}).click();
   await expect(main.getByRole('button', {name: '1 uncategorized', exact: true})).toBeVisible();
   await expect(failure).toHaveCount(0);
-  expect(layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
+  expect(layoutShifts(loading, await boxOf(rows.first()))).toEqual([]);
 });

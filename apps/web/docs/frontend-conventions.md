@@ -56,12 +56,11 @@ Code imports only from its own folder and from lower layers.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
 - A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`).
 
-## Merchant logo tiles
+## Merchant logos
 
-- Use `MerchantMark` for a transaction's leading tile and `SeriesMark` for a recurring payment's, including category and activity fallbacks.
-- The tile shows the original logo, unfiltered on the `bank-logo-plate`. With Category colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), it tints the logo instead. Every tile reads the choice live.
-- A tinted tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized.
-- Missing or failed images show the fallback glyph. Failure is keyed to the full source URL: new versions recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
+- `DESIGN.md`, "Marks", says which mark a row gets. `src/features/banking/components/merchant-mark.tsx` draws them; a recurring payment's is `SeriesMark`.
+- A logo loads as an ordinary `img` without `crossOrigin`, which would drop the API cookies.
+- A missing or failed image gives way to the mark without a logo. Failure is keyed to the source address, so a new version is tried. Never add merchant-specific artwork rules.
 
 ## Fonts
 

@@ -61,7 +61,8 @@ const offRows = (page: Page) =>
           row!.offsetHeight === height && box.width === size && box.height === size;
         const detail = row!.querySelector<HTMLElement>('[data-column="detail"]');
         const cut = detail?.offsetParent != null && detail.scrollWidth > detail.clientWidth + 1;
-        return cut || (!fits(60, 36) && !fits(44, 24));
+        const listed = window.innerWidth >= 1000 ? fits(51, 32) : fits(64, 39);
+        return cut || !(row!.matches('[data-series-key] > button') ? listed : fits(60, 36));
       })
       .map(({row}) => row!.getAttribute('aria-label') ?? row!.textContent),
   );

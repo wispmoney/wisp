@@ -4,19 +4,23 @@ import {
   BANK_TRANSACTION_UNCATEGORIZED,
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
-import {Landmark, Tag} from 'lucide-react';
 import {useState} from 'react';
 
-import {Choice} from '@/components/core/choice';
+import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {FieldPair} from '@/components/core/field-pair';
-import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
-import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
+import {useAccountArtwork} from '@/features/banking/api/use-account-artwork';
+import {
+  type ActiveBankAccount,
+  useActiveBankAccounts,
+} from '@/features/banking/api/use-active-bank-accounts';
+import {useTagOptions} from '@/features/banking/api/use-tag-options';
+import {AccountMark} from '@/features/banking/components/account-mark';
+import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
@@ -36,6 +40,8 @@ import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {
@@ -100,21 +106,31 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const loading = merchants.isPending || (chosenMissing && chosen.isPending);
+  const waitsForChosen = !merchants.isPending && chosenMissing && chosen.isPending;
+  const loading = merchants.isPending || waitsForChosen;
   const shown = loading
     ? []
     : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
-  const items = shown.map(({id, name}) => ({value: id, label: name}));
-  const empty = () => {
-    if (merchants.isError) return "Couldn't load merchants. Try again in a moment.";
-    if (loading) return 'Loading merchants…';
-    return query.trim() ? 'No matching merchant' : 'No merchants yet';
-  };
+  const items = shown.map((merchant) => ({
+    value: merchant.id,
+    label: merchant.name,
+    mark: <MerchantMark merchant={merchant} size='choice' />,
+  }));
+  const failure = useHeldFailure(waitsForChosen ? {...chosen, data: chosen.merchant} : merchants, {
+    scope: search,
+  });
   return (
     <SearchList
       label='Find merchant'
-      items={items}
-      empty={empty()}
+      items={failure ? [] : items}
+      empty={query.trim() ? 'No matching merchant' : 'No merchants yet'}
+      answer={{
+        pending: loading,
+        loading: 'Loading merchants…',
+        failed: "Couldn't load merchants",
+        failure,
+        searches: true,
+      }}
       value={filters.merchantGroup ?? null}
       onValueChange={(merchantGroup) => onChange({merchantGroup})}
       onQueryChange={(next) => setQuery(next.slice(0, MERCHANT_SEARCH_MAX_LENGTH))}
@@ -181,7 +197,12 @@ export function AmountPane({
         <div className='pt-3'>
           <FieldPair
             holds='amounts'
-            hint={`In ${currency}, for money in or out. Both limits are included.`}
+            hint={
+              <>
+                In {currency}, for money in or out.
+                <span className={cn(text.exact && 'invisible')}> Both limits are included.</span>
+              </>
+            }
             failure={{text: error, room: AMOUNT_ERRORS}}
           >
             {(wrongField) => (
@@ -194,7 +215,7 @@ export function AmountPane({
                   {...(minIsWrong && wrongField)}
                   onChange={(event) => onTextChange({...text, min: event.target.value})}
                 />
-                {!text.exact && (
+                <div className={cn(text.exact && 'invisible')}>
                   <TextField
                     label='At most'
                     inputMode='decimal'
@@ -203,7 +224,7 @@ export function AmountPane({
                     {...(!minIsWrong && wrongField)}
                     onChange={(event) => onTextChange({...text, max: event.target.value})}
                   />
-                )}
+                </div>
               </>
             )}
           </FieldPair>
@@ -214,41 +235,53 @@ export function AmountPane({
 }
 
 const SEARCHED_ACCOUNTS = 8;
+const BONES = 3;
 
 export function AccountPane({filters, onChange}: PaneProps) {
   const {accounts, isPending, failure} = useActiveBankAccounts();
+  const artwork = useAccountArtwork(accounts.map(({id}) => id));
+  const markOf = ({id, bankName}: ActiveBankAccount) => (
+    <AccountMark account={{bankName, artwork: artwork(id)}} />
+  );
+  const [fills] = useState(isPending || failure !== undefined);
   if (failure)
     return (
-      <div className='py-3'>
+      <div data-fills className='py-3'>
         <FailedLoad title="Couldn't load bank accounts" titleAs='h3' showsCode failure={failure} />
       </div>
     );
   if (isPending)
-    return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
+    return (
+      <div data-fills>
+        <ChoiceBones marked label='Loading accounts…' count={BONES} />
+      </div>
+    );
   if (accounts.length > SEARCHED_ACCOUNTS)
     return (
-      <SearchList
-        multiple
-        label='Find account'
-        items={accounts.map((account) => ({
-          value: account.id,
-          label: account.name,
-          keywords: account.bankName ?? undefined,
-          mark: <Mark size='choice' icon={<Landmark />} />,
-        }))}
-        empty='No matching account'
-        value={filters.bankAccountIds ?? []}
-        onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
-      />
+      <div data-fills={fills || undefined}>
+        <SearchList
+          multiple
+          label='Find account'
+          items={accounts.map((account) => ({
+            value: account.id,
+            label: account.name,
+            keywords: account.bankName ?? undefined,
+            mark: markOf(account),
+          }))}
+          empty='No matching account'
+          value={filters.bankAccountIds ?? []}
+          onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
+        />
+      </div>
     );
   return (
-    <div className='flex flex-col'>
+    <div data-fills={fills || undefined} className='flex flex-col'>
       {accounts.map((account) => (
         <Choice
           key={account.id}
           many
           checked={filters.bankAccountIds?.includes(account.id) ?? false}
-          mark={<Mark size='choice' icon={<Landmark />} />}
+          mark={markOf(account)}
           onClick={() =>
             onChange({bankAccountIds: orNone(toggled(filters.bankAccountIds, account.id))})
           }
@@ -284,17 +317,14 @@ export function TypePane({filters, onChange}: PaneProps) {
 }
 
 export function TagsPane({filters, onChange}: PaneProps) {
-  const {tags} = useGetTags();
+  const {tags, options, answer} = useTagOptions();
   return (
     <SearchList
       multiple
       label='Find tag'
-      items={(tags ?? []).map((tag) => ({
-        value: tag.id,
-        label: tag.name,
-        mark: <Mark size='choice' icon={<Tag />} />,
-      }))}
+      items={options}
       empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
+      answer={answer}
       value={filters.tagIds ?? []}
       onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}
     />

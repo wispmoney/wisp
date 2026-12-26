@@ -37,11 +37,13 @@ export function ChoiceBones({
   label,
   count,
   detailed = false,
+  marked = false,
   leadsOn = false,
 }: {
   label: string;
   count: number;
   detailed?: boolean;
+  marked?: boolean;
   leadsOn?: boolean;
 }) {
   return (
@@ -67,6 +69,7 @@ export function ChoiceBones({
           ) : (
             <>
               {leadsOn && <LineBone className='size-bank-mark' />}
+              {marked && <LineBone className='size-choice-mark' />}
               <span className='flex h-lh min-w-0 items-center'>
                 <LineBone className='h-3 w-28' />
               </span>

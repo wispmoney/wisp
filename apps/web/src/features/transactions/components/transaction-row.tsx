@@ -3,7 +3,7 @@ import {Circle, CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
 import {Row} from '@/components/core/row';
-import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
+import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useLongPress} from '@/hooks/use-long-press';
 import {cn} from '@/utils/cn';
@@ -85,7 +85,7 @@ export function TransactionRow({
                 : 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
             )}
           >
-            <MerchantMark transaction={transaction} />
+            <PaymentMark transaction={transaction} />
           </span>
         }
         cells={[

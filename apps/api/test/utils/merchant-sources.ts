@@ -148,7 +148,7 @@ const LOGO_DEV: Record<string, LogoDevResult> = {
 	'exampleshop.test': {status: 'later', retryAfterMs: DAY_MS},
 };
 
-export function plainArtwork(size: number, background: string): Promise<Buffer> {
+function plainArtwork(size: number, background: string): Promise<Buffer> {
 	return sharp({create: {width: size, height: size, channels: 4, background}})
 		.png()
 		.toBuffer();

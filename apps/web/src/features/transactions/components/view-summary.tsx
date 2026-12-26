@@ -9,7 +9,7 @@ import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, signedAmount} from '../utils/lines';
+import {countLabel, signedAmount, summaryFigure} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
@@ -39,14 +39,7 @@ export function MetaSummary({
   cashFlows: BankTransactionFilterParams['cashFlows'];
 }) {
   const currency = totals.baseCurrency;
-  const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
-  const figure = () => {
-    if (!currency) return null;
-    if (only === 'SPENDING') return {label: 'Spent', text: formatMoney(totals.spending, currency)};
-    if (only === 'INCOME') return {label: 'Received', text: formatMoney(totals.income, currency)};
-    return {label: 'Left over', text: signedAmount(Number(totals.net), currency)};
-  };
-  const money = figure();
+  const money = currency && summaryFigure(totals, currency, cashFlows);
   return (
     <span data-testid='bank-transactions-summary-strip' className='min-w-0 py-2'>
       {countLabel(totals.count)}

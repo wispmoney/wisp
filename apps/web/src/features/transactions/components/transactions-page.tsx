@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
@@ -33,6 +33,7 @@ import {PageTitle} from '@/components/core/page-title';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
+import {GroupBones} from '@/components/shared/group-bones';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -51,6 +52,7 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -61,6 +63,7 @@ import {useRowSelection} from '@/hooks/use-row-selection';
 import {useSettingsView} from '@/hooks/use-settings-view';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {offlineReason} from '@/utils/offline-reason';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
@@ -68,10 +71,9 @@ import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
-import {offlineReason} from '../utils/details';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear} from '../utils/lines';
+import {countLabel, isWithinYear, longestSummary} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -79,6 +81,7 @@ import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
+import {ListMeta} from './list-meta';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, MissingAmounts, ViewTotals} from './view-summary';
 
@@ -89,10 +92,13 @@ declare module '@tanstack/react-router' {
 }
 
 const PAGE_SIZE = 50;
+const ROWS_IN_A_DAY = [2, 1, 3, 2];
 const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
+const TOTALS_FAILED = "Couldn't load the totals";
+const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -117,6 +123,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     sort,
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
+  const currency = useReportingCurrency().data?.currency ?? null;
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
@@ -279,10 +286,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
-  const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
+  useLayoutEffect(() => {
+    if (toCategorize === 0 && categorizeButton.current?.matches(':focus'))
+      heading.current!.focus({preventScroll: true});
+  }, [toCategorize]);
+  const categorize = (filters.uncategorized || filters.waiting) && (
     <Button
       ref={categorizeButton}
       variant='text'
+      className={cn('justify-self-start', toCategorize === 0 && 'invisible')}
       icon={<Layers />}
       onClick={() =>
         void navigate({
@@ -299,15 +311,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (isFiltered) {
       if (!settled || noMatches) return null;
       if (totalsFailure)
-        return (
-          <FailedLoad
-            size='line'
-            isInRow
-            title="Couldn't load the totals"
-            failure={totalsFailure}
-            className='min-w-0 flex-1'
-          />
-        );
+        return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
         totals &&
         !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
@@ -320,15 +324,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         </Button>
       );
     if (countsFailure)
-      return (
-        <FailedLoad
-          size='line'
-          isInRow
-          title="Couldn't load what's uncategorized"
-          failure={countsFailure}
-          className='min-w-0 flex-1'
-        />
-      );
+      return <FailedLoad size='line' isInRow title={COUNTS_FAILED} failure={countsFailure} />;
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
       return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
@@ -421,8 +417,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           canSelect={isListCurrent}
           disabled={picking}
           onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
-          order={sortLabel(sort)}
-          onSort={openSorting}
+          sort={sort}
+          onSort={applySort}
+          onSorting={openSorting}
         />
       </div>
     </header>
@@ -431,11 +428,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const list = () => {
     if (isPending || (rows.length === 0 && !settled))
       return (
-        <div aria-busy className='pt-2'>
+        <div aria-busy>
           <span className='sr-only' role='status'>
             Loading transactions
           </span>
-          <RowBones count={8} cells />
+          {sort.by === 'date' ? (
+            <GroupBones counts={ROWS_IN_A_DAY} cells />
+          ) : (
+            <RowBones count={8} cells />
+          )}
         </div>
       );
     if (rows.length === 0) return emptyState();
@@ -496,6 +497,20 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     />
   );
 
+  const missingAmounts = !wide &&
+    isFiltered &&
+    filters.baseAmount !== 'MISSING' &&
+    (settled || isError) &&
+    totals &&
+    !totalsPlaceholder && (
+      <div
+        inert={picking || undefined}
+        className={cn('pt-3 text-center font-text text-meta empty:hidden', picking && 'opacity-80')}
+      >
+        <MissingAmounts totals={totals} />
+      </div>
+    );
+
   const main = () => {
     if (failure)
       return (
@@ -510,6 +525,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               </Button>
             )}
           </FailedLoad>
+          {missingAmounts}
         </>
       );
     if (isEmpty)
@@ -524,21 +540,23 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         {header}
         {searchLine}
         <GroupTop below={toolbar}>
-          <div
-            inert={picking || undefined}
-            className={cn(
-              '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
-              picking && '[&_button]:opacity-80',
-            )}
+          <ListMeta
+            inactive={picking}
+            failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
+            longest={
+              isFiltered
+                ? longestSummary({
+                    currency: currency ?? 'EUR',
+                    cashFlows: filters.cashFlows,
+                    loaded: rows,
+                    total,
+                  })
+                : undefined
+            }
+            action={categorize}
           >
             {metaStart()}
-            {isFiltered &&
-              totals &&
-              !totalsPlaceholder &&
-              filters.baseAmount !== 'MISSING' &&
-              !wide && <MissingAmounts totals={totals} />}
-            {categorize}
-          </div>
+          </ListMeta>
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
             <Card
               data-testid='waiting-note'
@@ -570,6 +588,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           )}
           {bulkEditing}
           {list()}
+          {missingAmounts}
         </GroupTop>
       </>
     );
@@ -589,7 +608,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <div
         ref={setDetailsHost}
         data-testid='bank-transaction-inspector'
-        className={transactionId ? 'flex max-h-side-height min-h-0 flex-1 flex-col' : 'hidden'}
+        className={
+          transactionId
+            ? 'flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none'
+            : 'hidden'
+        }
       />
       {totalsSide}
     </>
@@ -637,7 +660,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <Categorize
         open={Boolean(searchParams.oneByOne)}
         list={categorizeList}
-        opener={() => (categorizeButton.current?.isConnected ? categorizeButton : heading).current}
+        opener={() =>
+          (toCategorize > 0 && categorizeButton.current ? categorizeButton : heading).current
+        }
         onClose={() =>
           router.history.location.state.oneByOneOpened
             ? router.history.back()
@@ -654,17 +679,21 @@ function MoreMenu({
   canSelect,
   disabled,
   onSelect,
-  order,
+  sort,
   onSort,
+  onSorting,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
   canSelect: boolean;
   disabled: boolean;
   onSelect: (opener: HTMLElement | null) => void;
-  order: string;
-  onSort: (opener: HTMLElement | null) => void;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
+  onSorting: (opener: HTMLElement | null) => void;
 }) {
+  const wide = useWide();
+  const [sorts, setSorts] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
   const lastBulkEdit = useMenuUndo();
@@ -672,6 +701,26 @@ function MoreMenu({
   return (
     <Menu
       title='Transactions'
+      onOpenChange={(open) => {
+        if (open) setSorts(false);
+      }}
+      step={
+        sorts
+          ? {
+              title: SORT_BY,
+              content: (close) => (
+                <SortPane
+                  sort={sort}
+                  onChange={(next) => {
+                    close();
+                    onSort(next);
+                  }}
+                />
+              ),
+              onBack: () => setSorts(false),
+            }
+          : null
+      }
       trigger={<IconButton ref={trigger} label='More' icon={<Ellipsis />} disabled={disabled} />}
     >
       {lastBulkEdit && (
@@ -686,9 +735,13 @@ function MoreMenu({
       )}
       <MenuItem
         icon={<ArrowDownUp />}
-        value={order}
+        value={sortLabel(sort)}
         opensDialog
-        onSelect={() => requestAnimationFrame(() => onSort(trigger.current))}
+        opensStep
+        onSelect={() => {
+          if (wide) requestAnimationFrame(() => onSorting(trigger.current));
+          else setSorts(true);
+        }}
       >
         {SORT_BY}
       </MenuItem>

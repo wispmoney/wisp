@@ -15,8 +15,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
-import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {CategoryMark} from '@/features/banking/components/merchant-mark';
+import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
@@ -42,12 +41,6 @@ import {
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import type {Step} from './transaction-details';
-
-export function IdentityMark({transaction}: {transaction: BankTransaction}) {
-  if (transaction.merchantLogoUrl)
-    return <MerchantLogoTile transaction={transaction} className={cn(IDENTITY_MARK, 'border-0')} />;
-  return <CategoryMark transaction={transaction} size='row' className={IDENTITY_MARK} />;
-}
 
 const FLASH_MS = 2400;
 
@@ -140,7 +133,7 @@ export function DetailsStep({
         <Identity
           mark={
             <span className={cn('flex', message && 'invisible')}>
-              <IdentityMark transaction={transaction} />
+              <PaymentMark transaction={transaction} size='identity' />
             </span>
           }
           title={title}

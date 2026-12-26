@@ -1,4 +1,4 @@
-import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction, type Tag} from '@wisp/contracts';
+import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
@@ -15,13 +15,8 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {
-  tagSaveFailure,
-  useCreateTag,
-  useUpdateNote,
-  useUpdateTransactionTags,
-} from '../api/use-notes-and-tags';
-import {TagPicker} from './tag-picker';
+import {useUpdateNote, useUpdateTransactionTags} from '../api/use-notes-and-tags';
+import {FindOrAddTag} from './find-or-add-tag';
 import {TagPill} from './tag-pill';
 
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
@@ -109,8 +104,14 @@ function Note({transaction}: {transaction: BankTransaction}) {
 
 function Tags({transaction}: {transaction: BankTransaction}) {
   const {updateTransactionTags} = useUpdateTransactionTags();
-  const {createTag} = useCreateTag();
   const [open, setOpen] = useState(false);
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = open;
+    return () => {
+      isShown.current = false;
+    };
+  }, [open]);
   const phone = useIsMobile();
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
   const [wanted, setWanted] = useState<string[] | null>(null);
@@ -131,19 +132,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       setWanted(null);
     }
   };
-  const toggle = (tag: Tag) => {
-    const now = current();
-    void save(now.includes(tag.id) ? now.filter((id) => id !== tag.id) : [...now, tag.id]);
-  };
-  const create = async (name: string) => {
-    try {
-      const tag = await createTag({name});
-      await save([...current(), tag.id]);
-    } catch (error) {
-      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
-      if (failure) notice.failure(failure);
-    }
-  };
 
   const trigger = (
     <Button variant='quiet' size='sm' className='h-8'>
@@ -151,12 +139,14 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       Add tag
     </Button>
   );
-  const picker = (sheet: boolean) => (
-    <TagPicker
-      selectedIds={ids}
-      onPick={toggle}
-      onCreate={(name) => void create(name)}
-      sheet={sheet}
+  const picker = (
+    <FindOrAddTag
+      multiple
+      value={ids}
+      onValueChange={(tagIds) => void save(tagIds)}
+      onCreated={({id}) => void save([...current(), id])}
+      isShown={() => isShown.current}
+      onUnseenFailure={(name, text) => notice.failure(text, {description: name})}
     />
   );
 
@@ -184,12 +174,15 @@ function Tags({transaction}: {transaction: BankTransaction}) {
               <PickerSheetContent
                 ref={escapeRef}
                 onEscapeKeyDown={escapeToTopmost}
+                onPaper
                 data-testid='add-tag-sheet'
                 title='Tags'
                 description='Choose the tags for this transaction, or create one'
               >
                 <div className='flex h-[78dvh] min-h-0 flex-col'>
-                  <div className='flex min-h-0 flex-1 flex-col'>{picker(true)}</div>
+                  <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3'>
+                    {picker}
+                  </div>
                   <div className='border-t p-3'>
                     <Button className='h-11 w-full' onClick={() => setOpen(false)}>
                       Done
@@ -203,12 +196,13 @@ function Tags({transaction}: {transaction: BankTransaction}) {
               <PopoverTrigger asChild>{trigger}</PopoverTrigger>
               <PopoverContent
                 align='start'
-                className='w-72 p-0'
+                aria-label='Tags'
+                className='h-96 w-80 overflow-y-auto overscroll-contain bg-paper px-4 py-3'
                 onOpenAutoFocus={(event) => {
                   if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
                 }}
               >
-                {picker(false)}
+                {picker}
               </PopoverContent>
             </Popover>
           )}

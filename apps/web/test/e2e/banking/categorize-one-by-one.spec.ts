@@ -14,7 +14,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {errorReply, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -31,6 +31,7 @@ import {
   storeTheme,
   swipeDrawerDown,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {refocus} from '../../utils/saved-data';
 import {pressUntil} from '../../utils/transaction-category';
@@ -140,7 +141,6 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     });
     const walk = await openFromList(page, viewport);
     const header = (await boxOf(walk.header)).height;
-
     expect(
       await walk.root.evaluate((element) => element.contains(document.activeElement)),
       'focus starts in the dialog',
@@ -187,6 +187,10 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     const ids = bankAccounts[0].transactionIds;
     const filings = recordFilings(page);
     const walk = await openFromList(page, viewport);
+    await expect(walk.header.getByTestId('merchant-logo-tile')).toHaveCSS(
+      'background-color',
+      await themeColour(page, 'category-groceries'),
+    );
     const isWide = viewport === DESKTOP;
     await expect(walk.allCategories.locator('svg.lucide-chevron-down')).toBeVisible({
       visible: !isWide,
@@ -412,6 +416,42 @@ test('Categorize closes from its button, Escape, a press outside and Back, and f
     await categorize.click();
     await expect(walk.merchant(MARKET)).toBeVisible();
   }
+});
+
+test('with nothing left, focus goes to the title when Categorize closes after the new count arrives', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [open(0, '2026-11-10', MARKET)]}]});
+  const walk = await openFromList(page, DESKTOP);
+  await walk.search.fill('trave');
+  const counted = page.waitForResponse(/\/review-counts$/);
+  await walk.category('Travel').click();
+  await counted;
+  await walk.finish.click();
+  await expect(walk.root).toHaveCount(0);
+  await expect(transactionList(page).title).toBeFocused();
+});
+
+test('with nothing left, focus moves from Categorize to the title when the new count arrives after it closes', async ({
+  page,
+  bankData,
+}) => {
+  const {categorize, title} = transactionList(page);
+  await bankData({accounts: [{transactions: [open(0, '2026-11-10', MARKET)]}]});
+  const walk = await openFromList(page, DESKTOP);
+  await walk.search.fill('trave');
+  const release = await holdRequests(page, /\/review-counts$/);
+  try {
+    await walk.category('Travel').click();
+    await walk.finish.click();
+    await expect(walk.root).toHaveCount(0);
+    await expect(categorize).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(categorize).toBeHidden();
+  await expect(title).toBeFocused();
 });
 
 test('a link straight to Categorize closes to the uncategorized rows, leaving no entry Back would reopen', async ({

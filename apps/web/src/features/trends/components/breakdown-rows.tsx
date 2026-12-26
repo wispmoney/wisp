@@ -6,19 +6,17 @@ import {
   type SpendingComparison,
   isBankTransactionCategory,
 } from '@wisp/contracts';
-import {Tag as TagIcon} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Figure, FigureRoom} from '@/components/core/figure';
-import {Mark} from '@/components/core/mark';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
+import {TagMark} from '@/features/banking/components/tag-mark';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {categoryDrill, flowDrill} from '@/features/banking/utils/drill-links';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
-import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
@@ -225,15 +223,7 @@ export function MerchantRows({
           key: merchant.id,
           label: merchant.name,
           cents,
-          mark: (
-            <MerchantMark
-              transaction={{
-                merchantLogoUrl: merchant.logoUrl,
-                category: merchant.mainCategory,
-                cashFlowTreatment: 'EXPENSE',
-              }}
-            />
-          ),
+          mark: <MerchantMark merchant={merchant} />,
           share: isShare(share) ? share : null,
           change: spending ? rowChange(merchant, spending, comparison) : null,
           link,
@@ -288,12 +278,7 @@ export function TagRows({
             key: tag.id,
             label: tag.name,
             cents,
-            mark: (
-              <Mark
-                icon={<TagIcon />}
-                tone={TAG_COLOR_META[tag.color].color as `var(--color-${string})`}
-              />
-            ),
+            mark: <TagMark color={tag.color} size='row' />,
             share: shareOf(cents),
             change: spending ? rowChange(tag, spending, comparison) : null,
             link: linkOptions({

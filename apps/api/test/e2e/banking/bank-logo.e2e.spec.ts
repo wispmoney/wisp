@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
+import {LogoCache} from '@modules/banking/bank-logos/logo-cache';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 
@@ -140,6 +141,55 @@ describe('bank logo delivery', () => {
 			message: BANK_LOGO_ERROR_MESSAGES.bank_logo_not_found,
 		});
 		await agent.get('/bank-connections/aspsps/logos/XX/AA').expect(404);
+	});
+
+	describe('the cache of converted logos', () => {
+		const PREFIX = 'logo-cache-test:';
+		const INDEX = `${PREFIX}index`;
+		let redis: Redis;
+		beforeEach(async () => {
+			redis = app.get<Redis>(REDIS);
+			await redis.del(...(await redis.keys(`${PREFIX}*`)), INDEX);
+		});
+
+		it('makes an image once for concurrent requests, and again after a cache failure', async () => {
+			const cache = new LogoCache(redis);
+			const create = jest.fn(() => Promise.resolve(Buffer.from('image')));
+			const read = () => cache.getOrCreate(PREFIX, 'shared', create);
+
+			const images = await Promise.all(Array.from({length: 8}, read));
+			for (const image of [...images, await read()]) expect(image).toEqual(Buffer.from('image'));
+			expect(create).toHaveBeenCalledTimes(1);
+			expect(await redis.ttl(`${PREFIX}shared`)).toBeGreaterThan(0);
+			expect(await redis.ttl(`${PREFIX}shared`)).toBeLessThanOrEqual(7 * 24 * 60 * 60);
+
+			for (const operation of ['getBuffer', 'eval'] as const) {
+				await redis.del(`${PREFIX}shared`);
+				const fault = jest
+					.spyOn(redis, operation)
+					.mockRejectedValueOnce(new Error('Synthetic cache failure') as never);
+				try {
+					await expect(read()).rejects.toThrow('Synthetic cache failure');
+					expect(await read()).toEqual(Buffer.from('image'));
+				} finally {
+					fault.mockRestore();
+				}
+			}
+		});
+
+		it('keeps at most 256 images, dropping the oldest', async () => {
+			const full = Array.from({length: 256}, (_, index) => `${PREFIX}${index}`);
+			const fill = redis.multi();
+			for (const [index, key] of full.entries()) fill.set(key, 'image', 'EX', 60).zadd(INDEX, index, key);
+			await fill.exec();
+
+			await new LogoCache(redis).getOrCreate(PREFIX, 'newest', () => Promise.resolve(Buffer.from('image')));
+
+			expect(await redis.zcard(INDEX)).toBe(256);
+			expect(await redis.exists(full[0])).toBe(0);
+			expect(await redis.exists(full[1], `${PREFIX}newest`)).toBe(2);
+			expect(await redis.ttl(INDEX)).toBeGreaterThan(0);
+		});
 	});
 
 	async function forgetCachedLogos(): Promise<void> {

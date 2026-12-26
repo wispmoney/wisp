@@ -22,7 +22,7 @@ import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
 import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
 import {BankTransactionDetails, BankTransactionDetailsSkeleton} from './bank-transaction-details';
-import {MerchantLogoTile} from './merchant-logo-tile';
+import {PaymentMark} from './merchant-mark';
 
 const SCROLL_AREA =
   'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain';
@@ -221,7 +221,7 @@ export function BankTransactionDetailsPanel({
               )}
               tile={
                 transaction ? (
-                  <MerchantLogoTile transaction={transaction} className='size-7' />
+                  <PaymentMark transaction={transaction} size='effect' />
                 ) : (
                   isLoading && <Bone className='size-7 shrink-0 rounded-full' />
                 )

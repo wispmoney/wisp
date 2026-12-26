@@ -10,12 +10,14 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  filterPanel,
   rowParts,
   test,
   transactionDetails,
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -30,7 +32,8 @@ import {
   wheelPage,
 } from '../../utils/layout';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"ASC"}')}`;
 
@@ -114,6 +117,41 @@ for (const width of [1440, 390])
       expect(await placesOf(page), `${filter} removed`).toEqual(places);
     }
   });
+
+test('a row names its account before the accounts have loaded, so its tag stays in place when they do', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: ['Example Current', 'Example Savings'].map((name, index) => ({
+      name,
+      transactions: [
+        shopRow(index, `2026-11-0${9 - index}`, {
+          tags: [{name: 'Example trip', color: 'blue' as const}],
+        }),
+      ],
+    })),
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  const {rows} = transactionList(page);
+  const lines = rowParts(rows).line;
+  const named = [
+    /^Groceries · Example Current · Example trip$/,
+    /^Groceries · Example Savings · Example trip$/,
+  ];
+  const release = await holdRequests(page, /\/bank-connections$/);
+  try {
+    await page.goto('/transactions');
+    await expect(lines).toHaveCount(2);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(lines).toHaveText(named);
+  } finally {
+    release();
+  }
+  await expect(filterPanel(page).trigger).toBeVisible();
+  await expect(lines).toHaveText(named);
+});
 
 test('a day has a total from two payments on, also when the list has loaded only the first of them', async ({
   page,

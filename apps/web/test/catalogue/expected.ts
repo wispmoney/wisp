@@ -13,6 +13,7 @@ export type Measured = Partial<{
   paddingLeft: number;
   paddingBottom: number;
   marginLeft: number;
+  marginTop: number;
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
@@ -142,13 +143,13 @@ export const COLOURS: Record<string, Themed> = {
   positive: POSITIVE,
   negative: {light: '#98411d', dark: '#ffac75', lightWide: '#98411d', darkWide: '#ffac75'},
   attention: ATTENTION,
-  'sample-brand': {light: '#9244b3', dark: '#d298f0', lightWide: '#9244b3', darkWide: '#d298f0'},
   'bank-mark-plate': {
     light: '#f4f0f2',
     dark: '#efeff1',
     lightWide: '#f4f0f2',
     darkWide: '#efeff1',
   },
+  'logo-plate': {light: '#ffffff', dark: '#efeff1', lightWide: '#ffffff', darkWide: '#efeff1'},
   'ribbon-hem': {light: '#54152f', dark: '#842648', lightWide: '#54152f', darkWide: '#842648'},
   'ribbon-back': {light: '#832149', dark: '#b83866', lightWide: '#832149', darkWide: '#b83866'},
   'ribbon-turn': {light: '#bc4168', dark: '#ed759b', lightWide: '#bc4168', darkWide: '#ed759b'},
@@ -465,7 +466,72 @@ const statLines = ['figure-stat', 'figure-stat-fitted'].map((sample) => ({
   wide: {lineHeight: 22.27},
 }));
 
+const GROCERIES = {
+  light: '#038654',
+  dark: '#65c692',
+  lightWide: '#038654',
+  darkWide: '#65c692',
+};
+
+const SOLID_MARKS: [string, Themed][] = [
+  ['mark-payment', GROCERIES],
+  ['mark-merchant', GROCERIES],
+  ['mark-payment-neutral', INK_QUIET],
+  ['mark-merchant-neutral', INK_QUIET],
+];
+
 export const COMPONENTS: Record<string, Expectation[]> = {
+  Marks: [
+    ...SOLID_MARKS.map(([sample, colour]) => ({
+      sample,
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
+    })),
+    {
+      sample: 'mark-logo',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', COLOURS['logo-plate']),
+    },
+    ...Object.entries({
+      cell: 23,
+      effect: 28,
+      bank: 31,
+      choice: 32,
+      preview: 33,
+      older: 36,
+      way: 44,
+    }).map(([size, width]) => ({sample: `mark-logo-${size}`, both: {width, height: width}})),
+    {
+      sample: 'mark-logo-target',
+      both: {width: 37, height: 37},
+      wide: {width: 32, height: 32},
+    },
+    {
+      sample: 'mark-logo-identity',
+      both: {width: 53, height: 53},
+      wide: {width: 42, height: 42},
+    },
+    {
+      sample: 'mark-letter',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('color', PAPER),
+    },
+    {sample: 'mark-older', both: {width: 36, height: 36}},
+    {
+      sample: 'mark-tag',
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      light: {color: '#6a81c4'},
+      dark: {color: '#849ddd'},
+      lightWide: {color: '#6a82c4'},
+      darkWide: {color: '#849ddd'},
+    },
+  ],
   'Primary button': [
     {
       sample: 'primary',
@@ -1323,6 +1389,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'filters-open',
+      part: 'header',
+      both: {marginTop: 0},
+      wide: {marginTop: 6},
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
       part: 'h2',
       both: {fontFamily: GEIST, fontSize: 17.44, fontWeight: '580', letterSpacing: -0.61},
       wide: {fontSize: 16.64, letterSpacing: -0.582},
@@ -1353,6 +1426,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
       ...paint('backgroundColor', PAPER),
     },
+    {
+      sample: SHEET,
+      opener: 'tall-open',
+      part: 'header',
+      both: {marginTop: 0},
+      wide: {marginTop: 8},
+    },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
       sample: SHEET,
@@ -1373,6 +1453,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Menu: [
     {
       sample: SHEET,
+      opener: 'menu-step-open',
+      part: 'h2',
+      both: {fontSize: 17.44},
+      wide: {fontSize: 16.64},
+    },
+    {
+      sample: SHEET,
       opener: 'menu-open',
       part: '[data-option]',
       both: {height: 53, fontSize: 15.2, fontWeight: '530', columnGap: 16},
@@ -1382,7 +1469,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'menu-open',
-      part: '[data-option][aria-haspopup] > :last-child',
+      part: '[data-option] > .ml-auto.text-right',
       both: {fontSize: 12.8, fontWeight: '420', textAlign: 'right'},
       ...paint('color', INK_QUIET),
     },
@@ -1417,6 +1504,28 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Choice list': [
     {
+      sample: 'search-loading',
+      part: '[role="status"] > :last-child',
+      both: {height: 51, columnGap: 12},
+      wide: {height: 44},
+    },
+    {
+      sample: 'search-loading',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 32, height: 32},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'search-tags',
+      part: '[role="option"] > :first-child',
+      both: {width: 32, height: 32},
+      light: {color: '#6a81c4'},
+      dark: {color: '#849ddd'},
+      lightWide: {color: '#6a82c4'},
+      darkWide: {color: '#849ddd'},
+    },
+    {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
+    {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child',
       both: {height: 52.3125, columnGap: 12},
@@ -1432,6 +1541,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child > :last-child',
       both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'choice-bones-marked',
+      part: '[role="status"] > :last-child',
+      both: {height: 51, columnGap: 12},
+      wide: {height: 44},
+    },
+    {
+      sample: 'choice-bones-marked',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 32, height: 32},
       ...paint('backgroundColor', SURFACE),
     },
     {
@@ -2143,6 +2264,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar',
+      part: '[aria-label="Cancel selection"]',
+      both: {width: 44, height: 44, marginLeft: -6, marginRight: 6},
+      wide: {marginLeft: 0, marginRight: 0},
+    },
+    {
+      sample: 'bar',
       part: '[role=status]',
       both: {fontFamily: GEIST, fontSize: 14.4, fontWeight: '555', lineHeight: 17.71},
       ...paint('color', INK),
@@ -2581,6 +2708,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'failed-beside-close', part: ':scope > div', both: {paddingRight: 40}},
     {sample: 'failed-page', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'failed-page', part: 'h2', both: {fontSize: 22.24}, ...paint('color', INK)},
+    {
+      sample: 'failed-line-room',
+      part: ':scope > span',
+      both: {fontSize: 12.8},
+    },
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [

@@ -7,19 +7,19 @@ import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {MerchantMark} from '@/features/banking/components/merchant-mark';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
+import {PaymentMerchantMark} from '@/features/merchants/components/payment-merchant-mark';
 import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
-import {IdentityMark} from './details-step';
 
 const PAGE_SIZE = 10;
 
@@ -46,6 +46,7 @@ export function HistoryStep({
 }) {
   const merchantGroupId = transaction.merchantGroupId!;
   const {merchant} = useGetMerchant(merchantGroupId);
+  const name = merchant?.name ?? resolveBankTransactionDisplayTitle(transaction);
   const {rowAccount} = useActiveBankAccounts();
   const pages = useGetMerchantTransactions(merchantGroupId);
   const failure = useHeldFailure(pages);
@@ -54,11 +55,9 @@ export function HistoryStep({
   return (
     <div className='flex flex-col'>
       <div className='flex items-center gap-3 pb-4'>
-        <IdentityMark transaction={transaction} />
+        <PaymentMerchantMark payment={transaction} name={name} size='identity' />
         <span className='min-w-0'>
-          <h3 className='truncate font-display text-target text-ink'>
-            {merchant?.name ?? resolveBankTransactionDisplayTitle(transaction)}
-          </h3>
+          <h3 className='truncate font-display text-target text-ink'>{name}</h3>
           {merchant && (
             <span className='block text-detail text-ink-quiet'>{merchantFacts(merchant)}</span>
           )}
@@ -78,7 +77,7 @@ export function HistoryStep({
           <li key={row.id}>
             <Row
               selected={row.id === transaction.id}
-              leading={<MerchantMark transaction={row} size='row' />}
+              leading={<PaymentMark transaction={row} />}
               title={shortDate(row.date, true)}
               detail={[formatBankTransactionCategory(row.category), rowAccount(row)]
                 .filter(Boolean)

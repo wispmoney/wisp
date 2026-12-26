@@ -17,13 +17,13 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOutOfSight} from '@/hooks/use-out-of-sight';
+import {offlineReason} from '@/utils/offline-reason';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {merchantTransactions} from '../../api/every-transaction';
 import {saveFailureRoom, type useCategorizeSave} from '../../hooks/use-categorize-save';
 import {useWhenAndWhere} from '../../hooks/use-when-and-where';
 import {type CategorizeStep, alreadyIn, totalOf, withAmountsIn} from '../../utils/categorize-steps';
-import {offlineReason} from '../../utils/details';
 import {isShortcut} from '../../utils/shortcut';
 import {CategoryChoiceMark} from '../details/category-step';
 import {Payments} from './payments';

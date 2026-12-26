@@ -5,10 +5,9 @@ import type {
   TagWithCount,
   TestBankDataRequest,
   TestBankDataResponse,
-  TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
+import {TODAY, history, paying} from '../../data/test-bank-data.data';
 import {
   API_URL,
   expect,
@@ -30,8 +29,9 @@ import {
   outOfReach,
   outside,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {recordQueries} from '../../utils/requests';
-import {editChip, filterChip} from '../../utils/transaction-filters';
+import {editChip, filterChip, openHistory, openLayer} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -56,19 +56,6 @@ const rowFill = (option: Locator) =>
   option.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
-async function openHistory(page: Page, size = {width: 1440, height: 900}, search = '') {
-  await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize(size);
-  await page.goto(`/transactions${search}`);
-}
-
-async function openLayer(page: Page) {
-  const layer = filterPanel(page);
-  await layer.trigger.click();
-  await animationsSettled(layer.root);
-  return layer;
-}
-
 const FILTERS = [
   'Dates',
   'Merchant',
@@ -79,9 +66,6 @@ const FILTERS = [
   'Tags',
   'Category source',
 ];
-
-const paying = (description: string, amount: string): TestBankTransactionInput =>
-  shopRow(0, '2026-11-01', {description, amount});
 
 async function merchantId(page: Page, name: string) {
   const response = await page.request.get(
@@ -217,9 +201,26 @@ test('picked categories show on the Category row until Reset, and reach the list
   await expect(page).not.toHaveURL(/categories=/);
 
   await layer.open('Category');
-  await layer.reset.click();
+  await expect(layer.reset).toBeEnabled();
+  await layer.reset.press('Enter');
+  await expect(layer.reset).toHaveAttribute('aria-disabled', 'true');
+  await expect(layer.reset).toBeFocused();
   await layer.back.click();
   await expect(layer.facet('Category')).toHaveText('CategoryAny');
+  await expect(layer.reset).toHaveAttribute('aria-disabled', 'true');
+
+  await layer.open('Dates');
+  await layer.choice('This month').click();
+  await layer.reset.press('Enter');
+  await expect(layer.root.locator('[aria-pressed="true"]')).toHaveText(['All time']);
+  await expect(layer.reset).toBeFocused();
+  await layer.open('Amount');
+  await layer.root.getByLabel('At most').fill('20');
+  await layer.back.click();
+  await expect(layer.reset).toBeEnabled();
+  await layer.reset.press('Enter');
+  await expect(layer.facet('Amount')).toHaveText('AmountAny');
+  await expect(layer.reset).toBeFocused();
 
   await layer.open('Category');
   for (const name of ['Home improvement', 'Taxes and government']) await layer.option(name).click();
@@ -243,7 +244,7 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   const accounts = layer.root.locator('[aria-pressed]');
   await expect(accounts).toHaveCount(3);
   await expect(layer.root.getByRole('combobox')).toHaveCount(0);
-  await expect(accounts.first()).toHaveText('Example Current');
+  await expect(accounts.first()).toHaveAccessibleName('Example Current');
   await expect.poll(async () => (await boxOf(layer.root)).height).toBeLessThan(fullHeight);
   expect(await scrollAreas(layer.root)).toBe(0);
   await accounts.nth(2).hover();
@@ -481,6 +482,8 @@ for (const width of [1440, 1000, 390, 320])
     await expect(chips).toHaveText(['Largest in first']);
 
     const layer = await openLayer(page);
+    await layer.open('Category');
+    await layer.option('Groceries').click();
     await layer.reset.click();
     await layer.close();
     await expect(chips).toHaveText(['Largest in first']);
@@ -557,7 +560,7 @@ test('with more than eight bank accounts, Account narrows them from a search box
   await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText([/Example account 7$/]);
   await search.fill('Example Bank');
-  await expect(panel.getByRole('option')).toHaveText(['Example Card']);
+  await expect(panel.getByRole('option')).toHaveAccessibleName('Example Card');
   await panel.getByRole('option').click();
   await filterPanel(page).close();
   await expect(page).toHaveURL(/bankAccountIds=/);
@@ -646,6 +649,15 @@ test('a merchant set by a link is listed once and ticked in Filters, also when t
   }
   await expect(options).toHaveCount(51);
   await expect(options.first()).toHaveText('Example Payer');
+  const [incomeMark, spendingMark] = [0, 1].map((nth) =>
+    options.nth(nth).getByTestId('merchant-logo-tile'),
+  );
+  await expect(incomeMark).toHaveAttribute('data-letter', 'E');
+  await expect(incomeMark).toHaveCSS(
+    'background-color',
+    await themeColour(page, 'category-groceries'),
+  );
+  await expect(spendingMark).toHaveAttribute('data-letter', 'E');
   await expect(options.nth(1)).toHaveText('Example Bakery');
   await expect(options.nth(2)).toHaveText('Example Bookshop');
   await expect(ticked).toHaveText(['Example Payer']);

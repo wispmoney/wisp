@@ -29,23 +29,33 @@ type FailedLoadProps = {
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
 );
 
+const LINE = 'font-text text-message text-pretty text-ink-soft';
+const RETRYING = 'Trying again…';
+
+export function FailedLineRoom({title}: {title: string}) {
+  return (
+    <span aria-hidden className={cn('invisible', LINE)}>
+      <span
+        data-words={loadFailureText(title, null)}
+        className='after:content-[attr(data-words)]'
+      />
+      <InlineAction>
+        <span data-words={RETRYING} className='after:content-[attr(data-words)]' />
+      </InlineAction>
+    </span>
+  );
+}
+
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
   const root = useRef<HTMLDivElement>(null);
   const {retrying, tries, retry} = useRetry(root, failure.retry);
   if (look.size === 'line')
     return (
-      <div
-        ref={root}
-        className={cn(
-          'font-text text-message text-pretty text-ink-soft',
-          !look.isInRow && 'py-3.5',
-          className,
-        )}
-      >
+      <div ref={root} className={cn(LINE, !look.isInRow && 'py-3.5', className)}>
         <span key={tries} role='alert'>
           {loadFailureText(title, failure.error)}
         </span>
-        <InlineAction data-retry busy={retrying} busyLabel='Trying again…' onClick={retry}>
+        <InlineAction data-retry busy={retrying} busyLabel={RETRYING} onClick={retry}>
           Try again
         </InlineAction>
       </div>

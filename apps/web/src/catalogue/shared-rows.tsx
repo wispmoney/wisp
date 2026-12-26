@@ -17,14 +17,13 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldBones, FoldLine} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
 import {
-  IDENTITY_MARK,
   Identity,
   IdentityBones,
   MarkRoom,
@@ -262,7 +261,7 @@ function PropertyRows() {
         <div data-sample='identity'>
           <Identity
             kind={{icon: <Receipt />, label: 'Card payment'}}
-            mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+            mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
             title='Example Market'
             caption='18 Jun 2026 · Daily spending'
             amount={
@@ -273,7 +272,7 @@ function PropertyRows() {
           />
         </div>
         <Identity
-          mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+          mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
           title={LONG_NAME}
           caption={UNBROKEN}
           amount={
@@ -289,7 +288,7 @@ function PropertyRows() {
       <Specimen state='The room its mark takes'>
         <div data-sample='mark-room'>
           <MarkRoom>
-            <Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />
+            <Mark size='identity' icon={<ShoppingBasket />} />
           </MarkRoom>
         </div>
       </Specimen>
@@ -302,7 +301,7 @@ function PropertyRows() {
         ).map(([sample, title, amount]) => (
           <div key={sample} data-sample={sample}>
             <SteadyIdentity
-              mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+              mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
               title={title}
               amount={
                 <Figure size='figure' longest={{text: amount}}>
@@ -323,7 +322,7 @@ function PropertyRows() {
       <Specimen state='The same header in a low window'>
         <div className='layer-view h-74' data-sample='steady-low'>
           <SteadyIdentity
-            mark={<Mark className={IDENTITY_MARK} icon={<ShoppingBasket />} />}
+            mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
             title={LONG_NAME}
             amount={
               <Figure size='figure' longest={{text: '−€11.71'}}>
@@ -741,6 +740,11 @@ function FailedLoads() {
             title="Couldn't load the totals"
             failure={{error: REFUSED, retry: waits}}
           />
+        </div>
+      </Specimen>
+      <Specimen state='The room a failed line needs, before it is known to fail'>
+        <div data-sample='failed-line-room'>
+          <FailedLineRoom title="Couldn't load the totals" />
         </div>
       </Specimen>
       <Specimen state='In a section'>

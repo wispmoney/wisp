@@ -60,9 +60,9 @@ const openPanels: HTMLElement[] = [];
 
 const HEADER: Record<Presentation, string> = {
   sheet: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
-  popover: 'min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
+  popover: 'mt-1.5 min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
   panel: 'min-h-panel-header gap-3 [--lid-gap:--spacing(2.5)]',
-  dialog: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
+  dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
@@ -487,7 +487,7 @@ function Panel({
       aria-label={title}
       data-layer='panel'
       className={cn(
-        'flex max-h-full min-h-0 flex-col font-text text-ink',
+        'flex max-h-full min-h-0 flex-col font-text text-ink has-data-fills:flex-1',
         entering &&
           'transition-[opacity,translate] duration-change ease-settle motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0',
       )}

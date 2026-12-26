@@ -23,7 +23,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
+import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
@@ -93,7 +93,7 @@ export function RecurringSeriesDetail({
         amount={shown ? figure(shown.amount) : headline}
         longAmount={widest > 12}
         amountClassName={cn(income && 'text-success')}
-        tile={<SeriesTile series={series} className='size-7' />}
+        tile={<SeriesMark series={series} size='effect' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}
         caption={[RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
           .filter(Boolean)
