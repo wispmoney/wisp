@@ -69,6 +69,11 @@
       "count": 5
     }
   },
+  "src/components/shared/list-bones.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
   "src/components/shared/load-more.tsx": {
     "design/values": {
       "count": 1
@@ -549,11 +554,6 @@
     }
   },
   "src/features/settings/components/email-change/email-change-form.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/settings/components/list-bones.tsx": {
     "design/values": {
       "count": 7
     }

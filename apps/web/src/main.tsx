@@ -10,7 +10,6 @@ import ReactDOM from 'react-dom/client';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
-import {preloadSettings} from '@/features/settings/utils/settings-address';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
 import {ThemeProvider} from '@/providers/theme.provider';
 
@@ -112,7 +111,6 @@ if (!('locks' in navigator)) {
     // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
-      preloadSettings(router.state.location),
       withinPageWait(startFont('Geist Variable')),
     ]).catch(() => undefined);
   };

@@ -41,7 +41,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
       aria-labelledby={headingId}
       // Safari: scrolls a scroll container by keyboard only if it can take focus.
       tabIndex={0}
-      className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      className='min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       {isError ? (
         <LoadErrorState

@@ -21,7 +21,7 @@ import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import type {PasswordReauthDto} from '../../types/password-reauth.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
 
 type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;

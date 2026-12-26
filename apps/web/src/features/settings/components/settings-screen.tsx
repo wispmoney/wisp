@@ -1,0 +1,136 @@
+import {useBlocker, useChildMatches, useLocation, useNavigate} from '@tanstack/react-router';
+import {ArrowLeft} from 'lucide-react';
+import {useEffect, useLayoutEffect, useRef} from 'react';
+
+import {Button} from '@/components/core/button';
+import {PageFrame} from '@/components/core/page-columns';
+import {PageTitle} from '@/components/core/page-title';
+import {ScrollArea} from '@/components/core/scroll-area';
+import {SupportBanner} from '@/features/support/components/support-banner';
+import {useEscape} from '@/hooks/use-escape';
+import {useIsWide} from '@/hooks/use-is-wide';
+import {placeName} from '@/utils/place-name';
+
+import {sectionAt} from '../sections';
+import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
+import {FormSheet} from './form-sheet';
+import {SectionList} from './section-list';
+import {SettingsSectionContent} from './settings-section-content';
+import {FormsContext, useSettingsForms} from './use-settings-form';
+
+export function SettingsScreen() {
+  const wide = useIsWide();
+  const section = useChildMatches({select: ([child]) => child && sectionAt(child.pathname)});
+  const origin = useLocation({select: ({state}) => state.settings?.from?.href});
+  const navigate = useNavigate();
+  const {leave, showList} = useSettingsMoves();
+  const forms = useSettingsForms();
+  const {held, isHeld} = forms;
+  const title = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (wide && !section) void navigate({to: '/settings/profile', state: true, replace: true});
+  }, [navigate, section, wide]);
+
+  const before = useRef<typeof section | null>(null);
+  useLayoutEffect(() => {
+    const last = before.current;
+    before.current = section;
+    if (last === null) {
+      if (origin) title.current?.focus({preventScroll: true});
+      return;
+    }
+    if (wide || last === section) return;
+    if (section || !last) title.current?.focus({preventScroll: true});
+    else list.current?.querySelector<HTMLElement>(`a[href$='${last.to}']`)?.focus();
+  }, [origin, section, wide]);
+
+  const backToList = !wide && section !== undefined;
+  const goBack = () => {
+    if (isHeld()) return;
+    if (backToList) showList();
+    else leave();
+  };
+  useEscape((event) => {
+    if (event.target instanceof Element && event.target.closest('[role="dialog"], [data-layer]'))
+      return;
+    event.preventDefault();
+    goBack();
+  });
+  useBlocker({
+    shouldBlockFn: ({next}) => isHeld() && !SIGNING_IN.has(next.pathname),
+    disabled: !held,
+    enableBeforeUnload: false,
+  });
+
+  const back = (
+    <Button
+      variant='text'
+      tone='ink'
+      icon={<ArrowLeft aria-hidden />}
+      locked={held}
+      onClick={goBack}
+    >
+      {backToList ? 'Settings' : placeName(origin ?? '/')}
+    </Button>
+  );
+  const content = section && (
+    <FormsContext value={forms.forms}>
+      <SettingsSectionContent section={section.key} />
+    </FormsContext>
+  );
+
+  return (
+    <section aria-label='Settings' data-settings=''>
+      <PageFrame className='mb-10' phoneRow={!wide && back}>
+        {wide ? (
+          <>
+            {back}
+            <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
+              <div className='sticky top-6 -ml-3 short:static'>
+                <ScrollArea
+                  label='Settings'
+                  isBesidePage
+                  className='max-h-side-height short:max-h-none'
+                  viewportClassName='pr-columns pl-3'
+                >
+                  <PageTitle ref={title} tabIndex={-1}>
+                    Settings
+                  </PageTitle>
+                  <div className='mt-2 pb-4'>
+                    <SectionList ref={list} current={section?.key} />
+                  </div>
+                </ScrollArea>
+              </div>
+              <div className='self-stretch border-l border-rule pl-columns'>
+                <div className='max-w-155 min-w-0'>
+                  {section && (
+                    <>
+                      <PageTitle as='h2'>{section.label}</PageTitle>
+                      <div className='mt-2'>
+                        <SupportBanner className='mb-6' />
+                        {content}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <PageTitle ref={title} tabIndex={-1}>
+              {section?.label ?? 'Settings'}
+            </PageTitle>
+            <div className='mt-3'>
+              <SupportBanner className='mb-6' />
+              {content ?? <SectionList ref={list} current={undefined} />}
+            </div>
+          </>
+        )}
+      </PageFrame>
+      <FormSheet section={section?.key} forms={forms} heading={title} />
+    </section>
+  );
+}

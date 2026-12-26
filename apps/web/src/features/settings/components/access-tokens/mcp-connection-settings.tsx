@@ -9,7 +9,6 @@ import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
-import {TokenLifetime} from '../../types/create-personal-access-token.dto';
 import {Step, Steps} from '../steps';
 import {CodeBlock} from './code-block';
 import {useOpenCreateToken} from './use-open-create-token';
@@ -23,7 +22,7 @@ type ToolChoice = {
 };
 
 // Claude: keeps a connector's token until the connector is added again.
-const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
+const CLAUDE_APP_LIFETIME = 365;
 
 const TOOLS: ToolChoice[] = [
   {value: 'claude-app', label: 'Claude app', icon: Claude},

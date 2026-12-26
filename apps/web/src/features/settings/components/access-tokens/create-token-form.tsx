@@ -2,9 +2,9 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {SelectField} from '@/components/core/select-field';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {
@@ -29,7 +29,7 @@ import {
   TokenLifetime,
   createPersonalAccessTokenDtoSchema,
 } from '../../types/create-personal-access-token.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
 import {useSettingsForm} from '../use-settings-form';
 import {CopyField} from './copy-field';
 
@@ -105,24 +105,17 @@ export function CreateTokenForm({
           control={form.control}
           name='expiresInDays'
           render={({field}) => (
-            <FormItem>
-              <FormLabel>Expiration</FormLabel>
-              <FormControl>
-                <ResponsiveSelect
-                  title='Expiration'
-                  description='Choose how long the token works'
-                  disabled={create.isPending}
-                  value={String(field.value ?? 'never')}
-                  options={TOKEN_LIFETIMES}
-                  onValueChange={(value) =>
-                    field.onChange(
-                      TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
-                    )
-                  }
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+            <SelectField
+              label='Expiration'
+              disabled={create.isPending}
+              value={String(field.value ?? 'never')}
+              options={TOKEN_LIFETIMES}
+              onValueChange={(value) =>
+                field.onChange(
+                  TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
+                )
+              }
+            />
           )}
         />
         <FormField

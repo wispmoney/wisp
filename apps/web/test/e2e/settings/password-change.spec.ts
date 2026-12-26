@@ -23,7 +23,7 @@ test.describe('Account Settings: Password change', () => {
     await expect(changePasswordButton).toHaveAccessibleName('Change password');
     await changePasswordButton.click();
     const settings = settingsDialog(page).root;
-    const form = settings.getByRole('region', {name: 'Change password'});
+    const form = page.getByRole('dialog', {name: 'Change password', exact: true});
     await expect(form.getByLabel('Current password', {exact: true})).toBeFocused();
     await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
@@ -31,13 +31,13 @@ test.describe('Account Settings: Password change', () => {
     await expect(
       settings.getByRole('heading', {name: 'Change password', exact: true}),
     ).toBeVisible();
-    await settings.getByRole('button', {name: 'Back to Security'}).click();
+    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
     const release = await holdRequests(page, '**/auth/change-password');
     await security.changePasswordTo(freshAccount.password, newPassword);
     try {
-      await settings.getByRole('button', {name: 'Back to Security'}).click();
+      await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
       await changePasswordButton.click();
       await expect(form.getByRole('button', {name: 'Changing password…'})).toBeDisabled();
@@ -46,7 +46,7 @@ test.describe('Account Settings: Password change', () => {
     }
     await expect(page.getByText('Password changed.')).toBeVisible();
     await expect(security.confirmPassword).toHaveText('Change password');
-    await settings.getByRole('button', {name: 'Back to Security'}).click();
+    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
     await expect(passwordRow).toContainText(lastChanged);
@@ -117,14 +117,14 @@ test.describe('a password change that fails', () => {
       freshAccount.password,
       'another-example-password',
     );
-    const form = settingsDialog(page).root.getByRole('region', {name: 'Change password'});
+    const form = page.getByRole('dialog', {name: 'Change password', exact: true});
     await expect(form.getByRole('alert')).toHaveText(message);
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
 
     const release = await holdRequests(page, '**/auth/change-password');
     try {
       await securitySettings(page).confirmPassword.click();
-      await settingsDialog(page).root.getByRole('button', {name: 'Back to Security'}).click();
+      await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     } finally {
       release();

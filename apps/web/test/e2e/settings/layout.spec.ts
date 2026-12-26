@@ -220,23 +220,22 @@ async function expectPhoneSectionList(page: Page, settings: Locator, view: strin
   const list = settings.getByRole('navigation', {name: 'Settings sections'});
   await expect(list).toBeVisible();
   await animationsSettled(settings);
-  expect(await boxOf(settings)).toEqual({x: 0, y: 0, width, height: 900});
+  expect((await boxOf(settings)).width).toBe(width);
   await expectSettingsFits(settings);
   await capture(page, `list-${view}-${width}`);
   await expectNoHorizontalOverflow(page);
   expect.soft(await smallTargets(list)).toEqual([]);
 }
 
-async function expectDesktopDialogSize(settings: Locator, width: number) {
-  if (width < 768) return;
-  await animationsSettled(settings);
-  const dialog = await boxOf(settings);
-  expect(dialog.width).toBeLessThanOrEqual(896);
-  expect(dialog.height).toBeLessThanOrEqual(704);
-  const nav = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
-  const title = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
-  expect(Math.round(nav.x + nav.width - dialog.x)).toBeLessThanOrEqual(208);
-  expect(title.x).toBeGreaterThan(nav.x + nav.width);
+async function expectDesktopColumns(settings: Locator, width: number) {
+  if (width < 1000) return;
+  const list = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
+  const title = await boxOf(settings.getByRole('heading', {level: 1, name: 'Settings'}));
+  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
+  expect(section.x).toBeGreaterThan(list.x + list.width);
+  expect(section.y).toBeCloseTo(title.y, 0);
+  const values = await boxOf(settings.getByRole('definition').first());
+  expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
 const countFits = (list: Locator) =>
@@ -308,7 +307,7 @@ async function expectSettingsScreensFit(
   expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
   await expectSettingsFits(settings);
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-  await expectDesktopDialogSize(settings, width);
+  await expectDesktopColumns(settings, width);
 
   await atLargeText(page, async () => {
     await expectSettingsFits(settings);
@@ -320,9 +319,9 @@ async function expectSettingsScreensFit(
       const form = settings.getByRole('region', {name: title});
       await expect(form).toBeVisible();
       await capture(page, `${view}-form-${name}-${theme}-${width}`);
-      await expectSettingsFits(settings);
+      await expectSettingsFits(form);
       expect.soft(await smallTargetsOnPhone(form, width), title).toEqual([]);
-      await settings.getByRole('button', {name: 'Back to Profile'}).click();
+      await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     }
     for (const {view, title} of [
@@ -510,10 +509,10 @@ test.describe('against worst-case replies', () => {
           .toEqual([]);
 
         await settings.getByRole('button', {name: 'Change password', exact: true}).click();
-        const form = settings.getByRole('region', {name: 'Change password'});
+        const form = page.getByRole('dialog', {name: 'Change password', exact: true});
         await expect(form).toBeVisible();
         await capture(page, `password-form-${theme}-${width}`);
-        await expectSettingsFits(settings);
+        await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
         await form.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(form).toBeHidden();
@@ -601,7 +600,7 @@ test.describe('against worst-case replies', () => {
       expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 
       await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-      const dialog = settings.getByRole('region', {name: 'Edit tag'});
+      const dialog = page.getByRole('dialog', {name: 'Edit tag', exact: true});
       await expect(dialog).toBeVisible();
 
       const colours = dialog.getByRole('radio');
@@ -610,12 +609,12 @@ test.describe('against worst-case replies', () => {
       expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
       expect.soft(shortOnNarrow(boxes, width)).toEqual([]);
       expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
-      await expectSettingsFits(settings);
+      await expectSettingsFits(dialog);
       await expectNoHorizontalOverflow(page);
       await capture(page, `tag-edit-${theme}-${width}-${text}`);
 
       await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-      const merge = settings.getByRole('region', {name: 'Merge tag'});
+      const merge = page.getByRole('dialog', {name: 'Merge tag', exact: true});
       await merge.getByRole('combobox', {name: 'Merge into'}).click();
       const picker = page.getByRole('dialog', {name: 'Merge into'});
       const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
@@ -632,7 +631,7 @@ test.describe('against worst-case replies', () => {
       const confirm = merge.getByRole('button', {name: 'Merge tag', exact: true});
       await expect(confirm).toBeEnabled();
       expect.soft(await overflowing(merge, 'button, dl > div')).toEqual([]);
-      await expectSettingsFits(settings);
+      await expectSettingsFits(merge);
       await expectNoHorizontalOverflow(page);
       await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
       expect.soft(await smallTargetsOnPhone(merge, width)).toEqual([]);
@@ -719,10 +718,10 @@ test.describe('against worst-case replies', () => {
         expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 
         await tokens.getByRole('button', {name: 'New token'}).click();
-        const form = settings.getByRole('region', {name: 'New access token'});
+        const form = page.getByRole('dialog', {name: 'New access token', exact: true});
         await expect(form).toBeVisible();
         await capture(page, `new-token-form-${theme}-${width}`);
-        await expectSettingsFits(settings);
+        await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
         await form.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(form).toBeHidden();

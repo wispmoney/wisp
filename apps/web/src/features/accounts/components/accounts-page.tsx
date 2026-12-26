@@ -22,7 +22,6 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {validateSettingsSearch} from '@/hooks/use-settings-view';
 import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -105,8 +104,7 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
   const [totalFigure, pastTotal] = useScrolledAbove(48);
   const closeAccount = () => {
     const {search} = router.state.location;
-    const settingsOpen = validateSettingsSearch(search).settings !== undefined;
-    if (!accountId || search.accountId !== accountId || settingsOpen) return;
+    if (!accountId || search.accountId !== accountId) return;
     keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
     void navigate({
       search: (prev) => ({...prev, accountId: undefined}),
@@ -179,7 +177,6 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
               totalRef={totalFigure}
               empty={
                 <AccountsEmpty
-                  bankSync={bankSync}
                   importOn={importOn}
                   onImport={addData.openImport}
                   connectButton={

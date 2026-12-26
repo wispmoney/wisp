@@ -58,16 +58,12 @@ async function createToken(page: Page, name: string, password: string) {
 
 async function createInDialog(page: Page, password: string) {
   await page.goto('/settings/integrations');
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill(password);
   await dialog.getByRole('combobox', {name: 'Expiration'}).click();
-  await page
-    .getByRole('listbox')
-    .or(page.getByRole('dialog', {name: 'Expiration'}))
-    .getByText('1 year', {exact: true})
-    .click();
+  await page.getByRole('menuitemradio', {name: '1 year', exact: true}).click();
   const createdResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
@@ -121,24 +117,18 @@ test('delivers the created secret only to the dialog, keeping query and mutation
   }
 });
 
-for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of [
+for (const {device, width, minTouchHeight, drawer} of [
   {
     device: 'a computer',
     width: 1440,
     minTouchHeight: 0,
     drawer: false,
-    picker: (page: Page) => page.getByRole('listbox'),
-    choice: 'option',
-    selected: 'aria-selected',
   },
   {
     device: 'a phone',
     width: 320,
     minTouchHeight: 44,
     drawer: true,
-    picker: (page: Page) => page.getByRole('dialog', {name: 'Expiration'}),
-    choice: 'radio',
-    selected: 'aria-checked',
   },
 ] as const) {
   test(`on ${device}, creates a token with a picked expiration, and its dialog shows the secret once`, async ({
@@ -148,24 +138,23 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     await expect(section).toContainText(
       "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
     );
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
-    await expect(section).toBeHidden();
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
     await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
-    const list = picker(page);
-    const lifetimes = list.getByRole(choice);
+    const list = page.getByRole('menu');
+    const lifetimes = list.getByRole('menuitemradio');
     await expect(lifetimes).toHaveText(['30 days', '90 days', '1 year', 'No expiration']);
-    await expect(lifetimes.nth(1)).toHaveAttribute(selected, 'true');
+    await expect(lifetimes.nth(1)).toHaveAttribute('aria-checked', 'true');
     await expect(lifetimes.nth(1)).toBeFocused();
     await lifetimes.nth(2).click();
     await expect(list).toBeHidden();
@@ -280,7 +269,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
     await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
@@ -418,7 +407,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await page.goto('/settings/integrations');
   const trigger = tokensSection(page).getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
   await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
@@ -481,7 +470,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await page.goto('/settings/integrations');
   const trigger = page.getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   const password = dialog.getByLabel('Current password', {exact: true});
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');

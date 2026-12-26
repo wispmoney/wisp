@@ -4,8 +4,7 @@ import {useCallback, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
 
-import type {Opener} from '../use-add-data';
-
+type Opener = {currentTarget: EventTarget | null};
 type Remembered = {entry: string; name: string; nth: number};
 
 const WAIT_MS = 3000;
@@ -17,7 +16,7 @@ const namedAlike = (name: string) =>
     (element) => isShown(element) && nameOf(element) === name,
   );
 
-export function useReturnFocus() {
+export function useReturnFocus(fallback: string) {
   const router = useRouter();
   const opened = useRef<Remembered | null>(null);
   useEffect(() => {
@@ -27,13 +26,13 @@ export function useReturnFocus() {
       if (!pathChanged || !from || entryKey(toLocation) !== from.entry) return;
       opened.current = null;
       stop?.();
-      stop = focusOnceShown(from);
+      stop = focusOnceShown(from, fallback);
     });
     return () => {
       unsubscribe();
       stop?.();
     };
-  }, [router]);
+  }, [fallback, router]);
   return useCallback(
     (event?: Opener) => {
       const opener = event?.currentTarget;
@@ -46,10 +45,10 @@ export function useReturnFocus() {
   );
 }
 
-function focusOnceShown({name, nth}: Remembered) {
+function focusOnceShown({name, nth}: Remembered, fallback: string) {
   const attempt = (isLast: boolean) => {
     const alike = namedAlike(name);
-    const target = alike[nth] ?? (isLast ? (alike[0] ?? namedAlike('Add data')[0]) : undefined);
+    const target = alike[nth] ?? (isLast ? (alike[0] ?? namedAlike(fallback)[0]) : undefined);
     target?.focus({preventScroll: true});
     return target !== undefined;
   };

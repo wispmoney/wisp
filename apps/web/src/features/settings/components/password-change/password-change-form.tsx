@@ -15,7 +15,7 @@ import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
 import {useSettingsForm} from '../use-settings-form';
 
 const PASSWORD_CHANGE_FAILED = "Couldn't change your password. Try again.";

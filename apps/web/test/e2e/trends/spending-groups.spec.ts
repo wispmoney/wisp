@@ -477,24 +477,6 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
 });
 
-test('Settings over the page leaves the full list open behind it and after it closes', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 1000});
-  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  await openFullList(page);
-  const seen = await watchRows(byMerchant(page));
-  await page.getByRole('link', {name: 'Settings', exact: true}).click();
-  const settings = page.getByRole('dialog', {name: 'Settings'});
-  await expect(settings).toBeVisible();
-  await nextFrames(page);
-  await page.keyboard.press('Escape');
-  await expect(settings).toHaveCount(0);
-  await nextFrames(page);
-  expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${SHOP_COUNT} at `))]);
-});
-
 test('Close keeps the place in the full list, also with another day picked meanwhile', async ({
   page,
   bankData,

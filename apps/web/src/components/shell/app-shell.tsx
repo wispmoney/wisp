@@ -11,14 +11,15 @@ import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
 import {keepFocusClearOfNav} from './keep-focus-clear';
-import {PAGE_LINK} from './nav-look';
+import {useIsDockless} from './use-is-dockless';
 import {useNavInPage} from './use-nav-in-page';
 
 export function AppShell({children}: {children: ReactNode}) {
   const [pageTop, setPageTop] = useState<HTMLElement | null>(null);
   const [pageStart, isScrolled] = useScrolledAbove();
   const isNavInPage = useNavInPage();
-  const isNavOverPage = !useIsWide() && !isNavInPage;
+  const isDockless = useIsDockless();
+  const isNavOverPage = !useIsWide() && !isNavInPage && !isDockless;
   return (
     <div
       data-app-shell=''
@@ -27,10 +28,10 @@ export function AppShell({children}: {children: ReactNode}) {
     >
       <header className='page-lid max-wide:contents wide:scroll-lid-paper wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:px-edge'>
         <div className='flex shrink-0 max-wide:hidden'>
-          <Wordmark {...PAGE_LINK} />
+          <Wordmark />
         </div>
         <Held framed={isNavInPage} slot={pageTop}>
-          <AppNav />
+          {!isDockless && <AppNav />}
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
         <div className='flex shrink-0 max-wide:hidden'>
@@ -57,7 +58,7 @@ export function AppShell({children}: {children: ReactNode}) {
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>
-        <div aria-hidden className='dock-fade z-15' />
+        {!isDockless && <div aria-hidden className='dock-fade z-15' />}
       </main>
     </div>
   );

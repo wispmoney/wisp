@@ -2833,6 +2833,12 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       }
     }
   }
+  :root[data-dockless] {
+    @media (width < 1000px) {
+      --spacing-dock-band: env(safe-area-inset-bottom);
+      --spacing-notice-lift: var(--spacing-dock-gap);
+    }
+  }
   .dark {
     --color-ink: #faf7f6;
     --color-ink-soft: #ede6e8;

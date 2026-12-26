@@ -42,19 +42,13 @@ for (const {width, height} of [
     await page.goto('/settings/tags');
     await expect(tagRow(page, 1)).toBeVisible();
     await animationsSettled(settingsDialog(page).root);
-    const heading = await boxOf(newTag(page));
 
     await tagRow(page, 3).hover();
     await page.mouse.wheel(0, 5000);
     await expect(tagRow(page, 30)).toBeInViewport({ratio: 1});
-    expect(await boxOf(newTag(page))).toEqual(heading);
+    await expect(newTag(page)).toBeInViewport({ratio: 1});
 
     await page.setViewportSize({width, height: 300});
-    const body = settingsDialog(page)
-      .root.locator('[data-radix-scroll-area-viewport]')
-      .filter({has: page.getByRole('button', {name: 'New tag'})});
-    await expect(body).not.toHaveCSS('overflow-y', 'hidden');
-    await body.hover();
     await page.mouse.wheel(0, -5000);
     await expect(newTag(page)).toBeInViewport({ratio: 1});
     await page.mouse.wheel(0, 5000);
@@ -80,24 +74,23 @@ test('a section opens at its top after another was scrolled', async ({page}) => 
     })),
   );
   const settings = settingsDialog(page).root;
-  const section = (name: string) => settings.getByRole('link', {name, exact: true});
   const tokens = settings
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('listitem');
   await page.goto('/settings/integrations');
   await expect(tokens).toHaveCount(30);
-  await section('Tags').click();
+  await settingsDialog(page).section('Tags').click();
   await expect(tagRow(page, 1)).toBeVisible();
   await tagRow(page, 2).hover();
   await page.mouse.wheel(0, 5000);
   await expect(tagRow(page, 30)).toBeInViewport({ratio: 1});
 
-  await section('Integrations').click();
+  await settingsDialog(page).section('Integrations').click();
   await expect(tokens.first()).toBeInViewport({ratio: 1});
   await tokens.first().hover();
   await page.mouse.wheel(0, 5000);
   await expect(tokens.first()).not.toBeInViewport();
-  await section('Tags').click();
+  await settingsDialog(page).section('Tags').click();
   await expect(tagRow(page, 1)).toBeInViewport({ratio: 1});
 });
 

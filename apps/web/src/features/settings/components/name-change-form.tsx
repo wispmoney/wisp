@@ -12,7 +12,7 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
-import {SettingsFormActions} from './settings-form';
+import {SettingsFormActions} from './settings-form-actions';
 import {useSettingsForm} from './use-settings-form';
 
 export function NameChangeForm() {

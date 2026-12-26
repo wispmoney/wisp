@@ -16,7 +16,7 @@ import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
 import {useSettingsForm} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();

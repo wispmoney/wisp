@@ -1,10 +1,5 @@
 import {cn} from '@/utils/cn';
 
-export const PAGE_LINK = {
-  search: {settings: undefined},
-  activeOptions: {explicitUndefined: true},
-} as const;
-
 export const NAV = 'dock z-35 wide:ml-nav-start wide:flex wide:h-full wide:gap-nav-gap';
 
 export const NAV_COUNTED = 'wide:[--nav-beside:calc(var(--spacing-nav-count)+--spacing(2))]';

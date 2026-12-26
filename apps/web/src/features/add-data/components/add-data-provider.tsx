@@ -1,4 +1,4 @@
-import {useMatch} from '@tanstack/react-router';
+import {useMatch, useNavigate} from '@tanstack/react-router';
 import {
   type ReactNode,
   Suspense,
@@ -14,10 +14,10 @@ import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 import {useBankSync, useCurrentAccountId} from '@/hooks/use-current-account';
+import {useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
 
 import {useConnectBank} from '../api/use-connect-bank';
-import {useReturnFocus} from '../hooks/use-return-focus';
 import {
   type AddData,
   type AddDataAsk,
@@ -27,7 +27,7 @@ import {
   type StepsState,
   useAddData,
 } from '../use-add-data';
-import {ADD_DATA_PATH} from '../utils/add-data-address';
+import {ADD_DATA_PATH, PLAN_PATH} from '../utils/add-data-address';
 import type {StepsHandle} from './add-data-steps';
 
 const loadSteps = () => import('./add-data-steps');
@@ -53,7 +53,8 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const pending = useRef<AddDataAsk | null>(null);
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   if (isShown && !wanted) setWanted(true);
-  const rememberOpener = useReturnFocus();
+  const navigate = useNavigate();
+  const rememberOpener = useReturnFocus('Add data');
   const accountId = useCurrentAccountId();
   const firstRunRef = useRef(false);
 
@@ -78,7 +79,11 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
-      openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
+      openConnect: (event?: Opener) => {
+        if (bankSync) return ask({kind: 'connect'}, event);
+        rememberOpener(event);
+        void navigate({to: PLAN_PATH});
+      },
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult, entry: string) =>
         ask({kind: 'returned', result, connecting: takeConnectingBank(accountId), entry}),
@@ -87,7 +92,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
         firstRunRef.current = shown;
       },
     }),
-    [accountId, ask],
+    [accountId, ask, bankSync, navigate, rememberOpener],
   );
   const value = useMemo<AddData>(
     () => ({

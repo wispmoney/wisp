@@ -6,8 +6,10 @@ import {
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 import type {ReactNode} from 'react';
 
+import {ActionBone, ListBones} from '@/components/shared/list-bones';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
+import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {useImportReminders} from '@/features/banking/api/import-reminders';
@@ -15,8 +17,6 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
-import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {useUpdateImportReminders} from '../api/use-import-reminders';

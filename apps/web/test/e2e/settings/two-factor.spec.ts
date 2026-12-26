@@ -48,7 +48,7 @@ function securityParts(page: Page) {
   const settings = settingsDialog(page).root;
   return {
     settings,
-    setup: settings.getByRole('region', {name: 'Two-factor setup'}),
+    setup: page.getByRole('dialog', {name: 'Two-factor setup', exact: true}),
     state: settings.locator('#setting-two-factor'),
     turnOn: settings.getByRole('button', {name: 'Turn on two-factor authentication', exact: true}),
     turnOffButton: settings.getByRole('button', {
@@ -114,7 +114,7 @@ test.describe('Settings: two-factor authentication', () => {
     const releaseSetup = await holdRequests(page, '**/auth/two-factor/setup');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     try {
-      await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
+      await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await expect(setup.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(setup).toBeVisible();
@@ -158,11 +158,11 @@ test.describe('Settings: two-factor authentication', () => {
     ).toHaveCount(0);
   });
 
-  test('a wrong code is refused, a failed turn-on is reported once, and turning on holds Settings open until it ends', async ({
+  test('a wrong code is refused, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
     page,
     freshAccount,
   }) => {
-    const {settings, setup, secret} = await startSetup(page, freshAccount.password);
+    const {setup, secret} = await startSetup(page, freshAccount.password);
     const code = setup.getByLabel('6-digit code', {exact: true});
     await expect(code).toHaveAttribute('inputmode', 'numeric');
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
@@ -197,11 +197,10 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     try {
       await expect(setup.getByRole('button', {name: 'Turning on…'})).toBeDisabled();
-      await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
-      await expect(settings.getByRole('button', {name: 'Close Settings'})).toBeDisabled();
+      await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await page.goBack();
-      await expect(page).toHaveURL(/\/settings\/security$/);
+      await expect(page).toHaveURL(/\/settings\/security\?form=two-factor$/);
       await expect(setup).toBeVisible();
     } finally {
       release();

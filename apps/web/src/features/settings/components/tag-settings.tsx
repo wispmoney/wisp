@@ -9,20 +9,19 @@ import {Check, ChevronRight, CloudOff} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
+import {SelectField} from '@/components/core/select-field';
 import {FailureAlert} from '@/components/shared/failure-alert';
+import {ListBones} from '@/components/shared/list-bones';
 import {TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
-import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
-import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   tagNameTaken,
@@ -36,20 +35,16 @@ import {
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
 import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
-import {TagPicker} from '@/features/banking/components/tag-picker';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {useMounted} from '@/hooks/use-mounted';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {ListBones} from './list-bones';
-import {ScrollingGroup} from './pinned-settings';
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
-import {SettingsFormActions} from './settings-form';
+import {SettingsFormActions} from './settings-form-actions';
 import {useSettingsForm} from './use-settings-form';
 
 const transactionCount = (count: number) =>
@@ -79,7 +74,7 @@ export function TagSettings() {
       <ul>
         {tags.map((tag) => (
           <li key={tag.id}>
-            <TagRow tag={tag} hasOthers={tags.length > 1} />
+            <TagRow tag={tag} />
           </li>
         ))}
       </ul>
@@ -91,11 +86,7 @@ export function TagSettings() {
       title='Your tags'
       description='Group transactions that belong together, such as a trip or a renovation.'
       action={
-        <TextAction
-          onClick={(event) =>
-            form.open({title: 'New tag', content: <TagCreateForm />}, event.currentTarget)
-          }
-        >
+        <TextAction onClick={(event) => form.open({form: 'new-tag'}, event.currentTarget)}>
           New tag
         </TextAction>
       }
@@ -105,20 +96,12 @@ export function TagSettings() {
   );
 }
 
-function TagRow({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
+function TagRow({tag}: {tag: TagWithCount}) {
   const form = useSettingsForm();
   return (
     <button
       type='button'
-      onClick={(event) =>
-        form.open(
-          {
-            title: 'Edit tag',
-            content: <TagEditForm tag={tag} hasOthers={hasOthers} row={event.currentTarget} />,
-          },
-          event.currentTarget,
-        )
-      }
+      onClick={(event) => form.open({form: 'edit-tag', tag: tag.id}, event.currentTarget)}
       className='flex min-h-14 w-full touch-manipulation items-center gap-3 border-b border-border/60 py-2 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       <span aria-hidden='true' className={ACCOUNT_TILE}>
@@ -135,7 +118,36 @@ function TagRow({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   );
 }
 
-function TagCreateForm() {
+export function TagOfForm({
+  id,
+  children,
+}: {
+  id: string | undefined;
+  children: (tag: TagWithCount, hasOthers: boolean) => ReactNode;
+}) {
+  const {close} = useSettingsForm();
+  const {tags, isError, error, refetch} = useGetTags();
+  const found = tags?.find((tag) => tag.id === id);
+  const [opened, setOpened] = useState(found);
+  if (found && !opened) setOpened(found);
+  const isUnknown = tags !== undefined && !opened;
+  useEffect(() => {
+    if (isUnknown) close();
+  }, [close, isUnknown]);
+  if (opened) return children(opened, (tags?.length ?? 0) > 1);
+  if (isError)
+    return (
+      <LoadErrorState
+        size='section'
+        title="Couldn't load the tag"
+        error={error}
+        onRetry={refetch}
+      />
+    );
+  return <ListBones label='Loading the tag' size={2} empty='' />;
+}
+
+export function TagCreateForm() {
   const form = useSettingsForm();
   const mounted = useMounted();
   const {tags} = useGetTags();
@@ -198,15 +210,7 @@ function TagCreateForm() {
   );
 }
 
-function TagEditForm({
-  tag,
-  hasOthers,
-  row,
-}: {
-  tag: TagWithCount;
-  hasOthers: boolean;
-  row: HTMLElement;
-}) {
+export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const form = useSettingsForm();
   const isMobile = useIsMobile();
   const mounted = useMounted();
@@ -306,9 +310,7 @@ function TagEditForm({
               className='-mr-2 shrink-0'
               aria-label='Merge into another tag'
               disabled={busy}
-              onClick={() =>
-                form.open({title: 'Merge tag', content: <TagMergeForm tag={tag} />}, row)
-              }
+              onClick={(event) => form.open({form: 'merge-tag', tag: tag.id}, event.currentTarget)}
             >
               Merge
             </TextAction>
@@ -316,20 +318,21 @@ function TagEditForm({
         )}
         <TagActionRow label='Delete tag'>
           <ConfirmActionDialog
-            trigger={
+            trigger={(open) => (
               <TextAction
                 destructive
                 className='-mr-2 shrink-0'
                 aria-label='Delete tag'
                 disabled={busy}
+                onClick={open}
               >
                 Delete
               </TextAction>
-            }
+            )}
             title='Delete tag'
             description={
               <>
-                Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>?{' '}
+                Delete <span className='wrap-anywhere text-ink'>{tag.name}</span>?{' '}
                 {tag.transactionCount > 0
                   ? `It will be removed from ${transactionCount(tag.transactionCount)}.`
                   : 'No transactions have it.'}
@@ -337,8 +340,6 @@ function TagEditForm({
             }
             confirmLabel='Delete tag'
             pendingLabel='Deleting…'
-            confirmVariant='destructive'
-            confirmTestId='delete-tag-confirm'
             isPending={isDeleting}
             onConfirm={remove}
             failureMessage="Couldn't delete the tag. Try again."
@@ -371,9 +372,11 @@ function mergedTransactionCount(
 
 const LIKE_FIELD = 'border border-transparent px-3';
 
-function TagMergeForm({tag}: {tag: TagWithCount}) {
+export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const form = useSettingsForm();
   const mounted = useMounted();
+  const {tags} = useGetTags();
+  const others = (tags ?? []).filter(({id}) => id !== tag.id);
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -384,7 +387,6 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
     target && tag.transactionCount > 0 ? [tag, target] : null,
   );
   const mergedCount = mergedTransactionCount(tag, target, overlap.count);
-  const problemId = useId();
 
   const merge = async () => {
     if (!target) {
@@ -450,23 +452,30 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
           </AlertAction>
         </Alert>
       )}
+      <SelectField
+        label='Merge into'
+        placeholder='Choose a tag'
+        value={target?.id ?? null}
+        disabled={busy}
+        failure={{text: targetMissing ? 'Choose a tag.' : undefined, room: ['Choose a tag.']}}
+        options={others.map(({id, name, color}) => ({
+          value: id,
+          label: name,
+          mark: <TagDot color={color} className='size-2.5' />,
+        }))}
+        search={{label: 'Search tags', noMatch: 'No tags match'}}
+        onValueChange={(id) => {
+          setTarget(others.find((other) => other.id === id) ?? null);
+          setTargetMissing(false);
+          setFailure(null);
+        }}
+      />
       <PropertyList>
         <PropertyRow label='Tag'>
           <TagWithTransactions tag={tag}>
             {transactionCount(tag.transactionCount)}
           </TagWithTransactions>
         </PropertyRow>
-        <MergeTargetRow
-          excludeId={tag.id}
-          target={target}
-          busy={busy}
-          problemId={targetMissing ? problemId : undefined}
-          onPick={(next) => {
-            setTarget(next);
-            setTargetMissing(false);
-            setFailure(null);
-          }}
-        />
         <PropertyRow label='Result' data-testid='merge-result'>
           {result()}
         </PropertyRow>
@@ -502,87 +511,6 @@ function TagWithTransactions({tag, children}: {tag: TagWithCount; children: Reac
         {children}
       </span>
     </span>
-  );
-}
-
-function MergeTargetRow({
-  excludeId,
-  target,
-  busy,
-  problemId,
-  onPick,
-}: {
-  excludeId: string;
-  target: TagWithCount | null;
-  busy: boolean;
-  problemId?: string;
-  onPick: (tag: TagWithCount) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const isMobile = useIsMobile();
-  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
-  const fieldId = useId();
-  const pick = (next: TagWithCount) => {
-    setOpen(false);
-    onPick(next);
-  };
-  const trigger = (
-    <PickerTrigger
-      id={fieldId}
-      aria-expanded={open}
-      aria-invalid={problemId ? true : undefined}
-      aria-describedby={problemId}
-      busy={busy}
-      className='w-full max-sm:h-11 pointer-coarse:h-11'
-    >
-      {target ? (
-        <span className='flex min-w-0 items-center gap-2'>
-          <TagDot color={target.color} className='size-2.5' />
-          <span className='truncate'>{target.name}</span>
-        </span>
-      ) : (
-        <span className='truncate text-muted-foreground'>Choose a tag</span>
-      )}
-    </PickerTrigger>
-  );
-
-  return (
-    <PropertyRow label='Merge into' htmlFor={fieldId} align='start'>
-      {isMobile ? (
-        <Drawer open={open} onOpenChange={setOpen}>
-          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <PickerSheetContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            title='Merge into'
-            description='Choose the tag to keep'
-            onOpenAutoFocus={(event) => event.preventDefault()}
-          >
-            <div className='flex h-[78dvh] min-h-0 flex-col'>
-              <TagPicker excludeId={excludeId} onPick={pick} sheet />
-            </div>
-          </PickerSheetContent>
-        </Drawer>
-      ) : (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            align='start'
-            aria-label='Merge into'
-            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
-          >
-            <TagPicker excludeId={excludeId} onPick={pick} />
-          </PopoverContent>
-        </Popover>
-      )}
-      {problemId && (
-        <FieldError id={problemId} role='alert' className='mt-1.5'>
-          Choose a tag.
-        </FieldError>
-      )}
-    </PropertyRow>
   );
 }
 

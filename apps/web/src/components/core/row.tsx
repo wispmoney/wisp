@@ -35,14 +35,14 @@ type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     | ({look?: 'list'} & ListLook & RowDetail)
     | ({
-        look: 'wrapped' | 'ruled' | 'way';
+        look: 'wrapped' | 'ruled' | 'way' | 'place';
         wholeDetail?: undefined;
         secondValue?: undefined;
       } & FreeLook)
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
-    ({look: 'list'} & ListLook) | ({look?: 'wrapped' | 'ruled'} & FreeLook)
+    ({look: 'list'} & ListLook) | ({look?: 'wrapped' | 'ruled' | 'place'} & FreeLook)
   );
 
 const ICON_TONES = {
@@ -134,8 +134,17 @@ const FREE_LOOKS = {
   wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
   way: cn('way-rule text-nav-title', WAY_ROOM),
+  place: cn(
+    'min-h-13.5 py-2 text-nav-title wide:min-h-10.5 wide:py-1.5 aria-[current=page]:text-action',
+    '[&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:icon-stroke [&>svg]:text-ink-soft aria-[current=page]:[&>svg]:text-action',
+  ),
 };
-const FREE_GAPS = {wrapped: 'gap-x-row-gap', ruled: 'gap-x-3', way: 'gap-x-3.5'};
+const FREE_GAPS = {
+  wrapped: 'gap-x-row-gap',
+  ruled: 'gap-x-3',
+  way: 'gap-x-3.5',
+  place: 'gap-x-3.5 wide:gap-x-3',
+};
 
 type Drawn = {className: string; children: ReactNode};
 
@@ -313,6 +322,7 @@ function drawFree({
             className={cn(
               'flex shrink-0 [&_svg]:size-4.25 [&_svg]:icon-stroke',
               ICON_TONES[iconTone],
+              look === 'place' && 'wide:hidden',
             )}
           >
             {icon ?? <ChevronRight />}

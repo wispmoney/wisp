@@ -485,27 +485,22 @@ function AccountsSkeleton() {
 }
 
 export function AccountsEmpty({
-  bankSync,
   importOn,
   connectButton,
   onImport,
 }: {
-  bankSync: boolean;
   importOn: boolean;
   connectButton: ReactNode;
   onImport: (event: MouseEvent<HTMLElement>) => void;
 }) {
-  const description = () => {
-    if (!bankSync) return 'Import a statement file from your bank to see its accounts here.';
-    if (importOn)
-      return 'Connect a bank to keep its accounts up to date, or import statement files.';
-    return 'Connect a bank to bring its accounts in.';
-  };
+  const description = importOn
+    ? 'Connect a bank to keep its accounts up to date, or import statement files.'
+    : 'Connect a bank to bring its accounts in.';
   return (
-    <StateMessage icon={Landmark} title='No accounts yet' description={description()}>
-      {bankSync && connectButton}
-      {(!bankSync || importOn) && (
-        <Button variant={bankSync ? 'outline' : 'default'} onClick={onImport}>
+    <StateMessage icon={Landmark} title='No accounts yet' description={description}>
+      {connectButton}
+      {importOn && (
+        <Button variant='outline' onClick={onImport}>
           <FileUp aria-hidden='true' />
           Import a file
         </Button>

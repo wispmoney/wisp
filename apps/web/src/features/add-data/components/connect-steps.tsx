@@ -1,4 +1,4 @@
-import {CalendarClock, Check, LogIn, ReceiptText, RefreshCw} from 'lucide-react';
+import {CalendarClock, LogIn, ReceiptText} from 'lucide-react';
 
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button} from '@/components/core/button';
@@ -83,26 +83,6 @@ export function ConfirmConnect({
         Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
         bank password.
       </StepPoint>
-    </StepPage>
-  );
-}
-
-export function SyncUnavailable({onImport}: {onImport?: () => void}) {
-  return (
-    <StepPage
-      kicker={KICKER}
-      title="Automatic updates aren't available yet"
-      foot={onImport && <Button onClick={onImport}>Import a statement</Button>}
-    >
-      <StepPoint icon={<RefreshCw />} title='What it will do'>
-        A connected bank sends new transactions to Wisp by itself.
-      </StepPoint>
-      {onImport && (
-        <StepPoint icon={<Check />} title='What you can do now'>
-          Import a statement file from your bank. You get the same overview, and you can add a new
-          file whenever you like.
-        </StepPoint>
-      )}
     </StepPage>
   );
 }

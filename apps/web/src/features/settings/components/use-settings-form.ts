@@ -1,24 +1,10 @@
-import {
-  type ReactNode,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import {useNavigate, useRouter, useSearch} from '@tanstack/react-router';
+import {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
 
-export type SettingsFormEntry = {
-  title: string;
-  content: ReactNode;
-};
-
-type OpenForm = SettingsFormEntry & {
-  opener: HTMLElement;
-};
+import type {OpenedForm} from '../utils/settings-search';
 
 export type SettingsForms = {
-  open: (form: SettingsFormEntry, opener: HTMLElement) => void;
+  open: (form: OpenedForm, opener: HTMLElement) => void;
   close: () => void;
   hold: (held: boolean) => void;
 };
@@ -27,34 +13,52 @@ export const FormsContext = createContext<SettingsForms | null>(null);
 
 export function useSettingsForm() {
   const forms = useContext(FormsContext);
-  if (!forms) throw new Error('useSettingsForm must be used inside a Settings section');
+  if (!forms) throw new Error('useSettingsForm must be used inside Settings');
   return forms;
 }
 
 export function useSettingsForms() {
-  const [form, setForm] = useState<OpenForm>();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const search = useSearch({from: '/settings'});
   const [held, setHeld] = useState(false);
   const heldNow = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
+
   const hold = useCallback((value: boolean) => {
     heldNow.current = value;
     setHeld(value);
   }, []);
   const isHeld = useCallback(() => heldNow.current, []);
-  const returnFocus = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (form || !returnFocus.current) return;
-    if (returnFocus.current.isConnected) returnFocus.current.focus();
-    returnFocus.current = null;
-  }, [form]);
+  const open = useCallback(
+    (form: OpenedForm, from: HTMLElement) => {
+      const replace = router.state.location.search.form !== undefined;
+      if (!replace) opener.current = from;
+      void navigate({
+        to: '.',
+        search: form,
+        state: ({settings, ...previous}) => ({
+          ...previous,
+          settings: settings && {...settings, afterSection: replace ? settings.afterSection : true},
+        }),
+        replace,
+        resetScroll: false,
+      });
+    },
+    [navigate, router],
+  );
 
-  const open = (entry: SettingsFormEntry, opener: HTMLElement) => setForm({...entry, opener});
-  const closeForm = (closing: OpenForm) =>
-    setForm((current) => {
-      if (current !== closing) return current;
-      returnFocus.current = closing.opener;
-      return undefined;
-    });
+  const closing = useRef<string | null>(null);
+  const close = useCallback(() => {
+    const {search: shown, state} = router.state.location;
+    const entry = `${state.__TSR_key}`;
+    if (shown.form === undefined || closing.current === entry) return;
+    closing.current = entry;
+    if (state.settings?.afterSection) return router.history.back();
+    void navigate({to: '.', search: {}, state: true, replace: true, resetScroll: false});
+  }, [navigate, router]);
 
-  return {form, open, closeForm, held, hold, isHeld};
+  const forms = useMemo(() => ({open, close, hold}), [open, close, hold]);
+  return {search, forms, opener, held, isHeld};
 }

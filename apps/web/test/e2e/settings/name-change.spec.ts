@@ -62,7 +62,7 @@ test.describe('Account Settings: Name change', () => {
     await expect(profileSettings(page).changeName).toBeHidden();
     await expect(profileSettings(page).nameInput).toBeFocused();
     await page.keyboard.type(' Draft');
-    await settingsDialog(page).root.getByRole('button', {name: 'Back to Profile'}).click();
+    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(title(page, 'Profile')).toBeVisible();
     await expect(profileSettings(page).name).toContainText(oldName);
@@ -136,7 +136,7 @@ test.describe('Account Settings: Name change', () => {
     try {
       await profileSettings(page).saveName.click();
       await expect(form.getByRole('alert')).toHaveCount(0);
-      await settingsDialog(page).root.getByRole('button', {name: 'Back to Profile'}).click();
+      await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     } finally {
       release();

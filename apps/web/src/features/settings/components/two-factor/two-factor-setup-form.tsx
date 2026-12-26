@@ -24,7 +24,7 @@ import {saveFile} from '@/utils/save-file';
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
 import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
 import {Step, Steps} from '../steps';
 import {useSettingsForm} from '../use-settings-form';
 

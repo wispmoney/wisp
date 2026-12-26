@@ -10,12 +10,11 @@ import {
 import {useEffect, useRef} from 'react';
 
 import {useIsWide} from '@/hooks/use-is-wide';
-import {useSettingsView} from '@/hooks/use-settings-view';
 import {cn} from '@/utils/cn';
 
 import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
-import {NAV, NAV_COUNTED, NAV_ITEM, PAGE_LINK} from './nav-look';
+import {NAV, NAV_COUNTED, NAV_ITEM} from './nav-look';
 import {NavSurface} from './nav-surface';
 import {useNavBadges} from './use-nav-badges';
 import {useShrinkWhileScrolling} from './use-shrink-while-scrolling';
@@ -38,12 +37,10 @@ const NAV_ITEMS: NavItem[] = [
 
 function useIsCurrent() {
   const pathname = useLocation({select: (location) => location.pathname});
-  const settingsOpen = useSettingsView() !== undefined;
   const wide = useIsWide();
   const within = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   return (item: NavItem) =>
-    !settingsOpen &&
-    (item.to === '/' ? pathname === '/' || (!wide && within('/accounts')) : within(item.to));
+    item.to === '/' ? pathname === '/' || (!wide && within('/accounts')) : within(item.to);
 }
 
 export function AppNav() {
@@ -61,7 +58,6 @@ export function AppNav() {
           <Link
             key={item.to}
             to={item.to}
-            {...PAGE_LINK}
             aria-current={current ? 'page' : undefined}
             className={cn(NAV_ITEM, item.wideOnly && 'max-wide:hidden', item.counts && NAV_COUNTED)}
           >

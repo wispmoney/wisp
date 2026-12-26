@@ -351,7 +351,7 @@ test.describe('notes and tags', () => {
     const tagSettings = async (page: Page) => {
       await page.goto('/settings/tags');
       const settings = settingsDialog(page).root;
-      const edit = settings.getByRole('region', {name: 'Edit tag'});
+      const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
       return {settings, edit, colour: (label: string) => edit.getByRole('radio', {name: label})};
     };
 
@@ -480,7 +480,7 @@ test.describe('notes and tags', () => {
       const tags = await tagSettings(page);
       await tags.settings.getByRole('button', {name: /^Rome 2026/}).click();
       await tags.edit.getByRole('button', {name: 'Merge into another tag'}).click();
-      const dialog = tags.settings.getByRole('region', {name: 'Merge tag'});
+      const dialog = page.getByRole('dialog', {name: 'Merge tag', exact: true});
       return {
         ...tags,
         dialog,
@@ -556,7 +556,7 @@ test.describe('notes and tags', () => {
         const releaseMerge = await holdRequests(page, '**/tags/*/merge');
         try {
           await confirm.click();
-          await settings.getByRole('button', {name: 'Back to Tags'}).click();
+          await settingsDialog(page).closeForm.click();
           await expect(dialog).toBeHidden();
           await settings.getByRole('button', {name: /^Rome 2026/}).click();
           await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toBeDisabled();
@@ -624,7 +624,7 @@ test.describe('notes and tags', () => {
       settings.getByText('No tags yet. Create one here or from a transaction.'),
     ).toBeVisible();
     const newTag = settings.getByRole('button', {name: 'New tag', exact: true});
-    const form = settings.getByRole('region', {name: 'New tag', exact: true});
+    const form = page.getByRole('dialog', {name: 'New tag', exact: true});
     const name = form.getByRole('textbox', {name: 'Name'});
     const create = form.getByRole('button', {name: 'Create tag', exact: true});
     await newTag.click();
@@ -660,7 +660,7 @@ test.describe('notes and tags', () => {
     const tag = settings.getByRole('button', {name: /^Example trip/});
     await expect(tag).toContainText('0 transactions');
     await tag.click();
-    const edit = settings.getByRole('region', {name: 'Edit tag'});
+    const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
     await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
     await edit.getByRole('button', {name: 'Delete tag'}).click();
     await expect(overSettings(page)).toContainText('Delete Example trip? No transactions have it.');

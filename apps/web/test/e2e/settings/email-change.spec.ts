@@ -15,8 +15,7 @@ import {animationsSettled, boxOf} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const emailForm = (page: Page) =>
-  settingsDialog(page).root.getByRole('region', {name: 'Change email'});
+const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
 test.describe('Account Settings: Email change', () => {
   test('Change email opens inside Settings, and Back leaves the email as it was', async ({
@@ -34,7 +33,7 @@ test.describe('Account Settings: Email change', () => {
     await expect(form).toContainText(freshAccount.email);
     await expect(profileSettings(page).newEmail).toBeFocused();
     await page.keyboard.type(newEmail);
-    await settingsDialog(page).root.getByRole('button', {name: 'Back to Profile'}).click();
+    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(profileSettings(page).changeEmail).toBeFocused();
     await expect(profileSettings(page).email).toContainText(freshAccount.email);

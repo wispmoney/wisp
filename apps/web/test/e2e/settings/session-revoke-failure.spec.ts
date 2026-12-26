@@ -10,7 +10,7 @@ const deviceConfirmation = (page: Page) =>
 const logOutDevice = (page: Page) =>
   deviceConfirmation(page).getByRole('button', {name: 'Log out', exact: true});
 const othersConfirmation = (page: Page) =>
-  page.getByRole('dialog', {name: 'Log out other devices'});
+  page.getByRole('alertdialog', {name: 'Log out other devices'});
 
 function holdFailure(page: Page, url: string, method: string) {
   return holdRequests(page, url, {

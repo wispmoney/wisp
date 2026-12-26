@@ -91,30 +91,30 @@ const dismissals = [
   },
 ] as const;
 
-const primaryNavigation = (page: Page) =>
-  page.getByRole('navigation', {name: 'Primary', includeHidden: true}).filter({visible: true});
+const confirmation = (page: Page, name: string) =>
+  page
+    .getByRole('dialog', {name, exact: true})
+    .or(page.getByRole('alertdialog', {name, exact: true}));
 
 for (const drawer of drawers) {
   for (const {dismissal, theme, dismiss} of dismissals) {
-    test(`${drawer.name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the dock and page in place, and refocuses its trigger`, async ({
+    test(`${drawer.name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await storeTheme(page, theme);
       await page.goto(drawer.path);
       await expectTheme(page, theme);
-      const dock = primaryNavigation(page);
-      const readPlacement = () =>
-        dock.evaluate((nav) => ({
-          bottom: Math.round(nav.getBoundingClientRect().bottom),
-          viewport: window.innerHeight,
-          background: getComputedStyle(document.body).backgroundColor,
-        }));
-      const before = await readPlacement();
-      expect(before.viewport - before.bottom).toBe(12);
-
       const trigger = drawer.trigger(page);
+      await expect(trigger).toBeVisible();
+      await trigger.focus();
+      const readPlacement = async () => ({
+        y: Math.round((await boxOf(trigger)).y),
+        background: await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      });
+      const before = await readPlacement();
+
       await trigger.click();
-      const dialog = page.getByRole('dialog', {name: drawer.dialog, exact: true});
+      const dialog = confirmation(page, drawer.dialog);
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
       await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveCount(0);
@@ -137,7 +137,7 @@ for (const drawer of drawers) {
     await page.goto(drawer.path);
     const trigger = drawer.trigger(page);
     await trigger.click();
-    const dialog = page.getByRole('dialog', {name: drawer.dialog, exact: true});
+    const dialog = confirmation(page, drawer.dialog);
     await expect(dialog).toBeVisible();
     await animationsSettled(dialog);
     const bounds = await dialog.boundingBox();
@@ -165,11 +165,10 @@ const still = (motion: Awaited<ReturnType<typeof motionOf>>) =>
   motion.transition.split(',').every((duration) => parseFloat(duration) === 0);
 
 for (const width of [390, 1024]) {
-  test(`Settings and the dialogs over it respect reduced motion at ${width}px`, async ({page}) => {
+  test(`a dialog over Settings respects reduced motion at ${width}px`, async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.setViewportSize({width, height: 850});
     await page.goto('/settings/data');
-    expect(still(await motionOf(settingsDialog(page).root))).toBe(true);
     const trigger = accountDeletion(page).open;
     await trigger.click();
     const dialog = accountDeletion(page).dialog;
@@ -178,34 +177,6 @@ for (const width of [390, 1024]) {
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
-  });
-}
-
-for (const width of [390, 1440]) {
-  test(`Settings takes focus as it opens, keeps it inside, and gives it back to its opener at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 850});
-    await page.goto('/');
-    const gear = sidebar(page).settings;
-    await gear.focus();
-    await page.keyboard.press('Enter');
-    const settings = settingsDialog(page).root;
-    await expect(settings).toBeVisible();
-    await animationsSettled(settings);
-    await expectOnCard(settings);
-    await expect(settings).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(settings.locator(':focus')).toHaveCount(1);
-    for (let step = 0; step < 40; step++) {
-      await page.keyboard.press('Tab');
-      await expect(settings.locator(':focus')).toHaveCount(1);
-    }
-    await page.keyboard.press('Shift+Tab');
-    await expect(settings.locator(':focus')).toHaveCount(1);
-    await page.keyboard.press('Escape');
-    await expect(settings).toBeHidden();
-    await expect(gear).toBeFocused();
   });
 }
 
@@ -228,22 +199,27 @@ async function openMergePicker(page: Page) {
   const settings = settingsDialog(page).root;
   const trigger = settings.getByRole('button', {name: /^Example tag 01 /});
   await trigger.click();
-  await settings
-    .getByRole('region', {name: 'Edit tag'})
+  await page
+    .getByRole('dialog', {name: 'Edit tag', exact: true})
     .getByRole('button', {name: 'Merge into another tag'})
     .click();
-  const dialog = settings.getByRole('region', {name: 'Merge tag'});
-  await animationsSettled(settings);
-  const settingsTop = (await boxOf(settings)).y;
+  const dialog = page.getByRole('dialog', {name: 'Merge tag', exact: true});
+  await animationsSettled(dialog);
+  const formTop = (await boxOf(dialog)).y;
   const field = dialog.getByRole('combobox', {name: 'Merge into'});
   await field.click();
   const picker = page.getByRole('dialog', {name: 'Merge into'});
   await expect(picker.getByRole('option')).toHaveCount(TAGS - 1);
   await animationsSettled(picker);
-  return {trigger, settings, settingsTop, dialog, field, picker};
+  return {trigger, formTop, dialog, field, picker};
 }
 
-const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
+const scrollTopOf = (list: Locator) =>
+  list.evaluate((element) => {
+    let area: Element | null = element;
+    while (area && area.scrollHeight <= area.clientHeight) area = area.parentElement;
+    return area?.scrollTop ?? 0;
+  });
 const settled = (list: Locator) => {
   let last = -1;
   return async () => {
@@ -275,39 +251,18 @@ async function flingByTouch(page: Page, list: Locator, browserName: string) {
   await expect.poll(settled(list)).toBe(true);
 }
 
-type MergePicker = Awaited<ReturnType<typeof openMergePicker>>;
-
-for (const {name, viewport, dismissal, list: listOf, leave} of [
-  {
-    name: 'dropdown',
-    viewport: {width: 1280, height: 720},
-    dismissal: 'Escape',
-    list: (picker: Locator) => picker.locator('[data-radix-scroll-area-viewport]'),
-    leave: async (page: Page, {settings}: MergePicker) => {
-      await page.keyboard.press('Escape');
-      await expect(settings).toBeHidden();
-    },
-  },
-  {
-    name: 'sheet',
-    viewport: {width: 390, height: 844},
-    dismissal: 'Back',
-    list: (picker: Locator) => picker.getByRole('listbox'),
-    leave: async (_page: Page, {settings, dialog, trigger}: MergePicker) => {
-      await settings.getByRole('button', {name: 'Back to Tags'}).click();
-      await expect(dialog).toBeHidden();
-      await expect(trigger).toBeFocused();
-    },
-  },
+for (const {name, viewport} of [
+  {name: 'a computer', viewport: {width: 1280, height: 720}},
+  {name: 'a phone', viewport: {width: 390, height: 844}},
 ] as const) {
-  test(`the Tags merge ${name} scrolls by wheel and touch over Settings, and ${dismissal} then leaves the merge`, async ({
+  test(`the tags to merge into scroll by wheel and touch over the form on ${name}, and Escape leaves the list, then the form`, async ({
     page,
     browserName,
   }) => {
     await page.setViewportSize(viewport);
-    const merge = await openMergePicker(page);
-    const {settingsTop, field, picker} = merge;
-    const list = listOf(picker);
+    const {trigger, formTop, dialog, field, picker} = await openMergePicker(page);
+    const last = picker.getByRole('option', {name: 'Example tag 24'});
+    const list = picker.getByRole('listbox');
 
     await list.hover();
     await page.mouse.wheel(0, 300);
@@ -319,17 +274,15 @@ for (const {name, viewport, dismissal, list: listOf, leave} of [
 
     await list.hover();
     await page.mouse.wheel(0, 3000);
-    await expect(picker.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    // Radix: an open sheet hides Settings behind it from roles.
-    expect((await boxOf(page.getByRole('dialog', {name: 'Settings', includeHidden: true}))).y).toBe(
-      settingsTop,
-    );
+    await expect(last).toBeInViewport({ratio: 1});
+    expect((await boxOf(dialog)).y).toBe(formTop);
 
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
     await expect(field).toBeFocused();
-
-    await leave(page, merge);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
   });
 }
 
@@ -337,7 +290,7 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   page,
 }) => {
   await page.setViewportSize({width: 568, height: 320});
-  const {trigger, settings, dialog, field, picker} = await openMergePicker(page);
+  const {trigger, dialog, field, picker} = await openMergePicker(page);
   const bounds = await boxOf(picker);
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
@@ -348,14 +301,14 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   await last.click();
   await expect(picker).toBeHidden();
   await expect(field).toHaveText('Example tag 24');
-  const back = settings.getByRole('button', {name: 'Back to Tags'});
+  const back = settingsDialog(page).closeForm;
   await expect(back).toBeInViewport({ratio: 1});
   await back.click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
 
-test('an export that fails to start after Back closed Settings says so in a toast', async ({
+test('an export that fails to start after Settings was left says so in a toast', async ({
   page,
   freshAccount,
 }) => {
@@ -371,6 +324,7 @@ test('an export that fails to start after Back closed Settings says so in a toas
     await dialog.getByLabel('Current password').fill(freshAccount.password);
     await dialog.getByRole('button', {name: 'Export', exact: true}).click();
     await expect(dialog.getByRole('button', {name: 'Starting export…'})).toBeDisabled();
+    await page.goBack();
     await page.goBack();
     await expect(settingsDialog(page).root).toHaveCount(0);
   } finally {

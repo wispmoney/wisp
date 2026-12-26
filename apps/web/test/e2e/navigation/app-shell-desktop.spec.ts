@@ -255,31 +255,26 @@ test.describe('the top bar', () => {
     await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
   });
 
-  test('opens Settings over the page with its button marked in place of the page, and closing Settings returns to that page', async ({
+  test('opens Settings with its button marked in place of the page, and leaving Settings returns to that page', async ({
     page,
   }) => {
     await page.goto('/trends');
-    const {settings, item, current, topBar} = sidebar(page);
+    const {settings, item, current} = sidebar(page);
     await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
     await settings.click();
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settingsDialog(page).root).toBeVisible();
-    // Radix: an open dialog hides the page from the accessibility tree.
-    const button = topBar
-      .or(page.locator('header:has(nav)'))
-      .locator('a[href$="/settings"]')
-      .first();
     const action = await themeColour(page, 'action');
-    await expect(button).toHaveAttribute('aria-current', 'page');
-    await expect(button).toHaveCSS('background-color', action);
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+    await expect(settings).toHaveCSS('background-color', action);
     expect(
-      await button.locator('span').evaluate((mark) => {
+      await settings.locator('span').evaluate((mark) => {
         const {height, bottom} = mark.getBoundingClientRect();
         return {height, bottom, colour: getComputedStyle(mark).backgroundColor};
       }),
     ).toEqual({height: 2, colour: action, bottom: 62});
-    await expect(page.locator('nav [aria-current="page"]:not([role="dialog"] *)')).toHaveCount(0);
+    await expect(current).toHaveCount(0);
 
     await settingsDialog(page).close.click();
     await expect(page).toHaveURL(/\/trends(?:\?|$)/);

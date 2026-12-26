@@ -1,34 +1,18 @@
-import {ReactNode, useEffect, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
+import {Dialog} from '@/components/core/dialog';
 import {notice} from '@/components/core/notice';
-import {FailureAlert} from '@/components/shared/failure-alert';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Button, ButtonProps} from '@/components/ui/button';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogClose,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
-} from '@/components/ui/responsive-dialog';
 import {wasToasted} from '@/utils/api';
 
 type ConfirmActionDialogProps = {
-  trigger: ReactNode;
+  trigger: (open: (event: MouseEvent<HTMLElement>) => void) => ReactNode;
   title: string;
   description: ReactNode;
   confirmLabel: string;
   pendingLabel: string;
-  confirmTestId: string;
-  confirmVariant?: ButtonProps['variant'];
-  contentClassName?: string;
   isPending: boolean;
   onConfirm: () => Promise<unknown>;
-  failureMessage?: string;
+  failureMessage: string;
 };
 
 export function ConfirmActionDialog({
@@ -37,72 +21,58 @@ export function ConfirmActionDialog({
   description,
   confirmLabel,
   pendingLabel,
-  confirmTestId,
-  confirmVariant,
-  contentClassName = 'md:max-w-120',
   isPending,
   onConfirm,
   failureMessage,
 }: ConfirmActionDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   const openRef = useRef(false);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    openRef.current = isOpen;
+    return () => {
       openRef.current = false;
-    },
-    [],
-  );
+    };
+  }, [isOpen]);
 
   const changeOpen = (nextOpen: boolean) => {
-    openRef.current = nextOpen;
     setIsOpen(nextOpen);
     if (nextOpen) setFailed(false);
   };
 
-  const handleConfirm = async () => {
+  const confirm = async () => {
     setFailed(false);
     try {
       await onConfirm();
       changeOpen(false);
     } catch (error) {
-      if (!failureMessage || wasToasted(error)) return;
+      if (wasToasted(error)) return;
       if (openRef.current) setFailed(true);
       else notice.failure(failureMessage);
     }
   };
 
   return (
-    <ResponsiveDialog open={isOpen} onOpenChange={changeOpen}>
-      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
-      <ResponsiveDialogContent dismiss='cancel' className={contentClassName}>
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        {failed && failureMessage && (
-          <ResponsiveDialogBody>
-            <FailureAlert>{failureMessage}</FailureAlert>
-          </ResponsiveDialogBody>
-        )}
-        <ResponsiveDialogFooter className='flex gap-4'>
-          <Button
-            type='submit'
-            disabled={isPending}
-            className='order-1 md:order-2'
-            variant={confirmVariant}
-            onClick={handleConfirm}
-            data-testid={confirmTestId}
-          >
-            {isPending ? <PendingLabel>{pendingLabel}</PendingLabel> : <span>{confirmLabel}</span>}
-          </Button>
-          <ResponsiveDialogClose asChild className='order-2 md:order-1'>
-            <Button variant='outline' type='button'>
-              Cancel
-            </Button>
-          </ResponsiveDialogClose>
-        </ResponsiveDialogFooter>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <>
+      {trigger((event) => {
+        setOpener(event.currentTarget);
+        changeOpen(true);
+      })}
+      <Dialog
+        negative
+        open={isOpen}
+        onOpenChange={changeOpen}
+        title={title}
+        detail={description}
+        confirm={confirmLabel}
+        busy={isPending}
+        busyLabel={pendingLabel}
+        cancelWhileBusy='Close'
+        failure={{text: failed ? failureMessage : undefined, room: [failureMessage]}}
+        onConfirm={() => void confirm()}
+        returnTo={() => opener}
+      />
+    </>
   );
 }
