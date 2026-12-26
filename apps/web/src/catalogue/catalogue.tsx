@@ -1951,9 +1951,9 @@ export function Catalogue() {
             <RowBones count={2} cells />
           </div>
         </Specimen>
-        <Specimen state='Of dated rows with cells from 1000 px'>
+        <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
-            <RowBones count={2} cells='dated' />
+            <RowBones count={2} dated />
           </div>
         </Specimen>
         <Specimen state='Of rows with one line'>

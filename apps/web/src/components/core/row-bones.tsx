@@ -13,7 +13,8 @@ import {
 type RowBonesProps = {
   count: number;
   columns?: keyof typeof LIST_COLUMNS;
-  cells?: boolean | 'dated';
+  cells?: boolean;
+  dated?: boolean;
   lines?: 1 | 2;
   end?: 'amount' | 'icon';
   still?: boolean;
@@ -30,6 +31,7 @@ export function RowBones({
   count,
   columns = 1,
   cells = false,
+  dated = false,
   lines = 2,
   end = 'amount',
   still = false,
@@ -49,7 +51,7 @@ export function RowBones({
                 'flex min-h-row items-center gap-x-row-gap text-row',
                 ROW_ROOM,
                 cells && CELLS_ROW,
-                cells === 'dated' && 'wide:hidden',
+                dated && 'wide:hidden',
                 !largeMark && FOLDED_ROOM,
               )}
             >
@@ -71,7 +73,7 @@ export function RowBones({
               </span>
               <Bar className={end === 'icon' ? 'w-4.25' : 'w-15'} />
             </div>
-            {cells === 'dated' && <DatedCells />}
+            {dated && <DatedCells />}
           </div>
         ))}
       </div>

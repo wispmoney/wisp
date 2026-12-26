@@ -31,7 +31,7 @@ export function SectionRowBones({
       )}
       <RowBones
         count={count}
-        cells={part === 'latest' && 'dated'}
+        dated={part === 'latest'}
         lines={part === 'categories' ? 1 : 2}
         end={part === 'standsOut' ? 'icon' : 'amount'}
         still={still}

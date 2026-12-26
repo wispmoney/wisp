@@ -161,7 +161,7 @@ test('on a picked day every link opens the days up to it, and without one a cate
     [latest(page).getByRole('link', {name: 'All', exact: true}), `date=${upTo}`],
     [categoryRows(page).nth(5).getByRole('link'), '/trends?period=2026-10-01&day=2026-10-08'],
   ] as const)
-    await expect(link).toHaveAttribute('href', expect.stringContaining(href));
+    expect(await link.getAttribute('href')).toContain(href);
 });
 
 for (const {width, text} of [
@@ -279,12 +279,13 @@ test('a period before the data starts, and one with a gap, say so and hold no ca
 const shareWidths = (page: Page) =>
   home(page)
     .section('By category')
-    .locator('[data-share], [data-share-rest]')
-    .evaluateAll((parts) => {
-      const {width} = parts[0].getBoundingClientRect();
-      const starts = parts.map((part) => part.getBoundingClientRect().left);
-      return starts.slice(1).map((start, index) => ((start - starts[index]) / width) * 100);
-    });
+    .locator('[data-share]')
+    .evaluateAll((parts) =>
+      parts.map((part) => {
+        const [, right, , left = right] = getComputedStyle(part).clipPath.match(/[\d.]+(?=%|px)/g)!;
+        return 100 - Number(right) - Number(left);
+      }),
+    );
 
 const spentOn = (names: Parameters<typeof paid>[3][]) =>
   names.map((category, index) => paid('2026-11-02', `-${20 - index}.00`, 'Example Shop', category));

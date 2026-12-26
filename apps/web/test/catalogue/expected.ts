@@ -1118,9 +1118,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 10},
       ...paint('backgroundColor', INK_QUIET),
     },
-    {sample: 'share-bar-part', part: '[data-share-rest]', ...paint('backgroundColor', SURFACE)},
+    {sample: 'share-bar-part', part: ':scope > div', ...paint('backgroundColor', SURFACE)},
     {sample: 'share-bar-one', part: '[data-share]', both: {height: 10, width: 240}},
-    {sample: 'share-bar-empty', part: '[data-share-rest]', ...paint('backgroundColor', SURFACE)},
+    {sample: 'share-bar-empty', part: ':scope > div', ...paint('backgroundColor', SURFACE)},
     {sample: 'message-heading', part: 'h2', both: {fontSize: 22.8}, wide: {fontSize: 24.8}},
   ],
   'Line chart': [

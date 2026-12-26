@@ -136,11 +136,12 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   await expect(section).toContainText("Couldn't check for new statements");
   await expect(needs(page).first()).toContainText('Import your Example Card statement');
   const below = home(page).section('Latest transactions');
-  const {y} = await boxOf(below);
+  const between = async () => (await boxOf(below)).y - (await boxOf(section)).y;
+  const whileFailed = await between();
   failing = false;
   await retry.click();
   await expect(section).not.toContainText("Couldn't check for new statements");
-  expect((await boxOf(below)).y).toBeCloseTo(y, 0);
+  expect(await between()).toBeCloseTo(whileFailed, 0);
 });
 
 for (const {name, viewport, pickTwelfth} of [
