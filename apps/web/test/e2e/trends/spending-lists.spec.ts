@@ -11,7 +11,7 @@ import {
 import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded, setTextSize, wheelPage} from '../../utils/layout';
+import {boxOf, expectLoaded, pageScroller, setTextSize, wheelPage} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {countAfterToasts} from '../../utils/toasts';
 import {
@@ -245,8 +245,12 @@ async function openScrolledToTabs(page: Page, bankData: BankData) {
   await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
   await expectLoaded(page);
   const tabs = page.getByRole('tablist', {name: 'Group by'});
-  await wheelPage(spent(page).label, (await boxOf(tabs)).y - 145);
-  expect((await boxOf(tabs)).y).toBeCloseTo(145, 0);
+  const header = await boxOf(page.locator('[data-opener-part="header"]'));
+  const gap = async () => (await boxOf(tabs)).y - header.y - header.height;
+  await wheelPage(spent(page).label, (await gap()) - 8);
+  expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(100);
+  expect(await gap()).toBeGreaterThanOrEqual(0);
+  expect(await gap()).toBeLessThan(16);
 }
 
 const GROUPINGS = [
