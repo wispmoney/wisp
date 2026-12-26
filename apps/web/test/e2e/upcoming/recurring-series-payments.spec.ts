@@ -351,6 +351,7 @@ for (const width of [390, 1280]) {
     await openLongHistory(page, bankData);
     const link = page.url();
     await page.goto('/accounts');
+    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     await page.goto(link);
     await listedPayments(page, longHistory).first().getByRole('link').click();
     await page.getByRole('button', {name: 'Close transaction details'}).click();
