@@ -38,9 +38,9 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
-import {LineBone, WordBone} from '@/components/core/line-bone';
+import {LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
-import {Mark} from '@/components/core/mark';
+import {Mark, MarkBone} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
@@ -64,6 +64,7 @@ import {longestOf} from '@/utils/figure-text';
 import {CalendarParts} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
+import {MarkParts} from './marks';
 import {
   Chapter,
   ForcedWithin,
@@ -138,8 +139,8 @@ const COLOURS = [
   'positive',
   'negative',
   'attention',
-  'sample-brand',
   'bank-mark-plate',
+  'logo-plate',
   'ribbon-hem',
   'ribbon-back',
   'ribbon-turn',
@@ -1222,6 +1223,8 @@ export function Catalogue() {
         </Specimens>
       </Chapter>
 
+      <MarkParts />
+
       <Chapter id='rows' title='Rows'>
         <div className='grid gap-x-12 wide:grid-cols-2'>
           <Specimen state='Default'>
@@ -1919,6 +1922,14 @@ export function Catalogue() {
           <p data-sample='bones-word' className='text-row'>
             <WordBone className='w-24' />
           </p>
+          <p data-sample='bones-words' className='font-text text-row'>
+            <WordsBone>Example Savings</WordsBone>
+          </p>
+        </Specimen>
+        <Specimen state='A mark'>
+          <div data-sample='bones-mark'>
+            <MarkBone size='identity' />
+          </div>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>
           <div data-sample='bones-large' className='wide:w-1/2'>

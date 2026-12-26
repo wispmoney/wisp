@@ -3,8 +3,7 @@ import type {ReactNode} from 'react';
 import {Button} from '@/components/core/button';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
-
-import {offlineReason} from '../../utils/details';
+import {offlineReason} from '@/utils/offline-reason';
 
 export function CommitButton({
   children,

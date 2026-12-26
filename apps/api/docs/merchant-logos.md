@@ -8,8 +8,8 @@ How `src/app/modules/banking/merchant-logos/` finds, trusts, stores and serves a
 - Merchant spending (`src/app/modules/banking/reports/merchant-spending.service.ts`, `/merchants`) groups a user's merchant keys by company, else brand (`SQL_MERCHANT_GROUP`); keys without a brand, including people, stay one group each. A changed company or brand regroups history at read time. Logos still follow the brand, so a product keeps its own logo inside its company's group.
 - No per-merchant rules (aliases, domain overrides, exception lists). Fix a miss with a general rule and a synthetic test, or leave the category icon.
 - Own transfers and currency exchanges never show a logo, even when they share a key with a purchase: such rows are skipped at every step from `addMerchants` to `getLogoUrls`; keep an E2E row of that shape.
-- The browser loads originals from `GET /merchant-logos/:id/:version` or display-only masks from `GET /merchant-logos/:id/:version/<mask version>`, never from merchant sites or logo services.
-- `MERCHANT_LOGOS_ENABLED=true` without `MERCHANT_LOGOS_CACHED_ONLY` fails startup validation unless `ANTHROPIC_API_KEY` is set. `MERCHANT_LOGOS_CACHED_ONLY=true` serves existing originals and masks without model credentials, identification, acquisition or reconciliation, but still fills in colours; the feature flag and user checks govern reads in either mode.
+- The browser loads logos from `GET /merchant-logos/:id/:version`, never from merchant sites or logo services.
+- `MERCHANT_LOGOS_ENABLED=true` without `MERCHANT_LOGOS_CACHED_ONLY` fails startup validation unless `ANTHROPIC_API_KEY` is set. `MERCHANT_LOGOS_CACHED_ONLY=true` serves existing logos without model credentials, identification, acquisition or reconciliation, but still fills in colours; the feature flag and user checks govern reads in either mode.
 
 ## Data model
 
@@ -75,14 +75,8 @@ The model can name a domain that belongs to someone else, such as a namesake com
 - 404 unless the logo is `READY`, the version matches and one of the caller's `IDENTIFIED` merchants references it. The route is in `test/e2e/auth/auth-guard.e2e.spec.ts`.
 - Set `Cache-Control: private, max-age=31536000, immutable` inside the handler after the lookup (`@Res({passthrough: true})`, return a typed `StreamableFile`). `@Header()` runs before the handler and would cache a 404 as immutable; the E2E asserts a refusal has no `cache-control`.
 - The version is the image hash, so a new image gets a new URL.
-- `GET /merchant-logos/:id/:version/:algorithm` serves every version in `MERCHANT_LOGO_MASK_VERSIONS` so a client holding an older URL keeps its logo. It runs `getLogoImage` before any derivative lookup, cache hits included, so it refuses whatever the logo route refuses; an empty or undecodable mask is an uncached 404.
-- `mask-v2` takes the corner colour as background when the edge band rings a plain, centred, round window (`isRingWindow`): ring windows measure 0.98 or more, padded badge shapes 0.91 to 0.93.
-- `mask-v3` also takes it for line art (`isLineArt`), and for a mark drawn on the corner colour (`isOpenMark`) however much of the edge the band covers; earlier versions do that only below half.
-- Redis caches only successful derivative PNGs; nothing in the database changes. Any pixel-affecting algorithm change requires a new algorithm version; earlier versions keep their exact output.
-- Before adding a version, byte-diff it against the previous one over the stored logos (restored backup) and a public corpus covering plain, edge-to-edge, badge, rounded-square and full-bleed icons, and review every changed mask.
 
 ## Tests
 
 - E2E: `enableMerchantLogosE2e()` at module scope; spy only on the model, logo.dev and site-fetch boundaries; real queue, worker, database, HTTP; `waitFor` from `test/utils/wait-utils.ts`.
 - Failure branches: per-test `Set`s of unreachable or walled hostnames read by the fetch spy, not a second mock setup.
-- Mask fixtures are generated synthetic artwork with decoded-pixel reference digests, not downloaded logos.

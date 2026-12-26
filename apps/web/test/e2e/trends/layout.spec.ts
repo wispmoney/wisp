@@ -134,6 +134,7 @@ const trendsMerchant = (id: string, name: string, spent: string, count: number) 
   name,
   kind: 'MERCHANT' as const,
   logoUrl: null,
+  mainCategory: 'GROCERIES' as const,
   spent,
   received: '0.00',
   count,

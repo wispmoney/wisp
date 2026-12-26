@@ -12,6 +12,7 @@ import {Checkbox} from '@/components/core/checkbox';
 import {FailedLoad} from '@/components/core/failed-load';
 import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
+import {CommitButton} from '@/components/shared/commit-button';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
 import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
@@ -28,7 +29,6 @@ import {formatCurrency} from '@/utils/format-currency';
 import {correctionFailure} from '../../utils/details';
 import {shortDate, signedAmount} from '../../utils/lines';
 import {CategoryChoiceMark, ChosenCategory} from './category-step';
-import {CommitButton} from './commit-button';
 import {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;

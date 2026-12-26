@@ -42,7 +42,7 @@ import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-re
 import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-transactions';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
-import {MerchantLogoTile} from './merchant-logo-tile';
+import {PaymentMark} from './merchant-mark';
 
 const MIN_MONTHS_FOR_BARS = 3;
 
@@ -431,7 +431,7 @@ function PaymentRows({
         const note = [current && 'This payment', change].filter(Boolean).join(' · ');
         const content = (
           <>
-            <MerchantLogoTile transaction={transaction} />
+            <PaymentMark transaction={transaction} size='older' />
             <span className='min-w-0 flex-1'>
               <span className='block truncate text-body'>
                 {formatBankTransactionDate(payment.date)}

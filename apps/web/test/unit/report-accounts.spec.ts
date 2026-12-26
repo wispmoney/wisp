@@ -10,7 +10,7 @@ test('a report offers every account except the hidden ones', () => {
   const {client, load, renderHook} = createHookHarness({
     '@/utils/api': api,
     './api': api,
-    './use-bank-artwork': {useBankArtwork: () => () => undefined},
+    './use-account-artwork': {useAccountArtwork: () => () => undefined},
   });
   const {PAGE_LOADED_AT} = load('src/utils/saved-data.ts') as {PAGE_LOADED_AT: number};
   const [account] = MOCK_CONNECTION.bankAccounts;

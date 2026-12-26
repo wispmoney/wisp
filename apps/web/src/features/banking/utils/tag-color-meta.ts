@@ -2,7 +2,7 @@ import type {TagColor} from '@wisp/contracts';
 
 export type TagColorMeta = {
   label: string;
-  color: string;
+  color: `var(--color-tag-${TagColor})`;
   className: string;
 };
 

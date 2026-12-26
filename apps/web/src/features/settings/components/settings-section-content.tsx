@@ -16,7 +16,6 @@ import {CategoryCounts} from './category-counts';
 import {ChangeRow} from './change-row';
 import {DataExportSettings} from './data-export/data-export-settings';
 import {EmailChangeForm} from './email-change/email-change-form';
-import {MerchantLogoStyleSwitcher} from './merchant-logo-style-switcher';
 import {NameChangeForm} from './name-change-form';
 import {PinnedSettings} from './pinned-settings';
 import {SessionList} from './session/session-list';
@@ -101,7 +100,6 @@ function AppearanceSettings() {
   return (
     <PropertyList>
       <ThemeSwitcher />
-      <MerchantLogoStyleSwitcher />
       <InstallSetting />
     </PropertyList>
   );

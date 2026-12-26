@@ -9,11 +9,13 @@ import {
   useState,
 } from 'react';
 
+import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 import {scrollerOf} from '@/utils/scroller-of';
 
-import {CHOICE, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
+import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
+import {FailedLoad} from './failed-load';
 import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {Mark} from './mark';
@@ -58,12 +60,24 @@ function groupsOf(items: SearchItem[]): ItemGroup[] | undefined {
   return [...groups].map(([value, items]) => ({value, items}));
 }
 
+type Answer = {
+  pending: boolean;
+  loading: string;
+  failed: string;
+  failure: Failure | undefined;
+  searches?: boolean;
+};
+
+const BONES = 12;
+
 type Shared = {
   label: string;
   defaultQuery?: string;
+  maxLength?: number;
   items: SearchItem[];
   empty: string | ((query: string) => string);
   instead?: ReactNode;
+  answer?: Answer;
   onQueryChange?: (query: string) => void;
   clearable?: boolean;
   folded?: Folded;
@@ -82,8 +96,9 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false} = props;
+  const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
+  const {clearable = false, folded, leadsOn = false, answer} = props;
+  const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
   const [wasFolded] = useState(folded !== undefined && !folded.open);
@@ -222,6 +237,7 @@ export function SearchList(props: SearchListProps) {
       <div
         ref={list}
         data-search-list
+        data-fills={fills || undefined}
         className='flow-root'
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
@@ -233,12 +249,20 @@ export function SearchList(props: SearchListProps) {
         <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField
             label={label}
+            maxLength={maxLength}
             input={<Combobox.Input onKeyDownCapture={clearFirst} />}
             onClear={clearable && query ? clear : undefined}
             fromRow={wasFolded}
           />
         </div>
-        {instead || (
+        {answer?.pending && !answer.failure && (
+          <ChoiceBones marked label={answer.loading} count={BONES} />
+        )}
+        {answer?.failure && (
+          <FailedLoad size='line' title={answer.failed} failure={answer.failure} />
+        )}
+        {instead}
+        {!instead && !answer?.pending && !answer?.failure && (
           <Combobox.Empty
             data-no-matches
             className='py-4 font-text text-copy text-ink-quiet empty:hidden'
