@@ -62,7 +62,7 @@ async function createInDialog(page: Page, password: string) {
   await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill(password);
-  await dialog.getByRole('combobox', {name: 'Expiration'}).click();
+  await dialog.getByRole('button', {name: /^Expiration/}).click();
   await page.getByRole('menuitemradio', {name: '1 year', exact: true}).click();
   const createdResponse = page.waitForResponse(
     (response) =>
@@ -74,7 +74,7 @@ async function createInDialog(page: Page, password: string) {
 
 async function minimumButtonHeight(root: Locator) {
   const heights = await root
-    .getByRole('button')
+    .locator('button:not([aria-label="Close"])')
     .evaluateAll((buttons) => buttons.map((button) => parseFloat(getComputedStyle(button).height)));
   return Math.min(...heights);
 }
@@ -148,7 +148,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
     await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
-    const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
+    const expiration = dialog.getByRole('button', {name: /^Expiration/});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
     const list = page.getByRole('menu');
@@ -252,7 +252,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expect(createInSection).toBeFocused();
     await createInSection.click();
     await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('90 days');
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();

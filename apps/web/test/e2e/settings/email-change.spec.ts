@@ -18,7 +18,7 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
 test.describe('Account Settings: Email change', () => {
-  test('Change email opens inside Settings, and Back leaves the email as it was', async ({
+  test('Change email opens under its title, and Close leaves the email as it was', async ({
     page,
     freshAccount,
   }) => {
@@ -27,9 +27,7 @@ test.describe('Account Settings: Email change', () => {
 
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
-    await expect(
-      settingsDialog(page).root.getByRole('heading', {name: 'Change email', exact: true}),
-    ).toBeVisible();
+    await expect(form.getByRole('heading', {name: 'Change email', exact: true})).toBeVisible();
     await expect(form).toContainText(freshAccount.email);
     await expect(profileSettings(page).newEmail).toBeFocused();
     await page.keyboard.type(newEmail);
@@ -116,9 +114,7 @@ test.describe('Account Settings: Email change', () => {
       await expect(
         emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
-      await expect(
-        settingsDialog(page).root.getByRole('button', {name: /^Back to /}),
-      ).toBeDisabled();
+      await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(emailForm(page)).toBeVisible();
     } finally {

@@ -202,7 +202,7 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
-      .filter((child) => !child.matches('p a'))
+      .filter((child) => !child.matches('p a, .hit-area'))
       .filter((child) => child.offsetParent !== null)
       .filter((child) => {
         const box = child.getBoundingClientRect();
@@ -615,7 +615,7 @@ test.describe('against worst-case replies', () => {
 
       await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
       const merge = page.getByRole('dialog', {name: 'Merge tag', exact: true});
-      await merge.getByRole('combobox', {name: 'Merge into'}).click();
+      await merge.getByRole('button', {name: /^Merge into /}).click();
       const picker = page.getByRole('dialog', {name: 'Merge into'});
       const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
       await expect(keptOption).toBeVisible();

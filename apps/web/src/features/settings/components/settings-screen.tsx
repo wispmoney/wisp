@@ -18,6 +18,9 @@ import {SectionList} from './section-list';
 import {SettingsSectionContent} from './settings-section-content';
 import {FormsContext, useSettingsForms} from './use-settings-form';
 
+const isOverSettings = (place: EventTarget) =>
+  place instanceof Element && place.matches('[role="dialog"], [data-layer], [data-notices]');
+
 export function SettingsScreen() {
   const wide = useIsWide();
   const section = useChildMatches({select: ([child]) => child && sectionAt(child.pathname)});
@@ -53,8 +56,7 @@ export function SettingsScreen() {
     else leave();
   };
   useEscape((event) => {
-    if (event.target instanceof Element && event.target.closest('[role="dialog"], [data-layer]'))
-      return;
+    if (forms.search.form || event.composedPath().some(isOverSettings)) return;
     event.preventDefault();
     goBack();
   });

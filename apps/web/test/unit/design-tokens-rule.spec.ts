@@ -327,7 +327,7 @@ describe('the app lint config', () => {
       const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
       return config.rules['design/values'];
     };
-    expect(await severity('src/features/settings/components/settings-nav.tsx')).toEqual([2]);
+    expect(await severity('src/features/settings/components/section-list.tsx')).toEqual([2]);
     expect(await severity('src/components/ui/button.tsx')).toBeUndefined();
   });
 

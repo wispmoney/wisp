@@ -206,7 +206,7 @@ async function openMergePicker(page: Page) {
   const dialog = page.getByRole('dialog', {name: 'Merge tag', exact: true});
   await animationsSettled(dialog);
   const formTop = (await boxOf(dialog)).y;
-  const field = dialog.getByRole('combobox', {name: 'Merge into'});
+  const field = dialog.getByRole('button', {name: /^Merge into /});
   await field.click();
   const picker = page.getByRole('dialog', {name: 'Merge into'});
   await expect(picker.getByRole('option')).toHaveCount(TAGS - 1);

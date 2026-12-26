@@ -58,7 +58,7 @@ const tokenForm = (page: Page) => page.getByRole('dialog', {name: 'New access to
 async function openExpirationSelect(page: Page) {
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).click();
-  const select = tokenForm(page).getByRole('combobox', {name: 'Expiration'});
+  const select = tokenForm(page).getByRole('button', {name: /^Expiration/});
   await expect(select).toHaveText('90 days');
   return select;
 }
@@ -431,7 +431,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   const dialog = tokenForm(page);
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
-  const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
+  const expiration = dialog.getByRole('button', {name: /^Expiration/});
   const selectedExpiration = await expiration.innerText();
   await dialog.getByRole('button', {name: 'Create token', exact: true}).tap();
   try {

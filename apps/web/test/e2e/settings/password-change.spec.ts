@@ -22,15 +22,12 @@ test.describe('Account Settings: Password change', () => {
     await expect(passwordRow).toContainText(lastChanged);
     await expect(changePasswordButton).toHaveAccessibleName('Change password');
     await changePasswordButton.click();
-    const settings = settingsDialog(page).root;
     const form = page.getByRole('dialog', {name: 'Change password', exact: true});
     await expect(form.getByLabel('Current password', {exact: true})).toBeFocused();
     await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
-    await expect(
-      settings.getByRole('heading', {name: 'Change password', exact: true}),
-    ).toBeVisible();
+    await expect(form.getByRole('heading', {name: 'Change password', exact: true})).toBeVisible();
     await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();

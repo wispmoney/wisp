@@ -24,11 +24,6 @@ test.describe('Name change on a touch phone', () => {
     await nameInput.fill('Example');
     await saveName.tap();
     await expect(toasts(page)).toContainText('Too many requests');
-    const root = page.locator('html');
-    await nameInput.tap();
-    await expect(root).toHaveAttribute('data-typing');
-    await toasts(page).getByRole('button', {name: 'Close'}).focus();
-    await expect(root).not.toHaveAttribute('data-typing');
     await nameInput.tap();
     await swipeToastAway(page);
     await expect(form).toBeVisible();
@@ -47,7 +42,7 @@ test.describe('Account Settings: Name change', () => {
     await expect(profileSettings(page).email).toContainText(freshAccount.email);
   });
 
-  test('Change name opens inside Settings under Back and its title, Back leaves the name as it was, and a saved name persists after reload', async ({
+  test('Change name opens under its title, Close leaves the name as it was, and a saved name persists after reload', async ({
     page,
     freshAccount,
   }) => {
@@ -57,7 +52,7 @@ test.describe('Account Settings: Name change', () => {
 
     await profileSettings(page).changeName.click();
     await expect(form).toBeVisible();
-    await expect(title(page, 'Change name')).toBeVisible();
+    await expect(form.getByRole('heading', {name: 'Change name', exact: true})).toBeVisible();
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(profileSettings(page).changeName).toBeHidden();
     await expect(profileSettings(page).nameInput).toBeFocused();

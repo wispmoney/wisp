@@ -82,7 +82,7 @@ for (const {device, width, minTouchHeight} of [
     const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
     await firstForClaude.click();
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('1 year');
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(firstForClaude).toBeFocused();
@@ -202,7 +202,7 @@ for (const {device, width, minTouchHeight} of [
     await tools.getByRole('radio', {name: 'Claude app'}).click();
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
     await createInSteps.click();
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('1 year');
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSteps).toBeFocused();

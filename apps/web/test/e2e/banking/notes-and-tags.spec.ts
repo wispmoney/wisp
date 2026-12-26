@@ -487,7 +487,7 @@ test.describe('notes and tags', () => {
         confirm: dialog.getByRole('button', {name: 'Merge tag', exact: true}),
         result: propertyRow(dialog, 'Result'),
         chooseItaly: async () => {
-          await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+          await dialog.getByRole('button', {name: /^Merge into /}).click();
           await page.getByRole('option', {name: 'Italy'}).click();
         },
       };
@@ -510,14 +510,14 @@ test.describe('notes and tags', () => {
         await confirm.click();
         await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
         expect(await countAfterToasts(page, page.getByText('Choose a tag.'))).toBe(1);
-        await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+        await dialog.getByRole('button', {name: /^Merge into /}).click();
         await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
         await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
       });
 
       test('offers to count the result again when counting it fails', async ({page}) => {
         const {dialog, confirm, result} = await openMerge(page);
-        await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+        await dialog.getByRole('button', {name: /^Merge into /}).click();
         await errorReply(page, '**/bank-transactions/totals*');
         await page.clock.install();
         await page.getByRole('option', {name: 'Italy'}).click();
