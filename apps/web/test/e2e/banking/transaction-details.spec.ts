@@ -585,6 +585,68 @@ for (const setting of ['Left out', 'Own transfer'])
     await expect(details.note).toHaveText('NoteTwo coffees');
   });
 
+for (const {kind, choose, change, isKept} of [
+  {
+    kind: 'note',
+    choose: async ({note, noteText}: Details) => {
+      await note.click();
+      await noteText.fill('Two coffees');
+    },
+    change: ({noteText}: Details) => noteText.fill('Three coffees'),
+    isKept: async ({note, noteText}: Details) => {
+      await note.click();
+      await expect(noteText).toHaveValue('Three coffees');
+    },
+  },
+  {
+    kind: 'tags',
+    choose: async ({tags, option}: Details) => {
+      await tags.click();
+      await option('Example trip').click();
+    },
+    change: ({option}: Details) => option('Example work').click(),
+    isKept: async ({tags, option}: Details) => {
+      await tags.click();
+      await expect(option('Example work')).toHaveAttribute('aria-selected', 'true');
+    },
+  },
+])
+  test(`a refused save of the ${kind} is Save ${kind} again once they are changed, and Back keeps the change`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            {amount: '-4.50', bookingDate: '2026-08-24', description: COFFEE},
+            {
+              amount: '-9.50',
+              bookingDate: '2026-08-23',
+              description: 'Example Shop',
+              tags: [
+                {name: 'Example trip', color: 'blue'},
+                {name: 'Example work', color: 'teal'},
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await errorReply(page, `**/bank-transactions/*/${kind}`, {times: 1});
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await choose(details);
+    await details.button(`Save ${kind}`).click();
+    await expect(details.root.getByRole('alert')).toHaveText(`Couldn't save the ${kind}.`);
+    await change(details);
+    await expect(details.button(`Save ${kind}`)).toBeEnabled();
+    await expect(details.root.getByRole('alert')).toHaveCount(0);
+    await details.back.click();
+    await isKept(details);
+  });
+
 test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
   page,
   bankData,

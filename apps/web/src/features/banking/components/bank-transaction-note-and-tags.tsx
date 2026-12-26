@@ -4,7 +4,6 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
-import {CommitButton} from '@/components/shared/commit-button';
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
@@ -12,13 +11,10 @@ import {fieldVariants} from '@/components/ui/field';
 import {isReportedElsewhere, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {useIsWritingTransaction} from '../api/transaction-writes';
 import {useUpdateNote, useUpdateTransactionTags} from '../api/use-notes-and-tags';
-import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
-import {FindOrAddTag} from './find-or-add-tag';
+import {noticeUnsaved} from '../utils/unsaved-draft';
 import {TagPill} from './tag-pill';
-
-const COULD_NOT_SAVE = "Couldn't save the tags.";
+import {SaveDraft, TagsDraft, type TagsEdit} from './transaction-draft';
 
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
   return (
@@ -105,7 +101,6 @@ function Note({transaction}: {transaction: BankTransaction}) {
 
 function Tags({transaction}: {transaction: BankTransaction}) {
   const {updateTransactionTags} = useUpdateTransactionTags();
-  const isSaving = useIsWritingTransaction('tags', transaction.id);
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [visit, setVisit] = useState(0);
@@ -120,19 +115,20 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   }, [open, visit, draft]);
   const isShown = () => shown.current.open && shown.current.visit === visit;
   const saved = transaction.tags.map(({id}) => id);
-  const latest = useRef<string[] | null>(null);
+  const [sending, setSending] = useState<string[] | null>(null);
+  const wanted = sending ?? saved;
 
   const send = async (tagIds: string[]) => {
-    latest.current = tagIds;
+    setSending(tagIds);
     try {
       await updateTransactionTags({id: transaction.id, tagIds});
     } finally {
-      if (latest.current === tagIds) latest.current = null;
+      setSending((current) => (current === tagIds ? null : current));
     }
   };
   const remove = async (tag: string) => {
     try {
-      await send((latest.current ?? saved).filter((id) => id !== tag));
+      await send(wanted.filter((id) => id !== tag));
     } catch (error) {
       if (!isReportedElsewhere(error)) notice.failure("Couldn't save the tags. Try again.");
     }
@@ -145,11 +141,13 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     } catch (error) {
       if (isReportedElsewhere(error)) return;
       if (isShown()) setFailed(true);
-      else
-        notice.failure(`${COULD_NOT_SAVE} Choose them again.`, {
-          description: resolveBankTransactionDisplayTitle(transaction),
-        });
+      else noticeUnsaved('tags', transaction);
     }
+  };
+  const editDraft = (edit: TagsEdit) => {
+    if (shown.current.visit !== visit) return;
+    setFailed(false);
+    setDraft(edit);
   };
   const openPicker = () => {
     setVisit((current) => current + 1);
@@ -194,27 +192,21 @@ function Tags({transaction}: {transaction: BankTransaction}) {
             opener={() => opener.current}
             onClose={() => setOpen(false)}
             footer={
-              <CommitButton
-                busy={isSaving}
-                disabled={draft === null}
-                failure={failed ? COULD_NOT_SAVE : null}
-                onClick={() => void saveDraft(draft!)}
-              >
-                {failed ? "Couldn't save · Try again" : 'Save tags'}
-              </CommitButton>
+              <SaveDraft
+                kind='tags'
+                transactionId={transaction.id}
+                changed={draft !== null}
+                failed={failed}
+                onSave={() => void saveDraft(draft!)}
+              />
             }
           >
-            <FindOrAddTag
+            <TagsDraft
               key={visit}
-              multiple
-              value={draft ?? saved}
-              onValueChange={setDraft}
-              onCreated={({id}) => {
-                if (shown.current.visit === visit)
-                  setDraft((current) => [...(current ?? saved), id]);
-              }}
+              draft={draft}
+              saved={wanted}
+              onEdit={editDraft}
               isShown={isShown}
-              onUnseenFailure={(name, text) => notice.failure(text, {description: name})}
             />
           </Layer>
         </li>

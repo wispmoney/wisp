@@ -65,6 +65,19 @@ function recordTagSaves(page: Page) {
   return saves;
 }
 
+const watchPlace = (layer: Locator) =>
+  layer.evaluateHandle((element) => {
+    const places = new Set<string>();
+    const look = () => {
+      if (!element.isConnected) return;
+      const {x, y} = element.getBoundingClientRect();
+      places.add(`${Math.round(x)}, ${Math.round(y)}`);
+      requestAnimationFrame(look);
+    };
+    look();
+    return places;
+  });
+
 const optionFits = (option: Locator) =>
   option.evaluate((element) => {
     const {right} = element.getBoundingClientRect();
@@ -203,7 +216,7 @@ test('a note typed in a payment on a phone saves on leaving the field without mo
   await expectAccessible(page);
 });
 
-test("on a desktop, a payment's tag picker keeps its size and place while the tags load and more are chosen, and saves them together, on Try again after a refusal", async ({
+test("on a desktop, a payment's tag picker keeps its size and place while the tags load, more are chosen and it closes, and saves them together, on Try again after a refusal", async ({
   page,
   bankData,
 }) => {
@@ -234,14 +247,52 @@ test("on a desktop, a payment's tag picker keeps its size and place while the ta
     await expect(option(name)).toHaveAttribute('aria-selected', 'true');
     expect(layoutShifts(loading, await boxOf(picker)), name).toEqual([]);
   }
-  await errorReply(page, SAVE_TAGS, {times: 1});
+  await errorReply(page, SAVE_TAGS, {times: 2});
+  const retry = picker.getByRole('button', {name: "Couldn't save · Try again"});
   await save.click();
-  await picker.getByRole('button', {name: "Couldn't save · Try again"}).click();
+  await expect(picker.getByRole('alert')).toHaveText("Couldn't save the tags.");
+  await option('Example work').click();
+  await expect(save).toBeEnabled();
+  await expect(picker.getByRole('alert')).toHaveCount(0);
+  await option('Example work').click();
+  await save.click();
+  const places = await watchPlace(picker);
+  await retry.click();
   await expect(picker).toBeHidden();
+  expect(await places.evaluate((seen) => [...seen])).toHaveLength(1);
   await expect(addTag).toBeFocused();
   await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
   await tags.getByRole('button', {name: 'Remove tag Example trip'}).click();
   await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(2);
+});
+
+test('a tag chosen while the removal of another is being saved is saved without the removed one', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await createTags(page, ['Example work']);
+  const {addTag, tags} = await openPayment(page, bankData, {
+    ...RAILWAYS,
+    tags: [{name: 'Example trip', color: 'blue'}],
+  });
+  const picker = page.getByRole('dialog', {name: 'Tags'});
+  const option = (name: string) => picker.getByRole('option', {name, exact: true});
+  const release = await holdRequests(page, SAVE_TAGS, {times: 1});
+  try {
+    await tags.getByRole('button', {name: 'Remove tag Example trip'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await addTag.click();
+    await expect(option('Example trip')).toHaveAttribute('aria-selected', 'false');
+    await option('Example work').click();
+  } finally {
+    release();
+  }
+  await picker.getByRole('button', {name: 'Save tags'}).click();
+  await expect(picker).toBeHidden();
+  await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveAccessibleName(
+    'Remove tag Example work',
+  );
 });
 
 test("a payment's tag search stops at the longest name a tag can have, and is empty when the picker opens again", async ({
