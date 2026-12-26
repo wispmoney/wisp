@@ -24,12 +24,17 @@ function rangeOf(values: readonly number[], zero: ZeroLine) {
 
 export function valueScale(
   values: readonly number[],
-  {zero = 'always', top = PIN_ROOM}: {zero?: ZeroLine; top?: number} = {},
+  {
+    zero = 'always',
+    top = PIN_ROOM,
+    smallest = 100,
+  }: {zero?: ZeroLine; top?: number; smallest?: number} = {},
 ) {
   const {low, high} = rangeOf(values, zero);
-  const unit = Math.max(100, 10 ** Math.floor(Math.log10(Math.max(100, high - low) / 3)));
+  const unit = Math.max(smallest, 10 ** Math.floor(Math.log10(Math.max(smallest, high - low) / 3)));
   const step =
-    (STEPS.find((size) => (size * unit) % 100 === 0 && size * unit * 3 >= high - low) ?? 10) * unit;
+    (STEPS.find((size) => (size * unit) % smallest === 0 && size * unit * 3 >= high - low) ?? 10) *
+    unit;
   const min = Math.floor(low / step) * step;
   const max = Math.max(Math.ceil(high / step) * step, min + step * 3);
   const ticks = Array.from({length: Math.round((max - min) / step) + 1}, (_, i) => min + i * step);
@@ -74,10 +79,9 @@ export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
   return runs;
 }
 
-export function axisLabels(ticks: readonly number[], currency: string, wide: boolean) {
-  const short = ticks.map((cents) => formatCompactMoney(cents / 100, currency));
-  const isExact = ticks.every(
-    (cents, i) => formatCompactMoney(cents / 100, currency, 9) === short[i],
-  );
-  return isExact && !wide ? short : ticks.map((cents) => formatWholeMoney(cents / 100, currency));
+export function axisLabels(ticks: readonly number[], currency: string | null, wide: boolean) {
+  const values = currency === null ? ticks : ticks.map((cents) => cents / 100);
+  const short = values.map((value) => formatCompactMoney(value, currency));
+  const isExact = values.every((value, i) => formatCompactMoney(value, currency, 9) === short[i]);
+  return isExact && !wide ? short : values.map((value) => formatWholeMoney(value, currency));
 }

@@ -5,13 +5,13 @@ import {useWide} from '@/components/core/use-wide';
 
 import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
 
-const SMALLEST_AXIS_CENTS = 150_000;
+const SMALLEST_AXIS = {cents: 150_000, counts: 100};
 
 type PlotFrameProps = {
   ticks: readonly number[];
   y: (cents: number) => number;
   roomFor?: readonly number[];
-  currency: string;
+  currency: string | null;
   isLoading?: boolean;
   children: ReactNode;
 };
@@ -25,11 +25,12 @@ export function PlotFrame({
   children,
 }: PlotFrameProps) {
   const wide = useWide();
+  const smallest = currency === null ? SMALLEST_AXIS.counts : SMALLEST_AXIS.cents;
   const labels = axisLabels(ticks, currency, wide);
   const room = [
     ...labels,
     ...axisLabels(roomFor, currency, wide),
-    ...axisLabels([SMALLEST_AXIS_CENTS], currency, wide),
+    ...axisLabels([smallest], currency, wide),
   ];
   return (
     <div
@@ -64,7 +65,7 @@ export function ChartRoom({loadingIn}: {loadingIn?: string}) {
   return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
 }
 
-const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS_CENTS], {zero: 'always'});
+const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS.cents], {zero: 'always'});
 const LOADING_DATES = 3;
 
 function LoadingChart({currency}: {currency: string}) {
