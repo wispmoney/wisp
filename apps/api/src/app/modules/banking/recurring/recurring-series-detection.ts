@@ -1062,7 +1062,14 @@ export function seriesFrom(
 }
 
 export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): UndatedRecurringSeries {
-	return buildSeries([...rows].sort(byDateThenId), cadenceRule('MONTHLY'), 'FIXED');
+	return seriesOnRhythm({cadence: 'MONTHLY', amountKind: 'FIXED'}, rows);
+}
+
+export function seriesOnRhythm(
+	{cadence, amountKind}: Pick<UndatedRecurringSeries, 'cadence' | 'amountKind'>,
+	rows: readonly RecurringCandidate[],
+): UndatedRecurringSeries {
+	return buildSeries([...rows].sort(byDateThenId), cadenceRule(cadence), amountKind);
 }
 
 export function hasSettledMonthlyPrice(rows: readonly RecurringCandidate[], amountCents: bigint): boolean {

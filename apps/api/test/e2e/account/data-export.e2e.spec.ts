@@ -198,8 +198,17 @@ describe('Export all data', () => {
 					seriesKey: 'example-series',
 					transactionIds: [garage.id],
 					cancelledOn: '2026-10-17',
+					cadence: 'MONTHLY',
+					amountKind: 'FIXED',
 				},
-				{accountId: owner.id, seriesKey: 'other-series', transactionIds: [garage.id], cancelledOn: null},
+				{
+					accountId: owner.id,
+					seriesKey: 'other-series',
+					transactionIds: [garage.id],
+					cancelledOn: null,
+					cadence: 'YEARLY',
+					amountKind: 'FIXED',
+				},
 			]);
 
 		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');

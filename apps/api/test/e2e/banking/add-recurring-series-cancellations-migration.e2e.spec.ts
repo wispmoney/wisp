@@ -24,7 +24,7 @@ describe('AddRecurringSeriesCancellations migration', () => {
 			);
 		const store = () =>
 			runner.query(
-				`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "cancelledOn") VALUES ($1, 'example-series', '2026-10-17')`,
+				`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "cancelledOn", "cadence", "amountKind") VALUES ($1, 'example-series', '2026-10-17', 'MONTHLY', 'FIXED')`,
 				[owner.id],
 			);
 		await runner.startTransaction();

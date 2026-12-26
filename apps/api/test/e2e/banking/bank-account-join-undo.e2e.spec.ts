@@ -110,7 +110,9 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		const decision = {accountId: ownerId, seriesKey: 'example-series', transactionIds};
 		const dataSource = app.get(DataSource);
 		await dataSource.getRepository(RecurringSeriesHide).insert(decision);
-		await dataSource.getRepository(RecurringSeriesCancellation).insert({...decision, cancelledOn: '2026-04-20'});
+		await dataSource
+			.getRepository(RecurringSeriesCancellation)
+			.insert({...decision, cancelledOn: '2026-04-20', cadence: 'MONTHLY', amountKind: 'FIXED'});
 	}
 
 	function keepApartPairNotOnOffer(

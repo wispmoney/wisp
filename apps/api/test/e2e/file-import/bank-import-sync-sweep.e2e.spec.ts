@@ -41,7 +41,12 @@ describe('Bank sync sweeps of imported rows', () => {
 	const decideOnSeries = async (accountId: string, transactionIds: string[]) => {
 		const decision = {accountId, seriesKey: 'example-sweep-series', transactionIds};
 		await seriesHides().insert(decision);
-		await seriesCancellations().insert({...decision, cancelledOn: '2026-04-20'});
+		await seriesCancellations().insert({
+			...decision,
+			cancelledOn: '2026-04-20',
+			cadence: 'MONTHLY',
+			amountKind: 'FIXED',
+		});
 	};
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here bank rows whose imported twins no sync took over.

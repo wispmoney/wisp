@@ -505,7 +505,13 @@ export class RecurringSeriesService {
 					: await this.paymentsAfter(accountId, series.transactionIds, cancelledOn, manager);
 			const unanswered = new Set(since.map(({id}) => id).filter((id) => !answered.includes(id)));
 			const transactionIds = series.transactionIds.filter((id) => !unanswered.has(id));
-			await decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, {cancelledOn, transactionIds});
+			const {cadence, amountKind} = series;
+			await decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, {
+				cancelledOn,
+				transactionIds,
+				cadence,
+				amountKind,
+			});
 		});
 	}
 
@@ -601,7 +607,7 @@ export class RecurringSeriesService {
 		const [{series, pairs, retail}, hides, cancellations, unlinks] = await Promise.all([
 			this.detect(accountId),
 			this.hideRepository.find({where: {accountId}}),
-			this.cancellationRepository.find({where: {accountId}}),
+			this.cancellationRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
 			this.unlinkRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
 		]);
 		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);

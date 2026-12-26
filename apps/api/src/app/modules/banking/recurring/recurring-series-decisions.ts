@@ -9,9 +9,8 @@ import {RecurringSeriesCancellation} from './recurring-series-cancellation.entit
 import {
 	type RecurringCandidate,
 	type UndatedRecurringSeries,
-	detectUndatedRecurringSeries,
 	nearAmount,
-	seriesFrom,
+	seriesOnRhythm,
 } from './recurring-series-detection';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
 
@@ -160,39 +159,29 @@ export function assignDecisions<Decision extends Decided>(
 	return result;
 }
 
-// apps/api/docs/recurring-detection.md, "When the owner cancelled a bill": a bill the owner answered about stays listed
-// when later payments hide its rhythm.
+// apps/api/docs/recurring-detection.md, "When the owner cancelled a bill": a bill the owner answered about stays listed,
+// whatever detection makes of its payments now.
 export function keptSeries(
-	decision: Decided,
+	{seriesKey, transactionIds, cancelledOn, cadence, amountKind}: RecurringSeriesCancellation,
 	candidates: readonly RecurringCandidate[],
 	detected: readonly UndatedRecurringSeries[],
 ): UndatedRecurringSeries[] {
-	const decidedIds = new Set(decision.transactionIds);
-	const decidedRows = candidates.filter(({id}) => decidedIds.has(id));
-	const own = latestRecognized(decidedRows, decision);
-	if (!own) return [];
 	const inOthers = new Set(detected.flatMap(({transactionIds}) => transactionIds));
-	const merchantKeys = new Set(decidedRows.map(({merchantKey}) => merchantKey));
-	const {bankAccountId, currency, amountCents} = decidedRows.find(({id}) => id === own.transactionIds.at(-1))!;
-	const isLaterPayment = (row: RecurringCandidate) =>
+	const free = candidates.filter(({id}) => !inOthers.has(id));
+	const seenIds = new Set(transactionIds);
+	const seen = free.filter(({id}) => seenIds.has(id));
+	if (seen.length === 0) return [];
+	const merchantKeys = new Set(seen.map(({merchantKey}) => merchantKey));
+	const latest = seen.at(-1)!;
+	const answeredFrom = cancelledOn ?? latest.date;
+	const isUnseenPayment = (row: RecurringCandidate) =>
 		merchantKeys.has(row.merchantKey) &&
-		row.date > own.lastDate &&
-		row.bankAccountId === bankAccountId &&
-		row.currency === currency &&
-		(own.amountKind === 'VARIABLE' || nearAmount(row.amountCents, amountCents));
-	const kept = seriesFrom(
-		own,
-		candidates.filter((row) => !inOthers.has(row.id) && (decidedIds.has(row.id) || isLaterPayment(row))),
-	);
-	return kept ? [kept] : [];
-}
-
-function latestRecognized(rows: readonly RecurringCandidate[], decision: Decided): UndatedRecurringSeries | undefined {
-	for (let count = rows.length; count > 0; count--) {
-		const series = cancelledSeries(detectUndatedRecurringSeries(rows.slice(0, count)), decision);
-		if (series) return series;
-	}
-	return undefined;
+		row.date >= answeredFrom &&
+		row.bankAccountId === latest.bankAccountId &&
+		row.currency === latest.currency &&
+		(amountKind === 'VARIABLE' || nearAmount(row.amountCents, latest.amountCents));
+	const own = free.filter((row) => seenIds.has(row.id) || isUnseenPayment(row));
+	return [{...seriesOnRhythm({cadence, amountKind}, own), key: seriesKey}];
 }
 
 function seriesSharingMostPayments(
