@@ -84,7 +84,7 @@ for (const viewport of [
   test.describe(`at ${viewport.width}px`, () => {
     test.use({viewport});
 
-    test('shows what is due in the next 30 days, what is left of the month and the days with payments', async ({
+    test('shows what is due in the next 30 days, what was paid this month and the days with payments', async ({
       page,
     }) => {
       await page.goto('/upcoming');
