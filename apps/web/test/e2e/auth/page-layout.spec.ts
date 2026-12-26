@@ -1,4 +1,4 @@
-import type {APIRequestContext, Page} from '@playwright/test';
+import type {APIRequestContext, Browser, Page} from '@playwright/test';
 
 import {OTHER_PASSWORD, PASSWORD, UNKNOWN_TOKEN} from '../../data/auth.data';
 import {
@@ -481,30 +481,47 @@ test.describe('Pages for people who are not logged in', () => {
   });
 });
 
-for (const width of [320, 390, 1000, 1440])
-  test(`at ${width}px, titles stand where Add data has them: on a phone its first page, on a computer its steps, while its first page keeps a lower title under a larger ribbon`, async ({
+async function titlesAt(browser: Browser, page: Page, width: number) {
+  const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
+  const titleAt = async (one: Page, url: string) => {
+    await one.setViewportSize({width, height: HEIGHT});
+    await one.goto(url);
+    await expect(one.locator('h1')).toBeVisible();
+    await expectLoaded(one);
+    await animationsSettled(one.locator('main'));
+    return top(one, 'h1');
+  };
+  try {
+    return {
+      login: await titleAt(await signedOut.newPage(), '/login'),
+      first: await titleAt(page, '/add-data'),
+      find: await titleAt(page, '/add-data?step=find'),
+      import: await titleAt(page, '/add-data?step=file'),
+    };
+  } finally {
+    await signedOut.close();
+  }
+}
+
+for (const width of [320, 390])
+  test(`at ${width}px, titles stand where the first page of Add data has its title, and its steps share one height`, async ({
     page,
     freshAccount: _account,
     browser,
   }) => {
-    const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
-    const titleAt = async (one: Page, url: string) => {
-      await one.setViewportSize({width, height: HEIGHT});
-      await one.goto(url);
-      await expect(one.locator('h1')).toBeVisible();
-      await expectLoaded(one);
-      await animationsSettled(one.locator('main'));
-      return top(one, 'h1');
-    };
-    try {
-      const login = await titleAt(await signedOut.newPage(), '/login');
-      const first = await titleAt(page, '/add-data');
-      const find = await titleAt(page, '/add-data?step=find');
-      const file = await titleAt(page, '/add-data?step=file');
-      expect(layoutShifts(find, file)).toEqual([]);
-      expect(layoutShifts(login, width < 1000 ? first : find)).toEqual([]);
-      expect(first > login + 1).toBe(width >= 1000);
-    } finally {
-      await signedOut.close();
-    }
+    const titles = await titlesAt(browser, page, width);
+    expect(layoutShifts(titles.login, titles.first)).toEqual([]);
+    expect(layoutShifts(titles.find, titles.import)).toEqual([]);
+  });
+
+for (const width of [1000, 1440])
+  test(`at ${width}px, titles stand where the steps of Add data have theirs, while its first page keeps a lower title under a larger ribbon`, async ({
+    page,
+    freshAccount: _account,
+    browser,
+  }) => {
+    const titles = await titlesAt(browser, page, width);
+    expect(layoutShifts(titles.login, titles.find)).toEqual([]);
+    expect(layoutShifts(titles.login, titles.import)).toEqual([]);
+    expect(titles.first).toBeGreaterThan(titles.login);
   });
