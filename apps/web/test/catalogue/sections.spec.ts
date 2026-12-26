@@ -1,12 +1,20 @@
 import {expect, test} from '@playwright/test';
 
-import {openCatalogue} from '../utils/catalogue';
+import {CATALOGUE_SECTIONS, openCatalogue} from '../utils/catalogue';
 
 const headings = 'section > h2';
 
 test('the catalogue shows only the sections its address asks for', async ({page}) => {
   await openCatalogue(page, {sections: ['wordmark', 'tabs']});
   await expect(page.locator(headings)).toHaveText(['Logo', 'Tabs']);
+});
+
+test('the list of sections the tests go through names every section the catalogue shows', async ({
+  page,
+}) => {
+  await openCatalogue(page);
+  const shown = await page.locator(`${headings}[id]`).evaluateAll((all) => all.map(({id}) => id));
+  expect([...CATALOGUE_SECTIONS].sort()).toEqual(shown.sort());
 });
 
 for (const [asked, unknown] of [

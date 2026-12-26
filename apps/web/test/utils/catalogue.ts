@@ -1,8 +1,19 @@
 import {type Page, expect} from '@playwright/test';
+import {readFileSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
 
 type Options = {sections?: readonly string[]; theme?: 'light' | 'dark'};
 
 const LAST_SECTION = 'notices';
+const SOURCES = join(import.meta.dirname, '../../src/catalogue');
+
+export const CATALOGUE_SECTIONS = readdirSync(SOURCES)
+  .sort()
+  .flatMap((file) =>
+    [...readFileSync(join(SOURCES, file), 'utf8').matchAll(/<Chapter\s+id='([^']+)'/g)].map(
+      ([, id]) => id,
+    ),
+  );
 
 export async function openCatalogue(page: Page, {sections, theme = 'light'}: Options = {}) {
   const only = sections ? `&section=${sections.join()}` : '';
