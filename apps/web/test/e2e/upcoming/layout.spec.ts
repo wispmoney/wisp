@@ -24,7 +24,8 @@ import {
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 import {calendar, figureOf, leftThisMonth, showAllRecurring} from '../../utils/upcoming';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const NOW = new Date('2026-10-15T10:00:00Z');
 const MOCKED = {storageState: {cookies: [], origins: []}};
