@@ -130,8 +130,13 @@ function TitleWords({children}: {children: string}) {
         )}
         style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
       >
-        {before && `${before} `}
-        <span className='inline-block'>{last}</span>
+        {alwaysLeavesOneAlone ? (
+          children
+        ) : (
+          <>
+            {before} <span className='inline-block'>{last}</span>
+          </>
+        )}
       </span>
     </>
   );

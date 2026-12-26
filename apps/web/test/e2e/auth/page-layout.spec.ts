@@ -152,7 +152,7 @@ test.describe('Pages for people who are not logged in', () => {
       for (const width of WIDTHS) {
         await page.setViewportSize({width, height: HEIGHT});
         await expectNoHorizontalOverflow(page);
-        expect(await wordsAlone(page), `${name} at ${width}px`).toEqual([]);
+        await expect.poll(() => wordsAlone(page), `${name} at ${width}px`).toEqual([]);
         await expectStart(`title at ${width}px`, 'h1', name);
       }
       for (const width of besides) {

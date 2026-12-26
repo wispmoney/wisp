@@ -19,7 +19,7 @@ export function ReminderOffPage() {
   if (!token || errorCode(error, ['reminder_link_invalid', INVALID_REQUEST_CODE])) {
     const {title, description} = IMPORT_REMINDER_ERROR_COPY.reminder_link_invalid;
     return (
-      <AccessPage title={title} intro={description}>
+      <AccessPage title={title} intro={description.replace(' › ', '\u00a0›\u00a0')}>
         <ButtonLink to='/settings/notifications'>Open Notifications</ButtonLink>
       </AccessPage>
     );
