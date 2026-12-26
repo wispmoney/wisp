@@ -45,7 +45,11 @@ const VARIANTS = {
     'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-glyph',
   ),
   text: TEXT_VARIANT,
-  note: cn('hit-text', NOTE_LOOK, 'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4'),
+  note: cn(
+    'hit-text focus-inside',
+    NOTE_LOOK,
+    'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4',
+  ),
   inline: cn(
     'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
     TEXT_STATES,
