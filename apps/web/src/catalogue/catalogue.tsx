@@ -40,7 +40,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
-import {Mark} from '@/components/core/mark';
+import {Mark, MarkBone} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
@@ -1912,6 +1912,11 @@ export function Catalogue() {
           <p data-sample='bones-words' className='text-row'>
             <WordsBone>Example Savings</WordsBone>
           </p>
+        </Specimen>
+        <Specimen state='A mark'>
+          <div data-sample='bones-mark'>
+            <MarkBone size='identity' />
+          </div>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>
           <div data-sample='bones-large' className='wide:w-1/2'>

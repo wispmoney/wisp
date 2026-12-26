@@ -1298,6 +1298,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', SURFACE),
     },
     {
+      sample: 'bones-mark',
+      part: 'span',
+      both: {width: 53, height: 53},
+      wide: {width: 42, height: 42},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
       sample: 'bones-words',
       part: '[aria-hidden]',
       both: {height: 10.75},

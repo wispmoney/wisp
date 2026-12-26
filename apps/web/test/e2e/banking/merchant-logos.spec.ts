@@ -5,9 +5,18 @@ import type {
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
 
-import {API_URL, expect, rowParts, test, transactionDetails, transactionRow} from '../../fixtures';
-import {errorReply} from '../../utils/api-mocks';
+import {
+  API_URL,
+  categorizeWalk,
+  expect,
+  rowParts,
+  test,
+  transactionDetails,
+  transactionRow,
+} from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {
   animationsSettled,
@@ -212,6 +221,56 @@ const identityMark = (page: Page) =>
   transactionDetails(page).root.getByTestId('merchant-logo-tile').first();
 
 test.beforeEach(async ({bankData}) => addPayments(bankData));
+
+test("Categorize shows a merchant's mark once its category is known, in that category's colour", async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {transactions: [grocery('2026-09-20', 'Example Bakery', {category: 'NEEDS_REVIEW'})]},
+    ],
+  });
+  await page.setViewportSize({width: 1440, height: 900});
+  const release = await holdRequests(page, /\/merchants\/[^/?]+$/);
+  const walk = categorizeWalk(page);
+  const mark = walk.header.getByTestId('merchant-logo-tile');
+  try {
+    await page.goto('/transactions?uncategorized=true&oneByOne=true');
+    await expect(walk.merchant('Example Bakery')).toBeVisible();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(mark).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(mark).toHaveCSS('background-color', await themeColour(page, 'category-groceries'));
+});
+
+test('Merchant history shows a logo its merchant got after the list loaded', async ({
+  page,
+  bankData,
+}) => {
+  const brand = `Example Florist ${randomUUID().slice(0, 8)}`;
+  const florist = (merchant: {brand: string; logo?: string}) =>
+    bankData({accounts: [{transactions: [grocery('2026-09-20', brand, {merchant})]}]});
+  await florist({brand});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const row = transactionRow(page, brand);
+  await expectIcon(row.tile);
+  await florist({brand, logo: RAMP});
+  const logo = await logoUrl(page, brand);
+  const release = await holdRequests(page, /\/bank-transactions\/[0-9a-f-]{36}$/);
+  try {
+    await row.open.click();
+    const details = transactionDetails(page);
+    await details.merchantHistory.click();
+    await expect(details.step).toHaveText('Merchant history');
+    await expectLogo(identityMark(page), logo);
+  } finally {
+    release();
+  }
+});
 
 for (const {width, rowSize, identitySize, expectCategoryCell} of [
   {

@@ -57,6 +57,18 @@ export function Mark({
   );
 }
 
+export function MarkBone({size = 'row'}: {size?: MarkSize}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'block shrink-0 rounded-full bg-surface motion-safe:animate-breathe',
+        SIZES[size],
+      )}
+    />
+  );
+}
+
 export function LogoMark({
   src,
   size = 'row',
