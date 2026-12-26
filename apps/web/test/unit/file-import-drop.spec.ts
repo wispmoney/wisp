@@ -2,6 +2,8 @@ import {expect, test} from 'vitest';
 
 import {createHookHarness} from '../utils/hook-harness';
 
+const ignore = () => undefined;
+
 type Controller = {importDropped: (files: File[]) => void};
 
 test('two drops before the page renders read one of them, the first', () => {
@@ -35,6 +37,7 @@ test('two drops before the page renders read one of them, the first', () => {
   const controller = renderHook<Controller>(
     'src/features/file-import/components/use-file-import.ts',
     'useFileImport',
+    {show: ignore, close: ignore, missing: ignore, isFirstRun: () => false},
   );
 
   controller.importDropped([new File(['synthetic'], 'first.xml')]);

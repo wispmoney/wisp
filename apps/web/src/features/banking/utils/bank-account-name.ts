@@ -84,7 +84,7 @@ export function besideName(name: string, details: readonly (string | null | unde
   return details.filter((detail) => detail && !told.includes(detail)).join(SEPARATOR);
 }
 
-function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {
+export function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {
   const digits = maskedIdentifier?.replace(/[^0-9A-Za-z]/g, '').slice(-4);
   return digits ? `••${digits}` : null;
 }

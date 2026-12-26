@@ -72,6 +72,7 @@ import {
 } from './parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
+import {StepParts} from './step-parts';
 
 function SampleBar({
   sample,
@@ -131,6 +132,11 @@ const COLOURS = [
   'attention',
   'sample-brand',
   'bank-mark-plate',
+  'ribbon-hem',
+  'ribbon-back',
+  'ribbon-turn',
+  'ribbon-rose',
+  'ribbon-glint',
 ];
 
 const NEXT_PAGES: NextPages = {
@@ -151,6 +157,7 @@ const TEXT_STYLES = [
     'font-text text-access-intro',
     'Enter the 6-digit code from the email to user@example.com.',
   ],
+  ['step-title', 'font-display text-step-title', 'Find your bank'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],
   ['copy', 'font-text text-copy', 'Spending up to and including 18 June, compared with usual.'],
@@ -780,6 +787,21 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Quiet'>
+            <Button data-sample='text-quiet' variant='text' tone='quiet'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='In ink'>
+            <Button data-sample='text-ink' variant='text' tone='ink'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='In ink, locked'>
+            <Button data-sample='text-ink-locked' variant='text' tone='ink' locked>
+              Select
+            </Button>
+          </Specimen>
           <Specimen state="Can't be pressed yet">
             <Button data-sample='text-waiting' aria-disabled variant='text'>
               Select
@@ -1401,6 +1423,22 @@ export function Catalogue() {
               secondValue='−€23.40'
             />
           </Specimen>
+          <Specimen state='The same without a second amount'>
+            <Row
+              data-sample='row-cells-usual'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · Savings'
+              cells={[
+                <Fragment key='category'>
+                  <Mark size='cell' icon={<ShoppingBasket />} />
+                  <span>Groceries</span>
+                </Fragment>,
+                <span key='account'>Savings</span>,
+              ]}
+              value='−€11.71'
+            />
+          </Specimen>
           <Specimen state='Account on two lines from 1211 px'>
             <Row
               data-sample='row-cells-long'
@@ -1422,6 +1460,26 @@ export function Catalogue() {
           <Specimen state='Line without an action'>
             <div data-sample='row-line'>
               <RowLine leading={<Mark icon={<Scale />} />} title='Left over' value='−€1,234.56' />
+            </div>
+          </Specimen>
+          <Specimen state='Line without an action, with a detail'>
+            <div data-sample='row-line-detail'>
+              <RowLine
+                leading={<Mark icon={<Scale />} />}
+                title='Savings'
+                detail='••4300'
+                value='€1,234.56'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Line with the large bank mark'>
+            <div data-sample='row-line-large'>
+              <RowLine
+                leading={<BankMark round large name='Example Bank' />}
+                title='Savings'
+                detail='••4300'
+                value='€1,234.56'
+              />
             </div>
           </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>
@@ -1702,6 +1760,11 @@ export function Catalogue() {
             <RowBones count={2} cells />
           </div>
         </Specimen>
+        <Specimen state='Of rows with the large bank mark'>
+          <div data-sample='bones-large' className='wide:w-1/2'>
+            <RowBones count={1} largeMark />
+          </div>
+        </Specimen>
         <Specimen state='Still, before anything is asked for'>
           <div data-sample='bones-still' className='wide:w-1/2'>
             <RowBones count={2} still />
@@ -1714,6 +1777,8 @@ export function Catalogue() {
       <CalendarParts />
 
       <SharedRows />
+
+      <StepParts />
 
       <FormParts />
 

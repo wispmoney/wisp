@@ -57,6 +57,13 @@ export function GivesWay({
   );
 }
 
+function isInView(line: HTMLElement) {
+  const {left, top, bottom, width} = line.getBoundingClientRect();
+  return [top + 1, bottom - 1].every((y) =>
+    line.contains(document.elementFromPoint(left + width / 2, y)),
+  );
+}
+
 type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id' | 'children'>;
 
 export function FailingLine({failure, id, children}: FailingLineProps) {
@@ -64,7 +71,7 @@ export function FailingLine({failure, id, children}: FailingLineProps) {
   const {text} = failure;
   const lastText = useRef(text);
   useEffect(() => {
-    if (text !== undefined && text !== lastText.current)
+    if (text !== undefined && text !== lastText.current && !isInView(line.current!))
       line.current!.scrollIntoView({block: 'nearest'});
     lastText.current = text;
   }, [text]);

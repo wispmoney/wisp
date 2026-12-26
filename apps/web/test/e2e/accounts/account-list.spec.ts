@@ -15,7 +15,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   accountsPage,
-  addDataSheet,
+  addDataPage,
   expect,
   sidebar,
   test,
@@ -120,11 +120,9 @@ test('lists accounts by bank with the total, how current each is, and the bank�
 }) => {
   await dailySpending(page, bankData);
 
-  await page.goto('/accounts?result=connected');
+  await page.goto('/accounts');
   const accounts = accountsPage(page);
   await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-  await expect(page.getByText('Bank connection added')).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.totalFigure).toHaveText('€123.45');
   const region = accounts.bank(BANK);
   const row = region.getByRole('button', {name: /^Daily spending/});
@@ -479,9 +477,9 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(accounts.attention).toHaveCount(0);
 
   await ing.getByRole('button', {name: 'Import a newer file'}).click();
-  await expect(addDataSheet(page).root).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(addDataSheet(page).root).toBeHidden();
+  await expect(addDataPage(page).heading('Which bank is the file from?')).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
+  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeFocused();
 });
 
 test('changes an imported account’s bank from its panel, which moves it under that bank', async ({

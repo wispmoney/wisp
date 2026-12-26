@@ -1,4 +1,4 @@
-import {HeadContent, Outlet, createRootRouteWithContext} from '@tanstack/react-router';
+import {HeadContent, Outlet, createRootRouteWithContext, useMatch} from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense} from 'react';
 
@@ -43,6 +43,7 @@ function Settings() {
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
   useNoteAppShown();
+  const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
 
   if (!isAuthenticated || !isEmailVerified) {
     return (
@@ -60,14 +61,18 @@ function Root() {
     <TooltipProvider delayDuration={0}>
       <HeadContent />
       <AddDataProvider>
-        <PhoneFrameProvider>
-          <AppShell>
-            <div data-testid='page-content' className='relative min-w-0'>
-              <AddDataDrop />
-              <Outlet />
-            </div>
-          </AppShell>
-        </PhoneFrameProvider>
+        {isAddingData ? (
+          <AddDataDrop />
+        ) : (
+          <PhoneFrameProvider>
+            <AppShell>
+              <div data-testid='page-content' className='relative min-w-0'>
+                <AddDataDrop />
+                <Outlet />
+              </div>
+            </AppShell>
+          </PhoneFrameProvider>
+        )}
         <DeviceAlerts />
         <Settings />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}

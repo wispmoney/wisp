@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank} from '@wisp/contracts';
+import {BANK_LIST, type Bank, OTHER_BANK_ID} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -11,6 +11,8 @@ export const UNTESTED_NOTE =
 export function pickedBank(id: PickedBankId): Bank | null {
   return BANK_LIST.find((bank) => bank.id === id) ?? null;
 }
+
+export const isPickable = (id: string) => id === OTHER_BANK_ID || pickedBank(id) !== null;
 
 export function bankWhere(bank: Pick<Bank, 'country'>) {
   return bank.country ? countryName(bank.country) : 'Several countries';

@@ -7,7 +7,7 @@ import type {
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, addDataSheet, expect, statementImport, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
 import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -155,8 +155,7 @@ test.describe('which account a statement is', () => {
     await files.open();
     await files.fileInput.setInputFiles([CARD_EXPORT]);
     try {
-      await page.keyboard.press('Escape');
-      await expect(files.sheet).toBeHidden();
+      await files.leave();
       await setToastsPaused(page, true);
     } finally {
       release();
@@ -164,12 +163,10 @@ test.describe('which account a statement is', () => {
     const choose = toasts(page).getByRole('button', {name: 'Choose'});
     await expect(choose).toBeVisible();
 
-    await addDataSheet(page).openConnect();
-    await page.keyboard.press('Escape');
-    await expect(files.sheet).toBeHidden();
+    await addDataPage(page).openConnect();
+    await files.leave();
     await files.open();
-    await page.keyboard.press('Escape');
-    await expect(files.sheet).toBeHidden();
+    await files.leave();
 
     await choose.click();
     await expect(question).toBeVisible();

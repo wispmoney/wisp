@@ -7,7 +7,6 @@ import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
-import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
@@ -69,8 +68,7 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {isPending, ...connectionsRead} = useGetAllBankConnections();
-  useAskedImport({isHomeSettled: !isPending});
+  const connectionsRead = useGetAllBankConnections();
   const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
   const known = reportingCurrencyKnown(reporting) && !isHeld;
   const failure = useHeldFailure(connectionsRead, !connections, {

@@ -37,3 +37,40 @@ const followLayers = (listener: () => void) => {
 };
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
+
+const pageFeet = new Map<HTMLElement, {isInView: boolean}>();
+let footViews: IntersectionObserver | undefined;
+let footSizes: ResizeObserver | undefined;
+
+function measureFeet() {
+  const root = document.documentElement;
+  const shown = [...pageFeet].flatMap(([foot, {isInView}]) => (isInView ? [foot] : []));
+  const height = shown.reduce((sum, foot) => sum + foot.offsetHeight, 0);
+  const bottoms = shown.map((foot) => parseFloat(getComputedStyle(foot).bottom) || 0);
+  const below = bottoms.length > 0 ? Math.min(...bottoms) : 0;
+  root.toggleAttribute('data-page-foot', pageFeet.size > 0);
+  root.style.setProperty('--page-foot', `${height + below}px`);
+}
+
+function followViews(changes: IntersectionObserverEntry[]) {
+  for (const {target, intersectionRatio} of changes)
+    if (pageFeet.has(target as HTMLElement))
+      pageFeet.set(target as HTMLElement, {isInView: intersectionRatio > 0});
+  measureFeet();
+}
+
+export function marksPageFoot(foot: HTMLElement | null) {
+  if (!foot) return;
+  footSizes ??= new ResizeObserver(measureFeet);
+  footViews ??= new IntersectionObserver(followViews, {threshold: [0, 0.01]});
+  pageFeet.set(foot, {isInView: true});
+  footSizes.observe(foot);
+  footViews.observe(foot);
+  measureFeet();
+  return () => {
+    pageFeet.delete(foot);
+    footSizes?.unobserve(foot);
+    footViews?.unobserve(foot);
+    measureFeet();
+  };
+}

@@ -8,7 +8,7 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - Write new specs like `test/e2e/banking/income-filter.spec.ts` (`docs/e2e-helpers.md`); ESLint checks the rest.
 - `docs/env-boundaries.md`: before changing `VITE_*` values, `NODE_ENV`, `docker-compose.e2e.yml`, the API image, Nginx or `Dockerfile.production`, or when local E2E setup fails.
 - `docs/frontend-conventions.md`: before adding or moving a file, or changing components, feedback/notices, merchant logo tiles, phone layouts, scrolling, charts, Settings, copy, addresses or query caches.
-- `docs/pwa.md`: the manifest, icons, base path or offline shell. `docs/file-import.md`: the statement file import's screens in the Add data sheet.
+- `docs/pwa.md`: the manifest, icons, base path or offline shell. `docs/file-import.md`: the statement file import's steps on the Add data page.
 - `PRODUCT.md`: before deciding what a screen, figure, list or filter shows. `DESIGN.md`: before any change to how Wisp looks or behaves.
 
 ## Commands and traps

@@ -144,6 +144,11 @@ export const COLOURS: Record<string, Themed> = {
     lightWide: '#f4f0f2',
     darkWide: '#efeff1',
   },
+  'ribbon-hem': {light: '#54152f', dark: '#842648', lightWide: '#54152f', darkWide: '#842648'},
+  'ribbon-back': {light: '#832149', dark: '#b83866', lightWide: '#832149', darkWide: '#b83866'},
+  'ribbon-turn': {light: '#bc4168', dark: '#ed759b', lightWide: '#bc4168', darkWide: '#ed759b'},
+  'ribbon-rose': {light: '#ce4973', dark: '#ef86a3', lightWide: '#ce4973', darkWide: '#ef86a3'},
+  'ribbon-glint': {light: '#fa93ac', dark: '#ffe1e7', lightWide: '#fa93ac', darkWide: '#ffe1e7'},
 };
 
 export const TEXT_STYLES: Expectation[] = [
@@ -168,6 +173,17 @@ export const TEXT_STYLES: Expectation[] = [
       letterSpacing: -1.304,
     },
     wide: {fontSize: 32, lineHeight: 39.36, letterSpacing: -1.344},
+  },
+  {
+    sample: 'text-step-title',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 36.27,
+      fontWeight: '485',
+      lineHeight: 38.81,
+      letterSpacing: -1.886,
+    },
+    wide: {fontSize: 45.76, lineHeight: 48.96, letterSpacing: -2.38},
   },
   {
     sample: 'text-access-title',
@@ -575,6 +591,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
+    {sample: 'text-quiet', ...paint('color', INK_QUIET)},
+    {sample: 'text-ink', both: {opacity: '1'}, ...paint('color', INK)},
+    {sample: 'text-ink-locked', both: {opacity: '0.5'}, ...paint('color', INK)},
     {
       sample: 'text-focus',
       part: '::after',
@@ -1163,6 +1182,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bone-row]:nth-child(2) .row-bones',
       both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
     },
+    {sample: 'bones-large', part: '[data-bone-row]', both: {height: 64}, wide: {height: 56}},
     {sample: 'bones-columns', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones-columns',
@@ -1337,6 +1357,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role="status"] > :last-child > :last-child',
       both: {width: 19, height: 19, borderRadius: '6px'},
       ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'choice-bones-leading-on',
+      part: '[role="status"] > :last-child',
+      both: {height: 51, columnGap: 12},
+      wide: {height: 44},
+    },
+    {
+      sample: 'choice-bones-leading-on',
+      part: '[role="status"] > :last-child > :first-child',
+      both: {width: 31, height: 31},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'choice-bones-leading-on',
+      part: '[role="status"] > :last-child > svg',
+      both: {width: 16, height: 16},
+      ...paint('color', INK_QUIET),
     },
     {
       sample: 'choice',
@@ -1641,6 +1679,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button > span',
       ...paint('color', INK_QUIET),
     },
+    {sample: 'select-text-mark', part: 'button > :first-child', both: {width: 28, height: 21}},
     {
       sample: 'select-text',
       part: 'button',
@@ -2656,6 +2695,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-line-detail', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-line-large', part: ':scope > div', both: {height: 64}, wide: {height: 56}},
+    {
+      sample: 'row-line-detail',
+      part: '.text-detail',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
     {
@@ -2759,6 +2806,52 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+  ],
+  'Page of steps': [
+    {
+      sample: 'step-page',
+      opener: 'step-page-open',
+      part: 'header',
+      both: {height: 58},
+      wide: {width: 1056, height: 75},
+    },
+    {
+      sample: 'step-page',
+      opener: 'step-page-open',
+      part: 'h1',
+      both: {fontSize: 36.27},
+      wide: {fontSize: 45.76},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'step-page',
+      opener: 'step-page-roomy-open',
+      part: '.step-lead > :last-child',
+      both: {height: 185.8},
+      wide: {height: 226.48},
+    },
+    {
+      sample: 'step-page',
+      opener: 'step-page-holds-foot-open',
+      part: '.step-holds-foot > .step-foot',
+      both: {width: 350, height: 110.27},
+      wide: {width: 438.66, height: 104.27},
+    },
+    {
+      sample: 'step-page',
+      opener: 'step-page-holds-foot-open',
+      part: '.step-holds-foot > .step-body',
+      both: {width: 350},
+      wide: {width: 514.95},
+    },
+  ],
+  Ribbon: [
+    {sample: 'ribbon-weave', part: 'svg', wide: {height: 74}},
+    {sample: 'ribbon-edge', part: 'svg', both: {}},
+  ],
+  'Ways to start': [
+    {sample: 'row-way', part: 'button', both: {height: 78, columnGap: 14}},
+    {sample: 'row-way', part: 'button > span', both: {width: 44, height: 44}},
   ],
 };
 

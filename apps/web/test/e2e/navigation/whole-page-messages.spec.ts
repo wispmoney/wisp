@@ -168,7 +168,8 @@ const NOT_OPENED: Record<string, string> = {
   '/accounts/$accountId': 'moves to Accounts',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',
-  '/import': 'moves to Home and opens the import',
+  '/add-data': 'its steps have no top bar',
+  '/import': 'moves to Add data, at the bank picker',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",
 };
 const EITHER_WAY = [...Object.values(OPENS_EITHER_WAY), LONG_ADDRESS];

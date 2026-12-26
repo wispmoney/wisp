@@ -21,12 +21,15 @@ export function BankMark({
     return name?.trim() ? (
       <BankLogo
         bank={{name, ...artwork}}
-        className='size-bank-mark rounded-full border-0 bg-surface font-text text-detail text-ink-soft shadow-none has-[img]:bg-bank-mark-plate'
-        imageClassName='p-1.25'
+        className={cn(
+          'rounded-full border-0 bg-surface font-text text-ink-soft shadow-none has-[img]:bg-bank-mark-plate',
+          large ? 'size-way-mark text-nav-title' : 'size-bank-mark text-detail',
+        )}
+        imageClassName={large ? 'p-1.75' : 'p-1.25'}
         testId='account-bank-logo'
       />
     ) : (
-      <Mark size='bank' icon={<Landmark />} />
+      <Mark size={large ? 'way' : 'bank'} icon={<Landmark />} />
     );
   if (!name?.trim())
     return (

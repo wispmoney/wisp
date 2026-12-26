@@ -14,6 +14,7 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -23,7 +24,6 @@ import {
 } from '../api/use-bank-import-doubtful-rows';
 import {formatCount, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
-import {scrollToTopOfScrollArea} from '../utils/scroll-area-scroll';
 import {useKnownAccounts} from './use-known-accounts';
 
 const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
@@ -66,6 +66,7 @@ export function DoubtfulRowsReview({
   const [saving, setSaving] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const known = useKnownAccounts();
+  const isHere = useMounted();
   const list = useRef<HTMLOListElement>(null);
   const revealed = useRef<number | null>(null);
 
@@ -77,7 +78,7 @@ export function DoubtfulRowsReview({
     const choice = block?.querySelector<HTMLInputElement>('input:not(:disabled)');
     if (!block || !choice) return;
     choice.focus({preventScroll: true});
-    scrollToTopOfScrollArea(block);
+    block.scrollIntoView({block: 'start'});
   }, [shown]);
 
   if (isPending)
@@ -132,12 +133,13 @@ export function DoubtfulRowsReview({
         latest = await resolveDoubtfulRow({importId: summary.id, rowId: row.id, ...picks[row.id]});
         done[row.id] = picks[row.id];
         setSaved({...done});
-        onSummary(latest);
+        if (isHere.current) onSummary(latest);
       } catch (failure) {
         failures.push({id: row.id, failure});
         if (wasToasted(failure)) break;
       }
     }
+    if (!isHere.current) return;
     setSaving(false);
     if (failures.length === 0) {
       if (latest && rows.every(({id}) => done[id])) onDone(latest);
@@ -198,9 +200,9 @@ export function DoubtfulRowsReview({
           Show {formatCount(more)} more
         </Button>
       )}
-      <div className='pinned-card bottom-0 -mx-4 -mb-[calc(--spacing(4)+env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] [--pinned-past:0px] [--pinned-rise:var(--spacing-hairline)] md:-mx-6 md:-mb-6 md:flex-row md:items-center md:justify-end md:px-6 md:pb-4'>
+      <div className='pinned-paper bottom-0 z-2 flex flex-col gap-2 border-t pt-4 pb-4 [--pinned-past:0px] [--pinned-rise:var(--spacing-hairline)] wide:bottom-step-quiet wide:flex-row wide:items-center wide:justify-end'>
         {unsaved.length > 0 && unanswered > 0 && (
-          <p className='text-body-small text-muted-foreground md:mr-auto'>
+          <p className='text-body-small text-muted-foreground wide:mr-auto'>
             {formatCount(unanswered)} left for later
           </p>
         )}

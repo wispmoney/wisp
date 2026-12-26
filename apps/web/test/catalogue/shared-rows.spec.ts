@@ -285,6 +285,65 @@ const sizesAt = (widths: number[]) =>
     {width, text: atLargeText, at: `${width}px, 150% text`},
   ]);
 
+test('a line without an action keeps its height on one line, and room above and below once it wraps or its text is larger', async ({
+  page,
+}) => {
+  await openSections(page, {sections: ['lists']});
+  const roomIn = (name: string) =>
+    sample(page, name)
+      .locator(':scope > div')
+      .evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        const parts = [...row.children].map((part) => part.getBoundingClientRect());
+        return {
+          height: line.height,
+          wraps: parts[1].top >= parts[0].bottom - 1,
+          room: Math.min(
+            ...parts.map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+          ),
+        };
+      });
+  for (const [width, height] of [
+    [320, 64],
+    [390, 64],
+    [999, 64],
+    [1440, 51],
+  ]) {
+    await page.setViewportSize({width, height: 900});
+    for (const name of ['row-line', 'row-line-detail'])
+      expect(await roomIn(name), `${name} at ${width}px`).toMatchObject({height, wraps: false});
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        expect((await roomIn('row-line-wrapped')).wraps).toBe(true);
+        for (const name of ['row-line', 'row-line-detail', 'row-line-wrapped'])
+          expect((await roomIn(name)).room, `${name} at ${width}px`).toBeGreaterThanOrEqual(6);
+      });
+  }
+});
+
+test('from 1000 px, a row on two lines keeps its height, and room above and below at 150% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await openSections(page, {sections: ['lists']});
+  for (const name of ['row-dated', 'row-cells'])
+    expect((await boxOf(sample(page, name))).height, name).toBe(51);
+  await atLargeText(page, async () => {
+    for (const name of ['row-dated', 'row-cells']) {
+      const room = await sample(page, name).evaluate((row) => {
+        const line = row.getBoundingClientRect();
+        return Math.min(
+          ...[...row.querySelectorAll('span')]
+            .map((part) => part.getBoundingClientRect())
+            .filter(({width}) => width > 1)
+            .map(({top, bottom}) => Math.min(top - line.top, line.bottom - bottom)),
+        );
+      });
+      expect(room, name).toBeGreaterThanOrEqual(6);
+    }
+  });
+});
+
 test('Try again on a page stands in its middle, and in every block 24 px from an action beside it', async ({
   page,
 }) => {
