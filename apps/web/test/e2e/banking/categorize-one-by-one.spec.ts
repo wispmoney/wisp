@@ -38,7 +38,8 @@ import {pressUntil} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1440, height: 900};
@@ -426,7 +427,7 @@ test('with nothing left, focus goes to the title when Categorize closes after th
   const walk = await openFromList(page, DESKTOP);
   await walk.search.fill('trave');
   const counted = page.waitForResponse(/\/review-counts$/);
-  await walk.category('Travel').click();
+  await pressUntil(walk.category('Travel'), walk.finish);
   await counted;
   await walk.finish.click();
   await expect(walk.root).toHaveCount(0);
@@ -443,7 +444,7 @@ test('with nothing left, focus moves from Categorize to the title when the new c
   await walk.search.fill('trave');
   const release = await holdRequests(page, /\/review-counts$/);
   try {
-    await walk.category('Travel').click();
+    await pressUntil(walk.category('Travel'), walk.finish);
     await walk.finish.click();
     await expect(walk.root).toHaveCount(0);
     await expect(categorize).toBeFocused();

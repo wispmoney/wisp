@@ -33,7 +33,8 @@ import {themeColour} from '../../utils/panel-chart';
 import {recordQueries} from '../../utils/requests';
 import {editChip, filterChip, openHistory, openLayer} from '../../utils/transaction-filters';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 

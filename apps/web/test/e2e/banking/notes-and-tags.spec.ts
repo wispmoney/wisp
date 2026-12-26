@@ -29,6 +29,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   visibleText,
 } from '../../utils/layout';
@@ -160,12 +161,13 @@ test.describe('notes and tags', () => {
       await details.tags.click();
       await details.findTag.fill('Italy');
       await errorReply(page, '**/tags', {method: 'POST', times: 1});
+      await animationsSettled(details.root);
+      const [field, plus] = await Promise.all([
+        boxOf(details.findTag.locator('xpath=ancestor::*[@data-field][1]')),
+        boxOf(details.button('Add "Italy"').locator('svg')),
+      ]);
+      expect(layoutShifts(field.x, plus.x), "the plus starts at the field's edge").toEqual([]);
       const place = await boxOf(details.button('Add "Italy"'));
-      const plus = await boxOf(details.button('Add "Italy"').locator('svg'));
-      expect(plus.x).toBeCloseTo(
-        (await boxOf(details.findTag.locator('xpath=ancestor::*[@data-field][1]'))).x,
-        0,
-      );
       await details.button('Add "Italy"').click();
       const retry = details.button("Couldn't add · Try again");
       await expect(details.root.getByRole('alert')).toHaveText(
