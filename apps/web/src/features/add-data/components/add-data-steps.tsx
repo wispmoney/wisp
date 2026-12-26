@@ -254,7 +254,7 @@ export function AddDataSteps({
   return (
     <StepFrame
       label='Add data'
-      step={addressKey(search)}
+      step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
       place={position}
       leave={
         before === null

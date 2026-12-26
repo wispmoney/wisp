@@ -213,19 +213,23 @@ test.describe('importing statement files', () => {
     await files.fileInput.setInputFiles([MAY, JUNE, JULY]);
 
     await expect(files.checkHeading).toBeVisible();
-    await expect(dialog).toContainText(
-      `5 transactions from ${RANGE}. Rename an account if you like.`,
-    );
+    await expect(dialog.getByText('3 files', {exact: true})).toBeVisible();
+    await expect(dialog.getByText(RANGE, {exact: true})).toBeVisible();
+    for (const [label, count] of [
+      ['New', '3'],
+      ['Already in Wisp', '1'],
+      ['To check', '1'],
+    ])
+      await expect(files.fact(label)).toContainText(count);
+    await expect(
+      dialog.getByText('1 may already be in Wisp. You compare it after importing.'),
+    ).toBeVisible();
     await expect(files.foundAccounts).toHaveCount(1);
     const found = files.foundAccounts.first();
     await expect(found).toContainText('Matched');
-    await expect(found).toContainText(
-      `Example Bank · Current account · EUR · 5 transactions · ${RANGE}`,
-    );
-    await expect(found.getByRole('textbox', {name: 'Name of account 1'})).toHaveValue(
-      'Example Holder',
-    );
-    await expect(dialog).toContainText('You can remove this import from Accounts.');
+    await expect(found).toContainText('Example Bank · Current account · EUR · 5 transactions');
+    await expect(found.getByRole('textbox', {name: 'Account name'})).toHaveValue('Example Holder');
+    await expect(dialog.getByText('No transactions are saved until you import.')).toBeVisible();
     expect(sent.previews.map((request) => sentForm(request).files)).toEqual([
       ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
     ]);
@@ -247,13 +251,16 @@ test.describe('importing statement files', () => {
     await files.fileInput.setInputFiles([MAY, JUNE, JULY]);
     await files.foundAccounts
       .first()
-      .getByRole('textbox', {name: 'Name of account 1'})
+      .getByRole('textbox', {name: 'Account name'})
       .fill('Example everyday account');
     try {
-      await dialog.getByRole('button', {name: 'Import 5 transactions'}).click();
+      await dialog.getByRole('button', {name: 'Import 3 transactions'}).click();
 
-      await expect(files.importing).toBeDisabled();
-      await expect(files.chosenFiles).toHaveCount(3);
+      await expect(files.importing).toHaveAttribute('aria-disabled', 'true');
+      await expect(files.checkHeading).toBeVisible();
+      await expect(files.foundAccounts.first().getByRole('textbox')).toHaveValue(
+        'Example everyday account',
+      );
     } finally {
       release();
     }
@@ -292,6 +299,25 @@ test.describe('importing statement files', () => {
     expect(stored.flatMap(({bankAccounts}) => bankAccounts.map(({alias}) => alias))).toEqual([
       'Example everyday account',
     ]);
+  });
+
+  test('files that are all in Wisp already say so on the check, and can still be imported', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(SYNCED_HOLDER);
+    await importStatements(page.request, [JULY]);
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([JULY]);
+    await expect(files.checkHeading).toBeVisible();
+    await expect(
+      files.sheet.getByText('Everything in this file is already in Wisp.'),
+    ).toBeVisible();
+    await expect(files.sheet.getByText(/^1 transaction · /)).toBeVisible();
+    await files.sheet.getByRole('button', {name: 'Import this file'}).click();
+    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
   });
 
   test("Settings › Data lists an import with its account's name, the day and its possible duplicates", async ({

@@ -5,6 +5,7 @@ import {listScrollerIn} from '@/utils/scroller-of';
 import {ScrollArea} from './scroll-area';
 
 const LEAST_ROWS = 5;
+const CUT_ROW = 0.55;
 const LINE = 16;
 const WIDE = '(width >= 1000px)';
 
@@ -12,11 +13,18 @@ const rowHeightIn = (room: HTMLElement) =>
   room.querySelector<HTMLElement>('[role="option"]')?.offsetHeight ??
   parseFloat(getComputedStyle(room).getPropertyValue('--spacing-choice'));
 
+function endInsideRow(room: HTMLElement, row: number) {
+  const wholeRows = Math.floor(room.clientHeight / row - CUT_ROW);
+  room.style.setProperty('--list-room', `${(wholeRows + CUT_ROW) * row}px`);
+}
+
 function fillOrLeave(room: HTMLElement, page: HTMLElement) {
   const top = page.scrollTop;
   const listTop = listScrollerIn(room.parentElement!)?.scrollTop ?? 0;
   room.toggleAttribute('data-fills-page', window.matchMedia(WIDE).matches);
-  if (room.hasAttribute('data-fills-page') && room.clientHeight >= LEAST_ROWS * rowHeightIn(room)) {
+  const row = rowHeightIn(room);
+  if (room.hasAttribute('data-fills-page') && room.clientHeight >= LEAST_ROWS * row) {
+    endInsideRow(room, row);
     listScrollerIn(room.parentElement!)!.scrollTop = listTop;
     return;
   }
@@ -27,13 +35,16 @@ function fillOrLeave(room: HTMLElement, page: HTMLElement) {
 export function ListRoom({
   label,
   startsOverWith,
+  startsAt = 0,
   children,
 }: {
   label: string;
   startsOverWith?: string;
+  startsAt?: number;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const firstTop = useRef(startsAt);
   useLayoutEffect(() => {
     const room = box.current!;
     const page = room.closest<HTMLElement>('[data-page-scroller]');
@@ -41,6 +52,8 @@ export function ListRoom({
     const column = room.closest<HTMLElement>('.step-body')!;
     const fit = () => fillOrLeave(room, page);
     fit();
+    const list = listScrollerIn(column);
+    if (list) list.scrollTop = firstTop.current;
     const observer = new ResizeObserver(fit);
     observer.observe(page);
     const above = room.previousElementSibling;

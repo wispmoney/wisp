@@ -12,7 +12,6 @@ import {TextField} from '@/components/core/field';
 import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
 import {CountryFlag} from '@/features/banking/components/country-flag';
-import {wasToasted} from '@/utils/api';
 import {browserRegion} from '@/utils/countries';
 
 import {useBankRequest} from '../api/use-bank-request';
@@ -65,8 +64,8 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
     try {
       await sendBankRequest(request);
       onSent();
-    } catch (error) {
-      if (!wasToasted(error)) setFailed(true);
+    } catch {
+      setFailed(true);
     }
   };
 

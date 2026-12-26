@@ -24,7 +24,7 @@ export function useImportFiles() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
     mutationFn: (request: ImportFilesRequest) =>
-      api.post<BankImportSummary>('/bank-imports', dropForm(request)),
+      api.post<BankImportSummary>('/bank-imports', dropForm(request), {failsInPlace: true}),
     onSuccess: (summary) => {
       storeImportSummary(queryClient, summary);
       void invalidateAfterImportChange(queryClient);

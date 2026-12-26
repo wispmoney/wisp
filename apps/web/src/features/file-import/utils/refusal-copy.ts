@@ -184,6 +184,13 @@ function lostWords(error: unknown, count: number, doing: 'reading' | 'importing'
     };
   const limit = rateLimitDescription(error);
   if (limit) return {title, cause: limit, next: '', code};
+  if (error instanceof NetworkError && doing === 'importing')
+    return {
+      title,
+      cause: 'The connection was lost, so the import may have gone through.',
+      next: 'Check Import history before you try again.',
+      code,
+    };
   return {
     title,
     cause:

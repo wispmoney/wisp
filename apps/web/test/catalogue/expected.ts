@@ -3082,6 +3082,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '12px'},
     },
     {sample: 'drop-area-over', part: 'button', ...paint('borderTopColor', ACTION)},
+    {
+      sample: 'count-strip',
+      part: 'dd',
+      both: {fontWeight: '500', letterSpacing: -1.6},
+      wide: {fontSize: 32},
+    },
+    {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
     {sample: 'list-room', part: '.list-room', both: {height: 3 * 51}, wide: {height: 3 * 44}},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
     {

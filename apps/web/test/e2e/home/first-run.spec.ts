@@ -103,19 +103,17 @@ async function pickAbnAmro(sheet: Locator) {
 
 async function checkAndImport(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-  await expect(sheet).toContainText(
-    '3 transactions from 2 Mar – 10 Mar 2026. Rename an account if you like.',
-  );
+  await expect(sheet.getByText('3 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
   const found = sheet
     .getByRole('listitem')
-    .filter({has: sheet.page().getByRole('textbox', {name: /^Name of account/})});
+    .filter({has: sheet.page().getByRole('textbox', {name: /^Account name/})});
   await expect(found).toHaveCount(1);
   await expect(found).toContainText('New');
-  await expect(found).toContainText('EUR · 3 transactions · 2 Mar – 10 Mar 2026');
-  const name = found.getByRole('textbox', {name: 'Name of account 1'});
+  await expect(found).toContainText('EUR · 3 transactions');
+  const name = found.getByRole('textbox', {name: 'Account name'});
   await expect(name).toHaveValue('NL91 ABNA 0417 1643 00');
   await name.fill('Example current account');
-  await expect(sheet).toContainText('You can remove this import from Accounts.');
+  await expect(sheet.getByText('No transactions are saved until you import.')).toBeVisible();
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 

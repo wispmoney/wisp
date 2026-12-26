@@ -73,7 +73,7 @@ test('a refusal names its file, says what became of every file and what is still
   });
 });
 
-test('a lost connection says what is still chosen, and says nothing about whether an import arrived', () => {
+test('a lost connection says what is still chosen, and that an import on its way may have arrived', () => {
   vi.stubGlobal('navigator', {onLine: true});
   const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
@@ -83,7 +83,7 @@ test('a lost connection says what is still chosen, and says nothing about whethe
   });
   expect(problemWords(lost, ['a.csv', 'b.csv'], 'names')).toMatchObject({
     title: "Couldn't import these files",
-    text: 'The connection was lost. The account names are still here. Try again in a moment.',
+    text: 'The connection was lost, so the import may have gone through. The account names are still here. Check Import history before you try again.',
   });
   const broken = {kind: 'failed', error: new HttpError(500, 'Error'), toasted: false} as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(

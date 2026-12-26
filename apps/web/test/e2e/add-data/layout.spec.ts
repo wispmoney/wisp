@@ -322,7 +322,7 @@ test.describe('Add data', () => {
       await choose();
       await expect(root.getByRole('button', {name: 'Continue', exact: true})).toBeVisible();
       await expectWhole(page);
-      await root.getByRole('button', {name: 'Cancel'}).click();
+      await back.click();
       await choose();
       await expect(heading('Check before you import')).toBeVisible();
       await expectWhole(page);

@@ -69,7 +69,7 @@ type Shared = {
   clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
-  ownScroll?: {startsOverWith?: string; note?: ReactNode};
+  ownScroll?: {startsOverWith?: string; startsAt?: number; note?: ReactNode};
 };
 
 type SearchListProps = Shared &
@@ -169,7 +169,11 @@ export function SearchList(props: SearchListProps) {
   };
   const inRoom = (options: ReactNode) =>
     ownScroll ? (
-      <ListRoom label={label} startsOverWith={ownScroll.startsOverWith}>
+      <ListRoom
+        label={label}
+        startsOverWith={ownScroll.startsOverWith}
+        startsAt={ownScroll.startsAt}
+      >
         {ownScroll.note}
         {options}
       </ListRoom>

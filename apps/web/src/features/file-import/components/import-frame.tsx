@@ -10,7 +10,7 @@ export function ImportFrame({
   ...page
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   body?: ReactNode;
   footer?: ReactNode;
 } & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'foot'>) {

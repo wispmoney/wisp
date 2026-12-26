@@ -142,6 +142,8 @@ test.describe('the bank picker in Add data', () => {
     const pageMoves = () => sheet.evaluate((box) => box.scrollHeight > box.clientHeight);
     const height = (await boxOf(list)).height;
     expect(await pageMoves()).toBe(false);
+    const row = (await boxOf(options.first())).height;
+    expect((height / row) % 1).toBeCloseTo(0.55, 1);
 
     const search = addDataPage(page).bankSearch;
     await search.fill('No such bank');
@@ -360,7 +362,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(send).toBeDisabled();
 
     await sheet.getByLabel('Bank name').fill('Example Regional Bank');
-    await sheet.getByRole('combobox', {name: 'Country'}).press('Enter');
+    await sheet.getByRole('button', {name: /^Country/}).press('Enter');
     await page
       .getByRole('dialog', {name: 'Country', exact: true})
       .getByRole('radio', {name: 'Netherlands'})

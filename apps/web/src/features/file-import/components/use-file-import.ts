@@ -39,6 +39,22 @@ import {type ImportAddress, addressKey, importAddress} from '../utils/step-addre
 
 type Refused = Extract<ImportFailure, {kind: 'refused'}>;
 
+type FoundStep = {
+  kind: 'found';
+  files: File[];
+  accountChoices?: Record<string, string>;
+  bankId: PickedBankId;
+  preview: BankImportPreview;
+  names?: readonly string[];
+  failure?: ShownFailure;
+};
+type QuestionStep = {
+  kind: 'question';
+  files: File[];
+  code: BankImportErrorCode;
+  questions: BankImportAccountQuestion[];
+};
+
 export type ImportStep =
   | {kind: 'bank'}
   | {
@@ -48,23 +64,10 @@ export type ImportStep =
       refused?: readonly string[];
       lost?: boolean;
     }
-  | {kind: 'reading'; files: File[]}
-  | {
-      kind: 'found';
-      files: File[];
-      accountChoices?: Record<string, string>;
-      bankId: PickedBankId;
-      preview: BankImportPreview;
-      names?: readonly string[];
-      failure?: ShownFailure;
-    }
-  | {kind: 'importing'; files: File[]; fillsHome: boolean}
-  | {
-      kind: 'question';
-      files: File[];
-      code: BankImportErrorCode;
-      questions: BankImportAccountQuestion[];
-    }
+  | {kind: 'reading'; files: File[]; answered?: QuestionStep}
+  | FoundStep
+  | {kind: 'importing'; files: File[]; found: FoundStep; fillsHome: boolean}
+  | QuestionStep
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | {
       kind: 'preview';
@@ -288,7 +291,8 @@ export function useFileImport(place: ImportPlace) {
   );
 
   const run = useCallback(
-    async (files: File[], accountChoices?: Record<string, string>) => {
+    async (files: File[], answer?: {answered: QuestionStep; choices: Record<string, string>}) => {
+      const accountChoices = answer?.choices;
       const tooLarge = refuseBySize(files);
       if (tooLarge) {
         const failure = describeRefusal(tooLarge);
@@ -298,7 +302,7 @@ export function useFileImport(place: ImportPlace) {
       kept.current.clear();
       const chosen: ImportStep = {kind: 'choose', files, failure: null};
       kept.current.set(addressKey(importAddress(chosen, bankRef.current)), chosen);
-      advance({kind: 'reading', files});
+      advance({kind: 'reading', files, answered: answer?.answered});
       try {
         const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
         if (attempt !== reading.current) return;
@@ -367,7 +371,7 @@ export function useFileImport(place: ImportPlace) {
       const {files, accountChoices, bankId, preview} = found;
       const connected = queryClient.getQueryData(bankConnectionsQueryOptions.queryKey);
       const fillsHome = connected !== undefined && hasNoData(connected);
-      advance({kind: 'importing', files, fillsHome});
+      advance({kind: 'importing', files, found: {...found, names, failure: undefined}, fillsHome});
       try {
         const summary = await importFiles({files, accountChoices, bankId});
         notice.close(NOTICE_IDS.failed);

@@ -351,11 +351,6 @@
       "count": 10
     }
   },
-  "src/features/file-import/components/account-questions.tsx": {
-    "design/values": {
-      "count": 14
-    }
-  },
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
       "count": 23
@@ -363,12 +358,7 @@
   },
   "src/features/file-import/components/file-import-steps.tsx": {
     "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/file-import/components/found-accounts.tsx": {
-    "design/values": {
-      "count": 7
+      "count": 2
     }
   },
   "src/features/file-import/components/import-summary.tsx": {

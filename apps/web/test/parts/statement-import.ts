@@ -8,7 +8,7 @@ type DroppedFile = {name: string; content: string | number[]};
 export function statementImport(page: Page) {
   const addData = addDataPage(page);
   const {root: sheet, importStatements, goesOn} = addData;
-  const importButton = sheet.getByRole('button', {name: /^Import [\d,]+ transactions?$/});
+  const importButton = sheet.getByRole('button', {name: /^Import ([\d,]+ transactions?|this file|these files)$/});
   return {
     sheet,
     leave: () => addData.leave(),
@@ -23,7 +23,7 @@ export function statementImport(page: Page) {
     fact: (label: string) => sheet.getByRole('term').filter({hasText: label}).locator('..'),
     foundAccounts: sheet
       .getByRole('listitem')
-      .filter({has: page.getByRole('textbox', {name: /^Name of account/})}),
+      .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
     neverSentGroups: (list: 'Rows not added' | 'Removed transactions') =>
       sheet

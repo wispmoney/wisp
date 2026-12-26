@@ -192,7 +192,7 @@ test.describe('statement file uploads on Accounts', () => {
 
       await files.reopen();
       await expect(files.importing).toBeVisible();
-      await expect(files.chosenFiles).toHaveCount(3);
+      await expect(files.sheet.getByText('3 files', {exact: true})).toBeVisible();
     } finally {
       release();
     }
@@ -261,11 +261,11 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 2));
-    const name = files.sheet.getByRole('textbox', {name: 'Name of account 1'});
+    const name = files.sheet.getByRole('textbox', {name: 'Account name'});
     await name.fill('Example everyday account');
     try {
       await files.confirm();
-      await expect(files.importing).toBeDisabled();
+      await expect(files.importing).toHaveAttribute('aria-disabled', 'true');
       await files.leave();
     } finally {
       release();
@@ -275,21 +275,13 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
     await files.reopen();
-    await expect(files.alert.getByText("Couldn't import these files")).toBeVisible();
-    await expect(toasts(page)).toBeHidden();
-    await expect(files.alert).toContainText(
-      'Something went wrong while importing these files. The account names are still here. Try again in a moment.',
+    await expect(files.alert).toHaveText(
+      "Couldn't import these files. Something went wrong while importing these files. The account names are still here. Try again in a moment.",
     );
-    await expect(files.alert).toContainText(/500 · \d{2}:\d{2}/);
+    await expect(toasts(page)).toBeHidden();
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
-    const [alertBox, foundBox] = await Promise.all([
-      boxOf(files.alert),
-      boxOf(files.foundAccounts),
-    ]);
-    expect(alertBox.y).toBeGreaterThanOrEqual(foundBox.y + foundBox.height);
-
-    await files.alert.getByRole('button', {name: 'Try again'}).click();
+    await files.sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
     await expect(toasts(page).filter({hasText: "Couldn't import these files"})).toBeHidden();
     expect(uploads.map((upload) => sentForm(upload).files)).toEqual([
@@ -313,9 +305,7 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
-    await files.sheet
-      .getByRole('textbox', {name: 'Name of account 1'})
-      .fill('Example everyday account');
+    await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example everyday account');
     await files.confirm();
 
     await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -340,9 +330,7 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
-    await files.sheet
-      .getByRole('textbox', {name: 'Name of account 1'})
-      .fill('Example everyday account');
+    await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example everyday account');
     try {
       await files.confirm();
       await expect(files.importing).toBeVisible();
@@ -402,7 +390,7 @@ test.describe('statement file uploads on Accounts', () => {
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
     try {
       await files.confirm();
-      await expect(files.importing).toBeDisabled();
+      await expect(files.importing).toHaveAttribute('aria-disabled', 'true');
       await files.leave();
       await setToastsPaused(page, true);
     } finally {
@@ -428,11 +416,12 @@ test.describe('statement file uploads on Accounts', () => {
     await files.fileInput.setInputFiles(THREE.slice(0, 2));
     await files.confirm();
 
-    await expect(page.getByText(/your change wasn't confirmed/)).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(/your change wasn't confirmed/))).toBe(1);
+    await expect(files.alert).toContainText(
+      'The connection was lost, so the import may have gone through.',
+    );
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(files.checkHeading).toBeVisible();
-    await expect(files.alert).toHaveCount(0);
-    await expect(files.importButton).toBeEnabled();
+    await expect(files.sheet.getByRole('button', {name: 'Try again'})).toBeEnabled();
   });
 });
 

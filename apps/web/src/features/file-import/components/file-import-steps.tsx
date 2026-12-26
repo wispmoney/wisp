@@ -1,4 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
+import {LoaderCircle} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -70,6 +71,17 @@ export function FileImportSteps({
         onPick={pickBank}
       />
     );
+  const question = step.kind === 'reading' ? step.answered : step;
+  if (question?.kind === 'question')
+    return (
+      <QuestionStep
+        key={question.questions.map(accountQuestionKey).join('|')}
+        step={question}
+        bankId={bankId}
+        isReading={step.kind === 'reading'}
+        onImport={(choices) => void run(question.files, {answered: question, choices})}
+      />
+    );
   if (step.kind === 'choose' || step.kind === 'reading')
     return (
       <ChooseStep
@@ -85,35 +97,32 @@ export function FileImportSteps({
   if (step.kind === 'tell')
     return <TellUsYourBankStep bankId={bankId} onSent={() => setStep({kind: 'told'})} />;
   if (step.kind === 'told') return <BankRequestSentStep onDone={() => close()} />;
-  if (step.kind === 'found')
-    return (
-      <FoundStep
-        key={step.preview.accounts.map(({id, name}) => id ?? name).join('|')}
-        step={step}
-        onImport={(names) => void controller.importFound(step, names)}
-      />
-    );
   if (firstRun && step.kind === 'importing' && step.fillsHome)
     return (
       <ImportFrame
         title='Building your Home'
         body={
-          <p role='status' className='flex items-center text-body-small text-muted-foreground'>
-            <PendingLabel>Saving your transactions and filling in Home…</PendingLabel>
+          <p
+            role='status'
+            className='flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
+          >
+            <LoaderCircle
+              aria-hidden
+              className='mt-0.5 size-4 shrink-0 icon-stroke text-action motion-safe:animate-spin'
+            />
+            Saving your transactions and filling in Home…
           </p>
         }
       />
     );
-  if (step.kind === 'importing')
+  const found = step.kind === 'importing' ? step.found : step;
+  if (found.kind === 'found')
     return (
-      <ImportFrame
-        title='Import a file'
-        body={<FileList files={step.files} />}
-        footer={
-          <Button disabled>
-            <PendingLabel>Importing…</PendingLabel>
-          </Button>
-        }
+      <FoundStep
+        key={found.preview.accounts.map(({id, name}) => id ?? name).join('|')}
+        step={found}
+        isImporting={step.kind === 'importing'}
+        onImport={(names) => void controller.importFound(found, names)}
       />
     );
   if (step.kind === 'proposing')
@@ -142,15 +151,6 @@ export function FileImportSteps({
         step={step}
         onConfirm={(request) => controller.confirmProposal(step, request)}
         onReject={() => controller.rejectProposal(step)}
-      />
-    );
-  if (step.kind === 'question')
-    return (
-      <QuestionStep
-        key={step.questions.map(accountQuestionKey).join('|')}
-        step={step}
-        onCancel={() => setStep({kind: 'choose', files: [], failure: null})}
-        onImport={(choices) => void run(step.files, choices)}
       />
     );
   if (step.kind === 'summary')

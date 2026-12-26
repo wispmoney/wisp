@@ -11,7 +11,9 @@ export function useBankRequest() {
   const {mutateAsync, isPending} = useMutation({
     mutationKey: BANK_REQUEST,
     mutationFn: (request: CreateBankRequest) =>
-      api.post<null>('/bank-imports/bank-requests', request satisfies CreateBankRequest),
+      api.post<null>('/bank-imports/bank-requests', request satisfies CreateBankRequest, {
+        failsInPlace: true,
+      }),
   });
   return {sendBankRequest: mutateAsync, isPending};
 }

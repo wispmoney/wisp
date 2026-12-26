@@ -12,6 +12,7 @@ import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
+import {CountStrip} from '@/components/core/count-strip';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
@@ -280,7 +281,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             value={null}
             onValueChange={nothing}
             empty='No bank with this name'
-            ownScroll={{note: null}}
+            ownScroll={{note: null, startsAt: 0}}
             items={Array.from({length: 40}, (_, index) => ({
               value: `${index}`,
               label: `Example Bank ${index + 1}`,
@@ -485,7 +486,7 @@ function Ways() {
       </Specimen>
       <Specimen state='The room of a list that fills a page, while it loads'>
         <div data-sample='list-room'>
-          <ListRoom label='Sample banks' startsOverWith='NL'>
+          <ListRoom label='Sample banks' startsOverWith='NL' startsAt={0}>
             <ChoiceBones leadsOn label='Loading sample banks…' count={3} />
           </ListRoom>
         </div>
@@ -533,6 +534,29 @@ function FileParts() {
               hint='Reading your file'
               over={false}
               onClick={nothing}
+            />
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='Counts beside each other, and four of them'>
+        <div className='grid gap-4'>
+          <div data-sample='count-strip'>
+            <CountStrip
+              counts={[
+                {label: 'New', count: 28},
+                {label: 'Already in Wisp', count: 1063},
+                {label: 'To check', count: 5},
+              ]}
+            />
+          </div>
+          <div data-sample='count-strip-four'>
+            <CountStrip
+              counts={[
+                {label: 'New', count: 1_234_567},
+                {label: 'Already in Wisp', count: 63},
+                {label: 'To check', count: 5},
+                {label: "Not in bank's records", count: 3},
+              ]}
             />
           </div>
         </div>

@@ -373,6 +373,10 @@
   --cents-scale: 0.68;
   --text-cents: calc(var(--cents-scale) * 1em);
   --text-cents--letter-spacing: -0.05em;
+  --text-step-count: clamp(1.5rem, 8vw, 2rem);
+  --text-step-count--line-height: 1;
+  --text-step-count--letter-spacing: -0.05em;
+  --text-step-count--font-weight: 500;
   --text-step-title: clamp(2.06rem, 9.3vw, 2.85rem);
   --text-step-title--line-height: 1.07;
   --text-step-title--letter-spacing: -0.052em;
@@ -728,6 +732,7 @@
   --spacing-option-glyph: 24px;
   --spacing-choice: 51px;
   --spacing-short-value: 2.4em;
+  --spacing-count: 5.5rem;
   --spacing-choice-lines: max(
     var(--spacing-choice),
     1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
@@ -1209,6 +1214,7 @@
   &[data-fills-page] > .list-room-area {
     flex: 1;
     min-height: 0;
+    max-height: var(--list-room);
     margin-inline: calc(var(--spacing-past-pinned) * -1);
   }
   &[data-fills-page] .list-room-view {

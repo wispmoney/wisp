@@ -1,4 +1,4 @@
-export type BankSearch = {query: string; inCountry: boolean};
+export type BankSearch = {query: string; inCountry: boolean; listTop?: number};
 
 export const NO_SEARCH: BankSearch = {query: '', inCountry: false};
 
