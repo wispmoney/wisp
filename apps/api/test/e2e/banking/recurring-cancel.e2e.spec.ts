@@ -136,7 +136,12 @@ describe('Cancel a recurring bill', () => {
 		const later = 'Example Motion Exampletown';
 		const plain = {description: undefined};
 		const owner = await createRecurringOwner(
-			bills(['2026-01-11', '2026-02-11', '2026-03-11'], '-24.00', 'Example Motion Ltd', plain),
+			bills(
+				['2025-11-11', '2025-12-11', '2026-01-11', '2026-02-11', '2026-03-11'],
+				'-24.00',
+				'Example Motion Ltd',
+				plain,
+			),
 			bills(['2026-07-12', '2026-08-12', '2026-09-12', '2026-10-12'], '-25.00', later, plain),
 		);
 		const [joined] = await owner.named(later);
