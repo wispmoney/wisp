@@ -237,7 +237,7 @@ const BARS: {
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
     state: 'Counts with a line of steps',
-    ...countBars([18, 11, 0, 7, 1_284, 5], [9, 6, 0, 5, 840, 1]),
+    ...countBars([18, 11, 0, 7, 1_284, 940], [9, 6, 0, 5, 840, 700]),
   },
   {state: 'Counts, all zero', ...countBars([0, 0, 0], [0, 0, 0])},
   {state: 'Counts, loading', ...countBars([], []), bars: undefined},
