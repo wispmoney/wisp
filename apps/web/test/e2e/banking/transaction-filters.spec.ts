@@ -688,69 +688,67 @@ test.describe('on a phone', () => {
   });
 });
 
-test('the button that shows the transactions keeps its height inside the sheet as its count loads and changes, at every width and text size', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
-  await bankData({accounts: [{transactions: [coffee()]}]});
-  await page.goto('/transactions');
-  await expect(transactionList(page).rows).toHaveCount(1);
-  let count = 0;
-  const answer = await holdRequests(page, '**/bank-transactions/totals?*', {
-    then: (route) =>
-      fulfillJson<BankTransactionTotals>(route, {
-        baseCurrency: 'EUR',
-        spending: '0.00',
-        income: '0.00',
-        net: '0.00',
-        count,
-        excluded: {missingBaseAmount: 0},
-      }),
-  });
-  const {open, root, show} = filterPanel(page);
-  await open('Type');
-  const types = root.locator('[aria-pressed]');
-  await types.nth(0).click();
-  await expect(show).toHaveText('Show transactions');
-  const heights = async () => {
-    const found: Record<string, number> = {};
-    for (const [text, at] of [
-      ['100%', atUsualText],
-      ['150%', atLargeText],
-      ['200%', atDoubleText],
-    ] as const)
+for (const [text, at] of [
+  ['100%', atUsualText],
+  ['150%', atLargeText],
+  ['200%', atDoubleText],
+] as const)
+  test(`at ${text} text, the button that shows the transactions keeps its height inside the sheet as its count loads and changes, at every width`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await bankData({accounts: [{transactions: [coffee()]}]});
+    await page.goto('/transactions');
+    await expect(transactionList(page).rows).toHaveCount(1);
+    let count = 0;
+    const answer = await holdRequests(page, '**/bank-transactions/totals?*', {
+      then: (route) =>
+        fulfillJson<BankTransactionTotals>(route, {
+          baseCurrency: 'EUR',
+          spending: '0.00',
+          income: '0.00',
+          net: '0.00',
+          count,
+          excluded: {missingBaseAmount: 0},
+        }),
+    });
+    const {open, root, show} = filterPanel(page);
+    await open('Type');
+    const types = root.locator('[aria-pressed]');
+    await types.nth(0).click();
+    await expect(show).toHaveText('Show transactions');
+    const heights = async () => {
+      const found: Record<string, number> = {};
       await at(page, async () => {
         for (const width of [320, 360, 390, 430, 1000, 1440]) {
           await page.setViewportSize({width, height: 900});
           await animationsSettled(root);
           const [button, sheet] = [await boxOf(show), await boxOf(root)];
-          expect(button.x + button.width, `${width}px, ${text}`).toBeLessThan(
-            sheet.x + sheet.width,
-          );
-          found[`${width}px, ${text}`] = button.height;
+          expect(button.x + button.width, `${width}px`).toBeLessThan(sheet.x + sheet.width);
+          found[`${width}px`] = button.height;
         }
       });
-    return found;
-  };
-  const loading = await heights();
-  answer();
-  await expect(show).toHaveText('Show 0 transactions');
-  expect(await heights()).toEqual(loading);
-  for (const [index, [next, label]] of (
-    [
-      [1, 'Show 1 transaction'],
-      [7, 'Show 7 transactions'],
-      [123, 'Show 123 transactions'],
-      [12_345, 'Show 12,345 transactions'],
-    ] as const
-  ).entries()) {
-    count = next;
-    await types.nth(index + 1).click();
-    await expect(show).toHaveText(label);
-    expect(await heights(), label).toEqual(loading);
-  }
-});
+      return found;
+    };
+    const loading = await heights();
+    answer();
+    await expect(show).toHaveText('Show 0 transactions');
+    expect(await heights()).toEqual(loading);
+    for (const [index, [next, label]] of (
+      [
+        [1, 'Show 1 transaction'],
+        [7, 'Show 7 transactions'],
+        [123, 'Show 123 transactions'],
+        [12_345, 'Show 12,345 transactions'],
+      ] as const
+    ).entries()) {
+      count = next;
+      await types.nth(index + 1).click();
+      await expect(show).toHaveText(label);
+      expect(await heights(), label).toEqual(loading);
+    }
+  });
 
 test('at 320px, a booking date range typed in Dates stays within the screen', async ({
   page,
