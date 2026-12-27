@@ -676,6 +676,7 @@
   --figure-least: max(0.68rem, var(--figure-smallest));
 
   --spacing-edge: clamp(16px, 5.13vw, 26px);
+  --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
   --spacing-bleed: min(
     0.75rem,
@@ -767,6 +768,7 @@
   );
   --spacing-field-glyph: 18px;
   --spacing-chip: 40px;
+  --spacing-chip-text: max(var(--spacing-chip), 1lh + var(--spacing) + 8px);
   --spacing-chip-glyph: 15px;
   --spacing-line-fade: 28px;
   --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-line-fade));
@@ -1894,7 +1896,7 @@
 @utility min-h-picker-list {
   min-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -
-      max(env(safe-area-inset-bottom), var(--spacing) * 3) - var(--spacing-picker-chrome) +
+      max(env(safe-area-inset-bottom), var(--spacing-sheet-foot)) - var(--spacing-picker-chrome) +
       var(--spacing) * 3 - var(--drawer-keyboard-inset, 0px)
   );
   @variant wide {

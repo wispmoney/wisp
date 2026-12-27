@@ -218,7 +218,7 @@ function Progress({value, className}: {value: number; className: string}) {
 
 const FOOT_AS_SIDES: Record<Presentation, string> = {
   sheet:
-    '[--foot-room:calc(var(--spacing-edge)+env(safe-area-inset-bottom)-max(env(safe-area-inset-bottom),--spacing(3)))]',
+    '[--foot-room:calc(var(--spacing-edge)+env(safe-area-inset-bottom)-max(env(safe-area-inset-bottom),var(--spacing-sheet-foot)))]',
   popover: '[--foot-room:--spacing(0.5)]',
   panel: '[--foot-room:0px]',
   dialog: '[--foot-room:--spacing(4)]',
@@ -365,7 +365,7 @@ export function Layer({
                   data-layer='sheet'
                   className={cn(
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
-                    'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
+                    'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
                     'sheet-height',
                     tall && 'h-dvh',
                     'transition-transform duration-enter ease-settle',
