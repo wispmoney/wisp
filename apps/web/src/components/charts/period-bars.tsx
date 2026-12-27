@@ -78,8 +78,7 @@ export function PeriodBars({
     <>
       <BarsFrame
         {...look}
-        values={values}
-        bar={bars?.[shown]}
+        bars={bars}
         at={shown}
         isLoading={!bars}
         soFar={known.some(({state}) => state === 'so-far')}
