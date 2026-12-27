@@ -1,4 +1,8 @@
+import type {DateRange} from '@wisp/contracts';
+
+import {addDays} from '@core/time/days';
 import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-identity';
+import {withoutGaps} from '@modules/banking/reports/date-ranges';
 
 import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, StatementFormat} from '../parsers/parse-result';
 import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
@@ -24,6 +28,7 @@ export type AccountRows = {
 	repeated: RepeatedRow[];
 	gaps: StatementGap[];
 	closingBalances: ClosingBalance[];
+	fileDays: DateRange[];
 };
 
 // apps/api/docs/file-import.md, "Matching": each format's rows meet the rows earlier formats added, so a payment
@@ -52,7 +57,7 @@ export function groupByAccount(
 	const ordered = [...statements].sort(compareStatements);
 	const groups = new Map<
 		string,
-		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalances'> & {
+		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalances' | 'fileDays'> & {
 			parts: {
 				format: StatementFormat;
 				layout: string | null;
@@ -112,7 +117,33 @@ export function groupByAccount(
 			gaps: joined.flatMap(({gaps}) => gaps),
 			// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
 			closingBalances: [...joined].reverse().flatMap(({closingBalances}) => closingBalances),
+			fileDays: parts.flatMap(({statements: partStatements}, index) =>
+				daysOfFiles(partStatements, joined[index].gaps, evidenceFiles),
+			),
 		};
+	});
+}
+
+// apps/api/docs/file-import.md, "Final days and writing": each file covers its own first to last day, without the days its statements leave out or a balance dated after its period.
+function daysOfFiles(
+	statements: readonly NormalizedStatement[],
+	gaps: readonly StatementGap[],
+	files: ReadonlyMap<NormalizedStatement, number>,
+): DateRange[] {
+	const leftOut = gaps.map(({from, to}) => ({from: addDays(from, 1), to: addDays(to, -1)}));
+	return [...new Set(statements.map((statement) => files.get(statement)))].flatMap((file) => {
+		const own = statements.filter((statement) => files.get(statement) === file);
+		const days = own
+			.flatMap(({rows, openingBalance, closingBalance, periodThrough}) => [
+				...rows.map(({bookingDate}) => bookingDate),
+				openingBalance?.date,
+				periodThrough === undefined ? closingBalance?.date : periodThrough,
+			])
+			.filter((day) => day != null)
+			.sort();
+		const [from] = days;
+		if (!from) return [];
+		return withoutGaps([{from, to: days.at(-1)!}], own.some(({closingBalance}) => closingBalance) ? leftOut : []);
 	});
 }
 

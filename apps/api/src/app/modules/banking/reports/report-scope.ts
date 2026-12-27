@@ -37,6 +37,7 @@ export type Report = {
 	calendar: Calendar;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
+	missingDays: ReadonlyArray<DateRange & {bankAccountId: string}>;
 	count(period: ReportPeriod): CountedPeriod;
 };
 
@@ -265,6 +266,7 @@ export function commonDayReport(
 		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,
+		missingDays: gaps,
 		count,
 		describe(period, oldestStart) {
 			const {through, missingDays} = count(period);
