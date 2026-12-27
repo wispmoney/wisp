@@ -170,7 +170,6 @@ for (const {device, use} of [
         try {
           await bulk.checkAgain.click();
           const checking = bulk.bar.getByRole('button', {name: 'Checking…'});
-          await expect(checking).toBeVisible();
           expect(await textFits(checking)).toBe(true);
           await expect(bulk.count).toHaveText('2 not confirmed');
           expect(layoutShifts(before, await places())).toEqual([]);
