@@ -42,6 +42,7 @@ export type LayerProps = {
   tall?: boolean;
   centred?: boolean;
   locked?: boolean;
+  showsOnce?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -53,6 +54,8 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
+
+const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
 
@@ -227,6 +230,7 @@ export function Layer({
   tall = false,
   centred = false,
   locked = false,
+  showsOnce = false,
   progress,
   onClosed,
   action,
@@ -268,7 +272,7 @@ export function Layer({
   };
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
-    if (locked) return details.cancel();
+    if (locked || (showsOnce && !MEANT_TO_CLOSE.has(details.reason))) return details.cancel();
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
     if (isWithin(ownButton, details.event)) details.cancel();

@@ -54,7 +54,7 @@ function EmailChange() {
 }
 
 export function FormSheet({
-  forms: {opening, form, opener, goBack, held},
+  forms: {opening, form, opener, goBack, held, showsOnce},
   heading,
 }: {
   forms: ReturnType<typeof useSettingsForms>;
@@ -68,6 +68,7 @@ export function FormSheet({
       open={!opening.isOver}
       title={title}
       locked={held}
+      showsOnce={showsOnce}
       onClose={form.close}
       onBack={goBack}
       opener={() => opener.current?.() ?? heading.current}

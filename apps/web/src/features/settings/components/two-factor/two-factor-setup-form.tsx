@@ -27,7 +27,7 @@ import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form
 import {SettingsFormActions} from '../settings-form-actions';
 import {Step, Steps} from '../steps';
 import {type FormFailure, useFormFailure} from '../use-form-failure';
-import {useSettingsForm, useStepBack} from '../use-settings-form';
+import {useSettingsForm, useShowsOnce, useStepBack} from '../use-settings-form';
 
 const enableSchema = z.object({
   code: z
@@ -55,6 +55,7 @@ export function TwoFactorSetupForm() {
     setSetupData(undefined);
   };
   useStepBack(setupData && !backupCodes ? askPasswordAgain : undefined);
+  useShowsOnce(backupCodes !== undefined);
 
   const submit = async ({code}: EnableDto) => {
     const reportFailure = failure.attempt();

@@ -22,6 +22,7 @@ type SettingsForm = {
   hold: (held: boolean) => void;
   isLive: () => boolean;
   offerBack: (goBack: (() => void) | undefined) => void;
+  showOnce: (shown: boolean) => void;
 };
 
 type OpenForm = (form: OpenedForm, opener?: HTMLElement) => void;
@@ -53,6 +54,15 @@ export function useStepBack(goBack: (() => void) | undefined) {
     offerBack(() => latest.current?.());
     return () => offerBack(undefined);
   }, [hasStepBefore, offerBack]);
+}
+
+export function useShowsOnce(shown: boolean) {
+  const {showOnce} = useSettingsForm();
+  useLayoutEffect(() => {
+    if (!shown) return;
+    showOnce(true);
+    return () => showOnce(false);
+  }, [shown, showOnce]);
 }
 
 function onReturnToForm(history: RouterHistory, returned: () => void) {
@@ -107,6 +117,7 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
     [],
   );
   const [step, setStep] = useState<{id: number | undefined; goBack: () => void}>();
+  const [onceId, setOnceId] = useState<number>();
   const opener = useRef<() => HTMLElement | undefined>(undefined);
 
   const open = useCallback<OpenForm>(
@@ -145,6 +156,7 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
         setHeldId(heldNow.current);
       },
       offerBack: (goBack) => setStep(goBack && {id, goBack: () => void (isLive() && goBack())}),
+      showOnce: (shown) => setOnceId(shown ? id : undefined),
     };
   }, [id, navigate, router]);
 
@@ -155,6 +167,7 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
     opener,
     goBack: step?.id === id ? step?.goBack : undefined,
     held: heldId !== undefined && heldId === liveId,
+    showsOnce: onceId !== undefined && onceId === liveId,
     isHeld,
   };
 }

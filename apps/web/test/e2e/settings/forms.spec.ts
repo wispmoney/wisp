@@ -446,6 +446,56 @@ for (const {name, open, start, next, back} of [
     expect((await seen()).from).toEqual(['right', 'left']);
   });
 
+for (const {shown, path, start, submit, secret} of [
+  {
+    shown: 'a new access token',
+    path: '/settings/integrations?form=new-token',
+    start: async (form: Locator, password: string) => {
+      await labelled('Name')(form).fill('Example');
+      await withPassword(form, password);
+    },
+    submit: 'Create token',
+    secret: labelled('Access token'),
+  },
+  {
+    shown: 'the backup codes',
+    path: '/settings/security?form=two-factor',
+    start: async (form: Locator, password: string) => {
+      await withPassword(form, password);
+      await press('Continue')(form.page());
+      const key = await form
+        .getByRole('group', {name: 'Setup key'})
+        .getByText(/^[A-Z2-7]{32}$/)
+        .textContent();
+      await labelled('6-digit code')(form).fill(authenticatorCode(key!));
+    },
+    submit: 'Turn on',
+    secret: (form: Locator) => form.getByRole('list', {name: 'Backup codes'}),
+  },
+])
+  for (const width of [390, 1440])
+    test(`at ${width}px, ${shown} stays through the second press of a double click and a press outside, and Escape closes it`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await page.goto(path);
+      const form = page.locator('[data-layer]').first();
+      await start(form, freshAccount.password);
+      await animationsSettled(form);
+      const send = await boxOf(form.getByRole('button', {name: submit, exact: true}));
+      const [x, y] = [send.x + send.width / 2, send.y + send.height - 4];
+      await page.mouse.click(x, y);
+      await expect(secret(form)).toBeVisible();
+      await page.mouse.click(x, y, {clickCount: 2});
+      await animationsSettled(form);
+      await page.mouse.click(5, 5);
+      await expect(form).not.toHaveAttribute('data-ending-style');
+      await expect(secret(form)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(form).toHaveCount(0);
+    });
+
 test('backup codes are gone after Back and Forward while the form moves away', async ({
   page,
   freshAccount,

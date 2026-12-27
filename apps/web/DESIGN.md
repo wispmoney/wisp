@@ -72,7 +72,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps its side of the button; a second press closes it. Its close button is as far from the top as from the side.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it. The Merchant list starts loading as Filters opens.
-- Closing is always visible, and Escape, pressing outside and swiping down do the same.
+- Closing is always visible, and Escape, pressing outside and swiping down do the same. What is shown only once (a new token, backup codes) closes only by its button, Close or Escape.
 
 ## Controls
 
