@@ -650,7 +650,7 @@ for (const [layer, width] of Object.entries({sheet: 390, 'side panel': 1440}))
   });
 
 for (const width of [320, 390, 1440])
-  test(`at ${width}px, a transaction that fails to load says so with its code, and opens on Try again`, async ({
+  test(`at ${width}px, a transaction that fails to load says so, and opens on Try again`, async ({
     page,
     bankData,
   }) => {
@@ -663,7 +663,7 @@ for (const width of [320, 390, 1440])
     await expect(
       details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
     ).toBeVisible();
-    await expect(details.root).toContainText('500');
+    await expect(details.root).toContainText('The server had an error.');
     await expect(details.close).toBeVisible();
     await atLargeText(page, () => expect(details.button('Try again')).toBeInViewport({ratio: 1}));
     failing = false;

@@ -693,6 +693,8 @@ test('a chosen option has a check and coloured text on a clear row in every list
   await page.mouse.move(0, 0);
   await expect.poll(() => fill(chosen[1])).toEqual(clear);
   await sample(page, 'search-one').getByRole('combobox').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
   await expect
     .poll(async () => (await fill(chosen[1])).backgroundColor)
     .not.toBe(clear.backgroundColor);
