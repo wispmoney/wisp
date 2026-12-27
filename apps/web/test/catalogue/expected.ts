@@ -1976,6 +1976,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
+    {
+      sample: 'select-locked',
+      part: 'button',
+      both: {height: 44, opacity: '0.5'},
+      wide: {height: 36},
+    },
     {sample: 'select-field-saving', part: 'button > span', ...paint('color', INK_QUIET)},
     {
       sample: 'select-field-error',

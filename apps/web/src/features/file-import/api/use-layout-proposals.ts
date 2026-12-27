@@ -31,7 +31,11 @@ export function useProposeLayout() {
       return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
     },
     onSuccess: ({id}) =>
-      queryClient.prefetchQuery({...bankImportBanksQueryOptions(id), retry: false}),
+      queryClient.prefetchQuery({
+        ...bankImportBanksQueryOptions(id),
+        retry: false,
+        meta: {background: true},
+      }),
   });
   return {proposeLayout: mutateAsync};
 }

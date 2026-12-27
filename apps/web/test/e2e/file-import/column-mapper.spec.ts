@@ -208,6 +208,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
           layoutProposal({
             bankName: null,
             currencyNeeded: true,
+            dateExample: {written: '03/04/2026', date: '2026-04-03'},
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
             endCheck: 'lastLine',
             mapping: {
@@ -366,7 +367,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expectNoHorizontalOverflow(page);
 
     await check.bank.press('Enter');
-    const banks = page.getByRole('menuitemradio');
+    const banks = page.getByRole('dialog', {name: 'Bank'}).locator('[data-option]');
     await expect(banks).toHaveText(['ABN AMRO', 'ING', 'Other']);
     await expect(banks.last()).toBeFocused();
     await page.keyboard.press('ArrowUp');

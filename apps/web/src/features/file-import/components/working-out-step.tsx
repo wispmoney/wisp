@@ -29,7 +29,7 @@ export function WorkingOutStep({
         <>
           <p
             role='status'
-            className='flex items-start gap-2.5 pb-2 font-text text-copy text-pretty text-ink-soft'
+            className='mb-2 flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
           >
             <span className='flex h-[1lh] shrink-0 items-center'>
               <LoaderCircle
