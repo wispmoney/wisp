@@ -1,10 +1,10 @@
+import {ListBones, RowBone} from '@/components/shared/list-bones';
 import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
-import {ListBones, RowBone} from '../list-bones';
 import {AccessTokenCard} from './access-token-card';
 import {McpConnectionSettings} from './mcp-connection-settings';
 import {useOpenCreateToken} from './use-open-create-token';

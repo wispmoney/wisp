@@ -3,7 +3,7 @@ import {CurrencyList} from '@/components/shared/currency-list';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Bone} from '@/components/shared/loading';
 import {PropertyRow} from '@/components/shared/property-list';
-import {SettingsPickerRow} from '@/features/settings/components/settings-picker-row';
+import {SettingsPickerRow} from '@/components/shared/settings-picker-row';
 import {wasToasted} from '@/utils/api';
 
 import {

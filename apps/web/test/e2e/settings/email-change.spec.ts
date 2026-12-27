@@ -15,11 +15,10 @@ import {animationsSettled, boxOf} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const emailForm = (page: Page) =>
-  settingsDialog(page).root.getByRole('region', {name: 'Change email'});
+const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
 test.describe('Account Settings: Email change', () => {
-  test('Change email opens inside Settings, and Back leaves the email as it was', async ({
+  test('Change email opens under its title, and Close leaves the email as it was', async ({
     page,
     freshAccount,
   }) => {
@@ -28,13 +27,11 @@ test.describe('Account Settings: Email change', () => {
 
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
-    await expect(
-      settingsDialog(page).root.getByRole('heading', {name: 'Change email', exact: true}),
-    ).toBeVisible();
+    await expect(form.getByRole('heading', {name: 'Change email', exact: true})).toBeVisible();
     await expect(form).toContainText(freshAccount.email);
     await expect(profileSettings(page).newEmail).toBeFocused();
     await page.keyboard.type(newEmail);
-    await settingsDialog(page).root.getByRole('button', {name: 'Back to Profile'}).click();
+    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(profileSettings(page).changeEmail).toBeFocused();
     await expect(profileSettings(page).email).toContainText(freshAccount.email);
@@ -82,23 +79,34 @@ test.describe('Account Settings: Email change', () => {
     await expect(profileSettings(page).email).toContainText(newEmail);
   });
 
-  test('should go back to the form with "Use a different email"', async ({page, freshAccount}) => {
-    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
-    await page.goto('/settings/profile');
-    await profileSettings(page).changeEmail.click();
-    await profileSettings(page).newEmail.fill(newEmail);
-    await profileSettings(page).currentPassword.fill(freshAccount.password);
-    await profileSettings(page).sendLink.click();
-    await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+  for (const {how, goBack} of [
+    {
+      how: '"Use a different email"',
+      goBack: (page: Page) =>
+        profileSettings(page)
+          .emailForm.getByRole('button', {name: 'Use a different email'})
+          .click(),
+    },
+    {how: 'Escape', goBack: (page: Page) => page.keyboard.press('Escape')},
+    {how: 'a press outside', goBack: (page: Page) => page.mouse.click(5, 5)},
+  ])
+    test(`should go back to the empty form with ${how}`, async ({page, freshAccount}) => {
+      const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+      const profile = profileSettings(page);
+      await page.goto('/settings/profile');
+      await profile.changeEmail.click();
+      await profile.newEmail.fill(newEmail);
+      await profile.currentPassword.fill(freshAccount.password);
+      await profile.sendLink.click();
+      await expect(profile.emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+      await expect(profile.emailForm.getByRole('button', {name: 'Done'})).toBeFocused();
 
-    await profileSettings(page)
-      .emailForm.getByRole('button', {name: 'Use a different email'})
-      .click();
+      await goBack(page);
 
-    await expect(profileSettings(page).newEmail).toBeVisible();
-    await expect(profileSettings(page).newEmail).toBeEmpty();
-    await expect(profileSettings(page).currentPassword).toBeEmpty();
-  });
+      await expect(profile.newEmail).toBeFocused();
+      await expect(profile.newEmail).toBeEmpty();
+      await expect(profile.currentPassword).toBeEmpty();
+    });
 
   test('keeps the form while sending, then starts empty when opened again', async ({
     page,
@@ -117,9 +125,7 @@ test.describe('Account Settings: Email change', () => {
       await expect(
         emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
-      await expect(
-        settingsDialog(page).root.getByRole('button', {name: /^Back to /}),
-      ).toBeDisabled();
+      await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(emailForm(page)).toBeVisible();
     } finally {

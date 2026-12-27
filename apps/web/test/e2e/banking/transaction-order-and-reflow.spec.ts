@@ -728,7 +728,10 @@ test.describe('an account without bank sync', () => {
     await expect(
       page.getByText('Import a statement file from your bank and its transactions appear here.'),
     ).toBeVisible();
-    await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
+    await expect(page.getByText(/sync/)).toHaveCount(0);
+    await expect(
+      page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
     await expect(

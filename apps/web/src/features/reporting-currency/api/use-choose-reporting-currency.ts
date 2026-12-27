@@ -1,10 +1,10 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency, ReportingCurrencyUpdateRequest} from '@wisp/contracts';
 
-import {mayHaveArrived} from '@/features/banking/api/transaction-writes';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
 import {storeAnswer} from '@/utils/last-refresh';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {
   noteReportingCurrency,
@@ -19,19 +19,9 @@ const CHOOSE_KEY = ['reporting-currency', 'choose'];
 export function useChooseReportingCurrency({failsInPlace}: {failsInPlace?: boolean} = {}) {
   const queryClient = useQueryClient();
   const isPending = useIsMutating({mutationKey: CHOOSE_KEY}) > 0;
-  const {mutateAsync} = useMutation<ReportingCurrency, HttpError, string>({
-    mutationKey: CHOOSE_KEY,
-    mutationFn: (currency) =>
-      api.put<ReportingCurrency>(
-        '/reporting-currency',
-        {currency} satisfies ReportingCurrencyUpdateRequest,
-        {failsInPlace},
-      ),
-    onError: (error) => {
-      if (mayHaveArrived(error))
-        void queryClient.invalidateQueries({queryKey: reportingCurrencyQueryKey});
-    },
-    onSuccess: async (saved) => {
+  const written = [{queryKey: reportingCurrencyQueryKey}, {queryKey: CURRENT_ACCOUNT_KEY}];
+  const writes = useWritesTo<ReportingCurrency, string>(written, {
+    stores: async (saved) => {
       const previous = queryClient.getQueryData<ReportingCurrency>(reportingCurrencyQueryKey);
       storeAnswer(queryClient, reportingCurrencyQueryKey, saved);
       // apps/web/docs/frontend-conventions.md, "Query caches": the chooser checks both the noted and the cached
@@ -43,6 +33,16 @@ export function useChooseReportingCurrency({failsInPlace}: {failsInPlace?: boole
         queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
       ]);
     },
+  });
+  const {mutateAsync} = useMutation({
+    ...writes,
+    mutationKey: CHOOSE_KEY,
+    mutationFn: (currency: string) =>
+      api.put<ReportingCurrency>(
+        '/reporting-currency',
+        {currency} satisfies ReportingCurrencyUpdateRequest,
+        {failsInPlace},
+      ),
   });
 
   return {choose: mutateAsync, isPending};

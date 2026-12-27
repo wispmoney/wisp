@@ -106,7 +106,7 @@ test.describe('Installing Wisp on an iPhone', () => {
 
     await page.setViewportSize({width: 1180, height: 820});
     // Base UI: hides the page behind an open layer from assistive technology.
-    const behind = (role: 'navigation' | 'button', name: string) =>
+    const behind = (role: 'navigation' | 'button' | 'heading', name: string) =>
       settingsDialog(page).root.getByRole(role, {name, includeHidden: true});
     const places = async () => ({
       sections: await boxOf(behind('navigation', 'Settings sections')),
@@ -116,9 +116,13 @@ test.describe('Installing Wisp on an iPhone', () => {
     await install.click();
     await expect(steps).toBeVisible();
     expect(layoutShifts(before, await places())).toEqual([]);
-    await page.mouse.click(590, 8);
+    const heading = await boxOf(behind('heading', 'Appearance'));
+    await page.mouse.click(heading.x + 5, heading.y + 5);
     await expect(steps).toBeHidden();
-    await expect(settingsDialog(page).root).toBeVisible();
+    await expect(install).toBeFocused();
+    await install.click();
+    await expect(steps.getByRole('listitem')).toHaveCount(3);
+    await expect(page).toHaveURL(/\/settings\/appearance$/);
   });
 
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({

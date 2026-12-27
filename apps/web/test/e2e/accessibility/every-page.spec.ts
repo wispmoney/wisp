@@ -118,7 +118,7 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/',
     width: 390,
-    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: 'Profile'})]),
+    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: /Profile$/})]),
   },
   {
     route: '/settings/profile/',
@@ -161,6 +161,12 @@ const PAGES: PageScan[] = [
     route: '/settings/data/',
     visit: withHistory('/settings/data', (page) => [
       page.getByRole('button', {name: /^Export all data/}),
+    ]),
+  },
+  {
+    route: '/settings/plan/',
+    visit: withHistory('/settings/plan', (page) => [
+      page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
     ]),
   },
   {
@@ -217,9 +223,7 @@ const PAGES: PageScan[] = [
 ];
 
 const NOT_SCANNED: Record<string, string> = {
-  '/settings':
-    'the parent of every Settings address, which opens Settings over a page; scanned with each section',
-  '/settings/account/': 'moves to Settings › Profile',
+  '/settings': 'the parent of every Settings address; scanned with each section',
   '/import': 'moves to Add data, at the bank picker',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',

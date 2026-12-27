@@ -338,7 +338,7 @@ test.describe('importing statement files', () => {
     expect(renamed.ok()).toBe(true);
 
     await page.goto('/settings/data');
-    const row = page.getByRole('region', {name: 'Imports'}).getByRole('button').first();
+    const row = page.getByRole('region', {name: 'Imports'}).getByRole('listitem').first();
     await expect(row).toContainText('3 files · 3 new');
     await expect(row).toContainText('Today · Example everyday account · 1 possible duplicate');
   });
