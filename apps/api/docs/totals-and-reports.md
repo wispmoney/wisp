@@ -45,9 +45,9 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 
 `src/app/modules/banking/reports/stated-balance.service.ts` and the balance trend's query:
 
-- A stated balance is the current one, a statement's closing balance an import stored, or, before a break in a bank connection, the balance of the last successful sync before it. That one counts only in the current balance's type and currency; daily sync balances are not compared, since a payment booked later the same day would look like a gap.
+- A stated balance is the current one, a statement's closing balance an import stored, or, before a break in a bank connection, the balance of the last successful sync before it. A closing balance counts only on days bank sync does not cover, and never sets a linked account's current balance. The bank's counts only in the current balance's type and currency; daily sync balances are not compared, since a payment booked later the same day would look like a gap.
 - When two neighbouring stated balances agree with the rows between them, every day between has a balance, also across a recorded gap: a missing statement imported later closes it. A recorded gap's amount is never subtracted, or it would count twice then.
-- When they disagree, only days no statement or sync covers have none: from the earlier balance to the recorded gap's end, or to the later statement's first row. Statements that follow on hide nothing, whatever rows are gone; each day counts from its own statement.
+- When they disagree, only days no statement or sync covers have none: from the earlier balance to the recorded gap's end, or to the first day the later statement or bank sync covers. Statements that follow on hide nothing, whatever rows are gone; each day counts from its own statement.
 - Before a gap with no stated balance on its earlier side no day has a balance: older imports kept only their newest closing balance, until their files are imported again.
 - Days after the newest statement count from the current balance, so one the owner entered later hides nothing.
 - A closing balance stated without its opening one can be from the middle of its day, so the rows win where a later statement holds that day too.

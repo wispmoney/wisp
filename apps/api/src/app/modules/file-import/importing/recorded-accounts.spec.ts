@@ -2,7 +2,6 @@ import {GroupAccount, recordedAccounts} from './recorded-accounts';
 
 const group = (fields: Partial<GroupAccount> & Pick<GroupAccount, 'bankAccountId'>): GroupAccount => ({
 	created: false,
-	fromFiles: true,
 	closingBalances: [],
 	lastDay: null,
 	...fields,
@@ -22,7 +21,6 @@ describe('recordedAccounts', () => {
 				}),
 				group({
 					bankAccountId: 'synced-b',
-					fromFiles: false,
 					closingBalances: [closing('2026-03-09', '7.00')],
 					lastDay: '2026-03-09',
 				}),
@@ -40,6 +38,7 @@ describe('recordedAccounts', () => {
 			createdBankAccountIds: ['file-a'],
 			closingBalances: [
 				{bankAccountId: 'file-a', ...closing('2026-03-04', '10.00')},
+				{bankAccountId: 'synced-b', ...closing('2026-03-09', '7.00')},
 				{bankAccountId: 'file-a', ...closing('2026-03-31', '25.50')},
 				{bankAccountId: 'file-c', ...closing('2026-03-31', '1.00')},
 				{bankAccountId: 'file-c', ...closing('2026-03-02', '3.00')},

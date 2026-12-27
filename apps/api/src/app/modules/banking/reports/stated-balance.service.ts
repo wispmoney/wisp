@@ -12,12 +12,13 @@ import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from '../sync/bank-account-balance.entity';
 import {BankSyncRun} from '../sync/bank-sync-run.entity';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
-import {type StatedBalance, type StatedBalances, oneBalancePerDay} from './stated-balances';
+import {type StatedBalance, type StatedBalances, joinStatedBalances} from './stated-balances';
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
 type SyncBreak = Pick<BankAccount, 'currency' | 'currentBalanceType'> & {
 	bankAccountId: BankAccount['id'];
+	firstSynced: string;
 	lastSynced: string;
 	coveredFrom: string;
 };
@@ -28,32 +29,10 @@ export class StatedBalanceService {
 
 	async find(manager: EntityManager, owner: BalanceOwner): Promise<StatedBalances> {
 		const [statements, breaks] = await Promise.all([
-			this.findStatementBalances(manager, owner.id),
+			this.importedRowRecords.records.findStatements(manager, owner.id),
 			this.findBalancesBeforeBreaks(manager, owner),
 		]);
-		return {
-			balances: [...statements.balances, ...breaks.balances],
-			gaps: [...statements.gaps, ...breaks.gaps],
-		};
-	}
-
-	private async findStatementBalances(manager: EntityManager, ownerId: Account['id']): Promise<StatedBalances> {
-		const statements = await this.importedRowRecords.records.findStatements(manager, ownerId);
-		return {
-			balances: statements.flatMap(({bankAccountId, isLinked, closingBalances}) =>
-				isLinked
-					? []
-					: oneBalancePerDay(
-							closingBalances.map(({date, ...balance}) => ({
-								...balance,
-								bankAccountId,
-								day: date,
-								reportedByBank: false,
-							})),
-						),
-			),
-			gaps: statements.flatMap(({bankAccountId, gaps}) => gaps.map((gap) => ({bankAccountId, ...gap}))),
-		};
+		return joinStatedBalances(breaks, statements);
 	}
 
 	private async findBalancesBeforeBreaks(manager: EntityManager, owner: BalanceOwner): Promise<StatedBalances> {
@@ -76,6 +55,11 @@ export class StatedBalanceService {
 			.addSelect('bank_account.currentBalanceType', 'currentBalanceType')
 			.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'coveredFrom')
 			.addSelect(
+				`(SELECT to_char(MIN(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
+				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL)`,
+				'firstSynced',
+			)
+			.addSelect(
 				`(SELECT to_char(MAX(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
 				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL
 					AND row."date" < bank_account."syncCoveredFrom")`,
@@ -92,7 +76,7 @@ export class StatedBalanceService {
 	private async findBalanceBefore(
 		manager: EntityManager,
 		{timeZone}: BalanceOwner,
-		{bankAccountId, coveredFrom, currency, currentBalanceType}: SyncBreak,
+		{bankAccountId, firstSynced, coveredFrom, currency, currentBalanceType}: SyncBreak,
 	): Promise<StatedBalance | null> {
 		const lastRun = await manager
 			.getRepository(BankSyncRun)
@@ -122,7 +106,7 @@ export class StatedBalanceService {
 			bankAccountId,
 			day: dateInTimeZone(stated.lastChangeDateTime ?? stated.observedAt, timeZone),
 			amount: stated.amount,
-			from: null,
+			from: firstSynced,
 			opening: null,
 			reportedByBank: true,
 		};

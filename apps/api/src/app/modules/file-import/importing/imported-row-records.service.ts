@@ -242,6 +242,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		const {rows} = await rawQuery<AccountStatements>(
 			manager,
 			`SELECT bank_account."id" AS "bankAccountId", connection."provider" <> $2 AS "isLinked",
+				to_char(bank_account."syncCoveredFrom", 'YYYY-MM-DD') AS "syncCoveredFrom",
+				to_char(bank_account."syncCoveredThrough", 'YYYY-MM-DD') AS "syncCoveredThrough",
 				COALESCE((
 					SELECT jsonb_agg(jsonb_build_object(
 						'date', closing->>'date', 'amount', closing->>'amount', 'opening', closing->>'opening',
@@ -398,7 +400,10 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				{
 					bankAccountIds: [...new Set(record.bankAccountIds.map(renamed))],
 					createdBankAccountIds: record.createdBankAccountIds.filter((id) => id !== from),
-					closingBalances: record.closingBalances.filter(({bankAccountId}) => bankAccountId !== from),
+					closingBalances: record.closingBalances.map((closing) => ({
+						...closing,
+						bankAccountId: renamed(closing.bankAccountId),
+					})),
 					statementGaps: record.statementGaps.map((gap) => ({
 						...gap,
 						bankAccountId: renamed(gap.bankAccountId),

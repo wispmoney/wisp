@@ -4,7 +4,6 @@ import type {ClosingBalance} from './statement-chain';
 export type GroupAccount = {
 	bankAccountId: string;
 	created: boolean;
-	fromFiles: boolean;
 	closingBalances: readonly ClosingBalance[];
 	lastDay: string | null;
 };
@@ -21,8 +20,7 @@ export function recordedAccounts(groups: readonly GroupAccount[]): {
 		const known = lastDays.get(bankAccountId);
 		if (lastDay && (!known || lastDay > known)) lastDays.set(bankAccountId, lastDay);
 	}
-	for (const {bankAccountId, fromFiles, closingBalances} of groups) {
-		if (!fromFiles) continue;
+	for (const {bankAccountId, closingBalances} of groups) {
 		for (const balance of closingBalances) {
 			const key = `${bankAccountId} ${balance.date}`;
 			if (!closing.has(key)) closing.set(key, {bankAccountId, ...balance});

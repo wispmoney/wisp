@@ -30,6 +30,8 @@ export type AccountImportCoverage = {
 export type AccountStatements = {
 	bankAccountId: BankAccount['id'];
 	isLinked: boolean;
+	syncCoveredFrom: string | null;
+	syncCoveredThrough: string | null;
 	closingBalances: Array<StatementClosingBalance & {from: string | null; opening: string | null}>;
 	gaps: Array<{from: string; to: string}>;
 };
