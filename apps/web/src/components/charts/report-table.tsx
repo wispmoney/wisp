@@ -26,7 +26,7 @@ type ReportTableProps = {
 };
 
 const ROW =
-  'figure relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--figure-need)),1fr))] items-baseline gap-x-1.5 border-b border-rule py-(--day-space) [--day-space:--spacing(2)]';
+  'figure relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(var(--figure-need),var(--head-need))),1fr))] items-baseline gap-x-1.5 border-b border-rule py-(--day-space) [--day-space:--spacing(2)]';
 const PRESSED_ROW =
   'pointer-coarse:gap-y-press-gap pointer-coarse:[--day-space:calc(var(--spacing-press-gap)/2)]';
 const NAME = 'absolute top-(--day-space) left-0 text-left font-normal';
@@ -35,7 +35,18 @@ const NAME_ROOM = {
   day: {row: 'pl-14.5', name: undefined},
   period: {row: 'pl-33', name: 'w-31'},
 } as const;
+const NAME_ABOVE = {
+  two: {
+    row: '@max-phone:min-h-0 @max-phone:pl-0',
+    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto',
+  },
+  three: {
+    row: '@max-sm:min-h-0 @max-sm:pl-0',
+    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto',
+  },
+} as const;
 const HEAD = 'text-right font-normal';
+const HEAD_LETTER = 0.48;
 const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
 export function ReportTable({
@@ -47,60 +58,75 @@ export function ReportTable({
   'data-testid': testId,
 }: ReportTableProps) {
   const {row: nameRoom, name: nameWidth} = NAME_ROOM[names.room];
-  const row = {role: 'row', style: measured(longest)};
-  const name = cn(NAME, nameWidth);
+  const above = names.room === 'period' && NAME_ABOVE[columns.length > 2 ? 'three' : 'two'];
+  const headLetters = Math.max(...columns.map((column) => column.length));
+  const row = {
+    role: 'row',
+    style: {...measured(longest), '--head-need': `${headLetters * HEAD_LETTER}em`},
+  };
+  const name = cn(NAME, nameWidth, above && above.name);
   return (
-    <table
-      role='table'
-      className='flex w-full flex-col font-text text-detail text-ink'
-      data-testid={testId}
-    >
-      <caption className='sr-only'>{caption}</caption>
-      <thead role='rowgroup' className='text-ink-quiet'>
-        <tr {...row} className={cn(ROW, nameRoom)}>
-          <th role='columnheader' scope='col' className={name}>
-            {names.label}
-          </th>
-          {columns.map((column) => (
-            <th key={column} role='columnheader' scope='col' className={HEAD}>
-              {column}
+    <div className='@container'>
+      <table
+        role='table'
+        className='flex w-full flex-col font-text text-detail text-ink'
+        data-testid={testId}
+      >
+        <caption className='sr-only'>{caption}</caption>
+        <thead role='rowgroup' className='text-ink-quiet'>
+          <tr {...row} className={cn(ROW, nameRoom, above && above.row)}>
+            <th role='columnheader' scope='col' className={name}>
+              {names.label}
             </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role='rowgroup'>
-        {rows.map(({key, name: shown, spokenName, detail, cells}) => (
-          <tr key={key} {...row} className={cn(ROW, PRESSED_ROW, nameRoom, detail && TWO_LINES)}>
-            <th role='rowheader' scope='row' className={name}>
-              {spokenName ? (
-                <>
-                  <span aria-hidden>{shown}</span>
-                  <span className='sr-only'>{spokenName}</span>
-                </>
-              ) : (
-                shown
-              )}
-              {detail && <span className='block text-ink-quiet'>{detail}</span>}
-            </th>
-            {cells === 'no-data' ? (
-              <td
-                role='cell'
-                colSpan={columns.length}
-                className='col-span-full text-right text-ink-quiet'
-              >
-                No data
-              </td>
-            ) : (
-              cells.map((cell, index) => (
-                <td key={columns[index]} role='cell' className='@container text-right font-normal'>
-                  <Cell cell={cell} longest={longest} />
-                </td>
-              ))
-            )}
+            {columns.map((column) => (
+              <th key={column} role='columnheader' scope='col' className={HEAD}>
+                {column}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody role='rowgroup'>
+          {rows.map(({key, name: shown, spokenName, detail, cells}) => (
+            <tr
+              key={key}
+              {...row}
+              className={cn(ROW, PRESSED_ROW, nameRoom, detail && TWO_LINES, above && above.row)}
+            >
+              <th role='rowheader' scope='row' className={name}>
+                {spokenName ? (
+                  <>
+                    <span aria-hidden>{shown}</span>
+                    <span className='sr-only'>{spokenName}</span>
+                  </>
+                ) : (
+                  shown
+                )}
+                {detail && <span className='block text-ink-quiet'>{detail}</span>}
+              </th>
+              {cells === 'no-data' ? (
+                <td
+                  role='cell'
+                  colSpan={columns.length}
+                  className='col-span-full text-right text-ink-quiet'
+                >
+                  No data
+                </td>
+              ) : (
+                cells.map((cell, index) => (
+                  <td
+                    key={columns[index]}
+                    role='cell'
+                    className='@container text-right font-normal'
+                  >
+                    <Cell cell={cell} longest={longest} />
+                  </td>
+                ))
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

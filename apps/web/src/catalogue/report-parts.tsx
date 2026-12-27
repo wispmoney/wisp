@@ -3,6 +3,7 @@ import {addDays, format, parseISO, subMonths, subWeeks} from 'date-fns';
 import {type ComponentProps, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
+import {ChartStage} from '@/components/charts/chart-stage';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
 import type {PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
@@ -285,6 +286,15 @@ const BARS: {
   {state: 'Counts, loading', ...countBars([], []), bars: undefined},
 ];
 
+const CHART_STAGES = [
+  {state: "A chart's place while it loads", sample: 'chart-stage-loading', instead: undefined},
+  {
+    state: "A message in the chart's place",
+    sample: 'chart-stage-message',
+    instead: <p className='text-detail text-ink-quiet'>Nothing in the last 12 months.</p>,
+  },
+];
+
 function BarsSpecimen({
   bars,
   series = [OUT],
@@ -493,6 +503,22 @@ export function ReportParts() {
                 currency='EUR'
                 by='payment'
               />
+            </div>
+          </Specimen>
+          {CHART_STAGES.map(({state, sample, instead}) => (
+            <Specimen key={sample} state={state}>
+              <div data-sample={sample}>
+                <ChartStage
+                  loading={<LoadingBars count={12} series={[OUT]} currency='EUR' by='month' />}
+                  loadingLabel='Loading spending over time'
+                  instead={instead}
+                />
+              </div>
+            </Specimen>
+          ))}
+          <Specimen state='While the whole view loads'>
+            <div data-sample='bars-grey'>
+              <LoadingBars isGrey count={12} series={[OUT]} currency='EUR' by='month' />
             </div>
           </Specimen>
           <Specimen state='The same names in another year'>
