@@ -1,13 +1,13 @@
 import type {Page} from '@playwright/test';
-import type {BankTransactionCategory, ScopedBankTransactionBreakdown} from '@wisp/contracts';
+import type {BankTransactionCategory} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {manyMarkets, withRows} from '../../data/spending-bank-data.data';
 import {expect, merchantPanel, test} from '../../fixtures';
-import {bankSync, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {boxOf, setTextSize, wheelPage} from '../../utils/layout';
-import {categoryPeriods, openTrends} from '../../utils/trends';
+import {categoryPeriods, countedThrough, openTrends} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -218,16 +218,7 @@ test('when a later day is counted, the open merchants stay with their focus unti
     withRows(manyMarkets(), paid('2026-11-05', '-400.00', 'Example Newcomer', 'GROCERIES')),
   );
   await page.clock.install({time: HOME_NOW});
-  let through = '2026-11-04';
-  await bankSync(page, '**/bank-transactions/breakdown?**', async (route) => {
-    const response = await route.fetch();
-    const answer = (await response.json()) as ScopedBankTransactionBreakdown;
-    await fulfillJson<ScopedBankTransactionBreakdown>(
-      route,
-      {...answer, scope: {...answer.scope, through}},
-      response,
-    );
-  });
+  const counted = await countedThrough(page, '2026-11-04');
   await page.goto(GROCERIES);
   const {region, rows, more} = merchantList(page);
   await more.click();
@@ -240,7 +231,7 @@ test('when a later day is counted, the open merchants stay with their focus unti
   await read.focus();
   const next = await holdRequests(page, /\/merchants\?.*to=2026-11-05/);
   try {
-    through = '2026-11-05';
+    counted.through = '2026-11-05';
     await skipClock(page, 31_000);
     await expect.poll(() => next.held.length).toBeGreaterThan(1);
     await expect(rows).toHaveCount(121);
@@ -253,7 +244,7 @@ test('when a later day is counted, the open merchants stay with their focus unti
   await expect(read).toBeFocused();
 });
 
-test('a period that starts on the same day as another shows none of its merchants while its own load', async ({
+test('a period that starts on the same day as another shows none of its merchants and transactions while its own load', async ({
   page,
   bankData,
 }) => {
@@ -269,13 +260,17 @@ test('a period that starts on the same day as another shows none of its merchant
   const {region, rows, more} = merchantList(page);
   await more.click();
   await expect(rows).toHaveCount(9);
-  const own = await holdRequests(page, '**/merchants?**');
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  await expect(transactions.getByRole('listitem').first()).toBeVisible();
+  const own = await holdRequests(page, /\/(merchants|bank-transactions)\?/);
   try {
     await categoryPeriods(page).getByRole('tab', {name: 'All'}).click();
-    await expect.poll(() => own.held.length).toBeGreaterThan(0);
+    await expect.poll(() => own.held.length).toBeGreaterThan(1);
     await expect(region.getByText('Loading merchants')).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(more).toHaveCount(0);
+    await expect(transactions.getByText('Loading transactions')).toBeVisible();
+    await expect(transactions.getByRole('listitem')).toHaveCount(0);
   } finally {
     own();
   }

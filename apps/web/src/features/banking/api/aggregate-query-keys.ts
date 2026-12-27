@@ -39,10 +39,12 @@ export const dashboardQueryKeys = {
   coverageRoot: ['bank-dashboard', 'coverage'] as const,
   coverage: (asOf: string) => ['bank-dashboard', 'coverage', asOf] as const,
   recentTransactions: ['bank-dashboard', 'recent-transactions'] as const,
-  categoryTransactions: (filters: BankTransactionFilterParams) =>
-    ['bank-dashboard', 'category-transactions', filters] as const,
-  uncountedInCategory: (filters: BankTransactionFilterParams) =>
-    ['bank-dashboard', 'uncounted-in-category', filters] as const,
+  inCategoryPeriod: (list: 'transactions' | 'uncounted', period: string) =>
+    ['bank-dashboard', 'in-category-period', list, period] as const,
+  categoryTransactions: (period: string, filters: BankTransactionFilterParams) =>
+    [...dashboardQueryKeys.inCategoryPeriod('transactions', period), filters] as const,
+  uncountedInCategory: (period: string, filters: BankTransactionFilterParams) =>
+    [...dashboardQueryKeys.inCategoryPeriod('uncounted', period), filters] as const,
   tagSpending: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'tag-spending', ...choiceKey(asOf, choice)] as const,
 };

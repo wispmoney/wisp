@@ -63,6 +63,7 @@ export function LoadingCategoryTransactions({from, today}: {from: string; today:
 }
 
 export function CategoryTransactions({
+  period,
   category,
   filters,
   hasUncounted,
@@ -70,6 +71,7 @@ export function CategoryTransactions({
   months,
   today,
 }: {
+  period: string;
   category: BankTransactionCategoryFilterValue;
   filters: TransactionsSearch;
   hasUncounted: boolean;
@@ -80,6 +82,7 @@ export function CategoryTransactions({
   const wide = useWide();
   const linkFrom = useOpenerLinks(PART);
   const pages = useCategoryTransactions(
+    period,
     hasUncounted ? {...filters, baseAmount: 'PRESENT'} : filters,
   );
   const failure = useHeldFailure(pages);

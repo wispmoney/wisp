@@ -1,7 +1,6 @@
 import {
   type InfiniteData,
   type QueryClient,
-  type QueryKey,
   type UseQueryResult,
   infiniteQueryOptions,
   queryOptions,
@@ -31,6 +30,7 @@ import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, readScoped, scopedPath} from '@/features/banking/api/report-scope';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {api} from '@/utils/api';
+import {lastRead} from '@/utils/last-read';
 
 import type {CategoryPeriod} from '../utils/category-periods';
 import {knownBalances} from '../utils/known-balances';
@@ -175,13 +175,6 @@ const readCategoryMerchants = (
     } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit' | 'offset'>, string>),
   );
 
-const readBefore = <Data>(client: QueryClient, inPeriod: QueryKey) =>
-  client
-    .getQueriesData<Data>({queryKey: inPeriod})
-    .map(([, data]) => data)
-    .filter((data) => data !== undefined)
-    .pop();
-
 const categoryMerchantsQuery = (
   client: QueryClient,
   {period, asOf, accounts, category, range}: CategoryMerchantsRead,
@@ -192,7 +185,7 @@ const categoryMerchantsQuery = (
     enabled: range !== undefined,
     initialData: () =>
       range &&
-      readBefore<ScopedMerchantGroupsResponse>(
+      lastRead<ScopedMerchantGroupsResponse>(
         client,
         merchantQueryKeys.inPeriod('top', period, category, asOf, accounts),
       ),
@@ -224,7 +217,7 @@ const allCategoryMerchantsQuery = (
     },
     initialData: () =>
       range &&
-      readBefore<InfiniteData<ScopedMerchantGroupsResponse, number>>(
+      lastRead<InfiniteData<ScopedMerchantGroupsResponse, number>>(
         client,
         merchantQueryKeys.inPeriod('all', period, category, asOf, accounts),
       ),

@@ -169,7 +169,7 @@ export function CategoryReport({
     ...chosenAccounts(months!, accounts),
   };
   const hasUncounted = figures?.isPartUncounted ?? false;
-  const uncounted = useUncountedInCategory(drill ?? {}, hasUncounted);
+  const uncounted = useUncountedInCategory(round, drill ?? {}, hasUncounted);
   const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
 
   const strip = (
@@ -217,6 +217,7 @@ export function CategoryReport({
         {!wide && top}
         <CategoryTransactions
           key={round}
+          period={round}
           category={category}
           filters={drill}
           hasUncounted={hasUncounted}

@@ -26,6 +26,7 @@ import {
   categoryRows,
   categorySpent,
   chosenAddress,
+  countedThrough,
   openTrends,
   shownPeriod,
   spent,
@@ -370,6 +371,46 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await expect(moved).toHaveCount(0);
   await expect(rows).toHaveCount(100);
   await expect(page.locator(':focus')).toBeInViewport();
+});
+
+test('when a later day is counted, the payment being read keeps its place and its focus in a list of two pages, while the new ones load and once they are there', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData(
+    withRows(
+      manyMarkets(),
+      paid('2026-11-05', '-400.00', 'Example Newcomer', 'GROCERIES'),
+      paid('2026-11-05', '-300.00', 'Example Second Newcomer', 'GROCERIES'),
+    ),
+  );
+  await page.clock.install({time: HOME_NOW});
+  const counted = await countedThrough(page, '2026-11-04');
+  await page.goto(GROCERIES);
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  const rows = transactions.getByRole('listitem');
+  await expect(rows).toHaveCount(50);
+  await wheelPage(page.getByRole('main'), 3000);
+  await expect(rows).toHaveCount(100);
+  const read = transactions.getByRole('link', {name: /^Example Market 077/});
+  await read.focus();
+  const place = await boxOf(read);
+  const next = await holdRequests(page, /\/bank-transactions\?.*2026-11-05/);
+  try {
+    counted.through = '2026-11-05';
+    await skipClock(page, 31_000);
+    await expect.poll(() => next.held.length).toBeGreaterThan(0);
+    await expect(rows).toHaveCount(100);
+    await expect(read).toBeFocused();
+    expect((await boxOf(read)).y).toBeCloseTo(place.y, 0);
+  } finally {
+    next();
+  }
+  await expect(rows.first()).toContainText('Newcomer');
+  await expect(rows).toHaveCount(100);
+  await expect(read).toBeFocused();
+  await expect.poll(async () => (await boxOf(read)).y).toBeCloseTo(place.y, 0);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
