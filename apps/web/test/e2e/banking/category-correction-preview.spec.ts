@@ -306,6 +306,34 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       });
     }
 
+    test('the step gives the focus back to the category in sight, also when the details were scrolled while it loaded', async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width: viewport.width, height: 420});
+      await openCorrection(page, bankData);
+      const details = paymentDetails(page);
+      const step = impactStep(page);
+      const release = await holdRequests(page, '**/category-impact?**');
+      try {
+        await pickTransactionCategory(page, 'Travel');
+        await expect(details.categoryStatus).toHaveText('Checking other transactions…');
+        await animationsSettled(details.root);
+        await details.category.hover();
+        await expect(async () => {
+          await page.mouse.wheel(0, 300);
+          await expect(details.category).not.toBeInViewport({timeout: 200});
+        }).toPass();
+      } finally {
+        release();
+      }
+      await expect(step).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(step).toBeHidden();
+      await expect(details.category).toBeFocused();
+      await expect(details.category).toBeInViewport();
+    });
+
     test("other payments in the corrected payment's own category are listed by themselves and only the ticked ones move", async ({
       page,
       bankData,

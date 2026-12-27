@@ -25,7 +25,12 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
-import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
+import {
+  type CategoryDraft,
+  CategoryDraftContext,
+  type ReturnPlace,
+  returnPlaceOf,
+} from './bank-transaction-category-draft';
 import {BankTransactionDetails, BankTransactionDetailsSkeleton} from './bank-transaction-details';
 import {PaymentMark} from './merchant-mark';
 
@@ -83,9 +88,7 @@ export function BankTransactionDetailsPanel({
     if (focusOnOpen) headingRef.current?.focus({preventScroll: true});
   }, [focusOnOpen, transactionId]);
   const historyRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  // Safari: resets the scroll of a hidden element.
-  const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
+  const returnRef = useRef<ReturnPlace | null>(null);
   const focusHeadingRef = useRef(false);
   const isCorrecting = draft !== null && transaction !== undefined;
   useEffect(() => {
@@ -96,33 +99,26 @@ export function BankTransactionDetailsPanel({
       focusHeadingRef.current = false;
       headingRef.current?.focus();
     } else {
-      const scroll = returnScrollRef.current;
-      if (scroll) scroll.viewport.scrollTop = scroll.top;
-      returnScrollRef.current = null;
-      returnFocusRef.current?.focus({preventScroll: true});
-      returnFocusRef.current = null;
+      const place = returnRef.current;
+      returnRef.current = null;
+      if (place?.viewport) place.viewport.scrollTop = place.top;
+      place?.control.focus({preventScroll: true});
     }
   }, [isCorrecting, historyMerchantId, transactionId]);
-  const returnTo = (from: HTMLElement | null) => {
-    returnFocusRef.current = from;
-    const viewport = from?.closest('[data-radix-scroll-area-viewport]');
-    returnScrollRef.current = viewport ? {viewport, top: viewport.scrollTop} : null;
-  };
   const openHistory = (merchantGroupId: string, from: HTMLElement) => {
-    returnTo(from);
+    returnRef.current = returnPlaceOf(from);
     setHistoryMerchantId(merchantGroupId);
   };
   const openFromMerchant = (picked: string, event: MouseEvent) => {
     if (!onOpenTransaction || opensNewTab(event)) return;
     event.preventDefault();
     if (picked === transactionId) return showTransaction();
-    returnFocusRef.current = null;
-    returnScrollRef.current = null;
+    returnRef.current = null;
     focusHeadingRef.current = true;
     onOpenTransaction(picked);
   };
-  const startDraft = (next: CategoryDraft, from: HTMLElement | null) => {
-    returnTo(from);
+  const startDraft = (next: CategoryDraft, from: ReturnPlace) => {
+    returnRef.current = from;
     showTransaction();
     setDraft(next);
   };
