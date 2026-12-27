@@ -324,65 +324,44 @@ function CentredDemo() {
   );
 }
 
-function LockedLayerDemo() {
+function HeldLayersDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'waiting' | 'shown'>();
+  const close = () => setOpen(undefined);
+  const layer = {title: 'New access token', opener, onClose: close};
   return (
-    <>
+    <div className='flex flex-wrap gap-3'>
       <Button
         data-sample='locked-layer-open'
         variant='soft'
         onClick={(event) => {
           setOpener(event.currentTarget);
-          setOpen(true);
+          setOpen('waiting');
         }}
       >
         Create a token
       </Button>
-      <Layer
-        centred
-        locked
-        open={open}
-        title='New access token'
-        opener={opener}
-        onClose={() => setOpen(false)}
-      >
-        <Button variant='text' onClick={() => setOpen(false)}>
-          The answer arrives
-        </Button>
-      </Layer>
-    </>
-  );
-}
-
-function ShownOnceLayerDemo() {
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
       <Button
         data-sample='once-layer-open'
         variant='soft'
         onClick={(event) => {
           setOpener(event.currentTarget);
-          setOpen(true);
+          setOpen('shown');
         }}
       >
         Show a new token
       </Button>
-      <Layer
-        centred
-        showsOnce
-        open={open}
-        title='New access token'
-        opener={opener}
-        onClose={() => setOpen(false)}
-      >
-        <Button variant='text' onClick={() => setOpen(false)}>
+      <Layer {...layer} centred locked open={open === 'waiting'}>
+        <Button variant='text' onClick={close}>
+          The answer arrives
+        </Button>
+      </Layer>
+      <Layer {...layer} centred showsOnce open={open === 'shown'}>
+        <Button variant='text' onClick={close}>
           Done
         </Button>
       </Layer>
-    </>
+    </div>
   );
 }
 
@@ -1700,11 +1679,8 @@ export function Interactive() {
           <Specimen state='A form, in a dialog on a wide screen'>
             <CentredDemo />
           </Specimen>
-          <Specimen state='Held open until an answer arrives'>
-            <LockedLayerDemo />
-          </Specimen>
-          <Specimen state='What it shows is shown once: a press outside keeps it'>
-            <ShownOnceLayerDemo />
+          <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
+            <HeldLayersDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

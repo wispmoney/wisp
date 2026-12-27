@@ -43,6 +43,7 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
 import {SettingsFormActions} from './settings-form-actions';
@@ -402,11 +403,11 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     },
     [close, tag.name],
   );
-  const {mayHaveSaved} = failure;
+  const [unconfirmed, setUnconfirmed] = useState<TagWithCount>();
   const isGone = tags !== undefined && !tags.some(({id}) => id === tag.id);
   useEffect(() => {
-    if (isGone && !isMerging && target && mayHaveSaved() && isLive()) finish(target);
-  }, [finish, isGone, isLive, isMerging, mayHaveSaved, target]);
+    if (isGone && !isMerging && unconfirmed && isLive()) finish(unconfirmed);
+  }, [finish, isGone, isLive, isMerging, unconfirmed]);
 
   const merge = async () => {
     if (!target) {
@@ -418,6 +419,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
       await mergeTag({id: tag.id, intoTagId: target.id});
       finish(target);
     } catch (error) {
+      if (isUnconfirmed(error)) setUnconfirmed(target);
       reportFailure(error);
     }
   };

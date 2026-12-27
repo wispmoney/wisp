@@ -114,8 +114,7 @@ const STEPS = ['password', 'code', 'backup codes'];
 const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
 const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
 const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
-const IS_ON =
-  "Two-factor authentication is on. If you don't have backup codes, turn it off, then on again.";
+const IS_ON = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
 
 const isAlreadyOn = (error: unknown) => errorCode(error, ['two_factor_already_on']) !== undefined;
 const startFailure = (error: unknown) => (isAlreadyOn(error) ? IS_ON : START_FAILED);

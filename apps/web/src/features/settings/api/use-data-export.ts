@@ -8,7 +8,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {HttpError, api, wasToasted} from '@/utils/api';
-import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
 const BUILDING_POLL_MS = 3000;
@@ -23,13 +23,13 @@ export const useLatestDataExport = () =>
 
 export const useStartDataExport = () => {
   const queryClient = useQueryClient();
-  return useMutation<DataExport, HttpError, DataExportCreateRequest>({
-    mutationFn: (dto) =>
+  const writes = useWritesTo<DataExport>([{queryKey: DATA_EXPORT_QUERY_KEY}], {
+    stores: (started) => queryClient.setQueryData(DATA_EXPORT_QUERY_KEY, started),
+  });
+  return useMutation({
+    ...writes,
+    mutationFn: (dto: DataExportCreateRequest) =>
       api.post<DataExport>('/data-exports', dto, {expectUnauthorized: INVALID_PASSWORD_CODE}),
-    onSuccess: (started) => queryClient.setQueryData(DATA_EXPORT_QUERY_KEY, started),
-    onError: readAgainIfUnconfirmed(() =>
-      queryClient.invalidateQueries({queryKey: DATA_EXPORT_QUERY_KEY}),
-    ),
   });
 };
 

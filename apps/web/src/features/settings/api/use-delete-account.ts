@@ -1,14 +1,14 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation} from '@tanstack/react-query';
 import {type AccountDeleteRequest, INVALID_PASSWORD_CODE} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {signOut} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
-import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 export const useDeleteAccount = () => {
-  const queryClient = useQueryClient();
+  const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}]);
   const {mutateAsync: deleteAccount, isPending} = useMutation<
     void,
     HttpError,
@@ -21,9 +21,7 @@ export const useDeleteAccount = () => {
       signOut();
       notice('Account deleted.');
     },
-    onError: readAgainIfUnconfirmed(() =>
-      queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
-    ),
+    onError: (error) => onError(error),
   });
 
   return {deleteAccount, isPending};

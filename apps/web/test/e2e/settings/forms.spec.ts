@@ -20,7 +20,7 @@ import {
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {authenticatorCode} from '../../utils/two-factor';
+import {enterAuthenticatorCode} from '../../utils/two-factor';
 
 const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1280, height: 800};
@@ -46,6 +46,8 @@ async function backAndForwardAsItCloses(page: Page) {
   await expect(closingSheet(page)).toHaveCount(0);
   await style.evaluate((element) => element.parentNode?.removeChild(element));
 }
+
+test.use({serviceWorkers: 'block'});
 
 test.beforeEach(async ({freshAccount: _account}) => {});
 
@@ -469,9 +471,10 @@ for (const {name, open, start, next, back} of [
     expect((await seen()).from).toEqual(['right', 'left']);
   });
 
-for (const {shown, path, start, submit, secret} of [
+for (const {shown, title, path, start, submit, secret} of [
   {
     shown: 'a new access token',
+    title: 'New access token',
     path: '/settings/integrations?form=new-token',
     start: async (form: Locator, password: string) => {
       await labelled('Name')(form).fill('Example');
@@ -482,15 +485,12 @@ for (const {shown, path, start, submit, secret} of [
   },
   {
     shown: 'the backup codes',
+    title: 'Two-factor setup',
     path: '/settings/security?form=two-factor',
     start: async (form: Locator, password: string) => {
       await withPassword(form, password);
       await press('Continue')(form.page());
-      const key = await form
-        .getByRole('group', {name: 'Setup key'})
-        .getByText(/^[A-Z2-7]{32}$/)
-        .textContent();
-      await labelled('6-digit code')(form).fill(authenticatorCode(key!));
+      await enterAuthenticatorCode(form);
     },
     submit: 'Turn on',
     secret: (form: Locator) => form.getByRole('list', {name: 'Backup codes'}),
@@ -503,7 +503,7 @@ for (const {shown, path, start, submit, secret} of [
     }) => {
       await page.setViewportSize({width, height: 900});
       await page.goto(path);
-      const form = page.locator('[data-layer]').first();
+      const form = settingsDialog(page).form(title);
       await start(form, freshAccount.password);
       await animationsSettled(form);
       const send = await boxOf(form.getByRole('button', {name: submit, exact: true}));
@@ -530,11 +530,7 @@ test('backup codes are gone after Back and Forward while the form moves away', a
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await form.getByRole('button', {name: 'Continue', exact: true}).click();
-  const secret = await form
-    .getByRole('group', {name: 'Setup key'})
-    .getByText(/^[A-Z2-7]{32}$/)
-    .textContent();
-  await form.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret!));
+  await enterAuthenticatorCode(form);
   await form.getByRole('button', {name: 'Turn on', exact: true}).click();
   const codes = form.getByRole('list', {name: 'Backup codes'});
   await expect(codes).toBeVisible();

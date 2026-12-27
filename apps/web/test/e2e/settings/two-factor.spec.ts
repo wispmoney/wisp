@@ -9,7 +9,12 @@ import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
+import {
+  authenticatorCode,
+  enterAuthenticatorCode,
+  setupKey,
+  turnOnThroughApi,
+} from '../../utils/two-factor';
 
 async function expectWrongPasswordOnce(form: Locator) {
   const message = 'That password is wrong. Enter your current password.';
@@ -139,7 +144,7 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Show QR code', exact: true}).click();
     await expect(qrCode).toBeVisible();
     expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
-    const key = setup.getByRole('group', {name: 'Setup key'}).getByText(/^[A-Z2-7]{32}$/);
+    const key = setupKey(setup);
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(setup)).toBe(false);
@@ -219,8 +224,8 @@ test.describe('Settings: two-factor authentication', () => {
     page,
     freshAccount,
   }) => {
-    const {setup, state, turnOffButton, secret} = await startSetup(page, freshAccount.password);
-    await setup.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret));
+    const {setup, state, turnOffButton} = await startSetup(page, freshAccount.password);
+    await enterAuthenticatorCode(setup);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const saved = setup.getByRole('region', {name: 'Save your backup codes'});
     await expect(saved.getByRole('heading', {name: 'Save your backup codes'})).toBeFocused();
@@ -297,11 +302,11 @@ test.describe('Settings: two-factor authentication', () => {
     page,
     freshAccount,
   }) => {
-    const {settings, setup, state, turnOn, turnOffButton, secret} = await startSetup(
+    const {settings, setup, state, turnOn, turnOffButton} = await startSetup(
       page,
       freshAccount.password,
     );
-    await setup.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret));
+    await enterAuthenticatorCode(setup);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const codes = setup.getByRole('list', {name: 'Backup codes'}).getByRole('listitem');
     await expect(codes).toHaveCount(10);

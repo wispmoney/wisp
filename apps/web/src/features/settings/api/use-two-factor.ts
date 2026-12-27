@@ -11,22 +11,18 @@ import {
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
-import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
 
 const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
   const queryClient = useQueryClient();
-  return {
-    onSuccess: () => {
+  return useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}], {
+    stores: () =>
       queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
         account ? {...account, twoFactorEnabled} : account,
-      );
-    },
-    onError: readAgainIfUnconfirmed(() =>
-      queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
-    ),
-  };
+      ),
+  });
 };
 
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
@@ -42,25 +38,25 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
   });
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
-  const stored = useStoreTwoFactor(true);
-  return useMutation<void, HttpError, TwoFactorEnableRequest>({
+  const writes = useStoreTwoFactor(true);
+  return useMutation({
+    ...writes,
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorEnableRequest) =>
         api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto, {failsInPlace: true}),
       ({backupCodes}) => onEnabled(backupCodes),
     ),
-    ...stored,
   });
 };
 
 export const useDisableTwoFactor = () => {
-  const stored = useStoreTwoFactor(false);
-  return useMutation<void, HttpError, TwoFactorDisableRequest>({
-    mutationFn: async (dto) => {
+  const writes = useStoreTwoFactor(false);
+  return useMutation({
+    ...writes,
+    mutationFn: async (dto: TwoFactorDisableRequest) => {
       await api.post('/auth/two-factor/disable', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
       });
     },
-    ...stored,
   });
 };

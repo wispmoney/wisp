@@ -16,6 +16,7 @@ import {
   toRegistration,
   unsubscribeDevice,
 } from '@/utils/push-device';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;
@@ -32,11 +33,15 @@ export function useNotificationSettings({enabled = true, background = false} = {
 
 export function useUpdateNotificationPreferences() {
   const queryClient = useQueryClient();
+  const writes = useWritesTo<NotificationSettings>([{queryKey: SETTINGS_KEY, exact: true}], {
+    stores: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
+  });
   return useMutation({
+    ...writes,
     mutationFn: (update: NotificationPreferencesUpdate) =>
       api.patch<NotificationSettings>('/notifications/preferences', update),
     onMutate: async (update) => {
-      await queryClient.cancelQueries({queryKey: SETTINGS_KEY, exact: true});
+      const stopped = await writes.onMutate();
       const previous = queryClient.getQueryData<NotificationSettings>(SETTINGS_KEY);
       if (previous) {
         queryClient.setQueryData<NotificationSettings>(SETTINGS_KEY, {
@@ -44,11 +49,11 @@ export function useUpdateNotificationPreferences() {
           preferences: {...previous.preferences, ...update},
         });
       }
-      return {previous};
+      return {...stopped, previous};
     },
-    onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
-    onError: (error, _update, context) => {
+    onError: (error, update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
+      writes.onError(error, update, context);
       if (!wasToasted(error))
         notice.failure("Couldn't turn on notifications for this device. Try again.");
     },

@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account, Tag, TagSaveRequest} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type Account, type Tag, type TagSaveRequest} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -9,9 +9,12 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply, loseReplies} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {toasts} from '../../utils/toasts';
-import {authenticatorCode} from '../../utils/two-factor';
+import {enterAuthenticatorCode} from '../../utils/two-factor';
+
+test.use({serviceWorkers: 'block'});
 
 const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
 const button = (scope: Page | Locator, name: string) =>
@@ -58,15 +61,10 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
-  const secret = await form
-    .getByRole('group', {name: 'Setup key'})
-    .getByText(/^[A-Z2-7]{32}$/)
-    .textContent();
-  await form.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret!));
+  await enterAuthenticatorCode(form);
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
-  const isOn =
-    "Two-factor authentication is on. If you don't have backup codes, turn it off, then on again.";
+  const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
   await button(form, 'Turn on').click();
   await expect(reason(form)).toHaveText(isOn);
   await page.keyboard.press('Escape');
@@ -94,6 +92,51 @@ test('a name whose answer got lost shows, and the old name can be saved again', 
   await expect(name).toContainText(freshAccount.name);
   const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
   expect(account.name).toBe(freshAccount.name);
+});
+
+test('a name read after a lost answer, and slower than the next save, leaves the newly saved name', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.goto('/settings/profile');
+  const {changeName, nameForm, nameInput, saveName, name} = profileSettings(page);
+  const reads = `${API_URL}/accounts/me*`;
+  const release = await holdRequests(page, reads, {method: 'GET', serverFirst: true, times: 1});
+  try {
+    await changeName.click();
+    await nameInput.fill('Example Name');
+    await sendAndLose(page, nameForm, 'Save', `${API_URL}/accounts/me`, 'PATCH');
+    await expect.poll(() => release.held.length).toBe(1);
+    await nameInput.fill('Example Second');
+    await saveName.click();
+    await expect(nameForm).toBeHidden();
+  } finally {
+    release();
+  }
+  await release.held[0].response();
+
+  await changeName.click();
+  await expect(nameInput).toHaveValue('Example Second');
+  await expect(name).toContainText('Example Second');
+});
+
+test('a new password whose answer got lost takes the other devices off the list', async ({
+  page,
+  playwright,
+  freshAccount,
+}) => {
+  await logInOnOtherDevice(playwright, freshAccount);
+  await page.goto('/settings/security');
+  const otherDevice = page.getByText(OTHER_DEVICE, {exact: true});
+  await expect(otherDevice).toBeVisible();
+  await button(page, 'Change password').click();
+  const form = settingsDialog(page).form('Change password');
+  await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+  await form.getByLabel('New password', {exact: true}).fill('another-example-password');
+  await sendAndLose(page, form, 'Change password', `${API_URL}/auth/change-password`, 'POST');
+  await button(form, 'Cancel').click();
+  await expect(form).toBeHidden();
+  await expect(otherDevice).toHaveCount(0);
 });
 
 test('a tag whose answer got lost shows its new name, and the old one can be saved again', async ({
@@ -141,6 +184,30 @@ test('a merge whose answer got lost ends as merged once the tag is gone', async 
   await expect(toasts(page)).toHaveText('Merged Example one into Example two');
   await expect(page.getByRole('button', {name: /^Example two/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Example one/})).toHaveCount(0);
+});
+
+test('a merge whose answer got lost names the tag it was sent for, also after another choice', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await openTags(page, ['Example one', 'Example two', 'Example three']);
+  await page.getByRole('button', {name: /^Example one/}).click();
+  await button(page, 'Merge into another tag').click();
+  const form = settingsDialog(page).form('Merge tag');
+  const into = form.getByRole('button', {name: /^Merge into /});
+  await into.click();
+  await page.getByRole('option', {name: 'Example two'}).click();
+  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
+  try {
+    await sendAndLose(page, form, 'Merge tag', `${API_URL}/tags/*/merge`, 'POST');
+    await into.click();
+    await page.getByRole('option', {name: 'Example three'}).click();
+    await expect(into).toContainText('Example three');
+  } finally {
+    release();
+  }
+  await expect(form).toBeHidden();
+  await expect(toasts(page)).toHaveText('Merged Example one into Example two');
 });
 
 for (const {title, path, open, field, url, submit, choose} of [

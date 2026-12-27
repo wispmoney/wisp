@@ -1,4 +1,4 @@
-import {type QueryClient, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   type CreatedPersonalAccessToken,
   INVALID_PASSWORD_CODE,
@@ -7,16 +7,13 @@ import {
 } from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {HttpError, api} from '@/utils/api';
-import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
+import {api} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
+import {TOKENS_QUERY_KEY} from './query-keys';
 
-const TOKENS_QUERY_KEY = ['personal-access-tokens'] as const;
 const RESOURCE = '/personal-access-tokens';
-
-const readTokensAgain = (queryClient: QueryClient) => () =>
-  queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
 
 export function usePersonalAccessTokens() {
   return useQuery({
@@ -26,8 +23,11 @@ export function usePersonalAccessTokens() {
 }
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
-  const readAgain = readTokensAgain(useQueryClient());
-  return useMutation<void, HttpError, PersonalAccessTokenCreateRequest>({
+  const writes = useWritesTo<void, PersonalAccessTokenCreateRequest>([
+    {queryKey: TOKENS_QUERY_KEY},
+  ]);
+  return useMutation({
+    ...writes,
     mutationFn: handOverOutsideCache(
       (dto: PersonalAccessTokenCreateRequest) =>
         api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
@@ -36,23 +36,23 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
         }),
       (created) => onCreated(created.token),
     ),
-    onSuccess: () => void readAgain(),
-    onError: readAgainIfUnconfirmed(readAgain),
   });
 }
 
 export function useRevokePersonalAccessToken() {
   const queryClient = useQueryClient();
-  return useMutation<void, HttpError, string>({
-    mutationFn: async (id) => {
-      await api.delete(`${RESOURCE}/${id}`);
-    },
-    onSuccess: (_data, id) => {
+  const writes = useWritesTo<void, string>([{queryKey: TOKENS_QUERY_KEY}], {
+    stores: (_answer, id) => {
       notice('Access token revoked.');
       queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
         tokens?.filter((token) => token.id !== id),
       );
     },
-    onError: readAgainIfUnconfirmed(readTokensAgain(queryClient)),
+  });
+  return useMutation({
+    ...writes,
+    mutationFn: async (id: string) => {
+      await api.delete(`${RESOURCE}/${id}`);
+    },
   });
 }
