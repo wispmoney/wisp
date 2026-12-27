@@ -76,6 +76,23 @@ const readingPlaces = (part: Locator) =>
     ];
   });
 
+const throughBottomOf = async (page: Page, part: Locator, shownIn: string) => {
+  const {x, y, height} = await boxOf(slider(part));
+  const seen: string[] = [];
+  for (let below = -6; below <= 40; below += 2) {
+    const at = {x: x + 2, y: y + height + below};
+    await page.mouse.move(at.x, at.y);
+    const now = await part.locator(shownIn).evaluate(async (reading, {x, y}) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const {cursor} = getComputedStyle(document.elementFromPoint(x, y)!);
+      const name = /^(\d+ )?[A-Z][a-z]+( \d{4})?/.exec(reading.textContent)?.[0];
+      return `${cursor} ${name}`;
+    }, at);
+    if (now !== seen[seen.length - 1]) seen.push(now);
+  }
+  return seen;
+};
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
@@ -194,6 +211,10 @@ test.describe('reading a chart', () => {
       await point(0.01);
       await expect(reading).toContainText(first);
       await expect(chart).toHaveAttribute('aria-valuetext', new RegExp(`^${latest}`));
+      const wayOut = await throughBottomOf(page, part, shownIn);
+      expect(wayOut).toEqual([`pointer ${first}`, `auto ${latest}`]);
+      await point(0.01);
+      await expect(reading).toContainText(first);
       await leave();
       await expect(reading).toContainText(latest);
 
