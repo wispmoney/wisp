@@ -79,7 +79,8 @@ const PLEASE_RETRY = /\bplease,? try again\b/i;
 const UNABLE = /\bunable to\b/i;
 const WISP_FAILED =
   /\bWisp\s+(?:couldn't|can't|didn't|doesn't|hasn't|isn't|won't)\b/;
-const SERVER = /(?<!\bMCP )\bservers?\b(?! URL)/i;
+const SERVER = /(?<!\bMCP\s+)\bservers?\b/i;
+const FIELD_IN_OTHER_APPS = "Server URL";
 const MONTH =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const THROUGH_DATE = new RegExp(
@@ -122,7 +123,11 @@ function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
   if (PLEASE_RETRY.test(value)) problems.push({ messageId: "please" });
   if (UNABLE.test(value)) problems.push({ messageId: "unable" });
   if (saysThroughDate(value)) problems.push({ messageId: "through" });
-  if (!namesServer && SERVER.test(value))
+  if (
+    !namesServer &&
+    value.trim() !== FIELD_IN_OTHER_APPS &&
+    SERVER.test(value)
+  )
     problems.push({ messageId: "server" });
   const wispFailed = !namesWisp && value.match(WISP_FAILED);
   if (wispFailed)

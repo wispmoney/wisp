@@ -45,7 +45,8 @@ ruleTester.run('copy/text', copy.rules.text, {
     },
     {
       name: 'an MCP server and its address',
-      code: `const a = 'Add Wisp as an MCP server'; const b = <p>If it lists MCP servers, add this Server URL.</p>;`,
+      code: `const a = 'Add Wisp as an MCP server'; const b = <Code label='Server URL' />; const c = <p>If it lists MCP
+        servers, add Wisp.</p>;`,
     },
     {
       name: 'the server on a page that says where data is kept',
@@ -118,8 +119,8 @@ ruleTester.run('copy/text', copy.rules.text, {
     },
     {
       name: 'a server in a failure',
-      code: `const a = 'The server had an error.'; const b = <p>Servers are busy.</p>;`,
-      errors: [{messageId: 'server'}, {messageId: 'server'}],
+      code: `const a = 'The server had an error.'; const b = <p>Servers are busy.</p>; const c = <p>Copy the server URL.</p>;`,
+      errors: [{messageId: 'server'}, {messageId: 'server'}, {messageId: 'server'}],
     },
     {
       name: 'please try again',
