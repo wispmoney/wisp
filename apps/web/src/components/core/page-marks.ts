@@ -42,6 +42,38 @@ const followLayers = (listener: () => void) => {
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
 
+const marksFootCovers = (covers: boolean) =>
+  document.documentElement.toggleAttribute('data-foot-covers', covers);
+
+function overlaps(content: Element | null, foot: HTMLElement) {
+  if (!content) return false;
+  const [under, over] = [content, foot].map((element) => element.getBoundingClientRect());
+  return under.bottom > over.top + 1 && under.right > over.left && under.left < over.right;
+}
+
+export function marksWhatFootCovers(foot: HTMLElement | null) {
+  if (!foot) return;
+  const scroller = foot.closest<HTMLElement>('[data-page-scroller]')!;
+  const mark = () => {
+    const covers = overlaps(foot.previousElementSibling, foot);
+    foot.toggleAttribute('data-covers', covers);
+    marksFootCovers(covers);
+  };
+  const followScroll = () => {
+    foot.toggleAttribute('data-scrolled', true);
+    mark();
+  };
+  mark();
+  const sizes = new ResizeObserver(mark);
+  for (const part of [foot, foot.parentElement!, scroller]) sizes.observe(part);
+  scroller.addEventListener('scroll', followScroll, {passive: true});
+  return () => {
+    sizes.disconnect();
+    scroller.removeEventListener('scroll', followScroll);
+    marksFootCovers(false);
+  };
+}
+
 const pageFeet = new Map<HTMLElement, {isInView: boolean}>();
 let footViews: IntersectionObserver | undefined;
 let footSizes: ResizeObserver | undefined;

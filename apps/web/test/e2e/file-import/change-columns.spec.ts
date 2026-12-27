@@ -27,6 +27,7 @@ import {
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -706,6 +707,42 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       await expect(changes.choice('Auftraggeber/Empfänger')).toBeFocused();
     });
   }
+
+  for (const {width, height, text, size} of [
+    {width: 1280, height: 720, text: atUsualText, size: 'usual'},
+    {width: 1000, height: 700, text: atLargeText, size: '150%'},
+  ])
+    test(`in a ${width} by ${height} window at ${size} text, Show transactions stays in view over the columns, clear of the focused one, and ends right under them`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height});
+      const {dialog, changes} = await openColumns(page);
+      await text(page, async () => {
+        await animationsSettled(dialog);
+        await expect(changes.show).toBeInViewport({ratio: 1});
+        const end = async () => {
+          const {y, height} = await boxOf(changes.list);
+          return y + height;
+        };
+        expect(await end()).toBeGreaterThan((await boxOf(changes.show)).y);
+
+        const choices = changes.list.getByRole('button');
+        await choices.first().focus();
+        for (const choice of await choices.all()) {
+          await expect(choice).toBeFocused();
+          const {y, height} = await boxOf(choice);
+          expect(y + height).toBeLessThanOrEqual((await boxOf(changes.show)).y);
+          await page.keyboard.press('Tab');
+        }
+        await expect(changes.show).toBeFocused();
+        await changes.list.hover();
+        await page.mouse.wheel(0, 5000);
+        await expect
+          .poll(async () => (await boxOf(changes.show)).y - (await end()))
+          .toBeGreaterThan(0);
+        await expect(changes.show).toBeInViewport({ratio: 1});
+      });
+    });
 
   test('long headings, examples and choices fit from 320 px, also at large text', async ({
     page,

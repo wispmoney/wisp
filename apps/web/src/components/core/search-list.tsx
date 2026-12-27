@@ -112,6 +112,7 @@ export function SearchList(props: SearchListProps) {
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const pointerType = useRef('');
+  const [marksRow, setMarksRow] = useState(false);
   const list = useKeptPlace(query, saves !== undefined && folded?.open !== false);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
@@ -232,6 +233,7 @@ export function SearchList(props: SearchListProps) {
       inputValue={query}
       onInputValueChange={(next) => {
         setQuery(next);
+        setMarksRow(true);
         onQueryChange?.(next);
       }}
       filter={onQueryChange ? null : undefined}
@@ -252,13 +254,16 @@ export function SearchList(props: SearchListProps) {
         ref={list}
         data-search-list
         data-fills={fills || undefined}
+        data-marks-row={marksRow || undefined}
         className='flow-root'
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
         }}
-        onKeyDownCapture={() => {
+        onKeyDownCapture={({key}) => {
           pointerType.current = '';
+          if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
         }}
+        onBlurCapture={() => setMarksRow(false)}
       >
         <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField
