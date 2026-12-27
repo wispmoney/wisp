@@ -3170,6 +3170,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 44.09, fontSize: 12.08, fontWeight: '430'},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'row-dated-one', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-second', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'row-second',

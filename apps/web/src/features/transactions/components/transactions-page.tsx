@@ -30,7 +30,6 @@ import {Menu, MenuItem} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
-import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
@@ -76,7 +75,7 @@ import {countLabel, isWithinYear} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
-import {DatedRowBones} from './dated-row-bones';
+import {DatedRowBones, NextRowBones} from './dated-row-bones';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
@@ -471,9 +470,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             total={total}
             pageSize={PAGE_SIZE}
             noun={NOUN}
-            bones={
-              byDay ? <RowBones count={2} cells /> : <DatedRowBones count={2} withYear={withYear} />
-            }
+            bones={<NextRowBones after={rows} byDay={byDay} withYear={withYear} />}
             failure={
               pages.isFetchNextPageError && !wasToasted(pages.error)
                 ? `Couldn't load more ${NOUN}.`

@@ -1511,6 +1511,26 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Dated row with a category cell and no account from 1000 px'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-dated-one'
+                className='[--lead-width:var(--spacing-date)]'
+                lead='18 Jun'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                cells={[
+                  <Fragment key='category'>
+                    <Mark size='cell' icon={<ShoppingBasket />} />
+                    <span>Groceries</span>
+                  </Fragment>,
+                  null,
+                ]}
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Second amount'>
             <div className='@container/rows'>
               <Row

@@ -18,6 +18,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {expectGreyRowsInPlace} from '../../utils/grey-rows';
 import {
   animationsSettled,
   atLargeText,
@@ -30,6 +31,7 @@ import {
   expectTheme,
   layoutShifts,
   storeTheme,
+  wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
 
@@ -57,35 +59,56 @@ const placesOf = async (page: Page) => {
 };
 
 for (const width of [1000, 1440])
-  for (const accounts of [1, 2])
-    test(`at ${width}px, with ${accounts === 1 ? 'one account' : 'two accounts'}, a list sorted by amount has ${accounts === 1 ? 'no room kept for an account' : 'a place for each account'}, and its grey rows stand in the same columns`, async ({
+  for (const {accounts, cells} of [
+    {accounts: ['Example Current'], cells: 3},
+    {accounts: ['Example Current', 'Example Savings'], cells: 4},
+  ])
+    test(`at ${width}px, a list sorted by amount has the ${cells} columns before the amount that ${accounts.length === 1 ? 'one account has' : 'two accounts have'}, and its grey rows stand in them`, async ({
       page,
       bankData,
     }) => {
       await page.setViewportSize({width, height: 900});
       await bankData({
-        accounts: ['Example Current', 'Example Savings']
-          .slice(0, accounts)
-          .map((alias) => ({alias, transactions: [shopRow(0, '2026-11-10')]})),
+        accounts: accounts.map((alias) => ({alias, transactions: [shopRow(0, '2026-11-10')]})),
       });
       await page.goto(BY_AMOUNT);
+      await expectGreyRowsInPlace(page, page.getByRole('main'), cells);
+    });
+
+for (const {width, sorted, path} of [
+  {width: 1000, sorted: 'amount', path: BY_AMOUNT},
+  {width: 1440, sorted: 'amount', path: BY_AMOUNT},
+  {width: 1440, sorted: 'date', path: '/transactions'},
+])
+  test(`at ${width}px, more rows loading under a list sorted by ${sorted} stand in the columns its longest amount sets`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 900});
+    await bankData({
+      accounts: [
+        {
+          transactions: Array.from({length: 60}, (_, index) =>
+            shopRow(index, '2026-11-09', {amount: `-${1234567 - index}.89`}),
+          ),
+        },
+      ],
+    });
+    const release = await holdRequests(page, /bank-transactions\?.*pageIndex%5D=1(&|$)/);
+    try {
+      await page.goto(path);
       const row = page.locator('[data-transaction-row]').first();
       await expect(row).toBeVisible();
-      const loaded = await cellStarts(row);
-      expect(loaded).toHaveLength(accounts === 1 ? 3 : 4);
-      await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
-      const release = await holdRequests(page, '**/bank-transactions?**');
-      try {
-        await page.reload();
-        const line = page.locator('[data-bone-row] > div').first();
-        await expect(line).toBeVisible();
-        expect(layoutShifts(loaded, await cellStarts(line))).toEqual([]);
-      } finally {
-        release();
-      }
-      await expect(row).toBeVisible();
-      expect(layoutShifts(loaded, await cellStarts(row))).toEqual([]);
-    });
+      await wheelIntoView(page, page.locator('[data-list-end]'));
+      const line = page.locator('[data-list-end] [data-bone-row] > div').first();
+      await expect(line).toBeVisible();
+      expect(layoutShifts(await cellStarts(row), await cellStarts(line))).toEqual([]);
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-transaction-row]')).toHaveCount(60);
+  });
 
 for (const width of [1440, 390])
   test(`at ${width}px a search and every filter keep the day headings and each row’s icon and name in place, and so does removing them`, async ({

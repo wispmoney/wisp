@@ -6,7 +6,7 @@ import {LoadingLabel} from '@/components/shared/loading';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
-import {GreyRows} from './home-bones';
+import {GreyRows, type Rows} from './home-bones';
 import {SectionTop, type SectionTopProps} from './section-top';
 
 type SectionProps = Omit<SectionTopProps, 'title'> & {title?: string};
@@ -32,7 +32,7 @@ export function LoadingSection({
   still = false,
   withYear,
   ...heading
-}: SectionProps & {count: number; height?: number; still?: boolean; withYear?: boolean}) {
+}: SectionProps & Rows) {
   if (count === 0) return null;
   return (
     <HomeSection part={part} {...heading}>

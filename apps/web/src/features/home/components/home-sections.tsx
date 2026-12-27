@@ -346,7 +346,7 @@ export function HomeSections({
     latest: {
       ...latestHeading(headedTo(latestTo), today),
       action: <AllTransactionsLink search={allTransactions} />,
-      withYear: inOtherYear(latestTo, today),
+      withYear: [period.start, latestTo].some((day) => inOtherYear(day, today)),
     },
   };
   const sectionOf = (key: HomeSectionKey) => {

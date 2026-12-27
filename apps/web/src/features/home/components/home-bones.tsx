@@ -5,13 +5,13 @@ import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {TaskRow} from '@/components/core/task-row';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingLabel} from '@/components/shared/loading';
-import {DatedRowBones} from '@/features/transactions/components/dated-row-bones';
+import {DatedRowBones, type DatedRows} from '@/features/transactions/components/dated-row-bones';
 
 import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
 import {SectionTop, type SectionTopProps} from './section-top';
 
-type Rows = {part: HomeSectionKey; count: number; still?: boolean; withYear?: boolean};
-type SectionBones = SectionTopProps & Rows & {height?: number};
+export type Rows = DatedRows & {part: HomeSectionKey; height?: number};
+type SectionBones = SectionTopProps & Rows;
 
 export function ActionBone({children}: {children: ReactNode}) {
   return (
@@ -74,7 +74,7 @@ function PartRows({part, count, still, withYear}: Rows) {
   );
 }
 
-export function SectionRowBones(rows: Rows) {
+export function SectionRowBones(rows: Omit<Rows, 'height'>) {
   return (
     <>
       {rows.part === 'categories' && (
@@ -87,7 +87,7 @@ export function SectionRowBones(rows: Rows) {
   );
 }
 
-export function GreyRows({height, ...rows}: Rows & {height?: number}) {
+export function GreyRows({height, ...rows}: Rows) {
   return (
     <div style={height ? {height} : undefined} className='flex flex-col overflow-hidden'>
       <SectionRowBones {...rows} />

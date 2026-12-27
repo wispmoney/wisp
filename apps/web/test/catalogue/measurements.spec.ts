@@ -347,7 +347,7 @@ for (const {width, alike} of [
       ['bones-large', 'row-line-large'],
       ['bones-cells', 'row-cells-usual'],
       ['bones-dated', 'row-cells-usual'],
-      ['bones-dated-one', 'row-cells-usual'],
+      ['bones-dated-one', 'row-dated-one'],
     ],
   },
 ])
