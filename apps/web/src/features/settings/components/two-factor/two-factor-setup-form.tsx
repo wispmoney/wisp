@@ -2,7 +2,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {CircleAlert} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 import {type UseFormReturn, useForm, useWatch} from 'react-hook-form';
 import {z} from 'zod';
 
@@ -129,12 +129,6 @@ function StepDescription({children}: {children: ReactNode}) {
   return <p className='text-body-small text-muted-foreground'>{children}</p>;
 }
 
-function useFocusOnMount<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => ref.current?.focus(), []);
-  return ref;
-}
-
 function PasswordStep({
   form,
   isPending,
@@ -185,7 +179,6 @@ function AuthenticatorStep({
   onSubmit: (values: EnableDto) => Promise<void>;
   onCancel: () => void;
 }) {
-  const first = useFocusOnMount<HTMLHeadingElement>();
   useFocusRefusedField(form, 'code', isPending);
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
@@ -204,7 +197,7 @@ function AuthenticatorStep({
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4' noValidate>
         <Steps aria-label='Setup steps' className='border-t-0 [&>li:first-child]:pt-1'>
-          <Step number={1} title='Add Wisp to your authenticator app' titleRef={first}>
+          <Step number={1} title='Add Wisp to your authenticator app'>
             {isPhone ? (
               <div className='space-y-4 pt-2'>
                 <Button asChild variant='outline' className='w-full text-foreground'>
@@ -307,7 +300,6 @@ function SetupKey({
 function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   const text = codes.join('\n');
   const {copy, copied, failed} = useCopy(text);
-  const heading = useFocusOnMount<HTMLHeadingElement>();
 
   const download = () =>
     saveFile(new Blob([`${text}\n`], {type: 'text/plain'}), 'wisp-backup-codes.txt');
@@ -315,12 +307,7 @@ function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   return (
     <section aria-labelledby='two-factor-backup-codes-title' className='grid gap-4'>
       <div>
-        <h4
-          id='two-factor-backup-codes-title'
-          ref={heading}
-          tabIndex={-1}
-          className='pb-1 text-body font-medium outline-none'
-        >
+        <h4 id='two-factor-backup-codes-title' className='pb-1 text-body font-medium outline-none'>
           Save your backup codes
         </h4>
         <StepDescription>

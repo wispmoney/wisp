@@ -99,7 +99,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `place` is a step's position; `placesItself` is for one that opens at its chosen row. It ignores the second press of a double click that opened the step.
+- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It ignores the second press of a double click, and moves lost focus to the step's first heading or control.
 
 ## Charts
 

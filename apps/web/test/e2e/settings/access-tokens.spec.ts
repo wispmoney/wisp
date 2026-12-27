@@ -16,7 +16,7 @@ import {
 } from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, atTextSize, expectNoHorizontalOverflow} from '../../utils/layout';
 import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -77,12 +77,45 @@ async function createInDialog(page: Page, password: string) {
   return {dialog, created: (await (await createdResponse).json()) as CreatedPersonalAccessToken};
 }
 
+const cutOff = (dialog: Locator) =>
+  dialog.evaluate((element) => {
+    const {paddingLeft, paddingRight} = getComputedStyle(element);
+    const {left, right} = element.getBoundingClientRect();
+    return [...element.querySelectorAll<HTMLElement>('p, label, button')]
+      .filter((part) => {
+        const box = part.getBoundingClientRect();
+        const isOutside =
+          box.left < left + parseFloat(paddingLeft) - 1 ||
+          box.right > right - parseFloat(paddingRight) + 1;
+        return isOutside || part.scrollWidth > part.clientWidth + 1;
+      })
+      .map((part) => part.textContent);
+  });
+
 async function minimumButtonHeight(root: Locator) {
   const heights = await root
     .locator('button:not([aria-label="Close"])')
     .evaluateAll((buttons) => buttons.map((button) => parseFloat(getComputedStyle(button).height)));
   return Math.min(...heights);
 }
+
+test('the step with the new token fits its form from 320 to 1000px, also at 150% text', async ({
+  page,
+  freshAccount,
+}) => {
+  const {dialog, created} = await createInDialog(page, freshAccount.password);
+  await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
+  for (const width of [320, 390, 1000]) {
+    await page.setViewportSize({width, height: 900});
+    for (const text of [100, 150])
+      await atTextSize(page, text, async () => {
+        await expect(dialog).toHaveCount(1);
+        await animationsSettled(dialog);
+        expect(await cutOff(dialog), `${width}px at ${text}%`).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
+  }
+});
 
 test('delivers the created secret only to the dialog, keeping query and mutation caches secret-free', async () => {
   const {client, renderHook} = createHookHarness({
@@ -185,6 +218,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expect(field).toHaveValue(created.token);
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await expect(dialog).toContainText("You won't see it again.");
+    await expect(field).toBeFocused();
   });
 
   test(`on ${device}, a created token's secret is a monospace field with Copy inside it, selected on focus, copied without a focus ring, and stored nowhere`, async ({
