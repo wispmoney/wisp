@@ -24,7 +24,7 @@ type FailedLoadProps = {
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
 );
 
-const LINE = 'font-text text-message text-pretty text-ink-soft';
+const LINE = 'font-text text-message text-balance text-ink-soft';
 const RETRYING = 'Trying again…';
 
 export function FailedLineRoom({title}: {title: string}) {
@@ -118,8 +118,8 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       )}
     >
       <div role='alert' className='flex flex-col gap-1'>
-        <Title className='font-text text-copy text-pretty wrap-anywhere text-ink'>{words}</Title>
-        <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
+        <Title className='font-text text-copy text-balance wrap-anywhere text-ink'>{words}</Title>
+        <p className='text-detail text-balance wrap-anywhere text-ink-quiet'>{description}</p>
       </div>
       <div className='flex flex-wrap items-center gap-x-6'>
         {tryAgain}

@@ -258,12 +258,12 @@ export function SearchList(props: SearchListProps) {
         className='flow-root'
         onPointerDownCapture={(event) => {
           pointerType.current = event.pointerType;
+          setMarksRow(false);
         }}
         onKeyDownCapture={({key}) => {
           pointerType.current = '';
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
         }}
-        onBlurCapture={() => setMarksRow(false)}
       >
         <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField

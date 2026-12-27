@@ -160,7 +160,7 @@ export function PaymentList({
             <StateBlock size='section' icon={<CalendarDays />} title={NOTHING_DUE[direction]} />
           )}
           {unconverted > 0 && (
-            <p className='font-text text-detail text-pretty text-ink-quiet'>
+            <p className='font-text text-detail text-balance text-ink-quiet'>
               {leftOutLine(unconverted)}
             </p>
           )}

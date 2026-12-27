@@ -53,7 +53,7 @@ export function StateMessage({
         >
           {title}
         </Title>
-        <p className='mt-0.5 max-w-[60ch] text-body-small text-pretty break-words text-muted-foreground'>
+        <p className='mt-0.5 max-w-[60ch] text-body-small text-balance break-words text-muted-foreground'>
           {description}
         </p>
         {children ? <div className='mt-4 flex flex-wrap gap-2'>{children}</div> : null}

@@ -64,7 +64,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A step's buttons stay in view** at the bottom, and end right under the content. Only while content is hidden behind them, it fades out above them. Focused controls stay clear of them. Under 480 px high they scroll along; those in the left column keep their place.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Centred text of several lines is balanced, and so are a step's introduction, points and hints; a link's words stay together.
+- Centred text of several lines is balanced, and so is every short text (introductions, points, hints, messages, empty states); a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing, wherever it lands. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only after a typed letter or an arrow key; a press in its field rings the field alone.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.

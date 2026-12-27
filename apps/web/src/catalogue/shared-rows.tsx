@@ -1082,9 +1082,10 @@ function PageStates() {
       <Specimen state='The whole window'>
         <div data-sample='full-page'>
           <FullPageMessage
-            title="Can't reach Wisp"
-            detail="You're offline. Connect to the internet, then try again."
-            action={<Button width='content'>Try again</Button>}
+            title="This page doesn't exist"
+            detail='Check the address, or go to Home.'
+            note='/example'
+            action={<Button width='content'>Go to Home</Button>}
           />
         </div>
       </Specimen>

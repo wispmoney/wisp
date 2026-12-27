@@ -7,13 +7,13 @@ export function PlanSettings() {
   const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
   return (
     <div className='font-text'>
-      <p className='max-w-message text-copy text-pretty text-ink-soft'>
+      <p className='max-w-message text-copy text-balance text-ink-soft'>
         {bankSync
           ? 'Bank sync is on. A connected bank sends new transactions to Wisp by itself.'
           : "Bank sync isn't available yet. You can import statement files until then."}
       </p>
       {!bankSync && (
-        <p className='mt-2 max-w-message text-copy text-pretty text-ink-quiet'>
+        <p className='mt-2 max-w-message text-copy text-balance text-ink-quiet'>
           With bank sync, a connected bank sends new transactions to Wisp by itself.
         </p>
       )}

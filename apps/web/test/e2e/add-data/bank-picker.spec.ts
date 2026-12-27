@@ -441,6 +441,10 @@ test.describe('the bank picker in Add data', () => {
     expect(await ring()).toBe('none');
     await search.press('ArrowDown');
     await expect.poll(ring).toBe('solid');
+    await search.blur();
+    await expect(marked).toHaveCount(0);
+    await search.focus();
+    await expect.poll(ring).toBe('solid');
     const next = await marked.textContent();
     await search.press('Enter');
     await expect(root.getByRole('button', {name: `Country ${next}`})).toBeFocused();
