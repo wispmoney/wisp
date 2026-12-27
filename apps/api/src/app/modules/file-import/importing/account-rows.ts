@@ -114,7 +114,8 @@ export function groupByAccount(
 				date: sum(joined.map(({repeated}) => repeated.date)),
 			},
 			gaps: joined.flatMap(({gaps}) => gaps),
-			closingBalances: joined.flatMap(({closingBalances}) => closingBalances),
+			// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
+			closingBalances: [...joined].reverse().flatMap(({closingBalances}) => closingBalances),
 		};
 	});
 }

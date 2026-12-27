@@ -62,13 +62,13 @@ import {RecurringSeriesCancellation} from './recurring/recurring-series-cancella
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
+import {BalanceStretchService} from './reports/balance-stretch.service';
 import {BankTransactionSummaryService} from './reports/bank-transaction-summary.service';
 import {DataCoverageService} from './reports/data-coverage.service';
 import {MerchantSpendingService} from './reports/merchant-spending.service';
 import {OneOffPurchaseService} from './reports/one-off-purchase.service';
 import {ReportScopeService} from './reports/report-scope.service';
 import {StandsOutService} from './reports/stands-out.service';
-import {StatedBalanceService} from './reports/stated-balance.service';
 import {BankAccountBalance} from './sync/bank-account-balance.entity';
 import {BankSyncRun} from './sync/bank-sync-run.entity';
 import {BANK_CONNECTION_SYNC_QUEUE} from './sync/banking-sync-queue.constants';
@@ -142,7 +142,7 @@ import {BulkCategoryService} from './transactions/bulk-category.service';
 		BankTransactionSummaryService,
 		DataCoverageService,
 		ReportScopeService,
-		StatedBalanceService,
+		BalanceStretchService,
 		BankTransactionHistoryService,
 		MerchantSpendingService,
 		OneOffPurchaseService,

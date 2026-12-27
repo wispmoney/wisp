@@ -2,15 +2,22 @@ import {GroupAccount, recordedAccounts} from './recorded-accounts';
 
 const group = (fields: Partial<GroupAccount> & Pick<GroupAccount, 'bankAccountId'>): GroupAccount => ({
 	created: false,
+	isLinked: false,
 	closingBalances: [],
 	lastDay: null,
 	...fields,
 });
 
-const closing = (date: string, amount: string) => ({date, amount, from: '2026-03-01', opening: null});
+const closing = (date: string, amount: string) => ({
+	date,
+	amount,
+	from: '2026-03-01',
+	firstPayment: null,
+	opening: null,
+});
 
 describe('recordedAccounts', () => {
-	it('records an account two groups of a drop reach once, with one closing balance for each day either states and the last day', () => {
+	it('records an account two groups of a drop reach once, with every closing balance either states and the last day', () => {
 		expect(
 			recordedAccounts([
 				group({
@@ -21,6 +28,7 @@ describe('recordedAccounts', () => {
 				}),
 				group({
 					bankAccountId: 'synced-b',
+					isLinked: true,
 					closingBalances: [closing('2026-03-09', '7.00')],
 					lastDay: '2026-03-09',
 				}),
@@ -37,11 +45,12 @@ describe('recordedAccounts', () => {
 			bankAccountIds: ['file-a', 'synced-b', 'file-c'],
 			createdBankAccountIds: ['file-a'],
 			closingBalances: [
-				{bankAccountId: 'file-a', ...closing('2026-03-04', '10.00')},
-				{bankAccountId: 'synced-b', ...closing('2026-03-09', '7.00')},
-				{bankAccountId: 'file-a', ...closing('2026-03-31', '25.50')},
-				{bankAccountId: 'file-c', ...closing('2026-03-31', '1.00')},
 				{bankAccountId: 'file-c', ...closing('2026-03-02', '3.00')},
+				{bankAccountId: 'file-c', ...closing('2026-03-31', '2.00')},
+				{bankAccountId: 'file-c', ...closing('2026-03-31', '1.00')},
+				{bankAccountId: 'file-a', ...closing('2026-03-31', '25.50')},
+				{bankAccountId: 'synced-b', ...closing('2026-03-09', '7.00'), onlyPastDays: true},
+				{bankAccountId: 'file-a', ...closing('2026-03-04', '10.00')},
 			],
 			accountLastDays: [
 				{bankAccountId: 'file-a', date: '2026-03-30'},

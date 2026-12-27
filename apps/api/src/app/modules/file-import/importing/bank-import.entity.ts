@@ -4,13 +4,15 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 
-// apps/api/docs/file-import.md, "Balances": imports from before `from` and `opening` were stored lack both.
+// apps/api/docs/file-import.md, "Balances": older imports hold only the date and the amount, and one stored for a linked account never sets the current balance.
 export type BankImportClosingBalance = {
 	bankAccountId: string;
 	date: string;
 	amount: string;
 	from?: string;
+	firstPayment?: string | null;
 	opening?: string | null;
+	onlyPastDays?: true;
 };
 
 export type BankImportAccountLastDay = {bankAccountId: string; date: string};

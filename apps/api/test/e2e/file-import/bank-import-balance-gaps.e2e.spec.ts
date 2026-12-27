@@ -7,10 +7,12 @@ import {
 	OTHER_EXAMPLE_IBAN,
 	THIRD_EXAMPLE_IBAN,
 	camt053,
+	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
-import {fileConnection, importTables, removeImport, setBalance} from '../../utils/bank-import-data';
-import {createOwnerReportingIn} from '../../utils/bank-rows';
+import {joinCandidates, requestJoin} from '../../utils/account-join';
+import {addBankAccount, importTables, ownerRows, removeImport, setBalance} from '../../utils/bank-import-data';
+import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {haveRates} from '../../utils/fx-rates';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
@@ -19,16 +21,16 @@ import {BALANCE_TREND} from '../../utils/report-utils';
 enableFileImportE2e();
 
 type Stated = {
-	opens: [day: string, amount: string];
-	closes: [day: string, amount: string];
+	opens?: [day: string, amount: string];
+	closes?: [day: string, amount: string];
 	rows: Array<[day: string, amount: string]>;
 };
 
 const statementOf = ({opens, closes, rows}: Stated, account: Partial<CamtStatement> = {}): CamtStatement => ({
-	openingDate: opens[0],
-	opening: opens[1],
-	closingDate: closes[0],
-	closing: closes[1],
+	openingDate: opens?.[0],
+	opening: opens?.[1],
+	closingDate: closes?.[0],
+	closing: closes?.[1],
 	entries: rows.toReversed().map(([bookingDate, amount]) => ({
 		bookingDate,
 		amount: amount.replace('-', ''),
@@ -64,6 +66,7 @@ const [BEFORE_FILE, MISSING_FILE, AFTER_FILE] = [BEFORE, MISSING, AFTER].map((st
 const MONTHS = {interval: 'month', from: '2024-12-01', to: '2025-10-31'};
 const AROUND_THE_GAP = ['2024-12-31', '2025-01-31', '2025-02-28', '2025-03-31', '2025-09-30', '2025-10-31'];
 const WITH_THE_GAP = ['900.00', null, null, '2450.00', '2450.00', '2500.00'];
+const WITHOUT_A_GAP = ['900.00', '900.00', '2400.00', '2450.00', '2450.00', '2500.00'];
 
 describe('Balances around a gap between statements', () => {
 	jest.setTimeout(120_000);
@@ -89,29 +92,506 @@ describe('Balances around a gap between statements', () => {
 		return imports;
 	}
 
-	it.each([
-		{how: 'in one upload', uploads: [[BEFORE_FILE, AFTER_FILE]], blankThrough: '2025-02-28'},
-		{how: 'in two uploads', uploads: [[BEFORE_FILE], [AFTER_FILE]], blankThrough: '2025-03-09'},
-		{how: 'in two uploads, the later first', uploads: [[AFTER_FILE], [BEFORE_FILE]], blankThrough: '2025-03-09'},
-	])(
-		'shows each statement’s own balance and none on the days between, imported $how, for any range asked',
-		async ({uploads, blankThrough}) => {
-			const {agent} = await createOwner();
-			for (const files of uploads) await importFiles(agent, files).expect(201);
+	it('shows no balance on the days between two statements, for any range asked', async () => {
+		const {agent} = await createOwner();
+		await importFiles(agent, [BEFORE_FILE, AFTER_FILE]).expect(201);
 
-			expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITH_THE_GAP);
-			const december = daysOf('2024-12-01', '2024-12-31');
-			expect(await totalsOn(agent, ['2024-12-31', '2024-12-15'], december)).toEqual(['900.00', '900.00']);
-			expect(await totalsOn(agent, ['2024-12-31'], {...MONTHS, to: '2024-12-31'})).toEqual(['900.00']);
-			const between = await trendOf(agent, daysOf('2024-12-31', '2025-03-15'));
-			expect(between.filter(({total}) => total === null).map(({end}) => end)).toEqual(
-				between.map(({end}) => end).filter((end) => end > '2024-12-31' && end <= blankThrough),
+		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITH_THE_GAP);
+		const december = daysOf('2024-12-01', '2024-12-31');
+		expect(await totalsOn(agent, ['2024-12-31', '2024-12-15'], december)).toEqual(['900.00', '900.00']);
+		expect(await totalsOn(agent, ['2024-12-31'], {...MONTHS, to: '2024-12-31'})).toEqual(['900.00']);
+		const between = await trendOf(agent, daysOf('2024-12-31', '2025-03-15'));
+		expect(between.filter(({total}) => total === null).map(({end}) => end)).toEqual(
+			between.map(({end}) => end).filter((end) => end > '2024-12-31' && end < '2025-03-01'),
+		);
+		expect(between[1]).toMatchObject({
+			total: null,
+			unknownBalances: 1,
+			accounts: [{balance: null, ownBalance: null, unknown: true}],
+		});
+	});
+
+	type Source = {file: Stated} | {bank: BankDays};
+	type BankDays = {
+		balance: string;
+		covers: [from: string, through: string];
+		rows: Array<[day: string, amount: string, madeOn?: string]>;
+		removed?: boolean;
+	};
+	type Expected = Record<string, string | null>;
+
+	async function linkBank(
+		agent: TestAgent,
+		iban: string,
+		{balance, covers: [from, through], rows, removed}: BankDays,
+	) {
+		const {connectionId} = await addBankAccount(
+			agent,
+			{
+				iban,
+				balance,
+				syncCoveredFrom: from,
+				syncCoveredThrough: through,
+				transactions: rows.map(([bookingDate, amount, transactionDate]) =>
+					bankRow(bookingDate, amount, {description: 'Example Shop', transactionDate}),
+				),
+			},
+			{syncedAt: `${through}T12:00:00Z`, bankName: 'ABN AMRO'},
+		);
+		const [candidate] = await joinCandidates(agent);
+		if (candidate) {
+			const {importedAccountId, syncedAccountId} = candidate;
+			await requestJoin(agent, {join: [{importedAccountId, syncedAccountId}]}).expect(204);
+		}
+		if (removed) await agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
+	}
+
+	type Way = {iban: string; uploads: Source[][]};
+
+	async function addSources(agent: TestAgent, ways: Way[]) {
+		const rounds = Math.max(...ways.map(({uploads}) => uploads.length));
+		for (let round = 0; round < rounds; round++) {
+			const added = ways.flatMap(({iban, uploads}) => (uploads[round] ?? []).map((source) => ({iban, source})));
+			const statements = added.flatMap(({iban, source}) =>
+				'file' in source ? [statementOf(source.file, {iban})] : [],
 			);
-			expect(between[1]).toMatchObject({
-				total: null,
-				unknownBalances: 1,
-				accounts: [{balance: null, ownBalance: null, unknown: true}],
+			if (statements.length > 0) await importFile(agent, Buffer.from(camt053(statements)));
+			for (const {iban, source} of added) if ('bank' in source) await linkBank(agent, iban, source.bank);
+		}
+	}
+
+	function everyWayToAdd(sources: Source[]): Source[][][] {
+		if (sources.length === 0) return [[]];
+		const subsets = sources.reduce<Source[][]>(
+			(all, source) => [...all, ...all.map((some) => [...some, source])],
+			[[]],
+		);
+		return subsets
+			.filter(
+				(upload) => upload.length === 1 || (upload.length > 1 && upload.every((source) => 'file' in source)),
+			)
+			.flatMap((upload) =>
+				everyWayToAdd(sources.filter((source) => !upload.includes(source))).map((later) => [upload, ...later]),
+			);
+	}
+
+	const file = (stated: Stated): Source => ({file: stated});
+	const statement = (opens: Stated['opens'], closes: Stated['closes'], rows: Stated['rows']) =>
+		file({opens, closes, rows});
+	const bank = (days: BankDays): Source => ({bank: days});
+
+	const FEBRUARY = statement(['2025-02-01', '1200.00'], ['2025-02-28', '2400.00'], [['2025-02-05', '1200.00']]);
+	const DECEMBER_AT_MIDDAY = file(BEFORE);
+	const DECEMBER_COMPLETE = statement(
+		['2024-11-01', '1010.00'],
+		['2024-12-31', '880.00'],
+		[
+			['2024-11-05', '-10.00'],
+			['2024-12-15', '-100.00'],
+			['2024-12-31', '-20.00'],
+		],
+	);
+	const JANUARY = statement(['2025-01-01', '880.00'], ['2025-01-31', '930.00'], [['2025-01-10', '50.00']]);
+	const KEPT_BANK = bank({
+		balance: '900.00',
+		covers: ['2025-06-01', '2025-09-30'],
+		rows: [
+			['2025-06-10', '50.00'],
+			['2025-09-30', '50.00'],
+		],
+		removed: true,
+	});
+	const NOVEMBER = statement(['2025-11-01', '2400.00'], ['2025-11-30', '2500.00'], [['2025-11-10', '100.00']]);
+	const MAY_WITHOUT_BALANCES = file({
+		rows: [
+			['2025-05-10', '-20.00'],
+			['2025-05-20', '-30.00'],
+		],
+	});
+	const NOVEMBER_WITHOUT_BALANCES = file({rows: [['2025-11-15', '-10.00']]});
+	const linkedBank = (balance: string, from: string) =>
+		bank({balance, covers: [from, '2025-10-31'], rows: [['2025-10-31', '50.00']]});
+
+	it.each<{name: string; sources: Source[]; entered?: string; today: string; expected: Expected}>([
+		{
+			name: 'a missing statement',
+			sources: [file(BEFORE), file(AFTER)],
+			today: '2500.00',
+			expected: {
+				'2024-12-15': '900.00',
+				'2024-12-31': '900.00',
+				'2025-01-01': null,
+				'2025-02-28': null,
+				'2025-03-01': '2400.00',
+				'2025-03-10': '2450.00',
+				'2025-10-31': '2500.00',
+			},
+		},
+		{
+			name: 'every statement',
+			sources: [file(BEFORE), file(MISSING), file(AFTER)],
+			today: '2500.00',
+			expected: {
+				'2024-12-31': '900.00',
+				'2025-01-31': '900.00',
+				'2025-02-10': '2400.00',
+				'2025-03-09': '2400.00',
+				'2025-10-31': '2500.00',
+			},
+		},
+		{
+			name: 'a gap of which a statement fills the later part',
+			sources: [file(BEFORE), FEBRUARY, file(AFTER)],
+			today: '2500.00',
+			expected: {
+				'2024-12-31': '900.00',
+				'2025-01-01': null,
+				'2025-01-31': null,
+				'2025-02-01': '1200.00',
+				'2025-02-05': '2400.00',
+				'2025-02-28': '2400.00',
+				'2025-03-01': '2400.00',
+			},
+		},
+		{
+			name: 'two gaps',
+			sources: [
+				file(BEFORE),
+				statement(['2025-03-01', '2400.00'], ['2025-04-30', '2450.00'], [['2025-03-10', '50.00']]),
+				statement(['2025-07-01', '3000.00'], ['2025-08-31', '3010.00'], [['2025-07-05', '10.00']]),
+			],
+			today: '3010.00',
+			expected: {
+				'2024-12-31': '900.00',
+				'2025-02-28': null,
+				'2025-03-01': '2400.00',
+				'2025-04-30': '2450.00',
+				'2025-05-01': null,
+				'2025-06-30': null,
+				'2025-07-01': '3000.00',
+				'2025-07-05': '3010.00',
+			},
+		},
+		{
+			name: 'a gap without a day between its statements',
+			sources: [
+				file(BEFORE),
+				statement(['2025-01-01', '1000.00'], ['2025-01-31', '1005.00'], [['2025-01-01', '5.00']]),
+			],
+			today: '1005.00',
+			expected: {'2024-12-31': '900.00', '2025-01-01': '1005.00'},
+		},
+		{
+			name: 'a gap after which the opening balance has the day of the closing balance before',
+			sources: [
+				file(BEFORE),
+				statement(['2024-12-31', '1000.00'], ['2025-01-31', '1005.00'], [['2025-01-10', '5.00']]),
+			],
+			today: '1005.00',
+			expected: {'2024-12-31': '900.00', '2025-01-01': '1000.00', '2025-01-10': '1005.00'},
+		},
+		{
+			name: 'two statements of one day between which a payment is missing',
+			sources: [
+				file(BEFORE),
+				statement(['2024-12-31', '1000.00'], ['2025-01-31', '1005.00'], [['2024-12-31', '5.00']]),
+			],
+			today: '1005.00',
+			expected: {'2024-12-15': '1000.00', '2024-12-30': '1000.00', '2024-12-31': '1005.00'},
+		},
+		{
+			name: 'unseen payments that cancel out',
+			sources: [
+				file(BEFORE),
+				statement(['2025-03-01', '900.00'], ['2025-04-30', '950.00'], [['2025-03-10', '50.00']]),
+			],
+			today: '950.00',
+			expected: {'2024-12-31': '900.00', '2025-02-10': '900.00', '2025-03-10': '950.00'},
+		},
+		{
+			name: 'only overlapping statements',
+			sources: [
+				file(BEFORE),
+				statement(
+					['2024-12-15', '1000.00'],
+					['2025-01-31', '950.00'],
+					[
+						['2024-12-15', '-100.00'],
+						['2025-01-10', '50.00'],
+					],
+				),
+			],
+			today: '950.00',
+			expected: {'2024-12-15': '900.00', '2025-01-09': '900.00', '2025-01-10': '950.00'},
+		},
+		{
+			name: 'a statement read during its last day, and one that overlaps it',
+			sources: [
+				DECEMBER_AT_MIDDAY,
+				statement(
+					['2024-12-15', '1000.00'],
+					['2025-01-31', '930.00'],
+					[
+						['2024-12-15', '-100.00'],
+						['2024-12-31', '-20.00'],
+						['2025-01-10', '50.00'],
+					],
+				),
+			],
+			today: '930.00',
+			expected: {'2024-12-20': '900.00', '2024-12-31': '880.00', '2025-01-05': '880.00', '2025-01-10': '930.00'},
+		},
+		{
+			name: 'a statement read during its last day, the complete one and the next month',
+			sources: [DECEMBER_AT_MIDDAY, DECEMBER_COMPLETE, JANUARY],
+			today: '930.00',
+			expected: {
+				'2024-11-05': '1000.00',
+				'2024-12-10': '1000.00',
+				'2024-12-30': '900.00',
+				'2024-12-31': '880.00',
+				'2025-01-05': '880.00',
+				'2025-01-10': '930.00',
+			},
+		},
+		{
+			name: 'a statement read during its last day and the complete one, both before a gap',
+			sources: [DECEMBER_AT_MIDDAY, DECEMBER_COMPLETE, file(AFTER)],
+			today: '2500.00',
+			expected: {'2024-12-30': '900.00', '2024-12-31': '880.00', '2025-01-01': null, '2025-03-01': '2400.00'},
+		},
+		{
+			name: 'a file without balances for the month before the first statement',
+			sources: [
+				MAY_WITHOUT_BALANCES,
+				statement(['2025-06-01', '450.00'], ['2025-06-30', '400.00'], [['2025-06-10', '-50.00']]),
+			],
+			today: '400.00',
+			expected: {'2025-05-15': '480.00', '2025-05-31': '450.00', '2025-06-05': '450.00', '2025-06-10': '400.00'},
+		},
+		{
+			name: 'only a file without balances and a balance entered later',
+			sources: [MAY_WITHOUT_BALANCES],
+			entered: '450.00',
+			today: '450.00',
+			expected: {'2025-05-10': '480.00', '2025-05-19': '480.00', '2025-05-20': '450.00'},
+		},
+		{
+			name: 'a balance entered after the last statement',
+			sources: [file(BEFORE), file(AFTER), NOVEMBER_WITHOUT_BALANCES],
+			entered: '5000.00',
+			today: '5000.00',
+			expected: {
+				'2024-12-31': '900.00',
+				'2025-01-31': null,
+				'2025-03-31': '2450.00',
+				'2025-10-31': '2500.00',
+				'2025-11-01': '5010.00',
+				'2025-11-15': '5000.00',
+			},
+		},
+		{
+			name: 'a linked bank without a gap',
+			sources: [
+				bank({
+					balance: '500.00',
+					covers: ['2025-09-01', '2025-10-31'],
+					rows: [
+						['2025-09-10', '-20.00'],
+						['2025-10-20', '-30.00'],
+					],
+				}),
+			],
+			today: '500.00',
+			expected: {'2025-09-10': '530.00', '2025-10-19': '530.00', '2025-10-20': '500.00', '2025-10-31': '500.00'},
+		},
+		{
+			name: 'a linked bank that covers the whole gap',
+			sources: [
+				file(BEFORE),
+				file(AFTER),
+				bank({
+					balance: '2500.00',
+					covers: ['2024-12-10', '2025-10-31'],
+					rows: [
+						['2024-12-15', '-100.00'],
+						['2025-02-10', '1500.00'],
+						['2025-03-10', '50.00'],
+						['2025-10-31', '50.00'],
+					],
+				}),
+			],
+			today: '2500.00',
+			expected: {
+				'2024-12-15': '900.00',
+				'2025-01-20': '900.00',
+				'2025-02-15': '2400.00',
+				'2025-03-10': '2450.00',
+				'2025-10-31': '2500.00',
+			},
+		},
+		{
+			name: 'a linked bank whose first covered day books a weekend payment, and a statement of the time before',
+			sources: [
+				bank({
+					balance: '500.00',
+					covers: ['2025-03-03', '2025-10-31'],
+					rows: [
+						['2025-03-03', '-20.00', '2025-03-01'],
+						['2025-10-20', '-30.00'],
+					],
+				}),
+				statement(
+					['2025-01-01', '600.00'],
+					['2025-10-31', '500.00'],
+					[
+						['2025-01-10', '-40.00'],
+						['2025-02-10', '-10.00'],
+						['2025-03-03', '-20.00'],
+						['2025-10-20', '-30.00'],
+					],
+				),
+			],
+			today: '500.00',
+			expected: {'2025-01-15': '560.00', '2025-02-28': '550.00', '2025-03-03': '530.00', '2025-10-31': '500.00'},
+		},
+		{
+			name: 'a break in a linked bank that a statement fills',
+			sources: [
+				bank({
+					balance: '500.00',
+					covers: ['2025-09-01', '2025-10-31'],
+					rows: [
+						['2025-02-10', '-10.00'],
+						['2025-03-10', '-20.00'],
+						['2025-10-20', '-30.00'],
+					],
+				}),
+				statement(
+					['2025-02-01', '600.00'],
+					['2025-10-31', '500.00'],
+					[
+						['2025-02-10', '-10.00'],
+						['2025-03-10', '-20.00'],
+						['2025-06-10', '-40.00'],
+						['2025-10-20', '-30.00'],
+					],
+				),
+			],
+			today: '500.00',
+			expected: {
+				'2025-02-20': '590.00',
+				'2025-03-31': '570.00',
+				'2025-06-20': '530.00',
+				'2025-08-31': '530.00',
+				'2025-10-31': '500.00',
+			},
+		},
+		{
+			name: 'a linked bank that starts where the last statement ends',
+			sources: [file(BEFORE), file(AFTER), linkedBank('2500.00', '2025-06-01')],
+			today: '2500.00',
+			expected: {'2024-12-31': '900.00', '2025-01-31': null, '2025-03-10': '2450.00', '2025-10-31': '2500.00'},
+		},
+		{
+			name: 'a linked bank that starts after the last statement and agrees with it',
+			sources: [
+				statement(['2025-03-01', '2400.00'], ['2025-05-31', '2450.00'], [['2025-03-10', '50.00']]),
+				linkedBank('2500.00', '2025-09-01'),
+			],
+			today: '2500.00',
+			expected: {'2025-03-10': '2450.00', '2025-08-31': '2450.00', '2025-10-31': '2500.00'},
+		},
+		{
+			name: 'a linked bank that starts after the last statement and counts an overdraft in its balance',
+			sources: [
+				statement(['2025-03-01', '2400.00'], ['2025-05-31', '2450.00'], [['2025-03-10', '50.00']]),
+				linkedBank('3000.00', '2025-09-01'),
+			],
+			today: '3000.00',
+			expected: {
+				'2025-03-10': '2450.00',
+				'2025-05-31': '2450.00',
+				'2025-06-01': null,
+				'2025-08-31': null,
+				'2025-09-01': '2950.00',
+				'2025-10-31': '3000.00',
+			},
+		},
+		{
+			name: 'a removed bank whose account was kept, and a statement after a gap',
+			sources: [KEPT_BANK, NOVEMBER],
+			today: '2500.00',
+			expected: {
+				'2025-06-15': '850.00',
+				'2025-09-30': '900.00',
+				'2025-10-15': null,
+				'2025-11-05': '2400.00',
+				'2025-11-10': '2500.00',
+			},
+		},
+		{
+			name: 'a removed bank whose account was kept, between two statements',
+			sources: [
+				statement(['2025-01-01', '700.00'], ['2025-05-31', '800.00'], [['2025-05-10', '100.00']]),
+				KEPT_BANK,
+				NOVEMBER,
+			],
+			today: '2500.00',
+			expected: {
+				'2025-05-31': '800.00',
+				'2025-06-09': '800.00',
+				'2025-06-15': '850.00',
+				'2025-09-30': '900.00',
+				'2025-10-15': null,
+				'2025-11-05': '2400.00',
+			},
+		},
+		{
+			name: 'a removed bank whose account was kept, and a statement that opens at its last balance',
+			sources: [
+				KEPT_BANK,
+				statement(['2025-11-01', '900.00'], ['2025-11-30', '1000.00'], [['2025-11-10', '100.00']]),
+			],
+			today: '1000.00',
+			expected: {'2025-06-15': '850.00', '2025-10-15': '900.00', '2025-11-05': '900.00', '2025-11-10': '1000.00'},
+		},
+	])(
+		'has the same balances, today’s too, in whatever order and uploads they come, for $name',
+		async ({sources, entered, today, expected}) => {
+			const {id: ownerId, agent} = await createOwner();
+			const ways = everyWayToAdd(sources).map((uploads, index) => ({uploads, iban: exampleNlIban(index + 1)}));
+			const usesBank = sources.some((source) => 'bank' in source);
+			for (const together of usesBank ? ways.map((way) => [way]) : [ways]) await addSources(agent, together);
+			const readAccounts = () =>
+				importTables().bankAccounts.find({
+					where: {bankConnection: {accountId: ownerId}},
+					relations: {bankConnection: true},
+				});
+			if (entered)
+				for (const {id, bankConnection} of await readAccounts())
+					await setBalance(agent, bankConnection.id, id, entered).expect(200);
+			const accounts = await readAccounts();
+
+			const days = await Promise.all(Object.keys(expected).map((day) => trendOf(agent, daysOf(day, day))));
+
+			const found = ways.map(({uploads, iban}) => {
+				const {id, currentBalanceAmount} = accounts.find((account) => account.iban === iban)!;
+				const balances = days.flatMap((periods) =>
+					periods.map(({end, accounts: rows}) => [end, rows.find((row) => row.id === id)?.ownBalance]),
+				);
+				return {
+					order: orderOf(uploads),
+					today: Number(currentBalanceAmount),
+					balances: Object.fromEntries(balances),
+				};
 			});
+			expect(found).toEqual(
+				ways.map(({uploads}) => ({order: orderOf(uploads), today: Number(today), balances: expected})),
+			);
+			function orderOf(uploads: Source[][]) {
+				return uploads.map((upload) => upload.map((source) => sources.indexOf(source))).join(' then ');
+			}
 		},
 	);
 
@@ -121,8 +601,7 @@ describe('Balances around a gap between statements', () => {
 
 		const missing = await importFile(agent, MISSING_FILE);
 
-		const complete = ['900.00', '900.00', '2400.00', '2450.00', '2450.00', '2500.00'];
-		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(complete);
+		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITHOUT_A_GAP);
 		const days = await trendOf(agent, daysOf('2024-12-31', '2025-03-15'));
 		expect(days.filter(({total}) => total === null)).toEqual([]);
 
@@ -131,58 +610,7 @@ describe('Balances around a gap between statements', () => {
 		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITH_THE_GAP);
 	});
 
-	it.each<{name: string; statements: Stated[]; expected: Record<string, string | null>}>([
-		{
-			name: 'two gaps',
-			statements: [
-				BEFORE,
-				{
-					opens: ['2025-03-01', '2400.00'],
-					closes: ['2025-04-30', '2450.00'],
-					rows: [['2025-03-10', '50.00']],
-				},
-				{opens: ['2025-07-01', '3000.00'], closes: ['2025-08-31', '3010.00'], rows: [['2025-07-05', '10.00']]},
-			],
-			expected: {
-				'2024-12-31': '900.00',
-				'2025-02-28': null,
-				'2025-03-31': '2450.00',
-				'2025-04-30': '2450.00',
-				'2025-05-31': null,
-				'2025-06-30': null,
-				'2025-07-05': '3010.00',
-			},
-		},
-		{
-			name: 'a gap without a day between its statements',
-			statements: [
-				BEFORE,
-				{opens: ['2025-01-01', '1000.00'], closes: ['2025-01-31', '1005.00'], rows: [['2025-01-01', '5.00']]},
-			],
-			expected: {'2024-12-31': '900.00', '2025-01-01': '1005.00'},
-		},
-		{
-			name: 'unseen payments that cancel out',
-			statements: [
-				BEFORE,
-				{opens: ['2025-03-01', '900.00'], closes: ['2025-04-30', '950.00'], rows: [['2025-03-10', '50.00']]},
-			],
-			expected: {'2024-12-31': '900.00', '2025-02-10': '900.00', '2025-03-10': '950.00'},
-		},
-	])('counts back from the nearest statement with $name', async ({statements, expected}) => {
-		const files = statements.map((stated) => fileOf(stated));
-		for (const uploads of [[files], files.map((file) => [file])]) {
-			const {agent} = await createOwner();
-			for (const upload of uploads) await importFiles(agent, upload).expect(201);
-
-			const found: Record<string, string | null | undefined> = {};
-			for (const day of Object.keys(expected)) [found[day]] = await totalsOn(agent, [day], daysOf(day, day));
-
-			expect(found).toEqual(expected);
-		}
-	});
-
-	it('has no balance before a gap whose earlier closing balance an older import did not store, until the files are imported again', async () => {
+	it('has no balance before a gap whose earlier closing balance an older import did not store, until the missing statement or the files themselves are imported', async () => {
 		const {agent} = await createOwner();
 		const {body: imported} = await importFiles(agent, [BEFORE_FILE, AFTER_FILE]).expect(201);
 		// apps/api/docs/file-import.md, "Balances": imports from before the closing balances around a gap were stored hold the newest one only, without its statement's start.
@@ -193,9 +621,24 @@ describe('Balances around a gap between statements', () => {
 		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual([null, null, null, '2450.00', '2450.00', '2500.00']);
 		expect(await totalsOn(agent, ['2024-12-31'], daysOf('2024-12-01', '2024-12-31'))).toEqual([null]);
 
+		const missing = await importFile(agent, MISSING_FILE);
+
+		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITHOUT_A_GAP);
+
+		await removeImport(agent, missing.body.id);
 		await importFiles(agent, [BEFORE_FILE, AFTER_FILE]).expect(201);
 
 		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITH_THE_GAP);
+	});
+
+	it('has no balance before a gap in an older import into a linked account, which stored no closing balance', async () => {
+		const {agent} = await createOwner();
+		const bankDays: BankDays = {balance: '2500.00', covers: ['2025-06-01', '2025-10-31'], rows: []};
+		await linkBank(agent, EXAMPLE_IBAN, bankDays);
+		const {body: imported} = await importFiles(agent, [BEFORE_FILE, AFTER_FILE]).expect(201);
+		await importTables().imports.update(imported.id, {closingBalances: []});
+
+		expect((await totalsOn(agent, AROUND_THE_GAP)).slice(0, 4)).toEqual([null, null, null, '2450.00']);
 	});
 
 	it('finds the gap between two older imports that stored only their closing balances', async () => {
@@ -279,28 +722,7 @@ describe('Balances around a gap between statements', () => {
 		]);
 	});
 
-	it('counts back from a balance entered after the last statement for the days after that statement only', async () => {
-		const {id: ownerId, agent} = await createOwner();
-		await importFiles(agent, [BEFORE_FILE, AFTER_FILE]).expect(201);
-		const withoutBalances = camt053([
-			{entries: [{amount: '10.00', indicator: 'DBIT', bookingDate: '2025-11-15', info: 'Example Cafe'}]},
-		]);
-		const {body} = await importFile(agent, Buffer.from(withoutBalances));
-		const connection = (await fileConnection(ownerId))!;
-
-		await setBalance(agent, connection.id, body.accounts[0].id, '5000.00').expect(200);
-
-		expect(await totalsOn(agent, AROUND_THE_GAP)).toEqual(WITH_THE_GAP);
-		const november = await totalsOn(
-			agent,
-			['2025-10-31', '2025-11-01', '2025-11-14', '2025-11-15'],
-			daysOf('2025-10-31', '2025-11-15'),
-		);
-		expect(november).toEqual(['2500.00', '5010.00', '5010.00', '5000.00']);
-	});
-
-	it('keeps a balance on every day, from the statement it lies in, when a payment is gone from statements that follow on', async () => {
-		const {agent} = await createOwner();
+	it('counts back over every day, in one upload or two, when a payment is gone from statements that follow on', async () => {
 		const next: Stated = {
 			opens: ['2025-01-01', '900.00'],
 			closes: ['2025-01-31', '950.00'],
@@ -309,15 +731,15 @@ describe('Balances around a gap between statements', () => {
 				['2025-01-31', '-30.00'],
 			],
 		};
-		const [, later] = await importEach(agent, [BEFORE_FILE, fileOf(next)]);
-		const days = ['2024-12-15', '2024-12-31', '2025-01-05', '2025-01-15', '2025-01-31'];
-		const read = () => totalsOn(agent, days, daysOf('2024-12-15', '2025-01-31'));
-		expect(await read()).toEqual(['900.00', '900.00', '900.00', '980.00', '950.00']);
+		for (const uploads of everyWayToAdd([file(BEFORE), file(next)])) {
+			const {id: ownerId, agent} = await createOwner();
+			await addSources(agent, [{iban: EXAMPLE_IBAN, uploads}]);
+			const payment = (await ownerRows(ownerId)).find(({bookingDate}) => bookingDate === '2025-01-10')!;
 
-		await importTables().transactions.delete({importId: later.id, bookingDate: '2025-01-10'});
+			await importTables().transactions.delete(payment.id);
 
-		expect(await read()).toEqual(['900.00', '900.00', '980.00', '980.00', '950.00']);
-		const everyDay = await trendOf(agent, daysOf('2024-12-15', '2025-01-31'));
-		expect(everyDay.filter(({total}) => total === null)).toEqual([]);
+			const everyDay = await trendOf(agent, daysOf('2024-12-15', '2025-01-31'));
+			expect(everyDay.map(({total}) => total)).toEqual([...everyDay.slice(1).map(() => '980.00'), '950.00']);
+		}
 	});
 });

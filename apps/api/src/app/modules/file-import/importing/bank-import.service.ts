@@ -154,9 +154,10 @@ export class BankImportService {
 				dateFrom: bookingDates[0] ?? null,
 				dateTo: bookingDates.at(-1) ?? null,
 				...recordedAccounts(
-					placed.map(({account, created, rows}) => ({
+					placed.map(({account, connection, created, rows}) => ({
 						bankAccountId: account.id,
 						created,
+						isLinked: connection.provider !== BANK_CONNECTION_PROVIDERS.FILE,
 						closingBalances: rows.closingBalances,
 						lastDay:
 							rows.byFormat

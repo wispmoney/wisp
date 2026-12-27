@@ -39,18 +39,29 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 - A usual month that loses its only transaction between reading the months and reading their rows is not averaged, since it would count as zero.
 - Stands out judges a recurring series on the owner's whole history, as Upcoming shows it.
 - A recurring payment is called new only when its account's coverage reaches back far enough to show that no earlier payment is missing (`findNew` in `src/app/modules/banking/recurring/recurring-changes.service.ts`).
-- The balance trend rebuilds each account's balance at a period's end from the nearest balance stated on or after it ("Balances over time"), else its reported one, minus the rows booked after that day that the balance holds: rows booked by the day it was reported, and booked rows made by that day however late the bank books them (a weekend card payment booked on Monday is in Sunday's balance). From the reported day on, the balance is the reported one. The reported and added days are the owner's, in their time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest stored rate on or before the period's end, and a total is null when an account with history by then cannot be converted or has no known balance, so neither reads as a drop. A hidden account keeps its balance history for its own page but counts in no total; a period by which only hidden accounts have history has a null total.
+- The balance trend rebuilds each account's balance at a period's end from its reported balance, or before a gap from an older stated one ("Balances over time"), minus the rows booked after that day that the balance holds: rows booked by the day it was reported, and booked rows made by that day however late the bank books them (a weekend card payment booked on Monday is in Sunday's balance). From the reported day on, the balance is the reported one. The reported and added days are the owner's, in their time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest stored rate on or before the period's end, and a total is null when an account with history by then cannot be converted or has no known balance, so neither reads as a drop. A hidden account keeps its balance history for its own page but counts in no total; a period by which only hidden accounts have history has a null total.
 
 ## Balances over time
 
-`src/app/modules/banking/reports/stated-balance.service.ts` and the balance trend's query:
+An account's balance on an earlier day is its newest balance minus everything booked since. That is right only while Wisp has every payment in between, so an older stated balance is asked for where covered days end, and nowhere else (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
 
-- A stated balance is the current one, a statement's closing balance an import stored, or, before a break in a bank connection, the balance of the last successful sync before it. A closing balance counts only on days bank sync does not cover, and never sets a linked account's current balance. The bank's counts only in the current balance's type and currency; daily sync balances are not compared, since a payment booked later the same day would look like a gap.
-- When two neighbouring stated balances agree with the rows between them, every day between has a balance, also across a recorded gap: a missing statement imported later closes it. A recorded gap's amount is never subtracted, or it would count twice then.
-- When they disagree, only days no statement or sync covers have none: from the earlier balance to the recorded gap's end, or to the first day the later statement or bank sync covers. Statements that follow on hide nothing, whatever rows are gone; each day counts from its own statement.
-- Before a gap with no stated balance on its earlier side no day has a balance: older imports kept only their newest closing balance, until their files are imported again.
-- Days after the newest statement count from the current balance, so one the owner entered later hides nothing.
-- A closing balance stated without its opening one can be from the middle of its day, so the rows win where a later statement holds that day too.
+An example. One statement ends on 31 December at €900. The next opens on 1 March at €2,400 and ends on 31 October at €2,500. Nobody imported January and February.
+
+- From 31 October back to 1 March, Wisp counts back from €2,500 and reaches €2,400.
+- 1 January to 28 February are covered by nothing. Counting on would give €2,400 for 31 December, but the first statement says €900. They disagree, so those two months have no balance.
+- From 31 December back, Wisp counts from the €900.
+
+Had the first statement said €2,400, the two would agree and every day would keep its balance.
+
+What the rule rests on:
+
+- Covered days are booking days: a statement's, from its opening day or first payment to its closing day, and those bank sync covers. Only a statement with a closing balance covers days. Statements that share a day are one stretch, so files that overlap, or arrive in another order, change nothing.
+- The stated balance asked for is the last one before the uncovered days: a statement's closing balance, the bank's last balance before a break in the connection (from the last successful sync, in the current balance's type and currency), or the balance a removed bank left on a kept account. A bank counts a payment made by the day it reports, however late it books it.
+- It also agrees when the later statement opens at exactly that amount, whatever payments were removed since.
+- Two statements that follow each other without sharing a day are compared too. If they disagree, no day lies between them to hide, and the earlier days count from the earlier statement.
+- With no stated balance before uncovered days, no day before them has a balance.
+- A gap's own amount is never subtracted: it would count twice once the missing statement is imported.
+- A balance the owner enters after the last statement covers no days. The days since that statement count from it, and the statement's own balance takes over on its closing day.
 - A day without a balance is null for that account and in the total, and its account is `unknown`. Two days are compared when the same accounts are known on both, whatever lies between.
 
 ## Stands out
