@@ -1,22 +1,21 @@
 import type {Page, Request, Route} from '@playwright/test';
 import type {
   BankImportCorrectedLayoutProposal,
-  BankImportLayoutError,
   BankImportLayoutProposal,
   CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {bankImportLayoutErrorMessage} from '@wisp/contracts';
 
-import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
+import {dateExample, dayCount, layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, test} from '../../fixtures';
-import {columnChanges} from '../../parts/column-changes';
 import {columnCheck} from '../../parts/column-check';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {
   TODAY,
   created,
   importFound,
   importSummary,
+  layoutRefused,
   mockFileImport,
   openImport,
   proposed,
@@ -29,8 +28,11 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
+  layoutShifts,
 } from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CORRECTED = `${API_URL}/bank-imports/layout-proposals/*/correct`;
 
@@ -39,32 +41,53 @@ const corrected =
   (route: Route) =>
     fulfillJson<BankImportCorrectedLayoutProposal>(route, layoutProposal(fields));
 
-const unreadable = (route: Route) =>
-  fulfillJson<BankImportLayoutError>(
-    route,
-    {
-      statusCode: 400,
-      code: 'layout_unreadable',
-      message: bankImportLayoutErrorMessage({code: 'layout_unreadable'}),
-    },
-    400,
-  );
+const unreadable = layoutRefused(400, {code: 'layout_unreadable'});
+const CHANGED = {code: 'preview_changed'} as const;
 
 const mappingIn = (request: Request) =>
   JSON.parse(sentForm(request).fields.mapping) as CorrectBankImportLayoutProposalRequest;
+
+function columnChanges(page: Page) {
+  const {root} = addDataPage(page);
+  const named = (label: string) => page.getByRole('button', {name: new RegExp(`^${label}, `)});
+  const row = (label: string) => root.getByRole('listitem').filter({has: named(label)});
+  const choice = (label: string) => row(label).getByRole('button');
+  return {
+    heading: root.getByRole('heading', {name: 'Change columns'}),
+    open: root.getByRole('button', {name: 'Change columns'}),
+    dates: root.getByRole('table', {name: 'Dates'}),
+    list: root.getByRole('list').filter({has: page.getByRole('button', {name: /^Date order, /})}),
+    row,
+    choice,
+    word: (direction: 'out' | 'in') =>
+      root.getByRole('textbox', {name: `Word in the file for money ${direction}`}),
+    problem: root.getByRole('alert'),
+    show: root.getByRole('button', {name: 'Show transactions'}),
+    async choose(label: string, option: string) {
+      await choice(label).click();
+      await page.getByRole('menuitemradio', {name: option, exact: true}).click();
+      await page.getByRole('menu').waitFor({state: 'detached'});
+    },
+  };
+}
 
 async function openColumns(
   page: Page,
   {
     answers = [corrected()],
+    confirmRefusals,
     ...fields
-  }: Partial<BankImportLayoutProposal> & {answers?: ((route: Route) => Promise<void>)[]} = {},
+  }: Partial<BankImportLayoutProposal> & {
+    answers?: ((route: Route) => Promise<void>)[];
+    confirmRefusals?: ((route: Route) => Promise<void>)[];
+  } = {},
 ) {
   const api = await mockFileImport(page, {
     mapper: true,
     uploads: [refused({code: 'layout_unknown', file: 1}), created(importSummary({filesCount: 1}))],
     proposals: [proposed(layoutProposal(fields))],
     corrections: answers,
+    confirmRefusals,
   });
   await page.goto('/accounts');
   const dialog = await openImport(page);
@@ -98,6 +121,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       },
       answers: [
         corrected({
+          version: 'corrected',
           preview: {
             ...preview,
             firstRows: [{...first, description: null, counterparty: 'Sample Books'}],
@@ -135,7 +159,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await check.confirm.focus();
     await page.keyboard.press('Enter');
     await importFound(dialog);
-    expect(api.confirms).toEqual([{bankName: 'Example Bank'}]);
+    expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
   });
 
   test('two amount columns take the place of one, and Show transactions waits for both', async ({
@@ -200,7 +224,10 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     page,
   }) => {
     const {dialog, changes} = await openColumns(page, {
-      dateExample: {written: '03/04/2026', date: '2026-04-03'},
+      dateExample: dateExample('03/04/2026', {
+        'DD/MM/YYYY': '2026-04-03',
+        'MM/DD/YYYY': '2026-03-04',
+      }),
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
       mapping: {...layoutProposal().mapping, dateFormat: 'DD/MM/YYYY'},
     });
@@ -223,6 +250,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
     await changes.choose('Valuta', 'Value date');
     await animationsSettled(addDataPage(page).root);
+    await expectLoaded(addDataPage(page).root);
     const showAt = await boxOf(changes.show);
     const release = await holdRequests(page, CORRECTED);
     try {
@@ -236,7 +264,8 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       bankImportLayoutErrorMessage({code: 'layout_unreadable'}),
     );
     await expect(changes.show).toBeFocused();
-    expect((await boxOf(changes.show)).height).toBe(showAt.height);
+    expect(layoutShifts(showAt, await boxOf(changes.show))).toEqual([]);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
 
     await changes.show.click();
@@ -279,38 +308,240 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     expect(corrections).toHaveLength(0);
   });
 
-  test('an Excel day count is never shown, only the date it was read as', async ({page}) => {
+  test('an Excel day count shows as its date, also in a column that is not used, and an amount of the same number stays an amount', async ({
+    page,
+  }) => {
     const {dialog, check, changes} = await openColumns(page, {
-      dateExample: {written: '46083', date: '2026-03-02'},
-      fileColumns: layoutProposal().fileColumns.map((column) =>
-        column.column <= 2 ? {...column, example: '46083'} : column,
-      ),
+      dateExample: {written: '46083', date: '2026-03-02', ...dayCount('2026-03-02')},
+      fileColumns: layoutProposal().fileColumns.map((column) => {
+        if (column.column <= 2) return {...column, example: '46083', ...dayCount('2026-03-02')};
+        if (column.header === 'Soll')
+          return {...column, example: '46083', ...dayCount('2026-03-02'), isDayCount: false};
+        return column;
+      }),
     });
     const first = dialog.getByRole('definition').filter({hasText: '2 March 2026'});
     await expect(first).toBeVisible();
     await expect(changes.dates).toHaveCount(0);
     await expect(changes.row('Buchungstag')).toContainText('2 March 2026');
-    await changes.choose('Valuta', 'Value date');
+    await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Not used');
     await expect(changes.row('Valuta')).toContainText('2 March 2026');
-    await expect(dialog.getByText('46083')).toHaveCount(0);
+    await expect(changes.row('Soll')).toContainText('46083');
+    await expect(dialog.getByText('46083')).toHaveCount(1);
     await page.goBack();
     await expect(check.confirm).toBeEnabled();
     await expect(first).toBeVisible();
     await expect(dialog.getByText('46083')).toHaveCount(0);
   });
 
+  test('Back while the file is read again keeps the columns on the screen, and Looks right saves those', async ({
+    page,
+  }) => {
+    const {api, dialog, check, changes, corrections} = await openColumns(page, {
+      answers: [corrected({version: 'unseen'}), corrected()],
+      confirmRefusals: [layoutRefused(409, CHANGED)],
+    });
+    await changes.choose('Valuta', 'Value date');
+    const release = await holdRequests(page, CORRECTED);
+    try {
+      await changes.show.click();
+      await expect(page.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+      await addDataPage(page).back.click();
+      await expect(check.heading).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect.poll(() => corrections.length).toBe(1);
+    await expect(check.rows.first()).toContainText('Card payment Example Shop');
+    await check.confirm.click();
+    await importFound(dialog);
+
+    const shown = layoutProposal().mapping;
+    expect(mappingIn(corrections[1])).toEqual({
+      ...shown,
+      columns: shown.columns.map(({header: _header, ...column}) => column),
+    });
+    expect(api.confirms.map(({version}) => version)).toEqual(['proposed', 'proposed']);
+  });
+
+  test('columns that read another way by now are shown again before Looks right saves them', async ({
+    page,
+  }) => {
+    const {preview} = layoutProposal();
+    const {api, dialog, check} = await openColumns(page, {
+      answers: [
+        corrected({
+          version: 'read again',
+          preview: {
+            ...preview,
+            firstRows: [{...preview.firstRows[0], description: 'Sample Books'}],
+          },
+        }),
+      ],
+      confirmRefusals: [layoutRefused(409, CHANGED)],
+    });
+    await addDataPage(page).back.click();
+    await check.chooseBank('ING');
+    await check.confirm.click();
+
+    await expect(check.failure).toHaveText(
+      'These columns were changed in the meantime. Check the transactions again.',
+    );
+    await expect(check.rows.first()).toContainText('Sample Books');
+    await expect(check.bank).toHaveText('ING');
+    expect(api.uploads).toHaveLength(0);
+    await check.confirm.click();
+    await importFound(dialog);
+    expect(api.confirms).toEqual([
+      {bankName: 'ING', version: 'proposed'},
+      {bankName: 'ING', version: 'read again'},
+    ]);
+  });
+
+  test('an account column let go after its correction gives the account line above the table back', async ({
+    page,
+  }) => {
+    const {mapping} = layoutProposal();
+    const {check, changes, corrections} = await openColumns(page, {
+      answers: [
+        corrected({
+          mapping: {
+            ...mapping,
+            accountLine: null,
+            columns: [...mapping.columns, {field: 'account', column: 2, header: 'Valuta'}],
+          },
+        }),
+        corrected(),
+      ],
+    });
+    await changes.choose('Valuta', 'Account');
+    await changes.show.click();
+    await expect(check.confirm).toBeEnabled();
+    await changes.open.click();
+    await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Account');
+    await changes.choose('Valuta', 'Not used');
+    await changes.show.click();
+
+    await expect(check.confirm).toBeEnabled();
+    expect(corrections.map((request) => mappingIn(request).accountLine)).toEqual([null, 2]);
+  });
+
+  test('a column used for two things says both, and one the file cannot use twice is refused by name', async ({
+    page,
+  }) => {
+    const {mapping} = layoutProposal();
+    const {changes, corrections} = await openColumns(page, {
+      mapping: {
+        ...mapping,
+        columns: [
+          {field: 'date', column: 1, header: 'Buchungstag'},
+          {field: 'pending', column: 1, header: 'Buchungstag'},
+          {field: 'moneyOut', column: 5, header: 'Soll'},
+          {field: 'moneyIn', column: 6, header: 'Haben'},
+          {field: 'balance', column: 6, header: 'Haben'},
+          {field: 'counterparty', column: 4, header: 'Verwendungszweck'},
+          {field: 'description', column: 4, header: 'Verwendungszweck'},
+        ],
+        balance: 'after',
+      },
+      answers: [layoutRefused(400, {code: 'column_used_twice', column: 6})],
+    });
+    await expect(changes.choice('Buchungstag')).toHaveText('Date and pending');
+    await expect(changes.choice('Verwendungszweck')).toHaveText('Name and description');
+    await expect(changes.choice('Haben')).toHaveText('Money in and balance');
+    await changes.show.click();
+
+    await expect(changes.problem).toHaveText(
+      'Column 6 is chosen twice. Choose one thing for each column.',
+    );
+    expect(corrections).toHaveLength(1);
+  });
+
+  test('offline, both steps say so in place and keep what was chosen for another try', async ({
+    page,
+    context,
+  }) => {
+    const {api, dialog, check, changes, corrections} = await openColumns(page);
+    await changes.choose('Valuta', 'Value date');
+    await context.setOffline(true);
+    await changes.show.click();
+    await expect(changes.problem).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
+    expect(corrections).toHaveLength(0);
+    await context.setOffline(false);
+    await changes.show.click();
+
+    await check.chooseBank('ING');
+    await context.setOffline(true);
+    await check.confirm.click();
+    await expect(check.failure).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(check.bank).toHaveText('ING');
+    expect(api.confirms).toHaveLength(0);
+    await context.setOffline(false);
+    await check.confirm.click();
+    await importFound(dialog);
+  });
+
+  test('a correction whose answer is lost can be sent again with every choice', async ({page}) => {
+    const {check, changes, corrections} = await openColumns(page);
+    const lost = await loseReplies(page, CORRECTED, {arrives: false, times: 1});
+    await changes.choose('Valuta', 'Value date');
+    await changes.show.click();
+    await expect(changes.problem).toHaveText(
+      'The connection was lost while reading your file. Try again.',
+    );
+    await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
+    await changes.show.click();
+
+    await expect(check.confirm).toBeEnabled();
+    expect(mappingIn(corrections[0])).toEqual(mappingIn(lost[0]));
+  });
+
+  for (const width of [390, 1440]) {
+    test(`pressing the heading or example of a row opens its choices at ${width} px, and Tab stops once for each row`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      const {changes} = await openColumns(page);
+      const options = page.getByRole('menuitemradio').or(page.locator('[data-option]'));
+      await changes.row('Valuta').getByText('Valuta', {exact: true}).click();
+      await expect(options.first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(options).toHaveCount(0);
+      await expect(changes.choice('Valuta')).toBeFocused();
+      await changes.row('Valuta').getByText('02.03.2026').click();
+      await expect(options.first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(options).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(changes.choice('Auftraggeber/Empfänger')).toBeFocused();
+    });
+  }
+
   test('long headings, examples and choices fit from 320 px, also at large text', async ({
     page,
   }) => {
     const long = 'Example Household Shared Everyday Account Payment Reference 2026';
+    const unbroken = long.split(' ').join('');
+    const headers: Record<number, string> = {
+      1: long,
+      2: unbroken,
+      4: long,
+      5: long,
+      6: long,
+      7: long,
+    };
     const {dialog, changes} = await openColumns(page, {
       fileColumns: layoutProposal().fileColumns.map(({column}) => ({
         column,
-        header: column === 3 ? null : `${long} ${column}`,
-        example: long.slice(0, 60),
+        header: headers[column] ?? null,
+        example: (column === 2 ? unbroken : long).slice(0, 60),
+        readAs: {},
+        isDayCount: false,
       })),
     });
     await changes.choose('Column 3', 'Their account on money out');
+    await expectLoaded(dialog);
     const fitsEverywhere = async () => {
       for (const width of [1440, 1000, 999, 390, 320]) {
         await page.setViewportSize({width, height: 700});

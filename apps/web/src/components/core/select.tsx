@@ -70,6 +70,7 @@ export function OptionsMenu({
 }
 
 type SelectProps = {
+  id?: string;
   label: string;
   value: string | null;
   onValueChange: (value: string) => void;
@@ -81,6 +82,7 @@ type SelectProps = {
 };
 
 export function Select({
+  id,
   label,
   value,
   onValueChange,
@@ -99,6 +101,7 @@ export function Select({
       onOpenChange={(next) => !locked && (onOpenChange ?? setIsOpened)(next)}
       trigger={
         <Button
+          id={id}
           variant='soft'
           locked={locked}
           aria-label={`${label}, ${current}`}

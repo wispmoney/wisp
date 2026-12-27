@@ -25,6 +25,7 @@ export function columnCheck(page: Page) {
     bank: root.getByRole('button', {name: /^Bank /}),
     bankName: root.getByRole('textbox', {name: 'Bank name'}),
     currency: root.getByRole('button', {name: /^Currency /}),
+    failure: root.getByRole('alert').filter({hasText: /./}),
     confirm: root.getByRole('button', {name: 'Looks right'}),
     discard: root.getByRole('button', {name: 'Not right'}),
     async chooseBank(name: string) {

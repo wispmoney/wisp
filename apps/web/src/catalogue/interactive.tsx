@@ -674,6 +674,16 @@ function SelectDemo() {
   );
 }
 
+function DetailSelect() {
+  const [order, setOrder] = useState<string | null>(null);
+  return <Select label='Date order' value={order} options={DATE_ORDERS} onValueChange={setOrder} />;
+}
+
+const DATE_ORDERS = [
+  {value: 'short', label: 'DD.MM.YYYY', detail: '2 March 2026'},
+  {value: 'long', label: 'DD MMM YYYY', detail: `2 March 2026, as in ${LONG_NAME}`},
+];
+
 function DialogDemo() {
   const {depth, push, pop} = useHistorySteps('dialog');
   return (
@@ -1656,6 +1666,11 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Select'>
             <SelectDemo />
+          </Specimen>
+          <Specimen state='Select, nothing chosen, options with a detail'>
+            <div data-sample='select-detail' className='w-fit'>
+              <DetailSelect />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>

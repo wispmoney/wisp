@@ -52,7 +52,9 @@ test.describe('a column check left waiting, against a mocked column mapper', () 
     await expect(check.bank).toHaveText('Other');
     await expect(check.bankName).toHaveValue('Example Savings Bank');
     await check.confirm.click();
-    await expect.poll(() => api.confirms).toEqual([{bankName: 'Example Savings Bank'}]);
+    await expect
+      .poll(() => api.confirms)
+      .toEqual([{bankName: 'Example Savings Bank', version: 'proposed'}]);
   });
 
   test('the chosen currency survives leaving, and is what is saved', async ({page}) => {
@@ -71,7 +73,9 @@ test.describe('a column check left waiting, against a mocked column mapper', () 
 
     await expect(check.currency).toHaveText('GBP · British Pound');
     await check.confirm.click();
-    await expect.poll(() => api.confirms).toEqual([{bankName: 'Example Bank', currency: 'GBP'}]);
+    await expect
+      .poll(() => api.confirms)
+      .toEqual([{bankName: 'Example Bank', currency: 'GBP', version: 'proposed'}]);
   });
 
   test('columns confirmed late leave the file chosen meanwhile alone', async ({page}) => {

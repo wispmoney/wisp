@@ -1,4 +1,4 @@
-import {ArrowLeft, X} from 'lucide-react';
+import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -270,11 +270,18 @@ export function StepPoint({
   );
 }
 
-export function StepHint({icon, children}: {icon: ReactNode; children: ReactNode}) {
+type StepHintProps = {children: ReactNode} & (
+  {icon: ReactNode; working?: false} | {icon?: undefined; working: true}
+);
+
+export function StepHint({icon, working = false, children}: StepHintProps) {
   return (
-    <p className='flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft'>
+    <p
+      role={working ? 'status' : undefined}
+      className='flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft'
+    >
       <span className='flex h-[1lh] shrink-0 items-center text-action [&_svg]:size-4 [&_svg]:icon-stroke'>
-        {icon}
+        {working ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon}
       </span>
       <span className='min-w-0'>{children}</span>
     </p>

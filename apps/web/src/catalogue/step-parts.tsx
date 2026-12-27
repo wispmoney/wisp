@@ -648,6 +648,9 @@ function FileParts() {
         <div data-sample='step-hint'>
           <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
         </div>
+        <div data-sample='step-hint-working'>
+          <StepHint working>Reading the file…</StepHint>
+        </div>
       </Specimen>
       <Specimen state='A single step'>
         <div data-sample='numbered-steps-single'>

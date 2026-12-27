@@ -2,46 +2,46 @@ import {
   BANK_IMPORT_DATE_FORMATS,
   type BankImportDateFormat,
   type BankImportFileColumn,
-  type BankImportLayoutProposal,
+  type BankImportLayoutMapping,
   type CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TextField} from '@/components/core/field';
-import {FormMessage} from '@/components/core/form-message';
 import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {HttpError} from '@/utils/api';
+import {NetworkError} from '@/utils/api';
 
 import {
-  COLUMN_USES,
   type ColumnsDraft,
-  alsoMarksPending,
   amountKind,
+  choicesFor,
   chooseUse,
+  chosenFor,
   columnOf,
   correctionOf,
   draftOf,
   draftProblem,
   holdsDate,
-  shownUse,
 } from '../utils/columns-draft';
 import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
-import {correctionRefusal} from '../utils/refusal-copy';
-import {dateExampleInWords, readExample} from '../utils/written-dates';
+import {layoutRefusal} from '../utils/refusal-copy';
+import {readDate} from '../utils/written-dates';
 import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
+import {LayoutFailure} from './layout-failure';
 import {
   CHANGE_COLUMNS_TITLE,
   type ChangeColumnsStep as ChangeColumnsStepState,
 } from './use-file-import';
 
 const READ_FAILED = "Couldn't read your file again";
+const LOST = 'The connection was lost while reading your file. Try again.';
 const NO_READING = {written: null, read: null, fits: true};
 const MINUS_MEANS = [
   {value: 'moneyOut', label: 'Money out'},
@@ -56,13 +56,10 @@ function dateReading({proposal}: ChangeColumnsStepState, draft: ColumnsDraft) {
   const {mapping, fileColumns, dateExample} = proposal;
   const column = columnOf(draft, 'date');
   if (column === null) return NO_READING;
-  const isUnchanged = mapping.columns.some((one) => one.field === 'date' && one.column === column);
-  if (isUnchanged && draft.dateFormat === mapping.dateFormat)
-    return dateExampleInWords(dateExample);
-  const example = isUnchanged
-    ? dateExample.written
-    : fileColumns.find((one) => one.column === column)?.example;
-  return example ? readExample(example, draft.dateFormat, dateExample) : NO_READING;
+  const isProposed = mapping.columns.some((one) => one.field === 'date' && one.column === column);
+  if (isProposed) return readDate(dateExample, draft.dateFormat);
+  const {example, ...cell} = fileColumns[column - 1];
+  return example === null ? NO_READING : readDate({...cell, written: example}, draft.dateFormat);
 }
 
 export function ChangeColumnsStep({
@@ -108,9 +105,10 @@ export function ChangeColumnsStep({
     setRefusal(undefined);
     setBusy(true);
     try {
-      await onShow(correctionOf(draft, proposal.mapping.accountLine));
+      await onShow(correctionOf(draft, step.accountLine));
     } catch (error) {
-      const words = error instanceof HttpError && correctionRefusal(error);
+      const isLost = error instanceof NetworkError && error.sent;
+      const words = isLost ? LOST : layoutRefusal(error);
       if (words) setRefusal(words);
       else report(error);
     }
@@ -141,7 +139,7 @@ export function ChangeColumnsStep({
                 key={column.column}
                 column={column}
                 draft={draft}
-                known={proposal.dateExample}
+                proposed={proposal.mapping}
                 busy={busy}
                 onChange={change}
               />
@@ -202,7 +200,7 @@ export function ChangeColumnsStep({
       }
       foot={
         <div className='w-full'>
-          <FormMessage message={said ? {kind: 'failure', text: said} : null} />
+          <LayoutFailure text={said} longest='layout_unreadable' />
           <Button
             type='submit'
             form={formId}
@@ -219,66 +217,60 @@ export function ChangeColumnsStep({
 }
 
 function ColumnRow({
-  column: {column, header, example},
+  column: {column, header, example, ...cell},
   draft,
-  known,
+  proposed,
   busy,
   onChange,
 }: {
   column: BankImportFileColumn;
   draft: ColumnsDraft;
-  known: BankImportLayoutProposal['dateExample'];
+  proposed: BankImportLayoutMapping;
   busy: boolean;
   onChange: (draft: ColumnsDraft) => void;
 }) {
-  const name = header ?? `Column ${column}`;
+  const isDate = cell.isDayCount || holdsDate(draft, column);
   const {written, read} =
-    example && holdsDate(draft, column)
-      ? readExample(example, draft.dateFormat, known)
+    example !== null && isDate
+      ? readDate({...cell, written: example}, draft.dateFormat)
       : {written: example, read: null};
   return (
     <ChoiceRow
-      label={name}
-      detail={[
-        written ?? read,
-        alsoMarksPending(draft, column) && 'Also marks pending transactions',
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-      value={shownUse(draft, column)}
-      options={COLUMN_USES}
+      label={header ?? `Column ${column}`}
+      detail={written ?? read}
+      value={chosenFor(draft, column)}
+      options={choicesFor(proposed, draft, column)}
       busy={busy}
-      onChoose={(use) => onChange(chooseUse(draft, column, use))}
+      onChoose={(choice) => onChange(chooseUse(draft, column, choice))}
     />
   );
 }
 
 function ChoiceRow({
   label,
-  detail,
+  detail = null,
   value,
   options,
   busy,
   onChoose,
 }: {
   label: string;
-  detail?: string;
+  detail?: string | null;
   value: string | null;
   options: readonly ShortOption[];
   busy: boolean;
   onChoose: (value: string) => void;
 }) {
+  const id = useId();
   return (
     <li className='py-2'>
       <PropertyControl
-        label={
-          <span className='block'>
-            <span className='block text-row text-ink'>{label}</span>
-            {detail && <span className='mt-0.5 block text-detail text-ink-quiet'>{detail}</span>}
-          </span>
-        }
+        label={label}
+        detail={detail}
+        controlId={id}
         control={
           <Select
+            id={id}
             label={label}
             value={value}
             options={options}

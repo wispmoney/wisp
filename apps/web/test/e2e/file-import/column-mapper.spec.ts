@@ -1,18 +1,11 @@
 import type {Page} from '@playwright/test';
 import type {BankImportError} from '@wisp/contracts';
 
-import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
+import {dateExample, layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
+import {MALFORMED_REQUEST, errorReply, fulfillJson, rateLimited} from '../../utils/api-mocks';
 import {
-  MALFORMED_REQUEST,
-  errorReply,
-  fulfillJson,
-  holdRequests,
-  rateLimited,
-} from '../../utils/api-mocks';
-import {
-  KNOWN_BANKS,
   LAYOUT_ID,
   RESERVED_BANK_NAME,
   TODAY,
@@ -31,6 +24,7 @@ import {
 import {
   animationsSettled,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
@@ -48,12 +42,21 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
   async function dropUnknownLayout(
     page: Page,
-    {held, retried = []}: {held?: Promise<void>; retried?: ReturnType<typeof created>[]} = {},
+    {
+      held,
+      retried = [],
+      confirmRefusals,
+    }: {
+      held?: Promise<void>;
+      retried?: ReturnType<typeof created>[];
+      confirmRefusals?: ReturnType<typeof refused>[];
+    } = {},
   ) {
     const api = await mockFileImport(page, {
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 2}), ...retried],
       proposals: [proposed(layoutProposal(), held)],
+      confirmRefusals,
     });
     await page.goto('/');
     await page.getByRole('button', {name: 'Choose your bank'}).click();
@@ -65,8 +68,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     return {api, dialog};
   }
 
-  async function workOutColumns(page: Page) {
+  async function workOutColumns(
+    page: Page,
+    {confirmRefusals}: {confirmRefusals?: ReturnType<typeof refused>[]} = {},
+  ) {
     const {api, dialog} = await dropUnknownLayout(page, {
+      confirmRefusals,
       retried: [
         created(importSummary({filesCount: 2, format: 'csv', layout: `learned-${LAYOUT_ID}`})),
       ],
@@ -96,7 +103,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       const working = dialog.getByRole('status').filter({hasText: 'Working out the columns…'});
       await expect(working).toBeVisible();
       // Browsers: a rotating element's box grows around its fixed centre.
-      const [line, spinner] = [await boxOf(working), await boxOf(working.locator('svg'))];
+      const [line, spinner] = [
+        await boxOf(working.getByText(/^Working/)),
+        await boxOf(working.locator('svg')),
+      ];
       expect(line.height).toBeLessThan(28);
       expect(
         Math.abs(spinner.y + spinner.height / 2 - (line.y + line.height / 2)),
@@ -145,7 +155,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(check.currency).toHaveCount(0);
     await check.bank.click();
     const banks = page.getByRole('menuitemradio');
-    await expect(banks).toHaveText([...KNOWN_BANKS, 'Other']);
+    await expect(banks).toHaveText([...layoutProposal().banks, 'Other']);
     await banks.filter({hasText: 'ING'}).click();
     await expect(check.bank).toHaveText('ING');
 
@@ -153,8 +163,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await importFound(dialog);
 
     await expect(toasts(page)).toContainText('Imported 2 files');
-    expect(api.confirms).toEqual([{bankName: 'ING'}]);
-    expect(api.banksReads).toBe(1);
+    expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
     expect([...api.previews, ...api.uploads].map((request) => sentForm(request).files)).toEqual([
       ['statement-april.xml', 'export-example.csv'],
       ['statement-april.xml', 'export-example.csv'],
@@ -208,7 +217,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
           layoutProposal({
             bankName: null,
             currencyNeeded: true,
-            dateExample: {written: '03/04/2026', date: '2026-04-03'},
+            dateExample: dateExample('03/04/2026', {'DD/MM/YYYY': '2026-04-03'}),
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
             endCheck: 'lastLine',
             mapping: {
@@ -218,6 +227,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
                 {field: 'amount', column: 7, header: 'Belopp'},
               ],
               amount: 'positiveOut',
+              dateFormat: 'DD/MM/YYYY',
             },
             preview: {
               ...layoutProposal().preview,
@@ -277,8 +287,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     expect(api.confirms).toEqual([
-      {bankName: 'Revolut', currency: 'EUR'},
-      {bankName: 'Example Savings Bank', currency: 'GBP'},
+      {bankName: 'Revolut', currency: 'EUR', version: 'proposed'},
+      {bankName: 'Example Savings Bank', currency: 'GBP', version: 'proposed'},
     ]);
   });
 
@@ -303,48 +313,28 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(failed).toHaveCount(0);
     await importFound(dialog);
     await expect(toasts(page)).toContainText('Imported 2 files');
-    expect(api.confirms).toEqual([{bankName: 'ING'}]);
+    expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
-  test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 1400});
-    await mockFileImport(page, {
-      mapper: true,
-      uploads: [refused({code: 'layout_unknown', file: 1})],
-      proposals: [proposed(layoutProposal())],
-      banksFailures: 2,
+  for (const [reason, code, title] of [
+    ['its preview expired', 'layout_proposal_expired', 'This preview has expired'],
+    ['fifty layouts are saved already', 'layout_limit_reached', 'You have 50 saved layouts'],
+  ] as const) {
+    test(`Looks right when ${reason} says so with the files, and imports nothing`, async ({
+      page,
+    }) => {
+      const {api, dialog, check} = await workOutColumns(page, {
+        confirmRefusals: [refused({code, file: null})],
+      });
+      await check.confirm.click();
+
+      const alert = dialog.getByRole('alert');
+      await expect(alert.getByText(title)).toBeVisible();
+      await expect(alert).toContainText('export-example.csv');
+      expect(api.confirms).toHaveLength(1);
+      expect(api.uploads).toHaveLength(0);
     });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-
-    const check = columnCheck(page);
-    const {bank, confirm} = check;
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your banks"});
-    await expect(failed).toHaveCount(1);
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect(bank).toHaveCount(0);
-    await expect(confirm).toBeDisabled();
-    const tryAgain = dialog.getByRole('button', {name: 'Try again'});
-    await animationsSettled(dialog);
-    const confirmAt = await boxOf(confirm);
-
-    const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/banks`);
-    try {
-      await tryAgain.click();
-      await expect(dialog.getByRole('button', {name: 'Trying again…'})).toBeVisible();
-      expect(layoutShifts(confirmAt, await boxOf(confirm))).toEqual([]);
-    } finally {
-      release();
-    }
-
-    await expect(bank).toHaveText('Example Bank');
-    await expect(confirm).toBeEnabled();
-    expect(layoutShifts(confirmAt, await boxOf(confirm))).toEqual([]);
-  });
+  }
 
   test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked, which survives leaving', async ({
     page,
@@ -356,8 +346,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
         refused({code: 'layout_unknown', file: 1}),
         created(importSummary({filesCount: 1, format: 'csv'})),
       ],
-      proposals: [proposed(layoutProposal({bankName: 'example  bank'}))],
-      banks: ['ABN AMRO', 'ING'],
+      proposals: [
+        proposed(layoutProposal({bankName: 'example  bank', banks: ['ABN AMRO', 'ING']})),
+      ],
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
@@ -385,7 +376,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await importFound(dialog);
 
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(api.confirms).toEqual([{bankName: 'ING'}]);
+    expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
   test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
@@ -571,6 +562,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
     const remove = dialog.getByRole('button', {name: 'Remove Example Bank'});
     const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
+    await expectLoaded(dialog);
     const nextAt = await boxOf(removeNext);
     await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
       method: 'DELETE',
@@ -664,6 +656,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       'This file may stop partway through its last amount. Check that amount below, or download the file again.',
     );
     await check.howRead.click();
+    await expectLoaded(dialog);
     for (const width of [1440, 1000, 390, 320]) {
       await page.setViewportSize({width, height: 700});
       await animationsSettled(dialog);

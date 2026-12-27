@@ -10,11 +10,9 @@ import type {
 import {api} from '@/utils/api';
 
 import type {PickedBankId} from '../utils/picked-bank';
-import {bankImportBanksQueryOptions} from './use-bank-import-banks';
 import {bankImportQueryKeys} from './use-bank-imports';
 
 export function useProposeLayout() {
-  const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
     mutationFn: ({
       file,
@@ -30,12 +28,6 @@ export function useProposeLayout() {
       if (bankId) form.append('bankId', bankId);
       return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
     },
-    onSuccess: ({id}) =>
-      queryClient.prefetchQuery({
-        ...bankImportBanksQueryOptions(id),
-        retry: false,
-        meta: {background: true},
-      }),
   });
   return {proposeLayout: mutateAsync};
 }
@@ -74,11 +66,7 @@ export function useConfirmLayout() {
       api.post<BankImportLayout>(`/bank-imports/layout-proposals/${proposalId}/confirm`, request, {
         failsInPlace: true,
       }),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.banks, refetchType: 'none'}),
-      ]),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
   });
   return {confirmLayout: mutateAsync};
 }
@@ -108,11 +96,7 @@ export function useRemoveLayout() {
       queryClient.setQueryData<BankImportLayout[]>(bankImportQueryKeys.layouts, (layouts) =>
         layouts?.filter(({id}) => id !== layoutId),
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.banks}),
-      ]),
+    onSettled: () => queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
   });
   return {removeLayout: mutateAsync};
 }

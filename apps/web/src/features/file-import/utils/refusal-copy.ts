@@ -1,11 +1,11 @@
 import {
   BANK_IMPORT_DROP_LIMITS,
   BANK_IMPORT_ERROR_CODES,
+  BANK_IMPORT_LAYOUT_ERROR_CODES,
   BANK_IMPORT_NOTHING_IMPORTED,
   type BankImportAccountQuestion,
   type BankImportError,
   type BankImportErrorCode,
-  type BankImportLayoutErrorCode,
   type ErrorCopy,
   bankImportRefusalCopy,
 } from '@wisp/contracts';
@@ -261,17 +261,11 @@ export function problemWords(
 export const failureMark = (failure: ShownFailure, code: string | null) =>
   failure.kind === 'failed' && code !== null && `${code} · ${momentLabel(failure.failedAt)}`;
 
-const CORRECTION_CODES: readonly BankImportLayoutErrorCode[] = [
-  'preview_not_found',
-  'preview_closed',
-  'preview_unusable',
-  'layout_unreadable',
-];
-
-export function correctionRefusal(error: HttpError) {
+export function layoutRefusal(error: unknown) {
+  if (!(error instanceof HttpError)) return null;
   if (isBankImportError(error.body)) {
     const {title, description} = refusalCopy(error.body, false);
     return `${title}. ${description}`;
   }
-  return errorCode(error, CORRECTION_CODES) ? error.message : null;
+  return errorCode(error, BANK_IMPORT_LAYOUT_ERROR_CODES) ? error.message : null;
 }

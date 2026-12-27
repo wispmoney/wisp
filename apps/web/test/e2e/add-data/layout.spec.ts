@@ -11,6 +11,7 @@ import {
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
+import {dateExample} from '../../data/bank-import-layout-proposal.data';
 import {addDataPage, expect, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
@@ -65,6 +66,8 @@ const PROPOSAL: BankImportLayoutProposal = {
   id: '00000000-0000-4000-8000-000000000701',
   expiresAt: '2036-11-12T10:00:00.000Z',
   bankName: LONG_BANK.name,
+  banks: ['Example Bank'],
+  version: 'proposed',
   currencyNeeded: false,
   defaultCurrency: 'EUR',
   mapping: {
@@ -81,7 +84,7 @@ const PROPOSAL: BankImportLayoutProposal = {
     dateFormat: 'DD.MM.YYYY',
   },
   fileColumns: [],
-  dateExample: {written: '02.03.2026', date: '2026-03-02'},
+  dateExample: dateExample('02.03.2026', {'DD.MM.YYYY': '2026-03-02'}),
   dateCheck: null,
   endCheck: null,
   preview: PREVIEW,

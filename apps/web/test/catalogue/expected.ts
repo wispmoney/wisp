@@ -2567,6 +2567,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
+    {
+      sample: 'property-detail',
+      part: 'label > span:first-child',
+      both: {fontSize: 1},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'property-detail',
+      part: 'label > span:last-child',
+      both: {fontSize: 12.8, marginTop: 2},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'property-detail', both: {height: 1}, wide: {height: 1}},
+    {sample: 'property-detail-long', both: {height: 1}, wide: {height: 1}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'property-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
@@ -2866,6 +2880,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
+    {sample: 'preview-row-bones', part: 'div > div', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row-bones', part: 'div > div > span', both: {width: 33, height: 33}},
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
     {
@@ -2934,6 +2950,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Select: [
+    {sample: 'select-detail', part: 'button', both: {height: 44}, wide: {height: 36}},
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:first-of-type',
+      both: {height: 53},
+      wide: {height: 42},
+    },
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:last-of-type',
+      both: {height: 1},
+      wide: {height: 1},
+    },
     {
       sample: 'select',
       part: 'button',
@@ -3321,6 +3352,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
     {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {
+      sample: 'step-hint-working',
+      part: 'svg',
+      ...paint('color', ACTION),
+    },
   ],
   'Page of steps': [
     {

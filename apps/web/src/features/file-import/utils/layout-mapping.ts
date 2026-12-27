@@ -10,7 +10,7 @@ import {
 
 import {formatDateRange, plural} from './import-format';
 
-export const FIELD_NAMES: Record<BankImportLayoutField, string> = {
+const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
   transactionDate: 'Transaction date',
   valueDate: 'Value date',
@@ -28,10 +28,13 @@ export const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   pending: 'Pending',
 };
 
-export const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
+const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
   moneyIn: 'on money in',
   moneyOut: 'on money out',
 };
+
+export const fieldName = (field: BankImportLayoutField, onlyFor?: keyof typeof ONLY_FOR) =>
+  onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
 
 const inWords = ({column, header}: BankImportLayoutColumn) =>
   header === null ? `column ${column}` : `column ${column} "${header}"`;
@@ -54,7 +57,7 @@ export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
   const kinds = new Map<string, BankImportLayoutColumn[]>();
   for (const column of mapping.columns) {
     const {field, onlyFor} = column;
-    const label = onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
+    const label = fieldName(field, onlyFor);
     kinds.set(label, [...(kinds.get(label) ?? []), column]);
   }
   const facts = [...kinds].map(([label, columns]): Fact => {

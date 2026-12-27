@@ -1,7 +1,6 @@
-import {LoaderCircle} from 'lucide-react';
-
 import {Button} from '@/components/core/button';
-import {RowBones} from '@/components/core/row-bones';
+import {PreviewRowBones} from '@/components/core/preview-row';
+import {StepHint} from '@/components/core/step-page';
 
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {FileWords} from './file-words';
@@ -27,19 +26,8 @@ export function WorkingOutStep({
       description={<FileWords files={[file]} />}
       body={
         <>
-          <p
-            role='status'
-            className='mb-2 flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
-          >
-            <span className='flex h-[1lh] shrink-0 items-center'>
-              <LoaderCircle
-                aria-hidden
-                className='size-4 icon-stroke text-action motion-safe:animate-spin'
-              />
-            </span>
-            Working out the columns…
-          </p>
-          <RowBones count={SHOWN_ROWS} />
+          <StepHint working>Working out the columns…</StepHint>
+          <PreviewRowBones count={SHOWN_ROWS} />
         </>
       }
       foot={

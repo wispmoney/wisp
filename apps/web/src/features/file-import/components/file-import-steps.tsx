@@ -1,6 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
-import {LoaderCircle} from 'lucide-react';
 import {useEffect, useRef} from 'react';
+
+import {StepHint} from '@/components/core/step-page';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {possibleDuplicates} from '../utils/import-format';
@@ -128,16 +129,7 @@ export function FileImportSteps({
         description={<FileWords files={building.files} />}
         body={
           <>
-            <p
-              role='status'
-              className='mb-3.5 flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
-            >
-              <LoaderCircle
-                aria-hidden
-                className='mt-0.5 size-4 shrink-0 icon-stroke text-action motion-safe:animate-spin'
-              />
-              Saving your transactions and filling in Home…
-            </p>
+            <StepHint working>Saving your transactions and filling in Home…</StepHint>
             <ChosenFiles files={building.files} />
           </>
         }

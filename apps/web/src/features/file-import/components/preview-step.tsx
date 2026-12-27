@@ -15,7 +15,6 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 
-import {useBankImportBanks} from '../api/use-bank-import-banks';
 import {readingWords} from '../utils/import-format';
 import {
   DATE_CHECK_COPY,
@@ -26,16 +25,17 @@ import {
   previewWords,
 } from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
-import {dateExampleInWords} from '../utils/written-dates';
+import {layoutRefusal} from '../utils/refusal-copy';
+import {readDate} from '../utils/written-dates';
 import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {LayoutBankField} from './layout-bank-field';
+import {LayoutFailure} from './layout-failure';
 import {PreviewList, PreviewTotals} from './preview-rows';
 import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
-const NO_BANKS: readonly string[] = [];
 const SAVE_FAILED = "Couldn't save this layout";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
@@ -60,8 +60,9 @@ export function PreviewStep({
   const formId = useId();
   const listId = useId();
   const {proposal, typed, files} = step;
-  const {preview, mapping, currencyNeeded, defaultCurrency} = proposal;
+  const {preview, mapping, banks, currencyNeeded, defaultCurrency} = proposal;
   const [isSaving, setIsSaving] = useState(false);
+  const [bankRefusal, setBankRefusal] = useState<string>();
   const [refusal, setRefusal] = useState<string>();
   const {inPlace, giveWay, trackShown, attempt} = useFailureReport(`${SAVE_FAILED}. Try again.`, {
     toastId: 'bank-import-layout-confirm-failed',
@@ -69,30 +70,37 @@ export function PreviewStep({
   });
   useEffect(() => trackShown(true), [trackShown]);
   const busy = isSaving || isReading;
-  const bankList = useBankImportBanks(proposal.id, {enabled: !busy});
-  const banks = bankList.data ?? NO_BANKS;
+  const said = refusal ?? inPlace.text;
   const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
   const otherBankName = typed?.otherBankName ?? proposal.bankName ?? '';
   const chosenName = bankChoice === OTHER_BANK ? otherBankName : bankChoice;
-  const bankName = bankList.data ? chosenName.trim() : '';
+  const bankName = chosenName.trim();
   const currency = typed?.currency ?? defaultCurrency;
-  const change = (part: ColumnsStep['typed']) => {
+  const clear = () => {
+    setBankRefusal(undefined);
     setRefusal(undefined);
     giveWay();
+  };
+  const change = (part: ColumnsStep['typed']) => {
+    clear();
     onTyped({...typed, ...part});
   };
 
   const confirm = async () => {
     if (busy || !bankName) return;
+    clear();
     const report = attempt();
-    setRefusal(undefined);
     setIsSaving(true);
     try {
       await onConfirm({bankName, ...(currencyNeeded ? {currency} : {})});
     } catch (error) {
       if (error instanceof HttpError && errorCode(error, ['bank_name_reserved']))
-        setRefusal(error.message);
-      else report(error);
+        setBankRefusal(error.message);
+      else {
+        const words = layoutRefusal(error);
+        if (words) setRefusal(words);
+        else report(error);
+      }
     }
     setIsSaving(false);
   };
@@ -146,13 +154,12 @@ export function PreviewStep({
               />
             )}
             <LayoutBankField
-              list={bankList}
               banks={banks}
               choice={bankChoice}
               onChoice={(bank) => change({bank})}
               otherName={otherBankName}
               onOtherName={(name) => change({otherBankName: name})}
-              refusal={refusal}
+              refusal={bankRefusal}
               busy={busy}
             />
           </form>
@@ -166,7 +173,7 @@ export function PreviewStep({
       foot={
         <div className='flex w-full flex-col items-center'>
           <div className='w-full'>
-            <FormMessage message={inPlace.text ? {kind: 'failure', text: inPlace.text} : null} />
+            <LayoutFailure text={said} longest='preview_changed' />
             <Button
               type='submit'
               form={formId}
@@ -187,13 +194,13 @@ export function PreviewStep({
 }
 
 function DatesRead({
-  proposal: {dateExample, dateCheck, endCheck},
+  proposal: {dateExample, dateCheck, endCheck, mapping},
 }: {
   proposal: BankImportLayoutProposal;
 }) {
   return (
     <div className='pb-3'>
-      <DateReadings reading={dateExampleInWords(dateExample)} />
+      <DateReadings reading={readDate(dateExample, mapping.dateFormat)} />
       {dateCheck && (
         <div role='note' aria-label='Date check'>
           <FormMessage message={{kind: 'warning', text: DATE_CHECK_COPY}} />

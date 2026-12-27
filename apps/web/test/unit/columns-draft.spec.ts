@@ -1,15 +1,16 @@
 import type {BankImportLayoutColumn, BankImportLayoutMapping} from '@wisp/contracts';
-import {BANK_IMPORT_DATE_FORMATS} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
 import {
+  choicesFor,
   chooseUse,
+  chosenFor,
   correctionOf,
   draftOf,
   draftProblem,
-  shownUse,
 } from '../../src/features/file-import/utils/columns-draft';
-import {dateExampleInWords, readExample} from '../../src/features/file-import/utils/written-dates';
+import {readDate} from '../../src/features/file-import/utils/written-dates';
+import {dayCount} from '../data/bank-import-layout-proposal.data';
 
 const used = (
   field: BankImportLayoutColumn['field'],
@@ -79,20 +80,20 @@ describe('columns turned into choices and back', () => {
 
 test('a use is taken from the column that had it, except a description', () => {
   let draft = chooseUse(draftOf(SIGNED), 4, 'counterparty');
-  expect([shownUse(draft, 3), shownUse(draft, 4)]).toEqual(['', 'counterparty']);
+  expect([chosenFor(draft, 3), chosenFor(draft, 4)]).toEqual(['', 'counterparty']);
   draft = chooseUse(chooseUse(draft, 5, 'description'), 6, 'description');
-  expect([shownUse(draft, 5), shownUse(draft, 6)]).toEqual(['description', 'description']);
+  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual(['description', 'description']);
 });
 
 test('two amount columns replace the one with the amount, and the other way round', () => {
   let draft = chooseUse(draftOf(SIGNED), 5, 'moneyOut');
-  expect(shownUse(draft, 2)).toBe('');
+  expect(chosenFor(draft, 2)).toBe('');
   expect(draftProblem(draft, null)).toBe('Choose the money out and money in columns.');
   draft = chooseUse(draft, 6, 'moneyIn');
   expect(correctionOf(draft, null)).toMatchObject({amount: 'debitCredit', direction: null});
   expect(draftProblem(draft, null)).toBeNull();
   draft = chooseUse(draft, 2, 'amount');
-  expect([shownUse(draft, 5), shownUse(draft, 6)]).toEqual(['', '']);
+  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual(['', '']);
   expect(correctionOf(draft, null).amount).toBe('signed');
 });
 
@@ -109,17 +110,36 @@ test('the balance side goes only with a balance column', () => {
   expect(correctionOf(chooseUse(draft, 3, ''), null).balance).toBeNull();
 });
 
-test('pending rows stay marked in a date column while it holds a date', () => {
-  const draft = draftOf(mapping([used('date', 1), used('pending', 1), used('amount', 2)]));
-  expect(correctionOf(chooseUse(draft, 1, 'valueDate'), null).columns).toEqual([
-    used('valueDate', 1),
-    used('pending', 1),
+test('a date column marks pending rows only while its choice says so', () => {
+  const proposed = mapping([used('date', 1), used('pending', 1), used('amount', 2)]);
+  const draft = draftOf(proposed);
+  const pendingOf = (next: typeof draft) =>
+    correctionOf(next, null).columns.filter(({field}) => field === 'pending');
+  expect(chosenFor(draft, 1)).toBe('date+pending');
+  const letGo = chooseUse(draft, 1, 'description');
+  expect(pendingOf(letGo)).toEqual([]);
+  const labels = choicesFor(proposed, letGo, 1).map(({label}) => label);
+  expect(labels).toEqual(expect.arrayContaining(['Date and pending', 'Value date and pending']));
+  expect(correctionOf(chooseUse(letGo, 1, 'date+pending'), null)).toEqual(
+    correctionOf(draft, null),
+  );
+  expect(pendingOf(chooseUse(draft, 1, 'date'))).toEqual([]);
+  expect(pendingOf(chooseUse(draftOf(SIGNED), 1, 'date+pending'))).toEqual([used('pending', 1)]);
+});
+
+test('a column keeps the two things it came with among its choices, and other columns are offered one', () => {
+  const proposed = mapping([
+    used('date', 1),
     used('amount', 2),
+    used('counterparty', 3),
+    used('description', 3),
   ]);
-  expect(correctionOf(chooseUse(draft, 1, 'description'), null).columns).toEqual([
-    used('description', 1),
-    used('amount', 2),
-  ]);
+  const both = 'Name and description';
+  const letGo = chooseUse(draftOf(proposed), 3, 'counterparty');
+  const labels = (column: number) => choicesFor(proposed, letGo, column).map(({label}) => label);
+  expect(labels(3)).toContain(both);
+  expect(labels(2)).not.toContain(both);
+  expect(chooseUse(letGo, 3, 'counterparty+description').used).toEqual(draftOf(proposed).used);
 });
 
 test('says what is missing before anything is sent', () => {
@@ -147,44 +167,25 @@ test('says what is missing before anything is sent', () => {
   ]);
 });
 
-const KNOWN = {written: '02.03.2026', date: '2026-03-02'};
-const WRITTEN: Record<(typeof BANK_IMPORT_DATE_FORMATS)[number], string> = {
-  'YYYY-MM-DD': '2026-04-03',
-  YYYYMMDD: '20260403',
-  'DD-MM-YYYY': '03-04-2026',
-  'DD/MM/YYYY': '3/4/2026',
-  'MM/DD/YYYY': '04/03/2026',
-  'DD.MM.YYYY': '03.04.2026 10:15',
-  'YYYY/MM/DD': '2026/04/03',
-  'DD-MM-YY': '03-04-26',
-  'DD/MM/YY': '03/04/26',
-  'MM/DD/YY': '4/3/26',
-  'DD.MM.YY': '03.04.26',
-  'DD MMM YYYY': '03-Apr-2026',
-  'DD MMM YY': '3 Apr 26',
-  'YYYY.MM.DD': '2026.04.03.',
-};
-
-test.each(BANK_IMPORT_DATE_FORMATS)('reads a date written %s', (dateFormat) => {
-  expect(readExample(WRITTEN[dateFormat], dateFormat, KNOWN)).toEqual({
-    written: WRITTEN[dateFormat],
-    read: '3 April 2026',
+test('a date is said as its format reads it, and one the format cannot read does not fit', () => {
+  const cell = {
+    written: '03/04/2026',
+    readAs: {'DD/MM/YYYY': '2026-04-03', 'MM/DD/YYYY': '2026-03-04'},
+    isDayCount: false,
+  };
+  expect(readDate(cell, 'MM/DD/YYYY')).toEqual({
+    written: '03/04/2026',
+    read: '4 March 2026',
     fits: true,
   });
+  expect(readDate(cell, 'YYYY-MM-DD')).toMatchObject({read: null, fits: false});
+  const word = {written: 'offen', readAs: {}, isDayCount: false};
+  expect(readDate(word, 'DD.MM.YYYY')).toEqual({written: 'offen', read: null, fits: true});
 });
 
-test('a date in another order does not fit, and a word that is no date says nothing', () => {
-  expect(readExample('25/04/2026', 'MM/DD/YYYY', KNOWN)).toMatchObject({read: null, fits: false});
-  expect(readExample('2026-04-03', 'DD.MM.YYYY', KNOWN)).toMatchObject({read: null, fits: false});
-  expect(readExample('offen', 'DD.MM.YYYY', KNOWN)).toMatchObject({read: null, fits: true});
-  expect(readExample('14 Sept 2026', 'DD MMM YYYY', KNOWN).read).toBe('14 September 2026');
-});
-
-test("an Excel day count is shown as its date only, counted from the workbook's known one", () => {
-  const workbook = {written: '46083', date: '2026-03-02'};
-  const read = (example: string, known = workbook) => readExample(example, 'DD.MM.YYYY', known);
-  expect(dateExampleInWords(workbook)).toEqual({written: null, read: '2 March 2026', fits: true});
-  expect(dateExampleInWords(KNOWN).written).toBe('02.03.2026');
-  expect(read('46115.5')).toEqual({written: null, read: '3 April 2026', fits: true});
-  expect(read('46115', KNOWN)).toEqual({written: null, read: null, fits: true});
+test('a day count is shown as its date only, also under a heading that names no date', () => {
+  const cell = {written: '46083', ...dayCount('2026-03-02')};
+  const asDate = {written: null, read: '2 March 2026', fits: true};
+  expect(readDate(cell, 'DD.MM.YYYY')).toEqual(asDate);
+  expect(readDate({...cell, isDayCount: false}, 'DD.MM.YYYY')).toEqual(asDate);
 });

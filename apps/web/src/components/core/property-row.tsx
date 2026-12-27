@@ -118,6 +118,7 @@ export function PropertyRow({
 
 export function PropertyControl({
   label,
+  detail,
   control,
   controlId,
   saveState,
@@ -126,6 +127,7 @@ export function PropertyControl({
   ...data
 }: Data & {
   label: ReactNode;
+  detail?: ReactNode;
   control: ReactNode;
   controlId?: string;
   saveState?: SaveState;
@@ -149,7 +151,14 @@ export function PropertyControl({
     >
       <span className='flex max-w-full shrink-0 flex-wrap items-baseline gap-x-2'>
         <Label id={labelId} htmlFor={controlId} className={LABEL}>
-          {label}
+          {detail === undefined ? (
+            label
+          ) : (
+            <>
+              <span className='block text-row text-ink'>{label}</span>
+              {detail && <span className='mt-0.5 block text-detail'>{detail}</span>}
+            </>
+          )}
         </Label>
         {saveState && <SaveNote state={saveState} />}
       </span>

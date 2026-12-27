@@ -1,5 +1,7 @@
 import type {ReactNode} from 'react';
 
+import {LineBone, WordBone} from './line-bone';
+
 export function PreviewRow({
   leading,
   title,
@@ -21,6 +23,22 @@ export function PreviewRow({
         </span>
       </span>
       <span className='shrink-0 text-preview-amount whitespace-nowrap tabular-nums'>{value}</span>
+    </div>
+  );
+}
+
+export function PreviewRowBones({count}: {count: number}) {
+  return (
+    <div aria-hidden>
+      {Array.from({length: count}, (_, index) => (
+        <PreviewRow
+          key={index}
+          leading={<LineBone className='size-preview-mark' />}
+          title={<WordBone className='w-40' />}
+          detail={<WordBone className='w-28' />}
+          value={<WordBone className='w-14' />}
+        />
+      ))}
     </div>
   );
 }
