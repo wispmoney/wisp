@@ -14,20 +14,12 @@ import {useReportingCurrency} from '../api/use-reporting-currency';
 import {MAIN_CURRENCY_ROW, useLandsHere} from '../hooks/use-lands-here';
 
 export function ReportingCurrencyRow() {
-  const {data} = useReportingCurrency();
-  return (
-    <div ref={useLandsHere(MAIN_CURRENCY_ROW, data !== undefined)} className='contents'>
-      <CurrencyRow />
-    </div>
-  );
-}
-
-function CurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();
+  useLandsHere(MAIN_CURRENCY_ROW, settings !== undefined);
   const {choose, isPending} = useChooseReportingCurrency();
   if (!settings) {
     return (
-      <PropertyRow id='setting-main-currency' label='Main currency'>
+      <PropertyRow id={MAIN_CURRENCY_ROW} label='Main currency'>
         {isError ? (
           <span className='text-body-small text-muted-foreground'>
             {["Couldn't load", rateLimitDescription(error)].filter(Boolean).join('. ')}
@@ -49,7 +41,7 @@ function CurrencyRow() {
   };
   return (
     <SettingsPickerRow
-      id='setting-main-currency'
+      id={MAIN_CURRENCY_ROW}
       label='Main currency'
       value={
         <span data-testid='account-reporting-currency'>

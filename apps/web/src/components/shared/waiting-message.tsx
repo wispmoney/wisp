@@ -10,7 +10,7 @@ export function WaitingPage({name, children}: {name: string; children: ReactNode
   return (
     <PageStatus value={actions}>
       {children}
-      <p role='status' className='sr-only'>
+      <p role='status' className='sr-only font-text'>
         {text}
       </p>
     </PageStatus>

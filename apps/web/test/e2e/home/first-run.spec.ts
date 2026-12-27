@@ -751,7 +751,6 @@ test.describe('Home while a new bank fetches', () => {
         ),
       )
       .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
-    await page.setViewportSize({width: 1280, height: 720});
     const addData = page.getByRole('main').getByRole('button', {name: 'Add data'});
     await addData.focus();
 

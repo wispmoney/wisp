@@ -1,6 +1,13 @@
 import {type BankAccountJoinCandidate, type BankConnection, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, RefreshCw} from 'lucide-react';
-import {type MouseEvent, type Ref, useId, useState} from 'react';
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useState,
+} from 'react';
 
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
@@ -143,7 +150,12 @@ export function AccountsList({
     ),
   );
 
-  if (isPending) return <AccountsBones range={range} onRange={onRange} />;
+  if (isPending)
+    return (
+      <AccountsFrame total={undefined} range={range} onRange={onRange}>
+        <AccountsSkeleton />
+      </AccountsFrame>
+    );
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
@@ -160,15 +172,13 @@ export function AccountsList({
   );
 
   return (
-    <div className='@container grid grid-cols-1' data-testid='accounts-overview'>
-      <div data-sweeps={recalculating || undefined}>
-        <TotalSection
-          total={recalculating ? (total ?? undefined) : total}
-          range={range}
-          onRange={onRange}
-          figureRef={totalRef}
-        />
-      </div>
+    <AccountsFrame
+      sweeps={recalculating}
+      total={recalculating ? (total ?? undefined) : total}
+      range={range}
+      onRange={onRange}
+      figureRef={totalRef}
+    >
       {allEnded && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />
@@ -216,7 +226,7 @@ export function AccountsList({
           </TextAction>
         )}
       </div>
-    </div>
+    </AccountsFrame>
   );
 }
 
@@ -442,18 +452,26 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
   );
 }
 
-export function AccountsBones({
-  range,
-  onRange,
-}: {
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
-}) {
+function AccountsFrame({
+  sweeps = false,
+  children,
+  ...total
+}: ComponentProps<typeof TotalSection> & {sweeps?: boolean; children: ReactNode}) {
   return (
-    <div className='@container grid grid-cols-1'>
-      <TotalSection total={undefined} range={range} onRange={onRange} />
-      <AccountsSkeleton />
+    <div data-sweeps={sweeps || undefined} className='@container grid grid-cols-1'>
+      <TotalSection {...total} />
+      {children}
     </div>
+  );
+}
+
+export function AccountsBones(
+  chosen: Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange'>,
+) {
+  return (
+    <AccountsFrame total={undefined} {...chosen}>
+      <AccountsSkeleton />
+    </AccountsFrame>
   );
 }
 

@@ -8,6 +8,7 @@ import {WordBone} from '@/components/core/line-bone';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {GroupBones} from '@/components/shared/group-bones';
+import {useIsOutline} from '@/components/shared/use-outline';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
@@ -53,8 +54,9 @@ type PaymentListProps = {
 };
 
 export function ListBones({counts}: {counts: readonly number[]}) {
+  const loads = !useIsOutline();
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
+    <div role='status' aria-label='Loading recurring payments' aria-busy={loads || undefined}>
       <GroupBones counts={counts} />
     </div>
   );

@@ -7,6 +7,7 @@ import {SectionHeading} from '@/components/core/section-heading';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {LoadingLabel} from './loading';
+import {useIsOutline} from './use-outline';
 
 type SectionProps = {
   title: string;
@@ -28,18 +29,18 @@ type LoadingRowsProps = {
   count: number;
   columns?: 1 | 2;
   height?: number;
-  still?: boolean;
 };
 
-export function LoadingRows({label, count, columns, height, still = false}: LoadingRowsProps) {
+export function LoadingRows({label, count, columns, height}: LoadingRowsProps) {
+  const loads = !useIsOutline();
   return (
     <div
-      aria-busy={!still || undefined}
+      aria-busy={loads || undefined}
       style={height ? {height} : undefined}
       className='overflow-hidden'
     >
-      {!still && <LoadingLabel>{label}</LoadingLabel>}
-      <RowBones count={count} columns={columns} still={still} />
+      {loads && <LoadingLabel>{label}</LoadingLabel>}
+      <RowBones count={count} columns={columns} />
     </div>
   );
 }

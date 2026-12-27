@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {useEffect} from 'react';
 
 import {useShownEntry} from '@/hooks/use-shown-entry';
 
@@ -8,17 +8,15 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export const MAIN_CURRENCY_ROW = 'main-currency';
+export const MAIN_CURRENCY_ROW = 'setting-main-currency';
 
-export function useLandsHere(name: string, isReady: boolean) {
-  const row = useRef<HTMLDivElement>(null);
+export function useLandsHere(id: string, isReady: boolean) {
   const {landsOn, __TSR_key: entry} = useShownEntry();
-  const lands = isReady && landsOn === name;
+  const lands = isReady && landsOn === id;
   useEffect(() => {
     if (!lands) return;
-    const control = row.current?.querySelector('button');
+    const control = document.getElementById(id)?.querySelector('button');
     control?.scrollIntoView({block: 'center'});
     control?.focus({preventScroll: true});
-  }, [lands, entry]);
-  return row;
+  }, [lands, entry, id]);
 }
