@@ -1,4 +1,4 @@
-import {HttpError, NetworkError, SessionChangedError} from './api';
+import {HttpError, NetworkError, SessionChangedError} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
