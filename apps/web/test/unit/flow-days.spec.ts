@@ -80,13 +80,33 @@ test('a running year is compared through the same date, also past a leap day', (
 test('the usual amount is known for the last counted day only', () => {
   const {days, comparison} = flowDays(withFlows(april(20), {}), {
     flow: 'income',
-    usual: 7_000,
+    usual: {income: 7_000, spending: 1_000},
     against: 'usual',
     today: '2026-04-20',
   });
   expect(comparison).toBe('compared');
   expect(days[19].compared).toBe(7_000);
   expect(days[18].compared).toBeNull();
+});
+
+test('a change is small or not against the whole income, and what is left over against the larger of in and out', () => {
+  const whole = (flow: 'income' | 'left-over', income: number, spending: number) =>
+    flowDays(withFlows(april(20), {}), {
+      flow,
+      usual: {income, spending},
+      against: 'usual',
+      today: '2026-04-20',
+    }).comparedWhole;
+  expect(whole('income', 300_000, 900_000)).toBe(300_000);
+  expect(whole('left-over', 300_000, 300_100)).toBe(300_100);
+  expect(whole('left-over', 300_000, 1_000)).toBe(300_000);
+  const {comparedWhole} = flowDays(withFlows(april(30), APRIL), {
+    flow: 'left-over',
+    earlier: {...MARCH, income: '70.00', spending: '5.00'},
+    against: 'previous',
+    today: '2026-05-01',
+  });
+  expect(comparedWhole).toBe(7_000);
 });
 
 test('days no data covers have no amount, and what came before them still counts after', () => {

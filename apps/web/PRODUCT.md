@@ -66,9 +66,10 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods, also when one is a day longer. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
-- Words before percentages: "€40 more than usual". A comparison never shows a bare "+€40"; without room it says "€40 more".
-- Left over is headlined only for a period that has ended, because late income makes a running one look like a shortfall. There, what came in and went out lead, and what is left is named "so far".
-- Two balances are compared only when both know the same accounts.
+- Words before percentages: "€40 more than usual"; without room "€40 more", never a bare "+€40".
+- Left over is headlined only for a period that has ended, because late income makes a running one look like a shortfall. There, in and out lead, and what is left is named "so far".
+- Balances are compared only if both know the same accounts and days.
+- "About the same" means under 0.5% of the compared period (left over: of its larger flow).
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the average of earlier full weeks.
 - A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.

@@ -49,7 +49,9 @@ type PeriodReadingProps = {
   failed?: ReactNode;
   above?: (picked: ReadingDay | null) => ReactNode;
   figuresAtRest?: ReactNode;
-  delta: (day: ReadingDay | undefined, isPicked: boolean) => ReactNode;
+  figureRoom?: ReactNode;
+  inChartPlace?: ReactNode;
+  delta: (day: ReadingDay | undefined) => ReactNode;
   children?: ReactNode;
 };
 
@@ -74,6 +76,8 @@ export function PeriodReading({
   failed,
   above,
   figuresAtRest,
+  figureRoom,
+  inChartPlace,
   delta,
   children,
 }: PeriodReadingProps) {
@@ -88,17 +92,19 @@ export function PeriodReading({
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = counted ? days.indexOf(counted) : days.length - 1;
   const at = picked ?? restIndex;
-  const dayToPick = (date: string) => (date === days[restIndex]?.date ? undefined : date);
+  const dayToPick = (date: string) =>
+    !figuresAtRest && date === days[restIndex]?.date ? undefined : date;
   const day: ReadingDay | undefined = days[at];
   const links = day && linksOf(day);
 
   const toRows = (name: 'figure' | 'only', search: DayLinks['only']) =>
     linkFrom(name, {to: '/transactions', search});
 
-  const linePoint = ({date, through, compared}: ReadingDay) => ({
+  const linePoint = ({date, through, compared, lacksRate}: ReadingDay) => ({
     key: date,
     label: nameOf(date),
     value: through,
+    isBlank: lacksRate,
     compared: drawsCompared ? compared : undefined,
   });
 
@@ -121,11 +127,12 @@ export function PeriodReading({
         longest={longestFigure(currency, [...days, ...roomFor])}
         picked={picked !== null}
         figuresAtRest={figuresAtRest}
+        figureRoom={figureRoom}
         link={day?.known && links?.through ? toRows('figure', links.through) : undefined}
         onReset={pickedDay.reset}
       />
-      {delta(day, picked !== null)}
-      {!isLoading && currency && days.length > 0 ? (
+      {delta(day)}
+      {!inChartPlace && !isLoading && currency && days.length > 0 ? (
         <LineChart
           ref={chart}
           data-report-opener='chart'
@@ -150,7 +157,7 @@ export function PeriodReading({
           }}
         />
       ) : (
-        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined} />
+        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined}>{inChartPlace}</ChartRoom>
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
@@ -167,7 +174,7 @@ export function PeriodReading({
               <BoneOver>{words.table.title}</BoneOver>
             </span>
           )}
-          {day && currency && (
+          {day && currency && !inChartPlace && (
             <Button
               variant='text'
               data-report-opener='daily'
@@ -254,6 +261,7 @@ function ReadingFigure({
   longest,
   picked,
   figuresAtRest,
+  figureRoom,
   link,
   onReset,
 }: {
@@ -265,6 +273,7 @@ function ReadingFigure({
   longest: FigureText;
   picked: boolean;
   figuresAtRest: ReactNode;
+  figureRoom: ReactNode;
   link: OpenerLink | undefined;
   onReset: () => void;
 }) {
@@ -311,7 +320,7 @@ function ReadingFigure({
         data-testid={`${view}-reading`}
       >
         <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)] @max-reading/reading:basis-full'>
-          {figure()}
+          {figureRoom ? <HoldRoom room={[figureRoom]}>{figure()}</HoldRoom> : figure()}
         </div>
         <Button
           variant='text'

@@ -11,7 +11,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay, ReadingDays} from '../utils/reading-days';
-import {missingDaysNote, newAccountNote} from '../utils/scope-notes';
+import {missingDaysNotes, newAccountNote} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   type SpendingDays,
@@ -141,8 +141,17 @@ type Compared = Pick<ReadingDays, 'comparison'> &
   Pick<ReadingDay, 'compared' | 'through'> &
   Pick<ReportScope, 'missingDays'>;
 
+const SENTENCES = {
+  waiting: 'Compared with',
+  failed: 'Not compared with',
+  'only-the-total': 'Only the total is compared with',
+  'missing-days': 'Not compared with',
+  'too-little-history': 'Not enough history to compare with',
+} as const;
+
 export function Comparison({
   comparison,
+  progress,
   compared,
   through,
   missingDays,
@@ -155,6 +164,7 @@ export function Comparison({
   moreIsGood = false,
   joins,
 }: Compared & {
+  progress?: 'waiting' | 'failed' | 'only-the-total';
   newAccounts: NewAccounts;
   currency: string | null;
   names: Names;
@@ -165,64 +175,62 @@ export function Comparison({
   joins?: 'on';
 }) {
   const other = choice ?? name;
-  const joined = newAccounts.length > 0 && (
+  const joined = !progress && newAccounts.length > 0 && (
     <span className='basis-full'>
       {newAccounts.map((account) => newAccountNote(account, names)).join('. ')}
     </span>
   );
-  if (comparison === 'missing-days') {
-    const missing = missingDays.map((run) => missingDaysNote(run, names)).join('. ');
-    return (
-      <>
-        <span>
-          Not compared with {name}. {missing}
-        </span>{' '}
-        {joined}
-      </>
-    );
-  }
-  if (comparison !== 'compared' || compared === null || through === null || !currency)
-    return (
-      <>
-        <span>Not enough history to compare with {other}</span> {joined}
-      </>
-    );
-  const exact = through - compared;
+  const isCompared =
+    !progress &&
+    comparison === 'compared' &&
+    compared !== null &&
+    through !== null &&
+    currency !== null;
+  const exact = isCompared ? through - compared : 0;
   const isSmall =
     roundsSmallChanges && wholePeriod !== undefined && !isNotableAgainst(exact, wholePeriod);
   const difference = isSmall ? 0 : exact;
   const same = exact === 0 ? 'Same' : 'About the same';
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
+  const isMissing = !progress && comparison === 'missing-days';
+  const sentence = isCompared
+    ? [difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')
+    : SENTENCES[progress ?? (isMissing ? 'missing-days' : 'too-little-history')];
   return (
     <>
       <span
         className={cn(
-          'inline-flex max-w-full flex-wrap items-center gap-x-1',
+          isCompared && 'inline-flex max-w-full flex-wrap items-center gap-x-1',
           difference !== 0 && (more === moreIsGood ? 'text-positive' : 'text-negative'),
         )}
       >
-        <span className='inline-flex min-w-0 items-center gap-1 [--figure-beside:--spacing(5)]'>
-          {difference !== 0 && <Trend aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
-          <b className='min-w-0 font-semibold'>
-            <MoneyWords size='delta'>
-              {difference === 0
-                ? same
-                : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
-            </MoneyWords>
-          </b>
-        </span>{' '}
+        {isCompared && (
+          <span className='inline-flex min-w-0 items-center gap-1 [--figure-beside:--spacing(5)]'>
+            {difference !== 0 && <Trend aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+            <b className='min-w-0 font-semibold'>
+              <MoneyWords size='delta'>
+                {difference === 0
+                  ? same
+                  : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+              </MoneyWords>
+            </b>
+          </span>
+        )}{' '}
         <span className='text-ink-quiet'>
-          {[difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')} {other}
+          {sentence} {other}
+          {isMissing && `. ${missingDaysNotes(missingDays, names)}`}
         </span>
       </span>{' '}
-      <span className='inline-flex items-center gap-1.5'>
-        {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
-        <span>
-          <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+      {isCompared && (
+        <span className='inline-flex items-center gap-1.5'>
+          {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
+          <span>
+            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+          </span>
         </span>
-      </span>{' '}
-      {joined}
+      )}
+      {progress === 'waiting' && <WordBone className='w-26' />} {joined}
     </>
   );
 }

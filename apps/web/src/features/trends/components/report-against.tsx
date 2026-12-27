@@ -1,3 +1,5 @@
+import type {ComponentProps} from 'react';
+
 import {type Against, againstOf} from '@/features/banking/utils/against';
 import {
   type ShownPeriod,
@@ -11,25 +13,22 @@ import type {ReportFigures} from './report-frame';
 
 type Compared = Pick<ReportFigures, 'period' | 'compare' | 'calendar' | 'onCompare'>;
 
-const choiceRoom = (name: string) => <ComparisonRoom name={name} />;
+const chosenFrom = (
+  options: ComponentProps<typeof ComparisonChoice>['options'],
+  {value, name}: Pick<Against, 'value' | 'name'>,
+  onChange: Compared['onCompare'],
+): Pick<Against, 'choice' | 'choiceRoom'> => ({
+  choice:
+    options.length > 1 ? <ComparisonChoice {...{options, value, name, onChange}} /> : undefined,
+  choiceRoom: (name) => <ComparisonRoom name={name} />,
+});
 
 export function flowAgainst({period, compare, calendar, onCompare}: Compared): Against {
-  const value = comparisonOf(compare, period);
-  const against = againstOf(period, value, calendar);
-  const options = comparisonChoices(period);
+  const against = againstOf(period, comparisonOf(compare, period), calendar);
   return {
     ...against,
+    ...chosenFrom(comparisonChoices(period), against, onCompare),
     roundsSmallChanges: true,
-    choice:
-      options.length > 1 ? (
-        <ComparisonChoice
-          options={options}
-          value={value}
-          name={against.name}
-          onChange={onCompare}
-        />
-      ) : undefined,
-    choiceRoom,
   };
 }
 
@@ -38,20 +37,7 @@ export function balanceAgainstOf(
   through: string,
 ): Against & {day: string} {
   const against = balanceAgainst(period, through, compare, calendar);
-  const options = balanceChoices(period, through, calendar);
-  return {
-    ...against,
-    choice:
-      options.length > 1 ? (
-        <ComparisonChoice
-          options={options}
-          value={against.value}
-          name={against.name}
-          onChange={onCompare}
-        />
-      ) : undefined,
-    choiceRoom,
-  };
+  return {...against, ...chosenFrom(balanceChoices(period, through, calendar), against, onCompare)};
 }
 
 export const comparedOnceEnded = ({interval}: ShownPeriod) =>

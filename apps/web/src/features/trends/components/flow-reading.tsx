@@ -1,23 +1,24 @@
 import {useQuery} from '@tanstack/react-query';
 import type {ReactNode} from 'react';
 
-import {InlineAction} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
 import {PeriodReading, type ReadingWords} from '@/features/banking/components/period-reading';
-import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
+import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import type {Against} from '@/features/banking/utils/against';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {comparedPeriod} from '@/features/banking/utils/shown-period';
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 
 import {summaryQuery} from '../api/report-reads';
 import {type Flow, flowDays} from '../utils/flow-days';
-import {LeftOverSoFar} from './in-and-out';
+import {LeftOverRoom, LeftOverSoFar} from './in-and-out';
 import {comparedOnceEnded, flowAgainst} from './report-against';
-import {PART, ReadingLabel, type ReadingProps, ReportDelta} from './report-frame';
+import {EarlierDelta, PART, ReadingLabel, type ReadingProps, UnfinishedNote} from './report-frame';
 
 const VIEWS: Record<
   Flow,
@@ -56,11 +57,9 @@ const VIEWS: Record<
   },
 };
 
-type EarlierRead = {isLoading: boolean; retry: (() => unknown) | undefined};
-
 function useFlowDays(
   flow: Flow,
-  {today, calendar, period, choice, pace}: ReadingProps,
+  {today, calendar, period, choice, round, pace}: ReadingProps,
   against: Against,
   isCompared: boolean,
 ) {
@@ -78,11 +77,10 @@ function useFlowDays(
   const read = value === 'usual' ? summary : earlier;
   const answer = read.data?.baseCurrency === pace?.baseCurrency ? read.data : undefined;
   const {incomeByThrough, spendingByThrough} = summary.data?.baseline ?? {};
-  const usualOf = () => {
-    if (incomeByThrough == null) return null;
-    if (flow === 'income') return toCents(incomeByThrough);
-    return spendingByThrough == null ? null : toCents(incomeByThrough) - toCents(spendingByThrough);
-  };
+  const usual =
+    incomeByThrough == null || spendingByThrough == null
+      ? null
+      : {income: toCents(incomeByThrough), spending: toCents(spendingByThrough)};
   const reading =
     pace &&
     flowDays(pace, {
@@ -90,14 +88,11 @@ function useFlowDays(
       against: value,
       today,
       earlier: isKnown && answer && value !== 'usual' ? earlier.data : undefined,
-      usual: isKnown && answer && value === 'usual' ? usualOf() : null,
+      usual: isKnown && answer && value === 'usual' ? usual : null,
     });
+  const failure = useHeldFailure(read, {scope: `${round} ${flow} ${value}`});
   const waits = isKnown && answer === undefined;
-  const state: EarlierRead = {
-    isLoading: waits && !read.isError,
-    retry: waits && read.isError ? read.refetch : undefined,
-  };
-  return {reading, earlier: state};
+  return {reading, waits, failure: waits ? failure : undefined};
 }
 
 export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
@@ -109,8 +104,13 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
   const isPart = through != null && (period.isRunning || through < period.end);
   const isLeftOver = flow === 'left-over';
   const isUnfinished = isLeftOver && (period.isRunning || isPart);
-  const {reading, earlier} = useFlowDays(flow, figures, against, !isUnfinished);
+  const {
+    reading,
+    waits,
+    failure: earlierFailure,
+  } = useFlowDays(flow, figures, against, !isUnfinished);
   const currency = pace?.baseCurrency ?? null;
+  const asked = earlierFailure ? 'failed' : 'waiting';
 
   const labelOf = (picked: ReadingDay | null) => {
     if (isLeftOver && picked) return `Left over so far, to ${dayLabel(picked.date)}`;
@@ -123,25 +123,25 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
     if (!pace || !reading) return <DeltaBone />;
     if (!day || !reading.counted) return `No data for ${period.name} yet`;
     if (!day.known) return `No data for ${longDayLabel(day.date)}`;
-    if (isLeftOver && period.isRunning) return comparedOnceEnded(period);
-    if (isUnfinished && through) return `Your data ends on ${longDayLabel(through)}`;
-    const other = against.choice ?? against.name;
-    if (earlier.isLoading) return <DeltaBone />;
-    if (earlier.retry)
+    if (isUnfinished && through)
       return (
-        <span>
-          {"Couldn't compare with "}
-          {other}
-          <InlineAction onClick={() => void earlier.retry?.()}>Try again</InlineAction>
-        </span>
+        <UnfinishedNote
+          text={
+            period.isRunning
+              ? comparedOnceEnded(period)
+              : `Your data ends on ${longDayLabel(through)}`
+          }
+          missing={missingDaysNotes(pace.scope.missingDays, notes.names)}
+        />
       );
-    if (against.value === 'usual' && reading.comparison === 'compared' && day !== reading.counted)
-      return <span>Only the total is compared with {other}</span>;
-    const whole = comparedPace(pace, 'usual') ?? comparedPace(pace, against.value);
+    const isOnlyTheTotal =
+      against.value === 'usual' && reading.comparison === 'compared' && day !== reading.counted;
+    const settled = isOnlyTheTotal ? 'only-the-total' : undefined;
     return (
       <Comparison
         moreIsGood
         comparison={reading.comparison}
+        progress={waits ? asked : settled}
         compared={day.compared}
         through={day.through}
         missingDays={pace.scope.missingDays}
@@ -149,7 +149,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
         currency={currency}
         names={notes.names}
         against={against}
-        wholePeriod={whole?.whole}
+        wholePeriod={reading.comparedWhole}
       />
     );
   };
@@ -187,12 +187,15 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
       figuresAtRest={
         isLeftOver && period.isRunning && pace && <LeftOverSoFar pace={pace} chosen={accounts} />
       }
+      figureRoom={<LeftOverRoom {...figures} />}
       delta={(day) => (
-        <ReportDelta figures={figures}>
-          <p data-testid={`${flow}-delta`} className={DELTA}>
-            {deltaOf(day)}
-          </p>
-        </ReportDelta>
+        <EarlierDelta
+          figures={figures}
+          failure={day?.known ? earlierFailure : undefined}
+          data-testid={`${flow}-delta`}
+        >
+          {deltaOf(day)}
+        </EarlierDelta>
       )}
     />
   );

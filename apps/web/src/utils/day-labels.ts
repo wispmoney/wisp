@@ -13,9 +13,6 @@ export const hasFourDigitYear = (date: string) => /^\d{4}-/.test(date);
 
 export const dayLabel = (date: string) => format(parseISO(date), 'd MMM');
 
-export const datedLabel = (date: string, near: string) =>
-  format(parseISO(date), date.slice(0, 4) === near.slice(0, 4) ? 'd MMM' : 'd MMM yyyy');
-
 export const longDayLabel = (date: string) => format(parseISO(date), 'd MMMM');
 
 export const momentLabel = (time: number) => format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
