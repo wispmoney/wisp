@@ -67,6 +67,11 @@ function clearOfflineCache() {
   writeStorage('local', CACHE_KEY, null);
 }
 
+export function clearSavedCopies() {
+  clearOfflineCache();
+  if (!hasLeftPage()) clearKnownSizes();
+}
+
 export function hasSavedAccount() {
   return readStorage('local', CACHE_KEY) !== null;
 }
@@ -75,8 +80,7 @@ export function dropSavedData(queryClient: QueryClient, next: Account | null = n
   endPreviousSession(queryClient, next);
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
-  clearOfflineCache();
-  if (!hasLeftPage()) clearKnownSizes();
+  clearSavedCopies();
 }
 
 export function createOfflinePersistence(
