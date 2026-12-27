@@ -157,7 +157,7 @@ for (const {device, use} of [
         await readListAgain(page);
         await expect(transactionList(page).rows).toHaveCount(change.staying);
         await expect(bulk.count).toHaveText('2 not confirmed');
-        await expect(bulk.all).toHaveCount(0);
+        await expect(bulk.all).toBeDisabled();
         for (const [index, name] of change.unconfirmed.entries()) {
           const action = bulk.actions.nth(index);
           await expect(action).toHaveAccessibleName(name);
@@ -343,6 +343,7 @@ test.describe('failures', () => {
     const actionPlaces = async () => Promise.all((await bulk.actions.all()).map(boxOf));
     await bulk.closeSheet();
     const places = await actionPlaces();
+    const all = await boxOf(bulk.all);
     await TAG.choose(bulk);
     const release = await holdRequests(page, TAG.url, {
       then: (route) => fulfillError(route, 422),
@@ -353,6 +354,8 @@ test.describe('failures', () => {
       await expect(bulk.sheet).toHaveCount(0);
       await expect(bulk.state).toHaveAccessibleName('Saving…');
       expect(layoutShifts(places, await actionPlaces())).toEqual([]);
+      await expect(bulk.all).toBeDisabled();
+      expect(await boxOf(bulk.all)).toEqual(all);
       await expect(bulk.category).toBeDisabled();
       await expect(bulk.totals).toBeDisabled();
       await expect(bulk.cancel).toBeDisabled();

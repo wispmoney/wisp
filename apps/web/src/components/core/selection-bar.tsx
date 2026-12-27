@@ -134,6 +134,21 @@ export function SelectionBar({
   const instead = sent ?? reason;
   const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
+  const allButton = (props: ComponentProps<'button'>) => (
+    <button
+      type='button'
+      className={cn(
+        BAR_BUTTON,
+        'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
+        'disabled:text-ink-quiet disabled:no-underline',
+      )}
+      {...props}
+    >
+      <WidestLabel labels={[all, 'Clear']} className='justify-items-end wide:justify-items-center'>
+        {isAll ? 'Clear' : all}
+      </WidestLabel>
+    </button>
+  );
   return (
     <div
       ref={isFloating ? takeDockPlace : undefined}
@@ -183,22 +198,19 @@ export function SelectionBar({
             >
               {Math.max(matching, selected).toLocaleString()} selected
             </span>
-            <button
-              type='button'
-              onClick={isAll ? onNone : onAll}
-              className={cn(
-                BAR_BUTTON,
-                'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
-              )}
-            >
-              <WidestLabel
-                labels={[all, 'Clear']}
-                className='justify-items-end wide:justify-items-center'
-              >
-                {isAll ? 'Clear' : all}
-              </WidestLabel>
-            </button>
+            {allButton({onClick: isAll ? onNone : onAll})}
           </div>
+          {instead && (
+            <div className='col-start-1 row-start-1 flex h-touch w-0 min-w-full flex-wrap content-start justify-end overflow-y-clip'>
+              <span
+                aria-hidden
+                className='invisible mr-auto h-touch text-bar-count whitespace-nowrap'
+              >
+                {instead}
+              </span>
+              {allButton({disabled: true})}
+            </div>
+          )}
         </div>
       </div>
       <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5 wide:max-roomy:short:border-t wide:max-roomy:short:border-l-0 wide:max-roomy:short:pt-1 wide:max-roomy:short:pl-0'>
