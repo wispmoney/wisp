@@ -571,41 +571,24 @@ test('a message above a button moves nothing on one line, and moves the button o
 test.describe('by touch', () => {
   test.use({viewport: PHONE, hasTouch: true, isMobile: true});
 
-  const countVibrations = async (page: Page) => {
-    await page.addInitScript(() => {
-      const vibrations: unknown[] = [];
-      Object.assign(window, {vibrations});
-      Object.defineProperty(navigator, 'vibrate', {
-        value: (pattern: unknown) => vibrations.push(pattern),
-      });
-    });
-    return () =>
-      page.evaluate(() => (window as unknown as {vibrations: unknown[]}).vibrations.length);
-  };
-
-  test('choosing another option vibrates once; the current one just closes the sheet', async ({
+  test('choosing another option changes the value; the current one just closes the sheet', async ({
     page,
   }) => {
-    const vibrations = await countVibrations(page);
     await openCatalogue(page);
     const field = sample(page, 'select-text').getByRole('button', {name: 'Reminder'});
     await field.tap();
     await layer(page).getByRole('button', {name: '1 day before'}).tap();
     await expect(layer(page)).toHaveCount(0);
-    expect(await vibrations()).toBe(0);
     await field.tap();
     await layer(page).getByRole('button', {name: '3 days before'}).tap();
     await expect(field).toHaveAccessibleName('Reminder 3 days before');
-    expect(await vibrations()).toBe(1);
   });
 
   test('the current option of a long list just closes the sheet', async ({page}) => {
-    const vibrations = await countVibrations(page);
     await openCatalogue(page);
     await sample(page, 'select-field-long').getByRole('button').tap();
     await layer(page).getByRole('option', {selected: true}).tap();
     await expect(layer(page)).toHaveCount(0);
-    expect(await vibrations()).toBe(0);
   });
 });
 

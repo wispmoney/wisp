@@ -1,8 +1,7 @@
 import {Check, ChevronRight, LoaderCircle} from 'lucide-react';
-import {type ComponentProps, type ReactNode, useRef} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {LineBone} from './line-bone';
@@ -203,11 +202,8 @@ export function Choice({
   className,
   children,
   onClick,
-  onPointerDown,
-  onKeyDown,
   ...props
 }: ChoiceProps) {
-  const pointerType = useRef('');
   return (
     <button
       type='button'
@@ -220,19 +216,7 @@ export function Choice({
         locked === 'off' && 'opacity-50',
         className,
       )}
-      onPointerDown={(event) => {
-        pointerType.current = event.pointerType;
-        onPointerDown?.(event);
-      }}
-      onKeyDown={(event) => {
-        pointerType.current = '';
-        onKeyDown?.(event);
-      }}
-      onClick={(event) => {
-        if (locked) return;
-        selectionHaptic(pointerType.current);
-        onClick?.(event);
-      }}
+      onClick={locked ? undefined : onClick}
       {...props}
     >
       <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure}>

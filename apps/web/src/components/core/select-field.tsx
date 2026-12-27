@@ -1,9 +1,8 @@
 import {ChevronDown} from 'lucide-react';
-import {Fragment, type MouseEvent, type ReactNode, type Ref, useId, useRef, useState} from 'react';
+import {Fragment, type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
@@ -62,7 +61,6 @@ export function SelectField(props: SelectFieldProps) {
   const lineId = `${id}-line`;
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const pointerType = useRef('');
   const chosen = options.find((option) => option.value === value);
   const current = shown ?? chosen?.label;
   const mark =
@@ -147,29 +145,14 @@ export function SelectField(props: SelectFieldProps) {
   ) : (
     <Menu title={label} open={open} onOpenChange={changeOpen} trigger={trigger}>
       <MenuStartsAtChosen>
-        <div
-          onPointerDownCapture={(event) => {
-            pointerType.current = event.pointerType;
-          }}
-          onKeyDownCapture={() => {
-            pointerType.current = '';
-          }}
-        >
-          <MenuRadioGroup
-            value={value ?? ''}
-            onValueChange={(next) => {
-              if (next !== value) selectionHaptic(pointerType.current);
-              choose(next);
-            }}
-          >
-            {options.map((option) => (
-              <Fragment key={option.value}>
-                {option.startsGroup && <MenuDivider />}
-                <MenuRadioItem value={option.value}>{option.label}</MenuRadioItem>
-              </Fragment>
-            ))}
-          </MenuRadioGroup>
-        </div>
+        <MenuRadioGroup value={value ?? ''} onValueChange={choose}>
+          {options.map((option) => (
+            <Fragment key={option.value}>
+              {option.startsGroup && <MenuDivider />}
+              <MenuRadioItem value={option.value}>{option.label}</MenuRadioItem>
+            </Fragment>
+          ))}
+        </MenuRadioGroup>
       </MenuStartsAtChosen>
     </Menu>
   );

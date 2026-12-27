@@ -12,7 +12,6 @@ import {
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
@@ -111,7 +110,6 @@ export function SearchList(props: SearchListProps) {
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
-  const pointerType = useRef('');
   const list = useKeptPlace(query, saves !== undefined && folded?.open !== false);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
@@ -119,8 +117,6 @@ export function SearchList(props: SearchListProps) {
     (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
-    const isNew = props.multiple || (next as SearchItem | null)?.value !== props.value;
-    if (isNew) selectionHaptic(pointerType.current);
     if (saves) return;
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
@@ -137,9 +133,8 @@ export function SearchList(props: SearchListProps) {
     event.stopPropagation();
     clear();
   };
-  const pick = (value: string, checked: boolean) => {
+  const pick = (value: string) => {
     if (props.multiple || !saves || saves.locked?.(value)) return;
-    if (!checked) selectionHaptic(pointerType.current);
     props.onValueChange(value);
   };
   const option = (item: SearchItem) => {
@@ -155,7 +150,7 @@ export function SearchList(props: SearchListProps) {
         {...(saves && {
           'aria-selected': checked,
           'aria-disabled': locked ? true : undefined,
-          onClick: () => pick(item.value, checked),
+          onClick: () => pick(item.value),
         })}
         className={cn(
           CHOICE,
@@ -248,18 +243,7 @@ export function SearchList(props: SearchListProps) {
       highlightItemOnHover={false}
       onItemHighlighted={showHighlighted}
     >
-      <div
-        ref={list}
-        data-search-list
-        data-fills={fills || undefined}
-        className='flow-root'
-        onPointerDownCapture={(event) => {
-          pointerType.current = event.pointerType;
-        }}
-        onKeyDownCapture={() => {
-          pointerType.current = '';
-        }}
-      >
+      <div ref={list} data-search-list data-fills={fills || undefined} className='flow-root'>
         <div className={cn(PINNED, 'pb-1.5')}>
           <SearchField
             label={label}
