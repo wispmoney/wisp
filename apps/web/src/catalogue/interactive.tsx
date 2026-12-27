@@ -328,7 +328,7 @@ function HeldLayersDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<'waiting' | 'shown'>();
   const close = () => setOpen(undefined);
-  const layer = {title: 'New access token', opener, onClose: close};
+  const layer = {title: 'New access token', onClose: close};
   return (
     <div className='flex flex-wrap gap-3'>
       <Button
@@ -351,12 +351,12 @@ function HeldLayersDemo() {
       >
         Show a new token
       </Button>
-      <Layer {...layer} centred locked open={open === 'waiting'}>
+      <Layer {...layer} opener={opener} centred locked open={open === 'waiting'}>
         <Button variant='text' onClick={close}>
           The answer arrives
         </Button>
       </Layer>
-      <Layer {...layer} centred showsOnce open={open === 'shown'}>
+      <Layer {...layer} opener={opener} centred showsOnce open={open === 'shown'}>
         <Button variant='text' onClick={close}>
           Done
         </Button>
