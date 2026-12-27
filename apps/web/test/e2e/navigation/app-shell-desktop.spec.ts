@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {BankTransactionReviewCounts} from '@wisp/contracts';
 
 import {HOME_NOW} from '../../data/home-bank-data.data';
 import {
@@ -11,7 +12,7 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
   animationsSettled,
@@ -21,6 +22,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
+  marksInTheWay,
   pageColumn,
   pageScroller,
   setTextSize,
@@ -32,6 +34,7 @@ import {themeColour} from '../../utils/panel-chart';
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
+const REVIEW_COUNTS = '**/review-counts';
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 const pages = [
@@ -107,15 +110,15 @@ test.describe('the top bar', () => {
   });
 
   for (const width of [1000, 1440])
-    test(`at ${width}px, no page in the bar moves when the uncategorized count arrives or fails to`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 700});
-      const links = sidebar(page).navigation.getByRole('link');
-      const places = async () => Promise.all((await links.all()).map(boxOf));
-      for (const size of ['100%', '150%']) {
+    for (const size of ['100%', '150%'])
+      test(`at ${width}px with ${size} text, the pages in the bar keep equal gaps while the uncategorized count loads, stands between them or fails to load`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width, height: 700});
         await setTextSize(page, size);
-        const release = await holdRequests(page, /\/review-counts$/);
+        const links = sidebar(page).navigation.getByRole('link');
+        const places = async () => Promise.all((await links.all()).map(boxOf));
+        const release = await holdRequests(page, REVIEW_COUNTS);
         await page.goto('/transactions');
         let before;
         try {
@@ -125,16 +128,48 @@ test.describe('the top bar', () => {
         } finally {
           release();
         }
-        await expect(links.nth(1)).toHaveAccessibleName('Transactions, 3 uncategorized');
-        expect(layoutShifts(before, await places())).toEqual([]);
+        const words = await Promise.all(
+          ['Home', 'Transactions', 'Trends', 'Upcoming'].map((name) =>
+            boxOf(sidebar(page).navigation.getByText(name, {exact: true})),
+          ),
+        );
+        const gaps = words.map(({x, width}, at) => before[at + 1].x - x - width);
+        expect(gaps[0]).toBeGreaterThan(20);
+        expect(
+          layoutShifts(
+            gaps,
+            gaps.map(() => gaps[0]),
+          ),
+        ).toEqual([]);
+
+        for (const [uncategorized, shown] of [
+          [0, null],
+          [1, '1'],
+          [12, '12'],
+          [250, '99+'],
+        ] as const) {
+          await page.unrouteAll();
+          await mockApi<BankTransactionReviewCounts>(page, REVIEW_COUNTS, {
+            ...EMPTY_REVIEW_COUNTS,
+            uncategorized,
+          });
+          await page.reload();
+          await expect(links.nth(1)).toHaveAccessibleName(
+            shown ? `Transactions, ${uncategorized} uncategorized` : 'Transactions',
+          );
+          expect(layoutShifts(before, await places())).toEqual([]);
+          const counts = links.nth(1).locator('[data-nav-mark]');
+          await expect(counts).toHaveText(shown ? [shown] : []);
+          expect(await marksInTheWay(sidebar(page).navigation)).toEqual([]);
+          await expectNoHorizontalOverflow(page);
+        }
+
         await page.unrouteAll();
-        await errorReply(page, /\/review-counts$/, {status: 404});
+        await errorReply(page, REVIEW_COUNTS, {status: 404});
         await page.reload();
         await expect(page.getByRole('alert')).toContainText("Couldn't load what's uncategorized.");
         expect(layoutShifts(before, await places())).toEqual([]);
-        await page.unrouteAll();
-      }
-    });
+      });
 
   test('underlines the open page in the action colour, or with a thicker line in the text colour where the browser forces colours, and a hovered item takes the action colour', async ({
     page,

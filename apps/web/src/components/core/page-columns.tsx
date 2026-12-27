@@ -85,7 +85,7 @@ export function SideColumn({
 }) {
   return (
     <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
-      <aside aria-label={label} className={cn('flex flex-col', !scrolls && 'sticky top-6')}>
+      <aside aria-label={label} className={cn('flex flex-col', !scrolls && 'sticky top-page-top')}>
         {children}
       </aside>
     </div>
