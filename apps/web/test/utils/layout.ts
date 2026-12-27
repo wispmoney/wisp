@@ -687,6 +687,18 @@ export const smallTargets = (scope: Locator) =>
       .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
   );
 
+export const marksInTheWay = (navigation: Locator) =>
+  navigation.getByRole('link').evaluateAll((links) =>
+    links.slice(1).flatMap((next, before) => {
+      const link = links[before];
+      const mark = link.querySelector('[data-nav-mark]');
+      if (!mark) return [];
+      const outline = parseFloat(getComputedStyle(next, '::after').left);
+      const {right} = mark.getBoundingClientRect();
+      return right < next.getBoundingClientRect().left + outline ? [] : [link.textContent];
+    }),
+  );
+
 export const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();

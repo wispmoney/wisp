@@ -276,7 +276,7 @@ for (const [width, text, atSize, held] of [
     expect(layoutShifts(trends[held], upcoming[held])).toEqual([]);
   });
 
-test('starts the title at the same place on Transactions, Upcoming and Trends, level with the column beside it, at usual and large text', async ({
+test('starts the title at the same place on Transactions, Upcoming and Trends, level with the column beside it, which stays there as the page scrolls', async ({
   page,
   bankData,
 }) => {
@@ -292,16 +292,18 @@ test('starts the title at the same place on Transactions, Upcoming and Trends, l
   for (const path of ['/upcoming', '/trends'])
     expect(layoutShifts(transactions, await titleAt(path)), path).toEqual([]);
 
-  for (const path of ['/', '/transactions']) {
-    await page.goto(path);
-    await expectLoaded(page);
-    for (const atSize of [atUsualText, atLargeText])
-      await atSize(page, async () => {
-        const {y} = await boxOf(page.getByRole('main').getByTestId('page-content'));
-        const side = page.getByRole('complementary').filter({visible: true});
-        expect((await boxOf(side)).y - y, path).toBe(24);
-      });
-  }
+  await page.goto('/transactions');
+  await expectLoaded(page);
+  const side = page.getByRole('complementary').filter({visible: true});
+  for (const atSize of [atUsualText, atLargeText])
+    await atSize(page, async () => {
+      const title = await boxOf(page.getByRole('heading', {level: 1}));
+      const beside = await boxOf(side);
+      expect(beside.y).toBe(title.y);
+      await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 200));
+      expect(layoutShifts(beside, await boxOf(side))).toEqual([]);
+      await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
+    });
 });
 
 test('keeps the title row of Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and the total once its figure scrolls under', async ({

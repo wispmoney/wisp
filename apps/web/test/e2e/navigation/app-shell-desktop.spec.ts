@@ -22,6 +22,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
+  marksInTheWay,
   pageColumn,
   pageScroller,
   setTextSize,
@@ -159,10 +160,8 @@ test.describe('the top bar', () => {
           expect(layoutShifts(before, await places())).toEqual([]);
           const counts = links.nth(1).locator('[data-nav-mark]');
           await expect(counts).toHaveText(shown ? [shown] : []);
-          const ends = await counts.evaluateAll((all) =>
-            all.map((count) => count.getBoundingClientRect().right),
-          );
-          expect(Math.max(0, ...ends)).toBeLessThan(before[2].x - 4);
+          expect(await marksInTheWay(sidebar(page).navigation)).toEqual([]);
+          await expectNoHorizontalOverflow(page);
         }
 
         await page.unrouteAll();

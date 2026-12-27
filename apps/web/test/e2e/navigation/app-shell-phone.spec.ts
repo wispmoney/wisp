@@ -447,7 +447,11 @@ for (const width of [320, 390, 1000, 1440]) {
         links
           .filter((link) => {
             const box = link.getBoundingClientRect();
-            return [...link.querySelectorAll('span:not(.sr-only)')].some((span) => {
+            return [
+              ...link.querySelectorAll(
+                'span:not(.sr-only, [data-nav-mark], :has(> [data-nav-mark]))',
+              ),
+            ].some((span) => {
               const inner = span.getBoundingClientRect();
               return (
                 inner.width > 0 && (inner.left < box.left - 0.5 || inner.right > box.right + 0.5)
