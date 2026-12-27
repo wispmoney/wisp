@@ -27,6 +27,7 @@ import {
   boxOf,
   brokenAmounts,
   cellStarts,
+  expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
@@ -99,7 +100,8 @@ for (const {width, sorted, path} of [
     try {
       await page.goto(path);
       const row = page.locator('[data-transaction-row]').first();
-      await expect(row).toBeVisible();
+      await expect(row).toContainText('-€1,234,567.89');
+      await expectLoaded(page.getByRole('main'));
       await wheelIntoView(page, page.locator('[data-list-end]'));
       const line = page.locator('[data-list-end] [data-bone-row] > div').first();
       await expect(line).toBeVisible();
