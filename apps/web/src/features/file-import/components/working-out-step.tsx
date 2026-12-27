@@ -2,6 +2,7 @@ import {Button} from '@/components/core/button';
 import {PreviewRowBones} from '@/components/core/preview-row';
 import {StepHint} from '@/components/core/step-page';
 
+import {PREVIEW_COPY} from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
@@ -26,7 +27,9 @@ export function WorkingOutStep({
       description={<FileWords files={[file]} />}
       body={
         <>
-          <StepHint working>Working out the columns…</StepHint>
+          <StepHint working keepsRoomFor={PREVIEW_COPY}>
+            Working out the columns…
+          </StepHint>
           <PreviewRowBones count={SHOWN_ROWS} />
         </>
       }

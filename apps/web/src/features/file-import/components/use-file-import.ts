@@ -2,6 +2,7 @@ import {isCancelledError, useQuery, useQueryClient} from '@tanstack/react-query'
 import type {
   BankConnection,
   BankImportAccountQuestion,
+  BankImportCorrectedLayoutProposal,
   BankImportErrorCode,
   BankImportLayoutProposal,
   BankImportPreview,
@@ -216,6 +217,8 @@ export function useFileImport(place: ImportPlace) {
   const firstRunRef = useRef(false);
   const bankRef = useRef<PickedBankId>(null);
   const showsCurrent = useCallback(() => openRef.current && importedRef.current === null, []);
+  // apps/web/docs/file-import.md, "File import screens": an answer counts only while the step it was asked from is current.
+  const isShown = useCallback((step: ImportStep) => currentRef.current === step, []);
   const putCurrent = useCallback((next: ImportStep) => {
     currentRef.current = next;
     setCurrentState(next);
@@ -590,80 +593,59 @@ export function useFileImport(place: ImportPlace) {
   const correctColumns = useCallback(
     async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
       const {files, file, proposal} = step;
-      const isLeft = () => {
-        const now = currentRef.current;
-        return now.kind !== 'change' || now.proposal !== proposal;
-      };
       try {
         const corrected = await correctLayout({
           proposalId: proposal.id,
           file: files[file - 1],
           mapping,
         });
-        if (isLeft()) return;
+        if (!isShown(step)) return;
         const read = checkOf({...step, proposal: {...proposal, ...corrected}});
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
-        if (isLeft()) return;
+        if (!isShown(step)) return;
         const refused = toFailure(error, {mapper, file});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
         showFailure(refused, files, refused.mapFile !== null);
       }
     },
-    [advance, correctLayout, keepTyped, mapper, showFailure],
-  );
-
-  const saveWhatIsShown = useCallback(
-    async (
-      step: ColumnsStep,
-      request: ConfirmBankImportLayoutProposalRequest,
-      isLeft: () => boolean,
-    ) => {
-      const {files, file, proposal} = step;
-      const save = () =>
-        confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
-      try {
-        await save();
-      } catch (error) {
-        const isChanged = error instanceof HttpError && errorCode(error, ['preview_changed']);
-        if (!isChanged) throw error;
-        const {mapping} = proposal;
-        const readAgain = await correctLayout({
-          proposalId: proposal.id,
-          file: files[file - 1],
-          mapping: correctionOf(draftOf(mapping), mapping.accountLine),
-        });
-        if (isLeft()) throw error;
-        if (readAgain.version === proposal.version) return save();
-        advance({...step, proposal: {...proposal, ...readAgain}});
-        throw error;
-      }
-    },
-    [advance, confirmLayout, correctLayout],
+    [advance, correctLayout, isShown, keepTyped, mapper, showFailure],
   );
 
   const confirmProposal = useCallback(
-    async (
-      step: Extract<ImportStep, {kind: 'preview'}>,
-      request: ConfirmBankImportLayoutProposalRequest,
-    ) => {
-      const isLeft = () => {
-        const now = currentRef.current;
-        return now.kind !== 'preview' || now.proposal.id !== step.proposal.id;
-      };
+    async (step: ColumnsStep, request: ConfirmBankImportLayoutProposalRequest) => {
+      const {files, file, proposal} = step;
+      const save = () =>
+        confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
+      let readAgain: BankImportCorrectedLayoutProposal | undefined;
       try {
-        await saveWhatIsShown(step, request, isLeft);
+        try {
+          await save();
+        } catch (error) {
+          const isChanged = error instanceof HttpError && errorCode(error, ['preview_changed']);
+          if (!isChanged || !isShown(step)) throw error;
+          const {mapping} = proposal;
+          readAgain = await correctLayout({
+            proposalId: proposal.id,
+            file: files[file - 1],
+            mapping: correctionOf(draftOf(mapping), mapping.accountLine),
+          });
+          if (!isShown(step) || readAgain.version !== proposal.version) throw error;
+          await save();
+        }
       } catch (error) {
-        if (isLeft()) return;
-        const failure = toFailure(error, {mapper, file: step.file});
+        if (!isShown(step)) return;
+        if (readAgain && readAgain.version !== proposal.version)
+          advance({...step, proposal: {...proposal, ...readAgain}});
+        const failure = toFailure(error, {mapper, file});
         if (failure.kind !== 'refused') throw error;
-        showFailure(failure, step.files, failure.mapFile !== null);
+        showFailure(failure, files, failure.mapFile !== null);
         return;
       }
-      if (!isLeft()) await run(step.files, {answered: step});
+      if (isShown(step)) await run(files, {answered: step});
     },
-    [mapper, run, saveWhatIsShown, showFailure],
+    [advance, confirmLayout, correctLayout, isShown, mapper, run, showFailure],
   );
 
   const rejectProposal = useCallback(

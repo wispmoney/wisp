@@ -9,14 +9,17 @@ import {useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TextField} from '@/components/core/field';
+import type {FormMessageContent} from '@/components/core/form-message';
 import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
+import {StepHint} from '@/components/core/step-page';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
 
 import {
   type ColumnsDraft,
+  type Uses,
   amountKind,
   choicesFor,
   chooseUse,
@@ -26,11 +29,12 @@ import {
   draftOf,
   draftProblem,
   holdsDate,
+  misfitWords,
 } from '../utils/columns-draft';
 import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
-import {countsDays, readDate} from '../utils/written-dates';
+import {type DateCell, countsDays, readDate} from '../utils/written-dates';
 import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
@@ -51,14 +55,14 @@ const BALANCE_SIDES = [
   {value: 'before', label: 'Before each transaction'},
 ];
 
-function dateReading({proposal}: ChangeColumnsStepState, draft: ColumnsDraft) {
+function dateCell({proposal}: ChangeColumnsStepState, draft: ColumnsDraft): DateCell | null {
   const {mapping, fileColumns, dateExample} = proposal;
   const column = columnOf(draft, 'date');
   if (column === null) return null;
   const isProposed = mapping.columns.some((one) => one.field === 'date' && one.column === column);
-  if (isProposed) return readDate(dateExample, draft.dateFormat);
+  if (isProposed) return dateExample;
   const {example, ...cell} = fileColumns[column - 1];
-  return example === null ? null : readDate({...cell, written: example}, draft.dateFormat);
+  return example === null ? null : {...cell, written: example};
 }
 
 export function ChangeColumnsStep({
@@ -83,14 +87,16 @@ export function ChangeColumnsStep({
     toast: {title: READ_FAILED, description: 'Try again in a moment.'},
   });
   useEffect(() => trackShown(true), [trackShown]);
-  const reading = dateReading(step, draft);
+  const cell = dateCell(step, draft);
+  const reading = cell && readDate(cell, draft.dateFormat);
   const dateOrders = BANK_IMPORT_DATE_FORMATS.map((value) => ({
     value,
     label: value,
-    detail: reading?.written ? (dateReading(step, {...draft, dateFormat: value})?.read ?? '') : '',
+    detail: (cell && !countsDays(cell) && readDate(cell, value).read) || '',
   }));
-  const problem = draftProblem(draft, reading?.fits === false ? reading.written : null);
+  const problem = draftProblem(draft);
   const said = problem ?? refusal ?? inPlace.text;
+  const misfit = reading?.fits === false ? misfitWords(reading) : null;
   const kind = amountKind(draft);
   const change = (next: ColumnsDraft) => {
     setRefusal(undefined);
@@ -119,7 +125,7 @@ export function ChangeColumnsStep({
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}
-      side={<DateReadings reading={reading} counts={countsDays(proposal.dateExample)} />}
+      side={<DateReadings reading={reading} counts={countsDays(cell ?? proposal.dateExample)} />}
       body={
         <form
           id={formId}
@@ -129,9 +135,9 @@ export function ChangeColumnsStep({
             void show();
           }}
         >
-          <p className='pb-2 font-text text-copy text-pretty text-ink-soft'>
+          <StepHint>
             Compare the examples with your bank&apos;s statement. Change what is wrong.
-          </p>
+          </StepHint>
           <ul className='@container/rows divide-y divide-rule'>
             {proposal.fileColumns.map((column) => (
               <ColumnRow
@@ -198,7 +204,7 @@ export function ChangeColumnsStep({
         </form>
       }
       foot={
-        <StepAction message={said ? {kind: 'failure', text: said} : null}>
+        <StepAction message={messageOf(said, misfit)}>
           <Button
             type='submit'
             form={formId}
@@ -212,6 +218,13 @@ export function ChangeColumnsStep({
       }
     />
   );
+}
+
+const encoded = (uses: Uses) => uses.join('+');
+
+function messageOf(failure: string | undefined, warning: string | null): FormMessageContent | null {
+  if (failure) return {kind: 'failure', text: failure};
+  return warning ? {kind: 'warning', text: warning} : null;
 }
 
 function ColumnRow({
@@ -232,14 +245,21 @@ function ColumnRow({
     example !== null && isDate
       ? readDate({...cell, written: example}, draft.dateFormat)
       : {written: example, read: null};
+  const choices = choicesFor(proposed, draft, column).map((choice) => ({
+    ...choice,
+    value: encoded(choice.uses),
+  }));
   return (
     <ChoiceRow
       label={header ?? `Column ${column}`}
       detail={written ?? read}
-      value={chosenFor(draft, column)}
-      options={choicesFor(proposed, draft, column)}
+      value={encoded(chosenFor(draft, column))}
+      options={choices}
       busy={busy}
-      onChoose={(choice) => onChange(chooseUse(draft, column, choice))}
+      onChoose={(value) => {
+        const chosen = choices.find((choice) => choice.value === value);
+        if (chosen) onChange(chooseUse(draft, column, chosen.uses));
+      }}
     />
   );
 }

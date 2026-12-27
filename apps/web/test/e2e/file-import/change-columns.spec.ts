@@ -1,6 +1,7 @@
 import type {Page, Request, Route} from '@playwright/test';
 import type {
   BankImportCorrectedLayoutProposal,
+  BankImportLayoutError,
   BankImportLayoutProposal,
   CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
@@ -15,7 +16,6 @@ import {
   created,
   importFound,
   importSummary,
-  layoutRefused,
   mockFileImport,
   openImport,
   proposed,
@@ -35,12 +35,22 @@ import {
 import {expectPointers} from '../../utils/mouse-pointer';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
+const CONFIRM = `${API_URL}/bank-imports/layout-proposals/*/confirm`;
 const CORRECTED = `${API_URL}/bank-imports/layout-proposals/*/correct`;
 
 const corrected =
   (fields: Partial<BankImportLayoutProposal> = {}) =>
   (route: Route) =>
     fulfillJson<BankImportCorrectedLayoutProposal>(route, layoutProposal(fields));
+
+const layoutRefused = (
+  statusCode: number,
+  refusal: Parameters<typeof bankImportLayoutErrorMessage>[0],
+) => {
+  const message = bankImportLayoutErrorMessage(refusal);
+  return (route: Route) =>
+    fulfillJson<BankImportLayoutError>(route, {statusCode, message, ...refusal}, statusCode);
+};
 
 const unreadable = layoutRefused(400, {code: 'layout_unreadable'});
 const CHANGED = {code: 'preview_changed'} as const;
@@ -63,6 +73,7 @@ function columnChanges(page: Page) {
     word: (direction: 'out' | 'in') =>
       root.getByRole('textbox', {name: `Word in the file for money ${direction}`}),
     problem: root.getByRole('alert'),
+    warning: root.getByRole('status').filter({hasText: /./}),
     show: root.getByRole('button', {name: 'Show transactions'}),
     async choose(label: string, option: string) {
       await choice(label).click();
@@ -225,10 +236,10 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
   });
 
-  test('a date in another order shows how it would be read, and one that does not fit stops it', async ({
+  test('a date in another order shows how it would be read, and one that does not fit warns while the file can still be read', async ({
     page,
   }) => {
-    const {dialog, changes} = await openColumns(page, {
+    const {check, changes} = await openColumns(page, {
       dateExample: dateExample('03/04/2026', {
         'DD/MM/YYYY': '2026-04-03',
         'MM/DD/YYYY': '2026-03-04',
@@ -242,9 +253,9 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(read).toHaveText('03/04/20264 March 2026');
     await changes.choose('Date order', 'YYYY-MM-DD');
     await expect(read).toHaveText('03/04/2026Not a date');
-    await expect(changes.problem).toHaveText("03/04/2026 doesn't fit this date order.");
-    await expect(changes.show).toBeDisabled();
-    await expect(dialog.getByRole('listitem').filter({hasText: 'Date order'})).toBeVisible();
+    await expect(changes.warning).toHaveText("03/04/2026 doesn't fit this date order.");
+    await changes.show.click();
+    await expect(check.confirm).toBeEnabled();
   });
 
   test('a refused correction says why, keeps every choice, and its room stays through every other try', async ({
@@ -304,6 +315,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const {dialog, changes} = await openColumns(page);
+    await expectLoaded(dialog);
     const rows = changes.list.getByRole('listitem');
     const layout = async () => {
       await animationsSettled(dialog);
@@ -367,6 +379,12 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
         if (column.column <= 2) return {...column, example: '46083', ...dayCount('2026-03-02')};
         if (column.header === 'Soll')
           return {...column, example: '46083', ...dayCount('2026-03-02'), isDayCount: false};
+        if (column.header === 'Verwendungszweck')
+          return {
+            ...column,
+            ...dateExample('02.03.2026', {'DD.MM.YYYY': '2026-03-02'}),
+            example: '02.03.2026',
+          };
         return column;
       }),
     });
@@ -378,6 +396,10 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(changes.row('Valuta')).toContainText('2 March 2026');
     await expect(changes.row('Soll')).toContainText('46083');
     await expect(dialog.getByText('46083')).toHaveCount(1);
+    await changes.choose('Verwendungszweck', 'Date');
+    await expect(changes.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
+    await changes.choose('Buchungstag', 'Date');
+    await expect(changes.dates).toHaveCount(0);
     await page.goBack();
     await expect(check.confirm).toBeEnabled();
     await expect(first).toBeVisible();
@@ -412,6 +434,69 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       columns: shown.columns.map(({header: _header, ...column}) => column),
     });
     expect(api.confirms.map(({version}) => version)).toEqual(['proposed', 'proposed']);
+  });
+
+  test('a late answer to Looks right saves nothing once other columns are on the screen, and those are saved', async ({
+    page,
+  }) => {
+    const {preview} = layoutProposal();
+    const {api, dialog, check, changes, corrections} = await openColumns(page, {
+      answers: [
+        corrected({
+          version: 'corrected',
+          preview: {
+            ...preview,
+            firstRows: [{...preview.firstRows[0], description: 'Sample Books'}],
+          },
+        }),
+        corrected(),
+      ],
+      confirmRefusals: [layoutRefused(409, CHANGED)],
+    });
+    await addDataPage(page).back.click();
+    const release = await holdRequests(page, CONFIRM, {times: 1});
+    const late = page.waitForResponse(CONFIRM);
+    try {
+      await check.confirm.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await reopenImport(page);
+      await changes.open.click();
+      await changes.choose('Valuta', 'Value date');
+      await changes.show.click();
+      await expect(check.rows.first()).toContainText('Sample Books');
+    } finally {
+      release();
+    }
+    await (await late).finished();
+    await check.confirm.click();
+    await importFound(dialog);
+
+    expect(corrections).toHaveLength(1);
+    expect(api.confirms.map(({version}) => version)).toEqual(['proposed', 'corrected']);
+  });
+
+  test('a late answer to Show transactions leaves columns that are being changed again as they are', async ({
+    page,
+  }) => {
+    const {check, changes} = await openColumns(page, {answers: [corrected(), corrected()]});
+    await changes.choose('Valuta', 'Value date');
+    const release = await holdRequests(page, CORRECTED, {times: 1});
+    const late = page.waitForResponse(CORRECTED);
+    try {
+      await changes.show.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).back.click();
+      await changes.open.click();
+      await changes.choose('Valuta', 'Transaction date');
+    } finally {
+      release();
+    }
+    await (await late).finished();
+    await changes.choose('Währung', 'Not used');
+    await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Transaction date');
+    await changes.show.click();
+    await expect(check.confirm).toBeEnabled();
   });
 
   test('columns that read another way by now are shown again before Looks right saves them', async ({
@@ -476,11 +561,11 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     expect(corrections.map((request) => mappingIn(request).accountLine)).toEqual([null, 2]);
   });
 
-  test('a column used for two things says both, and one the file cannot use twice is refused by name', async ({
+  test('a column used for two things says both, and one that cannot hold both is named before anything is sent', async ({
     page,
   }) => {
     const {mapping} = layoutProposal();
-    const {changes, corrections} = await openColumns(page, {
+    const {check, changes, corrections} = await openColumns(page, {
       mapping: {
         ...mapping,
         columns: [
@@ -494,16 +579,19 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
         ],
         balance: 'after',
       },
-      answers: [layoutRefused(400, {code: 'column_used_twice', column: 6})],
     });
     await expect(changes.choice('Buchungstag')).toHaveText('Date and pending');
     await expect(changes.choice('Verwendungszweck')).toHaveText('Name and description');
     await expect(changes.choice('Haben')).toHaveText('Money in and balance');
-    await changes.show.click();
-
     await expect(changes.problem).toHaveText(
       'Column 6 is chosen twice. Choose one thing for each column.',
     );
+    await expect(changes.show).toBeDisabled();
+    await changes.choose('Haben', 'Money in');
+    await expect(changes.problem).toHaveText('');
+    await changes.show.click();
+
+    await expect(check.confirm).toBeEnabled();
     expect(corrections).toHaveLength(1);
   });
 

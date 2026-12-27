@@ -135,6 +135,32 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
   });
 
+  for (const width of [1000, 1440]) {
+    test(`at ${width} px the rows arrive where their grey ones stood while the columns were worked out`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      let answer!: () => void;
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      const {dialog} = await dropUnknownLayout(page, {held});
+      const bone = dialog.locator('[data-preview-bones] > *').first();
+      let before;
+      try {
+        await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+        await expect(bone).toBeAttached();
+        await animationsSettled(dialog);
+        before = await boxOf(bone);
+      } finally {
+        answer();
+      }
+      const {rows} = columnCheck(page);
+      await expect(rows).toHaveCount(7);
+      await animationsSettled(dialog);
+      const {x, y} = await boxOf(rows.first());
+      expect(layoutShifts({x: before.x, y: before.y}, {x, y})).toEqual([]);
+    });
+  }
+
   test('how the file is read is folded, and names the columns, their headings, the account line and the dates', async ({
     page,
   }) => {

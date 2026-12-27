@@ -6,7 +6,7 @@ import {
 import {format, parseISO} from 'date-fns';
 
 export type DateReading = {written: string | null; read: string | null; fits: boolean};
-type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>;
+export type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>;
 
 const inFull = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 

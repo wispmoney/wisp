@@ -512,6 +512,8 @@ function Ways() {
   );
 }
 
+const ROWS_HINT = `These are the first rows of ${LONG_NAME}, as they would be imported.`;
+
 function FileParts() {
   return (
     <Specimens>
@@ -655,6 +657,14 @@ function FileParts() {
         </div>
         <div data-sample='step-hint-working'>
           <StepHint working>Reading the file…</StepHint>
+        </div>
+        <div data-sample='step-hint-plain'>
+          <StepHint>{ROWS_HINT}</StepHint>
+        </div>
+        <div data-sample='step-hint-room'>
+          <StepHint working keepsRoomFor={ROWS_HINT}>
+            Reading the file…
+          </StepHint>
         </div>
       </Specimen>
       <Specimen state='A single step'>

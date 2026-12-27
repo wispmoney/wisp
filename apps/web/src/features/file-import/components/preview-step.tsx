@@ -11,6 +11,7 @@ import {Fold} from '@/components/core/fold';
 import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
 import {StepAction} from '@/components/core/step-form';
+import {StepHint} from '@/components/core/step-page';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
@@ -21,6 +22,7 @@ import {
   DATE_CHECK_COPY,
   END_CHECK_COPY,
   OTHER_BANK,
+  PREVIEW_COPY,
   guessedBankChoice,
   mappingFacts,
   previewWords,
@@ -122,9 +124,7 @@ export function PreviewStep({
       }
       body={
         <>
-          <p id={listId} className='pb-2 font-text text-copy text-pretty text-ink-soft'>
-            These are the first and last transactions of your file, as they would be imported.
-          </p>
+          <StepHint id={listId}>{PREVIEW_COPY}</StepHint>
           <PreviewList
             preview={preview}
             currency={currencyNeeded ? currency : null}

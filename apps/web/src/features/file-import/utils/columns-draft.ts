@@ -6,13 +6,16 @@ import {
   type BankImportLayoutMapping,
   type CorrectBankImportLayoutProposalRequest,
   bankImportLayoutErrorMessage,
+  mayShareLayoutColumn,
 } from '@wisp/contracts';
 
 import {fieldName} from './layout-mapping';
+import type {DateReading} from './written-dates';
 
 type Direction = 'moneyIn' | 'moneyOut';
 type NameField = 'counterparty' | 'counterpartyAccount';
-export type ColumnUse = BankImportLayoutField | `${NameField}:${Direction}`;
+type ColumnUse = BankImportLayoutField | `${NameField}:${Direction}`;
+export type Uses = readonly ColumnUse[];
 type UsedColumn = {column: number; use: ColumnUse};
 
 export type ColumnsDraft = {
@@ -28,8 +31,6 @@ const ONE_AMOUNT: readonly ColumnUse[] = ['amount', 'direction'];
 const TWO_AMOUNTS: readonly ColumnUse[] = ['moneyOut', 'moneyIn'];
 const DATES: readonly ColumnUse[] = ['date', 'transactionDate', 'valueDate', 'settlementDate'];
 const MAY_REPEAT: ColumnUse = 'description';
-
-const NOT_USED = '';
 
 const fieldOf = (use: ColumnUse) => use.split(':')[0] as BankImportLayoutField;
 const directionOf = (use: ColumnUse) => use.split(':')[1] as Direction | undefined;
@@ -49,10 +50,12 @@ const STARTS_GROUP: readonly ColumnUse[] = [
   'description',
 ];
 
-const COLUMN_USES = [
-  {value: NOT_USED, label: 'Not used'},
+type Choice = {uses: Uses; label: string; startsGroup?: boolean};
+
+const ONE_USE: readonly Choice[] = [
+  {uses: [], label: 'Not used'},
   ...USES.map((use) => ({
-    value: use,
+    uses: [use],
     label: labelOf(use),
     startsGroup: STARTS_GROUP.includes(use),
   })),
@@ -77,32 +80,35 @@ const uses = ({used}: ColumnsDraft, use: ColumnUse) => used.some((one) => one.us
 export const columnOf = ({used}: ColumnsDraft, use: ColumnUse) =>
   used.find((one) => one.use === use)?.column ?? null;
 
-const AND = '+';
-const partsOf = (choice: string) => (choice === NOT_USED ? [] : choice.split(AND)) as ColumnUse[];
-const withPending = (use: ColumnUse) => [use, 'pending'].join(AND);
+const isSame = (one: Uses, other: Uses) =>
+  one.length === other.length && one.every((use, index) => use === other[index]);
 
-export function chosenFor(draft: ColumnsDraft, column: number) {
+export function chosenFor(draft: ColumnsDraft, column: number): Uses {
   const all = usesOf(draft, column);
-  return USES.filter((use) => all.includes(use)).join(AND);
+  return USES.filter((use) => all.includes(use));
 }
 
-export function choicesFor(proposed: BankImportLayoutMapping, draft: ColumnsDraft, column: number) {
+export function choicesFor(
+  proposed: BankImportLayoutMapping,
+  draft: ColumnsDraft,
+  column: number,
+): Choice[] {
   const held = [chosenFor(draftOf(proposed), column), chosenFor(draft, column)];
-  const marksPending = held.some((choice) => partsOf(choice).includes('pending'));
-  const shared = new Set([
-    ...(marksPending ? DATES : DATES.slice(0, 1)).map(withPending),
-    ...held.filter((choice) => partsOf(choice).length > 1),
-  ]);
-  return COLUMN_USES.flatMap((one) => [
+  const marksPending = held.some((uses) => uses.includes('pending'));
+  const shared = [
+    ...(marksPending ? DATES : DATES.slice(0, 1)).map((use): Uses => [use, 'pending']),
+    ...held.filter((uses) => uses.length > 1),
+  ].filter((uses, index, all) => all.findIndex((other) => isSame(uses, other)) === index);
+  return ONE_USE.flatMap((one): Choice[] => [
     one,
-    ...[...shared]
-      .filter((choice) => partsOf(choice)[0] === one.value)
-      .map((choice) => ({value: choice, label: nameOf(choice)})),
+    ...shared
+      .filter(([first]) => first === one.uses[0])
+      .map((uses) => ({uses, label: nameOf(uses)})),
   ]);
 }
 
-function nameOf(choice: string) {
-  const [first, ...others] = partsOf(choice).map(labelOf);
+function nameOf(uses: Uses) {
+  const [first, ...others] = uses.map(labelOf);
   return [first, ...others.map((name) => name.charAt(0).toLowerCase() + name.slice(1))].join(
     ' and ',
   );
@@ -119,9 +125,8 @@ function excludes(chosen: ColumnUse, other: ColumnUse) {
   return isSplitName && (directionOf(chosen) === undefined) !== (directionOf(other) === undefined);
 }
 
-export function chooseUse(draft: ColumnsDraft, column: number, choice: string): ColumnsDraft {
-  if (choice === chosenFor(draft, column)) return draft;
-  const chosen = partsOf(choice);
+export function chooseUse(draft: ColumnsDraft, column: number, chosen: Uses): ColumnsDraft {
+  if (isSame(chosen, chosenFor(draft, column))) return draft;
   const kept = draft.used.filter(
     (one) => one.column !== column && !chosen.some((use) => excludes(use, one.use)),
   );
@@ -161,7 +166,8 @@ export function correctionOf(
   };
 }
 
-const said = (code: BankImportLayoutErrorCode) => bankImportLayoutErrorMessage({code});
+const said = (code: BankImportLayoutErrorCode, column?: number) =>
+  bankImportLayoutErrorMessage({code, column});
 
 function amountProblem(draft: ColumnsDraft) {
   const kind = amountKind(draft);
@@ -186,12 +192,21 @@ function nameProblem(draft: ColumnsDraft) {
   return null;
 }
 
-export function draftProblem(draft: ColumnsDraft, misfit: string | null) {
+function sharingProblem(draft: ColumnsDraft) {
+  const column = draft.used.find(
+    (one) => !mayShareLayoutColumn(usesOf(draft, one.column).map(fieldOf)),
+  )?.column;
+  return column === undefined ? null : said('column_used_twice', column);
+}
+
+export const misfitWords = ({written}: DateReading) => `${written} doesn't fit this date order.`;
+
+export function draftProblem(draft: ColumnsDraft) {
   if (!uses(draft, 'date')) return said('date_column_missing');
   return (
     amountProblem(draft) ??
     nameProblem(draft) ??
-    (uses(draft, 'balance') && draft.balance === null ? said('balance_side_missing') : null) ??
-    (misfit === null ? null : `${misfit} doesn't fit this date order.`)
+    sharingProblem(draft) ??
+    (uses(draft, 'balance') && draft.balance === null ? said('balance_side_missing') : null)
   );
 }

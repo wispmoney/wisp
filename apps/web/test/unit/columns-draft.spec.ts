@@ -74,40 +74,40 @@ describe('columns turned into choices and back', () => {
       ...rest,
       columns: withoutHeaders,
     });
-    expect(draftProblem(draftOf(sent), null)).toBeNull();
+    expect(draftProblem(draftOf(sent))).toBeNull();
   });
 });
 
 test('a use is taken from the column that had it, except a description', () => {
-  let draft = chooseUse(draftOf(SIGNED), 4, 'counterparty');
-  expect([chosenFor(draft, 3), chosenFor(draft, 4)]).toEqual(['', 'counterparty']);
-  draft = chooseUse(chooseUse(draft, 5, 'description'), 6, 'description');
-  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual(['description', 'description']);
+  let draft = chooseUse(draftOf(SIGNED), 4, ['counterparty']);
+  expect([chosenFor(draft, 3), chosenFor(draft, 4)]).toEqual([[], ['counterparty']]);
+  draft = chooseUse(chooseUse(draft, 5, ['description']), 6, ['description']);
+  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual([['description'], ['description']]);
 });
 
 test('two amount columns replace the one with the amount, and the other way round', () => {
-  let draft = chooseUse(draftOf(SIGNED), 5, 'moneyOut');
-  expect(chosenFor(draft, 2)).toBe('');
-  expect(draftProblem(draft, null)).toBe('Choose the money out and money in columns.');
-  draft = chooseUse(draft, 6, 'moneyIn');
+  let draft = chooseUse(draftOf(SIGNED), 5, ['moneyOut']);
+  expect(chosenFor(draft, 2)).toEqual([]);
+  expect(draftProblem(draft)).toBe('Choose the money out and money in columns.');
+  draft = chooseUse(draft, 6, ['moneyIn']);
   expect(correctionOf(draft, null)).toMatchObject({amount: 'debitCredit', direction: null});
-  expect(draftProblem(draft, null)).toBeNull();
-  draft = chooseUse(draft, 2, 'amount');
-  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual(['', '']);
+  expect(draftProblem(draft)).toBeNull();
+  draft = chooseUse(draft, 2, ['amount']);
+  expect([chosenFor(draft, 5), chosenFor(draft, 6)]).toEqual([[], []]);
   expect(correctionOf(draft, null).amount).toBe('signed');
 });
 
 test('an account column replaces the account line, which comes back once that column is let go', () => {
-  const draft = chooseUse(draftOf({...SIGNED, accountLine: 2}), 4, 'account');
+  const draft = chooseUse(draftOf({...SIGNED, accountLine: 2}), 4, ['account']);
   expect(correctionOf(draft, 2).accountLine).toBeNull();
-  expect(correctionOf(chooseUse(draft, 4, ''), 2).accountLine).toBe(2);
+  expect(correctionOf(chooseUse(draft, 4, []), 2).accountLine).toBe(2);
 });
 
 test('the balance side goes only with a balance column', () => {
   const draft = draftOf(
     mapping([used('date', 1), used('amount', 2), used('balance', 3)], {balance: 'after'}),
   );
-  expect(correctionOf(chooseUse(draft, 3, ''), null).balance).toBeNull();
+  expect(correctionOf(chooseUse(draft, 3, []), null).balance).toBeNull();
 });
 
 test('a date column marks pending rows only while its choice says so', () => {
@@ -115,16 +115,18 @@ test('a date column marks pending rows only while its choice says so', () => {
   const draft = draftOf(proposed);
   const pendingOf = (next: typeof draft) =>
     correctionOf(next, null).columns.filter(({field}) => field === 'pending');
-  expect(chosenFor(draft, 1)).toBe('date+pending');
-  const letGo = chooseUse(draft, 1, 'description');
+  expect(chosenFor(draft, 1)).toEqual(['date', 'pending']);
+  const letGo = chooseUse(draft, 1, ['description']);
   expect(pendingOf(letGo)).toEqual([]);
   const labels = choicesFor(proposed, letGo, 1).map(({label}) => label);
   expect(labels).toEqual(expect.arrayContaining(['Date and pending', 'Value date and pending']));
-  expect(correctionOf(chooseUse(letGo, 1, 'date+pending'), null)).toEqual(
+  expect(correctionOf(chooseUse(letGo, 1, ['date', 'pending']), null)).toEqual(
     correctionOf(draft, null),
   );
-  expect(pendingOf(chooseUse(draft, 1, 'date'))).toEqual([]);
-  expect(pendingOf(chooseUse(draftOf(SIGNED), 1, 'date+pending'))).toEqual([used('pending', 1)]);
+  expect(pendingOf(chooseUse(draft, 1, ['date']))).toEqual([]);
+  expect(pendingOf(chooseUse(draftOf(SIGNED), 1, ['date', 'pending']))).toEqual([
+    used('pending', 1),
+  ]);
 });
 
 test('a column keeps the two things it came with among its choices, and other columns are offered one', () => {
@@ -135,26 +137,29 @@ test('a column keeps the two things it came with among its choices, and other co
     used('description', 3),
   ]);
   const both = 'Name and description';
-  const letGo = chooseUse(draftOf(proposed), 3, 'counterparty');
+  const letGo = chooseUse(draftOf(proposed), 3, ['counterparty']);
   const labels = (column: number) => choicesFor(proposed, letGo, column).map(({label}) => label);
   expect(labels(3)).toContain(both);
   expect(labels(2)).not.toContain(both);
-  expect(chooseUse(letGo, 3, 'counterparty+description').used).toEqual(draftOf(proposed).used);
+  expect(chooseUse(letGo, 3, ['counterparty', 'description']).used).toEqual(draftOf(proposed).used);
 });
 
 test('says what is missing before anything is sent', () => {
   const draft = draftOf(SIGNED);
-  const problem = (next: typeof draft, misfit: string | null = null) => draftProblem(next, misfit);
-  const direction = chooseUse(draft, 4, 'direction');
+  const problem = draftProblem;
+  const twice = draftOf(
+    mapping([used('date', 1), used('amount', 2), used('balance', 2)], {balance: 'after'}),
+  );
+  const direction = chooseUse(draft, 4, ['direction']);
   expect([
-    problem(chooseUse(draft, 1, '')),
-    problem(chooseUse(draft, 2, '')),
+    problem(chooseUse(draft, 1, [])),
+    problem(chooseUse(draft, 2, [])),
     problem(direction),
     problem({...direction, words: {moneyOut: 'Af', moneyIn: ' Af '}}),
-    problem(chooseUse(direction, 2, '')),
-    problem(chooseUse(draft, 4, 'counterparty:moneyIn')),
-    problem(chooseUse(draft, 4, 'balance')),
-    problem(draft, '25/04/2026'),
+    problem(chooseUse(direction, 2, [])),
+    problem(chooseUse(draft, 4, ['counterparty:moneyIn'])),
+    problem(chooseUse(draft, 4, ['balance'])),
+    problem(twice),
   ]).toEqual([
     'Choose the column with the date.',
     'Choose the column with the amount.',
@@ -163,7 +168,7 @@ test('says what is missing before anything is sent', () => {
     'Choose the amount column and the column that says whether money went out or came in.',
     'Choose a column for "Name on money out" too.',
     'Choose whether the balance is the one after or before each row.',
-    "25/04/2026 doesn't fit this date order.",
+    'Column 2 is chosen twice. Choose one thing for each column.',
   ]);
 });
 

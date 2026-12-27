@@ -77,6 +77,9 @@ export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
 }
 
+export const PREVIEW_COPY =
+  'These are the first and last transactions of your file, as they would be imported.';
+
 export const DATE_CHECK_COPY =
   "This date can be read two ways. Check it matches your bank's statement before you continue.";
 

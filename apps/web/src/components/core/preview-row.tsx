@@ -59,7 +59,7 @@ export function PreviewRow({
 
 export function PreviewRowBones({count}: {count: number}) {
   return (
-    <div aria-hidden>
+    <div aria-hidden data-preview-bones>
       {Array.from({length: count}, (_, index) => (
         <PreviewRow
           key={index}

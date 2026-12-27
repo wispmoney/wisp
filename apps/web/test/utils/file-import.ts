@@ -17,7 +17,6 @@ import type {
   ResolveBankImportDoubtfulRowRequest,
   SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
-import {bankImportLayoutErrorMessage} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
@@ -370,15 +369,6 @@ export const refused = (
       ),
     {refusal: true as const},
   );
-
-export const layoutRefused = (
-  statusCode: number,
-  refusal: Parameters<typeof bankImportLayoutErrorMessage>[0],
-) => {
-  const message = bankImportLayoutErrorMessage(refusal);
-  return (route: Route) =>
-    fulfillJson<BankImportLayoutError>(route, {statusCode, message, ...refusal}, statusCode);
-};
 
 export async function importFound(dialog: Locator) {
   await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
