@@ -1,36 +1,20 @@
 import type {BankTransactionTotals} from '@wisp/contracts';
 
-import {InlineLink} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
+import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
-import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
 import {signedAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, summaryFigure} from '../utils/lines';
+import {countLabel, missingAmountsOf, summaryFigure} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
   'spending' | 'income' | 'net' | 'count' | 'baseCurrency' | 'excluded'
 >;
-
-export function MissingAmounts({totals}: {totals: Totals}) {
-  const missing = totals.excluded.missingBaseAmount;
-  if (!totals.baseCurrency || missing === 0) return null;
-  return (
-    <InlineLink
-      look='note'
-      to='/transactions'
-      search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
-      data-testid='missing-base-amounts-link'
-    >
-      {missingAmountsLabel(missing, totals.baseCurrency)}
-    </InlineLink>
-  );
-}
 
 export function MetaSummary({
   totals,
@@ -83,11 +67,11 @@ export function ViewTotals({
   inactive?: boolean;
 }) {
   const currency = totals?.baseCurrency ?? null;
-  const money = (value: string) => (currency ? formatMoney(value, currency) : '');
+  const money = (value: string) => (currency ? formatMoney(value, currency) : '—');
   const figures = totals && {
     SPENDING: money(totals.spending),
     INCOME: money(totals.income),
-    net: currency ? signedAmount(Number(totals.net), currency) : '',
+    net: currency ? signedAmount(Number(totals.net), currency) : '—',
   };
   const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
   const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (
@@ -120,12 +104,13 @@ export function ViewTotals({
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
           {countLabel(totals.count)}
-          {!settling &&
+          {currency &&
+            !settling &&
             filters.baseAmount !== 'MISSING' &&
             totals.excluded.missingBaseAmount > 0 && (
               <>
                 {' · '}
-                <MissingAmounts totals={totals} />
+                <MissingAmounts {...missingAmountsOf(totals)} />
               </>
             )}
         </p>

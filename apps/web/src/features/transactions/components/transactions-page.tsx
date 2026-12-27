@@ -40,6 +40,7 @@ import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transact
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
+import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
   type BankTransactionSearchParams,
@@ -73,7 +74,7 @@ import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear} from '../utils/lines';
+import {countLabel, isWithinYear, missingAmountsOf} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -84,7 +85,7 @@ import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
 import {ListMeta} from './list-meta';
 import {TransactionList} from './transaction-list';
-import {MetaSummary, MissingAmounts, ViewTotals} from './view-summary';
+import {MetaSummary, ViewTotals} from './view-summary';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -501,11 +502,8 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     (settled || isError) &&
     totals &&
     !totalsPlaceholder && (
-      <div
-        inert={picking || undefined}
-        className={cn('pt-3 text-center font-text text-meta empty:hidden', picking && 'opacity-80')}
-      >
-        <MissingAmounts totals={totals} />
+      <div inert={picking || undefined} className={cn(picking && 'opacity-80')}>
+        <MissingAmountsAtEnd {...missingAmountsOf(totals)} />
       </div>
     );
 

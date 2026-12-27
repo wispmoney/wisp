@@ -60,7 +60,7 @@ export function groupAccounts(
   const shown = all.filter(({account}) => !account.isHidden);
   return {
     groups,
-    total: totalOf(shown),
+    total: accountsTotal(shown),
     hidden: all.filter(({account}) => account.isHidden),
   };
 }
@@ -115,7 +115,7 @@ function oneCurrencyTotal(entries: AccountEntry[]): Money | null {
   return {amount: balances.reduce((sum, {amount}) => sum + cents(amount), 0) / 100, currency};
 }
 
-function totalOf(entries: AccountEntry[]): Money | null {
+export function accountsTotal(entries: AccountEntry[]): Money | null {
   const known = entries.flatMap(({account, connection}) => {
     const balance = accountBalance(account);
     return balance ? [{...balance, account, base: connection.baseCurrency}] : [];

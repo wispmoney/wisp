@@ -3,7 +3,7 @@ import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
-import {leftOverFigure, showTab, shownPeriod, spent} from '../../utils/trends';
+import {showTab, shownPeriod, spent, viewed} from '../../utils/trends';
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
 const LONG_MERCHANT = 'Long Merchant Name';
@@ -69,28 +69,6 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 test.beforeEach(async ({page, bankData}) => {
   await bankData(TWO_MONTHS);
   await page.clock.setFixedTime(NOW);
-});
-
-test('the Cash flow tab shows what came in, went out and was left over in a month', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 1440, height: 1000});
-  await page.goto('/trends?period=2026-08-01');
-  await showTab(page, 'Cash flow').click();
-  await expect(page).toHaveURL('/trends?period=2026-08-01&tab=cash');
-
-  await expect(page.getByRole('region', {name: 'Left over in August 2026 so far'})).toHaveText(
-    'Left over so far+€1,834Your data ends on 26 Aug',
-  );
-  await expect(
-    page
-      .getByRole('region', {name: 'Left over each month'})
-      .getByRole('link', {name: /^August 2026/}),
-  ).toHaveAccessibleName(/: \+€1,834 left over, €2,000 in, €166 out$/);
-  await page.reload();
-  await expect(showTab(page, 'Cash flow')).toHaveAttribute('aria-selected', 'true');
-  const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
-  await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
 });
 
 test('a year’s spending adds up its transactions, and a category’s page opens a month from its bar', async ({
@@ -176,9 +154,7 @@ for (const how of ['keyboard', 'mouse', 'touch'] as const)
   test.describe(`by ${how}`, () => {
     test.use({hasTouch: how === 'touch'});
 
-    test(`the pressed Spending or Cash flow tab keeps the focus, also after Back, by ${how}`, async ({
-      page,
-    }) => {
+    test(`the pressed view keeps the focus, also after Back, by ${how}`, async ({page}) => {
       await page.goto('/trends?period=2026-08-01');
       const press = {
         keyboard: async (tab: Locator) => {
@@ -188,16 +164,16 @@ for (const how of ['keyboard', 'mouse', 'touch'] as const)
         mouse: (tab: Locator) => tab.click(),
         touch: (tab: Locator) => tab.tap(),
       }[how];
-      const [spending, cash] = [showTab(page, 'Spending'), showTab(page, 'Cash flow')];
+      const [spending, leftOver] = [showTab(page, 'Spending'), showTab(page, 'Left over')];
       await expect(spent(page).label).toBeVisible();
-      await press(cash);
-      await expect(leftOverFigure(page)).toBeVisible();
-      await expect(cash).toBeFocused();
+      await press(leftOver);
+      await expect(viewed(page, 'left-over').amount).toBeVisible();
+      await expect(leftOver).toBeFocused();
       await press(spending);
       await expect(spent(page).label).toBeVisible();
       await expect(spending).toBeFocused();
       await page.goBack();
-      await expect(leftOverFigure(page)).toBeVisible();
+      await expect(viewed(page, 'left-over').amount).toBeVisible();
       await expect(spending).toBeFocused();
     });
   });

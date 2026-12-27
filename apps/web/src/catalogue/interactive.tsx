@@ -1166,6 +1166,7 @@ function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
   const [span, setSpan] = useState('month');
+  const [view, setView] = useState('income');
   const [grouping, setGrouping] = useState('category');
   return (
     <Specimens>
@@ -1258,6 +1259,21 @@ function TabsDemo() {
             items={[
               {value: 'bills', label: 'Bills'},
               {value: 'income', label: 'Income'},
+            ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Four, in pairs where they do not fit'>
+        <div data-sample='tabs-pairs' className='max-w-60'>
+          <Tabs
+            label='Views'
+            value={view}
+            onValueChange={setView}
+            items={[
+              {value: 'spending', label: 'Spending'},
+              {value: 'income', label: 'Income'},
+              {value: 'left-over', label: 'Left over'},
+              {value: 'balance', label: 'Balance'},
             ]}
           />
         </div>
