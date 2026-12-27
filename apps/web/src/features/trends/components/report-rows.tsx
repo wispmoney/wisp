@@ -16,6 +16,7 @@ export type ReportRow = {
   key: string;
   label: string;
   mark: ReactNode;
+  share?: string;
   detail?: string;
   amount: string;
   secondValue?: ReactNode;
@@ -53,7 +54,6 @@ export function ReportRows<Item>({items, rowOf, grown}: ReportRowsProps<Item>) {
         <RowList>
           {rows.map((row) => (
             <SpendingRow
-              keepsDetail
               key={row.key}
               link={row.link}
               opener={row.key}
@@ -61,7 +61,8 @@ export function ReportRows<Item>({items, rowOf, grown}: ReportRowsProps<Item>) {
               selected={row.isOpen}
               mark={row.mark}
               label={row.label}
-              detail={row.detail}
+              detail={row.share ?? row.detail}
+              keepsDetail={row.share !== undefined}
               amount={row.amount}
               secondValue={row.secondValue}
               wholeSecondValue={row.wholeSecondValue}

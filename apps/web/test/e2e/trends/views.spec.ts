@@ -294,7 +294,7 @@ test('the balance is compared with the end of the period before or a year before
   await expect(balance.label).toHaveText('Balance on 30 Nov 2025');
 });
 
-test('accounts current to different days give the balance on the day they all cover', async ({
+test('accounts current to different days give the balance on the day they all cover, and a long bank name is cut before the amount', async ({
   page,
   bankData,
 }) => {
@@ -303,7 +303,7 @@ test('accounts current to different days give the balance on the day they all co
     page,
     bankData,
     {
-      bankName: 'Example Savings Bank',
+      bankName: 'Example Cooperative Savings and Loan Association of the Whole Country',
       syncedAt: '2026-10-12T11:00:00.000Z',
       accounts: [
         {
@@ -318,6 +318,12 @@ test('accounts current to different days give the balance on the day they all co
   );
   await expect(viewed(page, 'balance').label).toHaveText('Balance on 12 Oct');
   await expect(breakdownRows(page, 'By account')).toHaveCount(2);
+  const savings = breakdownRows(page, 'By account').filter({hasText: 'Example Cooperative'});
+  const bankName = savings.getByText(/^Example Cooperative/);
+  await expect(bankName).toHaveCSS('text-overflow', 'ellipsis');
+  const name = await boxOf(bankName);
+  const amount = await boxOf(savings.getByText('€1,000.00', {exact: true}).filter({visible: true}));
+  expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
 });
 
 test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none', async ({

@@ -54,7 +54,7 @@ export function IncomeSources({
           key: source.key,
           label: source.label,
           amount: formatMoney(cents / 100, data.baseCurrency),
-          detail: shareText(cents / total),
+          share: shareText(cents / total),
           mark: (
             <MerchantMark
               merchant={{

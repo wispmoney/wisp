@@ -90,7 +90,7 @@ export function CategoryRows({
           label: categoryLabel(row.category),
           amount: money(cents, baseCurrency),
           mark: <SpendingCategoryMark category={row.category} />,
-          detail: shareText(cents / total),
+          share: shareText(cents / total),
           ...drawChange(rowChange(row, spending, against.value), baseCurrency, against.name),
           link: categoryLink(row.category, {
             period,
@@ -134,7 +134,7 @@ export function MerchantRows({
           label: merchant.name,
           amount: money(cents, baseCurrency),
           mark: <MerchantMark merchant={merchant} />,
-          detail: shareText(cents / toCents(total)),
+          share: shareText(cents / toCents(total)),
           ...(spending &&
             drawChange(rowChange(merchant, spending, against.value), baseCurrency, against.name)),
           link,
@@ -188,7 +188,7 @@ export function TagRows({
             label: tag.name,
             amount: money(cents, baseCurrency),
             mark: <TagMark color={tag.color} size='row' />,
-            detail: shareText(cents / total),
+            share: shareText(cents / total),
             ...(spending &&
               drawChange(rowChange(tag, spending, against.value), baseCurrency, against.name)),
             link: linkOptions({
