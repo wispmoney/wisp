@@ -5,6 +5,7 @@ import {useCallback, useState} from 'react';
 import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
+import {allSeries, withHidden} from '@/features/banking/utils/hidden-series';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {HttpError, api} from '@/utils/api';
@@ -29,7 +30,7 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
   const today = useLocalDate();
   const listedSeries = () => {
     const lists = queryClient.getQueryData<RecurringSeriesLists>(recurringQueryKeys.lists(today));
-    return lists ? [...lists.expenses.series, ...lists.income.series] : [];
+    return lists ? allSeries(lists) : [];
   };
   const failures = {
     hidden: useFailureReport(failedTexts('hidden', series)),
@@ -38,6 +39,15 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     answer: useFailureReport(failedTexts('cancelled', series)),
   };
   const [failedAnswer, setFailedAnswer] = useState<SeriesChange | null>(null);
+  const storeHidden = async ({change, target}: Save) => {
+    if (change.kind !== 'hidden') return;
+    const queryKey = recurringQueryKeys.lists(today);
+    await queryClient.cancelQueries({queryKey});
+    queryClient.setQueryData<RecurringSeriesLists>(
+      queryKey,
+      (lists) => lists && withHidden(lists, target.key, change.to, change.series),
+    );
+  };
   const refresh = ({change}: Save) =>
     Promise.all([
       queryClient.invalidateQueries({
@@ -51,7 +61,11 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
       const {url, body} = requestOf(change, target);
       await api.patch<void>(url, body, {failsInPlace: true});
     },
-    onSuccess: (_, save) => refresh(save),
+    onSuccess: async (_, save) => {
+      await storeHidden(save);
+      const refreshed = refresh(save);
+      if (save.change.kind !== 'hidden') await refreshed;
+    },
     onError: (_, save) => void refresh(save),
   });
 

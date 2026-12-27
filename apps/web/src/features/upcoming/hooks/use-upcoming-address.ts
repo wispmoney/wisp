@@ -7,29 +7,30 @@ import type {RecurringSearch} from '../types/recurring-search';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
+    panelOpenedAt?: number;
     seriesOpenedAt?: number;
     paymentOpenedAt?: number;
-    allRecurringOpenedAt?: number;
   }
 }
 
 const OPEN_ALL = '[data-open-all]:enabled';
 const ROWS = 'main [data-series-key]';
+const NO_SERIES = {series: undefined, payment: undefined};
+const NO_PANEL = {...NO_SERIES, view: undefined, month: undefined};
 
 const pageTitle = () => document.querySelector<HTMLElement>('h1');
-const focusTitle = () => pageTitle()?.focus({preventScroll: true});
+const allOpener = () => document.querySelector<HTMLElement>(OPEN_ALL) ?? pageTitle();
 const rows = () => [...document.querySelectorAll<HTMLElement>(ROWS)];
 const rowButton = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>('button');
 
-const sameEntry = ({seriesOpenedAt, paymentOpenedAt, allRecurringOpenedAt}: HistoryState) => ({
+const sameEntry = ({panelOpenedAt, seriesOpenedAt, paymentOpenedAt}: HistoryState) => ({
+  panelOpenedAt,
   seriesOpenedAt,
   paymentOpenedAt,
-  allRecurringOpenedAt,
 });
 
 export function useUpcomingAddress(search: RecurringSearch) {
   const {series, view} = search;
-  const isAll = view === 'all';
   const navigate = useNavigate({from: '/upcoming/'});
   const router = useRouter();
   const opener = useRef<{button: HTMLElement | null; place: number} | null>(null);
@@ -67,16 +68,10 @@ export function useUpcomingAddress(search: RecurringSearch) {
     router.history.go(openedAt - 1 - index);
   };
 
-  const leaveOpened = (
-    openedAt: 'seriesOpenedAt' | 'allRecurringOpenedAt',
-    next: Partial<RecurringSearch>,
-    {changesEntry = false} = {},
-  ) => {
-    const {state} = router.history.location;
-    const own = state[openedAt];
-    if (own !== undefined) return goBackTo(own, next, {changesEntry});
-    const later = state.seriesOpenedAt ?? state.paymentOpenedAt;
-    goBackTo(later, next, {changesEntry: true});
+  const leavePanel = (next: Partial<RecurringSearch>, {changesEntry = false} = {}) => {
+    const {panelOpenedAt, seriesOpenedAt, paymentOpenedAt} = router.history.location.state;
+    if (panelOpenedAt !== undefined) return goBackTo(panelOpenedAt, next, {changesEntry});
+    goBackTo(seriesOpenedAt ?? paymentOpenedAt, next, {changesEntry: true});
   };
 
   const openerNow = useCallback((key: string | undefined) => {
@@ -98,29 +93,20 @@ export function useUpcomingAddress(search: RecurringSearch) {
     shown.current = series;
   }, [series, returnFocus]);
 
-  const wasAll = useRef(isAll);
-  useEffect(() => {
-    if (wasAll.current === isAll) return;
-    wasAll.current = isAll;
-    const button = isAll ? null : document.querySelector<HTMLElement>(OPEN_ALL);
-    if (button) button.focus({preventScroll: true});
-    else focusTitle();
-  }, [isAll]);
-
   const openSeries = (key: string, button: HTMLElement) => {
-    opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
-    keepInPlace(button);
+    if (!view) {
+      opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
+      keepInPlace(button);
+    }
     const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
     if (search.payment)
       return goBackTo(paymentOpenedAt, {series: key, payment: undefined}, {changesEntry: true});
+    const opened = view ? {seriesOpenedAt: index + 1} : {panelOpenedAt: index + 1};
     void navigate({
       replace: series !== undefined,
       resetScroll: false,
       search: (prev) => ({...prev, series: key, payment: undefined}),
-      state: (prev) => ({
-        ...sameEntry(prev),
-        ...(series === undefined && {seriesOpenedAt: index + 1}),
-      }),
+      state: (prev) => ({...sameEntry(prev), ...(series === undefined && opened)}),
     });
   };
 
@@ -135,38 +121,38 @@ export function useUpcomingAddress(search: RecurringSearch) {
     });
   };
 
-  const closeSeries = () => {
-    opener.current ??= {button: null, place: 0};
-    keepRowInView(ROWS, openerNow(series));
+  const closePanel = () => {
+    if (!view) {
+      opener.current ??= {button: null, place: 0};
+      keepRowInView(ROWS, openerNow(series));
+    }
     holdPageScroll();
-    leaveOpened('seriesOpenedAt', {series: undefined, payment: undefined});
+    leavePanel(NO_PANEL);
+  };
+
+  const backToAll = () => {
+    const {seriesOpenedAt, paymentOpenedAt} = router.history.location.state;
+    holdPageScroll();
+    if (seriesOpenedAt !== undefined) return goBackTo(seriesOpenedAt, NO_SERIES);
+    goBackTo(paymentOpenedAt, NO_SERIES, {changesEntry: true});
   };
 
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     opener.current = null;
-    if (series) holdPageScroll();
-    leaveOpened(
-      'seriesOpenedAt',
-      {series: undefined, payment: undefined, ...next},
-      {changesEntry: true},
-    );
+    if (series || view) holdPageScroll();
+    leavePanel({...NO_PANEL, ...next}, {changesEntry: true});
   };
 
-  const openAll = () => {
+  const pressAll = () => {
+    if (view) return closePanel();
     opener.current = null;
-    const {__TSR_index: index} = router.history.location.state;
+    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
+    const all = {...NO_SERIES, view: 'all'} as const;
+    if (series) return goBackTo(paymentOpenedAt, all, {changesEntry: true});
     void navigate({
-      search: {view: 'all'},
-      state: {allRecurringOpenedAt: index + 1},
-    });
-  };
-
-  const leaveAll = () => {
-    opener.current = null;
-    leaveOpened('allRecurringOpenedAt', {
-      view: undefined,
-      series: undefined,
-      payment: undefined,
+      resetScroll: false,
+      search: (prev) => ({...prev, ...all}),
+      state: {panelOpenedAt: index + 1},
     });
   };
 
@@ -174,12 +160,12 @@ export function useUpcomingAddress(search: RecurringSearch) {
     change,
     openSeries,
     showPayment,
-    closeSeries,
+    closePanel,
+    backToAll,
     seriesOpener,
+    allOpener,
     returnFocus,
     show,
-    openAll,
-    leaveAll,
-    isAll,
+    pressAll,
   };
 }

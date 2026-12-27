@@ -1,9 +1,11 @@
 import type {Locator, Page} from '@playwright/test';
+import type {DataCoverage} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
@@ -18,6 +20,8 @@ import {
   row,
   section,
 } from '../../utils/upcoming';
+
+const LISTS = '**/recurring-series?**';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -195,6 +199,39 @@ for (const width of [320, 390, 1440])
     );
   });
 
+test('details opened while a saved answer about the banks is read again name the bank once the new answer is in', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(phoneBill('2026-10-18'));
+  await at(page, '2026-10-22');
+  const coverage = '**/bank-connections/coverage?**';
+  await mockApi<DataCoverage>(page, coverage, {
+    from: '2026-10-22',
+    to: '2026-10-22',
+    lastCoveredDay: null,
+    accounts: [],
+  });
+  await page.goto('/upcoming');
+  const waiting = row(section(page, 'Tuesday 20 October'), PHONE);
+  await expect(waiting).toBeVisible();
+  await expect(waiting).not.toContainText('No data yet');
+  await expectLoaded(page);
+  await page.unroute(coverage);
+  const release = await holdRequests(page, coverage);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => release.held.length).toBe(1);
+    await waiting.getByRole('button').click();
+    await expect(properties(page).first()).toHaveText(/^ExpectedTue 20 Oct/);
+  } finally {
+    release();
+  }
+  await expect(properties(page).first()).toHaveText(
+    'ExpectedTue 20 OctNo data yet from Example Bank',
+  );
+});
+
 test('a payment opened by its link closes without a Back step that opens it again', async ({
   page,
   bankData,
@@ -249,36 +286,50 @@ for (const {press, address, shown} of [
     await pressAndLeave();
   });
 
-test('All recurring opens when only the next 30 days fail', async ({page, bankData}) => {
-  await bankData(phoneBill('2026-10-15'));
-  await at(page, '2026-10-15');
-  await rateLimited(page, '**/recurring-series/expected?**');
-  await page.goto('/upcoming?view=all');
-  await expect(row(page, PHONE).first()).toBeVisible();
-  await expect(figureOf(page)).toContainText('€30.00');
-  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
+test('on 31 January the 30 days reach the first of March, which stays chosen after a reload', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    fetchedThrough('2026-01-31', [
+      ...payments(
+        'Example Rent',
+        'HOUSING_AND_UTILITIES',
+        onDay(['2025-10', '2025-11', '2025-12', '2026-01'], 1).map((date) => [date, '-650.00']),
+      ),
+    ]),
+  );
+  await page.clock.setFixedTime(new Date('2026-01-31T10:00:00Z'));
+  await page.goto('/upcoming');
+  await expect(calendarDay(page, '2026-03-01')).toBeEnabled();
+  await expect(figureOf(page)).toContainText('€1,300.00');
+  await expect(figureOf(page)).toContainText('2 bills in the next 30 days');
+  await calendarDay(page, '2026-03-01').click();
+  const chosen = section(page, 'Sunday 1 March');
+  await expect(row(chosen, 'Example Rent')).toBeVisible();
+  await page.reload();
+  await expect(row(chosen, 'Example Rent')).toBeVisible();
+  await expect(page).toHaveURL(/day=2026-03-01$/);
 });
 
-for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?**'])
-  test(`when ${failing.slice(3, -3)} fails, a first load says so and a refresh keeps the figures`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(phoneBill('2026-10-15'));
-    await at(page, '2026-10-15');
-    await rateLimited(page, failing);
-    await page.goto('/upcoming');
-    await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
-    await expect(page.getByRole('button', {name: 'All recurring'})).toHaveCount(0);
-    await page.unroute(failing);
-    await page.getByRole('button', {name: 'Try again'}).click();
-    await expect(figureOf(page)).toContainText('in the next 30 days');
+test('when the recurring payments fail to load, a first load says so and a refresh keeps the figures', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(phoneBill('2026-10-15'));
+  await at(page, '2026-10-15');
+  await rateLimited(page, LISTS);
+  await page.goto('/upcoming');
+  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
+  await expect(page.getByRole('button', {name: 'All recurring'})).toHaveCount(0);
+  await page.unroute(LISTS);
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(figureOf(page)).toContainText('in the next 30 days');
 
-    await rateLimited(page, failing);
-    const refused = page.waitForResponse((response) => response.status() === 429);
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
-    await refused;
-    await expect(figureOf(page)).toContainText('in the next 30 days');
-    await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
-  });
+  await rateLimited(page, LISTS);
+  const refused = page.waitForResponse((response) => response.status() === 429);
+  await reconnect(page);
+  await refused;
+  await expect(figureOf(page)).toContainText('in the next 30 days');
+  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
+});

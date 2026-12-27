@@ -1,3 +1,4 @@
+import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {WordBone} from '@/components/core/line-bone';
@@ -5,7 +6,6 @@ import {PageSwitch} from '@/components/core/page-switch';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {GroupBones} from '@/components/shared/group-bones';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
@@ -14,7 +14,7 @@ import type {RecurringSearch} from '../types/recurring-search';
 import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
 import {type KindSchedule, type Schedule, itemsOn, windowOf} from '../utils/schedule';
 import {dayName, dayTotal} from '../utils/words';
-import {PaymentList} from './payment-list';
+import {ListBones, PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
 import type {SeriesRows} from './series-row';
 import {TotalNote} from './total-note';
@@ -52,12 +52,21 @@ const alertOf = ({late, paidSince}: KindSchedule) =>
     .filter(Boolean)
     .join(', ') || undefined;
 
-function ListBones() {
-  return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
-      <GroupBones counts={BONES} />
-    </div>
-  );
+function SummaryNote({
+  schedule,
+  direction,
+}: {
+  schedule: KindSchedule | undefined;
+  direction: RecurringSeriesDirection;
+}) {
+  if (!schedule) return <WordBone className='w-44 text-meta' />;
+  if (schedule.isUpdating)
+    return (
+      <p role='status' className='font-text text-meta text-ink-quiet'>
+        Updating this figure
+      </p>
+    );
+  return <TotalNote count={schedule.coming.length} direction={direction} />;
 }
 
 export function SchedulePage({
@@ -113,7 +122,7 @@ export function SchedulePage({
       onLight={setLit}
     />
   ) : (
-    <ListBones />
+    <ListBones counts={BONES} />
   );
   const longest =
     schedule && currency
@@ -164,7 +173,7 @@ export function SchedulePage({
             <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
               <div className='@container min-h-total content-center'>
                 <Total
-                  amount={own ? own.totalCents / 100 : null}
+                  amount={own && !own.isUpdating ? own.totalCents / 100 : null}
                   currency={currency ?? 'EUR'}
                   longest={longest}
                 />
@@ -172,11 +181,7 @@ export function SchedulePage({
             </div>
           </div>
           <div className='flex min-h-note-line items-center max-wide:justify-center'>
-            {own ? (
-              <TotalNote count={own.coming.length} direction={direction} />
-            ) : (
-              <WordBone className='w-44 text-meta' />
-            )}
+            <SummaryNote schedule={own} direction={direction} />
           </div>
         </section>
         <div ref={calendar} className='pt-3'>

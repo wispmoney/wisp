@@ -5,11 +5,18 @@ import {animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
-export const section = (page: Page, name: string) => page.getByRole('region', {name, exact: true});
+export const section = (page: Page | Locator, name: string) =>
+  page.getByRole('region', {name, exact: true});
 export const figureOf = (page: Page) =>
-  page.getByRole('region', {
-    name: /^((Bills|Income) in the next 30 days|Monthly bills cost about)$/,
-  });
+  page.getByRole('region', {name: /^(Bills|Income) in the next 30 days$/});
+export const allRecurring = (page: Page) =>
+  page
+    .getByRole('dialog', {name: 'All recurring', exact: true})
+    .or(page.getByRole('complementary', {name: 'All recurring', exact: true}));
+export const costOf = (page: Page) =>
+  allRecurring(page).getByRole('region', {name: 'Monthly bills cost about'});
+export const viewTab = (page: Page, name: 'All' | 'Changes' | 'Hidden') =>
+  allRecurring(page).getByRole('tab', {name, exact: true});
 export const doneThisMonth = (page: Page) =>
   page.getByRole('button', {name: /^(Paid|Received) in /});
 export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});
@@ -26,7 +33,12 @@ export const closeButton = (page: Page) =>
 
 export async function showAllRecurring(page: Page) {
   await page.getByRole('button', {name: 'All recurring', exact: true}).click();
-  await expect(page.getByRole('heading', {name: 'All recurring', level: 1})).toBeVisible();
+  await expect(allRecurring(page)).toBeVisible();
+}
+
+export async function backToAll(page: Page) {
+  await detail(page).getByRole('button', {name: 'Back', exact: true}).click();
+  await expect(allRecurring(page)).toBeVisible();
 }
 
 export async function closeDetails(page: Page) {
@@ -47,9 +59,13 @@ export const paymentReadout = (page: Page) => detail(page).locator('[data-chart-
 export const monthLabels = (page: Page) =>
   detail(page).locator('[data-chart-labels] span').filter({visible: true});
 
-export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
-  await animationsSettled(detail(page));
-  await detail(page).hover();
+export const wheelDetailsTo = (page: Page, target: Locator, by = 400) =>
+  wheelTo(detail(page), target, by);
+
+export async function wheelTo(over: Locator, target: Locator, by = 400) {
+  const page = over.page();
+  await animationsSettled(over);
+  await over.hover();
   await expect(async () => {
     const isThere = (await target.count()) > 0 && (await isInScroller(target));
     if (!isThere) await page.mouse.wheel(0, by);
@@ -58,13 +74,21 @@ export async function wheelDetailsTo(page: Page, target: Locator, by = 400) {
   await placeSettled(target);
 }
 
+async function openRow(listed: Locator, name: string) {
+  const page = listed.page();
+  await listed.getByRole('button').first().click();
+  await expect(detail(page)).toContainText(name);
+  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+}
+
+export const openListedSeries = (page: Page, name: string) =>
+  openRow(row(allRecurring(page), name), name);
+
 export async function openSeries(page: Page, name: string) {
   const paid = page.getByRole('button', {name: /^Paid in /, expanded: false});
   await expect(row(page, name).or(paid).first()).toBeVisible();
   if ((await row(page, name).count()) === 0) await paid.click();
-  await row(page, name).first().getByRole('button').first().click();
-  await expect(detail(page)).toContainText(name);
-  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+  await openRow(row(page, name).first(), name);
 }
 
 export async function expectPropertiesOnOneLine(page: Page) {

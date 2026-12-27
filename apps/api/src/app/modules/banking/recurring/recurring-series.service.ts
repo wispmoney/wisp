@@ -4,8 +4,10 @@ import {
 	type BankTransactionCategory,
 	type BankTransactionRecurring,
 	RECURRING_EXPECTED_MAX_DAYS,
+	RECURRING_UPCOMING_DAYS,
 	type RecurringCancellation,
 	type RecurringContinuation,
+	type RecurringDuePayment,
 	type RecurringExpectedPayment,
 	type RecurringExpectedPayments,
 	type RecurringExpectedQuery,
@@ -874,10 +876,11 @@ function listFor(
 	);
 
 	return {
-		series: series.map(({entry, hidden, cancellation, continuation}) =>
-			toResponse(entry, {hidden, cancellation, continuation}, logos.get(entry.key) ?? null, {
-				thisMonth: months.get(entry.key) ?? null,
-				nextMonth: nextMonths.get(entry.key) ?? null,
+		series: series.map((one) =>
+			toResponse(one.entry, one, logos.get(one.entry.key) ?? null, {
+				thisMonth: months.get(one.entry.key) ?? null,
+				nextMonth: nextMonths.get(one.entry.key) ?? null,
+				dueAfterNextMonth: isCounted(one) ? expectedAfterNextMonth(one.entry, asOf) : [],
 			}),
 		),
 		monthlyTotal: formatCents(monthlyTotal),
@@ -918,6 +921,15 @@ function seriesNextMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], a
 	};
 }
 
+function expectedAfterNextMonth(entry: DetectedRecurringSeries, asOf: string): SeriesMonth['due'] {
+	const from = `${addMonths(asOf.slice(0, 7), 2)}-01`;
+	return expectedDatesBetween(entry, from, addDays(asOf, RECURRING_UPCOMING_DAYS - 1)).map((date) => ({
+		date,
+		cents: entry.usualBaseAmount,
+		late: false,
+	}));
+}
+
 function followingMonth(month: string): string {
 	const [year, index] = month.split('-').map(Number);
 	return index === 12 ? `${year + 1}-01` : `${year}-${String(index + 1).padStart(2, '0')}`;
@@ -938,11 +950,16 @@ function nextMonthTotal(asOf: string, months: readonly SeriesMonth[]): Recurring
 }
 
 function toSeriesMonth({paid, due}: SeriesMonth): RecurringSeriesThisMonth {
-	const amount = (cents: bigint | null) => (cents === null ? null : formatCents(cents));
 	return {
-		paid: paid.map(({date, cents}) => ({date, amount: amount(cents)})),
-		due: due.map(({date, cents, late}) => ({date, amount: amount(cents), late})),
+		paid: paid.map(({date, cents}) => ({date, amount: knownAmount(cents)})),
+		due: due.map(toDuePayment),
 	};
+}
+
+const knownAmount = (cents: bigint | null) => (cents === null ? null : formatCents(cents));
+
+function toDuePayment({date, cents, late}: SeriesMonth['due'][number]): RecurringDuePayment {
+	return {date, amount: knownAmount(cents), late};
 }
 
 function isHiddenSeries(
@@ -993,7 +1010,11 @@ function toResponse(
 	entry: DetectedRecurringSeries,
 	{hidden, cancellation, continuation}: Pick<RecurringSeries, 'hidden' | 'cancellation' | 'continuation'>,
 	merchantLogoUrl: string | null,
-	{thisMonth, nextMonth}: {thisMonth: SeriesMonth | null; nextMonth: SeriesMonth | null},
+	{
+		thisMonth,
+		nextMonth,
+		dueAfterNextMonth,
+	}: {thisMonth: SeriesMonth | null; nextMonth: SeriesMonth | null; dueAfterNextMonth: SeriesMonth['due']},
 ): RecurringSeries {
 	return {
 		key: entry.key,
@@ -1024,6 +1045,7 @@ function toResponse(
 		merchantLogoUrl,
 		thisMonth: thisMonth && toSeriesMonth(thisMonth),
 		nextMonth: nextMonth && toSeriesMonth(nextMonth),
+		dueAfterNextMonth: dueAfterNextMonth.map(toDuePayment),
 	};
 }
 
