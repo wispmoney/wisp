@@ -13,6 +13,7 @@ export function CommitButton({
   disabled = false,
   status,
   failure,
+  type,
   className,
   onClick,
 }: {
@@ -23,8 +24,9 @@ export function CommitButton({
   disabled?: boolean;
   status?: string | null;
   failure: string | null;
+  type?: 'submit';
   className?: string;
-  onClick: () => void;
+  onClick?: () => void;
 }) {
   const offline = !useIsOnline() && !busy;
   const announced = () => {
@@ -34,6 +36,7 @@ export function CommitButton({
   return (
     <div className={cn('@container relative w-full', className)}>
       <Button
+        type={type}
         labelLook={offline ? 'why-off' : 'long'}
         busy={busy}
         busyLabel={busyLabel}

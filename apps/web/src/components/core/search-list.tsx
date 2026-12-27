@@ -83,6 +83,7 @@ type Shared = {
   clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
+  off?: boolean;
   ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
 };
 
@@ -99,7 +100,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, answer, ownScroll} = props;
+  const {clearable = false, folded, leadsOn = false, off = false, answer, ownScroll} = props;
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -117,7 +118,7 @@ export function SearchList(props: SearchListProps) {
     (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
-    if (saves) return;
+    if (saves || off) return;
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
@@ -147,6 +148,7 @@ export function SearchList(props: SearchListProps) {
         value={item}
         render={<button type='button' />}
         nativeButton
+        aria-disabled={off || undefined}
         {...(saves && {
           'aria-selected': checked,
           'aria-disabled': locked ? true : undefined,
@@ -155,7 +157,7 @@ export function SearchList(props: SearchListProps) {
         className={cn(
           CHOICE,
           'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
-          locked === 'off' && 'opacity-50',
+          (off || locked === 'off') && 'opacity-50',
         )}
       >
         <ChoiceLabel

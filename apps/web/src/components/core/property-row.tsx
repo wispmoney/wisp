@@ -1,4 +1,4 @@
-import {type ReactNode, useId} from 'react';
+import {type MouseEvent, type ReactNode, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -30,7 +30,7 @@ type PropertyRowProps = Data & {
     | {
         loading?: false;
         value: ReactNode;
-        onClick: () => void;
+        onClick: (event: MouseEvent<HTMLButtonElement>) => void;
         busy?: boolean;
         action?: undefined;
         top?: undefined;
