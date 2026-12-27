@@ -16,7 +16,12 @@ import {
 } from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
-import {animationsSettled, atTextSize, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atTextSize,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -109,7 +114,7 @@ test('the step with the new token fits its form from 320 to 1000px, also at 150%
     await page.setViewportSize({width, height: 900});
     for (const text of [100, 150])
       await atTextSize(page, text, async () => {
-        await expect(dialog).toHaveCount(1);
+        await expectLoaded(dialog);
         await animationsSettled(dialog);
         expect(await cutOff(dialog), `${width}px at ${text}%`).toEqual([]);
         await expectNoHorizontalOverflow(page);

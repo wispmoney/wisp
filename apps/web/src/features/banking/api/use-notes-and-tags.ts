@@ -210,7 +210,8 @@ export const useMergeTag = () => {
           }),
       }),
   });
-  return {mergeTag: mutateAsync};
+  const tagsReads = () => queryClient.getQueryState(tagQueryKeys.all)?.dataUpdateCount;
+  return {mergeTag: mutateAsync, tagsReads};
 };
 
 export const useDeleteTag = () => {

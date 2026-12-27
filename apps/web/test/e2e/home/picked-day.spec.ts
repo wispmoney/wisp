@@ -2,10 +2,17 @@ import type {Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, paid, toCategorize} from '../../data/home-bank-data.data';
-import {expect, home, settingsDialog, test} from '../../fixtures';
+import {expect, home, settingsDialog, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScrollSettled,
+  pageScroller,
+  setTextSize,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {recordQueries} from '../../utils/requests';
 import {categoryRows, chooseDays, choosePeriod} from '../../utils/trends';
@@ -174,6 +181,28 @@ test('the transactions are those of the period alone, and All and each payment o
   await expect(home(page).latest).toContainText('No transactions in this period.');
   await expect(section('By category')).toContainText('No spending in this period.');
   expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-09', '2026-10-09')}`);
+});
+
+test("on a phone, Back from a payment's details returns to Home where it was left, on its picked day", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 700});
+  await bankData(HISTORY);
+  await page.goto('/?period=2026-10-01&day=2026-10-12');
+  const {latest} = home(page);
+  const payment = latest.getByRole('listitem').getByRole('link').last();
+  await expect(payment).toBeVisible();
+  await expectLoaded(page.getByRole('main'));
+  await pageScroller(page).evaluate((element) => (element.scrollTop = element.scrollHeight));
+  await pageScrollSettled(page);
+  const before = await boxOf(payment);
+  await payment.press('Enter');
+  await expect(transactionDetails(page).root).toBeVisible();
+  await page.goBack();
+  await expect(latest).toHaveAccessibleName('Up to 12 Oct');
+  await expect(payment).toBeFocused();
+  await expect.poll(async () => layoutShifts(before, await boxOf(payment))).toEqual([]);
 });
 
 test('after days without payments, Latest transactions keeps its place while other days load and after a reload', async ({

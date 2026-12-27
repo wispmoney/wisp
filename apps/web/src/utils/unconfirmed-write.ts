@@ -43,7 +43,7 @@ export function useWritesTo<Answer = unknown, Sent = unknown>(
       if (waits) await read;
     },
     onError: (error: unknown, _sent?: Sent, before?: StoppedReads) => {
-      if (before?.stoppedReads || isUnconfirmed(error)) void readAgain();
+      if (before?.stoppedReads || isUnconfirmed(error)) void stopReads().then(readAgain);
     },
   };
 }

@@ -387,7 +387,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
   const failure = useFormFailure(MERGE_FAILED, target?.id);
-  const {mergeTag} = useMergeTag();
+  const {mergeTag, tagsReads} = useMergeTag();
   const isMerging = useTagChanging(tag.id, 'merge');
   const busy = useTagChanging(tag.id);
   const overlap = useTransactionsWithBoth(
@@ -403,10 +403,10 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     },
     [close, tag.name],
   );
-  const [unconfirmed, setUnconfirmed] = useState<TagWithCount>();
+  const [unconfirmed, setUnconfirmed] = useState<{into: TagWithCount; reads?: number}>();
   const isGone = tags !== undefined && !tags.some(({id}) => id === tag.id);
   useEffect(() => {
-    if (isGone && !isMerging && unconfirmed && isLive()) finish(unconfirmed);
+    if (isGone && !isMerging && unconfirmed && isLive()) finish(unconfirmed.into);
   }, [finish, isGone, isLive, isMerging, unconfirmed]);
 
   const merge = async () => {
@@ -419,7 +419,9 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
       await mergeTag({id: tag.id, intoTagId: target.id});
       finish(target);
     } catch (error) {
-      if (isUnconfirmed(error)) setUnconfirmed(target);
+      const reads = tagsReads();
+      if (isUnconfirmed(error))
+        setUnconfirmed((first) => (first && first.reads === reads ? first : {into: target, reads}));
       reportFailure(error);
     }
   };
