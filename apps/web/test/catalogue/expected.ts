@@ -1523,6 +1523,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {marginTop: 0},
       wide: {marginTop: 8},
     },
+    {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
+    {
+      sample: SHEET,
+      opener: 'tall-open',
+      part: '[data-progress] > div',
+      ...paint('backgroundColor', ACTION),
+    },
+  ],
+  'Layer that is centred, held open or shows something once': [
     {
       sample: SHEET,
       opener: 'centred-open',
@@ -1538,13 +1547,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {opacity: '0.5'},
     },
     {sample: SHEET, opener: 'once-layer-open', part: 'header button', both: {opacity: '1'}},
-    {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
-    {
-      sample: SHEET,
-      opener: 'tall-open',
-      part: '[data-progress] > div',
-      ...paint('backgroundColor', ACTION),
-    },
   ],
   'Tall layer with a side panel': [
     {
