@@ -108,7 +108,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 ## Charts
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Pointing at a chart, dragging along it, arrow keys, Home and End read it. When the mouse leaves, the pressed day returns, or the latest. The reading's own figures follow the mouse, also a headline amount; sections with their own heading wait for a press. The page scrolls under the finger.
+- Pointing, dragging, arrow keys, Home and End read a chart. When the mouse leaves, the pressed or latest day returns. The reading's own figures, also a headline amount, follow the mouse; sections with their own heading await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when near it.
