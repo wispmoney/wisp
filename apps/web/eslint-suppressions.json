@@ -311,11 +311,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/picker-parts.tsx": {
-    "design/values": {
-      "count": 12
-    }
-  },
   "src/features/banking/components/tag-pill.tsx": {
     "design/values": {
       "count": 3
@@ -329,11 +324,6 @@
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
       "count": 71
-    }
-  },
-  "src/features/file-import/api/use-bank-import-banks.ts": {
-    "queries/shared-options": {
-      "count": 1
     }
   },
   "src/features/file-import/api/use-bank-import-doubtful-rows.ts": {
@@ -351,34 +341,9 @@
       "count": 10
     }
   },
-  "src/features/file-import/components/account-questions.tsx": {
-    "design/values": {
-      "count": 14
-    }
-  },
-  "src/features/file-import/components/bank-picker.tsx": {
-    "design/values": {
-      "count": 19
-    }
-  },
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
       "count": 23
-    }
-  },
-  "src/features/file-import/components/file-choice.tsx": {
-    "design/values": {
-      "count": 12
-    }
-  },
-  "src/features/file-import/components/file-import-steps.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/file-import/components/found-accounts.tsx": {
-    "design/values": {
-      "count": 7
     }
   },
   "src/features/file-import/components/import-summary.tsx": {
@@ -399,16 +364,6 @@
   "src/features/file-import/components/never-sent-rows.tsx": {
     "design/values": {
       "count": 16
-    }
-  },
-  "src/features/file-import/components/supported-files.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/file-import/components/tell-us-your-bank.tsx": {
-    "design/values": {
-      "count": 3
     }
   },
   "src/features/merchants/api/use-get-merchant-periods.ts": {

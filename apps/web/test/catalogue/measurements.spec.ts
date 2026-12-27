@@ -1,4 +1,4 @@
-import {type Page, expect, test} from '@playwright/test';
+import {type Browser, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
 import {CATALOGUE_SECTIONS, openCatalogue} from '../utils/catalogue';
@@ -30,10 +30,11 @@ test.use({reducedMotion: 'reduce'});
 const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
 const SECTIONS_PER_SCAN = 8;
-const SCANS = Array.from(
-  {length: Math.ceil(CATALOGUE_SECTIONS.length / SECTIONS_PER_SCAN)},
-  (_, at) => CATALOGUE_SECTIONS.slice(at * SECTIONS_PER_SCAN, (at + 1) * SECTIONS_PER_SCAN),
-);
+const sectionsBy = (size: number) =>
+  Array.from({length: Math.ceil(CATALOGUE_SECTIONS.length / size)}, (_, at) =>
+    CATALOGUE_SECTIONS.slice(at * size, (at + 1) * size),
+  );
+const HALF = Math.ceil(CATALOGUE_SECTIONS.length / 2);
 
 type Width = keyof typeof WIDTHS;
 type Theme = (typeof THEMES)[number];
@@ -219,7 +220,7 @@ for (const theme of THEMES) {
         }
       });
 
-      for (const sections of SCANS)
+      for (const sections of sectionsBy(SECTIONS_PER_SCAN))
         test(`${sections.join(', ')} meet WCAG 2.2 AA`, async ({page}) => {
           await openCatalogue(page, {sections, theme});
           await expectAccessible(page);
@@ -603,6 +604,13 @@ const overlaps = (a: Hit, b: Hit) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
+const withMouse = (browser: Browser, width: number) =>
+  browser.newPage({
+    viewport: {width, height: 900},
+    baseURL: test.info().project.use.baseURL,
+    ...INPUTS.mouse,
+  });
+
 for (const width of [320, 390, 1280]) {
   test.describe(`catalogue on a touch screen ${width}px wide`, () => {
     test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
@@ -636,46 +644,44 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    test('option rows, places to go, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
-      page,
-      browser,
-    }) => {
-      const mouse = await browser.newPage({
-        viewport: {width, height: 900},
-        baseURL: test.info().project.use.baseURL,
-        hasTouch: false,
-        isMobile: false,
-      });
-      const drawn = (on: Page) =>
-        on.locator('button, a, input').evaluateAll((controls) =>
-          controls.map((control) => {
-            const grows = Object.entries({
-              '[data-folded]': 50,
-              '[data-property]': 46,
-              '[data-option], [data-field] > input, [data-variant="field"], [data-sample^="row-place"]': 44,
-            }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
-            const box = control.getBoundingClientRect();
-            return {
-              name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
-              grows,
-              across: `${box.left} ${box.width}`,
-              height: Number(box.height.toFixed(2)),
-            };
-          }),
+    for (const [at, sections] of sectionsBy(HALF).entries())
+      test(`half ${at + 1} of the sections: option rows, places to go, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
+        page,
+        browser,
+      }) => {
+        const mouse = await withMouse(browser, width);
+        const drawn = (on: Page) =>
+          on.locator('button, a, input').evaluateAll((controls) =>
+            controls.map((control) => {
+              const grows = Object.entries({
+                '[data-folded]': 50,
+                '[data-property]': 46,
+                '[data-option], [data-field] > input, [data-variant="field"], [data-sample^="row-place"]': 44,
+              }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
+              const box = control.getBoundingClientRect();
+              return {
+                name:
+                  control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
+                grows,
+                across: `${box.left} ${box.width}`,
+                height: Number(box.height.toFixed(2)),
+              };
+            }),
+          );
+        for (const on of [page, mouse]) await openCatalogue(on, {sections});
+        const onTouch = await drawn(page);
+        const onMouse = await drawn(mouse);
+        expect(onTouch.length).toBeGreaterThan(40);
+        expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
+        expect(onTouch).toEqual(
+          onMouse.map((control) => ({...control, height: Math.max(control.grows, control.height)})),
         );
-      await openCatalogue(page);
-      await openCatalogue(mouse);
-      const onTouch = await drawn(page);
-      const withMouse = await drawn(mouse);
-      expect(onTouch.length).toBeGreaterThan(40);
-      const grown = (controls: typeof withMouse) =>
-        controls.map((control) => ({
-          ...control,
-          height: Math.max(control.grows, control.height),
-        }));
-      expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
-      expect(onTouch).toEqual(grown(withMouse));
+        await mouse.close();
+      });
 
+    test('the options of an open menu grow to 44 px tall', async ({page, browser}) => {
+      const mouse = await withMouse(browser, width);
+      for (const on of [page, mouse]) await openCatalogue(on, {sections: ['menus']});
       const optionHeights = async (on: Page) => {
         await on.locator('[data-sample="menu-open"]').click();
         const options = on.locator('[data-option]');

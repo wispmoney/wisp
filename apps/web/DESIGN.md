@@ -60,8 +60,8 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- Adding data is a page without navigation: its steps need a full screen on every device, and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon.
-- Login, sign-up, their follow-up pages and adding data share one frame. Content starts at a fixed height, so changing page moves no title or field. Gaps between fields, button and links are the same everywhere; login and sign-up keep room for the Terms line.
+- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon; there a bank list fills the height left and scrolls alone, unless under five rows fit. On a phone a bank's mark stands above the title, which is lower for it.
+- Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
 - Centred text of several lines is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing, wherever it lands. A sheet never opens another.
@@ -72,7 +72,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps its side of the button; a second press closes it. Its close button is as far from the top as from the side.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it. The Merchant list starts loading as Filters opens.
-- Closing is always visible, and Escape, pressing outside and swiping down do the same. What is shown only once (a new token, backup codes) closes only by its button, Close or Escape.
+- Closing is always visible; Escape, pressing outside and swiping down close too. What is shown only once (a new token, backup codes) closes only by its button, Close or Escape.
 
 ## Controls
 

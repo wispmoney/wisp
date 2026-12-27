@@ -1,72 +1,66 @@
-import type {BankImportLayout} from '@wisp/contracts';
-import {useState} from 'react';
+import {type BankImportLayout, bankImportRefusalCopy} from '@wisp/contracts';
+import {type RefObject, useRef, useState} from 'react';
 
-import {notice} from '@/components/core/notice';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
-} from '@/components/ui/responsive-dialog';
-import {wasToasted} from '@/utils/api';
+import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {Fold} from '@/components/core/fold';
+import {FailingLine} from '@/components/core/gives-way';
+import {useFailureReport} from '@/hooks/use-failure-report';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals';
 import {formatImportedDay} from '../utils/import-format';
-import {STANDARD_FORMATS} from '../utils/supported-files';
+import {STANDARD_FORMATS, SUPPORTED_FILES} from '../utils/supported-files';
 
-export const SUPPORTED_FILES = 'Supported files';
+const NO_PDF = bankImportRefusalCopy({code: 'pdf_not_supported', file: null}).title;
 
-export function SupportedFiles() {
-  const [open, setOpen] = useState(false);
+export type SupportedFilesFold = {
+  shown: boolean;
+  onShownChange: (shown: boolean) => void;
+};
+
+export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
+  const query = useBankImportLayouts(true);
+  const failure = useHeldFailure(query);
+  const {data: layouts = []} = query;
+  const words = useRef<HTMLDivElement>(null);
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen}>
-      {/* Radix: a Dialog returns focus to its Trigger when it closes. */}
-      <ResponsiveDialogTrigger asChild>
-        <TextAction type='button' className='-ml-2'>
-          {SUPPORTED_FILES}
-        </TextAction>
-      </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent dismiss='close' data-testid='supported-files'>
-        <ResponsiveDialogHeader className='text-start'>
-          <ResponsiveDialogTitle>{SUPPORTED_FILES}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
-            Export a statement from your bank in one of these. Several files or a zip at once work
-            too.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        <ResponsiveDialogBody>
-          <div className='grid grid-cols-1 gap-4 pb-4 text-body md:pb-0'>
-            <section aria-labelledby='supported-files-standard' className='grid grid-cols-1 gap-1'>
-              <h3 id='supported-files-standard' className='font-medium'>
-                Standard formats
-              </h3>
-              <p className='text-muted-foreground'>{STANDARD_FORMATS.join(', ')}</p>
-            </section>
-            <YourLayouts enabled={open} />
-          </div>
-        </ResponsiveDialogBody>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <Fold title={SUPPORTED_FILES} {...fold}>
+      <div
+        ref={words}
+        tabIndex={-1}
+        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-pretty text-ink-soft outline-none'
+      >
+        <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
+        <p>Several files or a zip at once work too. {NO_PDF}.</p>
+        {failure && <FailedLoad size='line' title="Couldn't load your layouts" failure={failure} />}
+        {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
+      </div>
+    </Fold>
   );
 }
 
-function YourLayouts({enabled}: {enabled: boolean}) {
-  const {data: layouts} = useBankImportLayouts(enabled);
-  if (!layouts || layouts.length === 0) return null;
+function YourLayouts({
+  layouts,
+  emptied,
+}: {
+  layouts: readonly BankImportLayout[];
+  emptied: RefObject<HTMLElement | null>;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const neighbourOf = (index: number) => {
+    const buttons = list.current!.querySelectorAll('button');
+    const neighbour = buttons[index + 1] ?? buttons[index - 1];
+    return () => (neighbour?.isConnected ? neighbour : emptied.current)?.focus();
+  };
   return (
-    <section aria-labelledby='supported-files-yours' className='grid grid-cols-1 gap-1'>
-      <h3 id='supported-files-yours' className='font-medium'>
+    <section aria-labelledby='your-layouts'>
+      <h2 id='your-layouts' className='pt-2 text-detail text-ink-quiet'>
         Your layouts
-      </h3>
-      <ul aria-labelledby='supported-files-yours' className='grid grid-cols-1 gap-1'>
-        {layouts.map((layout) => (
-          <LayoutRow key={layout.id} layout={layout} />
+      </h2>
+      <ul ref={list} aria-labelledby='your-layouts' className='divide-y divide-rule'>
+        {layouts.map((layout, index) => (
+          <LayoutRow key={layout.id} layout={layout} focusNext={() => neighbourOf(index)} />
         ))}
       </ul>
     </section>
@@ -78,39 +72,42 @@ function addedDay(createdAt: string) {
   return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
 }
 
-function LayoutRow({layout}: {layout: BankImportLayout}) {
+function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: () => () => void}) {
+  const {bankName} = layout;
   const {removeLayout} = useRemoveLayout();
-  const [pending, setPending] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const failure = useFailureReport(`Couldn't remove ${bankName}. Try again.`);
+  const {trackOpen} = failure;
   const remove = async () => {
-    setPending(true);
+    trackOpen(true);
+    const reportFailure = failure.attempt();
+    const moveFocus = focusNext();
+    setIsRemoving(true);
     try {
       await removeLayout(layout.id);
+      moveFocus();
     } catch (error) {
-      setPending(false);
-      if (wasToasted(error)) return;
-      notice.failure(`Couldn't remove ${layout.bankName}`, {
-        description: 'Try again in a moment.',
-        id: `bank-import-layout-remove-failed-${layout.id}`,
-      });
+      setIsRemoving(false);
+      reportFailure(error);
     }
   };
   return (
-    <li className='flex min-h-11 items-center justify-between gap-3'>
+    <li className='flex items-center justify-between gap-3 py-1.5'>
       <span className='min-w-0'>
-        <span className='block truncate'>{layout.bankName}</span>
-        <span className='block text-body-small text-muted-foreground'>
-          Added {addedDay(layout.createdAt)}
+        <span className='block truncate text-ink'>{bankName}</span>
+        <span className='block text-detail text-ink-quiet'>
+          <FailingLine failure={failure.inPlace}>Added {addedDay(layout.createdAt)}</FailingLine>
         </span>
       </span>
       <Button
-        variant='ghost'
-        size='sm'
-        disabled={pending}
-        aria-label={`Remove ${layout.bankName}`}
+        variant='text'
+        aria-label={isRemoving ? undefined : `Remove ${bankName}`}
+        busy={isRemoving}
+        busyLabel='Removing…'
+        className='shrink-0'
         onClick={() => void remove()}
-        className='-mr-2 shrink-0'
       >
-        {pending ? <PendingLabel>Removing…</PendingLabel> : 'Remove'}
+        Remove
       </Button>
     </li>
   );

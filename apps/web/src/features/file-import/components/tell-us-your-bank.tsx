@@ -4,31 +4,29 @@ import {
   type BankRequestFileType,
   bankNameSpelling,
 } from '@wisp/contracts';
-import {CircleCheck, CloudOff} from 'lucide-react';
 import {useId, useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {ResponsiveSelect} from '@/components/shared/responsive-select';
-import {StateMessage} from '@/components/shared/state-message';
-import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {wasToasted} from '@/utils/api';
+import {Button} from '@/components/core/button';
+import {Checkbox} from '@/components/core/checkbox';
+import {TextField} from '@/components/core/field';
+import {FormMessage} from '@/components/core/form-message';
+import {SelectField} from '@/components/core/select-field';
+import {countryOptions} from '@/features/banking/utils/country-options';
 import {browserRegion} from '@/utils/countries';
 
 import {useBankRequest} from '../api/use-bank-request';
 import {BANK_REQUEST_FILE_TYPE_LABELS} from '../utils/bank-request';
 import {
-  PICKER_COUNTRY_OPTIONS,
+  PICKER_COUNTRIES,
   type PickedBankId,
   isPickerCountry,
   pickedBank,
 } from '../utils/picked-bank';
 import {ImportFrame} from './import-frame';
 
-export const TELL_US_TITLE = 'Tell us your bank';
+const TELL_US_TITLE = 'Tell us your bank';
+const COUNTRIES = countryOptions(PICKER_COUNTRIES.map((code) => [code]));
+const HELPS = 'Your answer helps decide which banks and files Wisp reads next.';
 
 function firstDraft(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
@@ -36,134 +34,117 @@ function firstDraft(bankId: PickedBankId) {
     bank?.country && isPickerCountry(bank.country) ? bank.country : browserRegion(isPickerCountry);
   return {
     bankName: bank?.name ?? '',
-    country: country ?? '',
+    country: country ?? null,
     fileTypes: [] as BankRequestFileType[],
   };
 }
 
-export function TellUsYourBankStep({
-  bankId,
-  onBack,
-  onSent,
-}: {
-  bankId: PickedBankId;
-  onBack: () => void;
-  onSent: () => void;
-}) {
+export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSent: () => void}) {
   const formId = useId();
-  const ids = {name: useId(), country: useId(), files: useId()};
+  const typesId = useId();
   const [draft, setDraft] = useState(() => firstDraft(bankId));
   const {sendBankRequest, isPending} = useBankRequest();
   const [failed, setFailed] = useState(false);
+  const {country, fileTypes} = draft;
   const bankName = bankNameSpelling(draft.bankName);
-  const complete = bankName.length > 0 && draft.country.length > 0 && draft.fileTypes.length > 0;
+  const request =
+    bankName.length > 0 && country !== null && fileTypes.length > 0
+      ? {bankName, country, fileTypes}
+      : null;
+  const change = (part: Partial<typeof draft>) => !isPending && setDraft({...draft, ...part});
 
   const send = async () => {
+    if (!request || isPending) return;
     setFailed(false);
     try {
-      await sendBankRequest({bankName, country: draft.country, fileTypes: draft.fileTypes});
+      await sendBankRequest(request);
       onSent();
-    } catch (error) {
-      if (!wasToasted(error)) setFailed(true);
+    } catch {
+      setFailed(true);
     }
   };
 
   return (
     <ImportFrame
       title={TELL_US_TITLE}
-      description="Can't read this bank's files yet. Tell us which bank it is. We use this to decide which banks to add next."
+      description={HELPS}
       body={
         <form
           id={formId}
-          className='grid grid-cols-1 gap-4'
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (complete && !isPending) void send();
+            void send();
           }}
         >
-          <div className='grid gap-1.5'>
-            <Label htmlFor={ids.name}>Bank name</Label>
-            <Input
-              id={ids.name}
-              value={draft.bankName}
-              maxLength={BANK_REQUEST_MAX_NAME_LENGTH}
-              autoComplete='off'
-              disabled={isPending}
-              className='max-sm:h-11'
-              onChange={(event) => setDraft({...draft, bankName: event.target.value})}
+          <TextField
+            label='Bank name'
+            value={draft.bankName}
+            maxLength={BANK_REQUEST_MAX_NAME_LENGTH}
+            autoComplete='off'
+            busy={isPending}
+            onChange={(event) => change({bankName: event.target.value})}
+          />
+          <div className='py-2'>
+            <SelectField
+              look='text'
+              label='Country'
+              busy={isPending}
+              value={country}
+              placeholder='Choose a country'
+              onValueChange={(next) => change({country: next})}
+              options={COUNTRIES}
+              search={{
+                label: 'Search countries',
+                noMatch: (name) => `No country called "${name}"`,
+              }}
             />
           </div>
-          <div className='grid gap-1.5'>
-            <Label htmlFor={ids.country}>Country</Label>
-            <ResponsiveSelect
-              id={ids.country}
-              title='Country'
-              description="The bank's country"
-              value={draft.country}
-              shown={draft.country ? undefined : 'Choose a country'}
-              options={PICKER_COUNTRY_OPTIONS.map(({code, label}) => ({value: code, label}))}
-              onValueChange={(country) => setDraft({...draft, country})}
-              disabled={isPending}
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <span id={ids.files} className='text-label'>
+          <div role='group' aria-labelledby={typesId}>
+            <span id={typesId} className='block pb-1.5 font-text text-field-label text-ink-quiet'>
               Files it lets you download
             </span>
-            <ToggleGroup
-              type='multiple'
-              variant='segment'
-              size='segment'
-              role='group'
-              aria-labelledby={ids.files}
-              disabled={isPending}
-              value={draft.fileTypes}
-              onValueChange={(values) =>
-                setDraft({
-                  ...draft,
-                  fileTypes: BANK_REQUEST_FILE_TYPES.filter((type) => values.includes(type)),
-                })
-              }
-              className='flex-wrap justify-start gap-2'
-            >
-              {BANK_REQUEST_FILE_TYPES.map((type) => (
-                <ToggleGroupItem key={type} value={type}>
-                  {BANK_REQUEST_FILE_TYPE_LABELS[type]}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            {BANK_REQUEST_FILE_TYPES.map((type) => (
+              <Checkbox
+                key={type}
+                busy={isPending}
+                checked={fileTypes.includes(type)}
+                onCheckedChange={(checked) =>
+                  change({
+                    fileTypes: BANK_REQUEST_FILE_TYPES.filter((other) =>
+                      other === type ? checked : fileTypes.includes(other),
+                    ),
+                  })
+                }
+              >
+                {BANK_REQUEST_FILE_TYPE_LABELS[type]}
+              </Checkbox>
+            ))}
           </div>
-          <p className='text-body-small text-muted-foreground'>
-            Your file isn&apos;t sent, and we don&apos;t reply to these.
+          <p className='pt-3 font-text text-detail text-pretty text-ink-quiet'>
+            Your file isn&apos;t sent. Only the bank&apos;s name, country and file type are. You
+            won&apos;t get a reply.
           </p>
-          {failed && (
-            <Alert role='alert' variant='destructive'>
-              <CloudOff aria-hidden='true' />
-              <AlertTitle>Couldn&apos;t send this</AlertTitle>
-              <AlertDescription>Try again in a moment.</AlertDescription>
-            </Alert>
-          )}
         </form>
       }
-      footer={
-        <>
-          <Button
-            variant='outline'
-            onClick={onBack}
-            disabled={isPending}
-            className='order-2 wide:order-1'
-          >
-            Cancel
-          </Button>
+      foot={
+        <div className='w-full'>
+          <FormMessage
+            message={
+              failed ? {kind: 'failure', text: "Couldn't send this. Try again in a moment."} : null
+            }
+          />
           <Button
             type='submit'
             form={formId}
-            disabled={isPending || !complete}
-            className='order-1 wide:order-2'
+            disabled={!request}
+            busy={isPending}
+            busyLabel='Sending…'
+            failed={failed}
           >
-            {isPending ? <PendingLabel>Sending…</PendingLabel> : 'Send'}
+            Send
           </Button>
-        </>
+        </div>
       }
     />
   );
@@ -172,18 +153,9 @@ export function TellUsYourBankStep({
 export function BankRequestSentStep({onDone}: {onDone: () => void}) {
   return (
     <ImportFrame
-      title={TELL_US_TITLE}
-      body={
-        <div role='status'>
-          <StateMessage
-            size='section'
-            icon={CircleCheck}
-            title='Sent'
-            description="Thanks. We read every request, but we don't reply."
-          />
-        </div>
-      }
-      footer={<Button onClick={onDone}>Done</Button>}
+      title='Sent'
+      description={`${HELPS} You won't get a reply.`}
+      foot={<Button onClick={onDone}>Done</Button>}
     />
   );
 }

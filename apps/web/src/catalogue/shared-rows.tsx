@@ -53,8 +53,6 @@ const OUT_OF_REACH = new NetworkError();
 const REFUSED = new HttpError(500, 'Internal Server Error');
 const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
 const OFFLINE = {error: null, retry: waits};
-const openFold = (sample: HTMLElement | null) =>
-  sample?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
 
 function NameRow() {
   const [name, setName] = useState('Example Person');
@@ -223,8 +221,8 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
-        <div data-sample='fold-open' ref={openFold}>
-          <Fold title='Payment details'>
+        <div data-sample='fold-open'>
+          <Fold shown onShownChange={nothing} title='Payment details'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>

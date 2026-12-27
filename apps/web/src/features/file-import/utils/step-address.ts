@@ -3,7 +3,6 @@ import type {PickedBankId} from './picked-bank';
 
 export const IMPORT_ADDRESS_STEPS = [
   'bank',
-  'country',
   'file',
   'tell',
   'told',
@@ -21,11 +20,10 @@ export type ImportAddress = {step: ImportAddressStep; bank?: string; import?: st
 
 const STEP_OF = {
   bank: 'bank',
-  bankCountry: 'country',
   choose: 'file',
   tell: 'tell',
   told: 'told',
-  reading: 'check',
+  reading: 'file',
   found: 'check',
   question: 'account',
   proposing: 'columns',
@@ -38,9 +36,9 @@ const STEP_OF = {
 
 export function importAddress(step: ImportStep, bankId: PickedBankId): ImportAddress {
   if (step.kind === 'opening') return {step: step.to, import: step.importId};
-  const to = STEP_OF[step.kind];
+  const to = STEP_OF[(step.kind === 'reading' && step.answered ? step.answered : step).kind];
   if ('summary' in step) return {step: to, import: step.summary.id};
-  return bankId && to !== 'bank' && to !== 'country' ? {step: to, bank: bankId} : {step: to};
+  return bankId && to !== 'bank' ? {step: to, bank: bankId} : {step: to};
 }
 
 type Address = {step?: string; bank?: string; import?: string};

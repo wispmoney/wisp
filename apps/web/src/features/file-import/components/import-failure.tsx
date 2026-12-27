@@ -1,54 +1,58 @@
-import {Columns3, FileX, RotateCw} from 'lucide-react';
-import {useEffect, useRef} from 'react';
+import {CloudOff, Columns3, FileX, WifiOff} from 'lucide-react';
+import {type ComponentProps, useEffect, useRef} from 'react';
 
-import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
+import {StepPanel} from '@/components/core/step-panel';
+import {describeFailure} from '@/components/shared/load-failure';
 
-import {type ImportFailure} from '../utils/refusal-copy';
-import {IMPORT_FAILED_TITLE} from './use-file-import';
+import {plural} from '../utils/import-format';
+import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
+import {FileName} from './file-choice';
+import {FileWords} from './file-words';
 
-const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
-  failure.mapFile !== null && failure.code !== 'mapper_unavailable';
+const offersColumns = (failure: ShownFailure) =>
+  failure.kind === 'refused' && failure.mapFile !== null && failure.code !== 'mapper_unavailable';
 
-export function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
-  const ref = useRef<HTMLDivElement>(null);
+function iconOf(failure: ShownFailure) {
+  if (offersColumns(failure)) return <Columns3 />;
+  if (failure.kind === 'refused') return <FileX />;
+  return describeFailure(failure.error).offline ? <WifiOff /> : <CloudOff />;
+}
+
+export function ImportProblem({
+  failure,
+  files,
+  refused,
+  ...panel
+}: {
+  failure: ShownFailure;
+  files: readonly File[];
+  refused: readonly string[];
+} & Pick<ComponentProps<typeof StepPanel>, 'over' | 'waiting' | 'actions'>) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView({block: 'nearest'});
+    if (!box.current!.matches(':focus-within')) box.current!.focus();
   }, [failure]);
-
-  if (failure.kind === 'refused') {
-    const offer = offersColumns(failure);
-    const Icon = offer ? Columns3 : FileX;
-    return (
-      <Alert ref={ref} role='alert' variant={offer ? 'default' : 'destructive'}>
-        <Icon aria-hidden='true' />
-        <AlertTitle>{failure.title}</AlertTitle>
-        <AlertDescription>{failure.description}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (failure.kind === 'question' || failure.toasted) return null;
-  const cause = describeFailure(failure.error);
-  const Icon = cause.icon;
+  const {title, file, count, text, code} = problemWords(
+    failure,
+    refused,
+    files.length > 0 ? 'files' : null,
+  );
+  const named = () => {
+    if (files.length > 0 && (files.length === 1 || !file)) return <FileWords files={files} />;
+    return file ? <FileName name={file} /> : count > 1 && plural(count, 'file');
+  };
   return (
-    <Alert ref={ref} role='alert' variant='destructive'>
-      <Icon aria-hidden='true' />
-      <AlertTitle>{cause.offline ? "You're offline" : IMPORT_FAILED_TITLE}</AlertTitle>
-      <AlertDescription>
-        {cause.description}
-        {cause.code && (
-          <span className='mt-1 block font-mono text-detail break-all'>
-            {cause.code} · <FailedAt key={failureKey(failure)} />
-          </span>
-        )}
-      </AlertDescription>
-      <AlertAction>
-        <Button variant='outline' size='sm' onClick={onRetry}>
-          <RotateCw aria-hidden='true' />
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
+    <StepPanel
+      ref={box}
+      failed
+      icon={iconOf(failure)}
+      tone={offersColumns(failure) ? 'action' : 'negative'}
+      title={title}
+      detail={named()}
+      note={failureMark(failure, code)}
+      {...panel}
+    >
+      {text}
+    </StepPanel>
   );
 }

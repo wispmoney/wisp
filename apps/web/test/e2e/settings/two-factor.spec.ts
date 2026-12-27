@@ -288,7 +288,7 @@ test.describe('Settings: two-factor authentication', () => {
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();
     await expect(
-      addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+      addDataPage(page).root.getByRole('heading', {name: 'Find your bank'}),
     ).toBeVisible();
     expect(await historyEntry()).toBe(entry);
   });

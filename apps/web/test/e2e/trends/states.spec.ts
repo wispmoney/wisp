@@ -32,9 +32,7 @@ test('Trends asks for a statement file before there is any data, at 320px', asyn
   await expect(fillsIn.first()).toHaveText('Spending by categoryFor any period you choose');
   await expectNoHorizontalOverflow(page);
   await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
-  await expect(
-    addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
-  ).toBeVisible();
+  await expect(addDataPage(page).root.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
 });
 
 test('a bank’s first fetch shows a message over still rows until its transactions arrive', async ({

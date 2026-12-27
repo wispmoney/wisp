@@ -28,16 +28,17 @@ const LABEL_ALIGN = {
 
 const FILLED = cn(
   'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-balance text-on-action',
-  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50',
+  'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
 );
 
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
-  negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
+  negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
   soft: cn(
     'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
-    'disabled:opacity-50 [&_svg]:size-soft-glyph',
+    'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
