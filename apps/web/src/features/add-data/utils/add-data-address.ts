@@ -26,7 +26,6 @@ export const isImportAddress = (search: AddDataSearch): search is AddDataSearch 
   (IMPORT_ADDRESS_STEPS as readonly unknown[]).includes(search.step);
 
 const GIVES_WAY: readonly AddDataSearch['step'][] = [
-  'country',
   'tell',
   'told',
   'check',

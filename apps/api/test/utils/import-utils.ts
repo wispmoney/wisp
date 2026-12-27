@@ -6,8 +6,12 @@ export function importFile(agent: TestAgent, file: Buffer) {
 	return importFiles(agent, [file]).expect(201);
 }
 
-export function importFiles(agent: TestAgent, files: readonly Buffer[], {bankId}: {bankId?: string} = {}) {
-	return sendFiles(agent, '/bank-imports', files, bankId === undefined ? {} : {bankId});
+export function importFiles(
+	agent: TestAgent,
+	files: readonly Buffer[],
+	fields: {bankId?: string; importId?: string} = {},
+) {
+	return sendFiles(agent, '/bank-imports', files, fields);
 }
 
 export function sendFiles(

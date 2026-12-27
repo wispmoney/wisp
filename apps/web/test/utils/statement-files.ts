@@ -94,8 +94,10 @@ export const OFFICE_FILE_WITHOUT_WORKBOOK = (() => {
 export async function importStatements(
   request: APIRequestContext,
   files: ReturnType<typeof statementFile>[],
+  importId?: string,
 ) {
   const form = new FormData();
+  if (importId) form.append('importId', importId);
   for (const {name, buffer} of files)
     form.append('files', new File([new Uint8Array(buffer)], name));
   const response = await request.post(`${API_URL}/bank-imports`, {

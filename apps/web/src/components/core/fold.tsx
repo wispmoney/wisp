@@ -24,13 +24,20 @@ function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
 export function Fold({
   title,
   value,
+  shown,
+  onShownChange,
   children,
 }: {
   title: ReactNode;
   value?: ReactNode;
   children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
+} & (
+  | {shown: boolean; onShownChange: (shown: boolean) => void}
+  | {shown?: undefined; onShownChange?: undefined}
+)) {
+  const [isOpened, setIsOpened] = useState(false);
+  const open = shown ?? isOpened;
+  const setOpen = onShownChange ?? setIsOpened;
   const contentId = useId();
   return (
     <>

@@ -21,7 +21,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -171,6 +171,11 @@ test.describe('which account a statement is', () => {
     await choose.click();
     await expect(question).toBeVisible();
     await expect(toasts(page)).toBeHidden();
+
+    await question.getByRole('radio').last().check();
+    await files.leave();
+    await files.reopen();
+    await expect(question.getByRole('radio').last()).toBeChecked();
   });
 
   test('asks which account a statement is when few of its rows match, listing every account with its bank and kind', async ({
@@ -185,26 +190,14 @@ test.describe('which account a statement is', () => {
     const radios = question.getByRole('radio');
     await expect(radios).toHaveCount(4);
     for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
-    await expect(radios.first()).toHaveAccessibleName(
-      /^Example Holder\s*Current account · ••4300 · Rabobank$/,
-    );
-    const savings = question.getByRole('radio', {name: /^Rainy day/});
-    await expect(savings).toHaveAccessibleName(/^Rainy day\s*Savings · ••1234 · Example Bank$/);
-    const imported = question.getByRole('radio', {name: /Imported$/});
-    await expect(imported).toHaveCount(1);
-    await expect(radios.last()).toHaveAccessibleName(/^A new account/);
-    const tiles = question.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(4);
-    await expect(tiles.first().getByTestId('bank-logo').locator('img')).toHaveAttribute(
-      'src',
-      LOGO,
-    );
-    await expect(tiles.first().locator('svg.lucide-wallet')).toBeVisible();
-    const savingsTile = tiles.filter({has: page.locator('svg.lucide-piggy-bank')});
-    await expect(savingsTile.getByTestId('bank-logo').locator('img')).toHaveAttribute('src', LOGO);
-    const importedTile = tiles.filter({has: page.locator('svg.lucide-files')});
-    await expect(importedTile.getByTestId('bank-logo')).toHaveCount(0);
-    await expect(importedTile.locator('svg.lucide-landmark')).toBeVisible();
+    const holderRow = question.getByRole('radio', {name: 'Example Holder', exact: true});
+    await expect(holderRow).toHaveAccessibleDescription('Current account · ••4300 · Rabobank');
+    const savings = question.getByRole('radio', {name: 'Rainy day'});
+    await expect(savings).toHaveAccessibleDescription('Savings · ••1234 · Example Bank');
+    await expect(radios.filter({hasText: 'Imported'})).toHaveCount(1);
+    await expect(radios.last()).toHaveAccessibleName('A new account');
+    for (const row of [holderRow, savings])
+      await expect(row.locator('img')).toHaveAttribute('src', LOGO);
     const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
   });
@@ -215,11 +208,11 @@ test.describe('which account a statement is', () => {
   }) => {
     const {question} = await askWhichAccount(page, bankData, {name: 'Example Holder'});
     await expect(question.getByRole('radio', {name: /Example Holder/})).toHaveCount(2);
-    for (const name of [
-      /^Rabobank · Example Holder\s*Current account · ••4300$/,
-      /^Example Bank · Example Holder\s*Savings · ••1234$/,
+    for (const [name, detail] of [
+      ['Rabobank · Example Holder', 'Current account · ••4300'],
+      ['Example Bank · Example Holder', 'Savings · ••1234'],
     ])
-      await expect(question.getByRole('radio', {name})).toBeVisible();
+      await expect(question.getByRole('radio', {name})).toHaveAccessibleDescription(detail);
   });
 
   test('an answer to which account a statement is sends the same file again with that account', async ({
@@ -234,8 +227,17 @@ test.describe('which account a statement is', () => {
     await page.keyboard.press('ArrowDown');
     await expect(radios.nth(1)).toBeChecked();
     await question.getByText('Example Holder', {exact: true}).click();
-    await expect(continueButton).toBeEnabled();
-    await continueButton.click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
+    try {
+      await continueButton.click();
+      await expect(files.sheet.getByRole('button', {name: 'Reading your file'})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await expect(question.getByText('Example Holder', {exact: true})).toBeVisible();
+    } finally {
+      release();
+    }
     await files.confirm();
 
     await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -261,18 +263,23 @@ test.describe('which account a statement is', () => {
       });
     });
 
-    test('Cancel on the account question goes back to choosing files, where the same file can be chosen again', async ({
+    test('Back from the account question goes to the file, which can be read again', async ({
       page,
     }) => {
       await page.goto('/accounts');
       const files = statementImport(page);
       await files.open();
       await files.fileInput.setInputFiles([CARD_EXPORT]);
-      const asked = files.sheet.getByText('You have more than one account this could be.');
+      const asked = files.sheet.getByText(
+        "The file doesn't name its account, and it could be more than one of yours.",
+      );
       await expect(asked).toBeVisible();
-      await files.sheet.getByRole('button', {name: 'Cancel'}).click();
-      await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      await addDataPage(page).back.click();
+      await expect(
+        files.sheet.getByRole('heading', {name: 'Get your file from your bank'}),
+      ).toBeVisible();
+      await expect(files.chosenFiles).toHaveText(/card\.csv/);
+      await files.sheet.getByRole('button', {name: 'Import', exact: true}).click();
       await expect(asked).toBeVisible();
     });
 
@@ -283,13 +290,7 @@ test.describe('which account a statement is', () => {
       await files.open();
       await files.fileInput.setInputFiles([CARD_EXPORT]);
       const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
-      const tiles = question.getByTestId('bank-import-account-tile');
-      await expect(tiles).toHaveCount(3);
-      await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
-      await animationsSettled(files.sheet);
-      const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
-      expect(newTile.x).toBe(accountTile.x);
-      expect(newTile.width).toBe(accountTile.width);
+      await expect(question.getByRole('radio')).toHaveCount(3);
       await question.getByText('A new account').click();
       await files.sheet.getByRole('button', {name: 'Continue'}).click();
       await files.confirm();
@@ -309,9 +310,9 @@ test.describe('which account a statement is', () => {
           camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
         ),
       ]);
+      await expect(files.alert).toContainText('This file fits more than one account');
       await expect(files.alert).toContainText(
-        'This file fits more than one account' +
-          'More than one of your accounts has the account number this file names. Nothing was imported.',
+        'More than one of your accounts has the account number this file names. Nothing was imported.',
       );
     });
   });
@@ -367,13 +368,20 @@ test.describe('a saved layout question, against a mocked API', () => {
             },
           ],
         }),
-        created(importSummary({filesCount: 1})),
+        created(importSummary({filesCount: 2})),
       ],
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
+    await dialog
+      .getByTestId('bank-import-file-input')
+      .setInputFiles([statement('statement.csv'), statement('statement-april.csv')]);
 
+    await dialog.getByRole('button', {name: 'Chosen files 2'}).click();
+    await expect(statementImport(page).chosenFiles).toContainText([
+      'statement.csv',
+      'statement-april.csv',
+    ]);
     const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     await expect(
       question.getByText(
@@ -403,7 +411,7 @@ test.describe('a saved layout question, against a mocked API', () => {
     await dialog.getByRole('button', {name: 'Continue'}).click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
     expect(JSON.parse(sentForm(api.uploads[0]).fields.accountChoices)).toEqual({
       'Example Bank:EUR': 'new',
     });

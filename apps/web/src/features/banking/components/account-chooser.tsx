@@ -10,9 +10,9 @@ import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
 
+import {countOf} from '../utils/count-of';
 import type {ReportAccount} from '../utils/report-account';
 import {AccountMark} from './account-mark';
-import {countOf} from './picker-parts';
 
 type AccountChooserProps = {
   open: boolean;

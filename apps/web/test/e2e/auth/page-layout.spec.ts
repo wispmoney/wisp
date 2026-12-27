@@ -481,6 +481,8 @@ test.describe('Pages for people who are not logged in', () => {
   });
 });
 
+const MARK_ROOM = 64;
+
 async function titlesAt(browser: Browser, page: Page, width: number) {
   const signedOut = await browser.newContext({storageState: {cookies: [], origins: []}});
   const titleAt = async (one: Page, url: string) => {
@@ -504,14 +506,14 @@ async function titlesAt(browser: Browser, page: Page, width: number) {
 }
 
 for (const width of [320, 390])
-  test(`at ${width}px, titles stand where the first page of Add data has its title, and its steps share one height`, async ({
+  test(`at ${width}px, titles stand where the first page of Add data has its title, and a step with a bank's mark has its title under the mark`, async ({
     page,
     freshAccount: _account,
     browser,
   }) => {
     const titles = await titlesAt(browser, page, width);
     expect(layoutShifts(titles.login, titles.first)).toEqual([]);
-    expect(layoutShifts(titles.find, titles.import)).toEqual([]);
+    expect(layoutShifts(titles.find + MARK_ROOM, titles.import)).toEqual([]);
   });
 
 for (const width of [1000, 1440])
