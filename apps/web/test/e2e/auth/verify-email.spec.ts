@@ -277,7 +277,31 @@ test.describe('Email Verification', () => {
       await linkTab.goto(verifyEmailUrl({email, code}));
 
       await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
+
+      const laterCode = String((Number(code) % 899_999) + 100_001);
+      await linkTab.goto(verifyEmailUrl({email, code: laterCode}));
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
     });
+
+    for (const place of ['the sign-up tab', 'another tab'])
+      test(`logging out in ${place} ends the sign-up, so a link asks for the password`, async ({
+        page,
+        context,
+      }) => {
+        const {email, code} = await signUpIn(page);
+        const confirmations = countConfirmations(context);
+        const loggedIn = place === 'another tab' ? await context.newPage() : page;
+        await loggedIn.goto('/login');
+        await loginForm(loggedIn).logIn(email, PASSWORD);
+        await verifyEmailForm(loggedIn).signUpAgain.click();
+        await expect(loggedIn).toHaveURL(/\/signup$/);
+
+        const linkTab = await context.newPage();
+        await linkTab.goto(verifyEmailUrl({email, code}));
+
+        await expect(verifyEmailForm(linkTab).password).toBeVisible();
+        expect(confirmations()).toBe(0);
+      });
 
     test('a link with a replaced code asks for the password, and one with the new code waits its turn and goes on', async ({
       page,

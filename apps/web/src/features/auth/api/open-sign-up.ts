@@ -3,6 +3,7 @@ import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {queryClient} from '@/query-client';
 import {HttpError, announceAccountChange, api} from '@/utils/api';
+import {onSessionEnd} from '@/utils/session-end';
 
 import {normalizeEmail} from '../utils/normalize-email';
 import {
@@ -18,7 +19,7 @@ type OpenSignUp = {
   email: string;
   password?: string;
   isConfirming: boolean;
-  goesOnIn?: string;
+  confirmed?: {tab: string; code: string};
   isNewest: () => boolean;
   close: () => void;
 };
@@ -29,20 +30,28 @@ const openFor = (email: string) => (open?.email === normalizeEmail(email) ? open
 
 export const signUpPasswordFor = (email: string) => openFor(email)?.password;
 
-export function rememberSignUpPassword(address: string, password: string) {
+function closeSignUp() {
   open?.close();
+  open = null;
+}
+
+onSessionEnd(closeSignUp);
+
+export function rememberSignUpPassword(address: string, password: string) {
+  closeSignUp();
   const email = normalizeEmail(address);
   const {isNewest, release} = takeNewestSignUp(email);
   const signUp: OpenSignUp = {email, password, isConfirming: false, isNewest, close: () => {}};
   const leave = hearSignUpTabs(email, {
     onAsk: (ask) => answer(signUp, ask),
-    onAnswer: ({tab, says}) => {
-      if (says !== 'confirmed' || signUp.goesOnIn) return;
-      endSignUp(signUp, tab);
+    onAnswer: ({says}) => {
+      if (says !== 'confirmed' || signUp.confirmed) return;
+      closeSignUp();
       void learnLogin();
     },
   });
   signUp.close = () => {
+    signUp.password = undefined;
     leave();
     release();
   };
@@ -52,26 +61,24 @@ export function rememberSignUpPassword(address: string, password: string) {
 export const learnLogin = () =>
   queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}, {cancelRefetch: false});
 
-function endSignUp(signUp: OpenSignUp, tab: string) {
-  signUp.goesOnIn = tab;
-  signUp.password = undefined;
-}
-
 function answer(signUp: OpenSignUp, {tab, code, askedAt}: SignUpAsk) {
-  const {email, password, goesOnIn} = signUp;
+  const {email, password, confirmed} = signUp;
   if (!signUp.isNewest()) return;
-  if (goesOnIn) return void tellSignUpTabs(email, {tab: goesOnIn, says: 'confirmed'});
+  if (confirmed?.code === code)
+    return void tellSignUpTabs(email, {tab: confirmed.tab, says: 'confirmed'});
   if (password === undefined || Date.now() - askedAt > ASK_LASTS_MS) return;
   void tellSignUpTabs(email, {tab, says: 'confirming'});
-  if (!signUp.isConfirming) void confirmForTab(signUp, {email, code, password}, tab);
+  if (!signUp.isConfirming) void confirmForTab(signUp, code, tab);
 }
 
-async function confirmForTab(signUp: OpenSignUp, request: EmailVerifyRequest, tab: string) {
+async function confirmForTab(signUp: OpenSignUp, code: string, tab: string) {
   signUp.isConfirming = true;
   try {
-    if (await isSomeoneElseLoggedIn(signUp.email))
-      return void tellSignUpTabs(signUp.email, {tab, says: 'refused'});
-    const account = await confirmSignUp(request, {tab, quiet: true});
+    const isTaken = await isSomeoneElseLoggedIn(signUp.email);
+    const {email, password} = signUp;
+    if (isTaken || password === undefined)
+      return void tellSignUpTabs(email, {tab, says: 'refused'});
+    const account = await confirmSignUp({email, code, password}, {tab, quiet: true});
     announceAccountChange(account.id);
     void learnLogin();
   } catch {
@@ -102,7 +109,10 @@ export async function confirmSignUp(
       quiet,
       failsInPlace: true,
     });
-    if (signUp) endSignUp(signUp, tab);
+    if (signUp) {
+      signUp.confirmed = {tab, code: request.code};
+      signUp.password = undefined;
+    }
     void tellSignUpTabs(request.email, {tab, says: 'confirmed'});
     return account;
   } finally {
