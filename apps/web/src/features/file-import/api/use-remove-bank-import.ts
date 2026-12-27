@@ -7,6 +7,7 @@ import {invalidateAfterImportChange, updateImports} from './use-bank-imports';
 export function useRemoveBankImport() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
+    meta: {savesChange: true},
     mutationFn: (importId: string) => api.delete<null>(`/bank-imports/${importId}`),
     onSuccess: (_, importId) => {
       updateImports(queryClient, (imports) => imports.filter((summary) => summary.id !== importId));

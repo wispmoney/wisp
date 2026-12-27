@@ -27,8 +27,15 @@ import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import {confirmSaved} from '@/utils/vibration';
 
 import {router} from './router';
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    mutationMeta: {savesChange?: boolean};
+  }
+}
 
 const noteTabAccount = (account: Account) =>
   keepTabAccount(account.isEmailVerified ? account.id : null);
@@ -166,7 +173,12 @@ trackRefreshes(queryCache);
 
 export const queryClient = new WispQueryClient({
   queryCache,
-  mutationCache: new MutationCache({onError: handleAuthError}),
+  mutationCache: new MutationCache({
+    onError: handleAuthError,
+    onSuccess: (_answer, _sent, _before, {meta}) => {
+      if (meta?.savesChange) confirmSaved();
+    },
+  }),
   defaultOptions: {
     queries: {
       gcTime: OFFLINE_LIMIT_MS,

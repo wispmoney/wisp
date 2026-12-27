@@ -21,6 +21,7 @@ export function useUpdateBankAccount() {
     HttpError,
     AccountRef & UpdateBankAccountRequest
   >({
+    meta: {savesChange: true},
     mutationFn: ({connectionId, accountId, ...body}) =>
       api.patch<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}`,
@@ -50,6 +51,7 @@ export function useRemoveBankAccount() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, AccountRef>({
     mutationKey: REMOVE_BANK_ACCOUNT_KEY,
+    meta: {savesChange: true},
     mutationFn: async ({connectionId, accountId}) => {
       await api.delete<void>(`/bank-connections/${connectionId}/accounts/${accountId}`, {
         confirmation: 'DELETE',

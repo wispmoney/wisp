@@ -14,6 +14,7 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {toastRequest} from '@/utils/toast-request';
+import {confirmSaved} from '@/utils/vibration';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
@@ -377,6 +378,7 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const save = async (leftOutOfTotals: boolean) => {
     try {
       await updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals});
+      confirmSaved();
     } catch (error) {
       if (!wasToasted(error))
         notice.failure("Couldn't save whether it counts in totals. Try again.");
@@ -405,7 +407,10 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
     } as const;
     return toastRequest(updateBankTransactionOwnTransfer(change), {
       loading: 'Saving…',
-      success: () => describeOwnTransfer(change),
+      success: () => {
+        confirmSaved();
+        return describeOwnTransfer(change);
+      },
       error: "Couldn't save the own-transfer setting. Try again.",
     });
   };

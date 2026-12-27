@@ -14,6 +14,7 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
+import {confirmSaved} from '@/utils/vibration';
 
 import {
   type TotalsChoice,
@@ -97,6 +98,7 @@ export function TotalsStep({
         return;
       }
     }
+    confirmSaved();
     onDone();
   };
 

@@ -23,6 +23,7 @@ import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
 import {TimeZoneRow} from './time-zone-row';
 import {useOpenSettingsForm} from './use-settings-form';
+import {VibrationSetting} from './vibration-setting';
 
 function ProfileSettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -85,6 +86,7 @@ function AppearanceSettings() {
   return (
     <div className='flex flex-col gap-4 font-text'>
       <ThemeSwitcher />
+      <VibrationSetting />
       <InstallSetting />
     </div>
   );

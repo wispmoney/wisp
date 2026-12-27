@@ -27,6 +27,7 @@ const useAccountMutation = ({
   return useMutation({
     ...writes,
     mutationKey,
+    meta: {savesChange: true},
     mutationFn: async (dto: AccountUpdateRequest) => {
       return await api.patch<Account>('/accounts/me', dto, {failsInPlace});
     },

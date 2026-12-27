@@ -13,6 +13,7 @@ export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: {id: 'import-reminders'},
+    meta: {savesChange: true},
     mutationFn: async ({
       bankAccountIds,
       day,
