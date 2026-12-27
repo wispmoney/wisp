@@ -401,7 +401,13 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await skipClock(page, 31_000);
   await expect(amount).toHaveText('€12,254.00');
   await expect(rows.filter({hasText: 'Example Kiosk'})).toHaveCount(1);
-  expect(asked.map((query) => query.get('filter[date][to]'))).toEqual(['2026-11-03']);
+  await expect(rows).toHaveCount(100);
+  expect(
+    asked.map((query) => [query.get('filter[date][to]'), query.get('pagination[pageIndex]')]),
+  ).toEqual([
+    ['2026-11-03', '0'],
+    ['2026-11-03', '1'],
+  ]);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
