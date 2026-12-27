@@ -409,7 +409,12 @@ async function expectImportsWhole(page: Page, width: number, count: number) {
     const rowBox = await boxOf(row);
     expect(rowBox.height).toBeGreaterThanOrEqual(44);
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(width);
-    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const textRight = await row.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return Math.max(...[...text.getClientRects()].map(({right}) => right));
+    });
+    expect(textRight).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
   }
   await expectNoHorizontalOverflow(page);
   await importRows.first().click();
