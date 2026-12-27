@@ -15,7 +15,7 @@ export function searchableRows(rows: readonly SearchableRow[], accountNames: rea
 
 export function rowSearch(search: string) {
   const query = search.trim().toLowerCase();
-  const amount = searchedAmount(query);
+  const amount = searchedAmount(search);
   const day = searchedDay(query);
   const isOnDay = (date: string) => {
     const [year, month, dayOfMonth] = date.split('-').map(Number);

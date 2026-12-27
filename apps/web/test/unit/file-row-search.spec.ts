@@ -30,6 +30,7 @@ describe('searching the rows of a file', () => {
     ['12,50', ['Example Cafe 24']],
     ['1.234,50', ['Example Shop']],
     ['1,234.5', ['Example Shop']],
+    ["EUR-1'234.50", ['Example Shop']],
     ['1234', []],
     ['8.000', []],
     ['-8', ['Sample 12.50 menu']],

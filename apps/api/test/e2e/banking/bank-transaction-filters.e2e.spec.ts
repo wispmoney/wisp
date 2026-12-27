@@ -104,6 +104,8 @@ describe('Bank transaction filters', () => {
 			['2,500.00', ['Example Employer']],
 			['+€2.500,00', ['Example Employer']],
 			['1.234', ['Example Garage']],
+			['\u22121\u00a0234,00\u00a0kr', ['Example Garage']],
+			['12 50', []],
 			['1,23', []],
 			['2,50', []],
 		] as const) {
