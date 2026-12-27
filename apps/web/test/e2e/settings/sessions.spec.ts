@@ -101,6 +101,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(security.thisDevice).toBeVisible();
     await expect(security.devices).toHaveCount(1);
     await expect(security.logOutOthers).toBeHidden();
+    await expect(security.thisDevice.getByRole('button')).toBeFocused();
   });
 
   test('logs this device out after its confirmation', async ({page}) => {

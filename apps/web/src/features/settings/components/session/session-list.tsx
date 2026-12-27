@@ -10,6 +10,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {canTakeFocusBack} from '@/utils/is-shown';
 
 import {useGetSessions} from '../../api/use-get-sessions';
 import {deviceState} from '../../utils/device-state';
@@ -46,7 +47,7 @@ export function SessionList() {
     setAsks(true);
   };
   const returnTo = () => {
-    if (opener.current?.element.isConnected) return opener.current.element;
+    if (canTakeFocusBack(opener.current?.element)) return opener.current.element;
     const rows = [...(list.current?.querySelectorAll('button') ?? [])];
     return rows[Math.min(opener.current?.nth ?? 0, rows.length - 1)] ?? null;
   };

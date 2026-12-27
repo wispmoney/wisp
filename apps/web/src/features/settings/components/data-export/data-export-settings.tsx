@@ -20,11 +20,13 @@ const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');
 const LONGEST_UNTIL = '2026-09-30T00:00:00';
 const OFFLINE = offlineReason('download');
 
-const SAID: Record<DataExport['status'], string> = {
-  building: 'Preparing your file…',
-  failed: "Couldn't prepare your file. Export your data again.",
-  ready: 'Your file is ready',
+const WORDS: Record<DataExport['status'], {title: string; detail?: string}> = {
+  building: {title: 'Preparing your file…'},
+  failed: {title: "Couldn't prepare your file", detail: 'Export your data again.'},
+  ready: {title: 'Your file is ready'},
 };
+const said = ({title, detail}: {title: string; detail?: string}) =>
+  detail ? `${title}. ${detail}` : title;
 
 const EXPLAINED = (
   <p className='flex h-full items-center text-copy text-balance text-ink-quiet'>
@@ -32,19 +34,9 @@ const EXPLAINED = (
   </p>
 );
 const PREPARING = (
-  <TaskRow
-    icon={<LoaderCircle className='motion-safe:animate-spin' />}
-    title='Preparing your file…'
-  />
+  <TaskRow icon={<LoaderCircle className='motion-safe:animate-spin' />} {...WORDS.building} />
 );
-const FAILED = (
-  <TaskRow
-    urgent
-    icon={<CircleAlert />}
-    title="Couldn't prepare your file"
-    detail='Export your data again.'
-  />
-);
+const FAILED = <TaskRow urgent icon={<CircleAlert />} {...WORDS.failed} />;
 
 function Ready({
   expiresAt,
@@ -60,7 +52,7 @@ function Ready({
   return (
     <TaskRow
       icon={<FileCheck />}
-      title='Your file is ready'
+      {...WORDS.ready}
       detail={
         <HoldRoom as='text' room={[available, OFFLINE]}>
           {online ? available : OFFLINE}
@@ -83,7 +75,7 @@ function Ready({
   );
 }
 
-const EXPORT_WORDS = [{title: 'Your file is ready', detail: 'Available until Wed 30 Sep, 00:00.'}];
+const EXPORT_WORDS = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
 const ROOM = [EXPLAINED, PREPARING, FAILED, <Ready key='ready' expiresAt={LONGEST_UNTIL} />];
 
 function LatestExport({latest}: {latest: DataExport | null}) {
@@ -109,8 +101,8 @@ export function DataExportSettings() {
   const statusId = useId();
   const isOff = latest === undefined || latest?.status === 'building';
   const whyOffId = latest === undefined && failure ? stateId : statusId;
-  const said = () => {
-    if (latest) return SAID[latest.status];
+  const status = () => {
+    if (latest) return said(WORDS[latest.status]);
     return latest === undefined && !failure ? 'Loading your export' : undefined;
   };
 
@@ -140,7 +132,7 @@ export function DataExportSettings() {
         </div>
       </HoldRoom>
       <p id={statusId} role='status' className='sr-only'>
-        {said()}
+        {status()}
       </p>
     </PropertyGroup>
   );

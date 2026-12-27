@@ -11,6 +11,7 @@ import {
 
 import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
+import {canTakeFocusBack} from '@/utils/is-shown';
 
 import {Button} from './button';
 import {FailingLine, type FailureInPlace} from './gives-way';
@@ -96,6 +97,10 @@ export function Dialog({
   const shownFailure = eitherFailure(failure, other?.failure);
   const line = (words: ReactNode) =>
     shownFailure ? <FailingLine failure={shownFailure}>{words}</FailingLine> : words;
+  const returnFocus = () => {
+    const target = returnTo?.();
+    return canTakeFocusBack(target) ? target : true;
+  };
   const keyboard = useSpaceBelowView();
   const form = useRef<HTMLFormElement>(null);
   const focusFromTheTop = (openedBy: string) => {
@@ -117,7 +122,7 @@ export function Dialog({
           aria-describedby={note === undefined ? descriptionId : `${descriptionId} ${noteId}`}
           data-layer='dialog'
           initialFocus={focusFromTheTop}
-          finalFocus={returnTo && (() => returnTo() ?? true)}
+          finalFocus={returnTo && returnFocus}
           className={cn(
             'fixed z-40 sheet-height grid grid-cols-1 grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
             'inset-x-0 bottom-0 rounded-t-sheet px-edge pt-6 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',

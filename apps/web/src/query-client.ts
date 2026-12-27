@@ -171,7 +171,7 @@ class WispQueryClient extends QueryClient {
   }
 }
 
-// apps/web/docs/frontend-conventions.md, "Settings": a finished request takes a typed password or code with it.
+// apps/web/docs/frontend-conventions.md, "Query caches": a finished request is forgotten after one second.
 const REQUEST_KEPT_MS = 1000;
 
 const queryCache = new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess});
