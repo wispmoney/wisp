@@ -421,7 +421,7 @@ function LinkRows() {
           secondValue='−€11.71'
         />
       </Specimen>
-      <Specimen state='A second value that stays whole: in full, short, on a line of its own, and with nothing beside it'>
+      <Specimen state='A second value that stays whole: in full, short, on a line of its own, with nothing beside it, and a row without one'>
         {(
           [
             ['row-link-difference', 'w-80', '37%', '€148.97 more'],
@@ -437,6 +437,7 @@ function LinkRows() {
               to='/'
               leading={BASKET}
               title={LONG_NAME}
+              keepsDetail
               detail={detail}
               value='€800.00'
               wholeSecondValue={
@@ -448,6 +449,18 @@ function LinkRows() {
             />
           </div>
         ))}
+        <div className='@container/rows w-80 max-w-full'>
+          <RowLink
+            data-sample='row-link-share'
+            look='list'
+            to='/'
+            leading={BASKET}
+            title={LONG_NAME}
+            keepsDetail
+            detail='37%'
+            value='€800.00'
+          />
+        </div>
       </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
         {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (

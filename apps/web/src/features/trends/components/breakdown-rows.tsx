@@ -115,7 +115,8 @@ function Rows({
                 onClick={press(row, linkFrom(row.key, row.link).onClick)}
                 selected={row.isOpen}
                 leading={row.mark}
-                title={<bdi className='block truncate'>{row.label}</bdi>}
+                title={<bdi className='block truncate clip-room'>{row.label}</bdi>}
+                keepsDetail
                 detail={row.share === null ? undefined : shareLabel(row.share)}
                 value={
                   <Figure size='amount' longest={{text: money(row.cents, currency)}}>

@@ -2675,6 +2675,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > span:first-child > span > span:last-child',
       both: {overflowX: 'visible'},
     },
+    {
+      sample: 'row-link-share',
+      part: ':scope > span:first-child > span > span:last-child',
+      both: {overflowX: 'visible'},
+    },
     {sample: 'row-link-difference-short', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-link-difference-short', part: '[data-shown]', words: '€148.97 more'},
     {sample: 'row-link-difference-below', both: {height: 68.19}, wide: {height: 66.14}},

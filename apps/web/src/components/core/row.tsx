@@ -17,6 +17,7 @@ type Drawing = {
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
+  keepsDetail?: boolean;
   lead?: ReactNode;
   cells?: [ReactNode, ReactNode];
   icon?: ReactNode;
@@ -26,7 +27,7 @@ type Drawing = {
   hidesSecondValue?: boolean;
 };
 
-type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue' | 'wholeSecondValue'>;
+type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue' | 'wholeSecondValue' | 'keepsDetail'>;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
 export type RowDetail =
@@ -43,8 +44,12 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: 
   );
 
 type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
-    | ({look: 'list'; wholeSecondValue?: ReactNode} & ListLook)
-    | ({look?: 'wrapped' | 'ruled'; wholeSecondValue?: undefined} & FreeLook)
+    | ({look: 'list'; wholeSecondValue?: ReactNode; keepsDetail?: boolean} & ListLook)
+    | ({
+        look?: 'wrapped' | 'ruled';
+        wholeSecondValue?: undefined;
+        keepsDetail?: undefined;
+      } & FreeLook)
   );
 
 const ICON_TONES = {
@@ -155,6 +160,7 @@ function drawList({
   value,
   secondValue,
   wholeSecondValue,
+  keepsDetail = false,
   incoming = false,
   lead,
   cells,
@@ -211,7 +217,7 @@ function drawList({
               <span
                 className={cn(
                   'mt-0.75 block',
-                  wholeSecondValue ? 'whitespace-nowrap' : 'truncate clip-room',
+                  keepsDetail ? 'whitespace-nowrap' : 'truncate clip-room',
                   SECOND_LINE,
                   NARROW.detail,
                   !wholeSecondValue && NARROW.detailTakesRoom,
@@ -353,6 +359,7 @@ function draw<Rest>({
   value,
   secondValue,
   wholeSecondValue,
+  keepsDetail,
   incoming,
   lead,
   cells,
@@ -369,6 +376,7 @@ function draw<Rest>({
     value,
     secondValue,
     wholeSecondValue,
+    keepsDetail,
     incoming,
     leading,
     detail,
