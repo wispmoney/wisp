@@ -25,7 +25,7 @@ import {
 } from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
-export type AccountGap = DateRange & {bankAccountId: string};
+type AccountGap = DateRange & {bankAccountId: string};
 type ReportPeriod = {start: string | null; end: string};
 type CountedPeriod = {
 	through: string | null;
