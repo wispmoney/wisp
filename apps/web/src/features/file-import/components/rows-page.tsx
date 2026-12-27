@@ -65,6 +65,7 @@ export function RowsPage({
   typed,
   onType,
   instead,
+  hidesSearch = false,
   children,
   end,
   foot,
@@ -77,6 +78,7 @@ export function RowsPage({
   typed: string;
   onType: (typed: string) => void;
   instead?: ReactNode;
+  hidesSearch?: boolean;
   children: ReactNode;
   end: ReactNode;
   foot: ReactNode;
@@ -101,7 +103,7 @@ export function RowsPage({
       description={description}
       body={
         <div className='[--above-search:var(--spacing-step-top)] short:[--above-search:0px]'>
-          <div ref={pinned} className={cn(PINNED_SEARCH, 'pb-1.5')}>
+          <div ref={pinned} className={cn(PINNED_SEARCH, 'pb-1.5', hidesSearch && 'invisible')}>
             <SearchField
               label='Merchant, date or amount'
               value={typed}

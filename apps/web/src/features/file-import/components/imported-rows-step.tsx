@@ -14,7 +14,6 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
 import {IMPORTED_ROWS_TITLE, formatCount, plural} from '../utils/import-format';
-import {ImportFrame} from './import-frame';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
 import type {RowsView} from './use-file-import';
@@ -55,6 +54,7 @@ export function ImportedRowsStep({
   const found = pages.data?.pages[0].total;
   const isUnanswered = pages.isPlaceholderData && found === total;
   const failure = useHeldFailure(pages, {scope: search});
+  const isEmptied = total === 0;
   const instead = () => {
     if (failure) return <FailedLoad title="Couldn't load these transactions" failure={failure} />;
     if (!pages.data)
@@ -63,31 +63,25 @@ export function ImportedRowsStep({
           <PreviewRowBones count={Math.min(FIRST_BONES, summary.rowsAdded)} />
         </div>
       );
+    if (isEmptied)
+      return (
+        <StateBlock
+          size='section'
+          titleAs='h2'
+          icon={<ReceiptText />}
+          title='No transactions left in this import'
+          detail={`It added ${plural(summary.rowsAdded, 'transaction')}. Look in Transactions for any that are still in Wisp.`}
+          action={<TextLink to='/transactions'>Open Transactions</TextLink>}
+        />
+      );
     return undefined;
   };
-  const foot = <Button onClick={onClose}>{doneWords}</Button>;
-  if (total === 0)
-    return (
-      <ImportFrame
-        title={IMPORTED_ROWS_TITLE}
-        body={
-          <StateBlock
-            size='section'
-            titleAs='h2'
-            icon={<ReceiptText />}
-            title='No transactions left in this import'
-            detail={`It added ${plural(summary.rowsAdded, 'transaction')}. Look in Transactions for any that are still in Wisp.`}
-            action={<TextLink to='/transactions'>Open Transactions</TextLink>}
-          />
-        }
-        foot={foot}
-      />
-    );
   return (
     <RowsPage
       title={IMPORTED_ROWS_TITLE}
       description={
         total !== undefined &&
+        !isEmptied &&
         total < summary.rowsAdded &&
         `${formatCount(total)} of ${formatCount(summary.rowsAdded)} are still in this import.`
       }
@@ -100,6 +94,7 @@ export function ImportedRowsStep({
         setTyped(next);
       }}
       instead={instead()}
+      hidesSearch={isEmptied}
       end={
         <ListEnd
           pages={pages}
@@ -109,7 +104,7 @@ export function ImportedRowsStep({
           failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
         />
       }
-      foot={foot}
+      foot={<Button onClick={onClose}>{doneWords}</Button>}
     >
       {rows.map((row) => (
         <li key={row.id}>

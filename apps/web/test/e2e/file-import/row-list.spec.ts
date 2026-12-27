@@ -3,7 +3,14 @@ import type {BankTransactionsResponse} from '@wisp/contracts';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, statementImport, test} from '../../fixtures';
-import {failLaterPages, fulfillError, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {
+  failLaterPages,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  mockBankConnections,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   TODAY,
@@ -302,17 +309,27 @@ test('an import whose transactions have all left it says so and leads to Transac
 }) => {
   const summary = importSummary({rowsAdded: 12});
   await mockFileImport(page, {imports: [summary]});
-  await mockApi<BankTransactionsResponse>(page, `${API_URL}/bank-transactions?*`, {
-    transactions: [],
-    total: 0,
+  const release = await holdRequests(page, `${API_URL}/bank-transactions?*`, {
+    then: (route) => fulfillJson<BankTransactionsResponse>(route, {transactions: [], total: 0}),
   });
+  await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/add-data?step=rows&import=${summary.id}`);
   const files = statementImport(page);
+  const button = files.sheet.getByRole('button', {name: 'Go to Home'});
+  let place: Awaited<ReturnType<typeof boxOf>>;
+  try {
+    await expect(files.sheet.getByRole('status', {name: 'Loading transactions'})).toBeVisible();
+    await animationsSettled(files.sheet);
+    place = await boxOf(button);
+  } finally {
+    release();
+  }
   await expect(
     files.sheet.getByRole('heading', {name: 'No transactions left in this import'}),
   ).toBeVisible();
   await expect(files.sheet.getByText(/^It added 12 transactions\./)).toBeVisible();
   await expect(files.rowList.search).toHaveCount(0);
+  expect(await boxOf(button)).toEqual(place);
   await files.sheet.getByRole('link', {name: 'Open Transactions'}).click();
   await expect(page).toHaveURL(/\/transactions$/);
 });
