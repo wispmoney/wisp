@@ -664,9 +664,9 @@ test.describe('notes and tags', () => {
     const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
     await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
     await edit.getByRole('button', {name: 'Delete tag'}).click();
-    await expect(page.getByRole('alertdialog')).toContainText(
-      'Delete Example trip? No transactions have it.',
-    );
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation).toContainText('Delete Example trip? No transactions have it.');
+    await expect(confirmation.getByRole('button', {name: 'Cancel'})).toBeFocused();
     await page.keyboard.press('Escape');
     await edit.getByRole('button', {name: 'Cancel'}).click();
 

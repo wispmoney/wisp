@@ -755,7 +755,7 @@ function MoreMenu({
 }
 
 function NoTransactionsYet() {
-  const {bankSync, importOn, openConnect, openImport} = useAddData();
+  const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
   const {bankConnections} = useGetAllBankConnections();
   const needsBank = bankSync && bankConnections?.filter(isConnectedBank).length === 0;
   const detail = () => {
@@ -769,7 +769,7 @@ function NoTransactionsYet() {
     if (!bankSync)
       return (
         <span className='flex flex-wrap justify-center gap-x-6 gap-y-1.5'>
-          {importOn && (
+          {(importOn || awaitsImportAnswer) && (
             <Button variant='text' icon={<FileUp />} onClick={openImport}>
               Import a file
             </Button>

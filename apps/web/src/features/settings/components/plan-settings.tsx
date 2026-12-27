@@ -4,7 +4,7 @@ import {Button} from '@/components/core/button';
 import {useAddData} from '@/features/add-data/use-add-data';
 
 export function PlanSettings() {
-  const {bankSync, importOn, openConnect, openImport} = useAddData();
+  const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
   return (
     <div className='font-text'>
       <p className='max-w-message text-copy text-pretty text-ink-soft'>
@@ -24,7 +24,7 @@ export function PlanSettings() {
           </Button>
         </div>
       )}
-      {!bankSync && importOn && (
+      {!bankSync && (importOn || awaitsImportAnswer) && (
         <div className='mt-5'>
           <Button width='content' icon={<FileUp aria-hidden />} onClick={openImport}>
             Import a statement file

@@ -92,6 +92,7 @@ test('Categories lists every category under its group with the transactions the 
     }, top);
   const pinned = Math.ceil((await boxOf(heading)).y - (await boxOf(scroller)).y);
   await scrollTo(pinned);
+  await animationsSettled(page.locator('body'));
   const {x, y, height} = await boxOf(heading);
   const still = () => page.screenshot({clip: {x, y, width: 400, height}});
   const before = await still();

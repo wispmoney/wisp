@@ -177,7 +177,7 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
               totalRef={totalFigure}
               empty={
                 <AccountsEmpty
-                  importOn={importOn}
+                  importOn={imports.state !== 'off'}
                   onImport={addData.openImport}
                   connectButton={
                     <ConnectBankButton

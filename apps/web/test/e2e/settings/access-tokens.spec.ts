@@ -158,7 +158,9 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expiration.click();
     const lifetimes = lifetimesOf(page);
     await expect(lifetimes).toHaveText(['30 days', '90 days', '1 year', 'No expiration']);
-    await expect(lifetimes.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(
+      lifetimes.and(page.locator('[aria-checked="true"], [aria-pressed="true"]')),
+    ).toHaveText('90 days');
     await expect(lifetimes.nth(1)).toBeFocused();
     await lifetimes.nth(2).click();
     await expect(lifetimes).toHaveCount(0);
