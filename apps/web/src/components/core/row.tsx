@@ -232,11 +232,11 @@ function drawList({
         </span>
         {cells && (
           <>
-            <span className={cn(CELL, '[&>span]:truncate')}>{cells[0]}</span>
+            <span className={cn(CELL, '[&>span]:truncate [&>span]:clip-room')}>{cells[0]}</span>
             <span
               className={cn(
                 CELL,
-                'wide:hidden roomy:flex [&>span]:line-clamp-2 [&>span]:wrap-anywhere',
+                'wide:hidden roomy:flex [&>span]:line-clamp-2 [&>span]:clip-room [&>span]:wrap-anywhere',
               )}
             >
               {cells[1]}

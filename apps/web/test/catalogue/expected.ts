@@ -3193,7 +3193,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
+    {
+      sample: 'row-cells-long',
+      part: '[data-sample=row-account-long]',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+      wide: {height: 33.59},
+    },
+    {
+      sample: 'row-cells-long',
+      part: ':scope > span:nth-child(2) > span:last-child',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+    },
     {sample: 'bank-mark-unnamed', both: {width: 31, height: 31}},
   ],
   'Filter chip and filter button': [
