@@ -122,7 +122,7 @@ test('logging out all other devices that fails after its confirmation closed toa
   const dialog = othersConfirmation(page);
   await securitySettings(page).confirmLogOutOthers.click();
   try {
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
   } finally {
     release();

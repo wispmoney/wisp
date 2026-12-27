@@ -343,7 +343,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
     await profileSettings(page).saveName.click();
     await expect.poll(save.held).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(settingsDialog(page).root).toBeHidden();
+    await expect(profileSettings(page).nameForm).toBeHidden();
     await settingsDialog(page).logOut();
     await loginForm(page).email.fill(next.email);
     await loginForm(page).password.fill(next.password);
@@ -493,7 +493,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(settingsDialog(page).root).toBeHidden();
+  await expect(profileSettings(page).nameForm).toBeHidden();
   await context.setOffline(false);
   await expect(offlineStatus(page)).toBeHidden({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);

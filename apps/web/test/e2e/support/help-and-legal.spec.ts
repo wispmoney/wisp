@@ -410,8 +410,8 @@ test('from 1000px the list of sections stays in view, down to its last entry in 
 });
 
 for (const {width, isTouch, passes, open} of [
-  {width: 390, isTouch: true, passes: ['Settings'], open: (link: Locator) => link.tap()},
-  {width: 390, isTouch: false, passes: ['Settings'], open: (link: Locator) => link.press('Enter')},
+  {width: 390, isTouch: true, passes: ['Security'], open: (link: Locator) => link.tap()},
+  {width: 390, isTouch: false, passes: ['Security'], open: (link: Locator) => link.press('Enter')},
   {width: 1440, isTouch: false, passes: [], open: (link: Locator) => link.press('Enter')},
 ])
   test.describe(`at ${width}px by ${isTouch ? 'touch' : 'keyboard'}`, () => {
@@ -443,9 +443,9 @@ for (const {width, isTouch, passes, open} of [
         }).toPass({intervals: [50]});
         const settings = settingsDialog(page);
         const escape = async () => {
-          for (const title of passes) {
+          for (const left of passes) {
             await page.keyboard.press('Escape');
-            await expect(settings.title(title)).toBeFocused();
+            await expect(settings.section(left)).toBeFocused();
           }
           await page.keyboard.press('Escape');
         };

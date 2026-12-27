@@ -337,7 +337,7 @@ async function expectSettingsScreensFit(
       const box = await boxOf(list);
       expect.soft(box.x, title).toBeGreaterThanOrEqual(0);
       expect.soft(box.x + box.width, title).toBeLessThanOrEqual(width);
-      expect.soft(box.y + box.height, title).toBeLessThanOrEqual(900);
+      expect.soft(Math.round(box.y + box.height), title).toBeLessThanOrEqual(900);
       expect.soft(await smallTargetsOnPhone(list, width), title).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();

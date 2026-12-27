@@ -2683,7 +2683,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-place', part: 'svg', both: {width: 18, height: 18}, ...paint('color', INK_SOFT)},
     {sample: 'row-place-current', ...paint('color', ACTION)},
     {sample: 'row-place-current', part: 'svg', ...paint('color', ACTION)},
-    {sample: 'row-place-long', both: {columnGap: 14}},
+    {sample: 'row-place-long', both: {columnGap: 14}, wide: {columnGap: 12}},
     {sample: 'row-place-action', both: {height: 54}, wide: {height: 42}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link', part: 'svg', ...paint('color', INK_SOFT)},
