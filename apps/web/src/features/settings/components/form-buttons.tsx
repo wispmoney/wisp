@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import type {FailureInPlace} from '@/components/core/gives-way';
@@ -12,6 +12,7 @@ type FormButtonsProps = {
   busy: boolean;
   busyLabel: string;
   submit: string;
+  action?: ComponentProps<typeof CommitButton>['action'];
   leave?: string;
   leaveLocked?: boolean;
   onLeave: () => void;
@@ -23,6 +24,7 @@ export function FormButtons({
   busy,
   busyLabel,
   submit,
+  action,
   leave = 'Cancel',
   leaveLocked = false,
   onLeave,
@@ -31,6 +33,7 @@ export function FormButtons({
     <SettingsFormActions failure={failure} line={line}>
       <CommitButton
         type='submit'
+        action={action}
         className='wide:flex-1'
         busy={busy}
         busyLabel={busyLabel}

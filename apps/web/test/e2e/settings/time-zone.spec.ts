@@ -130,6 +130,23 @@ test.describe('Account Settings: Time zone', () => {
       });
     });
 
+    test('offline the list says why above the search field, however far down it opens, and saves nothing', async ({
+      page,
+    }) => {
+      await profileSettings(page).chooseTimeZone('new york', 'America/New York');
+      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+      await page.context().setOffline(true);
+      await profileSettings(page).timeZone.click();
+      const list = timeZoneList(page);
+      const current = list.getByRole('option', {name: 'America/New York'});
+      await expect(current).toBeInViewport({ratio: 1});
+      const reason = list.getByRole('status').filter({hasText: /^Offline\s· Connect to save$/});
+      await expect(reason).toBeInViewport({ratio: 1});
+      await expect(current).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+    });
+
     test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
     }) => {

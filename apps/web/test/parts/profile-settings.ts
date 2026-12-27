@@ -24,7 +24,7 @@ export function profileSettings(page: Page) {
     nameInput,
     saveName,
     emailForm,
-    emailSent: emailForm.getByText('We sent a verification link to'),
+    emailSent: emailForm.getByText('Verification link sent to'),
     newEmail,
     currentPassword,
     sendLink,

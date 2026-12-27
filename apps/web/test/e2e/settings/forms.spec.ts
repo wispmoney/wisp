@@ -485,7 +485,7 @@ for (const {name, open, start, next, back} of [
       await withPassword(form, password);
       await press('Send verification link')(form.page());
     },
-    next: (form: Locator) => form.getByText('We sent a verification link to'),
+    next: (form: Locator) => form.getByText('Verification link sent to'),
     back: labelled('New email'),
   },
 ])

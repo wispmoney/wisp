@@ -84,6 +84,7 @@ type Shared = {
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
+  line?: ReactNode;
   ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
 };
 
@@ -100,7 +101,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, off = false, answer, ownScroll} = props;
+  const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -156,7 +157,7 @@ export function SearchList(props: SearchListProps) {
         })}
         className={cn(
           CHOICE,
-          'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
           (off || locked === 'off') && 'opacity-50',
         )}
       >
@@ -247,6 +248,14 @@ export function SearchList(props: SearchListProps) {
     >
       <div ref={list} data-search-list data-fills={fills || undefined} className='flow-root'>
         <div className={cn(PINNED, 'pb-1.5')}>
+          {line && (
+            <div
+              ref={keepsLineRoom}
+              className='pb-2 font-text text-detail text-pretty text-ink-quiet'
+            >
+              {line}
+            </div>
+          )}
           <SearchField
             label={label}
             maxLength={maxLength}
@@ -294,6 +303,16 @@ export function SearchList(props: SearchListProps) {
     </Combobox.Root>
   );
 }
+
+const keepsLineRoom = (line: HTMLElement | null) => {
+  if (!line) return;
+  const list = line.closest<HTMLElement>('[data-search-list]')!;
+  const observer = new ResizeObserver(() =>
+    list.style.setProperty('--line-room', `${line.offsetHeight}px`),
+  );
+  observer.observe(line);
+  return () => observer.disconnect();
+};
 
 // Base UI: scrolls the list's scroll area to the top on every typed letter.
 function useKeptPlace(query: string, keeps: boolean) {

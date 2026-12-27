@@ -55,15 +55,17 @@ export function SettingsPickerRow({
         }}
       />
       <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
-        <div className='min-h-picker-list font-text'>
-          <p role='status' className='pb-2 text-detail text-pretty text-ink-quiet'>
-            <HoldRoom as='text' room={[description, OFFLINE]}>
-              {online ? description : OFFLINE}
-            </HoldRoom>
-          </p>
+        <div className='min-h-picker-list'>
           <SearchList
             clearable
             off={!online}
+            line={
+              <p role='status'>
+                <HoldRoom as='text' room={[description, OFFLINE]}>
+                  {online ? description : OFFLINE}
+                </HoldRoom>
+              </p>
+            }
             label={search.label}
             empty={search.noMatch}
             items={items}

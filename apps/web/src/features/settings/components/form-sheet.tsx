@@ -9,6 +9,7 @@ import {pendingEmailQuery} from '../api/use-pending-email-change';
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
 import {CreateTokenForm} from './access-tokens/create-token-form';
 import {EmailChangeForm} from './email-change/email-change-form';
+import {MonthStartForm} from './month-start-form';
 import {NameChangeForm} from './name-change-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TagCreateForm, TagEditForm, TagMergeForm, TagOfForm} from './tag-settings';
@@ -23,6 +24,7 @@ type SettingsFormEntry = {
 const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
   'change-name': {title: 'Change name', content: () => <NameChangeForm />},
   'change-email': {title: 'Change email', content: () => <EmailChange />},
+  'change-month-start': {title: 'Month start', content: () => <MonthStart />},
   'change-password': {
     title: 'Change password',
     content: () => <PasswordChangeForm />,
@@ -58,6 +60,11 @@ function EmailChange() {
       <EmailChangeForm currentEmail={currentAccount.email} waitingEmail={waiting?.email} />
     )
   );
+}
+
+function MonthStart() {
+  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  return currentAccount && <MonthStartForm saved={currentAccount.monthStartDay} />;
 }
 
 export function FormSheet({

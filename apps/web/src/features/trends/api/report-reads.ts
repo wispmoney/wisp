@@ -14,8 +14,7 @@ import {
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {FRESHNESS} from '@/features/banking/api/refresh-interval';
-import {type ReportChoice, scopedRead} from '@/features/banking/api/report-scope';
-import {api} from '@/utils/api';
+import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
 
 import {knownBalances} from '../utils/known-balances';
 import {useFiguresAccepted} from './use-figures-accepted';
@@ -23,52 +22,56 @@ import {useFiguresAccepted} from './use-figures-accepted';
 export const categoriesQuery = (asOf: string, choice: ReportChoice) =>
   queryOptions({
     queryKey: dashboardQueryKeys.scopedPeriodSpending(asOf, choice),
-    queryFn: () =>
-      api.get<ScopedPeriodSpending>(scopedRead('/bank-transactions/period-spending', asOf, choice)),
+    queryFn: ({client}) =>
+      readScoped<ScopedPeriodSpending>(client, '/bank-transactions/period-spending', asOf, choice),
     ...FRESHNESS,
   });
 
 export const merchantsQuery = (asOf: string, choice: ReportChoice) =>
   queryOptions({
     queryKey: merchantQueryKeys.ranking(asOf, choice),
-    queryFn: () =>
-      api.get<ScopedMerchantRanking>(
-        scopedRead('/merchants/ranking', asOf, choice, {limit: String(MERCHANT_RANKING_MAX_LIMIT)}),
-      ),
+    queryFn: ({client}) =>
+      readScoped<ScopedMerchantRanking>(client, '/merchants/ranking', asOf, choice, {
+        limit: String(MERCHANT_RANKING_MAX_LIMIT),
+      }),
     ...FRESHNESS,
   });
 
 export const tagsQuery = (asOf: string, choice: ReportChoice) =>
   queryOptions({
     queryKey: dashboardQueryKeys.tagSpending(asOf, choice),
-    queryFn: () => api.get<ScopedTagSpending>(scopedRead('/tags/spending', asOf, choice)),
+    queryFn: ({client}) => readScoped<ScopedTagSpending>(client, '/tags/spending', asOf, choice),
     ...FRESHNESS,
   });
 
 const balanceQuery = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
   queryOptions({
     queryKey: dashboardQueryKeys.scopedBalanceTrend(interval, asOf, choice),
-    queryFn: () =>
-      api.get<ScopedBankBalanceTrend>(
-        scopedRead('/bank-transactions/balance-trend', asOf, choice, {interval}),
-      ),
+    queryFn: ({client}) =>
+      readScoped<ScopedBankBalanceTrend>(client, '/bank-transactions/balance-trend', asOf, choice, {
+        interval,
+      }),
     ...FRESHNESS,
   });
 
 export const summaryQuery = (asOf: string, choice: ReportChoice) =>
   queryOptions({
     queryKey: dashboardQueryKeys.scopedSummary(asOf, choice),
-    queryFn: () =>
-      api.get<ScopedBankTransactionSummary>(scopedRead('/bank-transactions/summary', asOf, choice)),
+    queryFn: ({client}) =>
+      readScoped<ScopedBankTransactionSummary>(client, '/bank-transactions/summary', asOf, choice),
     ...FRESHNESS,
   });
 
 const sourcesQuery = (asOf: string, choice: ReportChoice, interval: CashFlowInterval) =>
   queryOptions({
     queryKey: dashboardQueryKeys.scopedSources(interval, asOf, choice),
-    queryFn: () =>
-      api.get<ScopedBankTransactionBreakdown>(
-        scopedRead('/bank-transactions/breakdown', asOf, choice, {interval, by: 'source'}),
+    queryFn: ({client}) =>
+      readScoped<ScopedBankTransactionBreakdown>(
+        client,
+        '/bank-transactions/breakdown',
+        asOf,
+        choice,
+        {interval, by: 'source'},
       ),
     ...FRESHNESS,
   });

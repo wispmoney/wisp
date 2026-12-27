@@ -2,10 +2,11 @@ import {useQuery} from '@tanstack/react-query';
 import {useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {formatTimeZone} from '@/utils/time-zones';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
 import {WaitingEmailRow} from './email-change/waiting-email-row';
@@ -60,9 +61,13 @@ export function ProfileSettings() {
         )}
         {isUnknown ? (
           <>
-            <PropertyRow label='Time zone' loading />
-            <PropertyRow label='Main currency' loading />
-            <PropertyRow label='Month start' loading />
+            <SteadyPropertyRow
+              loading
+              label='Time zone'
+              longest={formatTimeZone(currentAccount.timeZone)}
+            />
+            <SteadyPropertyRow label='Main currency' loading />
+            <SteadyPropertyRow label='Month start' loading />
           </>
         ) : (
           <>

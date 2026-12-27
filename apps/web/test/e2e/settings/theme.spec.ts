@@ -36,6 +36,15 @@ test.describe('Theme Switcher', () => {
     ]);
   });
 
+  test('a theme can be chosen offline', async ({page}) => {
+    await themeOption(page, 'Light').click();
+    await page.context().setOffline(true);
+    await themeOption(page, 'Dark').click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    expect(await storedTheme(page)).toBe('dark');
+    await expectSelected(page, 'Dark');
+  });
+
   test('should switch to light theme', async ({page}) => {
     await themeOption(page, 'Light').click();
 

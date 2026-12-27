@@ -73,7 +73,7 @@ export function EmailChangeForm({
     return (
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
         <div className='grid gap-1 font-text text-copy text-ink-soft'>
-          <p>We sent a verification link to</p>
+          <p>Verification link sent to</p>
           <p className='text-target wrap-anywhere text-ink'>{sentTo}</p>
           <p>Your email changes when you open the link.</p>
         </div>
@@ -141,7 +141,7 @@ export function EmailChangeForm({
           failure={failure.inPlace}
           line={
             <>
-              We&apos;ll send a verification link to your new address. Your current email,{' '}
+              Wisp sends a verification link to your new address. Your current email,{' '}
               <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
               confirm.
             </>
@@ -149,6 +149,7 @@ export function EmailChangeForm({
           busy={isPending}
           busyLabel='Sending…'
           submit='Send verification link'
+          action='send'
           leaveLocked={isPending}
           onLeave={close}
         />

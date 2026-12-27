@@ -18,7 +18,7 @@ export function CommitButton({
   onClick,
 }: {
   children: ReactNode;
-  action?: 'save' | 'check';
+  action?: 'save' | 'check' | 'send';
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;

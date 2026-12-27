@@ -52,6 +52,7 @@ import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {TagMark} from '@/features/banking/components/tag-mark';
 import {HttpError} from '@/utils/api';
+import {offlineReason} from '@/utils/offline-reason';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -921,6 +922,7 @@ function ListDemos() {
         <div data-sample='search-offline'>
           <SearchList
             off
+            line={offlineReason('save')}
             label='Find category'
             empty={NO_MATCHES}
             items={FEW_CATEGORIES.slice(0, 3)}

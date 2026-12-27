@@ -14,6 +14,8 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'scoped-balance-trend', interval, ...choiceKey(asOf, choice)] as const,
   scopedSources: (interval: string, asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-sources', interval, ...choiceKey(asOf, choice)] as const,
+  scopedCategories: (asOf: string, choice: ReportChoice) =>
+    ['bank-dashboard', 'scoped-categories', ...choiceKey(asOf, choice)] as const,
   scopedSummary: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-summary', ...choiceKey(asOf, choice)] as const,
   breakdown: (interval: string, by: string, from: string, to: string, asOf: string) =>

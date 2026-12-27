@@ -3,9 +3,11 @@ import type {Page} from '@playwright/test';
 import {lateSavingsHome} from '../../data/home-bank-data.data';
 import {expect, home, settingsDialog, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {runClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {shownPeriod} from '../../utils/trends';
+import {shownPeriod, startMonthOn} from '../../utils/trends';
 
 const OFFLINE = /^Offline\s· Connect to save$/;
 
@@ -99,6 +101,53 @@ for (const width of [320, 1440])
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(row).toContainText('1st');
+  });
+
+test('a day chosen on another device reaches the open Home with its figures, and the old name never stands over them', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of lateSavingsHome()) await bankData(bank);
+  await page.goto('/');
+  const {periodButton, figure} = home(page);
+  await expect(periodButton).toHaveText('October 2026');
+  const october = await figure.innerText();
+  await startMonthOn(page, 5);
+  const release = await holdRequests(page, '**/accounts/me');
+  try {
+    await runClock(page, 31_000);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(periodButton).toHaveText('October 2026');
+    await expect(figure).toHaveText(october);
+  } finally {
+    release();
+  }
+  await expect(periodButton).toHaveText('5 Oct – 4 Nov');
+  await expect(figure).not.toHaveText(october);
+
+  await startMonthOn(page, 10);
+  await refocus(page);
+  await expect(periodButton).toHaveText('10 Oct – 9 Nov');
+});
+
+for (const height of [720, 650])
+  test(`in a window 1280 by ${height} the sheet shows every day, the line and Save`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1280, height});
+    await page.goto('/settings/profile');
+    const {row, sheet, day, save} = monthStart(page);
+    await row.click();
+    await expect(sheet).toHaveAttribute('data-layer', 'dialog');
+    await animationsSettled(sheet);
+    for (const part of [
+      day('1st'),
+      day('31st'),
+      sheet.getByText('Months of spending and income run from this day.'),
+      save,
+    ])
+      await expect(part).toBeInViewport({ratio: 1});
   });
 
 test('a save that fails after its sheet closed is said once, as a message', async ({

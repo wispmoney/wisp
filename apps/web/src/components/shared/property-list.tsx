@@ -97,7 +97,6 @@ type PropertyRowProps = {
   htmlFor?: string;
   align?: 'center' | 'start';
   fill?: boolean;
-  stackOnPhone?: boolean;
   children: ReactNode;
   className?: string;
   'data-testid'?: string;
@@ -109,7 +108,6 @@ export function PropertyRow({
   htmlFor,
   align = 'center',
   fill = false,
-  stackOnPhone = false,
   children,
   className,
   'data-testid': testId,
@@ -123,7 +121,6 @@ export function PropertyRow({
         'grid min-h-11 gap-x-3 py-1.5',
         fill ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[--spacing(26)_minmax(0,1fr)]',
         align === 'center' ? 'items-center' : 'items-start',
-        stackOnPhone && 'max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2',
         className,
       )}
     >

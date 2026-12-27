@@ -1,3 +1,4 @@
+import {useMutation} from '@tanstack/react-query';
 import type {BankTransaction} from '@wisp/contracts';
 import {useState} from 'react';
 
@@ -14,7 +15,6 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
-import {confirmSaved} from '@/utils/vibration';
 
 import {
   type TotalsChoice,
@@ -42,9 +42,10 @@ export function TotalsStep({
 }) {
   const [choices] = useState(() => totalsChoices(transaction));
   const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const {updateLeftOutOfTotals} = useUpdateLeftOutOfTotals();
-  const {updateBankTransactionOwnTransfer, otherSideIsMarked} =
-    useUpdateBankTransactionOwnTransfer();
+  const {updateLeftOutOfTotals} = useUpdateLeftOutOfTotals({savesChange: false});
+  const {updateBankTransactionOwnTransfer, otherSideIsMarked} = useUpdateBankTransactionOwnTransfer(
+    {savesChange: false},
+  );
   const readStored = useReadStoredTransaction();
   const {id} = transaction;
   const isWritingTransfer = useIsWritingTransaction('transfer', id);
@@ -80,25 +81,33 @@ export function TotalsStep({
       await updateLeftOutOfTotals({id, leftOutOfTotals: leftOut, quietIfUnanswered: true});
   };
 
+  const {mutateAsync: sendOrFindStored} = useMutation({
+    meta: {savesChange: true},
+    mutationFn: async (choice: TotalsChoice) => {
+      try {
+        await send(choice);
+      } catch (error) {
+        const now = mayHaveArrived(error) ? await readStored(id) : null;
+        if (now && Boolean(now.ownTransfer) !== Boolean(transaction.ownTransfer))
+          void sayOtherSide(Boolean(now.ownTransfer));
+        if (!now || !isStoredAs(now, choice)) throw error;
+      }
+    },
+  });
+
   const save = async (choice: TotalsChoice) => {
     setAttempt({choice, from: stored, outcome: 'saving'});
     try {
-      await send(choice);
+      await sendOrFindStored(choice);
     } catch (error) {
-      const now = mayHaveArrived(error) ? await readStored(id) : null;
-      if (now && Boolean(now.ownTransfer) !== Boolean(transaction.ownTransfer))
-        void sayOtherSide(Boolean(now.ownTransfer));
-      if (!now || !isStoredAs(now, choice)) {
-        const reported = isReportedElsewhere(error);
-        setAttempt(reported ? null : {choice, from: stored, outcome: 'failed'});
-        if (!reported && !isShown())
-          notice.failure(`${FAILURE} Try again.`, {
-            description: resolveBankTransactionDisplayTitle(transaction),
-          });
-        return;
-      }
+      const reported = isReportedElsewhere(error);
+      setAttempt(reported ? null : {choice, from: stored, outcome: 'failed'});
+      if (!reported && !isShown())
+        notice.failure(`${FAILURE} Try again.`, {
+          description: resolveBankTransactionDisplayTitle(transaction),
+        });
+      return;
     }
-    confirmSaved();
     onDone();
   };
 

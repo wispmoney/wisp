@@ -17,7 +17,6 @@ import {
   unsubscribeDevice,
 } from '@/utils/push-device';
 import {useWritesTo} from '@/utils/unconfirmed-write';
-import {confirmSaved} from '@/utils/vibration';
 
 const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;
@@ -32,14 +31,14 @@ export function useNotificationSettings({enabled = true, background = false} = {
   });
 }
 
-export function useUpdateNotificationPreferences() {
+export function useUpdateNotificationPreferences({savesChange = true} = {}) {
   const queryClient = useQueryClient();
   const writes = useWritesTo<NotificationSettings>([{queryKey: SETTINGS_KEY, exact: true}], {
     stores: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
   });
   return useMutation({
     ...writes,
-    meta: {savesChange: true},
+    meta: {savesChange},
     mutationFn: (update: NotificationPreferencesUpdate) =>
       api.patch<NotificationSettings>('/notifications/preferences', update),
     onMutate: async (update) => {
@@ -73,8 +72,9 @@ export function useDeviceSubscription() {
 
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
-  const update = useUpdateNotificationPreferences();
+  const update = useUpdateNotificationPreferences({savesChange: false});
   return useMutation({
+    meta: {savesChange: true},
     mutationFn: async ({publicKey}: {publicKey: string; bankAlertsOff: boolean}) => {
       const registration = await subscribeDevice(publicKey);
       await api.put(SUBSCRIPTIONS, registration);
@@ -84,7 +84,6 @@ export function useAllowNotifications() {
     onSuccess: async (endpoint, {bankAlertsOff}) => {
       queryClient.setQueryData(DEVICE_KEY, endpoint);
       if (bankAlertsOff) await update.mutateAsync({bankConnections: true}).catch(() => null);
-      else confirmSaved();
     },
     onError: (error) => {
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
