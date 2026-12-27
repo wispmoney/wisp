@@ -334,6 +334,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/auth/change-password`,
     method: 'POST',
     said: "Couldn't change your password. Try again.",
+    whyOff: OFFLINE,
   },
   {
     title: 'Two-factor setup',
@@ -347,6 +348,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/auth/two-factor/setup`,
     method: 'POST',
     said: "Couldn't start setting up two-factor authentication. Try again.",
+    whyOff: OFFLINE,
   },
 ])
   for (const width of [390, 1440])
@@ -446,6 +448,7 @@ for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((wi
       url: `${API_URL}/auth/two-factor/enable`,
       method: 'POST',
       said: "Couldn't turn on two-factor authentication. Try again.",
+      whyOff: OFFLINE,
     });
   });
 }

@@ -77,7 +77,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Cancel').click();
   await expect(form).toBeHidden();
-  await securitySettings(page).twoFactor.click();
+  await page.goForward();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);

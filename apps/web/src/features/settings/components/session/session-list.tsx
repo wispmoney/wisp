@@ -32,7 +32,7 @@ const DEVICE_WORDS = [
 export function SessionList() {
   const read = useGetSessions();
   const {data: sessions} = read;
-  const failure = useHeldFailure(read);
+  const failure = useHeldFailure(read, {countsFailedRefresh: true});
   const size = useKnownSize('devices', sessions?.length) ?? 1;
   const list = useRef<HTMLUListElement>(null);
   const opener = useRef<{element: HTMLElement; nth: number}>(null);
