@@ -403,7 +403,7 @@ test('bars take their room before they load, without periods and in every state'
   for (const size of [PHONE, WIDE]) {
     await page.setViewportSize(size);
     const heights = await Promise.all(
-      ['Every state', 'Loading', 'No periods'].map(
+      ['Every state', 'Loading', 'While the place of the bars is unknown', 'No periods'].map(
         async (state) => (await boxOf(bars(page, state))).height,
       ),
     );

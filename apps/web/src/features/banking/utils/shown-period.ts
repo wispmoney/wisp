@@ -7,12 +7,9 @@ import {
 import {format, parseISO} from 'date-fns';
 
 import {datedRangeLabel} from '@/utils/day-labels';
-import {monthDates} from '@/utils/month';
 
 import type {PeriodSearch} from '../types/report-search';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
-
-export type CalendarPeriod = string | number;
 
 export type ShownPeriod = {
   query: ReportPeriodQuery;
@@ -71,18 +68,6 @@ export const periodSearch = ({interval, period, to}: ReportPeriodQuery): PeriodS
   period,
   to,
 });
-
-export function calendarPeriodOf({start, end}: ShownPeriod): CalendarPeriod | null {
-  const month = start.slice(0, 7);
-  const year = start.slice(0, 4);
-  if (start === `${month}-01` && end === monthDates(month).to) return month;
-  return start === `${year}-01-01` && end === `${year}-12-31` ? Number(year) : null;
-}
-
-export const calendarSearch = (period: CalendarPeriod) =>
-  typeof period === 'number'
-    ? ({interval: 'year', period: `${period}-01-01`} as const)
-    : {period: `${period}-01`};
 
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;

@@ -96,9 +96,9 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 
 ## Transactions
 
-A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all.
+A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
-- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
+- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.

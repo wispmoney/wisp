@@ -1,5 +1,6 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {StickyNote} from 'lucide-react';
+import {Fragment} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {WordsBone} from '@/components/core/line-bone';
@@ -12,16 +13,17 @@ import {type SecondAmount, categoryOf} from '../utils/transaction-lines';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
-export function shownCategoryOf(transaction: BankTransaction) {
+export function shownCategoryOf(transaction: BankTransaction, withoutCategory = false) {
   if (transaction.leftOutOfTotals || transaction.bankAccountHidden)
     return leftOutLabel(!transaction.leftOutOfTotals);
-  return categoryOf(transaction).label;
+  return withoutCategory ? null : categoryOf(transaction).label;
 }
 
 export function drawTransaction({
   transaction,
   account,
   isAccountAwaited,
+  withoutCategory,
   second,
   dateBefore,
   dateInDetail,
@@ -29,6 +31,7 @@ export function drawTransaction({
   transaction: BankTransaction;
   account: string | null;
   isAccountAwaited: boolean;
+  withoutCategory?: boolean;
   second: SecondAmount | undefined;
   dateBefore?: string | null;
   dateInDetail?: string;
@@ -44,8 +47,16 @@ export function drawTransaction({
       ? `tagged ${transaction.tags.map(({name}) => name).join(', ')}`
       : null,
   ].filter(Boolean);
-  const detail = [dateInDetail, shownCategoryOf(transaction)].filter(Boolean).join(' · ');
-  const tags = transaction.tags.map(({name}) => ` · ${name}`).join('');
+  const labels = [dateInDetail, shownCategoryOf(transaction, withoutCategory)].filter(Boolean);
+  const detail = [
+    ...labels,
+    account && (isAccountAwaited ? <WordsBone key='account'>{account}</WordsBone> : account),
+    transaction.tags.length > 0 && (
+      <span key='tags' aria-hidden>
+        {transaction.tags.map(({name}) => name).join(' · ')}
+      </span>
+    ),
+  ].filter(Boolean);
 
   return {
     title: (
@@ -55,7 +66,7 @@ export function drawTransaction({
         {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
       </>
     ),
-    detail: (
+    detail: (detail.length > 0 || transaction.note) && (
       <span data-testid='ledger-row-meta'>
         {transaction.note && (
           <StickyNote
@@ -64,14 +75,12 @@ export function drawTransaction({
             className='mr-1 inline size-3 icon-stroke align-[-0.1em]'
           />
         )}
-        {detail}
-        {account && (
-          <>
-            {' · '}
-            {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-          </>
-        )}
-        {tags && <span aria-hidden>{tags}</span>}
+        {detail.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && ' · '}
+            {part}
+          </Fragment>
+        ))}
       </span>
     ),
     value: (

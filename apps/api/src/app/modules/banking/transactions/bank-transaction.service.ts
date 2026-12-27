@@ -53,7 +53,7 @@ import {OwnTransferService} from '../own-transfer/own-transfer.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Report} from '../reports/report-scope';
-import {type ReportOwner, ReportScopeService, reportPeriod, scopePeriod} from '../reports/report-scope.service';
+import {type ReportOwner, ReportScopeService, listedDays} from '../reports/report-scope.service';
 import {TagService} from '../tags/tag.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
@@ -98,22 +98,11 @@ export class BankTransactionService {
 	): Promise<ScopedBankTransactionsResponse> {
 		const {id: accountId} = owner;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const date = filterDates(filter);
-		const period = scopePeriod(scope)
-			? reportPeriod(scope, report.calendar, asOf, asOf)
-			: {start: date?.from ?? null, end: date?.to ?? asOf};
-		const listed = {start: later(date?.from, period.start), end: earlier(date?.to, period.end)};
-		const {through} = report.count(listed);
-		return {
-			...(through
-				? await this.findAll(
-						accountId,
-						{...query, filter: {...filter, date: {from: listed.start ?? undefined, to: through}}},
-						report.bankAccountIds,
-					)
-				: {transactions: [], total: 0}),
-			scope: report.describe(listed),
-		};
+		const {dates, scope: described} = listedDays(report, scope, filterDates(filter) ?? {}, asOf);
+		const page = dates
+			? await this.findAll(accountId, {...query, filter: {...filter, date: dates}}, report.bankAccountIds)
+			: {transactions: [], total: 0};
+		return {...page, scope: described};
 	}
 
 	async findAll(
@@ -597,12 +586,4 @@ function toCategorizationFields(
 		categoryStatus: (transaction.categoryStatus ?? 'PENDING') as BankTransactionCategorizationStatus,
 		categorySource: (transaction.categorySource as BankTransactionCategorizationSource | null) ?? null,
 	};
-}
-
-function later(day: string | undefined, other: string | null): string | null {
-	return day !== undefined && (other === null || day > other) ? day : other;
-}
-
-function earlier(day: string | undefined, other: string): string {
-	return day !== undefined && day < other ? day : other;
 }

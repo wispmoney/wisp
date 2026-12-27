@@ -18,7 +18,9 @@ import {
 	type MerchantRankingItem,
 	type MerchantRankingQuery,
 	type PeriodScopable,
+	type ReportScopeQuery,
 	type ScopedMerchantGroupPeriods,
+	type ScopedMerchantGroupsResponse,
 	type ScopedMerchantRanking,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
@@ -72,6 +74,7 @@ import {
 	type ReportOwner,
 	ReportScopeService,
 	chartRange,
+	listedDays,
 	rangeRefusal,
 	reportCalendar,
 } from './report-scope.service';
@@ -128,11 +131,12 @@ export class MerchantSpendingService {
 	async list(
 		owner: ReportingOwner,
 		{search, from, to, category, offset = 0, limit = MERCHANT_LIST_DEFAULT_LIMIT}: MerchantGroupsQuery,
+		bankAccountIds?: Report['bankAccountIds'],
 	): Promise<MerchantGroupsResponse> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
-		const scope: GroupScope = {range: {from, to}, category, shownAccountsOnly: true};
+		const scope: GroupScope = {range: {from, to}, category, bankAccountIds, shownAccountsOnly: true};
 		const groups = (await this.findGroups(accountId, undefined, scope))
 			.filter(
 				(group) =>
@@ -145,6 +149,20 @@ export class MerchantSpendingService {
 		const page = groups.slice(offset, offset + limit);
 		await Promise.all([this.withLogos(accountId, page), this.withMainCategories(accountId, page, scope)]);
 		return {baseCurrency, merchants: page.map(toListItem), total: groups.length};
+	}
+
+	async listScoped(
+		owner: ReportingOwner & ReportOwner,
+		query: MerchantGroupsQuery,
+		scope: ReportScopeQuery,
+		asOf: string,
+	): Promise<ScopedMerchantGroupsResponse> {
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const {dates, scope: described} = listedDays(report, scope, query, asOf);
+		const page = dates
+			? await this.list(owner, {...query, ...dates}, report.bankAccountIds)
+			: {baseCurrency: totalsCurrency(owner), merchants: [], total: 0};
+		return {...page, scope: described};
 	}
 
 	async get(owner: ReportingOwner, groupId: string): Promise<MerchantGroup> {

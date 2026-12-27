@@ -1,5 +1,5 @@
 import {createOwner} from '../../utils/owner';
-import {LIST, SCOPED_READS, scopeTo} from '../../utils/report-utils';
+import {LIST, MERCHANTS, SCOPED_READS, scopeTo} from '../../utils/report-utils';
 
 const RULE = 'scope[countThrough]=commonCoveredDay';
 
@@ -23,9 +23,11 @@ describe('Refused report scopes', () => {
 		},
 	);
 
-	it('needs the date with a scoped list', async () => {
+	it.each([LIST, MERCHANTS])('needs the date with a scoped list, %s', async (path) => {
 		const {agent} = await createOwner();
 
-		await agent.get(LIST).query(scopeTo()).expect(400);
+		const {body} = await agent.get(path).query(scopeTo()).expect(400);
+
+		expect(body).toMatchObject({code: 'invalid_request', fields: [{field: 'asOf'}]});
 	});
 });

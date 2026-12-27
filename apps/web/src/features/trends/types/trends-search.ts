@@ -3,8 +3,6 @@ import {z} from 'zod';
 
 import {accountsParam, dayParam, periodParams} from '@/features/banking/types/report-search';
 
-import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
-
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
 const merchant = z
   .string()
@@ -26,16 +24,12 @@ export const trendsSearchSchema = z.object({
 export type TrendsSearch = z.infer<typeof trendsSearchSchema>;
 export type TrendsView = NonNullable<TrendsSearch['view']> | 'spending';
 
-// TanStack Router: parses a search value that looks like a number as one.
-const year = z.number().int().min(1900).max(2099);
-
-export const trendsSubPageSearchSchema = z.object({
-  period: z
-    .union([z.string().regex(CATEGORY_PERIOD_PATTERN), year])
-    .optional()
-    .catch(undefined),
+export const categorySearchSchema = z.object({
+  span: z.enum(['month', '6m', '12m', 'all']).optional().catch(undefined),
+  ...periodParams,
+  accounts: accountsParam,
   compare,
   merchant,
 });
 
-export type TrendsSubPageSearch = z.infer<typeof trendsSubPageSearchSchema>;
+export type CategorySearch = z.infer<typeof categorySearchSchema>;

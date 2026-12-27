@@ -15,7 +15,7 @@ const VARIANTS = {
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',
   field:
     'size-control text-ink-quiet enabled:not-aria-disabled:hover:text-action [&_svg]:size-field-glyph',
-  soft: 'size-layer-button bg-surface enabled:hover:text-action [&_svg]:size-layer-glyph',
+  soft: 'size-layer-button bg-surface not-disabled:hover:text-action [&_svg]:size-layer-glyph',
 } as const;
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & {
@@ -52,12 +52,20 @@ export function IconButton({
 type IconLinkProps = Omit<LinkComponentProps<'a'>, 'children' | 'aria-label'> & {
   label: string;
   icon: ReactNode;
+  variant?: 'bare' | 'soft';
   mark?: ReactNode;
 };
 
-export function IconLink({label, icon, mark, className, ...props}: IconLinkProps) {
+export function IconLink({
+  label,
+  icon,
+  variant = 'bare',
+  mark,
+  className,
+  ...props
+}: IconLinkProps) {
   return (
-    <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS.bare, className)} {...props}>
+    <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS[variant], className)} {...props}>
       {icon}
       {mark}
     </Link>

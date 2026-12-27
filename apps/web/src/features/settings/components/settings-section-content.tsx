@@ -16,7 +16,6 @@ import {AiCategorizationSetting} from './ai-categorization-setting';
 import {CategoryCounts} from './category-counts';
 import {ChangeRow} from './change-row';
 import {DataExportSettings} from './data-export/data-export-settings';
-import {PlanSettings} from './plan-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
@@ -109,7 +108,6 @@ const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
   profile: ProfileSettings,
   security: SecuritySettings,
   data: DataSettings,
-  plan: PlanSettings,
   appearance: AppearanceSettings,
   notifications: NotificationSettings,
   categories: CategoriesSettings,
