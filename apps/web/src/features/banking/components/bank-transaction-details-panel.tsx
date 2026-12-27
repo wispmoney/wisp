@@ -1,6 +1,14 @@
 import {BANK_TRANSACTION_ERROR_COPY, BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, FileQuestion} from 'lucide-react';
-import {type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {PERIODS} from '@/components/charts/period-bar';
 import {LayerHeader} from '@/components/core/layer';
@@ -287,6 +295,8 @@ export function BankTransactionDetailsPanel({
   );
 }
 
+const ON_CARD = {'--color-paper': 'var(--color-card)'} as CSSProperties;
+
 function MerchantStep({
   ref,
   title,
@@ -309,7 +319,9 @@ function MerchantStep({
       aria-label='Merchant'
       className='flex min-h-0 flex-1 flex-col px-4 pt-3 outline-none'
     >
-      <LayerHeader presentation='panel' title={title} onBack={onBack} onClose={onClose} />
+      <div style={ON_CARD}>
+        <LayerHeader presentation='panel' title={title} onBack={onBack} onClose={onClose} />
+      </div>
       <CoreScrollArea
         label='Merchant'
         className='-mx-3 under-lid min-h-0 flex-1'

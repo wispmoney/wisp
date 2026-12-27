@@ -12,7 +12,6 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
-  expectNoHorizontalOverflow,
   layoutShifts,
   swipeDrawerDown,
 } from '../../utils/layout';
@@ -193,7 +192,14 @@ for (const width of [320, 390, 1000]) {
         await boxOf(details.interval('Week')),
       ];
       expect(week.y).toBeGreaterThanOrEqual(heading.y + heading.height);
-      await expectNoHorizontalOverflow(page);
+      const {x, width: room} = await boxOf(
+        details.root.getByRole('group', {name: 'Merchant', exact: true}),
+      );
+      const parts = details.root.locator('dt, dd, h2, h3, a, button').filter({visible: true});
+      const ends = (await Promise.all((await parts.all()).map(boxOf))).map(
+        (box) => box.x + box.width,
+      );
+      expect(Math.max(...ends)).toBeLessThanOrEqual(x + room);
     });
   });
 }
