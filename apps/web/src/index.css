@@ -956,7 +956,7 @@
   --press-scale: 0.97;
   --dock-small: 0.9;
   --press-opacity: 1;
-  --press-opacity-negative: 1;
+  --press-opacity-readable: 1;
 
   @keyframes arrive {
     from {
@@ -2847,7 +2847,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --focus-width: 2px;
       --press-scale: 1;
       --press-opacity: 0.8;
-      --press-opacity-negative: 0.85;
+      --press-opacity-readable: 0.85;
     }
   }
   @media (width >= 1000px) and (pointer: coarse) {
@@ -2946,7 +2946,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
   @media (width < 1000px) and (prefers-reduced-motion: reduce) {
     :root {
       --press-opacity: 0.9;
-      --press-opacity-negative: 0.9;
+      --press-opacity-readable: 0.9;
     }
   }
 }

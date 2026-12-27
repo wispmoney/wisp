@@ -23,7 +23,7 @@ export function DropArea({
       aria-disabled={busy || undefined}
       onClick={busy ? undefined : onClick}
       className={cn(
-        'flex min-h-drop-area w-full press flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-action/50 bg-action/4 p-5 text-center font-text text-balance focus-ring [--press-opacity:var(--press-opacity-negative)] focus-outside',
+        'flex min-h-drop-area w-full press flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-action/50 bg-action/4 p-5 text-center font-text text-balance focus-ring [--press-opacity:var(--press-opacity-readable)] focus-outside',
         'transition-[background-color,scale] duration-press not-aria-disabled:hover:bg-action/8 data-over:border-action data-over:bg-action/12',
       )}
       {...props}
@@ -41,7 +41,7 @@ export function DropArea({
       >
         {title}
       </span>
-      {hint && <span className='text-detail text-ink-quiet'>{hint}</span>}
+      {hint && <span className='text-detail text-ink-soft'>{hint}</span>}
     </button>
   );
 }

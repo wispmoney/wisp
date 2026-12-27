@@ -682,10 +682,12 @@ export function Catalogue() {
               Delete account
             </Button>
           </Specimen>
-          <Specimen state='Disabled'>
+          <Specimen state='Locked, keeps the focus'>
             <Button locked data-sample='negative-locked' variant='negative'>
               Delete account
             </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
             <Button data-sample='negative-disabled' disabled variant='negative'>
               Delete account
             </Button>

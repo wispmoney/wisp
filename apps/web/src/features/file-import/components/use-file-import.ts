@@ -169,6 +169,11 @@ const noticeTitle = (failure: ShownFailure) => {
 const isReturn = (step: ImportStep) =>
   step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
 
+const CHECK: readonly ImportStep['kind'][] = ['found', 'importing'];
+
+export const buildingHome = (step: ImportStep, firstRun: boolean) =>
+  firstRun && step.kind === 'importing' && step.fillsHome ? step : null;
+
 const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview'];
 
 export function useFileImport(place: ImportPlace) {
@@ -197,10 +202,10 @@ export function useFileImport(place: ImportPlace) {
       if (next.kind === 'choose' && next.files.length === 0) kept.current.clear();
       const address = importAddress(next, bankRef.current);
       if (KEPT.includes(next.kind)) kept.current.set(addressKey(address), next);
-      const isCheck = (step: ImportStep) =>
-        step.kind === 'found' ||
-        (step.kind === 'importing' && !(step.fillsHome && firstRunRef.current));
-      const staysPut = isCheck(currentRef.current) && isCheck(next);
+      const staysPut =
+        CHECK.includes(currentRef.current.kind) &&
+        CHECK.includes(next.kind) &&
+        !buildingHome(next, firstRunRef.current);
       putCurrent(next);
       if (showsCurrent()) place.show(address, {returns: isReturn(next), staysPut});
     },
@@ -420,8 +425,13 @@ export function useFileImport(place: ImportPlace) {
     async (found: Extract<ImportStep, {kind: 'found'}>, names: readonly string[]) => {
       const {files, accountChoices, bankId, importId, preview} = found;
       const connected = queryClient.getQueryData(bankConnectionsQueryOptions.queryKey);
-      const fillsHome = connected !== undefined && hasNoData(connected);
-      advance({kind: 'importing', files, found: {...found, names, failure: undefined}, fillsHome});
+      const importing: ImportStep = {
+        kind: 'importing',
+        files,
+        found: {...found, names, failure: undefined},
+        fillsHome: connected !== undefined && hasNoData(connected),
+      };
+      advance(importing);
       try {
         const summary = await importFiles({
           files,
@@ -432,7 +442,7 @@ export function useFileImport(place: ImportPlace) {
         });
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
-        const fillsShownHome = fillsHome && firstRunRef.current;
+        const fillsShownHome = buildingHome(importing, firstRunRef.current) !== null;
         if (fillsShownHome)
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();

@@ -13,7 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {sentForm} from '../../utils/file-import';
+import {expectInsideViewport, sentForm} from '../../utils/file-import';
 import {
   animationsSettled,
   boxOf,
@@ -22,6 +22,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
+import {camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -48,6 +49,8 @@ const FILE = {
   mimeType: 'application/xml',
   buffer: Buffer.from(STATEMENT),
 };
+
+const TWELVE_CURRENCIES = 'EUR USD GBP CHF SEK NOK DKK PLN CZK HUF RON AUD'.split(' ');
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -377,6 +380,46 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
+  });
+
+  test('at 1440px, a first import of twelve accounts that fails shows the reason and Try again on the check', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 700});
+    await errorReply(page, IMPORTS, {
+      method: 'POST',
+      times: 1,
+      body: {statusCode: 500, message: 'Server error'},
+    });
+    await openHome(page);
+    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    const addData = addDataPage(page);
+    await pickAbnAmro(addData.root);
+    await addData.root.getByTestId('bank-import-file-input').setInputFiles(
+      TWELVE_CURRENCIES.map((currency) =>
+        statementFile(
+          `statement-${currency}.xml`,
+          camt053({
+            currency,
+            entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Shop'}],
+          }),
+        ),
+      ),
+    );
+    await expect(addData.root.getByRole('textbox', {name: /^Account name/})).toHaveCount(12);
+    await addData.root.getByRole('button', {name: 'Import 12 transactions'}).click();
+
+    const failure = addData.root
+      .getByRole('alert')
+      .filter({hasText: "Couldn't import these files"});
+    await expect(failure).toBeVisible();
+    await expectInsideViewport(page, failure);
+    const again = addData.root.getByRole('button', {name: 'Try again'});
+    await expectInsideViewport(page, again);
+    await again.click();
+    await expect(addData.root).toBeHidden();
+    await expect(page.getByText('Imported 12 files')).toBeVisible();
   });
 
   test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({

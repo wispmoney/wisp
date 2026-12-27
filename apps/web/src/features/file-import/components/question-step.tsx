@@ -38,7 +38,11 @@ export function QuestionStep({
             busy={isReading}
             onAnswer={(key, value) => onAnswers({...answers, [key]: value})}
           />
-          <ChosenFiles files={step.files} />
+          {step.files.length > 1 && (
+            <div className='pt-3.5'>
+              <ChosenFiles files={step.files} />
+            </div>
+          )}
         </>
       }
       foot={
