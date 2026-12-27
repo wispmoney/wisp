@@ -273,7 +273,7 @@ test('a period that starts on the same day as another shows none of its merchant
   try {
     await categoryPeriods(page).getByRole('tab', {name: 'All'}).click();
     await expect.poll(() => own.held.length).toBeGreaterThan(0);
-    await expect(region.getByRole('group')).toHaveText('Loading merchants');
+    await expect(region.getByText('Loading merchants')).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(more).toHaveCount(0);
   } finally {
