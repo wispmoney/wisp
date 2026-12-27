@@ -27,6 +27,7 @@ export type SearchItem = {
   label: string;
   keywords?: string;
   mark?: ReactNode;
+  drawn?: ReactNode;
   group?: string;
   onlyFound?: boolean;
   note?: string;
@@ -65,6 +66,7 @@ type Answer = {
   failed: string;
   failure: Failure | undefined;
   searches?: boolean;
+  marked?: boolean;
 };
 
 const BONES = 12;
@@ -169,7 +171,7 @@ export function SearchList(props: SearchListProps) {
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
         >
-          {item.label}
+          {item.drawn ?? item.label}
         </ChoiceLabel>
         {leadsOn && (
           <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
@@ -275,7 +277,7 @@ export function SearchList(props: SearchListProps) {
           />
         </div>
         {answer?.pending && !answer.failure && (
-          <ChoiceBones marked label={answer.loading} count={BONES} />
+          <ChoiceBones marked={answer.marked ?? true} label={answer.loading} count={BONES} />
         )}
         {answer?.failure && (
           <FailedLoad size='line' title={answer.failed} failure={answer.failure} />

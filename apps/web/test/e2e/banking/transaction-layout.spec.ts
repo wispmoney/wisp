@@ -193,21 +193,24 @@ test('a row names its account before the accounts have loaded, so its tag stays 
   await page.setViewportSize({width: 390, height: 844});
   const {rows} = transactionList(page);
   const lines = rowParts(rows).line;
-  const named = [
-    /^Groceries · Example Current · Example trip$/,
-    /^Groceries · Example Savings · Example trip$/,
-  ];
+  const named = [/^Groceries · Example Current$/, /^Groceries · Example Savings$/];
+  const tags = lines.locator('[data-sign=tags]');
+  const tagPlaces = async () => Promise.all((await tags.all()).map(boxOf));
+  let loading;
   const release = await holdRequests(page, /\/bank-connections$/);
   try {
     await page.goto('/transactions');
     await expect(lines).toHaveCount(2);
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
     await expect(lines).toHaveText(named);
+    await expect(tags).toHaveCount(2);
+    loading = await tagPlaces();
   } finally {
     release();
   }
   await expect(filterPanel(page).trigger).toBeVisible();
   await expect(lines).toHaveText(named);
+  expect(layoutShifts(loading, await tagPlaces())).toEqual([]);
 });
 
 test('while it is unknown whether there are more accounts, the only account in the list keeps a grey place, and its tag stays when the name comes', async ({
@@ -227,7 +230,7 @@ test('while it is unknown whether there are more accounts, the only account in t
   await page.setViewportSize({width: 390, height: 844});
   const {line} = rowParts(transactionList(page).rows.first());
   const account = line.getByText('Example Current');
-  const tag = line.getByText('Example trip');
+  const tag = line.locator('[data-sign=tags]');
   const release = await holdRequests(page, /\/bank-connections$/);
   let loading;
   try {
@@ -257,7 +260,7 @@ test('when the accounts fail to load on a first visit, the row names its account
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 390, height: 844});
   const {line} = rowParts(transactionList(page).rows.first());
-  const tag = line.getByText('Example trip');
+  const tag = line.locator('[data-sign=tags]');
   const release = await holdRequests(page, /\/bank-connections$/, {
     then: (route) => fulfillError(route, 500),
   });

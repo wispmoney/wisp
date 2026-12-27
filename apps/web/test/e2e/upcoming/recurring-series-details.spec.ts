@@ -192,7 +192,7 @@ for (const viewport of [
       await closeDetails(page);
     });
 
-    test('a late bill charts its last payments, and pressing a bar shows that payment', async ({
+    test('a late bill charts its last payments, and pointing at a bar or pressing it shows that payment', async ({
       page,
     }) => {
       await page.goto('/upcoming');
@@ -216,6 +216,13 @@ for (const viewport of [
       await expect(bars(page).first()).toHaveAttribute('data-tone', 'out');
       await expect(chart.getByTestId('usual-line')).toHaveCount(1);
       await expect(paymentReadout(page)).toHaveText('10 Sep 2026 €160.00');
+
+      await animationsSettled(detail(page));
+      const {x, y} = await boxOf(bars(page).nth(2));
+      await page.mouse.move(x + 1, y + 1);
+      await expect(amount(page)).toHaveText('€48.00');
+      await amount(page).hover();
+      await expect(amount(page)).toHaveText('about €79');
 
       await pressBar(page, 2);
       await expectLoaded(detail(page));

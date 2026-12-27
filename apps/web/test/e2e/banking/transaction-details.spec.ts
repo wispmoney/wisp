@@ -551,7 +551,10 @@ for (const {step, open, save, message, leave} of [
     await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
   });
 
-for (const setting of ['Left out', 'Own transfer'])
+for (const [setting, shown] of [
+  ['Left out', 'In totalsLeft out'],
+  ['Own transfer', 'TypeOwn transfer'],
+])
   test(`a note refused after Back is kept for Try again, and ${setting} chosen meanwhile closes on its saved value`, async ({
     page,
     bankData,
@@ -578,7 +581,7 @@ for (const setting of ['Left out', 'Own transfer'])
     }
     await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
     await expect(details.step).toHaveText('Transaction');
-    await expect(details.inTotals).toHaveText(`In totals${setting}`);
+    await expect(details.inTotals).toHaveText(shown);
     await details.note.click();
     await expect(details.noteText).toHaveValue('Two coffees');
     await details.button("Couldn't save · Try again").click();
