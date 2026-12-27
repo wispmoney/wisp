@@ -6,6 +6,7 @@ import {Button} from '@/components/core/button';
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {StepHint} from '@/components/core/step-page';
+import {cn} from '@/utils/cn';
 
 import {
   type DuplicateAnswer,
@@ -83,7 +84,9 @@ export function DuplicateQuestion({
   const isInWisp = row.importedTransactionId !== null;
   const name = fileRowName(fileRow);
   const date = fileRowDate(fileRow);
-  const [picked, setPicked] = useState<string | null>(only?.id ?? answer?.transactionId ?? null);
+  const [choice, setChoice] = useState<{rowId: string; matchId: string}>();
+  const chosen = choice?.rowId === row.id ? choice.matchId : answer?.transactionId;
+  const picked = only?.id ?? chosen ?? null;
   const separate = (
     <Button
       variant={candidates.length > 0 ? 'field' : 'primary'}
@@ -117,9 +120,15 @@ export function DuplicateQuestion({
         </div>
       }
       body={
-        <>
+        <div className='wide:min-h-question'>
           <div className='flex items-baseline justify-between gap-4 pb-2.5'>
-            <h2 id={matchesId} className='min-w-0 text-nav-title text-ink'>
+            <h2
+              id={matchesId}
+              className={cn(
+                'min-w-0',
+                candidates.length > 0 ? 'text-detail text-ink-quiet' : 'text-nav-title text-ink',
+              )}
+            >
               {matchesTitle(row)}
             </h2>
             <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>
@@ -143,7 +152,7 @@ export function DuplicateQuestion({
             <ChoiceRows
               label={`Which payment is ${name}?`}
               value={picked}
-              onValueChange={setPicked}
+              onValueChange={(matchId) => setChoice({rowId: row.id, matchId})}
               rows={candidates.map((candidate) => {
                 const day = matchDate(candidate);
                 return {
@@ -172,7 +181,7 @@ export function DuplicateQuestion({
               </StepHint>
             </div>
           )}
-        </>
+        </div>
       }
       foot={
         <>

@@ -143,6 +143,16 @@ function TitleWords({children}: {children: string}) {
   );
 }
 
+function measuresLead(lead: HTMLElement | null) {
+  if (!lead) return;
+  const page = lead.parentElement!;
+  const sizes = new ResizeObserver(() =>
+    page.style.setProperty('--step-lead-height', `${lead.offsetHeight}px`),
+  );
+  sizes.observe(lead);
+  return () => sizes.disconnect();
+}
+
 const ARRIVES = 'motion-safe:animate-arrive';
 
 type StepPageProps = {
@@ -200,7 +210,7 @@ export function StepPage({
       )}
       {...props}
     >
-      <div className='step-lead'>
+      <div ref={holdsFoot ? measuresLead : undefined} className='step-lead'>
         {ribbon && (
           <div
             className={cn('step-ribbon', ribbon !== 'weave' && 'step-ribbon-gives-way')}
