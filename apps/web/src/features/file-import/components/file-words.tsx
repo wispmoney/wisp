@@ -1,0 +1,35 @@
+import type {ReactNode} from 'react';
+
+import {Fold} from '@/components/core/fold';
+
+import {formatCount, formatFileSize, plural} from '../utils/import-format';
+import {FileList, FileName} from './file-choice';
+
+export function FileWords({files, children}: {files: readonly File[]; children?: ReactNode}) {
+  return (
+    <>
+      {files.length === 1 ? (
+        <span className='flex max-w-full min-w-0'>
+          <FileName name={files[0].name} />
+          <span className='shrink-0 whitespace-pre tabular-nums'>
+            {` · ${formatFileSize(files[0].size)}`}
+          </span>
+        </span>
+      ) : (
+        <span className='block'>{plural(files.length, 'file')}</span>
+      )}
+      {children && <span className='block tabular-nums'>{children}</span>}
+    </>
+  );
+}
+
+export function ChosenFiles({files}: {files: readonly File[]}) {
+  if (files.length === 1) return null;
+  return (
+    <div className='border-b border-rule'>
+      <Fold title='Chosen files' value={formatCount(files.length)}>
+        <FileList files={files} />
+      </Fold>
+    </div>
+  );
+}

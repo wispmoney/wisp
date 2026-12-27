@@ -64,4 +64,5 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Page with a form': ['step-forms'],
   Ribbon: ['ribbons'],
   'Ways to start': ['ways'],
+  'Getting a file': ['file-steps'],
 };

@@ -13,7 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {sentForm} from '../../utils/file-import';
+import {expectInsideViewport, sentForm} from '../../utils/file-import';
 import {
   animationsSettled,
   boxOf,
@@ -22,6 +22,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
+import {camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -48,6 +49,8 @@ const FILE = {
   mimeType: 'application/xml',
   buffer: Buffer.from(STATEMENT),
 };
+
+const TWELVE_CURRENCIES = 'EUR USD GBP CHF SEK NOK DKK PLN CZK HUF RON AUD'.split(' ');
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -93,29 +96,27 @@ const IMPORTS = `${API_URL}/bank-imports`;
 const SECTION_SPACE = 32;
 const PHONE_HEADER_LINE = 1;
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
-const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
+const dropArea = (sheet: Locator) => sheet.getByRole('button', {name: /^Choose files/});
 
 async function pickAbnAmro(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-  await sheet.getByRole('button', {name: /^ABN AMRO/}).click();
+  await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+  await sheet.getByRole('option', {name: 'ABN AMRO'}).click();
   await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toBeVisible();
 }
 
 async function checkAndImport(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-  await expect(sheet).toContainText(
-    '3 transactions from 2 Mar – 10 Mar 2026. Rename an account if you like.',
-  );
+  await expect(sheet.getByText('3 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
   const found = sheet
     .getByRole('listitem')
-    .filter({has: sheet.page().getByRole('textbox', {name: /^Name of account/})});
+    .filter({has: sheet.page().getByRole('textbox', {name: /^Account name/})});
   await expect(found).toHaveCount(1);
   await expect(found).toContainText('New');
-  await expect(found).toContainText('EUR · 3 transactions · 2 Mar – 10 Mar 2026');
-  const name = found.getByRole('textbox', {name: 'Name of account 1'});
+  await expect(found).toContainText('EUR · 3 transactions');
+  const name = found.getByRole('textbox', {name: 'Account name'});
   await expect(name).toHaveValue('NL91 ABNA 0417 1643 00');
   await name.fill('Example current account');
-  await expect(sheet).toContainText('You can remove this import from Accounts.');
+  await expect(sheet.getByText('No transactions are saved until you import.')).toBeVisible();
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 
@@ -339,11 +340,10 @@ test.describe('First run', () => {
     await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
     const sheet = addDataPage(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeFocused();
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeFocused();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
-    await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();
     await animationsSettled(sheet);
     await expectAccessible(page);
   });
@@ -364,6 +364,7 @@ test.describe('First run', () => {
       await expectAccessible(page);
       await checkAndImport(sheet);
       await expect(sheet.getByRole('heading', {name: 'Building your Home'})).toBeVisible();
+      await expect(sheet.getByText(FILE.name).first()).toBeAttached();
     } finally {
       release();
     }
@@ -372,10 +373,53 @@ test.describe('First run', () => {
     await expectFilledHome(page);
     await expectAccessible(page);
     expect(release.held).toHaveLength(1);
-    expect(sentForm(release.held[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
+    expect(sentForm(release.held[0])).toMatchObject({
+      files: [FILE.name],
+      fields: {bankId: 'abn-amro'},
+    });
 
     await page.reload();
     await expectImportedRows(page);
+  });
+
+  test('at 1440px, a first import of twelve accounts that fails shows the reason and Try again on the check', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 700});
+    await errorReply(page, IMPORTS, {
+      method: 'POST',
+      times: 1,
+      body: {statusCode: 500, message: 'Server error'},
+    });
+    await openHome(page);
+    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    const addData = addDataPage(page);
+    await pickAbnAmro(addData.root);
+    await addData.root.getByTestId('bank-import-file-input').setInputFiles(
+      TWELVE_CURRENCIES.map((currency) =>
+        statementFile(
+          `statement-${currency}.xml`,
+          camt053({
+            currency,
+            entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Shop'}],
+          }),
+        ),
+      ),
+    );
+    await expect(addData.root.getByRole('textbox', {name: /^Account name/})).toHaveCount(12);
+    await addData.root.getByRole('button', {name: 'Import 12 transactions'}).click();
+
+    const failure = addData.root
+      .getByRole('alert')
+      .filter({hasText: "Couldn't import these files"});
+    await expect(failure).toBeVisible();
+    await expectInsideViewport(page, failure);
+    const again = addData.root.getByRole('button', {name: 'Try again'});
+    await expectInsideViewport(page, again);
+    await again.click();
+    await expect(addData.root).toBeHidden();
+    await expect(page.getByText('Imported 12 files')).toBeVisible();
   });
 
   test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({
@@ -425,11 +469,15 @@ test.describe('First run on an iPhone', () => {
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
     const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
-    await expect(sheet).toContainText(
-      "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.",
+    await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toHaveText(
+      /^In the ABN AMRO app: /,
     );
+    await sheet.getByRole('button', {name: 'On a computer instead'}).click();
+    await expect(
+      sheet.getByRole('list', {name: 'On a computer'}).getByRole('listitem'),
+    ).toHaveCount(4);
     await expect(dropArea(sheet)).toHaveCount(0);
-    const choose = sheet.getByRole('button', {name: 'Choose the file'});
+    const choose = sheet.getByRole('button', {name: 'Choose file', exact: true});
     expect((await boxOf(choose)).width).toBeGreaterThan(300);
     const chooser = page.waitForEvent('filechooser');
     await choose.click();
@@ -438,7 +486,7 @@ test.describe('First run on an iPhone', () => {
     await checkAndImport(sheet);
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
-    expect(sentForm(sent.held[0]).fields).toEqual({bankId: 'abn-amro'});
+    expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
     await expect(
       page
         .getByRole('main')

@@ -19,6 +19,9 @@ export function formatFileSize(bytes: number) {
   return `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(bytes / 1024 / 1024)} MB`;
 }
 
+export const readingWords = (files: readonly File[]) =>
+  files.length === 1 ? 'Reading your file' : 'Reading your files';
+
 export function fileNameTail(name: string) {
   const tailLength = Math.min(12, Math.floor(name.length / 2));
   return {

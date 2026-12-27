@@ -1,72 +1,55 @@
 import {BANK_ACCOUNT_ALIAS_MAX_LENGTH, type BankImportPreview} from '@wisp/contracts';
-import {useId} from 'react';
 
-import {Badge} from '@/components/ui/badge';
-import {Input} from '@/components/ui/input';
+import {Badge} from '@/components/core/badge';
+import {TextField} from '@/components/core/field';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 
 import {formatDateRange, plural} from '../utils/import-format';
+import {countWords, totalIn} from '../utils/preview-counts';
+
+const NAME = 'Account name';
 
 export function FoundAccounts({
-  preview,
+  accounts,
   names,
+  busy,
   onName,
 }: {
-  preview: BankImportPreview;
+  accounts: BankImportPreview['accounts'];
   names: readonly string[];
+  busy: boolean;
   onName: (index: number, name: string) => void;
 }) {
-  const id = useId();
-  const range = formatDateRange(preview.dateFrom, preview.dateTo);
+  const areSeveral = accounts.length > 1;
   return (
-    <div className='grid grid-cols-1 gap-3'>
-      <p className='text-body text-pretty text-muted-foreground'>
-        {plural(preview.rowCount, 'transaction')}
-        {range && ` from ${range}`}. Rename an account if you like.
-      </p>
-      <ul className='grid grid-cols-1 gap-2'>
-        {preview.accounts.map((account, index) => {
-          const field = `${id}-${index}`;
-          const created = account.id === null;
-          const accountRange = formatDateRange(account.dateFrom, account.dateTo);
-          return (
-            <li
-              key={account.id ?? `new-${index}`}
-              className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border p-3'
-            >
-              <label htmlFor={field} className='sr-only'>
-                Name of account {index + 1}
-              </label>
-              <Input
-                id={field}
-                autoComplete='off'
-                maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
-                value={names[index] ?? ''}
-                aria-describedby={`${field}-detail`}
-                onChange={(event) => onName(index, event.target.value)}
-              />
-              <Badge variant='secondary'>{created ? 'New' : 'Matched'}</Badge>
-              <p
-                id={`${field}-detail`}
-                className='col-span-2 text-body-small wrap-anywhere text-muted-foreground'
-              >
-                {[
-                  account.bankName,
-                  accountSubline(account),
-                  account.currency,
-                  plural(account.rowCount, 'transaction'),
-                  accountRange,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
-      <p className='text-body-small text-muted-foreground'>
-        You can remove this import from Accounts.
-      </p>
-    </div>
+    <ul className='divide-y divide-rule font-text'>
+      {accounts.map((account, index) => (
+        <li key={account.id ?? `new-${index}`} className='py-4.5 first:pt-0'>
+          <TextField
+            label={NAME}
+            aria-label={areSeveral ? `${NAME}, ${index + 1} of ${accounts.length}` : undefined}
+            autoComplete='off'
+            maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
+            value={names[index] ?? ''}
+            busy={busy}
+            onChange={(event) => onName(index, event.target.value)}
+          />
+          <p className='flex items-start gap-2.25 pt-2.25 text-detail text-ink-quiet'>
+            <Badge tone='neutral'>{account.id === null ? 'New' : 'Matched'}</Badge>
+            <span className='min-w-0 flex-1 pt-0.75 wrap-anywhere tabular-nums'>
+              {[
+                account.bankName,
+                accountSubline(account),
+                account.currency,
+                areSeveral ? countWords(account) : plural(totalIn(account), 'transaction'),
+                areSeveral && formatDateRange(account.dateFrom, account.dateTo),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
