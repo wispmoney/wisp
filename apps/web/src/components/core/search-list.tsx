@@ -257,7 +257,7 @@ export function SearchList(props: SearchListProps) {
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
         }}
       >
-        <div className={cn(PINNED_SEARCH, 'pb-1.5')}>
+        <div className={cn(PINNED_SEARCH, 'pb-search-gap')}>
           {line && (
             <div
               ref={keepsLineRoom}
