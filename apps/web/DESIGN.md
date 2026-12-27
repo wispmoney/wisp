@@ -39,7 +39,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
-- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
+- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
@@ -51,7 +51,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
 - **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, coming near the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
 - **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
-- **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills it and leaves the list where it was.
+- **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction opens beside the list, which stays.
 - The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
