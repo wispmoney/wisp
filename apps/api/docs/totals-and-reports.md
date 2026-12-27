@@ -57,12 +57,11 @@ In detail:
 - The stated balance asked for is the last before uncovered days: a statement's closing balance, the bank's from the last successful sync before a break, or the one a removed bank left on a kept account. A bank counts payments by the day made, however late it books them.
 - It also agrees when the later statement opens at that amount plus the known payments in between, whatever was removed since.
 - Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. Statements that follow on are one, and an opening day without a payment of its own is left out.
-- The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement that fails that check or has no opening balance, and a bank balance not known to be booked, as on a kept account. Beside a stored booked balance, an available one only confirms.
+- The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement that fails that check or has no opening one, and a bank balance not known to be booked, as on a kept account. The cost: a payment the statement lacks, or a pending payment or overdraft in that bank balance, shifts earlier days. Beside a stored booked balance, an available one only confirms.
 - A kept account's synced days can lack a balance: when the bank's last one is from a day outside them, or after linking the bank again and joining.
 - With no stated balance before uncovered days, no earlier day has one.
 - A gap's own amount is never subtracted: the missing statement would count it twice.
 - A balance the owner enters covers no days.
-- A day without a balance is null for that account and in the total, and its account is `unknown`.
 
 ## Stands out
 
