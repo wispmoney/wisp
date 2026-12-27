@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {LoadingRows} from '@/components/shared/list-section';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountMark} from '@/features/banking/components/account-mark';
@@ -41,23 +42,37 @@ export function AccountBalances({
       .filter(({id}) => trend.scope.bankAccountIds.includes(id))
       .sort((one, other) => Number(other.balance ?? 0) - Number(one.balance ?? 0));
     return (
-      <ReportRows
-        items={counted}
-        rowOf={({id, balance, ownBalance}) => {
-          const account = known.accounts?.find((one) => one.id === id);
-          const currency = account?.currency ?? trend.baseCurrency;
-          const isConverted = currency !== trend.baseCurrency && balance !== null;
-          return {
-            key: id,
-            label: account?.name ?? notes.names(id),
-            detail: account?.bankName ?? undefined,
-            mark: <AccountMark account={account ?? {bankName: null}} />,
-            amount: ownBalance === null ? 'Not known' : formatMoney(Number(ownBalance), currency),
-            secondValue: isConverted ? formatMoney(Number(balance), trend.baseCurrency) : undefined,
-            link: {to: '/accounts', search: {accountId: id}},
-          };
-        }}
-      />
+      <>
+        {known.failure && (
+          <FailedLoad
+            size='line'
+            title="Couldn't load your accounts' names and currencies"
+            failure={known.failure}
+          />
+        )}
+        <ReportRows
+          items={counted}
+          rowOf={({id, balance, ownBalance}) => {
+            const account = known.accounts?.find((one) => one.id === id);
+            const converted =
+              balance === null ? undefined : formatMoney(Number(balance), trend.baseCurrency);
+            const own =
+              account && ownBalance !== null
+                ? formatMoney(Number(ownBalance), account.currency)
+                : undefined;
+            const isConverted = own !== undefined && account?.currency !== trend.baseCurrency;
+            return {
+              key: id,
+              label: account?.name ?? notes.names(id),
+              detail: account?.bankName ?? undefined,
+              mark: <AccountMark account={account ?? {bankName: null}} />,
+              amount: own ?? converted ?? 'Not known',
+              secondValue: isConverted ? converted : undefined,
+              link: {to: '/accounts', search: {accountId: id}},
+            };
+          }}
+        />
+      </>
     );
   };
   return (

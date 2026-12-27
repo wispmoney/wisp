@@ -3,6 +3,7 @@ import type {
   BankTransactionsResponse,
   MerchantGroup,
   MerchantGroupsResponse,
+  ScopedBankBalanceTrend,
   ScopedMerchantGroupPeriods,
   ScopedMerchantRanking,
   ScopedTagSpending,
@@ -25,6 +26,7 @@ import {
 import {
   FREE_TEXT,
   HUGE_CHANGE,
+  worstConnections,
   worstRanking,
   worstTags,
   worstTrends,
@@ -32,7 +34,7 @@ import {
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -195,6 +197,45 @@ async function mockWorstTrends(page: Page) {
   });
 }
 
+const WORST_BALANCES = [
+  {currency: 'IDR', balance: '98765432.10', ownBalance: '1987654321098.76'},
+  {currency: 'EUR', balance: '-48123456.78', ownBalance: '-48123456.78'},
+  {currency: 'CHF', balance: null, ownBalance: '48123456.78'},
+] as const;
+
+async function mockWorstBalances(page: Page) {
+  const [connection] = worstConnections();
+  const bankAccounts = WORST_BALANCES.map(({currency}, index) => ({
+    ...connection.bankAccounts[index],
+    currency,
+  }));
+  await mockBankConnections(page, [{...connection, bankAccounts}]);
+  const accounts = WORST_BALANCES.map(({balance, ownBalance}, index) => ({
+    id: bankAccounts[index].id,
+    balance,
+    ownBalance,
+  }));
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', (route) =>
+    fulfillJson<ScopedBankBalanceTrend>(route, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      periods: monthsBetween('2025-01', '2025-12').map((month) => ({
+        start: `${month}-01`,
+        end: `${month}-28`,
+        complete: true,
+        total: '50641975.32',
+        unknownBalances: 0,
+        accounts,
+      })),
+      scope: reportScope(
+        '2025-01-01',
+        '2025-12-31',
+        bankAccounts.map(({id}) => id),
+      ),
+    }),
+  );
+}
+
 const SPENDING_VIEWS = [
   {
     view: 'month',
@@ -321,10 +362,14 @@ async function expectSpendingTabFits(
   expect(errors).toEqual([]);
 }
 
-async function expectViewsFit(page: Page, layout: Layout) {
+async function expectViewsFit(
+  page: Page,
+  layout: Layout,
+  views: readonly (typeof OTHER_VIEWS)[number][] = OTHER_VIEWS,
+) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  for (const [index, {view, address, rows}] of OTHER_VIEWS.entries()) {
+  for (const [index, {view, address, rows}] of views.entries()) {
     await page.goto(`/trends?view=${view}${address}`);
     const breakdown = page.getByRole('region', {name: rows});
     await expect(breakdown.getByRole('listitem').first()).toBeVisible();
@@ -476,6 +521,18 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
         expectSpendingTabFits(page, layout, spending));
 
     test('as income, left over and balance', ({page}) => expectViewsFit(page, layout));
+
+    test('as the balance of accounts with long names, in other currencies, some without a rate', async ({
+      page,
+    }) => {
+      await mockWorstBalances(page);
+      await expectViewsFit(
+        page,
+        {...layout, name: 'worst-balances'},
+        OTHER_VIEWS.filter(({view}) => view === 'balance'),
+      );
+      await expect(page.getByRole('region', {name: 'By account'})).toContainText('€98,765,432.10');
+    });
 
     test('in a merchant’s details', ({page}) =>
       expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));

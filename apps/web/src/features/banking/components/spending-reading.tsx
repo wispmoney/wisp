@@ -26,6 +26,7 @@ type SpendingReadingProps = {
   against: Against;
   deltaRoom?: (delta: ReactNode) => ReactNode;
   above?: (picked: ReadingDay | null) => ReactNode;
+  figureRoom?: ReactNode;
   children?: ReactNode;
 };
 

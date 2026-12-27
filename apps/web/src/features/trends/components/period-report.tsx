@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {BandMessage} from '@/components/shared/band-message';
@@ -9,7 +9,7 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
-import {noData, noPaceData} from '@/features/banking/utils/no-data';
+import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
 import {
@@ -29,7 +29,7 @@ import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
 import {EveryTransaction} from './every-transaction';
 import {FlowReading} from './flow-reading';
-import {InAndOut} from './in-and-out';
+import {InAndOut, LeftOverRoom} from './in-and-out';
 import {IncomeSources} from './income-sources';
 import {flowAgainst} from './report-against';
 import {
@@ -42,12 +42,41 @@ import {
 } from './report-frame';
 import {SpendingBreakdown} from './spending-breakdown';
 
-const REGIONS = {
-  spending: 'Spent',
-  income: 'Income',
-  'left-over': 'Left over',
-  balance: 'Balance',
-} as const;
+type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
+
+const VIEWS: Record<
+  NonNullable<TrendsSearch['view']> | 'spending',
+  {
+    region: string;
+    words: DataWords;
+    reading: (figures: ReadingProps) => ReactNode;
+    breakdown?: (props: BreakdownProps) => ReactNode;
+  }
+> = {
+  spending: {
+    region: 'Spent',
+    words: {noun: 'data', subject: 'Your data', appears: 'Your spending appears'},
+    reading: (figures) => <PeriodSpending {...figures} />,
+  },
+  income: {
+    region: 'Income',
+    words: {noun: 'income', subject: 'Your income', appears: 'Your income appears'},
+    reading: (figures) => <FlowReading key='income' flow='income' {...figures} />,
+    breakdown: (props) => <IncomeSources {...props} />,
+  },
+  'left-over': {
+    region: 'Left over',
+    words: {noun: 'data', subject: 'Left over', appears: 'What is left over appears'},
+    reading: (figures) => <FlowReading key='left-over' flow='left-over' {...figures} />,
+    breakdown: (props) => <InAndOut {...props} />,
+  },
+  balance: {
+    region: 'Balance',
+    words: {noun: 'balance', subject: 'Your balance', appears: 'Your balance appears'},
+    reading: (figures) => <BalanceReading {...figures} />,
+    breakdown: (props) => <AccountBalances {...props} />,
+  },
+};
 
 type PeriodReportProps = {
   columns: HTMLElement | null;
@@ -74,7 +103,7 @@ export function PeriodReport({
 }: PeriodReportProps) {
   const {today} = calendar;
   const {accounts} = choice;
-  const {view = 'spending'} = search;
+  const {region, words, reading: readingOf, breakdown} = VIEWS[search.view ?? 'spending'];
   const round = JSON.stringify([choice, today]);
   const [remembered] = useState(trendsRows);
 
@@ -115,7 +144,9 @@ export function PeriodReport({
   const failure = pace ? undefined : totalFailure;
   const [waitsForTotal] = useState(!isRoomKnown);
   const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
-  const missing = spending ? noData(spending, period) : pace && noPaceData(pace, period);
+  const missing = spending
+    ? noData(spending, period, words)
+    : pace && noPaceData(pace, period, words);
   const notesAbove = (
     <SpendingNotes
       part={PART}
@@ -148,27 +179,10 @@ export function PeriodReport({
     compare: search.compare,
     onCompare: (next) => onChange({compare: next === 'usual' ? undefined : next}),
   };
-  const readingOf = (shown: ReadingProps) => {
-    if (view === 'spending') return <PeriodSpending {...shown} />;
-    if (view === 'balance') return <BalanceReading {...shown} />;
-    return <FlowReading key={view} flow={view} {...shown} />;
-  };
-  const breakdown = () => {
-    if (view === 'income') return <IncomeSources {...{figures, columns}} />;
-    if (view === 'left-over') return <InAndOut {...{figures, columns}} />;
-    if (view === 'balance') return <AccountBalances {...{figures, columns}} />;
-    return (
-      <SpendingBreakdown
-        {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}
-        onGroup={(by) => onChange({by})}
-        onMerchantClose={onMerchantClose}
-      />
-    );
-  };
   return (
     <div className='flex flex-col gap-8'>
       <section
-        aria-label={`${REGIONS[view]} in ${period.name}`}
+        aria-label={`${region} in ${period.name}`}
         data-opener-part={PART}
         className='@container'
       >
@@ -183,7 +197,13 @@ export function PeriodReport({
           accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
         />
       )}
-      {breakdown()}
+      {breakdown?.({figures, columns}) ?? (
+        <SpendingBreakdown
+          {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}
+          onGroup={(by) => onChange({by})}
+          onMerchantClose={onMerchantClose}
+        />
+      )}
     </div>
   );
 }
@@ -212,6 +232,7 @@ function PeriodSpending(figures: ReadingProps) {
       isRoomKnown={figures.isRoomKnown}
       noData={`No data for ${period.name} yet`}
       against={flowAgainst(figures)}
+      figureRoom={<LeftOverRoom {...figures} />}
       deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
       failed={
         failure && <FailedLoad showsCode title="Couldn't load your spending" failure={failure} />

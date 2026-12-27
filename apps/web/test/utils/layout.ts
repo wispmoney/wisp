@@ -672,7 +672,7 @@ export const SEARCH_LINE = {
 export const smallTargets = (scope: Locator) =>
   scope.evaluate((root) =>
     Array.from(root.querySelectorAll<HTMLElement>('a, button'))
-      .filter((element) => element.offsetParent !== null)
+      .filter((element) => element.checkVisibility({visibilityProperty: true}))
       .filter((element) => {
         const box = element.getBoundingClientRect();
         const after = getComputedStyle(element, '::after');

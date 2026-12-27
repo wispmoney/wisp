@@ -61,11 +61,19 @@ export function PlotFrame({
   );
 }
 
-type ChartRoomProps = {loadingIn?: undefined} | {loadingIn: string | null; bars?: number};
+type ChartRoomProps =
+  {loadingIn?: undefined; children?: ReactNode} | {loadingIn: string | null; bars?: number};
 
 export function ChartRoom(props: ChartRoomProps) {
   if (props.loadingIn === undefined)
-    return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
+    return (
+      <div
+        data-testid='chart-room'
+        className='mb-chart-after grid h-chart content-center font-text text-detail text-pretty text-ink-quiet'
+      >
+        {props.children}
+      </div>
+    );
   return props.bars === undefined ? (
     <LineBones currency={props.loadingIn} />
   ) : (

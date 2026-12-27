@@ -7,7 +7,8 @@ import {Mark} from '@/components/core/mark';
 import {LoadingRows} from '@/components/shared/list-section';
 import {flowLinks} from '@/features/banking/utils/spending-days';
 import {useOpenerLinks} from '@/hooks/use-opener';
-import {longestOf} from '@/utils/figure-text';
+import {cn} from '@/utils/cn';
+import {type FigureText, longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
 import {BreakdownPlace, BreakdownSection, PART, type ReportFigures} from './report-frame';
@@ -25,6 +26,52 @@ const flowsOf = (pace: ScopedSpendingPace, chosen: string[] | undefined) => {
   return {in: flow('INCOME', pace.income), out: flow('SPENDING', pace.spending)};
 };
 
+const SO_FAR = {in: 'In so far', out: 'Out so far'} as const;
+
+const LOOK = 'min-h-control flex-col justify-center font-text';
+
+export function LeftOverRoom({
+  period,
+  pace,
+  fallbackCurrency,
+}: Pick<ReportFigures, 'period' | 'pace' | 'fallbackCurrency'>) {
+  if (!period.isRunning) return null;
+  const amounts = [pace?.income ?? '1000', pace?.spending ?? '1000'].map((amount) =>
+    formatMoney(Number(amount), pace?.baseCurrency ?? fallbackCurrency),
+  );
+  const longest = longestOf(amounts.map((text) => ({text})));
+  return (
+    <FigureRoom as='pair' longest={longest} className='w-full pb-1'>
+      {Object.values(SO_FAR).map((label, index) => (
+        <div key={label}>
+          <span className={cn('flex', LOOK)}>
+            <FlowFigure label={label} amount={amounts[index]} longest={longest} />
+          </span>
+        </div>
+      ))}
+    </FigureRoom>
+  );
+}
+
+function FlowFigure({
+  label,
+  amount,
+  longest,
+}: {
+  label: string;
+  amount: string;
+  longest: FigureText;
+}) {
+  return (
+    <>
+      <span className='text-detail text-ink-quiet'>{label}</span>
+      <Figure size='stat' longest={longest} className='text-ink'>
+        {amount}
+      </Figure>
+    </>
+  );
+}
+
 export function LeftOverSoFar({
   pace,
   chosen,
@@ -35,22 +82,22 @@ export function LeftOverSoFar({
   const linkFrom = useOpenerLinks(PART);
   const flows = flowsOf(pace, chosen);
   const figures = [
-    {label: 'In so far', ...flows.in},
-    {label: 'Out so far', ...flows.out},
+    {label: SO_FAR.in, ...flows.in},
+    {label: SO_FAR.out, ...flows.out},
   ];
   const longest = longestOf(figures.map(({amount}) => ({text: amount})));
   return (
-    <FigureRoom as='pair' longest={longest} className='w-full' data-testid='left-over-so-far'>
+    <FigureRoom as='pair' longest={longest} className='w-full pb-1' data-testid='left-over-so-far'>
       {figures.map(({key, label, amount, search}) => (
         <div key={key}>
           <Link
             {...linkFrom(key, {to: '/transactions', search})}
-            className='hit-area flex min-h-control flex-col justify-center rounded-focus font-text focus-inside hit-side hover:text-action'
+            className={cn(
+              'hit-area flex rounded-focus focus-inside hit-side hover:text-action',
+              LOOK,
+            )}
           >
-            <span className='text-detail text-ink-quiet'>{label}</span>
-            <Figure size='stat' longest={longest} className='text-ink'>
-              {amount}
-            </Figure>
+            <FlowFigure {...{label, amount, longest}} />
           </Link>
         </div>
       ))}

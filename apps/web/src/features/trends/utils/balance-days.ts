@@ -1,5 +1,6 @@
 import {
   type BalanceTrendInterval,
+  type BankBalanceTrendPeriod,
   MAX_RANGE_PERIODS,
   type ScopedBankBalanceTrend,
   type SpendingComparison,
@@ -13,7 +14,7 @@ import {
   type ShownPeriod,
   comparedPeriod,
 } from '@/features/banking/utils/shown-period';
-import {datedLabel, daysAfter} from '@/utils/day-labels';
+import {datedRangeLabel, daysAfter, daysBetween} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 
 export function balanceInterval({interval, start, end}: ShownPeriod): BalanceTrendInterval {
@@ -23,38 +24,77 @@ export function balanceInterval({interval, start, end}: ShownPeriod): BalanceTre
   return weeks <= MAX_RANGE_PERIODS.week ? 'week' : 'month';
 }
 
-export const lastBalance = ({periods}: ScopedBankBalanceTrend) => periods[periods.length - 1];
+export const lastBalance = ({
+  periods,
+}: ScopedBankBalanceTrend): BankBalanceTrendPeriod | undefined => periods[periods.length - 1];
+
+const isMissing = ({scope}: ScopedBankBalanceTrend, date: string) =>
+  scope.missingDays.some(({from, to}) => from <= date && date <= to);
+
+export const balanceOn = ({periods}: ScopedBankBalanceTrend, date: string | undefined) =>
+  periods.find(({end}) => end === date);
 
 export function comparedBalance(now: ScopedBankBalanceTrend, before: ScopedBankBalanceTrend) {
   const [latest, earlier] = [lastBalance(now), lastBalance(before)];
-  if (!latest || !earlier || latest.total === null || earlier.total === null) return null;
+  if (!latest || !earlier || earlier.total === null) return null;
+  if (now.scope.missingDays.length > 0 || before.scope.missingDays.length > 0) return null;
   return latest.unknownBalances === earlier.unknownBalances ? toCents(earlier.total) : null;
+}
+
+export const accountsWithoutRate = ({accounts}: BankBalanceTrendPeriod) =>
+  accounts.filter(({balance, ownBalance}) => balance === null && ownBalance !== null);
+
+export function balanceAccounts(
+  {periods, scope}: ScopedBankBalanceTrend,
+  chosen: string[] | undefined,
+): string[] | undefined {
+  const {bankAccountIds} = scope;
+  const isUncounted = ({id}: {id: string}) => !bankAccountIds.includes(id);
+  const hasUncounted = periods.some(({accounts}) => accounts.some(isUncounted));
+  return chosen || hasUncounted ? bankAccountIds : undefined;
+}
+
+function lastDrawnDay(
+  {scope}: ScopedBankBalanceTrend,
+  {end}: Pick<ShownPeriod, 'end'>,
+  latest: string,
+  today: string,
+) {
+  const {bankAccountIds, outOfDate, heldBackBy} = scope;
+  const isCoveredLater = heldBackBy.length < bankAccountIds.length - outOfDate.length;
+  const ended = end < today ? end : daysAfter(today, -1);
+  return isCoveredLater || ended < latest ? latest : ended;
 }
 
 export function balanceDays(
   trend: ScopedBankBalanceTrend,
-  covered: Pick<ReadingDay, 'date' | 'known'>[],
-  compared: number | null,
+  period: Pick<ShownPeriod, 'start' | 'end'>,
+  {compared, today}: {compared: number | null; today: string},
 ): Pick<ReadingDays, 'days' | 'counted'> {
   const latest = lastBalance(trend);
-  const isUncovered = (date: string) => covered.some((day) => day.date === date && !day.known);
-  const pointOn = (date: string, from?: string, total: string | null = null): ReadingDay => {
-    const known = total !== null && !isUncovered(date);
+  if (!latest) return {days: [], counted: null};
+  const pointOn = (date: string, from?: string): ReadingDay => {
+    const on = balanceOn(trend, date);
+    const total = on?.unknownBalances === latest.unknownBalances ? on.total : null;
+    const known = total !== null && !isMissing(trend, date);
     const cents = known ? toCents(total) : null;
-    return {date, from, known, through: cents, only: null, compared: known ? compared : null};
+    return {
+      date,
+      from,
+      known,
+      through: cents,
+      only: null,
+      compared: known ? compared : null,
+      lacksRate: on?.total === null && accountsWithoutRate(on).length > 0,
+    };
   };
-  const comparable = trend.periods.map(({start, end, total, unknownBalances}) => ({
-    from: start,
-    date: end,
-    total: unknownBalances === latest?.unknownBalances ? total : null,
-  }));
   const days =
     trend.interval === 'day'
-      ? covered.map(({date}) =>
-          pointOn(date, undefined, comparable.find((day) => day.date === date)?.total),
+      ? daysBetween(period.start, lastDrawnDay(trend, period, latest.end, today)).map((date) =>
+          pointOn(date),
         )
-      : comparable.map(({date, from, total}) => pointOn(date, from, total));
-  return {days, counted: days.find(({date}) => date === latest?.end) ?? null};
+      : trend.periods.map(({start, end}) => pointOn(end, start));
+  return {days, counted: days.find(({date}) => date === latest.end) ?? null};
 }
 
 export function earlierBalanceDays(
@@ -89,6 +129,6 @@ export function balanceAgainst(
   const {previous, lastYear} = earlierBalanceDays(period, through, calendar);
   const isYearBefore = compare === 'lastYear' && lastYear !== undefined;
   const day = isYearBefore ? lastYear : previous;
-  const name = datedLabel(day, through);
+  const name = datedRangeLabel(day, day, through);
   return {value: isYearBefore ? 'lastYear' : 'previous', day, name, title: name} as const;
 }

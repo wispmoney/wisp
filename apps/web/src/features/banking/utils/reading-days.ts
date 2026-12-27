@@ -5,6 +5,7 @@ export type ReadingDay = {
   through: number | null;
   only: number | null;
   compared: number | null;
+  lacksRate?: boolean;
 };
 
 export type Comparison = 'compared' | 'missing-days' | 'too-little-history' | 'unknown';
