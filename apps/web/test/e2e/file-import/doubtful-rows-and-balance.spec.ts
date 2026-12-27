@@ -208,6 +208,8 @@ test.describe('possible duplicates and balances', () => {
     await review.later.click();
     await expect(review.saving).toBeFocused();
     await expect(review.answers).toHaveText([/Already in Wisp$/, /Not answered$/]);
+    await review.later.click();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
     await addDataPage(page).leave();
     await page.getByRole('region', {name: 'Imports'}).waitFor();
     await review.open(2);
@@ -253,7 +255,7 @@ test.describe('possible duplicates and balances', () => {
       releaseMatches();
       releaseList();
     }
-    await expect(toasts(page)).toHaveText(/^2 answers saved/);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(resolves).toEqual([
       {decision: 'duplicate', transactionId: transactionIds[1]},
       {decision: 'new'},

@@ -6,7 +6,6 @@ import {
 } from '@wisp/contracts';
 
 import {errorCode} from '@/utils/api';
-import {saveFailureText} from '@/utils/save-failure';
 
 import {AccountGoneError} from '../api/use-set-account-balance';
 
@@ -40,16 +39,18 @@ const inOneLine = ({title, description}: ErrorCopy) => `${title}. ${description}
 export const WRONG_BALANCE = inOneLine(INVALID_BALANCE);
 export const BALANCE_SAVE_FAILED = "Couldn't save the balance. Try again.";
 
-export type BalanceFailure = {kind: 'wrong' | 'refused' | 'failed'; text: string};
+export type BalanceFailure = {kind: 'wrong' | 'refused' | 'failed'; said: string; away?: ErrorCopy};
 
 export function balanceFailure(error: unknown): BalanceFailure {
-  if (errorCode(error, [INVALID_REQUEST_CODE])) return {kind: 'wrong', text: WRONG_BALANCE};
+  if (errorCode(error, [INVALID_REQUEST_CODE])) return {kind: 'wrong', said: WRONG_BALANCE};
   if (
     error instanceof AccountGoneError ||
     errorCode(error, ['bank_account_not_found', 'balance_from_bank'])
-  )
-    return {kind: 'refused', text: inOneLine(describeBalanceFailure(error))};
-  return {kind: 'failed', text: saveFailureText(error, BALANCE_SAVE_FAILED)};
+  ) {
+    const refusal = describeBalanceFailure(error);
+    return {kind: 'refused', said: inOneLine(refusal), away: refusal};
+  }
+  return {kind: 'failed', said: BALANCE_SAVE_FAILED};
 }
 
 export function describeBalanceFailure(error: unknown): ErrorCopy {

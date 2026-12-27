@@ -1,0 +1,220 @@
+import type {Page} from '@playwright/test';
+import type {BankImportDoubtfulRow, BankImportNeverSentRow} from '@wisp/contracts';
+
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
+import {
+  API_URL,
+  addDataPage,
+  duplicates,
+  expect,
+  settingsDialog,
+  statementImport,
+  test,
+} from '../../fixtures';
+import {errorReply, holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {routeMockedBankApp} from '../../utils/bank-connections';
+import {
+  CHECKING,
+  FILE_ACCOUNT_ID,
+  IMPORTED_FILES,
+  TODAY,
+  importSummary,
+  mockFileImport,
+} from '../../utils/file-import';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+
+const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
+const FAILED = {statusCode: 500, message: 'Internal server error'};
+
+const question = (index: number): BankImportDoubtfulRow => ({
+  id: `00000000-0000-4000-8000-00000000060${index}`,
+  bankAccountId: CHECKING.id,
+  row: fileRow({date: '2026-10-01', amount: '-3.10', description: `Example Payee ${index}`}),
+  candidates: [],
+  importedTransactionId: null,
+});
+
+const missingRow = (index: number): BankImportNeverSentRow => ({
+  id: `00000000-0000-4000-8000-00000000095${index}`,
+  kind: 'not_in_bank',
+  bankAccountId: CHECKING.id,
+  row: {
+    ...fileRow({date: '2026-06-02', amount: '-0.50', description: 'Round-up'}),
+    counterpartyName: 'Example Pocket',
+  },
+});
+
+async function answerAll(page: Page, count: number) {
+  const review = duplicates(page);
+  for (let at = 1; at <= count; at++) {
+    await expect(review.place).toHaveText(`${at} of ${count}`);
+    await review.separate.click();
+  }
+  await review.save.click();
+  return review;
+}
+
+test.describe('leaving while an import is still saving, against a mocked API', () => {
+  test.use({
+    storageState: {cookies: [], origins: []},
+    serviceWorkers: 'block',
+    timezoneId: 'Europe/Amsterdam',
+  });
+
+  test.beforeEach(async ({page, baseURL}) => {
+    await page.clock.setFixedTime(TODAY);
+    await routeMockedBankApp(page, baseURL);
+    await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
+  });
+
+  const summary = importSummary({
+    rowsDoubtful: 2,
+    rowsNotInBank: 3,
+    accounts: [
+      {
+        id: FILE_ACCOUNT_ID,
+        name: null,
+        currency: 'EUR',
+        created: true,
+        removedWithImport: false,
+      },
+    ],
+    accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
+  });
+
+  const writes: {
+    what: string;
+    url: string;
+    step: 'summary' | 'duplicates';
+    start: (page: Page) => Promise<unknown>;
+    leave?: (page: Page) => Promise<unknown>;
+    says: string;
+  }[] = [
+    {
+      what: 'missing rows whose list was folded',
+      url: `${API_URL}/bank-imports/*/never-sent-rows/add`,
+      step: 'summary',
+      start: async (page) => {
+        await page.getByRole('button', {name: '3 rows not added'}).click();
+        await page.getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
+      },
+      leave: (page) => page.getByRole('button', {name: '3 rows not added'}).click(),
+      says: "Couldn't add 3 transactions. Try again.",
+    },
+    {
+      what: 'a balance',
+      url: `${API_URL}/bank-connections/*/accounts/*/balance`,
+      step: 'summary',
+      start: async (page) => {
+        const {balance} = statementImport(page);
+        await balance.getByRole('textbox').fill('12.50');
+        await balance.getByRole('button', {name: 'Save'}).click();
+      },
+      says: "Couldn't save the balance. Try again.",
+    },
+    {
+      what: 'answers about possible duplicates',
+      url: RESOLVES,
+      step: 'duplicates',
+      start: (page) => answerAll(page, 2),
+      says: "Couldn't save 2 answers",
+    },
+  ];
+  for (const {
+    what,
+    url,
+    step,
+    start,
+    says,
+    leave = (page: Page) => addDataPage(page).leave(),
+  } of writes)
+    test(`${what} that fail to save after the person moved on are told once, as a message`, async ({
+      page,
+    }) => {
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: [question(1), question(2)],
+        neverSentRows: [missingRow(1), missingRow(2), missingRow(3)],
+      });
+      await errorReply(page, url, {body: FAILED});
+      const release = await holdRequests(page, url);
+      await page.goto('/settings/data');
+      await page.goto(`/add-data?step=${step}&import=${summary.id}`);
+      try {
+        await start(page);
+        await expect.poll(() => release.held.length).toBe(1);
+        await leave(page);
+        expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toContainText(says);
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    });
+
+  test('Back while answers are being saved keeps the question shown, without the ones that are saved or already had an answer', async ({
+    page,
+  }) => {
+    const rows = [1, 2, 3, 4].map(question);
+    const url = (index: number) =>
+      `${API_URL}/bank-imports/*/doubtful-rows/${rows[index].id}/resolve`;
+    const api = await mockFileImport(page, {
+      imports: [importSummary({rowsDoubtful: 4})],
+      doubtfulRows: rows,
+    });
+    await errorReply(page, url(1), {
+      status: 409,
+      body: {statusCode: 409, code: 'row_answered', message: 'You already answered this row.'},
+    });
+    await errorReply(page, url(3), {times: 1, body: FAILED});
+    const release = await holdRequests(page, url(0), {times: 1});
+    await page.goto(`/add-data?step=duplicates&import=${importSummary().id}`);
+    const review = await answerAll(page, 4);
+    try {
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.goBack();
+      await expect(review.place).toHaveText('4 of 4');
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText("Couldn't save 1 answer");
+    await expect(review.place).toHaveText('1 of 1');
+    await expect(review.inFile).toContainText('Example Payee 4');
+
+    await review.separate.click();
+    await review.save.click();
+    await expect(addDataPage(page).heading('Statements imported')).toBeVisible();
+    expect(api.resolves).toHaveLength(3);
+  });
+
+  test('logging out while answers are being saved stops the rest without a message', async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (/\/resolve$/.test(new URL(request.url()).pathname) && request.method() === 'POST')
+        sent.push(request.url());
+    });
+    await mockFileImport(page, {
+      imports: [importSummary({rowsDoubtful: 3})],
+      doubtfulRows: [1, 2, 3].map(question),
+    });
+    await mockApi<null>(page, `${API_URL}/auth/logout`, null);
+    const release = await holdRequests(page, RESOLVES);
+    await page.goto('/settings/data');
+    await page.goto(`/add-data?step=duplicates&import=${importSummary().id}`);
+    await answerAll(page, 3);
+    try {
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await settingsDialog(page).logOut();
+      await expect(page).toHaveURL(/\/login/);
+    } finally {
+      release();
+    }
+    await expect(page.getByRole('button', {name: 'Log in'})).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText("Couldn't save"))).toBe(0);
+    expect(sent).toHaveLength(1);
+  });
+});

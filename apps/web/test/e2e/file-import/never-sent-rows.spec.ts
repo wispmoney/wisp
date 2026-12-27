@@ -464,7 +464,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     ).toBeVisible();
     const groups = summaryBody.getByRole('listitem').filter({has: page.getByRole('list')});
     await expect(groups).toHaveCount(2);
-    await expect(groups.nth(0)).toContainText('Example Pocket');
+    await expect(groups.nth(0)).toContainText(/^Example Pocket2 transactions/);
     await expect(summaryBody.getByRole('button', {name: /^Add back all/})).toHaveCount(0);
 
     await groups.nth(1).getByRole('button', {name: 'Add back Example Fee on 3 Jun'}).click();

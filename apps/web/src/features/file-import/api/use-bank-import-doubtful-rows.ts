@@ -12,7 +12,7 @@ import type {
   ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
 
-import {api} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
 
 import {
   bankImportQueryKeys,
@@ -67,9 +67,10 @@ export function useResolveDoubtfulRow() {
         request satisfies ResolveBankImportDoubtfulRowRequest,
         {failsInPlace: true},
       ),
-    onSuccess: (summary) => {
-      queryClient.removeQueries({queryKey: bankImportQueryKeys.decidedRows(summary.id)});
-      storeImportSummary(queryClient, summary);
+    onSuccess: (summary) => storeImportSummary(queryClient, summary),
+    onSettled: (_, error, {importId}) => {
+      if (error && !errorCode(error, ['row_answered'])) return;
+      queryClient.removeQueries({queryKey: bankImportQueryKeys.decidedRows(importId)});
       void invalidateAfterImportChange(queryClient);
     },
   });

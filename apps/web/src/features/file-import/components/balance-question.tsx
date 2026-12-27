@@ -1,9 +1,9 @@
 import type {BankImportSummary} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {AmountField} from '@/components/core/field';
-import {SessionChangedError} from '@/utils/api';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {saveFailureTexts} from '@/utils/save-failure';
 
 import {useSetAccountBalance} from '../api/use-set-account-balance';
@@ -36,7 +36,10 @@ export function BalanceQuestion({
   });
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState<string>();
-  const [failure, setFailure] = useState<BalanceFailure>();
+  const [kind, setKind] = useState<BalanceFailure['kind']>();
+  const failure = useFailureReport(BALANCE_SAVE_FAILED);
+  const {trackShown} = failure;
+  useEffect(() => trackShown(true), [trackShown]);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
   if (!asked) return null;
   const {account, areMore} = asked;
@@ -44,13 +47,19 @@ export function BalanceQuestion({
 
   const save = async () => {
     const amount = parseBalanceAmount(value);
-    if (amount === null) return setFailure({kind: 'wrong', text: WRONG_BALANCE});
-    setFailure(undefined);
+    if (amount === null) {
+      failure.giveWay();
+      return setKind('wrong');
+    }
+    setKind(undefined);
+    const report = failure.attempt();
     try {
       await setAccountBalance({accountId: account.id, amount});
       setSaved(value);
     } catch (error) {
-      if (!(error instanceof SessionChangedError)) setFailure(balanceFailure(error));
+      const {kind, ...words} = balanceFailure(error);
+      setKind(kind);
+      report(error, words);
     }
   };
 
@@ -72,12 +81,16 @@ export function BalanceQuestion({
         currency={account.currency}
         value={value}
         busy={isPending}
-        refused={failure?.kind === 'wrong'}
+        refused={kind === 'wrong'}
         hint={BALANCE_HELP}
-        failure={{text: failure?.text, room: [WRONG_BALANCE, ...ROOM]}}
+        failure={{
+          text: kind === 'wrong' ? WRONG_BALANCE : failure.inPlace.text,
+          room: [WRONG_BALANCE, ...ROOM],
+        }}
         onChange={(event) => {
           setValue(event.target.value);
-          setFailure(undefined);
+          setKind(undefined);
+          failure.giveWay();
         }}
         action={
           <Button
@@ -87,7 +100,7 @@ export function BalanceQuestion({
             locked={isSaved}
             busy={isPending}
             busyLabel='Saving…'
-            failed={failure?.kind === 'failed'}
+            failed={kind === 'failed'}
           >
             {isSaved ? 'Saved' : 'Save'}
           </Button>

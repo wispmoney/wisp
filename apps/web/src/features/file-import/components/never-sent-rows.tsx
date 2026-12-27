@@ -4,7 +4,7 @@ import {
   type BankImportNeverSentRow,
   type BankImportSummary,
 } from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -14,11 +14,11 @@ import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {RowBones} from '@/components/core/row-bones';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {HttpError, errorCode} from '@/utils/api';
+import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
 import {formatCurrency} from '@/utils/format-currency';
-import {saveFailureText} from '@/utils/save-failure';
 
 import {
   useAddNeverSentRows,
@@ -64,7 +64,12 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
   const {addNeverSentRows} = useAddNeverSentRows();
   const findAddedRows = useFindAddedNeverSentRows(summary.id);
   const [adding, setAdding] = useState<Asked | null>(null);
-  const [failed, setFailed] = useState<FailedAdd | null>(null);
+  const [askedLast, setAskedLast] = useState<string>();
+  const failure = useFailureReport(`${copy.failed(1)}. Try again.`);
+  const {trackShown} = failure;
+  useEffect(() => trackShown(true), [trackShown]);
+  const {text} = failure.inPlace;
+  const failed = askedLast && text ? {by: askedLast, text} : null;
   const [shown, setShown] = useState(ROWS_AT_ONCE);
 
   if (loadFailure) return <FailedLoad title="Couldn't load these rows" failure={loadFailure} />;
@@ -78,7 +83,8 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
 
   const add = async (asked: Asked) => {
     setAdding(asked);
-    setFailed(null);
+    setAskedLast(asked.by);
+    const report = failure.attempt();
     const landed = new Set<string>();
     try {
       await addNeverSentRows({
@@ -95,8 +101,8 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
         notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
         return;
       }
-      const words = copy.failed(asked.ids.length - landed.size);
-      setFailed({by: asked.by, text: saveFailureText(error, `${words}. Try again.`)});
+      report(error, {said: `${copy.failed(asked.ids.length - landed.size)}. Try again.`});
+      if (error instanceof SessionChangedError) return;
       if (!(error instanceof HttpError && error.status === 404)) void findAddedRows().then(onAdded);
     } finally {
       setAdding(null);
@@ -205,7 +211,7 @@ function Group({
         <span className='min-w-0 flex-1'>
           <span className='block text-nav-title wrap-anywhere text-ink'>{group.label}</span>
           <span className='mt-0.5 block text-detail text-ink-quiet'>
-            <GivesWay failure={{text: failure}}>{plural(group.rows.length, 'row')}</GivesWay>
+            <GivesWay failure={{text: failure}}>{plural(group.rows.length, copy.noun)}</GivesWay>
           </span>
         </span>
         {(ids.length > 1 || isAdding || failure) && (

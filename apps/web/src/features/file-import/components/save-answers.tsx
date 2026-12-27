@@ -1,5 +1,5 @@
 import type {BankImportDoubtfulRow, BankImportSummary} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
@@ -7,11 +7,11 @@ import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {useMounted} from '@/hooks/use-mounted';
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
-import {saveFailureText} from '@/utils/save-failure';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
@@ -35,7 +35,7 @@ const stopsSaving = (error: unknown) =>
 const FINAL = "You can't change an answer afterwards.";
 
 export function SaveAnswers({
-  importId,
+  summary,
   rows,
   answers,
   onQuestion,
@@ -43,8 +43,9 @@ export function SaveAnswers({
   onGone,
   onDone,
   onPrevious,
+  onLater,
 }: {
-  importId: string;
+  summary: BankImportSummary;
   rows: readonly BankImportDoubtfulRow[];
   answers: DuplicateAnswers;
   onQuestion: (at: number) => void;
@@ -52,6 +53,7 @@ export function SaveAnswers({
   onGone: () => void;
   onDone: (summary: BankImportSummary) => void;
   onPrevious: () => void;
+  onLater: () => void;
 }) {
   const {resolveDoubtfulRow} = useResolveDoubtfulRow();
   const isHere = useMounted();
@@ -59,53 +61,57 @@ export function SaveAnswers({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const [failure, setFailure] = useState<string>();
   const answered = rows.flatMap((row) => {
     const answer = answerTo(row, answers);
     return answer ? [{row, answer}] : [];
   });
+  const noticeId = `bank-import-answers-${summary.id}`;
+  const failure = useFailureReport(`Couldn't save ${plural(rows.length, 'answer')}. Try again.`, {
+    toastId: noticeId,
+  });
+  const {trackShown} = failure;
+  useEffect(() => trackShown(true), [trackShown]);
 
   const save = async () => {
+    const report = failure.attempt();
     setSaving(true);
-    setFailure(undefined);
     setFailed(new Set());
     const done = new Set<string>();
     const refused = new Set<string>();
-    let latest: BankImportSummary | null = null;
-    let stopped: unknown;
+    let latest = summary;
+    let problem: unknown;
     let hasGone = false;
     // apps/web/docs/file-import.md, "File import screens": answers save one at a time.
     for (const {row, answer} of answered) {
       try {
-        latest = await resolveDoubtfulRow({importId, rowId: row.id, ...answer});
-        done.add(row.id);
-        setSaved(new Set(done));
+        latest = await resolveDoubtfulRow({importId: summary.id, rowId: row.id, ...answer});
       } catch (error) {
-        if (stopsSaving(error)) {
-          stopped = error;
-          break;
+        if (error instanceof SessionChangedError) return;
+        if (!errorCode(error, ['row_answered'])) {
+          problem = error;
+          if (stopsSaving(error)) break;
+          refused.add(row.id);
+          hasGone ||= isGone(error);
+          continue;
         }
-        refused.add(row.id);
-        hasGone ||= isGone(error);
       }
+      done.add(row.id);
+      setSaved(new Set(done));
     }
     const missed = answered.length - done.size;
-    const id = `bank-import-answers-${importId}`;
-    if (latest && missed === 0) {
-      notice(`${plural(done.size, 'answer')} saved`, {id});
-      if (isHere.current) onDone(latest);
-      return;
+    if (missed === 0) {
+      if (isHere.current) return onDone(latest);
+      onSaved(done);
+      return notice(`${plural(done.size, 'answer')} saved`, {id: noticeId});
     }
-    if (!isHere.current)
-      return notice.failure(`Couldn't save ${plural(missed, 'answer')}`, {
-        description: 'Open the import to answer again.',
-        id,
-      });
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
-    const left = `Couldn't save ${plural(missed, 'answer')}. Try again.`;
-    setFailure(stopped === undefined ? left : saveFailureText(stopped, left));
+    const title = `Couldn't save ${plural(missed, 'answer')}`;
+    report(problem, {
+      said: `${title}. Try again.`,
+      away: {title, description: 'Open the import to answer again.'},
+    });
     onSaved(done);
     if (hasGone) onGone();
   };
@@ -159,17 +165,22 @@ export function SaveAnswers({
             disabled={answered.length === 0}
             busy={saving}
             busyLabel='Saving…'
-            failed={failure !== undefined}
+            failed={failure.failed}
             onClick={() => void save()}
           >
             {answered.length === 0 ? 'Save answers' : `Save ${plural(answered.length, 'answer')}`}
           </Button>
           <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={{text: failure, room: [FINAL]}}>{FINAL}</FailingLine>
+            <FailingLine failure={failure.inPlace}>{FINAL}</FailingLine>
           </div>
-          <Button variant='text' locked={saving} onClick={onPrevious}>
-            Previous
-          </Button>
+          <div className='flex w-full items-center justify-between gap-4'>
+            <Button variant='text' locked={saving} onClick={onPrevious}>
+              Previous
+            </Button>
+            <Button variant='text' locked={saving} onClick={onLater}>
+              Check later
+            </Button>
+          </div>
         </>
       }
     />
