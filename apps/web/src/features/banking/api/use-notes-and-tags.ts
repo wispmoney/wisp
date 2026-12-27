@@ -20,7 +20,7 @@ import {
 } from '@wisp/contracts';
 import {useState} from 'react';
 
-import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
+import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
@@ -31,9 +31,11 @@ import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
 
 const tagQueryKeys = {all: ['tags'] as const};
 
+const readTags = (options?: {failsInPlace: boolean}) => api.get<TagWithCount[]>('/tags', options);
+
 const tagsQueryOptions = queryOptions({
   queryKey: tagQueryKeys.all,
-  queryFn: () => api.get<TagWithCount[]>('/tags'),
+  queryFn: () => readTags(),
 });
 
 export const useGetTags = () => {
@@ -193,6 +195,10 @@ export const useUpdateTag = () => {
   return {updateTag: mutateAsync};
 };
 
+function asUnsent(error: unknown): never {
+  throw error instanceof NetworkError ? new NetworkError(error.wispAnswers) : error;
+}
+
 export const useMergeTag = () => {
   const queryClient = useQueryClient();
   const [unconfirmed, setUnconfirmed] = useState<TagWithCount>();
@@ -204,7 +210,7 @@ export const useMergeTag = () => {
     mutationKey: MERGE_TAG_KEY,
     mutationFn: async ({id, into}: {id: Tag['id']; into: TagWithCount}) => {
       if (unconfirmed) {
-        const tags = await queryClient.fetchQuery({...tagsQueryOptions, staleTime: 0});
+        const tags = await readTags({failsInPlace: true}).catch(asUnsent);
         if (!tags.some((tag) => tag.id === id)) return unconfirmed;
         setUnconfirmed(undefined);
       }

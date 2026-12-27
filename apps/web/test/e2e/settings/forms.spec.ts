@@ -16,8 +16,10 @@ import {
   fulfillError,
   fulfillJson,
   holdRequests,
+  rateLimited,
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -360,9 +362,31 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
       await expectNoAnswerInPlace(page, failing);
     });
 
-for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
-  {width, failure: 'a refusal', expectInPlace: expectRefusalsInPlace},
-  {width, failure: 'no answer', expectInPlace: expectNoAnswerInPlace},
+async function expectNoMergeWithoutTags(page: Page, failing: FailingForm) {
+  const merges = recordQueries(page, /\/tags\/[^/]+\/merge$/);
+  const tagsRead = page.waitForResponse(`${API_URL}/tags`);
+  await page.context().setOffline(false);
+  await tagsRead;
+  await rateLimited(page, `${API_URL}/tags`, {method: 'GET'});
+  const {send, expectSaid} = await formInPlace(page, failing);
+  await send.click();
+  await expectSaid('Too many requests. Wait 30 seconds.');
+  expect(merges.all).toHaveLength(0);
+}
+
+for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((width) => [
+  {
+    width,
+    failure: 'a refusal',
+    expectInPlace: expectRefusalsInPlace,
+    thenMerge: nothingMore,
+  },
+  {
+    width,
+    failure: 'no answer',
+    expectInPlace: expectNoAnswerInPlace,
+    thenMerge: expectNoMergeWithoutTags,
+  },
 ])) {
   test(`at ${width}px, Merge keeps its place and the chosen tag through ${failure}, and says why only there`, async ({
     page,
@@ -376,7 +400,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     await target.click();
     await page.getByRole('option', {name: 'Example two'}).click();
     await expect(target).toContainText('Example two');
-    await expectInPlace(page, {
+    const failing = {
       form,
       still: target,
       keeps: () => expect(target).toContainText('Example two'),
@@ -385,7 +409,9 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
       url: `${API_URL}/tags/*/merge`,
       method: 'POST',
       said: "Couldn't merge the tags. Try again.",
-    });
+    };
+    await expectInPlace(page, failing);
+    await thenMerge(page, failing);
   });
 
   test(`at ${width}px, the authenticator code keeps its place through ${failure}, and says why only there`, async ({
