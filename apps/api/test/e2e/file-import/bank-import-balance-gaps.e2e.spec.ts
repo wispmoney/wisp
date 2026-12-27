@@ -97,7 +97,6 @@ describe('Balances around a gap between statements', () => {
 
 	type Source = {file: Stated} | {bank: BankDays};
 	type Expected = Record<string, string | null>;
-
 	type Way = {iban: string; uploads: Source[][]};
 
 	async function addSources(agent: TestAgent, ways: Way[]) {
@@ -153,6 +152,9 @@ describe('Balances around a gap between statements', () => {
 				['2025-10-20', '100.00'],
 			],
 		},
+	});
+	const KEPT_BANK_LINKED_AGAIN_LATER = keptBank('900.00', {
+		linkedAgain: {balance: '1000.00', covers: ['2025-11-01', '2025-11-30'], rows: [['2025-11-20', '100.00']]},
 	});
 	const UNTIL_JUNE = statement(['2025-01-01', '700.00'], ['2025-05-31', '800.00'], [['2025-05-10', '100.00']]);
 	const OCTOBER = statement(['2025-10-01', '900.00'], ['2025-10-31', '950.00'], [['2025-10-10', '50.00']]);
@@ -592,10 +594,16 @@ describe('Balances around a gap between statements', () => {
 			},
 		})),
 		{
-			name: 'a removed bank linked again and joined',
+			name: 'a removed bank linked again from a day it had synced, and joined',
 			sources: [KEPT_BANK_LINKED_AGAIN],
 			today: '1000.00',
-			expected: {'2025-06-15': null, '2025-08-31': null, '2025-09-15': '850.00', '2025-10-05': '900.00'},
+			expected: {'2025-06-15': '850.00', '2025-09-15': '850.00', '2025-10-05': '900.00'},
+		},
+		{
+			name: 'a removed bank linked again a month later, and joined',
+			sources: [KEPT_BANK_LINKED_AGAIN_LATER],
+			today: '1000.00',
+			expected: {'2025-06-15': null, '2025-10-15': null, '2025-11-05': '900.00', '2025-11-25': '1000.00'},
 		},
 		{
 			name: 'a removed bank linked again and joined, and a statement of the time before that agrees',

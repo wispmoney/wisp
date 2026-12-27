@@ -7,12 +7,11 @@ import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {BANK_CONNECTION_PROVIDERS, BANK_SYNC_STATUSES} from '../banking-sync.constants';
+import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
 import {countsOnlyBookedPayments, selectPreferredBalance} from '../banking.utils';
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {BankAccountBalance} from '../sync/bank-account-balance.entity';
-import {BankSyncRun} from '../sync/bank-sync-run.entity';
+import {type AccountSync, LastAccountSyncService, balanceDay} from '../sync/last-account-sync.service';
 import {type CoveredPeriod, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {type CoveredBlock, type DayBalance, countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
 
@@ -30,14 +29,16 @@ type ReportedAccount = Pick<
 	coveredFrom: string | null;
 	coveredThrough: string | null;
 	firstSynced: string | null;
-	lastSynced: string | null;
 };
 
 const NO_LAST_DAY = '9999-12-31';
 
 @Injectable()
 export class BalanceStretchService {
-	constructor(private readonly importedRowRecords: ImportedRowRecordsRegistry) {}
+	constructor(
+		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+		private readonly lastAccountSync: LastAccountSyncService,
+	) {}
 
 	async find(manager: EntityManager, owner: BalanceOwner): Promise<AccountStretch[]> {
 		const [accounts, statements] = await Promise.all([
@@ -77,10 +78,6 @@ export class BalanceStretchService {
 	}
 
 	private async findAccounts(manager: EntityManager, ownerId: Account['id']): Promise<ReportedAccount[]> {
-		const syncedBeforeCoverage = (aggregate: 'MIN' | 'MAX') =>
-			`(SELECT to_char(${aggregate}(row."bookingDate"), 'YYYY-MM-DD') FROM "bank_transactions" row
-			WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL
-				AND row."bookingDate" < bank_account."syncCoveredFrom" - 1)`;
 		return manager
 			.getRepository(BankAccount)
 			.createQueryBuilder('bank_account')
@@ -95,8 +92,11 @@ export class BalanceStretchService {
 			.addSelect(`to_char(bank_account.statedBalanceDate, 'YYYY-MM-DD')`, 'statedOn')
 			.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'coveredFrom')
 			.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'coveredThrough')
-			.addSelect(syncedBeforeCoverage('MIN'), 'firstSynced')
-			.addSelect(syncedBeforeCoverage('MAX'), 'lastSynced')
+			.addSelect(
+				`(SELECT to_char(MIN(row."bookingDate"), 'YYYY-MM-DD') FROM "bank_transactions" row
+				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL)`,
+				'firstSynced',
+			)
 			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
 			.andWhere('bank_account.currentBalanceAmount IS NOT NULL')
 			.getRawMany<ReportedAccount>();
@@ -107,7 +107,7 @@ export class BalanceStretchService {
 		owner: BalanceOwner,
 		account: ReportedAccount,
 	): Promise<CoveredPeriod[]> {
-		const {coveredFrom, coveredThrough, firstSynced, lastSynced, statedOn, statedBalanceAmount} = account;
+		const {coveredFrom, coveredThrough, firstSynced, statedOn, statedBalanceAmount} = account;
 		if (!coveredFrom || !coveredThrough) return [];
 		const keptBalance =
 			!isLinked(account) &&
@@ -121,69 +121,38 @@ export class BalanceStretchService {
 					})
 				: null;
 		const synced = [syncedDays(coveredFrom, isLinked(account) ? NO_LAST_DAY : coveredThrough, keptBalance)];
-		const lastRun = await this.findLastRunBefore(manager, owner, account, coveredFrom);
-		const through = lastRun ? dateInTimeZone(lastRun.startedAt, owner.timeZone) : lastSynced;
-		if (!through) return synced;
+		const lastSync = await this.lastAccountSync.findBefore(manager, {
+			ownerId: owner.id,
+			bankAccountId: account.id,
+			day: coveredFrom,
+		});
+		if (!lastSync) return synced;
+		const {through} = lastSync;
 		const from = earlierDate(firstSynced ?? through, through);
-		const stated = lastRun ? await this.findBalancesOf(manager, owner, account, lastRun) : [];
+		const stated = await this.statedBySync(manager, owner, account, lastSync);
 		return [
 			...(stated.length > 0 ? stated : [null]).map((balance) => syncedDays(from, through, balance)),
 			...synced,
 		];
 	}
 
-	private async findLastRunBefore(
+	private async statedBySync(
 		manager: EntityManager,
-		{id: ownerId, timeZone}: BalanceOwner,
-		{id: bankAccountId}: ReportedAccount,
-		coveredFrom: string,
-	): Promise<BankSyncRun | null> {
-		return manager
-			.getRepository(BankSyncRun)
-			.createQueryBuilder('run')
-			.where('run.status = :succeeded', {succeeded: BANK_SYNC_STATUSES.SUCCEEDED})
-			.andWhere('(run.startedAt AT TIME ZONE :timeZone)::date < :coveredFrom', {timeZone, coveredFrom})
-			.andWhere(
-				(query) =>
-					`run.bankConnectionId IN ${query
-						.subQuery()
-						.select('earlier.bankConnectionId')
-						.from(BankAccountBalance, 'known')
-						.innerJoin('known.bankSyncRun', 'earlier')
-						.where('known.bankAccountId = :bankAccountId', {bankAccountId})
-						.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
-						.getQuery()}`,
-			)
-			.orderBy('run.startedAt', 'DESC')
-			.getOne();
-	}
-
-	private async findBalancesOf(
-		manager: EntityManager,
-		{id: ownerId, timeZone}: BalanceOwner,
+		{id: ownerId}: BalanceOwner,
 		{id: bankAccountId, currency, currentBalanceType}: ReportedAccount,
-		lastRun: BankSyncRun,
+		{through, balances}: AccountSync,
 	): Promise<Array<NonNullable<CoveredPeriod['stated']>>> {
-		const balances = await manager
-			.getRepository(BankAccountBalance)
-			.createQueryBuilder('known')
-			.where({bankAccountId, bankSyncRunId: lastRun.id, currency})
-			.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
-			.getMany();
-		const booked = selectPreferredBalance(balances.filter(countsOnlyBookedPayments));
-		const shown = selectPreferredBalance(balances.filter(({balanceType}) => balanceType === currentBalanceType));
-		const used = [
-			...(booked ? [{balance: booked, byBank: 'restarts' as const}] : []),
-			...(shown && shown !== booked
-				? [{balance: shown, byBank: booked ? ('confirms' as const) : ('restarts' as const)}]
-				: []),
-		];
-		return Promise.all(
-			used.map(async ({balance: {amount, lastChangeDateTime, observedAt}, byBank}) => {
-				const day = dateInTimeZone(lastChangeDateTime ?? observedAt, timeZone);
-				return {...(await this.withoutBookedLater(manager, ownerId, bankAccountId, {day, amount})), byBank};
-			}),
-		);
+		const own = balances.filter((balance) => balance.currency === currency);
+		const booked = selectPreferredBalance(own.filter(countsOnlyBookedPayments));
+		const shown = selectPreferredBalance(own.filter(({balanceType}) => balanceType === currentBalanceType));
+		const stated: Array<NonNullable<CoveredPeriod['stated']>> = [];
+		if (booked) stated.push({day: balanceDay(booked, through), amount: booked.amount, byBank: 'restarts'});
+		if (shown && !countsOnlyBookedPayments(shown)) {
+			const given = {day: balanceDay(shown, through), amount: shown.amount};
+			const held = await this.withoutBookedLater(manager, ownerId, bankAccountId, given);
+			stated.push({...held, byBank: booked ? 'confirms' : 'restarts'});
+		}
+		return stated;
 	}
 
 	private async withoutBookedLater(

@@ -63,6 +63,7 @@ import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
 import {BalanceStretchService} from './reports/balance-stretch.service';
+import {LastAccountSyncService} from './sync/last-account-sync.service';
 import {BankTransactionSummaryService} from './reports/bank-transaction-summary.service';
 import {DataCoverageService} from './reports/data-coverage.service';
 import {MerchantSpendingService} from './reports/merchant-spending.service';
@@ -143,6 +144,7 @@ import {BulkCategoryService} from './transactions/bulk-category.service';
 		DataCoverageService,
 		ReportScopeService,
 		BalanceStretchService,
+		LastAccountSyncService,
 		BankTransactionHistoryService,
 		MerchantSpendingService,
 		OneOffPurchaseService,

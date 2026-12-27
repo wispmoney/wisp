@@ -1,7 +1,11 @@
 import type {BankBalanceTrend} from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
+import {MoreThan} from 'typeorm';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
 import {BANKING_UNATTENDED_HISTORY_DAYS} from '@modules/banking/banking-sync.constants';
+import {type BankSyncFailure, UNPARSEABLE_TRANSACTIONS_CODE} from '@modules/banking/sync/bank-sync-failure';
 import {INCREMENTAL_OVERLAP_DAYS} from '@modules/banking/sync/sync-coverage';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
@@ -11,14 +15,15 @@ import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner} from '../../utils/owner';
 import {BALANCE_TREND} from '../../utils/report-utils';
 
-type Balance = {amount: string; from?: string; type?: string; currency?: string};
+type Balance = {amount: string; from?: string; refersTo?: string; type?: string; currency?: string};
 
 type Sync = {
 	on: string;
-	payments?: Array<[day: string, amount: string]>;
+	at?: string;
+	payments?: Array<[day: string, amount: string, madeOn?: string]>;
 	available?: string | Balance;
 	booked?: string | Balance;
-	brings?: 'only balances' | 'an unreadable payment too';
+	brings?: 'only balances' | 'an unreadable payment too' | 'all but another account' | 'only another account';
 };
 
 const AVAILABLE = 'ITAV';
@@ -28,11 +33,22 @@ const toBalance = (balance: string | Balance, balanceType: string) => {
 	const {
 		amount,
 		from,
+		refersTo,
 		type = balanceType,
 		currency = 'EUR',
 	} = typeof balance === 'string' ? {amount: balance} : balance;
-	return {balanceType: type, amount, currency, lastChangeDateTime: from && `${from}T12:00:00Z`};
+	return {
+		balanceType: type,
+		amount,
+		currency,
+		lastChangeDateTime: from && `${from}T12:00:00Z`,
+		referenceDate: refersTo,
+	};
 };
+
+const failedPayments = (bankAccountId: string, code = 'provider_failed'): BankSyncFailure[] => [
+	{kind: 'transactions', bankAccountId, code, httpStatus: null, retryAfter: false},
+];
 
 function fetchOptions(fetchedThrough: string | null, today: string) {
 	if (!fetchedThrough) return {strategy: 'longest' as const};
@@ -42,22 +58,39 @@ function fetchOptions(fetchedThrough: string | null, today: string) {
 }
 
 describe('Balances from before a bank connection was renewed', () => {
-	async function connectedBank() {
-		const {id: ownerId, agent, bankData} = await createOwner({bankData: [{accounts: [{}]}]});
+	async function connectedBank(timeZone: string) {
+		const {
+			id: ownerId,
+			agent,
+			bankData,
+		} = await createOwner({
+			bankData: [{accounts: [{}]}],
+			signup: {timeZone},
+		});
 		const [{id: bankAccountId}] = bankData[0].bankAccounts;
 		await bankingRepositories().accountRows.update(bankAccountId, {createdAt: new Date('2020-03-01T08:00:00Z')});
 
+		const failures = {
+			'only balances': failedPayments(bankAccountId),
+			'an unreadable payment too': failedPayments(bankAccountId, UNPARSEABLE_TRANSACTIONS_CODE),
+			'all but another account': failedPayments(randomUUID()),
+			'only another account': null,
+		};
+
 		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores one sync per connection, so these go through the writer a sync uses.
-		async function sync({on, payments = [], available, booked, brings}: Sync) {
+		async function sync({on, at = `${on}T12:00:00Z`, payments = [], available, booked, brings}: Sync) {
 			const bankAccount = await storedBankAccount(bankAccountId);
 			const {bankConnection: connection} = bankAccount;
-			const observedAt = new Date(`${on}T12:00:00Z`);
+			const observedAt = new Date(at);
 			const run = await bankingRepositories().syncRuns.save({
 				bankConnection: {id: connection.id},
-				status: brings ? 'PARTIAL' : 'SUCCEEDED',
+				status: brings && failures[brings] ? 'PARTIAL' : 'SUCCEEDED',
+				failures: brings ? failures[brings] : null,
+				requestedTo: dateInAppTimeZone(observedAt),
 				startedAt: observedAt,
 				finishedAt: observedAt,
 			});
+			if (brings === 'only another account') return;
 			const writer = getApp().get(AccountHistoryWriterService);
 			const balances = [
 				...(available ? [toBalance(available, AVAILABLE)] : []),
@@ -68,21 +101,26 @@ describe('Balances from before a bank connection was renewed', () => {
 					await writer.recordBankFetch(write, {
 						bankAccount,
 						connection,
-						transactions: payments.map(([bookingDate, amount]) => ({
+						transactions: payments.map(([bookingDate, amount, madeOn]) => ({
 							amount: amount.replace('-', ''),
 							currency: 'EUR',
 							creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
 							status: 'BOOK',
 							bookingDate,
+							transactionDate: madeOn,
 							description: 'Example Shop',
 						})),
 						fetchOptions: fetchOptions(bankAccount.transactionsFetchedThrough, on),
 						succeeded: true,
-						complete: !brings,
+						complete: brings !== 'an unreadable payment too',
 						fetchedThrough: on,
 					});
 				await writer.recordBalances(write, {bankAccount, runId: run.id, balances, observedAt});
 			});
+			await bankingRepositories().transactionRows.update(
+				{bankAccountId, createdAt: MoreThan(observedAt)},
+				{createdAt: observedAt},
+			);
 		}
 
 		async function balanceOn(day: string) {
@@ -109,7 +147,7 @@ describe('Balances from before a bank connection was renewed', () => {
 	const DURING_THE_BREAK = {'2020-03-02': null, '2020-06-01': null, '2020-09-04': null, '2020-09-05': null};
 	const NO_BREAK = {...UNTIL_MARCH, '2020-03-02': '500.00', '2020-09-04': '500.00', '2020-09-05': '520.00'};
 
-	it.each<{name: string; syncs: Sync[]; expected: Record<string, string | null>}>([
+	it.each<{name: string; timeZone?: string; syncs: Sync[]; expected: Record<string, string | null>}>([
 		{
 			name: 'nothing is missing',
 			syncs: [
@@ -219,9 +257,86 @@ describe('Balances from before a bank connection was renewed', () => {
 			expected: {...NO_BREAK, '2020-09-06': '520.00'},
 		},
 		{
-			name: 'the last sync before it brought no balance',
-			syncs: [{...MARCH, available: '500.00'}, {on: '2020-04-01'}, {...SEPTEMBER, available: '520.00'}],
-			expected: {...NOTHING_UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '520.00'},
+			name: 'the last sync before it brought no balance, and nothing is missing since the last balance',
+			syncs: [
+				{...MARCH, available: '500.00'},
+				{on: '2020-04-01', payments: [['2020-03-30', '-10.00']]},
+				{...SEPTEMBER, available: '510.00'},
+			],
+			expected: {...UNTIL_MARCH, '2020-03-02': '500.00', '2020-03-30': '490.00', '2020-09-05': '510.00'},
+		},
+		{
+			name: 'no sync before it brought a balance',
+			syncs: [MARCH, {...SEPTEMBER, available: '800.00'}],
+			expected: {...NOTHING_UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
+		},
+		{
+			name: 'payments are missing, and the owner in London renewed when the covered days had a new date already',
+			timeZone: 'Europe/London',
+			syncs: [
+				{...MARCH, available: '500.00'},
+				{on: '2020-09-10', at: '2020-09-09T22:30:00Z', available: '800.00'},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-08': null, '2020-09-10': '800.00'},
+		},
+		{
+			name: 'payments are missing, and another account of the bank kept syncing',
+			syncs: [
+				{...MARCH, available: '500.00'},
+				{on: '2020-09-05', brings: 'only another account'},
+				{...SEPTEMBER, available: '800.00'},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
+		},
+		{
+			name: 'payments are missing, and another account of the bank failed in the last sync before',
+			syncs: [
+				{...MARCH, available: '500.00', brings: 'all but another account'},
+				{...SEPTEMBER, available: '800.00'},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
+		},
+		{
+			name: 'a new account has no break, and its first sync dropped an unreadable payment',
+			syncs: [
+				{
+					on: '2020-09-01',
+					payments: [
+						['2020-08-10', '-30.00'],
+						['2020-08-28', '20.00'],
+					],
+					available: '520.00',
+					brings: 'an unreadable payment too',
+				},
+				{on: '2020-09-02', payments: [['2020-08-28', '20.00']], available: '520.00'},
+			],
+			expected: {'2020-08-09': '530.00', '2020-08-10': '500.00', '2020-08-24': '500.00', '2020-08-28': '520.00'},
+		},
+		...[
+			{told: 'only by its reference date', booked: {amount: '500.00', refersTo: '2020-03-01'}},
+			{
+				told: 'by its reference date, and the bank worked it out a day later',
+				booked: {amount: '500.00', refersTo: '2020-03-01', from: '2020-03-02'},
+			},
+		].map(({told, booked}) => ({
+			name: `payments are missing, and the day of the closing booked balance is told ${told}`,
+			syncs: [
+				{on: '2020-03-02', payments: [...MARCH.payments, ['2020-03-02', '-20.00']], booked} satisfies Sync,
+				{...SEPTEMBER, available: '800.00'},
+			],
+			expected: {...UNTIL_MARCH, '2020-03-02': '480.00', '2020-03-03': null, '2020-09-06': '800.00'},
+		})),
+		{
+			name: 'payments are missing, and a payment was made on the day of the booked balance but booked after it',
+			syncs: [
+				{
+					on: '2020-03-02',
+					payments: [...MARCH.payments, ['2020-03-02', '-20.00', '2020-03-01']],
+					booked: {amount: '500.00', from: '2020-03-01'},
+				},
+				{...SEPTEMBER, available: '800.00'},
+			],
+			expected: {...UNTIL_MARCH, '2020-03-02': '480.00', '2020-03-03': null, '2020-09-06': '800.00'},
 		},
 		{
 			name: 'the last balance before it is of another kind',
@@ -299,13 +414,16 @@ describe('Balances from before a bank connection was renewed', () => {
 				'2020-09-05': '1500.00',
 			},
 		},
-	])('shows on each day what the syncs prove, when $name', async ({syncs, expected}) => {
-		const {sync, balanceOn} = await connectedBank();
-		for (const each of syncs) await sync(each);
+	])(
+		'shows on each day what the syncs prove, when $name',
+		async ({timeZone = 'Europe/Amsterdam', syncs, expected}) => {
+			const {sync, balanceOn} = await connectedBank(timeZone);
+			for (const each of syncs) await sync(each);
 
-		const found: Record<string, string | null> = {};
-		for (const day of Object.keys(expected)) found[day] = await balanceOn(day);
+			const found: Record<string, string | null> = {};
+			for (const day of Object.keys(expected)) found[day] = await balanceOn(day);
 
-		expect(found).toEqual(expected);
-	});
+			expect(found).toEqual(expected);
+		},
+	);
 });

@@ -15,6 +15,7 @@ import {type CamtEntry, type CamtStatement, camt053} from '../fixtures/statement
 import {getApp} from '../setup/e2e.setup';
 import {addBankAccount} from './bank-import-data';
 import {bankRow} from './bank-rows';
+import {bankingRepositories} from './banking-repositories';
 import {importFile} from './import-utils';
 
 export function debit(amount: string, bookingDate: string, info: string, reference: string): CamtEntry {
@@ -117,6 +118,11 @@ export async function linkBank(
 			),
 		},
 		{syncedAt: `${reportedOn}T12:00:00Z`, bankName: 'ABN AMRO'},
+	);
+	const synced = await bankingRepositories().accountRows.findOneByOrFail({bankConnection: {id: connectionId}});
+	await bankingRepositories().transactionRows.update(
+		{bankAccountId: synced.id},
+		{createdAt: new Date(`${reportedOn}T12:00:00Z`)},
 	);
 	const [candidate] = await joinCandidates(agent);
 	if (candidate) {

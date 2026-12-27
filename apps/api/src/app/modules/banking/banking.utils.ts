@@ -52,6 +52,22 @@ export function countsOnlyBookedPayments({balanceType}: Pick<BalanceCandidate, '
 	return END_OF_DAY_BOOKED_TYPES.has(normalizeBalanceType(balanceType));
 }
 
+const BALANCE_MOMENTS: Readonly<Record<string, 'opening' | 'closing'>> = {
+	OPAV: 'opening',
+	OPBD: 'opening',
+	OPENINGAVAILABLE: 'opening',
+	OPENINGBOOKED: 'opening',
+	CLAV: 'closing',
+	CLBD: 'closing',
+	CLOSINGAVAILABLE: 'closing',
+	CLOSINGBOOKED: 'closing',
+	PRCD: 'closing',
+};
+
+export function balanceMoment(balanceType: string): 'opening' | 'closing' | 'any' {
+	return BALANCE_MOMENTS[normalizeBalanceType(balanceType)] ?? 'any';
+}
+
 function compareDescending(left: string, right: string): number {
 	if (left === right) return 0;
 	return left > right ? -1 : 1;
