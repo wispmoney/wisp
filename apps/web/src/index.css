@@ -397,7 +397,7 @@
   --text-row--line-height: 1.28;
   --text-row--letter-spacing: -0.022em;
   --text-row--font-weight: 535;
-  --text-bank-mark: min(var(--text-detail), var(--spacing-bank-mark) / 2);
+  --text-bank-mark: min(var(--text-detail), 0.42 * var(--spacing-bank-mark));
   --text-bank-mark--letter-spacing: -0.01em;
   --text-detail: 0.8rem;
   --text-detail--line-height: 1.35;
