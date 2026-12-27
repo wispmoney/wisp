@@ -13,6 +13,7 @@
 				"date": "2026-03-05",
 				"amount": "1234.56"
 			},
+			"periodThrough": "2026-03-05",
 			"rows": [
 				{
 					"bookingDate": "2026-03-02",

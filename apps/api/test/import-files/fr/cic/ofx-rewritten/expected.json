@@ -12,6 +12,7 @@
 				"date": "2006-03-16",
 				"amount": "46038.22901"
 			},
+			"periodThrough": "2006-03-16",
 			"rows": [
 				{
 					"bookingDate": "2006-01-18",
@@ -1573,6 +1574,7 @@
 				"date": "2006-03-14",
 				"amount": "-5581.20"
 			},
+			"periodThrough": "2006-03-14",
 			"rows": [
 				{
 					"bookingDate": "2006-02-20",
@@ -2522,6 +2524,7 @@
 				"date": "2006-03-07",
 				"amount": "-671.37"
 			},
+			"periodThrough": "2006-03-07",
 			"rows": [
 				{
 					"bookingDate": "2006-02-13",

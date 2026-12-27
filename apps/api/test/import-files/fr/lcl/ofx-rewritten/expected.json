@@ -9,6 +9,7 @@
 			"entriesSkipped": 0,
 			"openingBalance": null,
 			"closingBalance": null,
+			"periodThrough": "2020-02-03",
 			"rows": [
 				{
 					"bookingDate": "2020-01-16",

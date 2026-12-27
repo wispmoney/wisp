@@ -43,8 +43,8 @@ export class RecurringChangesService {
 			this.reportScopeService.scoped(owner, scope, asOf),
 			this.dataCoverageService.findCovered(owner, asOf),
 		]);
-		const {bankAccountIds, through} = countedBy(report, asOf);
-		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, through, bankAccountIds);
+		const counted = countedBy(report, asOf);
+		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, counted);
 		const inPeriod = (date: string) => start <= date && date <= end;
 		const changed = shownInAccounts.flatMap((entry) => {
 			const change = priceChangeIn(entry.priceHistory ?? [], inPeriod);
