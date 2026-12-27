@@ -167,7 +167,7 @@ for (const {startDay, named, last, shown} of [
   {
     startDay: 1,
     named: 'in full where a short and a long name fit together',
-    last: 'Nov 2026 so far',
+    last: 'November 2026 so far',
     shown: ['Dec 2025', 'Nov 2026 so far'],
   },
 ])
