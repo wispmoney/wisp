@@ -1547,6 +1547,16 @@
   --color-ink-soft: var(--color-ink-quiet);
   --color-action: var(--color-ink-quiet);
   --color-positive: var(--color-ink-quiet);
+  &
+    :is(a, button, input, [data-field], [role='tablist'], [role='group'], [role='radiogroup']):not(
+      li *,
+      [data-field] *,
+      [role='tablist'] *,
+      [role='group'] *,
+      [role='radiogroup'] *
+    ) {
+    opacity: 0.5;
+  }
 }
 
 @utility outline-shape {
