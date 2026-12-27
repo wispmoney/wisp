@@ -117,7 +117,7 @@ test.describe('files an import refuses', () => {
       country: 'NL',
       fileTypes: ['excel'],
     } satisfies CreateBankRequest);
-    await files.done.click();
+    await files.sheet.getByRole('button', {name: 'Done'}).click();
 
     await files.open();
     await chooseFile();

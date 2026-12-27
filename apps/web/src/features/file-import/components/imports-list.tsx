@@ -89,7 +89,9 @@ export function ImportRow({
           {summary.rowsDoubtful > 0 && (
             <>
               {' · '}
-              <span className='whitespace-nowrap text-attention'>{possibleDuplicates(summary.rowsDoubtful)}</span>
+              <span className='whitespace-nowrap text-attention'>
+                {possibleDuplicates(summary.rowsDoubtful)}
+              </span>
             </>
           )}
         </>
