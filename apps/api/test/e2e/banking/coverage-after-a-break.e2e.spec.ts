@@ -1,10 +1,13 @@
-import type {ScopedBankTransactionSummary, ScopedRecurringSeriesLists} from '@wisp/contracts';
+import {getRepositoryToken} from '@nestjs/typeorm';
+import type {BankImportSummary, ScopedBankTransactionSummary, ScopedRecurringSeriesLists} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
+import type {Repository} from 'typeorm';
 
 import {addDays} from '@core/time/days';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {type CamtStatement, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
-import {enableFileImportE2e} from '../../setup/e2e.setup';
+import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 import {importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
@@ -186,6 +189,34 @@ describe('Covered days around a break in a bank connection', () => {
 		await importFiles(agent, [fileWith([{entries: paidOn('2020-06-02', '2020-07-31')}])]).expect(201);
 
 		expect(await missing()).toEqual([]);
+	});
+
+	it.each([
+		{name: 'one account', others: [], missing: [['2020-08-21', '2020-09-05']]},
+		{
+			name: 'two accounts, from the first payment it added',
+			others: [{iban: OTHER_EXAMPLE_IBAN, entries: paidOn('2020-04-04')}],
+			missing: [
+				['2020-03-02', '2020-05-04'],
+				['2020-08-21', '2020-09-05'],
+			],
+		},
+	])('counts an older import without the days of its files as one file, for $name', async ({others, missing}) => {
+		const {agent, bankAccountId, sync} = await connectedBank({iban: EXAMPLE_IBAN});
+		for (const each of [MARCH, SEPTEMBER]) await sync(each);
+		const entries = [...SYNCED_IN_FEBRUARY, ...paidOn('2020-05-05', '2020-08-20')];
+		const {body} = await importFiles(agent, [fileWith([{entries}, ...others])]).expect(201);
+		const imports: Repository<BankImport> = getApp().get(getRepositoryToken(BankImport));
+		const {accountLastDays} = await imports.findOneByOrFail({id: (body as BankImportSummary).id});
+
+		await imports.update((body as BankImportSummary).id, {
+			accountLastDays: accountLastDays.map(({bankAccountId: id, date}) => ({bankAccountId: id, date})),
+		});
+
+		const {scope} = await periodOf(agent, 'year', '2020-01-01');
+		expect(
+			scope.missingDays.filter((days) => days.bankAccountId === bankAccountId).map(({from, to}) => [from, to]),
+		).toEqual(missing);
 	});
 
 	it('names no day missing when a bank without balances was synced every day before its first complete sync', async () => {
