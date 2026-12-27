@@ -356,41 +356,6 @@
       "count": 16
     }
   },
-  "src/features/merchants/api/use-get-merchant-periods.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-get-merchant.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-get-merchants.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-merchant-options.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/components/merchant-detail.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
-  "src/features/merchants/components/merchant-panel.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/merchants/components/merchant-row.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
   "src/features/notifications/api/use-notifications.ts": {
     "queries/shared-options": {
       "count": 2
@@ -538,7 +503,7 @@
   },
   "src/features/trends/components/category-page.tsx": {
     "design/values": {
-      "count": 17
+      "count": 15
     }
   },
   "src/features/trends/components/period-picker.tsx": {

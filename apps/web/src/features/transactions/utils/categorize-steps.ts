@@ -1,8 +1,7 @@
 import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {signedAmount} from '@/utils/format-currency';
-
-import {categoryOf} from './lines';
 
 type Payment = Pick<
   BankTransaction,

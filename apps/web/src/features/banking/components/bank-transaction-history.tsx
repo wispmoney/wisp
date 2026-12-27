@@ -35,7 +35,6 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {formatMonth} from '@/utils/month';
-import {latestWindow} from '@/utils/period-window';
 
 import {merchantQueryKeys} from '../api/merchant-query-keys';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
@@ -485,14 +484,13 @@ function MonthChart({
   const {merchant} = useGetMerchant(merchantGroupId);
   const figuresCurrency = useFiguresCurrency(merchant);
   const asOf = useLocalDate();
-  const range = latestWindow('month', asOf);
-  const {periods, isPlaceholderData, isError, error, refetch} = useGetMerchantPeriods(
-    merchantGroupId,
-    'month',
-    range.from,
-    range.to,
-    asOf,
-  );
+  const {
+    data: periods,
+    isPlaceholderData,
+    isError,
+    error,
+    refetch,
+  } = useGetMerchantPeriods(merchantGroupId, 'month', asOf);
   if (merchant && merchant.count < MIN_MONTHS_FOR_BARS) return null;
   if (merchant && merchant.excluded.leftOutOrHidden === merchant.count) return null;
   if (isError)

@@ -9,6 +9,7 @@ import {
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   boxOf,
@@ -17,15 +18,8 @@ import {
   pageScroller,
   storeTheme,
 } from '../../utils/layout';
-import {
-  barFills,
-  chartBars,
-  expectAxisLabelsInside,
-  inspectBar,
-  panelChart,
-  themeColour,
-} from '../../utils/panel-chart';
 import {paymentPath} from '../../utils/payment-details';
+import {wheelTo} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -40,7 +34,7 @@ const PENDING: Opened = {
   francs: '-5.00',
   index: 1,
   around: [/^15 Oct 2026/, /^14 Oct 2026This payment-€8\.00$/, /^13 Oct 2026/],
-  listed: '14 Oct · Pending · This payment',
+  listed: '14 Oct · This payment',
 };
 const LARGE: Opened = {
   francs: '-12345678.90',
@@ -57,6 +51,7 @@ const scenarios = [
   {name: 'narrow phone', width: 320},
   {name: 'large amounts', width: 320, opened: LARGE},
   {name: 'large text', width: 320, scale: 2},
+  {name: 'large amounts at large text', width: 320, opened: LARGE, scale: 2},
 ].map((scenario) => ({
   theme: 'light' as const,
   opened: PENDING,
@@ -93,30 +88,7 @@ const enlarge = (root: Locator, scale: number) =>
     }
   }, scale);
 
-async function activate(target: Locator, scenario: Scenario) {
-  if (scenario.scale === 1) return target.click();
-  await target.focus();
-  await target.page().keyboard.press('Enter');
-}
-
-async function cornerLine(inspector: Locator, panel: Locator, kind: Locator) {
-  await animationsSettled(inspector);
-  const icons = kind
-    .locator('svg')
-    .or(panel.getByRole('button', {name: /^(Close|Back to)/}).locator('svg'));
-  await expect(icons).toHaveCount(3);
-  const [panelBox, ...iconBoxes] = await inspector.or(icons).evaluateAll((elements) =>
-    elements.map((element) => {
-      const {top, height} = element.getBoundingClientRect();
-      return {top, height};
-    }),
-  );
-  const centres = iconBoxes.map(({top, height}) => top + height / 2 - panelBox.top);
-  for (const centre of centres) expect(Math.abs(centre - centres[0])).toBeLessThanOrEqual(0.5);
-  return centres[0];
-}
-
-async function expectAmountSize(amount: Locator, opened: Opened) {
+async function expectAmountSize(amount: Locator, {opened, scale}: Scenario) {
   const font = await amount.evaluate((el) => ({
     size: parseFloat(getComputedStyle(el).fontSize),
     line: parseFloat(getComputedStyle(el).lineHeight),
@@ -124,31 +96,10 @@ async function expectAmountSize(amount: Locator, opened: Opened) {
   }));
   if (opened === LARGE) {
     await expect(amount).toContainText('12,345,678.90');
-    expect((await boxOf(amount)).height).toBeLessThan(font.line * 1.5);
+    if (scale === 1) expect((await boxOf(amount)).height).toBeLessThan(font.line * 1.5);
   } else {
     expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
   }
-}
-
-async function expectDefaultTextLayout(
-  merchant: ReturnType<typeof merchantDetails>,
-  scale: number,
-) {
-  if (scale > 1) return;
-  const heading = merchant.name(UNBROKEN);
-  const lineHeight = await heading.evaluate((element) =>
-    parseFloat(getComputedStyle(element).lineHeight),
-  );
-  expect((await boxOf(heading)).height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-  const row = merchant.rows.first();
-  const [rowBox, tileBox] = await Promise.all([
-    boxOf(row),
-    boxOf(row.getByTestId('merchant-logo-tile')),
-  ]);
-  expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
-    row: 60,
-    tile: [36, 36],
-  });
 }
 
 async function scrollListToEnd(page: Page, scenario: Scenario) {
@@ -158,14 +109,23 @@ async function scrollListToEnd(page: Page, scenario: Scenario) {
     return element.scrollTop;
   });
   if (scenario.width >= 768) expect(listTop).toBeGreaterThan(0);
-  return listTop;
 }
 
 const restoreHeight = (page: Page, scenario: Scenario) =>
   page.setViewportSize({width: scenario.width, height: 844});
 
-const transactionIdsOf = (links: Element[]) =>
-  links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'));
+const spillOf = (region: Locator) =>
+  region.evaluate((root) => {
+    const {left, right} = root.getBoundingClientRect();
+    const isCut = (node: Element) => getComputedStyle(node).textOverflow === 'ellipsis';
+    return [...root.querySelectorAll('*')]
+      .filter((node) => !node.closest('svg, .sr-only') && !isCut(node.parentElement!))
+      .filter((node) => {
+        const box = node.getBoundingClientRect();
+        return box.width > 1 && (box.left < left - 1 || box.right > right + 1);
+      })
+      .map((node) => `${node.tagName} ${node.className} ${node.textContent?.slice(0, 40)}`);
+  });
 
 async function openTransaction(
   page: Page,
@@ -184,10 +144,22 @@ async function openTransaction(
   return {ids, details};
 }
 
+async function holdEscape(page: Page) {
+  for (let repeat = 0; repeat < 6; repeat++) {
+    await page.keyboard.down('Escape');
+    await nextFrames(page);
+  }
+  await page.keyboard.up('Escape');
+}
+
+async function setPageText(page: Page, {scale}: Scenario) {
+  if (scale > 1) await page.addStyleTag({content: `html { font-size: ${scale * 100}%; }`});
+}
+
 async function openMerchant(details: ReturnType<typeof paymentDetails>, scenario: Scenario) {
-  await enlarge(details.root, scenario.scale);
+  await setPageText(details.root.page(), scenario);
   await animationsSettled(details.root);
-  await activate(details.merchant, scenario);
+  await details.merchant.click();
   const region = details.root.getByRole('region', {name: 'Merchant', exact: true});
   const merchant = merchantDetails(region);
   await expect(merchant.name(UNBROKEN)).toBeVisible();
@@ -220,7 +192,6 @@ for (const scenario of scenarios) {
       const {details} = await openTransaction(page, bankData, scenario);
       const {root: inspector, merchant: history, amount} = details;
       const kind = inspector.locator('header').getByText('Transaction', {exact: true});
-      await cornerLine(inspector, inspector, kind);
       await expect(details.months.getByRole('row')).toHaveCount(13);
       await enlarge(inspector, scenario.scale);
       await animationsSettled(inspector);
@@ -242,203 +213,135 @@ for (const scenario of scenarios) {
         expect(box.x + box.width).toBeLessThanOrEqual(inspectorBox.x + inspectorBox.width);
         expect(await locator.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
-      await expectAmountSize(amount, scenario.opened);
+      await expectAmountSize(amount, scenario);
       await expectNoHorizontalOverflow(page);
     });
 
-    test('the merchant opens in place on the same corner line and address', async ({
+    test('the merchant opens in place with its facts and names, and Back and Escape return focus to its line, in view', async ({
       page,
       bankData,
     }) => {
       const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector} = details;
-      const kind = inspector.locator('header').getByText('Transaction', {exact: true});
-      await expect(details.months.getByRole('row')).toHaveCount(13);
-      const transactionLine = await cornerLine(inspector, inspector, kind);
-      const listView = new URL(page.url()).search;
+      const {merchant: line} = details;
+      const address = page.url();
       const {region, merchant} = await openMerchant(details, scenario);
-      await expect(merchant.kind).toBeVisible();
       await expect(region).toBeFocused();
-      expect(
-        Math.abs((await cornerLine(inspector, region, merchant.kind)) - transactionLine),
-      ).toBeLessThanOrEqual(0.5);
-      expect(new URL(page.url()).search).toBe(listView);
-      await expect(kind).toBeHidden();
-      await expectDefaultTextLayout(merchant, scenario.scale);
+      expect(page.url()).toBe(address);
+      await expect(merchant.total).toHaveText('€2,716,067.16');
+      await expect(merchant.facts).toHaveText([
+        'Average€113,169.88',
+        'How oftenAbout 2× a month',
+        'First payment20 Oct 2025',
+        'Latest payment14 Oct 2026',
+        'Refunded€10.00',
+        'Received+€183,951.36',
+        'Not in totals1 transaction without a converted amount',
+      ]);
+      await merchant.foldNames.click();
+      await expect(merchant.foldNames).toHaveText('3 names on your statements');
+      await expect(merchant.names).toHaveCount(3);
+      expect(await spillOf(region)).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      const cut = await merchant
+        .name(UNBROKEN)
+        .evaluate((name) => name.scrollHeight - name.clientHeight);
+      expect(cut).toBeLessThanOrEqual(1);
+
+      await merchant.back.click();
+      await expect(region).toHaveCount(0);
+      await expect(line).toBeFocused();
+      await expect(line).toBeInViewport();
+      await line.click();
+      await expect(region).toBeFocused();
+      await holdEscape(page);
+      await expect(region).toHaveCount(0);
+      await expect(line).toBeFocused();
+      await expect(details.root).toBeVisible();
     });
 
-    test('the merchant’s chart by week puts an inspected week in the total, and leaving the chart restores it', async ({
+    test('the merchant’s table takes the focus, and Back and Escape return it to its button', async ({
       page,
       bankData,
     }) => {
       const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector} = details;
       const {region, merchant} = await openMerchant(details, scenario);
-      await merchant.name(UNBROKEN).hover();
-      await expect(merchant.total).toHaveText('€2,716,067.16');
-      const {overTime, readout} = merchant;
-      await merchant.interval.getByRole('radio', {name: 'Week'}).click();
-      await expect(chartBars(overTime)).toHaveCount(7);
-      const fills = new Set([
-        await themeColour(page, 'chart-primary'),
-        await themeColour(page, 'chart-in'),
-      ]);
-      await expect.poll(async () => new Set(await barFills(overTime))).toEqual(fills);
-      const lastBar = chartBars(overTime).last();
-      await wheelUntilInView(page, region, lastBar);
-      await animationsSettled(inspector);
-      await expectAxisLabelsInside(overTime);
-      const surface = panelChart(overTime).locator('svg.recharts-surface');
-      const [before, chartBefore] = await Promise.all([boxOf(merchant.total), boxOf(surface)]);
-      await inspectBar(page, lastBar);
-      await expect(merchant.total).toHaveText('€8.00');
-      await expect(readout).toHaveText('Week of 12 Oct 2026 so far · +€85,185.93 received');
-      expect((await boxOf(merchant.total)).height).toBe(before.height);
-      expect((await boxOf(surface)).y).toBe(chartBefore.y);
-      await expectNoHorizontalOverflow(page);
-      await inspectBar(page, chartBars(overTime).first());
-      await expect(merchant.total).toHaveText('+€98,765.43');
-      await expect(merchant.total).toHaveCSS('color', await themeColour(page, 'success'));
-      await expect(readout).toHaveText('Week of 24 Aug 2026');
-      expect((await boxOf(surface)).y).toBe(chartBefore.y);
-      await overTime.getByText('Over time', {exact: true}).hover();
-      await expect(merchant.total).toHaveText('€2,716,067.16');
-      await expect(readout).toHaveText('');
+      const heading = region.getByRole('heading', {level: 2});
+      for (const leave of [() => merchant.back.press('Enter'), () => holdEscape(page)]) {
+        await merchant.openTable.evaluate((button) => button.focus({preventScroll: true}));
+        await page.keyboard.press('Enter');
+        await expect(merchant.table).toBeVisible();
+        await expect(heading).toHaveText('Month by month');
+        await expect(heading).toBeFocused();
+        await leave();
+        await expect(merchant.table).toHaveCount(0);
+        await expect(heading).toHaveText('Merchant');
+        await expect(merchant.openTable).toBeFocused();
+        await expect(merchant.openTable).toBeInViewport();
+      }
     });
 
-    test('the merchant lists its facts', async ({page, bankData}) => {
-      const {details} = await openTransaction(page, bankData, scenario);
-      const {merchant} = await openMerchant(details, scenario);
-      await expect(merchant.factLabels).toHaveText([
-        'Average',
-        'How often',
-        'First payment',
-        'Latest payment',
-        'Refunded',
-        'Received',
-        'Not in totals',
-      ]);
-      await expect(merchant.factValues).toHaveText([
-        '€113,169.88',
-        'About 2× a month',
-        '20 Oct 2025',
-        '14 Oct 2026',
-        '€10.00',
-        '+€183,951.36',
-        '1 transaction without a converted amount',
-      ]);
-      await expectNoHorizontalOverflow(page);
-    });
-
-    test('the merchant loads the next page of its transactions, keeping the first page while it loads', async ({
+    test('the merchant’s chart by week puts a read week in the total, and leaving the chart restores it', async ({
       page,
       bankData,
     }) => {
-      const releaseSecond = await holdRequests(page, '**/bank-transactions?**', {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {region, merchant} = await openMerchant(details, scenario);
+      await merchant.interval('Week').click();
+      const {chart, reading, total} = merchant;
+      await expect(reading).toHaveText(
+        /^12 – 18 Oct, so far\s*Spent €8\.00\s*Received €85,185\.93$/,
+      );
+      await wheelTo(region, merchant.openTable, 200);
+      const [before, chartBefore] = await Promise.all([boxOf(total), boxOf(chart)]);
+      await chart.press('End');
+      await expect(total).toHaveText('€8.00');
+      expect((await boxOf(total)).height).toBe(before.height);
+      expect((await boxOf(chart)).y).toBeCloseTo(chartBefore.y, 0);
+      for (let week = 0; week < 7; week++) await chart.press('ArrowLeft');
+      await expect(reading).toHaveText(/^24 – 30 Aug\s*Spent €0\.00\s*Received €98,765\.43$/);
+      await expect(total).toHaveText('+€98,765.43');
+      await expect(merchant.caption).toContainText('Received');
+      expect((await boxOf(chart)).y).toBeCloseTo(chartBefore.y, 0);
+      expect(await spillOf(region)).toEqual([]);
+      await merchant.openTable.focus();
+      await expect(total).toHaveText('+€98,765.43');
+      await merchant.all.focus();
+      await expect(total).toHaveText('€2,716,067.16');
+    });
+
+    test('the merchant lists more while scrolling and marks this payment, which returns to its details in place', async ({
+      page,
+      bankData,
+    }) => {
+      const release = await holdRequests(page, '**/bank-transactions?**', {
         when: (request) => {
           const params = new URL(request.url()).searchParams;
           return params.has('filter[merchantGroup]') && params.get('pagination[pageIndex]') === '1';
         },
       });
       const {ids, details} = await openTransaction(page, bankData, scenario);
-      const {merchant} = await openMerchant(details, scenario);
-      await expect(merchant.items).toHaveCount(10);
+      const address = page.url();
+      const {region, merchant} = await openMerchant(details, scenario);
+      const current = merchant.rows.nth(scenario.opened.index);
       try {
-        await merchant.loadMore.click();
-        await expect(merchant.loadMore).toHaveAttribute('aria-busy', 'true');
+        await expect(merchant.items).toHaveCount(10);
+        await expect(merchant.rows.filter({hasText: 'This payment'})).toHaveCount(1);
+        await expect(current).toContainText(scenario.opened.listed);
+        await wheelTo(region, merchant.items.nth(9), 600);
         await expect(merchant.items).toHaveCount(10);
       } finally {
-        releaseSecond();
+        release();
       }
-      await expect(merchant.items).toHaveCount(20);
-      expect(await merchant.rows.evaluateAll(transactionIdsOf)).toEqual(ids.slice(0, 20));
-    });
+      await wheelTo(region, merchant.items.nth(27), 600);
+      expect(await merchant.ids()).toEqual(ids);
+      expect(await spillOf(region)).toEqual([]);
 
-    test('the merchant unfolds the names on your statements, each on one line inside the panel', async ({
-      page,
-      bankData,
-    }) => {
-      const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector} = details;
-      const {region, merchant} = await openMerchant(details, scenario);
-      await merchant.foldNames.click();
-      await expect(merchant.foldNames).toHaveText('3 names on your statements');
-      await enlarge(region, scenario.scale);
-      await expectNoHorizontalOverflow(page);
-      await animationsSettled(inspector);
-      const spill = await region.evaluate((root) => {
-        const {left, right} = root.getBoundingClientRect();
-        return [...root.querySelectorAll('*')]
-          .filter((node) => !node.closest('svg, .sr-only'))
-          .filter((node) => {
-            const box = node.getBoundingClientRect();
-            return box.width > 0 && (box.left < left - 1 || box.right > right + 1);
-          })
-          .map((node) => `${node.tagName} ${node.className} ${node.textContent?.slice(0, 40)}`);
-      });
-      expect(spill).toEqual([]);
-      await expect(merchant.names).toHaveCount(3);
-      for (const item of await merchant.names.all())
-        expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-          true,
-        );
-    });
-
-    test('the merchant marks this payment in its list', async ({page, bankData}) => {
-      const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector} = details;
-      const {region, merchant} = await openMerchant(details, scenario);
-      await merchant.loadMore.click();
-      await expect(merchant.items).toHaveCount(20);
-      await enlarge(region, scenario.scale);
-      await animationsSettled(inspector);
-      const current = merchant.rows.nth(scenario.opened.index);
-      await expect(current).toContainText(scenario.opened.listed);
-      await expect(merchant.rows.filter({hasText: 'This payment'})).toHaveCount(1);
-    });
-
-    test('Back from the end of the merchant’s list returns focus to the merchant line, in view, and reopening it lists the first ten', async ({
-      page,
-      bankData,
-    }) => {
-      const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history} = details;
-      const {region, merchant} = await openMerchant(details, scenario);
-      await merchant.loadMore.click();
-      await expect(merchant.items).toHaveCount(20);
-      await enlarge(region, scenario.scale);
-      await animationsSettled(inspector);
-      const last = merchant.rows.last();
-      await region.hover();
-      expect(await last.evaluate(isInView)).toBe(false);
-      await wheelUntilInView(page, region, last, 360);
-      await merchant.back.click();
+      await wheelTo(region, current, -600);
+      await current.click();
       await expect(region).toHaveCount(0);
-      await expect(history).toBeFocused();
-      await expect(history).toBeInViewport();
-      await history.click();
-      await expect(merchant.items).toHaveCount(10);
-    });
-
-    test('this payment picked in the merchant returns to its details in place, at the same address', async ({
-      page,
-      bankData,
-    }) => {
-      const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history, amount} = details;
-      const listView = new URL(page.url()).search;
-      await enlarge(inspector, scenario.scale);
-      await history.click();
-      const region = inspector.getByRole('region', {name: 'Merchant', exact: true});
-      const merchant = merchantDetails(region);
-      await expect(merchant.items).toHaveCount(10);
-      await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
-      await merchant.rows.nth(scenario.opened.index).click();
-      await expect(region).toHaveCount(0);
-      await expect(amount).toBeVisible();
-      await expect(history).toBeFocused();
-      expect(new URL(page.url()).search).toBe(listView);
-      expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
+      await expect(details.amount).toBeVisible();
+      await expect(details.merchant).toBeFocused();
+      expect(page.url()).toBe(address);
     });
 
     test('another payment picked in the merchant replaces the details in place, Escape closes them and Back leaves', async ({
@@ -446,18 +349,18 @@ for (const scenario of scenarios) {
       bankData,
     }) => {
       const {ids, details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history, amount} = details;
+      const {root: inspector, amount} = details;
       const listView = new URL(page.url()).search;
-      await enlarge(inspector, scenario.scale);
-      await history.click();
-      const region = inspector.getByRole('region', {name: 'Merchant', exact: true});
-      const merchant = merchantDetails(region);
-      const listTop = await scrollListToEnd(page, scenario);
+      await scrollListToEnd(page, scenario);
+      await restoreHeight(page, scenario);
+      await setPageText(page, scenario);
+      await nextFrames(page);
+      const listTop = await pageScroller(page).evaluate((element) => element.scrollTop);
+      const {region, merchant} = await openMerchant(details, scenario);
       await merchant.rows.filter({hasText: '+€10.00'}).click();
       await expect(region).toHaveCount(0);
       await expect(amount).toContainText('10.00');
       expect(await pageScroller(page).evaluate((element) => element.scrollTop)).toBe(listTop);
-      await restoreHeight(page, scenario);
       await expect(details.title).toBeFocused();
       const opened = new URLSearchParams(listView).get('payment')!;
       expect(new URL(page.url()).search).toBe(listView.replace(opened, ids[3]));
@@ -469,3 +372,24 @@ for (const scenario of scenarios) {
     });
   });
 }
+
+for (const [width, height] of [
+  [1000, 700],
+  [768, 844],
+  [390, 844],
+])
+  test(`at ${width}px a press outside goes from the merchant back to the transaction, and closes the details from there`, async ({
+    page,
+    bankData,
+  }) => {
+    const {details} = await openTransaction(page, bankData, {...scenarios[0], width});
+    await page.setViewportSize({width, height});
+    const {region} = await openMerchant(details, scenarios[0]);
+    await page.mouse.click(5, 5);
+    await expect(region).toHaveCount(0);
+    await expect(details.merchant).toBeFocused();
+    await animationsSettled(details.root);
+    await page.mouse.click(5, 5);
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/upcoming$/);
+  });

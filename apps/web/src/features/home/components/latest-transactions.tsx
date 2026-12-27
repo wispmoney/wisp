@@ -5,10 +5,11 @@ import {TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {RowList} from '@/components/core/row-list';
 import {useWide} from '@/components/core/use-wide';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {DatedRoom} from '@/features/transactions/components/dated-room';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
-import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
 import {NOTHING_THAT_DAY, inOtherYear, latestHeading} from '../utils/section-names';
@@ -85,7 +86,7 @@ function TransactionLines({
 }) {
   const wide = useWide();
   const linkFrom = useOpenerLinks('latest');
-  const {items, longest} = useListedAmounts(transactions);
+  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   return (
     <DatedRoom withYear={withYear} longest={longest}>
       <RowList>
