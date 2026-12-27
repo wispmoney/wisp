@@ -1,3 +1,4 @@
+import type {BrowserContext, Page} from '@playwright/test';
 import type {EmailVerifyRequest} from '@wisp/contracts';
 
 import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
@@ -15,7 +16,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {expectResent, expectSaidOnce, failureAtButton} from '../../utils/access-pages';
-import {errorReply} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
@@ -29,6 +30,49 @@ import {countAfterToasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
+
+async function signUpIn(page: Page) {
+  await page.goto('/signup');
+  const email = await signupForm(page).signUp();
+  await expect(verifyEmailForm(page).heading).toBeVisible();
+  return {email, code: await EmailUtils.getVerificationCode(email)};
+}
+
+const otherCode = (code: string) => String((Number(code) % 899_999) + 100_001);
+
+function countConfirmations(context: BrowserContext) {
+  let count = 0;
+  context.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/auth/signup/verify')) count++;
+  });
+  return () => count;
+}
+
+async function listenAsAnotherTab(context: BrowserContext, email: string) {
+  const listener = await context.newPage();
+  await listener.goto('/privacy');
+  await listener.evaluate(async (address) => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address));
+    const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0'));
+    const heard: object[] = [];
+    const channel = new BroadcastChannel(`wisp-sign-up:${hex.join('')}`);
+    channel.onmessage = ({data}) => heard.push(data as object);
+    Object.assign(window, {heard});
+  }, email);
+  return () => listener.evaluate(() => (window as unknown as {heard: object[]}).heard);
+}
+
+/** Chrome: a debugger pause holds a page's script as a frozen tab does; its messages wait. */
+async function putToSleep(page: Page) {
+  const debug = await page.context().newCDPSession(page);
+  await debug.send('Debugger.enable');
+  await debug.send('Debugger.pause');
+  void page.evaluate(() => {}).catch(() => {});
+  return async () => {
+    await debug.send('Debugger.resume');
+    await debug.send('Debugger.disable');
+  };
+}
 
 test.describe('Email Verification', () => {
   for (const {width, theme} of [
@@ -134,29 +178,149 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(page).resend).toBeFocused();
     });
 
-    test('the tab that signed up moves on once the link is confirmed in another tab', async ({
+    test('the emailed link goes on without a password while the sign-up tab is open, which then says it can be closed', async ({
       page,
+      context,
     }) => {
-      await page.goto('/signup');
-      const email = await signupForm(page).signUp();
-      await expect(page).toHaveURL(/\/verify-email/);
-      await expect(verifyEmailForm(page).heading).toBeVisible();
-      const code = await EmailUtils.getVerificationCode(email);
+      const {email, code} = await signUpIn(page);
+      const heard = await listenAsAnotherTab(context, email);
+      const confirmations = countConfirmations(context);
 
-      const linkTab = await page.context().newPage();
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      await home(linkTab).arrived();
+
+      await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+      await expect(page.getByText('You can close this tab.')).toBeVisible();
+      expect(confirmations()).toBe(1);
+      expect(new Set((await heard()).flatMap(Object.keys))).toEqual(
+        new Set(['kind', 'tab', 'code']),
+      );
+
+      await verifyEmailForm(page).continueHere.click();
+      await home(page).arrived();
+      await sidebar(page).settings.click();
+      await expect(profileSettings(page).email).toContainText(email);
+    });
+
+    test('a link that asks for the password leaves the sign-up tab behind too', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      await page.reload();
+      await expect(verifyEmailForm(page).password).toBeVisible();
+
+      const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
       await verifyEmailForm(linkTab).enterPassword(PASSWORD);
       await home(linkTab).arrived();
-      await linkTab.close();
 
-      await page.bringToFront();
-      await page.evaluate(() =>
-        document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
-      );
+      await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+    });
+
+    test('with two links and the sign-up tab confirming at once, one tab goes on and the others say so', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      const confirmations = countConfirmations(context);
+      const confirm = await holdRequests(page, '**/auth/signup/verify');
+      const links = [await context.newPage(), await context.newPage()];
+      await Promise.all(links.map((link) => link.goto(verifyEmailUrl({email, code}))));
+      for (const link of links) await expect(verifyEmailForm(link).confirming).toBeVisible();
+      confirm();
+
+      const goesOn = (link: Page) => new URL(link.url()).pathname === '/';
+      await expect.poll(() => links.filter(goesOn).length).toBe(1);
+      const leftBehind = links.find((link) => !goesOn(link))!;
+      await expect(verifyEmailForm(leftBehind).confirmedElsewhere).toBeVisible();
+      await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+      expect(confirmations()).toBe(1);
+    });
+
+    test('the sign-up tab that is confirming its typed code goes on, and a link opened meanwhile says so', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      const confirm = await holdRequests(page, '**/auth/signup/verify');
+      await verifyEmailForm(page).enterCode(code);
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      await expect(verifyEmailForm(linkTab).confirming).toBeVisible();
+      confirm();
+
       await home(page).arrived();
-      await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
+    });
+
+    test('a link whose code has expired asks for the code and the password', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      await verifyEmailForm(page).resend.click();
+      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code: otherCode(code)}));
+
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      await expect(verifyEmailForm(page).heading).toBeVisible();
+      await expect(page.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+    });
+
+    test('a link asks for the password when the open tab signed up with another address', async ({
+      page,
+      context,
+    }) => {
+      await signUpIn(page);
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '123456'}));
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      await expect(verifyEmailForm(page).heading).toBeVisible();
+    });
+
+    test('a link is refused with the password of an earlier sign-up, then asks for the newer one', async ({
+      page,
+      context,
+      browser,
+    }) => {
+      const {email} = await signUpIn(page);
+      const elsewhere = await browser.newContext();
+      try {
+        const later = await elsewhere.newPage();
+        await later.goto('/signup');
+        await signupForm(later).signUp({email, password: OTHER_PASSWORD});
+        await expect(verifyEmailForm(later).heading).toBeVisible();
+        await EmailUtils.countEmailsByRecipient(email, 2);
+        const code = await EmailUtils.getVerificationCode(email);
+
+        const linkTab = await context.newPage();
+        await linkTab.goto(verifyEmailUrl({email, code}));
+        await verifyEmailForm(linkTab).enterPassword(OTHER_PASSWORD);
+        await home(linkTab).arrived();
+        await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+      } finally {
+        await elsewhere.close();
+      }
+    });
+
+    test('a link asks for the password while the sign-up tab sleeps, and goes on by itself once it wakes', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      const wake = await putToSleep(page);
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      await expect(verifyEmailForm(linkTab).confirming).toBeVisible();
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+
+      await wake();
+      await home(linkTab).arrived();
+      await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
     });
   });
 

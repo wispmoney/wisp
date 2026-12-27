@@ -7,7 +7,7 @@ import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 
-import {useVerifyEmail} from '../../api/use-verify-email';
+import type {useVerifyEmail} from '../../api/use-verify-email';
 import {VERIFICATION_CODE} from '../../types/email-verify.dto';
 import {asFailure, signUpFailure} from '../../utils/access-failure';
 import {AccountForPasswordManager} from '../account-for-password-manager';
@@ -17,11 +17,14 @@ const CONFIRM_FAILED = "Couldn't confirm your email. Try again.";
 type VerifyEmailFormProps = {
   email: string;
   linkCode?: string;
-  rememberedPassword?: string;
+  confirmation: Pick<
+    ReturnType<typeof useVerifyEmail>,
+    'verifyEmail' | 'isPending' | 'rememberedPassword'
+  >;
 };
 
-export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEmailFormProps) {
-  const {verifyEmail, isPending} = useVerifyEmail();
+export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailFormProps) {
+  const {verifyEmail, isPending, rememberedPassword} = confirmation;
   const asksPassword = rememberedPassword === undefined;
   const [code, setCode] = useState(linkCode ?? '');
   const [password, setPassword] = useState(rememberedPassword ?? '');
