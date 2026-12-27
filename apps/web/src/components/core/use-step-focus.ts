@@ -1,0 +1,97 @@
+import {type RefObject, useEffect, useRef} from 'react';
+
+import {scrollerOf} from '@/utils/scroller-of';
+
+const STEP_OPENER = 'button, a, input, [role="option"]';
+
+const topOf = (element: HTMLElement) => element.getBoundingClientRect().top;
+
+function isInSight(element: HTMLElement) {
+  const area = scrollerOf(element)?.getBoundingClientRect();
+  const {top, bottom} = element.getBoundingClientRect();
+  return !area || (bottom > area.top && top < area.bottom);
+}
+
+export function useStepFocus(
+  open: boolean,
+  title: string,
+  titleRef: RefObject<HTMLHeadingElement | null>,
+  body: HTMLElement | null,
+) {
+  const pressed = useRef<StepOpener | null>(null);
+  useEffect(() => {
+    if (!body) return;
+    const remember = (event: Event) => {
+      const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
+      if (control)
+        pressed.current = {
+          control,
+          name: openerName(control),
+          index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
+          top: topOf(control),
+        };
+    };
+    const forget = () => (pressed.current = null);
+    body.addEventListener('click', remember, true);
+    document.addEventListener('click', forget);
+    return () => {
+      body.removeEventListener('click', remember, true);
+      document.removeEventListener('click', forget);
+    };
+  }, [body]);
+  const openedFrom = useRef(new Map<string, StepOpener>());
+  const shown = useRef<string | null>(null);
+  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
+  useEffect(() => {
+    if (!open) {
+      steps.current = [];
+      shown.current = null;
+      return;
+    }
+    if (shown.current === null || shown.current === title) {
+      shown.current = title;
+      return;
+    }
+    const earlier = steps.current.findIndex((step) => step.title === title);
+    let target: HTMLElement | null = null;
+    let pressedAt: number | undefined;
+    if (earlier >= 0) {
+      target = findOpener(body, steps.current[earlier].opener);
+      pressedAt = steps.current[earlier].opener?.top;
+      steps.current.length = earlier;
+    } else {
+      const opener = pressed.current ?? openedFrom.current.get(title);
+      if (opener) openedFrom.current.set(title, opener);
+      steps.current.push({title: shown.current, opener});
+    }
+    shown.current = title;
+    const place = target ?? titleRef.current;
+    place?.focus({preventScroll: true});
+    const showPlace = () => {
+      const standsWherePressed =
+        target &&
+        pressedAt !== undefined &&
+        Math.abs(topOf(target) - pressedAt) < 1 &&
+        isInSight(target);
+      if (!standsWherePressed) place?.scrollIntoView({block: 'nearest'});
+    };
+    showPlace();
+    // Base UI: scrolls a new list to its ticked option in the next frame.
+    let frame = 0;
+    queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
+    return () => cancelAnimationFrame(frame);
+  }, [open, title, titleRef, body]);
+}
+
+type StepOpener = {control: HTMLElement; name: string | null; index: number; top: number};
+
+const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? textContent;
+
+const findOpener = (body: HTMLElement | null, opener: StepOpener | undefined) => {
+  if (!body || !opener) return null;
+  if (opener.control.isConnected) return opener.control;
+  const controls = [...body.querySelectorAll<HTMLElement>(STEP_OPENER)];
+  const inPlace = controls[opener.index];
+  if (inPlace && openerName(inPlace) === opener.name) return inPlace;
+  return controls.find((control) => openerName(control) === opener.name) ?? inPlace ?? null;
+};

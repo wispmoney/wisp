@@ -366,7 +366,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     await details.merchant.click();
     const merchant = details.root.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: MERCHANT})).toBeVisible();
-    await merchant.getByRole('button', {name: 'Back to transaction'}).click();
+    await merchant.getByRole('button', {name: 'Back', exact: true}).click();
     await expect(merchant).toHaveCount(0);
     const payments = paymentRows(page);
     await expect(payments).toHaveText([

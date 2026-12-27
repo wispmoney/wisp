@@ -3,8 +3,6 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {payments} from '../../data/recurring-bank-data.data';
 import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
-import {panelChart} from '../../utils/panel-chart';
 import {openedPaymentPath} from '../../utils/payment-details';
 
 const marketPayment = (bookingDate: string, amount: string): TestBankTransactionInput => ({
@@ -74,12 +72,10 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
   ]);
   await details.merchant.click();
   const merchant = merchantDetails(details.root);
-  await expect(monthCells(merchant.overTime, /^Jul 2026/)).toHaveText(['Jul 2026', '—', '0']);
-  const julyTick = panelChart(merchant.overTime).locator('.recharts-xAxis-tick-labels text', {
-    hasText: 'Jul',
-  });
-  const chartBox = await boxOf(panelChart(merchant.overTime).locator('svg.recharts-surface'));
-  const tickBox = await boxOf(julyTick);
-  await page.mouse.move(tickBox.x + tickBox.width / 2, chartBox.y + chartBox.height / 2);
-  await expect(merchant.readout).toHaveText('Jul 2026');
+  await merchant.chart.press('End');
+  for (let month = 0; month < 3; month++) await merchant.chart.press('ArrowLeft');
+  await expect(merchant.reading).toHaveText(/^July 2026\s*No data$/);
+  await expect(merchant.total).toHaveText('—');
+  await merchant.openTable.click();
+  await expect(monthCells(merchant.root, /^July 2026/)).toHaveText(['July 2026', 'No data']);
 });

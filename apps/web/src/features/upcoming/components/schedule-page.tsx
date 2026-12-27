@@ -4,6 +4,7 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {WordBone} from '@/components/core/line-bone';
 import {PageSwitch} from '@/components/core/page-switch';
 import {ScrollArea} from '@/components/core/scroll-area';
+import type {PanelPlace} from '@/components/core/side-place';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
@@ -18,7 +19,7 @@ import {ListBones, PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
 import type {SeriesRows} from './series-row';
 import {TotalNote} from './total-note';
-import {type PanelPlace, UpcomingFrame} from './upcoming-frame';
+import {UpcomingFrame} from './upcoming-frame';
 import type {TitleProps} from './upcoming-title';
 
 const KINDS = [

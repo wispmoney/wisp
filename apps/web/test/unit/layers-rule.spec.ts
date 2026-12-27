@@ -64,7 +64,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
         `import type {Merchant} from '../../merchants/types/merchant';`,
         `export {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';`,
         `export * from '@/features/merchants/api/merchant-query-keys';`,
-        `const panel = () => import('@/features/merchants/components/merchant-panel');`,
+        `const panel = () => import('@/features/merchants/components/merchant-layer');`,
       ].join('\n'),
       errors: [{messageId: 'up'}, {messageId: 'up'}, {messageId: 'up'}, {messageId: 'up'}],
     },

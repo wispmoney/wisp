@@ -166,6 +166,7 @@ const LAYOUTS = [
 for (const {viewport, narrow, actionHeight} of LAYOUTS) {
   test.describe(`category correction at ${viewport.width}px`, () => {
     test.use({viewport});
+    const isOverThePage = viewport.width < 1000;
 
     test('previews before saving and groups the other payments by the category they move from', async ({
       page,
@@ -259,6 +260,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       await expect(step).toBeHidden();
       expect(writes).toEqual([{id, category: 'TRAVEL', applyToTransactionIds: [others[0]]}]);
       await expect(details.category).toHaveText('Travel');
+      await expect(details.category).toBeFocused();
       expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'EATING_OUT', 'SHOPPING']);
     });
 
@@ -268,6 +270,18 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         dismiss: (step: Locator) => step.getByRole('button', {name: 'Cancel', exact: true}).click(),
       },
       {dismissal: 'Escape', dismiss: (step: Locator) => step.page().keyboard.press('Escape')},
+      ...(isOverThePage
+        ? [
+            {
+              dismissal: 'A press outside',
+              dismiss: async (step: Locator) => {
+                const page = step.page();
+                await expect(page.locator('[data-vaul-overlay][data-state=closed]')).toHaveCount(0);
+                await page.mouse.click(5, 5);
+              },
+            },
+          ]
+        : []),
     ]) {
       test(`${dismissal} preserves an uncategorized transaction and its details`, async ({
         page,
@@ -282,6 +296,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         await expect(step).toBeHidden();
         await expect(details.root).toBeVisible();
         await expect(details.category).toHaveText('Uncategorized');
+        await expect(details.category).toBeFocused();
         expect(writes).toEqual([]);
         expect(await categoryOf(page, id)).toBeNull();
         await pickTransactionCategory(page, 'Travel');
@@ -290,6 +305,34 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         ).toBeChecked();
       });
     }
+
+    test('the step gives the focus back to the category in sight, also when the details were scrolled while it loaded', async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width: viewport.width, height: 420});
+      await openCorrection(page, bankData);
+      const details = paymentDetails(page);
+      const step = impactStep(page);
+      const release = await holdRequests(page, '**/category-impact?**');
+      try {
+        await pickTransactionCategory(page, 'Travel');
+        await expect(details.categoryStatus).toHaveText('Checking other transactions…');
+        await animationsSettled(details.root);
+        await details.category.hover();
+        await expect(async () => {
+          await page.mouse.wheel(0, 300);
+          await expect(details.category).not.toBeInViewport({timeout: 200});
+        }).toPass();
+      } finally {
+        release();
+      }
+      await expect(step).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(step).toBeHidden();
+      await expect(details.category).toBeFocused();
+      await expect(details.category).toBeInViewport();
+    });
 
     test("other payments in the corrected payment's own category are listed by themselves and only the ticked ones move", async ({
       page,

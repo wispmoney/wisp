@@ -173,7 +173,7 @@ export function ReadingLabel({children, note}: {children: string; note?: ReactNo
 
 type BreakdownPlaceProps = {
   columns: HTMLElement | null;
-  label: string;
+  label?: string;
   isTogether: boolean;
   count: number;
   children: ReactNode;

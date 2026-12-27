@@ -15,13 +15,13 @@ import {useUpdateBankTransactionCategory} from '@/features/banking/api/use-updat
 import type {CategoryDraft} from '@/features/banking/components/bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
-import {useEscapeBeforeSheet} from '@/features/banking/use-escape-before-sheet';
 import {
   formatBankTransactionCategory,
   formatBankTransactionDate,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
 import {ignoreReportedError} from '@/features/banking/utils/ignore-reported-error';
+import {useLayerStep} from '@/hooks/use-layer-step';
 import {useNativeScroll} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -305,7 +305,7 @@ export function BankTransactionCategoryImpactStep({
   const triedAlone = unconfirmed?.applyToTransactionIds.length === 0;
   const triedWithOthers = unconfirmed !== null && !triedAlone;
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
-  useEscapeBeforeSheet(onCancel, isPending);
+  useLayerStep(onCancel, isPending);
   const [from] = useState(transaction.category);
   const rows = impact.transactions;
   const [selected, setSelected] = useState(() => new Set(rows.map(({id}) => id)));
