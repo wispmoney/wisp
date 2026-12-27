@@ -1,14 +1,36 @@
+import {queryOptions, useQuery} from '@tanstack/react-query';
+import type {BankTransactionsResponse} from '@wisp/contracts';
+
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
+import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
+import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {api} from '@/utils/api';
 
-export const useCategoryTransactions = (filters: BankTransactionFilterParams) => {
-  const params = new URLSearchParams();
-  appendBankTransactionFilterParams(params, filters);
-  return useTransactionPages(dashboardQueryKeys.categoryTransactions(filters), params, {
+const paramsOf = (filters: BankTransactionFilterParams) =>
+  appendBankTransactionFilterParams(new URLSearchParams(), filters);
+
+export const useCategoryTransactions = (filters: BankTransactionFilterParams) =>
+  useTransactionPages(dashboardQueryKeys.categoryTransactions(filters), paramsOf(filters), {
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     staleTime: HOME_REFRESH_INTERVAL_MS,
+    pageSize: ROWS_AT_ONCE,
   });
-};
+
+const uncountedQuery = (filters: BankTransactionFilterParams) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.uncountedInCategory(filters),
+    queryFn: () => {
+      const params = paramsOf(filters);
+      params.set('pagination[pageSize]', '1');
+      return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
+    },
+    ...FRESHNESS,
+  });
+
+export function useUncountedInCategory(filters: BankTransactionFilterParams, enabled: boolean) {
+  const {data} = useQuery({...uncountedQuery({...filters, baseAmount: 'MISSING'}), enabled});
+  return enabled ? data?.total : 0;
+}

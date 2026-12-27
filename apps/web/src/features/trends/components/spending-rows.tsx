@@ -73,7 +73,7 @@ export function CategoryRows({
   accounts,
   against,
 }: RowsOf<ScopedPeriodSpending>) {
-  const {categories, baseCurrency, start, end, through} = spending;
+  const {categories, baseCurrency} = spending;
   const count = categories.length;
   useEffect(() => {
     if (count > 0) rememberTrendsRows({categories: count});
@@ -93,10 +93,8 @@ export function CategoryRows({
           share: shareText(cents / total),
           ...drawChange(rowChange(row, spending, against.value), baseCurrency, against.name),
           link: categoryLink(row.category, {
-            period,
-            from: start,
-            to: through ?? end,
-            accounts: chosenAccounts(spending, accounts),
+            period: period.query,
+            accounts,
             comparison: against.value,
           }),
         };

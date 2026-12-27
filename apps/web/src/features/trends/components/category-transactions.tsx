@@ -1,0 +1,113 @@
+import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
+import {ChevronRight} from 'lucide-react';
+
+import {TextLink} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {ListEnd} from '@/components/core/list-end';
+import {RowList} from '@/components/core/row-list';
+import {useWide} from '@/components/core/use-wide';
+import {ListSection} from '@/components/shared/list-section';
+import {LoadingLabel} from '@/components/shared/loading';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {DatedRoom} from '@/features/transactions/components/dated-room';
+import {DatedRowBones, NextRowBones} from '@/features/transactions/components/dated-row-bones';
+import {TransactionRow} from '@/features/transactions/components/transaction-row';
+import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useOpenerLinks} from '@/hooks/use-opener';
+import {wasToasted} from '@/utils/api';
+
+import {useCategoryTransactions} from '../api/use-category-transactions';
+import {BreakdownText} from './report-rows';
+
+const PART = 'transactions';
+const BONES = 8;
+
+export function CategoryTransactions({
+  category,
+  filters,
+  hasUncounted,
+  today,
+}: {
+  category: BankTransactionCategoryFilterValue;
+  filters: TransactionsSearch;
+  hasUncounted: boolean;
+  today: string;
+}) {
+  const wide = useWide();
+  const linkFrom = useOpenerLinks(PART);
+  const pages = useCategoryTransactions(
+    hasUncounted ? {...filters, baseAmount: 'PRESENT'} : filters,
+  );
+  const failure = useHeldFailure(pages);
+  const transactions = [
+    ...new Map(
+      (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
+    ).values(),
+  ];
+  const {items, longest} = useListedAmounts(transactions);
+  const thisYear = today.slice(0, 4);
+  const withYear = filters.date?.from?.slice(0, 4) !== thisYear;
+
+  const rows = () => {
+    if (!pages.data && failure)
+      return <FailedLoad showsCode title="Couldn't load transactions" failure={failure} />;
+    if (!pages.data)
+      return (
+        <div aria-busy>
+          <LoadingLabel>Loading transactions</LoadingLabel>
+          <DatedRowBones count={BONES} withYear={withYear} />
+        </div>
+      );
+    if (transactions.length === 0)
+      return (
+        <BreakdownText>No {categoryLabel(category)} transactions in this period.</BreakdownText>
+      );
+    return (
+      <>
+        <DatedRoom withYear={withYear} longest={longest}>
+          <RowList>
+            {items.map(({transaction, ...drawn}) => (
+              <TransactionRow
+                key={transaction.id}
+                transaction={transaction}
+                {...drawn}
+                dated={{withYear: !transaction.date?.startsWith(thisYear), onSecondLine: !wide}}
+                link={linkFrom(transaction.id, {
+                  to: '/transactions',
+                  search: {...filters, transactionId: transaction.id},
+                })}
+              />
+            ))}
+          </RowList>
+        </DatedRoom>
+        <ListEnd
+          pages={pages}
+          loaded={transactions.length}
+          noun='transactions'
+          bones={<NextRowBones after={transactions} byDay={false} withYear={withYear} />}
+          failure={
+            pages.isFetchNextPageError && !wasToasted(pages.error)
+              ? "Couldn't load more transactions."
+              : null
+          }
+        />
+      </>
+    );
+  };
+  return (
+    <ListSection
+      title='Transactions'
+      part={PART}
+      action={
+        <TextLink {...linkFrom('all', {to: '/transactions', search: filters})}>
+          Open in Transactions
+          <ChevronRight aria-hidden />
+        </TextLink>
+      }
+    >
+      {rows()}
+    </ListSection>
+  );
+}

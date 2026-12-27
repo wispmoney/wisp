@@ -9,7 +9,6 @@ import {SpendingCategoryMark, SpendingRow} from '@/features/banking/components/s
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {categoryLink} from '@/features/banking/utils/category-link';
 import {type ShownPeriod, periodSearch} from '@/features/banking/utils/shown-period';
-import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
@@ -61,7 +60,6 @@ export function ByCategory({
     periodDays.categories.map((row) => [row.category, widest([row]).text]),
   );
   const restCents = sum(rest.map(({cents}) => cents));
-  const accounts = chosenAccounts(pace, chosen);
   const trends = {
     to: '/trends',
     search: {
@@ -100,11 +98,10 @@ export function ByCategory({
               <RowList>
                 {shown.map(({category, cents}) => {
                   const link = categoryLink(category, {
-                    period,
-                    from: pace.start,
-                    to: through.date,
-                    accounts,
-                    isPart: isPicked,
+                    period: isPicked
+                      ? {interval: 'custom', period: pace.start, to: through.date}
+                      : period.query,
+                    accounts: chosen,
                   });
                   return (
                     <SpendingRow

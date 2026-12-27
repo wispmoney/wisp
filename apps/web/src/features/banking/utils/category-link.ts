@@ -1,37 +1,26 @@
 import {linkOptions} from '@tanstack/react-router';
-import type {SpendingComparison} from '@wisp/contracts';
+import type {ReportPeriodQuery, SpendingComparison} from '@wisp/contracts';
 
-import {categoryDrill} from './drill-links';
-import {type ShownPeriod, calendarPeriodOf} from './shown-period';
-import type {TransactionsSearch} from './spending-days';
+import {periodSearch} from './shown-period';
 
-export function categoryLink(
+export const categoryLink = (
   category: string,
   {
     period,
-    from,
-    to,
     accounts,
-    isPart = false,
     comparison = 'usual',
   }: {
-    period: ShownPeriod;
-    from: string;
-    to: string;
-    accounts: TransactionsSearch;
-    isPart?: boolean;
+    period: ReportPeriodQuery;
+    accounts: string[] | undefined;
     comparison?: SpendingComparison;
   },
-) {
-  const calendar = isPart || accounts.bankAccountIds ? null : calendarPeriodOf(period);
-  return calendar === null
-    ? linkOptions({
-        to: '/transactions',
-        search: {...categoryDrill(category, from, to), ...accounts},
-      })
-    : linkOptions({
-        to: '/trends/categories/$category',
-        params: {category},
-        search: {period: calendar, compare: comparison === 'usual' ? undefined : comparison},
-      });
-}
+) =>
+  linkOptions({
+    to: '/trends/categories/$category',
+    params: {category},
+    search: {
+      ...periodSearch(period),
+      accounts,
+      compare: comparison === 'usual' ? undefined : comparison,
+    },
+  });

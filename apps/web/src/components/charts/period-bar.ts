@@ -20,6 +20,7 @@ export const TONE = {
 export const PERIODS = {
   week: {title: 'Week by week', name: 'Week'},
   month: {title: 'Month by month', name: 'Month'},
+  year: {title: 'Year by year', name: 'Year'},
   payment: {title: 'Payment by payment', name: 'Date'},
 } as const;
 export const STATE_WORDS = {

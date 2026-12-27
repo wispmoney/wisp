@@ -54,16 +54,6 @@
       "count": 2
     }
   },
-  "src/components/shared/layout/phone-sub-page-bar.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/components/shared/layout/sub-page-back-link.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
   "src/components/shared/load-more.tsx": {
     "design/values": {
       "count": 1
@@ -566,21 +556,6 @@
   "src/features/transactions/components/bank-transaction-category-impact.tsx": {
     "design/values": {
       "count": 29
-    }
-  },
-  "src/features/trends/components/category-bars.tsx": {
-    "design/values": {
-      "count": 18
-    }
-  },
-  "src/features/trends/components/category-page.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
-  "src/features/trends/components/period-picker.tsx": {
-    "design/values": {
-      "count": 8
     }
   },
   "src/query-client.ts": {
