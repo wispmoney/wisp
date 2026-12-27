@@ -24,7 +24,7 @@ import {
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
-import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
+import {animationsSettled, boxOf, expectTheme, layoutShifts, storeTheme} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -303,7 +303,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.save).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(review.answers).toHaveText([
-      /Added separately$/,
+      /^Example Refund.*Not saved$/,
       /Added separately$/,
       /Added separately$/,
     ]);
@@ -671,6 +671,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
       .getByRole('button', {name: /files? ·/})
       .click();
     const {done} = statementImport(page);
+    const {root} = addDataPage(page);
     let before: Awaited<ReturnType<typeof boxOf>>;
     try {
       await expect(page.getByText('Loading your import…')).toBeVisible();
@@ -682,12 +683,14 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
       release();
     }
     await expect(page.getByText("Couldn't load your matches")).toBeVisible();
-    expect(await boxOf(done)).toEqual(before);
+    await animationsSettled(root);
+    expect(layoutShifts(before, await boxOf(done))).toEqual([]);
 
     fails = false;
     await addDataPage(page).root.getByRole('button', {name: 'Try again'}).click();
     await expect(review.matchesFold).toBeVisible();
-    expect(await boxOf(done)).toEqual(before);
+    await animationsSettled(root);
+    expect(layoutShifts(before, await boxOf(done))).toEqual([]);
     await review.matchesFold.click();
     await expect(review.decided).toHaveText([
       /Matched to a transaction that was deleted since-€5.00$/,

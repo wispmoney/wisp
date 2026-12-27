@@ -747,6 +747,7 @@
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
+  --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
     var(--text-field-label--line-height) * var(--text-field-label) + --spacing(1.5)
   );

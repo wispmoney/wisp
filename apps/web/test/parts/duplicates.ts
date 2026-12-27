@@ -6,7 +6,10 @@ export function duplicates(page: Page) {
   const {root, heading} = addDataPage(page);
   return {
     question: heading('Is this the same payment?'),
-    inFile: root.getByRole('group', {name: /^In the file/}),
+    inFile: root
+      .locator('div')
+      .filter({has: page.getByRole('heading', {name: /^In the file/})})
+      .last(),
     place: root.getByText(/^[\d,]+ of [\d,]+$/),
     onlyMatch: root.getByRole('group', {name: /^(Already in Wisp|Your bank also sent)$/}),
     matches: root.getByRole('radio'),

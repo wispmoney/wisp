@@ -1,13 +1,12 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {Check} from 'lucide-react';
-import {useEffect} from 'react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
 import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
@@ -41,7 +40,7 @@ export function SummaryStep({
       art={<Mark size='way' tone='var(--color-positive)' icon={<Check />} />}
       description={
         <>
-          {counts.length < 2 && <span className='block'>{summaryLine(summary)}</span>}
+          <span className='block'>{summaryLine(summary)}</span>
           {range && <span className='block tabular-nums'>{range}</span>}
         </>
       }
@@ -86,9 +85,7 @@ export function RemoveStep({
 }) {
   const {remove, describe, removedWith, isPending} = useRemoveImport();
   const isHere = useMounted();
-  const failure = useFailureReport(REMOVE_FAILED);
-  const {trackShown} = failure;
-  useEffect(() => trackShown(true), [trackShown]);
+  const failure = useFailureInPlace(REMOVE_FAILED);
   const {accounts, reminder} = removedWith(summary);
 
   const confirm = async () => {

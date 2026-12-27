@@ -1,5 +1,5 @@
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {expect, statementImport, test} from '../../fixtures';
+import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -15,7 +15,8 @@ import {
   statement,
 } from '../../utils/file-import';
 import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
-import {boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const OTHER_FILE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000402';
 
@@ -76,11 +77,13 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
       release();
     }
     await expect(dialog.getByText("Couldn't load the monthly reminder")).toBeVisible();
-    expect(await boxOf(files.wentTo)).toEqual(before);
+    await animationsSettled(dialog);
+    expect(layoutShifts(before, await boxOf(files.wentTo))).toEqual([]);
     failing = false;
     await dialog.getByRole('button', {name: 'Try again'}).click();
     await expect(files.reminder).not.toBeChecked();
-    expect(await boxOf(files.wentTo)).toEqual(before);
+    await animationsSettled(dialog);
+    expect(layoutShifts(before, await boxOf(files.wentTo))).toEqual([]);
   });
 
   test('is on only when every account of the import has one, and turning it on adds the missing ones', async ({
@@ -115,6 +118,68 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
       {id: FILE_ACCOUNT_ID, day: null},
       {id: OTHER_FILE_ACCOUNT_ID, day: null},
     ]);
+  });
+
+  test('reminders on different days say so and take one day together, which stays chosen when it fails to save', async ({
+    page,
+  }) => {
+    const summary = intoAccounts([FILE_ACCOUNT_ID, OTHER_FILE_ACCOUNT_ID]);
+    const saves = await mockReminders(page, [
+      reminder(FILE_ACCOUNT_ID, {day: 17, nextEmailDate: '2026-12-17'}),
+      reminder(OTHER_FILE_ACCOUNT_ID, {day: 5, nextEmailDate: '2026-12-05'}),
+    ]);
+    await mockFileImport(page, {imports: [summary]});
+    await errorReply(page, `${REMINDERS}/*`, {
+      times: 2,
+      body: {statusCode: 500, message: 'Synthetic failure'},
+    });
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const files = statementImport(page);
+    const day = files.sheet.getByRole('button', {name: /^Day of the month/});
+    await expect(day).toHaveAccessibleName(/Different days$/);
+    await expect(files.reminder).toHaveAccessibleDescription('Next email on 5 December');
+    const before = await boxOf(files.wentTo.first());
+
+    await day.click();
+    await page.getByRole('menuitemradio', {name: 'Day 17', exact: true}).click();
+    await expect(files.sheet.getByRole('alert')).toContainText([
+      "Couldn't save the reminder. Try again.",
+    ]);
+    await expect(day).toHaveAccessibleName(/Day 17$/);
+    await expect(files.reminder).toBeChecked();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    expect(layoutShifts(before, await boxOf(files.wentTo.first()))).toEqual([]);
+
+    await files.sheet.getByRole('button', {name: 'Try again'}).click();
+    await expect(files.reminder).toHaveAccessibleDescription('Next email on 17 December');
+    await expect(files.sheet.getByRole('button', {name: 'Try again'})).toHaveCount(0);
+    expect(saves).toEqual([
+      {id: FILE_ACCOUNT_ID, day: 17},
+      {id: OTHER_FILE_ACCOUNT_ID, day: 17},
+    ]);
+  });
+
+  test('keeps its room while the accounts of an older import are still loading', async ({page}) => {
+    const summary = importSummary({
+      rowsDoubtful: 0,
+      accounts: [{...intoAccounts([FILE_ACCOUNT_ID]).accounts[0], created: false}],
+    });
+    await mockReminders(page, [reminder(FILE_ACCOUNT_ID)]);
+    await mockFileImport(page, {imports: [summary]});
+    const reads = [REMINDERS, `${API_URL}/bank-connections`];
+    const releases = await Promise.all(reads.map((url) => holdRequests(page, url)));
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const files = statementImport(page);
+    let before: Awaited<ReturnType<typeof boxOf>>;
+    try {
+      await expect(files.wentTo).toHaveCount(1);
+      before = await boxOf(files.wentTo);
+    } finally {
+      for (const release of releases) release();
+    }
+    await expect(files.reminder).not.toBeChecked();
+    await animationsSettled(files.sheet);
+    expect(layoutShifts(before, await boxOf(files.wentTo))).toEqual([]);
   });
 
   test('says when Wisp stopped sending it', async ({page}) => {

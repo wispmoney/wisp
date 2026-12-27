@@ -52,22 +52,22 @@ export const BALANCE_SAVE_FAILED = "Couldn't save the balance. Try again.";
 
 export type BalanceFailure = {kind: 'wrong' | 'refused' | 'failed'; said: string; away?: ErrorCopy};
 
-export function balanceFailure(error: unknown): BalanceFailure {
-  if (errorCode(error, [INVALID_REQUEST_CODE])) return {kind: 'wrong', said: WRONG_BALANCE};
-  if (
-    error instanceof AccountGoneError ||
-    errorCode(error, ['bank_account_not_found', 'balance_from_bank'])
-  ) {
-    const refusal = describeBalanceFailure(error);
-    return {kind: 'refused', said: inOneLine(refusal), away: refusal};
-  }
-  return {kind: 'failed', said: BALANCE_SAVE_FAILED};
+export function describeBalanceFailure(error: unknown) {
+  if (errorCode(error, [INVALID_REQUEST_CODE]))
+    return {kind: 'wrong', copy: INVALID_BALANCE} as const;
+  const refusal =
+    error instanceof AccountGoneError
+      ? 'bank_account_not_found'
+      : errorCode(error, ['bank_account_not_found', 'balance_from_bank']);
+  if (refusal) return {kind: 'refused', copy: BANK_CONNECTION_ERROR_COPY[refusal]} as const;
+  return {
+    kind: 'failed',
+    copy: {title: "Couldn't save the balance", description: 'Try again in a moment.'},
+  } as const;
 }
 
-export function describeBalanceFailure(error: unknown): ErrorCopy {
-  if (error instanceof AccountGoneError) return BANK_CONNECTION_ERROR_COPY.bank_account_not_found;
-  const refusal = errorCode(error, ['bank_account_not_found', 'balance_from_bank']);
-  if (refusal) return BANK_CONNECTION_ERROR_COPY[refusal];
-  if (errorCode(error, [INVALID_REQUEST_CODE])) return INVALID_BALANCE;
-  return {title: "Couldn't save the balance", description: 'Try again in a moment.'};
+export function balanceFailure(error: unknown): BalanceFailure {
+  const {kind, copy} = describeBalanceFailure(error);
+  if (kind === 'refused') return {kind, said: inOneLine(copy), away: copy};
+  return {kind, said: kind === 'wrong' ? WRONG_BALANCE : BALANCE_SAVE_FAILED};
 }

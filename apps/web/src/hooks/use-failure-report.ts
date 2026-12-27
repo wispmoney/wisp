@@ -56,3 +56,10 @@ export function useFailureReport(
 
   return {failed: text !== undefined, inPlace, giveWay, trackOpen, trackShown, attempt};
 }
+
+export function useFailureInPlace(...options: Parameters<typeof useFailureReport>) {
+  const failure = useFailureReport(...options);
+  const {trackShown} = failure;
+  useEffect(() => trackShown(true), [trackShown]);
+  return failure;
+}

@@ -17,16 +17,18 @@ export function useSummaryReads(summary: BankImportSummary) {
   const matches = useBankImportDecidedRows(summary.id);
   const {known, isFetching} = useKnownAccounts();
   const reminders = useImportReminders();
-  const fileAccountIds = summary.accounts
-    .filter(({id, created}) => created || known.get(id)?.synced === false)
+  const reminderAccountIds = summary.accounts
+    .filter(({id, created}) => created || known.get(id)?.synced !== true)
     .map(({id}) => id);
   const [phase, setPhase] = useState<'waiting' | 'complete' | 'without matches'>('waiting');
   const isWaiting = phase === 'waiting';
   const isLoadingMatches = matches.isPending && matches.fetchStatus === 'fetching';
   const isLoadingAccounts = isFetching && summary.accounts.some(({id}) => !known.has(id));
-  const isLoadingReminders = reminders.isFetching && lacksReminder(reminders, fileAccountIds);
+  const isLoadingReminders = reminders.isFetching && lacksReminder(reminders, reminderAccountIds);
   if (isWaiting && !isLoadingMatches && !isLoadingAccounts && !isLoadingReminders)
     setPhase('complete');
+  const [hasReminder, setHasReminder] = useState(false);
+  if (!isWaiting && !hasReminder && reminderAccountIds.length > 0) setHasReminder(true);
   const stopWaiting = useEffectEvent(() =>
     setPhase(isLoadingMatches ? 'without matches' : 'complete'),
   );
@@ -39,7 +41,8 @@ export function useSummaryReads(summary: BankImportSummary) {
     known,
     matches,
     reminders,
-    fileAccountIds,
+    reminderAccountIds,
+    hasReminder,
     isWaiting,
     keepsRoom: phase === 'without matches',
   };

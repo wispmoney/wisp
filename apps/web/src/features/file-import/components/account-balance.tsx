@@ -60,7 +60,7 @@ function BalanceForm({
       onSaved(await setAccountBalance({accountId, amount}));
     } catch (error) {
       if (wasToasted(error)) return;
-      const {title, description} = describeBalanceFailure(error);
+      const {title, description} = describeBalanceFailure(error).copy;
       notice.failure(title, {description, id: `account-balance-failed-${accountId}`});
     }
   };

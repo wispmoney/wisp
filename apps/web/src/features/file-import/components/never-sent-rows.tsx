@@ -4,7 +4,7 @@ import {
   type BankImportNeverSentRow,
   type BankImportSummary,
 } from '@wisp/contracts';
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -14,8 +14,8 @@ import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {RowBones} from '@/components/core/row-bones';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
-import {useFailureReport} from '@/hooks/use-failure-report';
-import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useOwnGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -53,17 +53,23 @@ function countLine(
   return groups > 1 ? `${words}, largest first` : words;
 }
 
-type Asked = {ids: readonly string[]; by: string};
-type FailedAdd = {by: string; text: string};
+type Asked = {ids: readonly string[]; actionId: string};
+type FailedAdd = {actionId: string; text: string};
 
-export function NeverSentRows(props: Kind) {
-  const {summary, kind} = props;
+export function NeverSentRows({onOpened, ...list}: Kind & {onOpened: () => void}) {
+  const {summary, kind} = list;
   const [open, setOpen] = useState(false);
+  const [wasOpened, setWasOpened] = useState(false);
   const count = neverSentCount(summary, kind);
-  if (count === 0 && !open) return null;
+  if (count === 0 && !wasOpened) return null;
+  const change = (next: boolean) => {
+    setOpen(next);
+    setWasOpened(true);
+    onOpened();
+  };
   return (
-    <Fold title={NEVER_SENT_COPY[kind].line(count)} shown={open} onShownChange={setOpen}>
-      <NeverSentList {...props} />
+    <Fold title={NEVER_SENT_COPY[kind].line(count)} shown={open} onShownChange={change}>
+      <NeverSentList {...list} />
     </Fold>
   );
 }
@@ -76,12 +82,10 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
   const findAddedRows = useFindAddedNeverSentRows(summary.id);
   const [adding, setAdding] = useState<Asked | null>(null);
   const [askedLast, setAskedLast] = useState<string>();
-  const failure = useFailureReport(`${copy.failed(1)}. Try again.`);
-  const {trackShown} = failure;
-  useEffect(() => trackShown(true), [trackShown]);
+  const failure = useFailureInPlace(`${copy.failed(1)}. Try again.`);
   const {text} = failure.inPlace;
-  const failed = askedLast && text ? {by: askedLast, text} : null;
-  const [shown, setShown] = useState(ROWS_AT_ONCE);
+  const failed = askedLast && text ? {actionId: askedLast, text} : null;
+  const {count: shown, showMore} = useOwnGrownList(`${kind} ${summary.id}`);
 
   if (loadFailure) return <FailedLoad title="Couldn't load these rows" failure={loadFailure} />;
   if (!read.data)
@@ -94,7 +98,7 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
 
   const add = async (asked: Asked) => {
     setAdding(asked);
-    setAskedLast(asked.by);
+    setAskedLast(asked.actionId);
     const report = failure.attempt();
     const landed = new Set<string>();
     try {
@@ -112,9 +116,13 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
         notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
         return;
       }
-      report(error, {said: `${copy.failed(asked.ids.length - landed.size)}. Try again.`});
       if (error instanceof SessionChangedError) return;
-      if (!(error instanceof HttpError && error.status === 404)) void findAddedRows().then(onAdded);
+      const isGone = error instanceof HttpError && error.status === 404;
+      const addedElsewhere = isGone ? [] : await findAddedRows();
+      onAdded(addedElsewhere);
+      for (const id of addedElsewhere) landed.add(id);
+      const missed = asked.ids.filter((id) => !landed.has(id)).length;
+      if (missed > 0) report(error, {said: `${copy.failed(missed)}. Try again.`});
     } finally {
       setAdding(null);
     }
@@ -146,11 +154,7 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
           />
         ))}
       </ul>
-      <LoadedListEnd
-        shown={shown}
-        total={rows.length}
-        onMore={() => setShown(shown + ROWS_AT_ONCE)}
-      />
+      <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
     </div>
   );
 }
@@ -162,7 +166,7 @@ type Adding = {
 };
 
 function AddButton({
-  by,
+  actionId,
   ids,
   words,
   label,
@@ -171,14 +175,14 @@ function AddButton({
   onAdd,
   kind,
 }: Adding & {
-  by: string;
+  actionId: string;
   ids: readonly string[];
   words: string;
   label: string;
   kind: BankImportNeverSentKind;
 }) {
-  const isAdding = adding?.by === by;
-  const hasFailed = failed?.by === by;
+  const isAdding = adding?.actionId === actionId;
+  const hasFailed = failed?.actionId === actionId;
   const name = hasFailed ? `Try again: ${label}` : label;
   return (
     <Button
@@ -189,7 +193,7 @@ function AddButton({
       failed={hasFailed}
       locked={adding !== null && !isAdding}
       aria-label={isAdding ? undefined : name}
-      onClick={() => onAdd({ids, by})}
+      onClick={() => onAdd({ids, actionId})}
     >
       {words}
     </Button>
@@ -237,12 +241,13 @@ function Group({
   added: ReadonlySet<string>;
 }) {
   const copy = NEVER_SENT_COPY[kind];
-  const by = groupId(group);
-  const isAdding = adds.adding?.by === by;
+  const actionId = groupId(group);
+  const isAdding = adds.adding?.actionId === actionId;
   const left = group.rows.filter(({id}) => !added.has(id)).map(({id}) => id);
   const ids = isAdding ? adds.adding!.ids : left;
   const words = `${copy.add} ${formatCount(ids.length)}`;
-  const failure = left.length > 0 && adds.failed?.by === by ? adds.failed.text : undefined;
+  const failure =
+    left.length > 0 && adds.failed?.actionId === actionId ? adds.failed.text : undefined;
   return (
     <li className='flex flex-col border-t border-rule pt-3 pb-1'>
       <div className='flex items-center gap-3'>
@@ -257,7 +262,7 @@ function Group({
             <AddButton
               {...adds}
               kind={kind}
-              by={by}
+              actionId={actionId}
               ids={ids}
               words={words}
               label={`${words} from ${group.label}`}
@@ -297,7 +302,7 @@ function NeverSentRow({
   const title = neverSentRowTitle(row);
   const date = formatBankTransactionCompactDate(row.row.bookingDate ?? row.row.valueDate);
   const isSameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
-  const failure = !isAdded && adds.failed?.by === row.id ? adds.failed.text : undefined;
+  const failure = !isAdded && adds.failed?.actionId === row.id ? adds.failed.text : undefined;
   return (
     <li className='flex items-center gap-3 py-1.5'>
       <span className='min-w-0 flex-1'>
@@ -319,7 +324,7 @@ function NeverSentRow({
         <AddButton
           {...adds}
           kind={kind}
-          by={row.id}
+          actionId={row.id}
           ids={[row.id]}
           words={copy.add}
           label={`${copy.add} ${title} on ${date}`}

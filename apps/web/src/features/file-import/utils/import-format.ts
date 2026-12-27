@@ -126,13 +126,16 @@ export function removeDescription(
     .join(' ');
 }
 
-export function stoppedReminders(reminded: number, removed: number) {
-  if (reminded === 0) return null;
+const nameList = (names: readonly string[]) =>
+  `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+export function stoppedReminders(reminded: readonly string[], removed: number) {
+  if (reminded.length === 0) return null;
   if (removed === 1) return 'Its monthly import reminder stops too.';
-  if (reminded === removed) return 'Their monthly import reminders stop too.';
-  return reminded === 1
-    ? 'The monthly import reminder of one of them stops too.'
-    : `The monthly import reminders of ${formatCount(reminded)} of them stop too.`;
+  if (reminded.length === removed) return 'Their monthly import reminders stop too.';
+  return reminded.length === 1
+    ? `The monthly import reminder of ${reminded[0]} stops too.`
+    : `The monthly import reminders of ${nameList(reminded)} stop too.`;
 }
 
 function removedRows(added: number) {

@@ -1,6 +1,6 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {FileUp} from 'lucide-react';
-import {type MouseEvent, useState} from 'react';
+import type {MouseEvent} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {LoadedListEnd} from '@/components/core/list-end';
@@ -8,7 +8,7 @@ import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
-import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {useOwnGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 
@@ -26,7 +26,7 @@ export function ImportsList({
   const {data: imports} = query;
   const failure = useHeldFailure(query);
   const size = useKnownSize('imports', imports?.length);
-  const [shown, setShown] = useState(ROWS_AT_ONCE);
+  const {count: shown, showMore} = useOwnGrownList('imports');
 
   if (failure) return <FailedLoad title="Couldn't load your imports" failure={failure} />;
   if (!imports)
@@ -51,11 +51,7 @@ export function ImportsList({
           </li>
         ))}
       </RowList>
-      <LoadedListEnd
-        shown={shown}
-        total={imports.length}
-        onMore={() => setShown(shown + ROWS_AT_ONCE)}
-      />
+      <LoadedListEnd shown={shown} total={imports.length} onMore={showMore} />
     </>
   );
 }

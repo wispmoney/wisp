@@ -351,7 +351,7 @@ test.describe('Add data', () => {
       await expectWhole(page);
     });
 
-    test(`shows several possible matches, the answers and Your matches whole at ${width}px in ${theme}, also with 150% text`, async ({
+    test(`shows several possible matches, the answers, Your matches and missing rows whole at ${width}px in ${theme}, also with 150% text`, async ({
       page,
     }) => {
       test.setTimeout(30_000);
@@ -368,10 +368,16 @@ test.describe('Add data', () => {
           description,
         }),
       );
-      const summary = importSummary({rowsDoubtful: 1});
+      const summary = importSummary({rowsDoubtful: 1, rowsNotInBank: 2});
       await mockFileImport(page, {
         imports: [summary],
         doubtfulRows: [{...DOUBTFUL_ROW, row, candidates: matches}],
+        neverSentRows: [1, 2].map((index) => ({
+          id: `00000000-0000-4000-8000-00000000095${index}`,
+          kind: 'not_in_bank',
+          bankAccountId: CHECKING.id,
+          row: {...row, description: `${unbroken}${index}`, counterpartyName: unbroken},
+        })),
       });
       const {root, heading} = addDataPage(page);
       const review = duplicates(page);
@@ -396,6 +402,10 @@ test.describe('Add data', () => {
       await expect(heading('Statements imported')).toBeVisible();
       await review.matchesFold.click();
       await expect(review.decided).toHaveCount(1);
+      await expectTextWhole();
+      await review.matchesFold.click();
+      await root.getByRole('button', {name: '2 rows not added'}).click();
+      await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
       await expectTextWhole();
     });
 

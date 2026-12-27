@@ -241,11 +241,11 @@ test('removing an import says how many transactions go, and which reminders stop
     'It added no transactions, so none are removed.',
   );
   for (const [reminded, removed, words] of [
-    [0, 2, null],
-    [1, 1, 'Its monthly import reminder stops too.'],
-    [3, 3, 'Their monthly import reminders stop too.'],
-    [1, 3, 'The monthly import reminder of one of them stops too.'],
-    [2, 3, 'The monthly import reminders of 2 of them stop too.'],
+    [[], 2, null],
+    [['Everyday'], 1, 'Its monthly import reminder stops too.'],
+    [['Everyday', 'Holiday'], 2, 'Their monthly import reminders stop too.'],
+    [['Everyday'], 3, 'The monthly import reminder of Everyday stops too.'],
+    [['Everyday', 'Holiday'], 3, 'The monthly import reminders of Everyday and Holiday stop too.'],
   ] as const)
     expect(stoppedReminders(reminded, removed)).toBe(words);
 });

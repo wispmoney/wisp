@@ -6,13 +6,13 @@ import {Button} from '@/components/core/button';
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {StepHint} from '@/components/core/step-page';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 
 import {
   type DuplicateAnswer,
   amountOf,
   dayGap,
-  dayWords,
   fileRowDate,
   fileRowName,
   matchDate,
@@ -78,7 +78,6 @@ export function DuplicateQuestion({
   onLater: () => void;
 }) {
   const {row: fileRow, candidates} = row;
-  const sideId = useId();
   const matchesId = useId();
   const only = candidates.length === 1 ? candidates[0] : undefined;
   const isInWisp = row.importedTransactionId !== null;
@@ -99,20 +98,16 @@ export function DuplicateQuestion({
     <ImportFrame
       title='Is this the same payment?'
       side={
-        <div
-          role='group'
-          aria-labelledby={sideId}
-          className='border-y border-rule py-4.5 font-text'
-        >
-          <p id={sideId} className='text-detail text-ink-quiet'>
+        <div className='border-y border-rule py-4.5 font-text'>
+          <h2 className='text-detail text-ink-quiet'>
             {isInWisp ? 'In the file, already in Wisp' : 'In the file'}
-          </p>
+          </h2>
           <div className='mt-2'>
             <Payment
               name={name}
               amount={amountOf(fileRow)}
               details={[
-                dayWords(date),
+                formatBankTransactionCompactDate(date),
                 fileRow.counterpartyName !== name && fileRow.counterpartyName,
               ]}
             />
@@ -144,7 +139,10 @@ export function DuplicateQuestion({
               <Payment
                 name={matchName(only)}
                 amount={amountOf(only)}
-                details={[dayWords(matchDate(only)), dayGap(matchDate(only), date)]}
+                details={[
+                  formatBankTransactionCompactDate(matchDate(only)),
+                  dayGap(matchDate(only), date),
+                ]}
               />
             </div>
           )}
@@ -160,7 +158,11 @@ export function DuplicateQuestion({
                   title: matchName(candidate),
                   detail: (
                     <MoneyWords size='detail'>
-                      {[amountOf(candidate), dayWords(day), dayGap(day, date)]
+                      {[
+                        amountOf(candidate),
+                        formatBankTransactionCompactDate(day),
+                        dayGap(day, date),
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </MoneyWords>

@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 
+import {useBankImportNeverSentRows} from '../api/use-bank-import-never-sent-rows';
 import {balanceToAsk} from '../utils/balance-copy';
 import {possibleDuplicates} from '../utils/import-format';
 import {BalanceQuestion} from './balance-question';
@@ -22,7 +23,8 @@ export function ImportSummaryBody({
   known,
   matches,
   reminders,
-  fileAccountIds,
+  reminderAccountIds,
+  hasReminder,
   keepsRoom,
   onReview,
   onImport,
@@ -33,7 +35,10 @@ export function ImportSummaryBody({
 } & Omit<SummaryReads, 'isWaiting'>) {
   const [asked] = useState(() => balanceToAsk(summary));
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
+  const [opensNeverSent, setOpensNeverSent] = useState(false);
+  useBankImportNeverSentRows(summary.id, {enabled: opensNeverSent});
   const neverSent = {
+    onOpened: () => setOpensNeverSent(true),
     added: neverSentAdded,
     onAdded: (ids: readonly string[]) =>
       setNeverSentAdded((current) => new Set([...current, ...ids])),
@@ -63,16 +68,14 @@ export function ImportSummaryBody({
             <StatementGaps summary={summary} known={known} onImport={onImport} />
           </div>
         )}
-        {fileAccountIds.length > 0 && (
-          <MonthlyReminder reminders={reminders} accountIds={fileAccountIds} />
-        )}
+        {hasReminder && <MonthlyReminder reminders={reminders} accountIds={reminderAccountIds} />}
         {summary.accounts.length > 0 && (
           <ImportAccounts accounts={summary.accounts} known={known} />
         )}
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
-      <DecidedMatches read={matches} keepsRoom={keepsRoom} />
+      <DecidedMatches importId={summary.id} read={matches} keepsRoom={keepsRoom} />
     </div>
   );
 }

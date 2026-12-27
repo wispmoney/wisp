@@ -97,7 +97,7 @@ export function DuplicatesStep({
         answers={answers}
         onQuestion={(question) => onMove(question, answers)}
         onSaved={forgetAnswered}
-        onGone={() => void read.refetch()}
+        onChanged={read.refetch}
         onDone={onDone}
         onPrevious={() => onMove(rows.length, answers)}
         onLater={leave}

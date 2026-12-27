@@ -191,6 +191,7 @@ export function StepPage({
   const page = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const introId = useId();
+  const sideId = useId();
   useLayoutEffect(() => {
     if (!opensVisit && !page.current!.matches(':focus-within'))
       heading.current!.focus({preventScroll: true});
@@ -235,7 +236,7 @@ export function StepPage({
             <h1
               ref={heading}
               tabIndex={-1}
-              aria-describedby={intro ? introId : undefined}
+              aria-describedby={cn(intro && introId, !intro && side && sideId) || undefined}
               className={TITLE}
             >
               <TitleWords>{title}</TitleWords>
@@ -246,7 +247,11 @@ export function StepPage({
               </div>
             )}
           </HoldRoom>
-          {side && <div className='mt-5 wide:mt-6'>{side}</div>}
+          {side && (
+            <div id={sideId} className='mt-5 wide:mt-6'>
+              {side}
+            </div>
+          )}
         </div>
       </div>
       <div className={cn('step-body', arrives && ARRIVES)}>

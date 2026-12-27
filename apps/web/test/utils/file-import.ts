@@ -5,6 +5,7 @@ import type {
   BankConnection,
   BankImportBanks,
   BankImportDecidedRow,
+  BankImportDoubtfulCandidate,
   BankImportDoubtfulRow,
   BankImportError,
   BankImportLayout,
@@ -242,7 +243,18 @@ export async function mockFileImport(
     api.resolves.push(request);
     const rowId = new URL(route.request().url()).pathname.split('/').slice(-2)[0];
     const {id, bankAccountId, row, candidates} = doubtfulRows.find((one) => one.id === rowId)!;
-    const transaction = candidates.find((one) => one.id === request.transactionId) ?? null;
+    const kept: BankImportDoubtfulCandidate = {
+      id: crypto.randomUUID(),
+      transactionDate: null,
+      bookingDate: row.bookingDate,
+      valueDate: row.valueDate,
+      amount: row.amount,
+      currency: row.currency,
+      displayDescription: row.description ?? '',
+      counterpartyName: row.counterpartyName,
+    };
+    const matched = candidates.find((one) => one.id === request.transactionId) ?? null;
+    const transaction = request.decision === 'new' ? kept : matched;
     decided.push({id, bankAccountId, row, decision: request.decision, transaction});
     const [current] = api.imports;
     const next = {

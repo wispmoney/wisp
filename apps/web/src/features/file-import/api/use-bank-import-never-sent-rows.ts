@@ -34,8 +34,8 @@ const rereadRowsQueryOptions = (importId: string) =>
     retry: false,
   });
 
-export function useBankImportNeverSentRows(importId: string) {
-  return useQuery(neverSentRowsQueryOptions(importId));
+export function useBankImportNeverSentRows(importId: string, {enabled = true} = {}) {
+  return useQuery({...neverSentRowsQueryOptions(importId), enabled});
 }
 
 export function useFindAddedNeverSentRows(importId: string) {

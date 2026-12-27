@@ -1,8 +1,8 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {AmountField} from '@/components/core/field';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {saveFailureTexts} from '@/utils/save-failure';
 
 import {useSetAccountBalance} from '../api/use-set-account-balance';
@@ -30,9 +30,7 @@ export function BalanceQuestion({
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState<string>();
   const [kind, setKind] = useState<BalanceFailure['kind']>();
-  const failure = useFailureReport(BALANCE_SAVE_FAILED);
-  const {trackShown} = failure;
-  useEffect(() => trackShown(true), [trackShown]);
+  const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
   const isSaved = saved !== undefined && saved === value;
 

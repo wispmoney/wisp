@@ -167,6 +167,11 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
     await expect(files.sheet.getByRole('button', {name: 'Added every row'})).toBeVisible();
     await expect(files.sheet.getByText('4 transactions', {exact: true})).toBeVisible();
+    const fold = files.sheet.getByRole('button', {name: 'Added every row'});
+    await fold.click();
+    await expect(pocketRows).toHaveCount(0);
+    await fold.click();
+    await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
     expect(adds).toEqual([1, 3]);
     expect(neverSentReads()).toBe(1);
 
@@ -401,6 +406,12 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await expect(
       groups.first().getByRole('button', {name: 'Try again: Add 59 from Example Pocket'}),
     ).toBeVisible();
+    await expect(
+      groups
+        .first()
+        .getByRole('alert')
+        .filter({hasText: "Couldn't add 59 transactions. Try again."}),
+    ).toBeVisible();
     await expect(groups.first().getByRole('status')).toHaveText('Added');
     await wheelIntoView(page, list.getByRole('listitem').nth(50));
     await expect(groups).toHaveCount(2);
@@ -456,8 +467,18 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     });
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     expect(api.neverSentReads).toBe(0);
+    await expect(summaryBody.getByText(/^209 transactions from/)).toBeVisible();
 
+    let fails = true;
+    await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      status: 404,
+      when: () => fails,
+      body: {statusCode: 404, message: 'Synthetic failure'},
+    });
     await line.click();
+    await expect(summaryBody.getByText("Couldn't load these rows")).toBeVisible();
+    fails = false;
+    await summaryBody.getByRole('button', {name: 'Try again'}).click();
     await expect(
       summaryBody.getByText(
         "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",

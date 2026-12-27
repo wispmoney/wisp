@@ -3,7 +3,7 @@ import type {BankImportDoubtfulRow, BankImportNeverSentRow} from '@wisp/contract
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
-import {API_URL, duplicates, expect, statementImport, test} from '../../fixtures';
+import {API_URL, addDataPage, duplicates, expect, statementImport, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -13,7 +13,14 @@ import {
   importSummary,
   mockFileImport,
 } from '../../utils/file-import';
-import {boxOf, pageScroller, scrollSettled, wheelPage} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  layoutShifts,
+  pageScroller,
+  scrollSettled,
+  wheelPage,
+} from '../../utils/layout';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
 const FAILED = {statusCode: 500, message: 'Internal server error'};
@@ -92,11 +99,13 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
     const review = duplicates(page);
     await expect(review.onlyMatch).toBeVisible();
+    await animationsSettled(addDataPage(page).root);
     const before = await boxOf(review.separate);
     await review.separate.click();
     await expect(review.place).toHaveText('2 of 2');
     await expect(review.matches).toHaveCount(2);
-    await expect.poll(() => boxOf(review.separate)).toEqual(before);
+    await animationsSettled(addDataPage(page).root);
+    expect(layoutShifts(before, await boxOf(review.separate))).toEqual([]);
   });
 
   test('a missing row keeps its height and the place of its amount once it is added', async ({
@@ -125,7 +134,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     const before = await places();
     await group.getByRole('button', {name: 'Add 2 from Example Pocket'}).click();
     await expect(rows.getByRole('status')).toHaveText(['Added', 'Added']);
-    expect(await places()).toEqual(before);
+    expect(layoutShifts(before, await places())).toEqual([]);
   });
 
   for (const width of [320, 390])
@@ -153,12 +162,12 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       try {
         await review.save.click();
         await expect.poll(() => release.held.length).toBe(1);
-        expect(await heights()).toEqual(before);
+        expect(layoutShifts(before, await heights())).toEqual([]);
       } finally {
         release();
       }
       await expect(review.answers).toHaveText([/Not saved$/, /Not saved$/]);
-      expect(await heights()).toEqual(before);
+      expect(layoutShifts(before, await heights())).toEqual([]);
     });
 
   test('on a computer the save button stays with the title beside a long list of answers', async ({

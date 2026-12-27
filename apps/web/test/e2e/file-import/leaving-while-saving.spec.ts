@@ -22,6 +22,7 @@ import {
   importSummary,
   mockFileImport,
 } from '../../utils/file-import';
+import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
@@ -114,6 +115,13 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       says: "Couldn't save the balance. Try again.",
     },
     {
+      what: 'a reminder',
+      url: `${REMINDERS}/*`,
+      step: 'summary',
+      start: (page) => statementImport(page).reminder.click(),
+      says: "Couldn't save the reminder. Try again.",
+    },
+    {
       what: 'answers about possible duplicates',
       url: RESOLVES,
       step: 'duplicates',
@@ -137,6 +145,7 @@ test.describe('leaving while an import is still saving, against a mocked API', (
         doubtfulRows: [question(1), question(2)],
         neverSentRows: [missingRow(1), missingRow(2), missingRow(3)],
       });
+      await mockReminders(page, [reminder(FILE_ACCOUNT_ID)]);
       await errorReply(page, url, {body: FAILED});
       const release = await holdRequests(page, url);
       await page.goto('/settings/data');

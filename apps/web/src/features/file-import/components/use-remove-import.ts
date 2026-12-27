@@ -27,7 +27,13 @@ export function useRemoveImport() {
     const reminded = accounts.filter(({id}) =>
       reminders?.some(({bankAccountId, day}) => bankAccountId === id && day !== null),
     );
-    return {accounts, reminder: stoppedReminders(reminded.length, accounts.length)};
+    return {
+      accounts,
+      reminder: stoppedReminders(
+        reminded.map(({name}) => name),
+        accounts.length,
+      ),
+    };
   };
 
   const remove = async (summary: BankImportSummary) => {

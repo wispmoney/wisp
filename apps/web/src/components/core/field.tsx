@@ -267,7 +267,7 @@ function InputField({
     >
       {action ? (
         <span className='flex flex-wrap items-start gap-2.5'>
-          <span className='min-w-0 flex-[1_1_9rem]'>{box}</span>
+          <span className='min-w-0 flex-[1_1_var(--spacing-beside-action)]'>{box}</span>
           {action}
         </span>
       ) : (

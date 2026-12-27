@@ -1,48 +1,44 @@
 import type {BankImportDecidedRow} from '@wisp/contracts';
-import {useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {RowLine} from '@/components/core/row';
-import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useOwnGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import type {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
-import {
-  amountOf,
-  dayWords,
-  decidedWords,
-  fileRowDate,
-  fileRowName,
-} from '../utils/duplicate-answers';
+import {amountOf, decidedWords, fileRowDate, fileRowName} from '../utils/duplicate-answers';
 import {formatCount} from '../utils/import-format';
 
 type Read = ReturnType<typeof useBankImportDecidedRows>;
 
-export function DecidedMatches({read, keepsRoom}: {read: Read; keepsRoom: boolean}) {
-  if (!keepsRoom) return <MatchesFold read={read} />;
+type Matches = {importId: string; read: Read};
+
+export function DecidedMatches({keepsRoom, ...matches}: Matches & {keepsRoom: boolean}) {
+  if (!keepsRoom) return <MatchesFold {...matches} />;
   return (
     <div className='min-h-fold'>
-      <MatchesFold read={read} />
+      <MatchesFold {...matches} />
     </div>
   );
 }
 
-function MatchesFold({read}: {read: Read}) {
+function MatchesFold({importId, read}: Matches) {
   const failure = useHeldFailure(read);
   if (failure)
     return <FailedLoad size='line' title="Couldn't load your matches" failure={failure} />;
   if (!read.data?.length) return null;
   return (
     <Fold name='matches' title='Your matches' value={formatCount(read.data.length)}>
-      <MatchList rows={read.data} />
+      <MatchList importId={importId} rows={read.data} />
     </Fold>
   );
 }
 
-function MatchList({rows}: {rows: readonly BankImportDecidedRow[]}) {
-  const [shown, setShown] = useState(ROWS_AT_ONCE);
+function MatchList({importId, rows}: {importId: string; rows: readonly BankImportDecidedRow[]}) {
+  const {count: shown, showMore} = useOwnGrownList(`matches ${importId}`);
   return (
     <>
       <ul aria-label='Your matches' className='divide-y divide-rule font-text'>
@@ -51,17 +47,13 @@ function MatchList({rows}: {rows: readonly BankImportDecidedRow[]}) {
             <RowLine
               look='wrapped'
               title={fileRowName(decided.row)}
-              detail={`${dayWords(fileRowDate(decided.row))} · ${decidedWords(decided)}`}
+              detail={`${formatBankTransactionCompactDate(fileRowDate(decided.row))} · ${decidedWords(decided)}`}
               value={amountOf(decided.row)}
             />
           </li>
         ))}
       </ul>
-      <LoadedListEnd
-        shown={shown}
-        total={rows.length}
-        onMore={() => setShown(shown + ROWS_AT_ONCE)}
-      />
+      <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
     </>
   );
 }

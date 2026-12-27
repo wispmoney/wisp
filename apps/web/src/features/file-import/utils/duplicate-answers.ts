@@ -39,8 +39,6 @@ export function dayGap(date: string | null, fileDate: string | null) {
   return `${plural(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'}`;
 }
 
-export const dayWords = (date: string | null) => formatBankTransactionCompactDate(date);
-
 export function answerTo(row: BankImportDoubtfulRow, answers: DuplicateAnswers) {
   const answer = answers[row.id];
   const isStillThere =
@@ -69,7 +67,7 @@ export function decidedWords({decision, transaction}: BankImportDecidedRow) {
       ? 'Kept as its own transaction'
       : 'Kept as its own transaction, deleted since';
   if (!transaction) return 'Matched to a transaction that was deleted since';
-  return `Matched to ${matchName(transaction)} on ${dayWords(matchDate(transaction))}`;
+  return `Matched to ${matchName(transaction)} on ${formatBankTransactionCompactDate(matchDate(transaction))}`;
 }
 
 type Listed = readonly Pick<BankImportDoubtfulRow, 'id'>[];

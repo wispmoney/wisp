@@ -453,18 +453,13 @@ export function useFileImport(place: ImportPlace) {
         });
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
-        const fillsShownHome = buildingHome(importing, firstRunRef.current) !== null;
-        if (fillsShownHome)
+        if (buildingHome(importing, firstRunRef.current))
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();
         const isShown = showsCurrent();
         putCurrent(START);
         const done: ImportStep = {kind: 'summary', summary};
-        if (isShown && !fillsShownHome) return setStep(done);
-        if (isShown) {
-          setOpen(false);
-          place.close();
-        }
+        if (isShown) return setStep(done);
         notice(summaryTitle(summary), {
           id: `bank-import-${summary.id}`,
           action: {label: 'View', run: () => show(done)},
@@ -488,11 +483,9 @@ export function useFileImport(place: ImportPlace) {
       importFiles,
       mapper,
       nameAccounts,
-      place,
       putCurrent,
       queryClient,
       reopen,
-      setOpen,
       setStep,
       show,
       showFailed,
