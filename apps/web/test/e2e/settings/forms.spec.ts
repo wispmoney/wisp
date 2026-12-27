@@ -474,7 +474,7 @@ for (const {shown, path, start, submit, secret} of [
   },
 ])
   for (const width of [390, 1440])
-    test(`at ${width}px, ${shown} stays through the second press of a double click and a press outside, and Escape closes it`, async ({
+    test(`at ${width}px, the second press of a double click and a press outside keep ${shown}, and Escape closes the form`, async ({
       page,
       freshAccount,
     }) => {
@@ -487,7 +487,8 @@ for (const {shown, path, start, submit, secret} of [
       const [x, y] = [send.x + send.width / 2, send.y + send.height - 4];
       await page.mouse.click(x, y);
       await expect(secret(form)).toBeVisible();
-      await page.mouse.click(x, y, {clickCount: 2});
+      await page.mouse.down({clickCount: 2});
+      await page.mouse.up({clickCount: 2});
       await animationsSettled(form);
       await page.mouse.click(5, 5);
       await expect(form).not.toHaveAttribute('data-ending-style');
