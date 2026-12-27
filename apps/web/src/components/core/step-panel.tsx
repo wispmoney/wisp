@@ -8,7 +8,6 @@ export function StepPanel({
   tone = 'action',
   title,
   detail,
-  note,
   actions,
   over = false,
   failed = false,
@@ -20,7 +19,6 @@ export function StepPanel({
   tone?: 'action' | 'negative';
   title: string;
   detail?: ReactNode;
-  note?: ReactNode;
   actions: ReactNode;
   over?: boolean;
   failed?: boolean;
@@ -50,11 +48,10 @@ export function StepPanel({
           <h2 className='font-text text-nav-title text-balance wrap-anywhere text-ink'>{title}</h2>
           {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
           {children && (
-            <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>
+            <div className='mt-1 text-copy text-balance wrap-anywhere text-ink-quiet'>
               {children}
             </div>
           )}
-          {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
         </div>
         {waiting && (
           <div className='text-copy wrap-anywhere text-ink-quiet'>

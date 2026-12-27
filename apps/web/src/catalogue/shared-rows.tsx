@@ -972,11 +972,7 @@ function FailedLoads() {
       </Specimen>
       <Specimen state='In a section'>
         <div data-sample='failed-section'>
-          <FailedLoad
-            title="Couldn't load bank accounts"
-            showsCode
-            failure={{error: REFUSED, retry: waits}}
-          >
+          <FailedLoad title="Couldn't load bank accounts" failure={{error: REFUSED, retry: waits}}>
             <Button variant='text'>Close</Button>
           </FailedLoad>
         </div>
@@ -1056,7 +1052,7 @@ function PageStates() {
           <StateBlock
             icon={<Search />}
             title='No matches'
-            detail='Try a merchant, note or exact amount.'
+            detail='Try a merchant, note, date or exact amount.'
             action={<Button variant='text'>Clear search and filters</Button>}
           />
         </div>
@@ -1083,7 +1079,7 @@ function PageStates() {
             title="This page doesn't exist"
             titleAs='h3'
             detail='Check the address, or go to Home.'
-            note='404 · /example'
+            note='/example'
             action={<Button width='content'>Go to Home</Button>}
           />
         </div>
@@ -1091,10 +1087,10 @@ function PageStates() {
       <Specimen state='The whole window'>
         <div data-sample='full-page'>
           <FullPageMessage
-            title="Can't reach Wisp"
-            detail="You're offline. Connect to the internet, then try again."
-            action={<Button width='content'>Try again</Button>}
-            note='Code 503'
+            title="This page doesn't exist"
+            detail='Check the address, or go to Home.'
+            note='/example'
+            action={<Button width='content'>Go to Home</Button>}
           />
         </div>
       </Specimen>
@@ -1165,7 +1161,7 @@ export function OfflineFailedLoads() {
         <FailedLoad size='line' title="Couldn't load your tags" failure={OFFLINE} />
       </div>
       <div data-sample='failed-offline-section'>
-        <FailedLoad showsCode title="Couldn't load bank accounts" failure={OFFLINE} />
+        <FailedLoad title="Couldn't load bank accounts" failure={OFFLINE} />
       </div>
       <div data-sample='failed-offline-page'>
         <FailedLoad size='page' title="Couldn't load transactions" failure={OFFLINE} />

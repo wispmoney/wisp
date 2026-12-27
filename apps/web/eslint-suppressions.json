@@ -106,7 +106,7 @@
   },
   "src/components/shared/state-message.tsx": {
     "design/values": {
-      "count": 11
+      "count": 9
     }
   },
   "src/components/shared/switch-row.tsx": {

@@ -34,7 +34,9 @@ type ReportRowsProps<Item> = {
 
 export function BreakdownText({children}: {children: ReactNode}) {
   return (
-    <p className='py-3 font-text text-detail text-pretty text-ink-quiet tabular-nums'>{children}</p>
+    <p className='py-3 font-text text-detail text-balance text-ink-quiet tabular-nums'>
+      {children}
+    </p>
   );
 }
 

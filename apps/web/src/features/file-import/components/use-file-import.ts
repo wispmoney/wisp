@@ -22,6 +22,7 @@ import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {
   HttpError,
   NetworkError,
@@ -117,13 +118,17 @@ export type ImportStep =
   | {kind: 'summary'; summary: BankImportSummary; said?: string}
   | ReviewStep
   | {kind: 'remove'; summary: BankImportSummary}
+  | {kind: 'listed'; summary: BankImportSummary}
   | {kind: 'tell'; back: ChooseStep}
   | {kind: 'told'}
   | {kind: 'opening'; to: OpenedAt; importId: string; question?: number; error?: unknown};
 
-type OpenedAt = 'summary' | 'duplicates' | 'remove';
+type OpenedAt = 'summary' | 'duplicates' | 'remove' | 'rows';
 
-type ImportedStep = Extract<ImportStep, {kind: 'summary' | 'review' | 'remove' | 'opening'}>;
+type ImportedStep = Extract<
+  ImportStep,
+  {kind: 'summary' | 'review' | 'remove' | 'listed' | 'opening'}
+>;
 
 const isImported = (step: ImportStep): step is ImportedStep =>
   step.kind === 'opening' || 'summary' in step;
@@ -137,6 +142,14 @@ export type ImportPlace = {
   missing: () => void;
   isFirstRun: () => boolean;
 };
+
+export type RowsView = {typed: string; count: number; topRef: {current: number}};
+
+const newRowsView = (): RowsView => ({
+  typed: '',
+  count: ROWS_AT_ONCE,
+  topRef: {current: 0},
+});
 
 const START: ImportStep = {kind: 'bank'};
 const FRESH: ImportStep = {kind: 'choose', files: [], failure: null};
@@ -172,7 +185,6 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
     return {
       kind: 'failed',
       error: error.reason,
-      failedAt: Date.now(),
       toasted: false,
       mayHaveArrived: true,
     };
@@ -187,7 +199,6 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
   return {
     kind: 'failed',
     error,
-    failedAt: Date.now(),
     toasted: error instanceof HttpError && error.toasted,
   };
 }
@@ -230,6 +241,24 @@ export function useFileImport(place: ImportPlace) {
   const currentRef = useRef<ImportStep>(START);
   const [imported, setImportedState] = useState<ImportedStep | null>(null);
   const importedRef = useRef<ImportedStep | null>(null);
+  const [isListing, setIsListing] = useState(false);
+  const isListingRef = useRef(false);
+  const list = useCallback((next: boolean) => {
+    isListingRef.current = next;
+    setIsListing(next);
+  }, []);
+  const [leftList, setLeftList] = useState(false);
+  const rowsViews = useRef(new Map<string, RowsView>());
+  const rowsViewOf = useCallback((id: string) => {
+    const view = rowsViews.current.get(id) ?? newRowsView();
+    rowsViews.current.set(id, view);
+    return view;
+  }, []);
+  const keepRowsView = useCallback(
+    (id: string, changes: Partial<RowsView>) =>
+      void rowsViews.current.set(id, {...rowsViewOf(id), ...changes}),
+    [rowsViewOf],
+  );
   const kept = useRef(new Map<string, ImportStep>());
   const reading = useRef(0);
   const openRef = useRef(false);
@@ -260,6 +289,8 @@ export function useFileImport(place: ImportPlace) {
         CHECK.includes(currentRef.current.kind) &&
         CHECK.includes(next.kind) &&
         !buildingHome(next, firstRunRef.current);
+      list(false);
+      setLeftList(false);
       putCurrent(next);
       if (showsCurrent())
         place.show(address, {
@@ -268,7 +299,7 @@ export function useFileImport(place: ImportPlace) {
           ...(next.kind === 'change' && {replace: false}),
         });
     },
-    [place, putCurrent, showsCurrent],
+    [list, place, putCurrent, showsCurrent],
   );
   const keepTyped = useCallback(
     (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview' | 'change'}>) => {
@@ -286,6 +317,7 @@ export function useFileImport(place: ImportPlace) {
       const shown = importedRef.current;
       const goesOn = shown?.kind === 'review' && next.kind === 'review' && next.at > shown.at;
       putImported(next);
+      setLeftList(false);
       if (openRef.current)
         place.show(importAddress(next, null), goesOn ? {replace: false} : undefined);
     },
@@ -595,6 +627,15 @@ export function useFileImport(place: ImportPlace) {
       setStep({kind: 'choose', files: step.files, failure: step.failure});
   }, [setStep]);
 
+  const openRows = useCallback(() => {
+    list(true);
+    setLeftList(false);
+    place.show(
+      {...importAddress(currentRef.current, bankRef.current), step: 'rows'},
+      {replace: false},
+    );
+  }, [list, place]);
+
   const changeColumns = useCallback(
     (step: ColumnsStep) => {
       const opened: ChangeColumnsStep = {...step, kind: 'change'};
@@ -752,6 +793,7 @@ export function useFileImport(place: ImportPlace) {
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();
         if (to === 'remove') return putImported({kind: 'remove', summary});
+        if (to === 'rows') return putImported({kind: 'listed', summary});
         if (to === 'duplicates' && summary.rowsDoubtful > 0)
           return putImported({kind: 'review', summary, at: question ?? 1, answers: {}});
         setStep({kind: 'summary', summary});
@@ -767,16 +809,28 @@ export function useFileImport(place: ImportPlace) {
       const {step: to, bank, import: importId, question} = address;
       const wasShown = showsCurrent();
       setOpen(true);
-      if (to === 'summary' || to === 'duplicates' || to === 'remove') {
+      const hadList = isListingRef.current || importedRef.current?.kind === 'listed';
+      setLeftList(hadList && to !== 'rows');
+      if (
+        to === 'summary' ||
+        to === 'duplicates' ||
+        to === 'remove' ||
+        (to === 'rows' && importId)
+      ) {
         if (!importId) return miss();
         const shown = importedRef.current;
         if (shown && addressKey(importAddress(shown, null)) === addressKey(address)) return;
         if (to === 'duplicates' && shown?.kind === 'review' && shown.summary.id === importId)
           return putImported({...shown, at: question ?? 1});
+        if (to === 'summary' && shown?.kind === 'listed' && shown.summary.id === importId)
+          return putImported({kind: 'summary', summary: shown.summary});
         return void openImported(to, importId, question);
       }
       putImported(null);
       const current = currentRef.current;
+      const isRows = to === 'rows';
+      list(isRows && CHECK.includes(current.kind));
+      if (isListingRef.current) return;
       const currentAddress = importAddress(current, bankRef.current);
       if (addressKey(currentAddress) === addressKey(address)) return;
       if (current.kind === 'importing' || (!wasShown && BUSY.includes(current.kind)))
@@ -786,12 +840,26 @@ export function useFileImport(place: ImportPlace) {
       proposing.current = null;
       if (to === 'bank') return putCurrent(START);
       setBankId(bank !== undefined && isPickable(bank) ? bank : null);
-      const shown = kept.current.get(addressKey(address));
-      if (shown) return putCurrent(shown);
+      const shown = kept.current.get(addressKey(isRows ? {...address, step: 'check'} : address));
+      if (shown) {
+        list(isRows);
+        return putCurrent(shown);
+      }
       if (to === 'file') return putCurrent(FRESH);
       setStep(to === 'tell' || to === 'told' ? FRESH : LOST);
     },
-    [miss, openImported, place, putCurrent, putImported, setBankId, setOpen, setStep, showsCurrent],
+    [
+      list,
+      miss,
+      openImported,
+      place,
+      putCurrent,
+      putImported,
+      setBankId,
+      setOpen,
+      setStep,
+      showsCurrent,
+    ],
   );
 
   return {
@@ -801,6 +869,11 @@ export function useFileImport(place: ImportPlace) {
     setOpen,
     current,
     step: imported ?? current,
+    isListing: isListing && imported === null,
+    leftList,
+    openRows,
+    rowsViewOf,
+    keepRowsView,
     setStep,
     bankId,
     pickBank,

@@ -40,7 +40,7 @@ export function IncomeSources({
   const rows = () => {
     if (!data)
       return failure ? (
-        <FailedLoad showsCode title="Couldn't load who paid you" failure={failure} />
+        <FailedLoad title="Couldn't load who paid you" failure={failure} />
       ) : (
         <LoadingRows label='Loading who paid you' count={Math.min(remembered, ROWS_AT_ONCE)} />
       );

@@ -96,7 +96,7 @@ export function Switch({
     <>
       {mark && <span className={DIMMED_WHILE_OFF}>{mark}</span>}
       <span className='min-w-0 flex-1'>
-        <span className='block text-row text-pretty wrap-anywhere'>
+        <span className='block text-row text-balance wrap-anywhere'>
           {failure ? (
             <GivesWay failure={failure} id={failureId} announced={false}>
               {name}
@@ -108,7 +108,7 @@ export function Switch({
         {hasLine && (
           <span
             id={detailId}
-            className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'
+            className='mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet'
           >
             {line}
           </span>

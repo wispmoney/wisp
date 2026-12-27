@@ -65,7 +65,7 @@ describe('joinStatements', () => {
 		expect(joined).toEqual({
 			rows: [row('2026-10-05', '-10.00', 'R1'), row('2026-10-06', '-10.00')],
 			newestFirst: [row('2026-10-06', '-10.00'), row('2026-10-05', '-10.00', 'R1')],
-			repeated: {reference: 0, balance: 0, date: 0},
+			repeated: [],
 			gaps: [],
 			closingBalances: [closing('2026-10-06', '80.00', '2026-10-05', '100.00')],
 		});
@@ -102,7 +102,7 @@ describe('joinStatements', () => {
 				row('2026-10-06', '-20.00', 'R2'),
 				row('2026-10-05', '-10.00', 'R1'),
 			],
-			repeated: {reference: 1, balance: 0, date: 0},
+			repeated: [{row: row('2026-10-06', '-20.00', 'R2'), step: 'reference'}],
 			gaps: [],
 			closingBalances: [
 				closing('2026-10-06', '70.00', '2026-10-05', '100.00'),
@@ -122,7 +122,7 @@ describe('joinStatements', () => {
 			row('2026-10-06', '-20.00'),
 			row('2026-10-07', '-20.00'),
 		]);
-		expect(joined.repeated).toEqual({reference: 0, balance: 0, date: 1});
+		expect(joined.repeated).toEqual([{row: row('2026-10-06', '-20.00'), step: 'sameDay'}]);
 	});
 
 	it("keeps the rows of a statement that opens at the one before's closing balance, also on that one's last day", () => {
@@ -132,7 +132,7 @@ describe('joinStatements', () => {
 		]);
 
 		expect(joined.rows).toHaveLength(2);
-		expect(joined.repeated).toEqual({reference: 0, balance: 0, date: 0});
+		expect(joined.repeated).toEqual([]);
 	});
 
 	it('keeps look-alike rows within one statement', () => {

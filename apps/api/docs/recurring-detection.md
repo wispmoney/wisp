@@ -105,13 +105,15 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 ## When the next payment is due
 
-Weekly and four-weekly payments are due a cycle after the last one. The others are due on the series' usual day of the month, the median of its payment days (`addCycles`, `calendarAnchorDay`):
+Weekly and four-weekly payments are due a cycle after the last one, others on the median of their payment days in the month (`addCycles`, `calendarAnchorDay`):
 
 - A short month moves the day only for that month: the 31st gives 28 February, then 31 March.
-- A payment a few days early still belongs to the month it was due in. Paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
-- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half. Until then the old day holds.
+- An early payment belongs to the month it was due in: paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
+- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half.
 
-After its due date a series is late, and after `GRACE_DAYS` more it has ended (`atDate`). A later payment makes it active again and is stored as a restart, which also brings back a series the owner had hidden.
+After its due date a series is late, and `GRACE_DAYS` later it has ended (`atDate`). A later payment is a restart: active again, also when hidden.
+
+None is due in the account's missing days; one not ended before them moves past them (`outsideMissingDays`): it may be paid. A stopped bill stays listed one cycle longer at most.
 
 ## When two names are one merchant
 

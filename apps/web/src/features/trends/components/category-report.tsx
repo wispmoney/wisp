@@ -217,8 +217,7 @@ export function CategoryReport({
   const content = () => {
     if (isTogether) return <LoadingCategorySpending {...{period, currency}} isRoomKnown={false} />;
     if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
-    if (failed)
-      return <FailedLoad showsCode title="Couldn't load this category" failure={failed} />;
+    if (failed) return <FailedLoad title="Couldn't load this category" failure={failed} />;
     if (!figures || !drill) return <LoadingCategorySpending {...{period, currency}} />;
     return (
       <CategorySpending
