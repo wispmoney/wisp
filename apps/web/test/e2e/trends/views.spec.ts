@@ -663,9 +663,9 @@ test('past midnight into a new month, no figure of the month before stands under
   await expect(page.getByRole('region', {name: 'No data for December 2026 yet'})).toBeVisible();
 });
 
-for (const {which, isEarlierOne} of [
-  {which: 'an earlier', isEarlierOne: true},
-  {which: 'the current', isEarlierOne: false},
+for (const {which, isEarlierOne, failed} of [
+  {which: 'an earlier', isEarlierOne: true, failed: 'the earlier amounts'},
+  {which: 'the current', isEarlierOne: false, failed: 'your balance'},
 ])
   test(`${which} balance saved without one of the accounts is not compared, and offers Try again when it cannot be read again`, async ({
     page,
@@ -704,6 +704,6 @@ for (const {which, isEarlierOne} of [
     failing = true;
     await reconnect(page);
     await expect(region).toContainText('Not compared with 28 Feb');
-    await expect(region).toContainText("Couldn't load the earlier amounts.");
+    await expect(region).toContainText(`Couldn't load ${failed}.`);
     await expect(delta).not.toContainText('€');
   });

@@ -214,6 +214,7 @@ async function mockWorstBalances(page: Page) {
     id: bankAccounts[index].id,
     balance,
     ownBalance,
+    unknown: false,
   }));
   await worstCaseReply(page, '**/bank-transactions/balance-trend?**', (route) =>
     fulfillJson<ScopedBankBalanceTrend>(route, {
@@ -362,6 +363,17 @@ async function expectSpendingTabFits(
   expect(errors).toEqual([]);
 }
 
+const namesOverMarks = (rows: Locator) =>
+  rows.getByRole('listitem').evaluateAll((items) =>
+    items.flatMap((item) => {
+      const mark = item.querySelector('[aria-hidden="true"]:not(i, svg)');
+      const name = document.createRange();
+      name.selectNodeContents(mark!.nextElementSibling!);
+      const overlap = mark!.getBoundingClientRect().right - name.getBoundingClientRect().left;
+      return overlap > 0 ? [`${name.toString()}: ${overlap} px`] : [];
+    }),
+  );
+
 async function expectViewsFit(
   page: Page,
   layout: Layout,
@@ -378,6 +390,7 @@ async function expectViewsFit(
     await capture(`trends-${view}-${index}`);
     const inside = async () => {
       expect.soft(await outside(breakdown, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await namesOverMarks(breakdown)).toEqual([]);
     };
     await inside();
     await atLargeText(page, async () => {

@@ -29,6 +29,7 @@ const trendOf = (
         id,
         balance: total === null ? null : amount,
         ownBalance: amount,
+        unknown: amount === null,
       })),
     },
   ],
@@ -65,7 +66,9 @@ type Request = keyof ReturnType<typeof requestsOn>;
 
 const KNOWN = {is: 'known', cents: 40_000} as const;
 const not = {is: 'not-comparable'} as const;
-const [loading, failed, none] = [{is: 'loading'}, {is: 'failed'}, {is: 'no-balance'}] as const;
+const [loading, none] = [{is: 'loading'}, {is: 'no-balance'}] as const;
+const nowFailed = {is: 'failed', request: 'current'} as const;
+const failed = {is: 'failed', request: 'earlier'} as const;
 
 const earlierIn: Request[] = [
   'loading',
@@ -78,8 +81,11 @@ const earlierIn: Request[] = [
 
 test.each<[Request, BalanceComparison[]]>([
   ['loading', [loading, loading, loading, loading, loading, loading]],
-  ['failed without an answer', [failed, failed, failed, failed, failed, failed]],
-  ['failed with an answer without the new account', [loading, failed, KNOWN, KNOWN, failed, not]],
+  ['failed without an answer', [nowFailed, nowFailed, nowFailed, nowFailed, nowFailed, nowFailed]],
+  [
+    'failed with an answer without the new account',
+    [loading, failed, KNOWN, KNOWN, nowFailed, not],
+  ],
   [
     'loading again with an answer without the new account',
     [loading, failed, KNOWN, KNOWN, loading, not],
@@ -112,11 +118,15 @@ test.each<[string, Amounts, Amounts, BalanceComparison]>([
   );
 });
 
-test('an account that was still empty before its history starts keeps the balances comparable', () => {
-  const before = trendOf(BEFORE, {one: '400.00', two: null});
+test('an account that starts at zero keeps the balances comparable, also beside one that is unknown on both days', () => {
+  const now = trendOf(NOW, {...ONE, zero: '0.00', later: null});
+  const before = trendOf(BEFORE, {...ONE, zero: null, later: null});
   const [period] = before.periods;
-  const empty = {...before, periods: [{...period, unknownBalances: 0}]};
-  expect(balanceComparison(asked(trendOf(NOW, BOTH)), asked(empty))).toEqual(KNOWN);
+  const accounts = period.accounts.map((account) =>
+    account.id === 'zero' ? {...account, unknown: false} : account,
+  );
+  const known = {...before, periods: [{...period, unknownBalances: 1, accounts}]};
+  expect(balanceComparison(asked(now), asked(known))).toEqual(KNOWN);
 });
 
 test('days without data and a missing exchange rate say why the balances are not compared', () => {

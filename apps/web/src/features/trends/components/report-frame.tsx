@@ -113,11 +113,13 @@ const EARLIER_FAILED = "Couldn't load the earlier amounts";
 export function EarlierDelta({
   figures,
   failure,
+  failedTitle = EARLIER_FAILED,
   children,
   ...data
 }: {
   figures: ReportFigures;
-  failure: Failure | undefined;
+  failure?: Failure;
+  failedTitle?: string;
   children: ReactNode;
   'data-testid': string;
 }) {
@@ -132,7 +134,7 @@ export function EarlierDelta({
             size='line'
             isInRow
             className='-mt-1 wide:-mt-2'
-            title={EARLIER_FAILED}
+            title={failedTitle}
             failure={failure}
           />
         )}

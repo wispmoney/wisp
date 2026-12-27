@@ -21,6 +21,7 @@ import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
 
+const FAILED = "Couldn't load your balance";
 const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
@@ -66,6 +67,10 @@ export function BalanceReading(figures: ReadingProps) {
     const {missingDays, lacksRate} = comparison;
     if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
     return lacksRate && {missingRate: missingRate(lacksRate)};
+  };
+  const failures = {
+    current: {failure, failedTitle: FAILED},
+    earlier: {failure: earlierFailure},
   };
   const compared = comparison.is === 'known' ? comparison.cents : null;
   const reading = known && balanceDays(known, period, {compared, today});
@@ -132,10 +137,7 @@ export function BalanceReading(figures: ReadingProps) {
           columns: {through: 'Balance'},
         },
       }}
-      failed={
-        !known &&
-        failure && <FailedLoad showsCode title="Couldn't load your balance" failure={failure} />
-      }
+      failed={!known && failure && <FailedLoad showsCode title={FAILED} failure={failure} />}
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={useMissingRateRooms(figures).map(noTotal)}
@@ -144,11 +146,7 @@ export function BalanceReading(figures: ReadingProps) {
       delta={(day) => (
         <EarlierDelta
           figures={figures}
-          failure={
-            comparison.is === 'failed' && day?.through != null
-              ? (earlierFailure ?? failure)
-              : undefined
-          }
+          {...(comparison.is === 'failed' && day?.through != null && failures[comparison.request])}
           data-testid='balance-delta'
         >
           {words(day)}

@@ -770,7 +770,7 @@
   --spacing-impact-track: 5px;
   --spacing-effect-mark: 28px;
   --spacing-fold: 50px;
-  --spacing-bank-mark: 1.9375rem;
+  --spacing-bank-mark: min(1.9375rem, var(--spacing-mark));
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
   --spacing-columns: clamp(24px, 3vw, 54px);

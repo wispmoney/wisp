@@ -214,6 +214,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
                 id: HOME_ACCOUNT_ID,
                 balance: money(balances[index]),
                 ownBalance: money(balances[index]),
+                unknown: false,
               },
             ],
           },
@@ -341,7 +342,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         complete: day < asOf,
         total,
         unknownBalances: 0,
-        accounts: [{id: HOME_ACCOUNT_ID, balance: total, ownBalance: total}],
+        accounts: [{id: HOME_ACCOUNT_ID, balance: total, ownBalance: total, unknown: false}],
       };
     }),
   });

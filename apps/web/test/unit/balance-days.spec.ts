@@ -16,7 +16,16 @@ const at = (
   end: string,
   total: string | null,
   unknownBalances = 0,
-): BankBalanceTrendPeriod => ({start, end, complete: true, total, unknownBalances, accounts: []});
+): BankBalanceTrendPeriod => ({
+  start,
+  end,
+  complete: true,
+  total,
+  unknownBalances,
+  accounts: ['one', 'two']
+    .slice(0, unknownBalances)
+    .map((id) => ({id, balance: null, ownBalance: null, unknown: true})),
+});
 
 const trend = (
   interval: ScopedBankBalanceTrend['interval'],
@@ -52,26 +61,30 @@ const missing = (of: ScopedBankBalanceTrend, ...gaps: Gap[]): ScopedBankBalanceT
 const FIVE = {start: '2026-09-30', end: '2026-10-05'};
 
 test('a balance stands on every day that knows the same accounts as the last one, and on no other', () => {
-  const {days, counted} = balanceDays(
-    knownBalances(
-      trend('day', [
-        at('2026-10-01', '2026-10-01', '100.00', 1),
-        at('2026-10-02', '2026-10-02', null),
-        at('2026-10-03', '2026-10-03', '300.00'),
-        at('2026-10-04', '2026-10-04', '250.50'),
-      ]),
-    ),
-    FIVE,
-    {compared: 20_000, today: TODAY},
-  );
+  const coveredThrough = '2026-10-04';
+  const answer = trend('day', [
+    at('2026-10-01', '2026-10-01', '100.00', 1),
+    at('2026-10-02', '2026-10-02', null),
+    at('2026-10-03', '2026-10-03', '300.00'),
+    at('2026-10-04', '2026-10-04', '250.50'),
+  ]);
+  const scope = {
+    ...answer.scope,
+    bankAccountIds: ['one'],
+    heldBackBy: [{bankAccountId: 'one', coveredThrough}],
+  };
+  const {days, counted} = balanceDays(knownBalances({...answer, scope}), FIVE, {
+    compared: 20_000,
+    today: TODAY,
+  });
   expect(days.map(({through}) => through)).toEqual([null, null, null, 30_000, 25_050, null]);
   expect(days.map(({known}) => known)).toEqual([false, false, false, true, true, false]);
   expect(counted).toMatchObject({date: '2026-10-04', compared: 20_000});
 });
 
 const BOTH = [
-  {id: 'one', balance: '900.00', ownBalance: '1000.00'},
-  {id: 'two', balance: '100.00', ownBalance: '100.00'},
+  {id: 'one', balance: '900.00', ownBalance: '1000.00', unknown: false},
+  {id: 'two', balance: '100.00', ownBalance: '100.00', unknown: false},
 ];
 const ofBoth = (of: ScopedBankBalanceTrend, bankAccountIds = ['one', 'two']) => ({
   ...of,
@@ -87,8 +100,8 @@ test('a day that knows as many accounts as the last one, but another one, has no
   });
   const {days} = knownBalances({
     ...trend('day', [
-      day('2026-10-04', [one, {id: 'two', balance: null, ownBalance: null}]),
-      day('2026-10-05', [{id: 'one', balance: null, ownBalance: null}, two]),
+      day('2026-10-04', [one, {id: 'two', balance: null, ownBalance: null, unknown: true}]),
+      day('2026-10-05', [{id: 'one', balance: null, ownBalance: null, unknown: true}, two]),
     ]),
     scope: reportScope('2026-10-04', '2026-10-05', ['one', 'two']),
   });
@@ -132,8 +145,8 @@ test('an account the report leaves out has no amount, and a rate missing for it 
       {
         ...at('2026-11-05', '2026-11-05', null),
         accounts: [
-          {id: 'one', balance: null, ownBalance: '1000.00'},
-          {id: 'two', balance: '100.00', ownBalance: '100.00'},
+          {id: 'one', balance: null, ownBalance: '1000.00', unknown: false},
+          {id: 'two', balance: '100.00', ownBalance: '100.00', unknown: false},
         ],
       },
     ]),
