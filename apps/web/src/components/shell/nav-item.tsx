@@ -11,13 +11,11 @@ export function NavItemContent({
   icon: Icon,
   label,
   badge,
-  counts = false,
   current,
 }: {
   icon: LucideIcon;
   label: string;
   badge: NavBadge | null;
-  counts?: boolean;
   current: boolean;
 }) {
   return (
@@ -48,15 +46,16 @@ export function NavItemContent({
         {label}
       </span>
       {badge && <span className='sr-only'>{`${label}, ${badge.label}`}</span>}
-      {counts && (
+      {badge && (
         <span
           aria-hidden
-          className='w-nav-count text-detail text-ink-quiet tabular-nums max-wide:hidden'
+          className='absolute -right-nav-gap bottom-1/2 left-full mb-1 ml-px flex justify-end pr-1.25 text-count text-action tabular-nums max-wide:hidden'
         >
-          {badge?.count != null && badgeCount(badge.count)}
+          <span data-nav-mark='' className='mr-auto'>
+            {badge.count === null ? <BankDot className='block' /> : badgeCount(badge.count)}
+          </span>
         </span>
       )}
-      {badge?.count === null && <BankDot />}
     </>
   );
 }
