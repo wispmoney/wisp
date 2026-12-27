@@ -26,6 +26,7 @@ export function PreviewRow({
           'relative grid min-h-preview-row items-center gap-x-row-gap py-1 font-text text-preview text-ink',
           COLUMNS.plain,
           NARROW.row,
+          NARROW.besideMark,
         )}
       >
         <span className={cn('flex min-w-0 items-center gap-row-gap', NARROW.text, NARROW.mark)}>

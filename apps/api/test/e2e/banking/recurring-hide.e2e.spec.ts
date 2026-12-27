@@ -37,13 +37,17 @@ describe('Hide a recurring series', () => {
 			await hides().insert({accountId, seriesKey: await keyFrom(transactionIds[0]), transactionIds});
 	}
 
-	it('counts every series by default and hides one without touching its transactions', async () => {
+	it('counts every series by default, and hides one from the totals and its rows without touching its transactions', async () => {
 		const owner = await createRecurringOwner([
 			...monthly('03', '-29.99', 'Example Gym'),
 			...monthly('08', '-10.00', 'Example Streaming').slice(0, 5),
 			bill('2026-10-08', '-11.50', 'Example Streaming'),
+			bill('2026-10-09', '-23.45', 'Example Shop'),
 		]);
+		const gymIds = owner.ids.slice(0, MONTHS.length).sort();
+		const seriesIds = owner.ids.slice(0, 2 * MONTHS.length).sort();
 		const before = await owner.expenses();
+		expect(await owner.recurringRows()).toEqual(seriesIds);
 		expect(before).toMatchObject({monthlyTotal: '41.49', unconvertedCount: 0});
 		expect(before.series.map(({hidden}) => hidden)).toEqual([false, false]);
 		const rows = await storedRows(owner.ids);
@@ -56,9 +60,11 @@ describe('Hide a recurring series', () => {
 		expect(after.series.at(-1)).toMatchObject({key: streaming.key, hidden: true});
 		expect(after.monthlyTotal).toBe('29.99');
 		expect(await owner.detail(streamingId)).toBeNull();
+		expect(await owner.recurringRows()).toEqual(gymIds);
 		expect(await storedRows(owner.ids)).toEqual(rows);
 		await owner.hide(streaming.key, false).expect(204);
 		expect(await owner.expenses()).toEqual(before);
+		expect(await owner.recurringRows()).toEqual(seriesIds);
 		expect(await owner.detail(streamingId)).toMatchObject({key: streaming.key, status: 'ACTIVE'});
 	});
 

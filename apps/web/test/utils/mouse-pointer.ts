@@ -21,6 +21,7 @@ const pointers = (page: Page) =>
         'menuitem',
         'menuitemcheckbox',
         'menuitemradio',
+        'slider',
       ].map((role) => `[role=${role}]`),
     ].join();
     const TEXT = 'input:not([type=checkbox], [type=radio], [type=file]), textarea, [data-field]';
@@ -37,7 +38,7 @@ const pointers = (page: Page) =>
       if (element.closest('[role=img], input[aria-hidden=true], select[aria-hidden=true]'))
         continue;
       const {cursor} = getComputedStyle(element);
-      const near = element.closest(`${ACTS}, ${TEXT}, [role=slider]`);
+      const near = element.closest(`${ACTS}, ${TEXT}`);
       const label = labelThatActs(element);
       const owner = near && (!label || label.contains(near)) ? near : label;
       const control = owner === label ? label?.control : owner;
@@ -49,11 +50,8 @@ const pointers = (page: Page) =>
       }
       const field = !control.matches(ACTS) && control.matches(TEXT);
       const off = isOff(control) || (field && !!control.querySelector(':disabled'));
-      const slider = control.matches('[role=slider]');
-      let wanted = 'pointer';
-      if (slider) wanted = 'crosshair';
-      else if (field) wanted = 'text';
-      if (!field && !slider) seen[off ? 'off' : 'working'].add(owner);
+      const wanted = field ? 'text' : 'pointer';
+      if (!field) seen[off ? 'off' : 'working'].add(owner);
       const isRight = off ? ['auto', 'default'].includes(cursor) : cursor === wanted;
       if (!isRight) faults.add(`${name()}${off ? ', off' : ''}: ${cursor}`);
     }

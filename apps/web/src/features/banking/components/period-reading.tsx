@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useState} from 'react';
+import {type ReactNode, useMemo, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -59,7 +59,7 @@ type PeriodReadingProps = {
   hasNoChart?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
-  children?: ReactNode;
+  children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
 const NO_DAYS: ReadingDay[] = [];
@@ -107,31 +107,43 @@ export function PeriodReading({
   const {days, counted} = reading ?? {days: NO_DAYS, counted: null};
   const found = indexOfDay(days, pickedDay.day);
   const picked = found >= 0 ? found : null;
+  const [pointed, setPointed] = useState<number | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const restIndex = counted ? days.indexOf(counted) : days.length - 1;
   const at = picked ?? restIndex;
   const dayToPick = (date: string) =>
     !figuresAtRest && date === days[restIndex]?.date ? undefined : date;
-  const day: ReadingDay | undefined = days[at];
+  const day: ReadingDay | undefined = days[pointed ?? at];
+  const isRead = pointed === null ? picked !== null : day && dayToPick(day.date) !== undefined;
   const links = day && linksOf(day);
 
   const toRows = (name: 'figure' | 'only', search: DayLinks['only']) =>
     linkFrom(name, {to: '/transactions', search});
 
-  const linePoint = ({date, through, compared, lacksRate}: ReadingDay) => ({
-    key: date,
-    label: nameOf(date),
-    value: through,
-    isBlank: lacksRate,
-    compared: drawsCompared ? compared : undefined,
-  });
+  const [points, roomPoints] = useMemo(
+    () =>
+      [days, roomFor].map((all) =>
+        all.map(({date, through, compared, lacksRate}) => ({
+          key: date,
+          label: nameOf(date),
+          value: through,
+          isBlank: lacksRate,
+          compared: drawsCompared ? compared : undefined,
+        })),
+      ),
+    [days, roomFor, nameOf, drawsCompared],
+  );
+  const longest = useMemo(
+    () => longestFigure(currency, [...days, ...roomFor]),
+    [currency, days, roomFor],
+  );
 
   const read = (
     <>
       {above &&
         (isRoomKnown ? (
-          above(picked === null ? null : days[picked])
+          above(isRead ? day : null)
         ) : (
           <div className='flex min-h-link items-center font-text text-delta'>
             <WordBone className='w-24' />
@@ -143,8 +155,9 @@ export function PeriodReading({
         isLoading={isLoading}
         day={day}
         currency={currency}
-        longest={longestFigure(currency, [...days, ...roomFor])}
-        picked={picked !== null}
+        longest={longest}
+        isRead={isRead}
+        isPicked={picked !== null}
         figuresAtRest={figuresAtRest}
         figureRoom={figureRoom}
         reasonRoom={reasonRoom}
@@ -158,15 +171,17 @@ export function PeriodReading({
           ref={chart}
           data-report-opener='chart'
           data-testid={`${view}-chart`}
-          points={days.map(linePoint)}
-          roomFor={roomFor.map(linePoint)}
+          points={points}
+          roomFor={roomPoints}
           zero={zero}
           pageStep={pageStep}
           at={at}
+          pointed={pointed}
+          onPoint={setPointed}
           isPicked={picked !== null}
           currency={currency}
           label={words.chart}
-          valueText={valueText(day, currency, words)}
+          valueText={valueText(days[at], currency, words)}
           onPick={(index) =>
             pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
           }
@@ -212,7 +227,7 @@ export function PeriodReading({
           )}
         </div>
       </div>
-      {children}
+      {children?.(day)}
       {!isLoading && currency && (
         <DayByDay
           {...words.table}
@@ -284,7 +299,8 @@ function ReadingFigure({
   day,
   currency,
   longest,
-  picked,
+  isRead,
+  isPicked,
   figuresAtRest,
   figureRoom,
   reasonRoom,
@@ -298,7 +314,8 @@ function ReadingFigure({
   day: ReadingDay | undefined;
   currency: string | null;
   longest: FigureText;
-  picked: boolean;
+  isRead: boolean;
+  isPicked: boolean;
   figuresAtRest: ReactNode;
   figureRoom: ReactNode;
   reasonRoom: string[];
@@ -342,7 +359,7 @@ function ReadingFigure({
       </span>
     );
   };
-  const isAtRest = Boolean(figuresAtRest) && !picked && !isLoading;
+  const isAtRest = Boolean(figuresAtRest) && !isRead && !isLoading;
   const besideReset = (content: ReactNode) => (
     <div className='flex items-center gap-x-reading-gap'>
       <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)]'>
@@ -350,7 +367,7 @@ function ReadingFigure({
       </div>
       <Button
         variant='text'
-        className={cn('ml-auto shrink-0', !picked && 'invisible')}
+        className={cn('ml-auto shrink-0', !isPicked && 'invisible')}
         onClick={onReset}
       >
         Reset

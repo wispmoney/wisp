@@ -102,7 +102,6 @@ test('shows a currency exchange as internal activity, not a category, and filter
   const details = transactionDetails(page);
   await expect(details.root).toBeVisible();
   await expect(details.field('Type')).toContainText('Currency exchange');
-  await expect(details.field('In totals')).toContainText('Currency exchange');
   await expect(details.category).toHaveCount(0);
   await details.bankDetails.click();
   await expect(details.bankFact('Original description')).toHaveText('Exchanged to GBP');

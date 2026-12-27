@@ -91,7 +91,6 @@ function OutlinedSpending({chosen: {asked, calendar}}: {chosen: HomePeriod}) {
       rooms={{}}
       room={[]}
       periodDays={undefined}
-      counted={undefined}
       pickedDay={usePickedDay(undefined)}
       isRoomKnown
       reachable={[]}

@@ -107,13 +107,17 @@ test.describe('notes and tags', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
-  test('adds a note to a row on a phone, and the row says it has a note', async ({
+  test('adds a note to a row on a phone, and the row says it has a note, on Home too', async ({
     page,
     bankData,
   }) => {
     await addPayments(bankData);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/transactions');
+    await page.goto('/');
+    const onHome = page.getByRole('main').getByRole('link', {name: /^Example Hotel/});
+    await expect(onHome).toHaveAccessibleName(/^(?!.*note:)/);
+    const pages = page.getByRole('navigation');
+    await pages.getByRole('link', {name: 'Transactions'}).click();
 
     await rowButton(page, 'Example Hotel').click();
     await saveNote(page, 'Two nights');
@@ -121,7 +125,9 @@ test.describe('notes and tags', () => {
     await animationsSettled(details.root);
     await expectAccessible(page);
     await details.close.click();
-    await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
+    await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/, note: Two nights /);
+    await pages.getByRole('link', {name: 'Home'}).click();
+    await expect(onHome).toHaveAccessibleName(/, note: Two nights /);
   });
 
   test.describe('on a computer', () => {
@@ -751,8 +757,11 @@ test.describe('notes and tags', () => {
       await expect.poll(() => saves).toEqual(['sent', 'finished']);
       await saveNote(
         page,
-        'Return ticket for the Example Conference, second class, booked with a long reference',
+        'Return ticket for the Example Conference, second class, with a seat by the window and a bicycle, to be paid back by the organisers, booked with a long reference',
       );
+      const icon = await boxOf(details.note.locator('svg'));
+      const text = await boxOf(details.note.getByText('Return ticket'));
+      expect(text.x - (icon.x + icon.width)).toBeGreaterThan(4);
       await expectNoHorizontalOverflow(page);
       const box = (await details.tags.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(320);
@@ -760,14 +769,14 @@ test.describe('notes and tags', () => {
       await details.close.click();
       await expect(details.root).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
-        new RegExp(`with a note, tagged ${LONG_TAG}`),
+        new RegExp(`, note: Return ticket .* bicycle, to…, tagged ${LONG_TAG}`),
       );
       const row = transactionRow(page, 'Example Railways');
-      await expect(row.line).toContainText(LONG_TAG);
-      await expect(row.line.locator('svg')).toBeVisible();
+      await expect(row.line.locator('[data-sign=note] svg')).toBeVisible();
+      await expect(row.line.locator('[data-sign=tags]')).toHaveText('3');
       await expect(
         transactionList(page).rows.filter({
-          has: page.getByRole('button', {name: /, (with a note|tagged)/}),
+          has: page.getByRole('button', {name: /, (note:|tagged)/}),
         }),
       ).toHaveCount(1);
       await expectNoHorizontalOverflow(page);

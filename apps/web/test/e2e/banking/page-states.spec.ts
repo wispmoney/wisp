@@ -14,13 +14,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames, reopenTab} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
-import {
-  boxOf,
-  expectLoaded,
-  expectNoHorizontalOverflow,
-  setTextSize,
-  visibleText,
-} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, setTextSize, visibleText} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {SAVED_DATA_KEY} from '../../utils/saved-data';

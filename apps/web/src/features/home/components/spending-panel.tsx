@@ -25,7 +25,7 @@ import {type FigureText, longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
 import {usePrefetchSpending} from '../api/use-home-reads';
-import type {CountedDays, PeriodDays} from '../utils/counted-days';
+import {type CountedDays, type PeriodDays, countedDays} from '../utils/counted-days';
 import type {HomeSearch} from '../utils/home-search';
 import type {RoomKey} from '../utils/section-counts';
 import {RememberedRoom} from './remembered-room';
@@ -44,7 +44,6 @@ type SpendingPanelProps = {
   room: ScopedSpendingPace[];
   unscoped: ScopedSpendingPace | undefined;
   periodDays: PeriodDays | undefined;
-  counted: CountedDays | undefined;
   pickedDay: PickedDay;
   isRoomKnown: boolean;
   recalculating?: boolean;
@@ -69,7 +68,6 @@ export function SpendingPanel({
   room,
   unscoped,
   periodDays,
-  counted,
   pickedDay,
   isRoomKnown,
   recalculating = false,
@@ -141,16 +139,18 @@ export function SpendingPanel({
         failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
         noData={missing?.title ?? `No data for ${period.name} yet`}
       >
-        <Stats
-          pace={pace}
-          period={period}
-          periodDays={periodDays}
-          counted={counted}
-          chosen={search.accounts}
-          room={room}
-          fallbackCurrency={fallbackCurrency}
-          isRoomKnown={isRoomKnown || recalculating}
-        />
+        {(day) => (
+          <Stats
+            pace={pace}
+            period={period}
+            periodDays={periodDays}
+            counted={(periodDays && countedDays(periodDays, day?.date)) ?? undefined}
+            chosen={search.accounts}
+            room={room}
+            fallbackCurrency={fallbackCurrency}
+            isRoomKnown={isRoomKnown || recalculating}
+          />
+        )}
       </SpendingReading>
     </section>
   );

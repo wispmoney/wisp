@@ -29,10 +29,19 @@ type LoadingRowsProps = {
   count: number;
   columns?: 1 | 2;
   height?: number;
+  marked?: boolean;
+  still?: boolean;
 };
 
-export function LoadingRows({label, count, columns, height}: LoadingRowsProps) {
-  const loads = !useIsOutline();
+export function LoadingRows({
+  label,
+  count,
+  columns,
+  height,
+  marked,
+  still = false,
+}: LoadingRowsProps) {
+  const loads = !useIsOutline() && !still;
   return (
     <div
       aria-busy={loads || undefined}
@@ -40,7 +49,7 @@ export function LoadingRows({label, count, columns, height}: LoadingRowsProps) {
       className='overflow-hidden'
     >
       {loads && <LoadingLabel>{label}</LoadingLabel>}
-      <RowBones count={count} columns={columns} />
+      <RowBones count={count} columns={columns} marked={marked} still={still} />
     </div>
   );
 }
