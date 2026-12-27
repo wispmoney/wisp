@@ -3,29 +3,29 @@ import {
   type ScopedMerchantRanking,
   type ScopedPeriodSpending,
   type ScopedTagSpending,
-  type SpendingComparison,
   isBankTransactionCategory,
 } from '@wisp/contracts';
 import {type MouseEvent, type ReactNode, useEffect} from 'react';
 
-import {Button} from '@/components/core/button';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
+import {LoadedListEnd} from '@/components/core/list-end';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {CategoryMark, MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TagMark} from '@/features/banking/components/tag-mark';
+import type {Against} from '@/features/banking/utils/against';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {categoryDrill, flowDrill} from '@/features/banking/utils/drill-links';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
+import {type GrownRows, keptGrownList} from '@/hooks/use-grown-list';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
-import {signOf} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {type ShowsAll, TOP_ROWS, keptFullList} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
 import {type ShownPeriod, calendarPeriodOf} from '../utils/shown-period';
@@ -62,37 +62,39 @@ const NothingSpent = () => <BreakdownText>No spending in this period.</Breakdown
 
 const money = (cents: number, currency: string | null) => formatMoney(cents / 100, currency);
 
-const changeText = ({cents, isNew}: SpendingChange, currency: string | null) =>
-  isNew ? 'New' : `${signOf(cents)}${money(Math.abs(cents), currency)}`;
-
-function Change({change, currency}: {change: SpendingChange; currency: string | null}) {
-  const text = changeText(change, currency);
-  if (change.isNew) return text;
-  return (
-    <Figure
-      size='detail'
-      longest={{text}}
-      className={cn(change.cents > 0 ? 'text-negative' : 'text-positive')}
-    >
-      {text}
-    </Figure>
-  );
+function drawChange(
+  {cents, isNew}: SpendingChange,
+  currency: string | null,
+  comparedWith: string,
+): {secondValue?: string; wholeSecondValue?: ReactNode} {
+  if (isNew) return {secondValue: 'New'};
+  const more = cents > 0;
+  const difference = `${money(Math.abs(cents), currency)} ${more ? 'more' : 'less'}`;
+  return {
+    wholeSecondValue: (
+      <span className={cn('block', more ? 'text-negative' : 'text-positive')}>
+        <FittingText
+          keepsLast
+          texts={[{text: `${difference} than ${comparedWith}`}, {text: difference}]}
+        />
+      </span>
+    ),
+  };
 }
 
 function Rows({
   rows,
   currency,
-  showsAll,
-  things,
+  comparedWith,
+  end,
 }: {
   rows: Row[];
+  comparedWith: string;
   currency: string | null;
-  showsAll?: ShowsAll;
-  things?: string;
+  end?: ReactNode;
 }) {
   const linkFrom = useOpenerLinks(PART);
-  const shown = !showsAll || showsAll.all ? rows : rows.slice(0, TOP_ROWS);
-  const longest = longestOf(shown.map(({cents}) => ({text: money(cents, currency)})));
+  const longest = longestOf(rows.map(({cents}) => ({text: money(cents, currency)})));
   const press = (row: Row, leave: (event: MouseEvent) => void) => (event: MouseEvent) => {
     if (!row.onOpen) return leave(event);
     if (opensNewTab(event)) return;
@@ -102,8 +104,8 @@ function Rows({
   return (
     <>
       <FigureRoom as='column' longest={longest}>
-        <RowList ref={showsAll?.list}>
-          {shown.map((row) => (
+        <RowList>
+          {rows.map((row) => (
             <li key={row.key} className='@container/rows min-h-row'>
               <RowLink
                 look='list'
@@ -112,24 +114,21 @@ function Rows({
                 onClick={press(row, linkFrom(row.key, row.link).onClick)}
                 selected={row.isOpen}
                 leading={row.mark}
-                title={<bdi className='block truncate'>{row.label}</bdi>}
+                title={<bdi className='block truncate clip-room'>{row.label}</bdi>}
+                keepsDetail
                 detail={row.share === null ? undefined : shareLabel(row.share)}
                 value={
                   <Figure size='amount' longest={{text: money(row.cents, currency)}}>
                     {money(row.cents, currency)}
                   </Figure>
                 }
-                secondValue={row.change && <Change change={row.change} currency={currency} />}
+                {...(row.change && drawChange(row.change, currency, comparedWith))}
               />
             </li>
           ))}
         </RowList>
       </FigureRoom>
-      {showsAll && !showsAll.all && rows.length > TOP_ROWS && (
-        <Button variant='text' onClick={({detail}) => showsAll.showAll(detail === 0)}>
-          {`All ${rows.length.toLocaleString()} ${things}`}
-        </Button>
-      )}
+      {end}
     </>
   );
 }
@@ -138,14 +137,14 @@ type RowsOf<Answer> = {
   answer: Answer;
   period: ShownPeriod;
   accounts: string[] | undefined;
-  comparison: SpendingComparison;
+  against: Against;
 };
 
 export function CategoryRows({
   answer: spending,
   period,
   accounts,
-  comparison,
+  against,
 }: RowsOf<ScopedPeriodSpending>) {
   const {categories, baseCurrency, start, end, through} = spending;
   const count = categories.length;
@@ -169,12 +168,13 @@ export function CategoryRows({
           params: {category},
           search: {
             period: calendar,
-            compare: comparison === 'usual' ? undefined : comparison,
+            compare: against.value === 'usual' ? undefined : against.value,
           },
         });
   return (
     <Rows
       currency={baseCurrency}
+      comparedWith={against.name}
       rows={categories.map((row) => {
         const category = isBankTransactionCategory(row.category) ? row.category : null;
         const cents = toCents(row.spending);
@@ -185,7 +185,7 @@ export function CategoryRows({
           cents,
           mark: <CategoryMark size='row' transaction={{category, cashFlowTreatment: 'EXPENSE'}} />,
           share: isShare(share) ? share : null,
-          change: rowChange(row, spending, comparison),
+          change: rowChange(row, spending, against.value),
           link: linkOf(row.category),
         };
       })}
@@ -193,15 +193,15 @@ export function CategoryRows({
   );
 }
 
-type WithTotal = {spending: ScopedPeriodSpending | undefined; showsAll: ShowsAll};
+type WithTotal = {spending: ScopedPeriodSpending | undefined; grown: GrownRows};
 
 export function MerchantRows({
   answer: {merchants, spending: total, baseCurrency, total: count},
   spending,
   period,
-  comparison,
+  against,
   search,
-  showsAll,
+  grown,
 }: Omit<RowsOf<ScopedMerchantRanking>, 'accounts'> & WithTotal & {search: TrendsSearch}) {
   const leave = useLeavePage();
   const shown = useShownEntry();
@@ -213,9 +213,9 @@ export function MerchantRows({
   return (
     <Rows
       currency={baseCurrency}
-      showsAll={showsAll}
-      things='merchants'
-      rows={merchants.map((merchant) => {
+      comparedWith={against.name}
+      end={<LoadedListEnd shown={grown.count} total={merchants.length} onMore={grown.showMore} />}
+      rows={merchants.slice(0, grown.count).map((merchant) => {
         const cents = toCents(merchant.spending);
         const share = cents / toCents(total);
         const link = linkOptions({to: '/trends', search: {...search, merchant: merchant.id}});
@@ -225,7 +225,7 @@ export function MerchantRows({
           cents,
           mark: <MerchantMark merchant={merchant} />,
           share: isShare(share) ? share : null,
-          change: spending ? rowChange(merchant, spending, comparison) : null,
+          change: spending ? rowChange(merchant, spending, against.value) : null,
           link,
           isOpen: search.merchant === merchant.id,
           onOpen: () =>
@@ -233,7 +233,7 @@ export function MerchantRows({
               {part: PART, name: merchant.id},
               {
                 ...link,
-                state: {...keptFullList(shown), merchantOpened: true},
+                state: {...keptGrownList(shown), merchantOpened: true},
                 resetScroll: false,
               },
             ),
@@ -248,8 +248,8 @@ export function TagRows({
   spending,
   period,
   accounts,
-  comparison,
-  showsAll,
+  against,
+  grown,
 }: RowsOf<ScopedTagSpending> & WithTotal) {
   const {tags, tagged, start, end, through, baseCurrency} = byTag;
   const count = tags.length;
@@ -270,9 +270,9 @@ export function TagRows({
       </BreakdownText>
       <Rows
         currency={baseCurrency}
-        showsAll={showsAll}
-        things='tags'
-        rows={tags.map((tag) => {
+        comparedWith={against.name}
+        end={<LoadedListEnd shown={grown.count} total={count} onMore={grown.showMore} />}
+        rows={tags.slice(0, grown.count).map((tag) => {
           const cents = toCents(tag.spending);
           return {
             key: tag.id,
@@ -280,7 +280,7 @@ export function TagRows({
             cents,
             mark: <TagMark color={tag.color} size='row' />,
             share: shareOf(cents),
-            change: spending ? rowChange(tag, spending, comparison) : null,
+            change: spending ? rowChange(tag, spending, against.value) : null,
             link: linkOptions({
               to: '/transactions',
               search: {

@@ -7,7 +7,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {SideColumn} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
-import {FailedList, LoadingList, LoadingTogether} from '@/components/shared/list-section';
+import {LoadingTogether} from '@/components/shared/list-section';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -22,34 +22,25 @@ import {
   reportingCurrencyKnown,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
+import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useHeldSwap} from '@/hooks/use-held-swap';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import type {KeptRoom} from '@/hooks/use-kept-room';
-import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {dayLabel} from '@/utils/day-labels';
 
-import {
-  type useCategories,
-  useMerchants,
-  useOneOffs,
-  useRecurringChanges,
-  useTagTotals,
-} from '../api/report-reads';
+import {type useCategories, useMerchants, useTagTotals} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useGrouping} from '../hooks/use-grouping';
-import {useInOrder} from '../hooks/use-in-order';
-import {useShowAll} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
-import {LISTS} from '../utils/list-names';
 import {noData} from '../utils/no-data';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {type ShownPeriod, comparedName, comparisonOf, comparisonsOf} from '../utils/shown-period';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
+import {EveryTransaction} from './every-transaction';
 import {MerchantColumn} from './merchant-details';
-import {EveryTransaction, OneOffPurchases, RecurringChanges} from './period-lists';
 
 const PART = 'spending';
 
@@ -79,7 +70,6 @@ export function SpendingReport({
   onMerchantClose,
 }: SpendingReportProps) {
   const wide = useWide();
-  const now = useNow();
   const {accounts} = choice;
   const round = JSON.stringify([choice, today]);
   const [remembered] = useState(trendsRows);
@@ -94,8 +84,6 @@ export function SpendingReport({
   const all = useSpendingReading(today, {...choice, accounts: undefined});
   const merchants = useMerchants(today, choice, by === 'merchant');
   const tags = useTagTotals(today, choice, by === 'tag');
-  const oneOffs = useOneOffs(today, choice);
-  const changes = useRecurringChanges(today, choice);
   const {coverage, pace, shown, hasNotes, reachable, isRoomKnown, ...notes} = useSpendingNotes({
     today,
     scope: choice,
@@ -132,13 +120,7 @@ export function SpendingReport({
     section: {missing: !tags.data, reads: [reporting]},
   });
   const failures = {category: categoriesFailure, merchant: merchantsFailure, tag: tagsFailure};
-  const oneOffsFailure = useHeldFailure(oneOffs.read, {
-    scope: round,
-    section: {missing: !oneOffs.data, reads: [reporting]},
-  });
-  const changesFailure = useHeldFailure(changes.read, {scope: round});
 
-  const hasChanges = period.interval === 'month';
   const hasSettled = (answer: unknown, failure: unknown) => Boolean(answer ?? failure);
   const isSpendingSettled = hasSettled(spending, categoriesFailure);
   const ready = {
@@ -152,17 +134,9 @@ export function SpendingReport({
   useLayoutEffect(() => {
     if (isGroupedReady) keepPlace();
   }, [by, isGroupedReady]);
-  const inOrder = useInOrder(round, [
-    isGroupedReady,
-    grouping.isByFinal && hasSettled(oneOffs.data, oneOffsFailure),
-    !hasChanges || hasSettled(changes.data, changesFailure),
-  ]);
-  const isGroupKnown = wide || isGroupedReady || isHeld;
-  const isOpen = (section: number) => inOrder(section) && isGroupKnown;
-  const isPlaced = (section: number) => isOpen(section - 1) && grouping.isByFinal;
   usePageContent(pace !== undefined && spending !== undefined);
 
-  const showsAll = useShowAll(`${shownBy} ${round}`);
+  const grown = useGrownList(`${shownBy} ${round}`);
   const comparison = comparisonOf(search.compare, period);
   const against = useAgainst({
     period,
@@ -198,7 +172,7 @@ export function SpendingReport({
       today={today}
       period={period}
       choice={choice}
-      comparison={comparison}
+      against={against}
       grouping={grouping}
       spending={spending}
       merchants={merchants.data}
@@ -207,74 +181,14 @@ export function SpendingReport({
       isHeld={isHeld}
       failure={failures[shownBy]}
       hasTotalFailed={totalFailed !== undefined}
-      isShown={isOpen(0)}
+      isShown={isGroupedReady || isHeld}
       search={search}
-      showsAll={showsAll}
+      grown={grown}
       onGroup={(next) => {
         room.keepWhole(columns);
         onChange({by: next});
       }}
     />
-  );
-  const underTotal = (
-    <>
-      {!wide && breakdown}
-      {isOpen(1) ? (
-        <>
-          {oneOffs.data ? (
-            <OneOffPurchases purchases={oneOffs.data.purchases} today={today} />
-          ) : (
-            oneOffsFailure && (
-              <FailedList
-                title={LISTS.oneOffs}
-                part='oneOffs'
-                failedTitle="Couldn't load one-off purchases"
-                failure={oneOffsFailure}
-              />
-            )
-          )}
-        </>
-      ) : (
-        <LoadingList
-          title={LISTS.oneOffs}
-          part='oneOffs'
-          isPlaced={wide || isPlaced(1)}
-          count={remembered.oneOffs}
-          columns={2}
-        />
-      )}
-      {hasChanges &&
-        (isOpen(2) ? (
-          <>
-            {changes.data ? (
-              <RecurringChanges changes={changes.data.changes} now={now} />
-            ) : (
-              changesFailure && (
-                <FailedList
-                  title={LISTS.changes}
-                  part='changes'
-                  failedTitle="Couldn't load recurring changes"
-                  failure={changesFailure}
-                />
-              )
-            )}
-          </>
-        ) : (
-          <LoadingList
-            title={LISTS.changes}
-            part='changes'
-            isPlaced={isPlaced(2)}
-            count={remembered.changes}
-            columns={2}
-          />
-        ))}
-      {isOpen(2) && (
-        <EveryTransaction
-          period={period}
-          accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
-        />
-      )}
-    </>
   );
   const isPaceShown = !isUnknown || categoriesFailure !== undefined;
   return (
@@ -316,18 +230,18 @@ export function SpendingReport({
             )}
           />
         </section>
-        {isTogether ? (
-          <LoadingTogether
-            label='Loading the rest of Trends'
-            counts={[
-              wide ? 0 : remembered.categories,
-              remembered.oneOffs,
-              hasChanges ? remembered.changes : 0,
-            ].filter((count) => count > 0)}
+        {!isTogether && (
+          <EveryTransaction
+            period={period}
+            accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
           />
-        ) : (
-          underTotal
         )}
+        {!wide &&
+          (isTogether ? (
+            <LoadingTogether label='Loading the rest of Trends' counts={[remembered.categories]} />
+          ) : (
+            breakdown
+          ))}
       </div>
       {wide &&
         columns &&

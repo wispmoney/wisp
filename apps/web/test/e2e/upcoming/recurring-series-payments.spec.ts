@@ -285,6 +285,7 @@ test('a long history lists its newest payments and loads the rest while scrollin
   page,
   bankData,
 }) => {
+  const release = await holdRequests(page, /\/bank-transactions\?.*pageIndex(%5D|\])=1(&|$)/);
   const newest = await openLongHistory(page, bankData);
   const listed = listedPayments(page, longHistory);
   await expect(listed.first()).toBeAttached();
@@ -293,7 +294,15 @@ test('a long history lists its newest payments and loads the rest while scrollin
 
   const first = listed.first().getByRole('link');
   await first.focus();
-  await wheelDetailsTo(page, detail(page).getByText('All 35 payments'), 1500);
+  const loading = detail(page).getByRole('status').filter({hasText: 'Loading more payments'});
+  try {
+    await wheelDetailsTo(page, listed.nth(19), 1500);
+    await expect(loading).toBeAttached();
+  } finally {
+    release();
+  }
+  await wheelDetailsTo(page, listed.nth(34), 1500);
+  await expect(loading).toHaveCount(0);
   await expect(listed).toHaveCount(35);
   expect(await listedIds(page, longHistory)).toEqual(newest(35));
   await expect(first).toBeFocused();
@@ -464,7 +473,7 @@ test('a later page of payments that fails keeps the listed ones and waits for Tr
   later.failing = false;
   await tryAgain.click();
   await expect(tryAgain).toBeHidden();
-  await wheelDetailsTo(page, detail(page).getByText('All 35 payments'), 1500);
+  await wheelDetailsTo(page, listed.nth(34), 1500);
   await expect(listed).toHaveCount(35);
   expect(await listedIds(page, longHistory)).toEqual(newest(35));
 });

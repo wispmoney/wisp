@@ -246,8 +246,8 @@ async function loadAllPayments(
   if (!long) return;
   const detail = detailOf(page);
   await openFromAll(page, long);
-  const end = detail.getByText(/^All \d+ payments$/);
-  await wheelDetailsTo(page, end, 1500);
+  const payments = detail.getByRole('list', {name: /^Payments (to|from) /}).getByRole('listitem');
+  await wheelDetailsTo(page, payments.last(), 1500);
   await expectLoaded(detail);
   await expectNoHorizontalOverflow(page);
   expect.soft(await offRows(page)).toEqual([]);

@@ -714,10 +714,7 @@ for (const [text, at] of [
         }),
     });
     const {open, root, show} = filterPanel(page);
-    await open('Type');
     const types = root.locator('[aria-pressed]');
-    await types.nth(0).click();
-    await expect(show).toHaveText('Show transactions');
     const heights = async () => {
       const found: Record<string, number> = {};
       await at(page, async () => {
@@ -731,8 +728,15 @@ for (const [text, at] of [
       });
       return found;
     };
-    const loading = await heights();
-    answer();
+    let loading: Record<string, number>;
+    try {
+      await open('Type');
+      await types.nth(0).click();
+      await expect(show).toHaveText('Show transactions');
+      loading = await heights();
+    } finally {
+      answer();
+    }
     await expect(show).toHaveText('Show 0 transactions');
     expect(await heights()).toEqual(loading);
     for (const [index, [next, label]] of (

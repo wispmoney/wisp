@@ -1,0 +1,229 @@
+import type {Page} from '@playwright/test';
+
+import {HOME_NOW} from '../../data/home-bank-data.data';
+import {periodListsBankData, tagSpendingBankData} from '../../data/spending-bank-data.data';
+import {expect, test} from '../../fixtures';
+import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScroller,
+  setTextSize,
+  wheelPage,
+} from '../../utils/layout';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
+import {
+  type BankData,
+  byMerchant,
+  byTag,
+  categoryRows,
+  groupBy,
+  openTrends,
+  spent,
+  watchGrouping,
+} from '../../utils/trends';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const every = (page: Page) => page.getByRole('link', {name: /^Every transaction /});
+
+for (const {width, by, count} of [
+  {width: 1440, by: 'category', count: 5},
+  {width: 390, by: 'category', count: 5},
+  {width: 1440, by: 'merchant', count: 7},
+  {width: 390, by: 'merchant', count: 7},
+  {width: 1440, by: 'tag', count: 2},
+  {width: 390, by: 'tag', count: 2},
+])
+  test(`at ${width}px the next visit by ${by} shows the headings and the link to every transaction at once, and nothing readable moves when its answers come`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const grouped = page.getByRole('region', {name: `By ${by}`});
+    const list = grouped.getByRole('listitem');
+    await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03-01&by=${by}`);
+    await expect(list).toHaveCount(count);
+    await expect(every(page)).toBeVisible();
+    await expectLoaded(page);
+    const places = async () => {
+      const [list, heading, link] = await Promise.all([
+        boxOf(grouped),
+        boxOf(grouped.getByRole('heading')),
+        boxOf(every(page)),
+      ]);
+      return {height: list.height, tops: [heading.y, link.y]};
+    };
+    const loaded = await places();
+    await recordPlaces(page);
+
+    const releases: (() => void)[] = [];
+    for (const read of [
+      '**/bank-transactions/period-spending?**',
+      '**/merchants/ranking?**',
+      '**/tags/spending?**',
+    ])
+      releases.push(await holdRequests(page, read));
+    try {
+      await page.reload();
+      await expect(page.getByText(`Loading spending by ${by}`)).toBeAttached();
+      expect(layoutShifts(loaded.tops, (await places()).tops)).toEqual([]);
+    } finally {
+      for (const release of releases) release();
+    }
+    await expect(list).toHaveCount(count);
+    await expectLoaded(page);
+    expect(layoutShifts(loaded, await places())).toEqual([]);
+    expect(await movedPlaces(page)).toEqual([]);
+  });
+
+const answered = (page: Page, delay: number) =>
+  staggerHome(page, [
+    ['**/merchants/ranking?**', delay],
+    ['**/tags/spending?**', delay],
+  ]);
+
+// Playwright: scrolls a target out of the page's scroll padding before it clicks.
+const CLEAR_OF_FOCUS_ROOM = 19;
+
+async function openScrolledToTabs(page: Page, bankData: BankData) {
+  await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
+  await expect(categoryRows(page)).not.toHaveCount(0);
+  await expectLoaded(page);
+  const tabs = page.getByRole('tablist', {name: 'Group by'});
+  const header = await boxOf(page.locator('[data-opener-part="header"]'));
+  const gap = async () => (await boxOf(tabs)).y - header.y - header.height;
+  await wheelPage(spent(page).label, (await gap()) - CLEAR_OF_FOCUS_ROOM);
+  expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(100);
+  expect(await gap()).toBeGreaterThanOrEqual(0);
+  expect(await gap()).toBeLessThan(2 * CLEAR_OF_FOCUS_ROOM);
+}
+
+const GROUPINGS = [
+  ['Merchant', byMerchant],
+  ['Tag', byTag],
+] as const;
+
+for (const {width, height} of [
+  {width: 390, height: 600},
+  {width: 768, height: 640},
+]) {
+  for (const delay of [0, 60])
+    test(`at ${width} x ${height}, another grouping answered in ${delay} ms takes the place of the shown one at once, with the tabs still and nothing grey`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height});
+      (await answered(page, delay)).release();
+      await openScrolledToTabs(page, bankData);
+      for (const [name, rows] of GROUPINGS) {
+        const seen = await watchGrouping(page);
+        await groupBy(page, name).click();
+        await expect(rows(page).getByRole('listitem')).not.toHaveCount(0);
+        await nextFrames(page);
+        const {moved, ...shown} = await seen();
+        expect(moved, name).toBeLessThan(1);
+        expect(shown, name).toEqual({greys: []});
+      }
+    });
+
+  test(`at ${width} x ${height}, a slow grouping turns grey, and the tabs stay still until its rows are there`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    (await answered(page, 500)).release();
+    await openScrolledToTabs(page, bankData);
+    for (const [name, rows] of GROUPINGS) {
+      const seen = await watchGrouping(page);
+      await groupBy(page, name).click();
+      await expect(groupBy(page, name)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByText(`Loading spending by ${name.toLowerCase()}`)).toBeAttached();
+      await expect(rows(page).getByRole('listitem')).not.toHaveCount(0);
+      await nextFrames(page);
+      expect((await seen()).moved, name).toBeLessThan(1);
+    }
+  });
+
+  test(`at ${width} x ${height}, a grouping that fails says so with the tabs still`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    for (const read of ['**/merchants/ranking?**', '**/tags/spending?**'])
+      await rateLimited(page, read);
+    await openScrolledToTabs(page, bankData);
+    for (const [name] of GROUPINGS) {
+      const seen = await watchGrouping(page);
+      await groupBy(page, name).click();
+      await expect(page.getByText(`Couldn't load your ${name.toLowerCase()}s`)).toBeVisible();
+      await nextFrames(page);
+      expect((await seen()).moved, name).toBeLessThan(1);
+    }
+  });
+}
+
+test('on a phone, going back by keyboard keeps each control clear of the pinned header', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await setTextSize(page, '150%');
+  await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
+  await expect(byMerchant(page).getByRole('listitem')).toHaveCount(7);
+  await expectLoaded(page);
+  await byMerchant(page).getByRole('listitem').last().getByRole('link').focus();
+  const chart = page.getByRole('slider', {name: 'Spending up to and including the day'});
+  const covered: number[] = [];
+  while (!(await chart.evaluate((slider) => slider === document.activeElement))) {
+    await page.keyboard.press('Shift+Tab');
+    covered.push(
+      await page.evaluate(() => {
+        const bottomOf = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect().bottom;
+        const {top} = document.activeElement!.getBoundingClientRect();
+        return Math.max(0, Math.round(bottomOf('[data-opener-part="header"]') - top));
+      }),
+    );
+  }
+  expect(covered.length).toBeGreaterThan(10);
+  expect(covered.filter((by) => by > 0)).toEqual([]);
+});
+
+async function openUnevenPeriods(page: Page, bankData: BankData) {
+  await page.clock.install({time: HOME_NOW});
+  await bankData(tagSpendingBankData());
+  await recordPlaces(page);
+  (
+    await staggerHome(page, [
+      ['**/bank-transactions/period-spending?**', 500],
+      ['**/tags/spending?**', 700],
+    ])
+  ).release();
+  return async () => {
+    await expect(every(page)).toBeVisible();
+    await expectLoaded(page);
+    return movedPlaces(page);
+  };
+}
+
+for (const {width, height} of [
+  {width: 390, height: 844},
+  {width: 768, height: 1024},
+]) {
+  for (const by of ['category', 'tag'])
+    test(`at ${width} x ${height} nothing readable by ${by} moves when the period seen last was longer, shorter or empty`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height});
+      const movedOnceLoaded = await openUnevenPeriods(page, bankData);
+      for (const month of ['2026-10', '2026-11', '2026-04', '2026-10']) {
+        await page.goto(`/trends?period=${month}-01&by=${by}`);
+        expect(await movedOnceLoaded(), month).toEqual([]);
+      }
+    });
+}
