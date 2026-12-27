@@ -40,7 +40,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
-- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
+- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
@@ -72,14 +72,14 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one until it is over. A swipe left, right or down dismisses it. Failures, warnings and waiting messages have an icon.
-- A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
+- A dialog is for a decision that must come first, such as deleting.
 - A popover keeps its side of the button; a second press closes it.
-- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
+- A searchable list that loads takes its layer's full height at once, with grey rows.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
 - Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out, such as Reset in Filters. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
@@ -103,7 +103,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
+- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On a phone they share one sideways-scrolling line that fades where more follows; Clear all stays beside it.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving. Similar transactions are a separate choice.

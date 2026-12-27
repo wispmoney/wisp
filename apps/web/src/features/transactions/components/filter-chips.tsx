@@ -1,6 +1,7 @@
 import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
+import {ChipLine} from '@/components/core/chip-line';
 import {FilterChip} from '@/components/core/filter-chip';
 
 import {type Chip, NAMES} from '../utils/chips';
@@ -11,6 +12,7 @@ const facetOf = (key: Chip['key']): Facet | undefined =>
 
 export function FilterChips({
   chips,
+  settings,
   onEdit,
   onSort,
   onRemove,
@@ -18,6 +20,7 @@ export function FilterChips({
   fallbackFocus,
 }: {
   chips: Chip[];
+  settings: Record<string, string>;
   onEdit: (facet: Facet, opener: HTMLElement) => void;
   onSort: (opener: HTMLElement) => void;
   onRemove: (key: Chip['key']) => Promise<void>;
@@ -41,32 +44,35 @@ export function FilterChips({
   };
   return (
     <div
-      ref={list}
       role='group'
       aria-label='Filters in force'
       data-testid='bank-transaction-filter-chips'
-      className='flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-2'
+      className='flex items-start gap-x-3 pt-2'
     >
-      {chips.map((chip, index) => {
-        const facet = facetOf(chip.key);
-        const edit = editOf(chip.key);
-        const name = facet ? FACETS[facet].title.toLowerCase() : (NAMES[chip.key] ?? 'filter');
-        return (
-          <FilterChip
-            key={chip.key}
-            data-testid={`filter-chip-${chip.key}`}
-            label={chip.label}
-            spoken={chip.full}
-            name={name}
-            onEdit={edit && ((event) => edit(event.currentTarget))}
-            onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}
-          />
-        );
-      })}
+      <ChipLine settings={settings} chipsRef={list}>
+        {chips.map((chip, index) => {
+          const facet = facetOf(chip.key);
+          const edit = editOf(chip.key);
+          const name = facet ? FACETS[facet].title.toLowerCase() : (NAMES[chip.key] ?? 'filter');
+          return (
+            <FilterChip
+              key={chip.key}
+              data-testid={`filter-chip-${chip.key}`}
+              label={chip.label}
+              spoken={chip.full}
+              name={name}
+              onEdit={edit && ((event) => edit(event.currentTarget))}
+              onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}
+            />
+          );
+        })}
+      </ChipLine>
       {chips.length > 1 && (
-        <Button variant='text' onClick={onClear}>
-          Clear all
-        </Button>
+        <div className='flex h-chip items-center'>
+          <Button variant='text' onClick={onClear}>
+            Clear all
+          </Button>
+        </div>
       )}
     </div>
   );

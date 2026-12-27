@@ -24,6 +24,7 @@ import {
   contentBox,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   outside,
   pageScroller,
   storeTheme,
@@ -253,7 +254,7 @@ async function expectPinnedOverRows(page: Page, width: number) {
 async function expectChipsFit(page: Page, width: number) {
   const {chips} = transactionList(page);
   const main = await boxOf(page.getByRole('main'));
-  for (const chip of await chips.all()) {
+  for (const chip of width < 1000 ? [] : await chips.all()) {
     const box = await boxOf(chip);
     expect(box.x + box.width, `${width}px chip inside the page`).toBeLessThanOrEqual(
       main.x + main.width + 1,
@@ -286,8 +287,11 @@ for (const width of [1440, 1000]) {
     const [field, button] = await Promise.all([boxOf(searchBox), boxOf(filters)]);
     expect(Math.abs(field.y + field.height / 2 - button.y - button.height / 2)).toBeLessThan(1);
     const [lastChip, clear] = await Promise.all([boxOf(chips.last()), boxOf(clearAll)]);
-    const lineOffset = clear.y + clear.height / 2 - lastChip.y - lastChip.height / 2;
-    expect(lineOffset > 1 || clear.x + 12 >= lastChip.x + lastChip.width).toBe(true);
+    const [firstChip, line] = await Promise.all([boxOf(chips.first()), boxOf(filters)]);
+    const lineOffset = clear.y + clear.height / 2 - firstChip.y - firstChip.height / 2;
+    expect(Math.abs(lineOffset), 'Clear all stays on the first line').toBeLessThan(1);
+    expect(clear.x).toBeGreaterThan(line.x);
+    expect(lastChip.y, 'the chips take more lines').toBeGreaterThan(firstChip.y);
     await expectChipsFit(page, width);
     await expectPinnedOverRows(page, width);
     await expect(totals).toBeInViewport({ratio: 1});
@@ -340,6 +344,7 @@ test('worst-case rows with every filter in force fit narrow phones and large tex
             const box = part.getBoundingClientRect();
             const {paddingLeft, paddingRight} = getComputedStyle(part);
             return (
+              !part.closest('[data-filter-chip]') &&
               box.width > 0 &&
               (box.left + parseFloat(paddingLeft) < 0 ||
                 box.right - parseFloat(paddingRight) > window.innerWidth ||
@@ -384,6 +389,57 @@ for (const width of [390, 320]) {
     await expectPinnedOverRows(page, width);
   });
 }
+
+const isWhole = (chip: Locator) =>
+  chip.evaluate((element) => {
+    const [box, line] = [element, element.closest('.chip-line')!].map((one) =>
+      one.getBoundingClientRect(),
+    );
+    return box.left >= line.left - 1 && box.right <= line.right + 1;
+  });
+
+for (const width of [390, 320])
+  test(`on a phone the filters keep one line, where a new, a changed and a focused one come into view and Clear all stays at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    const {search, chips, clearAll} = await everyFilterInForce(page, bankData);
+    await page.setViewportSize({width, height: 900});
+    await page.goto(`/transactions?${search}`);
+    await expect(chips).toHaveCount(10);
+    const clear = await boxOf(clearAll);
+    const expectOneLine = async () => {
+      const boxes = await Promise.all((await chips.all()).map(boxOf));
+      expect(new Set(boxes.map(({y}) => Math.round(y))).size).toBe(1);
+      expect(Math.max(...boxes.map(({height}) => height))).toBeLessThan(44);
+      expect(layoutShifts([clear], [await boxOf(clearAll)])).toEqual([]);
+    };
+    await expectOneLine();
+    expect(await isWhole(chips.first())).toBe(true);
+    expect(await isWhole(chips.last())).toBe(false);
+
+    await chips
+      .last()
+      .getByRole('button', {name: /^Remove /})
+      .focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect.poll(() => isWhole(chips.last())).toBe(true);
+    await expectOneLine();
+    await page.keyboard.press('Enter');
+    await expect(chips).toHaveCount(9);
+    await expect(chips.last().getByRole('button', {name: /^Remove /})).toBeFocused();
+    await expect.poll(() => isWhole(chips.last())).toBe(true);
+
+    const layer = filterPanel(page);
+    const amount = chips.filter({hasText: '€'});
+    await layer.open('Amount');
+    await layer.root.getByRole('textbox', {name: 'At least'}).fill('2');
+    await layer.close();
+    await expect(amount).toContainText('€2');
+    await expect.poll(() => isWhole(amount)).toBe(true);
+    await expectOneLine();
+  });
 
 async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = {}) {
   const {root, trigger, facets} = filterPanel(page);
