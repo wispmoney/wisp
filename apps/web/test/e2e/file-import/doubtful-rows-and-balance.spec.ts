@@ -191,7 +191,11 @@ test.describe('possible duplicates and balances', () => {
     await review.same.click();
     await expect(review.question).toBeFocused();
     await expect(review.place).toHaveText('2 of 2');
-    await expect(review.match('Example Refund')).toBeChecked();
+    await expect(review.onlyMatch).toContainText('Example Refund');
+    await expect(review.onlyMatch).toContainText('€12.00');
+    await expect(review.onlyMatch).toContainText(/2 Oct · same day$/);
+    await expect(review.matches).toHaveCount(0);
+    await expect(review.same).toBeEnabled();
 
     await review.previous.click();
     await expect(review.place).toHaveText('1 of 2');
@@ -281,7 +285,7 @@ test.describe('possible duplicates and balances', () => {
     const review = duplicates(page);
     await review.open(4);
     await expect(page.getByText(SYNCED_LINE)).toHaveCount(0);
-    await expect(review.match('Example Grocer')).toBeChecked();
+    await expect(review.onlyMatch).toContainText('Example Grocer');
     await review.same.click();
     await expect(page.getByText('Nothing already in Wisp matches it now')).toBeVisible();
     await expect(review.matches).toHaveCount(0);
@@ -617,7 +621,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(review.save).toBeInViewport();
     await review.answers.last().getByRole('button').click();
     await expect(review.place).toHaveText('40 of 40');
-    await expect(review.match('Example Payee 40')).toBeChecked();
+    await expect(review.onlyMatch).toContainText('Example Payee 40');
     await review.separate.click();
     await expect(review.save).toHaveAccessibleName('Save 4 answers');
     await review.save.click();

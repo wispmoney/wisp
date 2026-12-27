@@ -32,6 +32,26 @@ function separateLabel({candidates, importedTransactionId}: BankImportDoubtfulRo
   return candidates.length > 0 ? 'Keep both' : 'Keep it';
 }
 
+function Payment({
+  name,
+  amount,
+  details,
+}: {
+  name: string;
+  amount: string;
+  details: readonly (string | false | null)[];
+}) {
+  return (
+    <>
+      <p className='text-nav-title wrap-anywhere text-ink'>{name}</p>
+      <p className='mt-1 font-figure text-step-count wrap-anywhere text-ink'>{amount}</p>
+      <p className='mt-1 text-copy wrap-anywhere text-ink-quiet'>
+        {details.filter(Boolean).join(' · ')}
+      </p>
+    </>
+  );
+}
+
 export function DuplicateQuestion({
   row,
   answer,
@@ -53,12 +73,12 @@ export function DuplicateQuestion({
 }) {
   const {row: fileRow, candidates} = row;
   const sideId = useId();
+  const matchesId = useId();
+  const only = candidates.length === 1 ? candidates[0] : undefined;
   const isInWisp = row.importedTransactionId !== null;
   const name = fileRowName(fileRow);
   const date = fileRowDate(fileRow);
-  const [picked, setPicked] = useState<string | null>(
-    answer?.transactionId ?? (candidates.length === 1 ? candidates[0].id : null),
-  );
+  const [picked, setPicked] = useState<string | null>(only?.id ?? answer?.transactionId ?? null);
   const separate = (
     <Button
       variant={candidates.length > 0 ? 'field' : 'primary'}
@@ -79,24 +99,42 @@ export function DuplicateQuestion({
           <p id={sideId} className='text-detail text-ink-quiet'>
             {isInWisp ? 'In the file, already in Wisp' : 'In the file'}
           </p>
-          <p className='mt-2 text-nav-title wrap-anywhere text-ink'>{name}</p>
-          <p className='mt-1 font-figure text-step-count text-ink'>{amountOf(fileRow)}</p>
-          <p className='mt-1 text-copy wrap-anywhere text-ink-quiet'>
-            {[dayWords(date), fileRow.counterpartyName !== name && fileRow.counterpartyName]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <div className='mt-2'>
+            <Payment
+              name={name}
+              amount={amountOf(fileRow)}
+              details={[
+                dayWords(date),
+                fileRow.counterpartyName !== name && fileRow.counterpartyName,
+              ]}
+            />
+          </div>
         </div>
       }
       body={
         <>
           <div className='flex items-baseline justify-between gap-4 pb-2.5'>
-            <h2 className='min-w-0 text-nav-title text-ink'>{matchesTitle(row)}</h2>
+            <h2 id={matchesId} className='min-w-0 text-nav-title text-ink'>
+              {matchesTitle(row)}
+            </h2>
             <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>
               {formatCount(at)} of {formatCount(total)}
             </span>
           </div>
-          {candidates.length > 0 && (
+          {only && (
+            <div
+              role='group'
+              aria-labelledby={matchesId}
+              className='border-y border-rule py-4.5 font-text'
+            >
+              <Payment
+                name={matchName(only)}
+                amount={amountOf(only)}
+                details={[dayWords(matchDate(only)), dayGap(matchDate(only), date)]}
+              />
+            </div>
+          )}
+          {candidates.length > 1 && (
             <ChoiceRows
               label={`Which payment is ${name}?`}
               value={picked}

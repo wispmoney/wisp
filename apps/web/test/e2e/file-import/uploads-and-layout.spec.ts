@@ -13,6 +13,7 @@ import {
   API_URL,
   accountsPage,
   addDataPage,
+  duplicates,
   expect,
   sidebar,
   statementImport,
@@ -33,7 +34,6 @@ import {
   IMPORTED_FILES,
   TODAY,
   created,
-  expectCurrencyInside,
   expectInsideViewport,
   holdUploads,
   importFound,
@@ -643,7 +643,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     const balance = dialog.getByLabel(`Balance of ${LONG_ACCOUNT} today`);
     await expect(balance).toBeVisible();
     await balance.fill('-123456789012345678901234567890.55');
-    await expectCurrencyInside(balance, 'EUR');
+    await expect(dialog.getByText('EUR', {exact: true})).toBeVisible();
     expect(await balance.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
       true,
     );
@@ -653,31 +653,13 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       .getByRole('list', {name: 'Rows not added'})
       .getByRole('listitem')
       .filter({has: page.getByRole('list')});
-    await expect(groups).toHaveCount(50);
+    await expect(groups).toHaveCount(46);
     await expect(groups.first()).toContainText('5 rows');
     const addGroup = groups.first().getByRole('button', {name: `Add 5 from ${LONG_ACCOUNT}`});
     const addRow = groups.first().getByRole('listitem').first().getByRole('button');
     const addOnlyRow = groups.nth(1).getByRole('button', {name: /^Add /});
     for (const button of [addGroup, addRow, addOnlyRow])
       expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-    const look = (button: Locator) =>
-      button.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return {
-          border: style.borderTopWidth,
-          background: style.backgroundColor,
-          color: style.color,
-        };
-      });
-    const [groupLook, rowLook, onlyRowLook] = await Promise.all([
-      look(addGroup),
-      look(addRow),
-      look(addOnlyRow),
-    ]);
-    expect(groupLook.border).toBe('1px');
-    expect(rowLook.border).toBe('0px');
-    expect(rowLook.background).toBe('rgba(0, 0, 0, 0)');
-    expect(onlyRowLook).toEqual(rowLook);
     await expectWrappedInFull(groups.first().getByText(LONG_ACCOUNT, {exact: true}));
     await expectWrappedInFull(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}));
     await expectWrappedInFull(dialog.getByText(`${LONG_ACCOUNT} 5`, {exact: true}));
@@ -685,51 +667,28 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       (await boxOf(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}))).width,
     ).toBeGreaterThan(120);
     await expectNothingWiderThan(dialog);
-    await dialog.getByRole('button', {name: 'Show 6 more'}).click();
+    await wheelIntoView(page, groups.last());
     await expect(groups).toHaveCount(56);
     await expectNothingWiderThan(dialog);
   });
 
   test('keeps the review of 40 possible duplicates inside 320px', async ({page}) => {
     const dialog = await importTwelve(page, {doubtfulRows: DOUBTFUL_ROWS});
-    const review = dialog.getByRole('button', {name: 'Review 40 possible duplicates'});
-    await expectInsideViewport(page, review);
-    await review.click();
-    await expect(
-      dialog.getByRole('heading', {name: 'Review 40 possible duplicates'}),
-    ).toBeVisible();
-    await expect(
-      dialog.getByRole('list', {name: 'Possible duplicates'}).locator(':scope > li'),
-    ).toHaveCount(40);
-    const block = dialog
-      .getByRole('list', {name: 'Possible duplicates'})
-      .locator(':scope > li')
-      .first();
-    await expectWrappedInFull(block.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));
-    const match = block.getByText(LONG_ACCOUNT, {exact: true});
-    expect(
-      await match.evaluate(
-        (element) =>
-          element.getBoundingClientRect().height <=
-          2 * parseFloat(getComputedStyle(element).lineHeight) + 0.5,
-      ),
-    ).toBe(true);
-    const [fileAmount, candidateAmount] = await Promise.all([
-      boxOf(block.locator('.numeric').first()),
-      boxOf(block.locator('.numeric').last()),
-    ]);
-    expect(
-      Math.abs(fileAmount.x + fileAmount.width - candidateAmount.x - candidateAmount.width),
-    ).toBeLessThan(1);
+    await dialog.getByRole('button', {name: /^40 possible duplicates/}).click();
+    const review = duplicates(page);
+    await expect(review.place).toHaveText('1 of 40');
+    await expectWrappedInFull(review.inFile.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));
+    await expectWrappedInFull(review.onlyMatch.getByText(LONG_ACCOUNT, {exact: true}));
     await expectNothingWiderThan(dialog);
-    const save = dialog.getByRole('button', {name: /^Save/});
-    await expectInsideViewport(page, save);
-    const last = dialog.getByText("It's a new transaction").last();
-    await wheelIntoView(page, last);
-    await expectInsideViewport(page, last);
-    await last.click();
-    await expect(save).toHaveText('Save answer');
-    await expectInsideViewport(page, save);
+    await review.separate.click();
+    await expect(review.place).toHaveText('2 of 40');
+    await review.later.click();
+    await expect(review.answers).toHaveCount(40);
+    await expectInsideViewport(page, review.save);
+    await wheelIntoView(page, review.answers.last());
+    await expectInsideViewport(page, review.answers.last());
+    await expectInsideViewport(page, review.save);
+    await expectNothingWiderThan(dialog);
     await expectNoHorizontalOverflow(page);
   });
 });

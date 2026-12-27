@@ -446,7 +446,7 @@ test.describe('First run', () => {
       .getByRole('button', {name: 'View'})
       .click();
     await expect(addData.heading('Statement imported')).toBeVisible();
-    await addData.root.getByRole('button', {name: 'Done'}).click();
+    await addData.root.getByRole('button', {name: 'Go to Home'}).click();
     await expect(addData.root).toBeHidden();
     await expectImportedRows(page);
   });

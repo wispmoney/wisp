@@ -8,6 +8,7 @@ export function duplicates(page: Page) {
     question: heading('Is this the same payment?'),
     inFile: root.getByRole('group', {name: /^In the file/}),
     place: root.getByText(/^[\d,]+ of [\d,]+$/),
+    onlyMatch: root.getByRole('group', {name: /^(Already in Wisp|Your bank also sent)$/}),
     matches: root.getByRole('radio'),
     match: (name: string | RegExp) => root.getByRole('radio', {name}),
     same: root.getByRole('button', {name: "It's this one"}),
