@@ -7,11 +7,10 @@ import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
 
 import {type BulkDraft, knowsEveryRow, taggedRows} from './bulk-draft';
 
-function taggedNote(count: number | undefined) {
-  if (count === undefined) return 'Some may already have this tag';
-  if (count === 0) return undefined;
-  return `${count.toLocaleString()} already ${count === 1 ? 'has' : 'have'} this tag`;
-}
+const UNCOUNTED = 'Some may already have this tag';
+
+const tagged = (count: number) =>
+  `${count.toLocaleString()} already ${count === 1 ? 'has' : 'have'} this tag`;
 
 export function BulkTagStep({
   draft,
@@ -23,13 +22,22 @@ export function BulkTagStep({
   onChoose: (tag: Tag) => void;
 }) {
   const {tags} = useGetTags();
-  const {tag, filters, matching, saves} = draft;
+  const {tag, filters, matching, saves, selected} = draft;
   const isKnown = knowsEveryRow(draft);
   const counted = useTaggedCount(isKnown ? null : filters, matching, tag?.id);
+  const note = () => {
+    if (!tag) return undefined;
+    const count = isKnown ? taggedRows(draft, tag) : counted;
+    if (count === undefined) return UNCOUNTED;
+    return count > 0 ? tagged(count) : undefined;
+  };
   return (
     <FindOrAddTag
       value={tag?.id ?? null}
-      noteOnChosen={tag ? taggedNote(isKnown ? taggedRows(draft, tag) : counted) : undefined}
+      noteOnChosen={{
+        text: note(),
+        room: isKnown ? [tagged(selected)] : [UNCOUNTED, tagged(selected)],
+      }}
       onValueChange={(id) => onChoose(tags!.find((known) => known.id === id)!)}
       onCreated={(created) => {
         const now = latest().draft;

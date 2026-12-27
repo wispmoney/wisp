@@ -406,12 +406,18 @@ for (const width of [320, 390, 1000, 1440])
       await page.setViewportSize({width, height: 844});
       await withTransactions(
         bankData,
-        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TRIP] : []})),
+        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TRIP] : [WORK]})),
       );
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
       const search = page.getByRole('combobox', {name: 'Find or add a tag'});
-      const places = placesIn(bulk.sheet, bulk.save, search);
+      const places = placesIn(
+        bulk.sheet,
+        bulk.save,
+        search,
+        bulk.sheet.getByRole('option').first(),
+        bulk.sheet.getByRole('option').last(),
+      );
       await bulk.start();
       await bulk.all.click();
       await at(page, async () => {

@@ -5,6 +5,7 @@ import {cn} from '@/utils/cn';
 
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {LineBone} from './line-bone';
+import {WidestLabel} from './widest-label';
 
 export const CHOICE =
   'row-surface flex min-h-choice w-full items-center gap-3 py-1.5 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:opacity-50';
@@ -92,6 +93,7 @@ export function ChoiceLabel({
   cut = false,
   failure,
   note,
+  noteRoom,
   children,
 }: {
   mark?: ReactNode;
@@ -99,13 +101,15 @@ export function ChoiceLabel({
   cut?: boolean;
   failure?: FailureInPlace;
   note?: string;
+  noteRoom?: string[];
   children: ReactNode;
 }) {
+  const hasNote = note !== undefined || noteRoom !== undefined;
   const label = (
     <span
       className={cn(
         'min-w-0',
-        note === undefined && 'flex-1',
+        !hasNote && 'flex-1',
         cut ? 'truncate' : 'wrap-anywhere',
         checked && 'text-action',
       )}
@@ -122,12 +126,18 @@ export function ChoiceLabel({
   return (
     <>
       {mark}
-      {note === undefined ? (
+      {!hasNote ? (
         label
       ) : (
         <span className='flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3'>
           {label}
-          <span className='text-detail text-ink-quiet tabular-nums'>{note}</span>
+          <WidestLabel
+            holdsHeight
+            labels={noteRoom ?? []}
+            className='text-detail text-ink-quiet tabular-nums'
+          >
+            {note}
+          </WidestLabel>
         </span>
       )}
     </>
