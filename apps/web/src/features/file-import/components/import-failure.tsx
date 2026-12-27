@@ -5,7 +5,7 @@ import {StepPanel} from '@/components/core/step-panel';
 import {describeFailure} from '@/components/shared/load-failure';
 
 import {plural} from '../utils/import-format';
-import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
+import {type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {FileName} from './file-choice';
 import {FileWords} from './file-words';
 
@@ -32,7 +32,7 @@ export function ImportProblem({
   useEffect(() => {
     if (!box.current!.matches(':focus-within')) box.current!.focus();
   }, [failure]);
-  const {title, file, count, text, code} = problemWords(
+  const {title, file, count, text} = problemWords(
     failure,
     refused,
     files.length > 0 ? 'files' : null,
@@ -49,7 +49,6 @@ export function ImportProblem({
       tone={offersColumns(failure) ? 'action' : 'negative'}
       title={title}
       detail={named()}
-      note={failureMark(failure, code)}
       {...panel}
     >
       {text}

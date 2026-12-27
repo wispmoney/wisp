@@ -68,12 +68,7 @@ export function ReviewStep({
       />
       {impact.isPending && !impact.isPaused && !failure && <RowBones count={2} />}
       {failure && online && (
-        <FailedLoad
-          showsCode
-          titleAs='h3'
-          title="Couldn't find similar transactions"
-          failure={failure}
-        />
+        <FailedLoad titleAs='h3' title="Couldn't find similar transactions" failure={failure} />
       )}
       {rows.length > 0 && (
         <div role='group' aria-labelledby='similar-heading' className='flex flex-col'>

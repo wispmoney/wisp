@@ -185,7 +185,6 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
     return {
       kind: 'failed',
       error: error.reason,
-      failedAt: Date.now(),
       toasted: false,
       mayHaveArrived: true,
     };
@@ -200,7 +199,6 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
   return {
     kind: 'failed',
     error,
-    failedAt: Date.now(),
     toasted: error instanceof HttpError && error.toasted,
   };
 }

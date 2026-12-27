@@ -38,7 +38,7 @@ export function ImportsList({
     );
   if (imports.length === 0)
     return (
-      <p className='py-3 font-text text-copy text-pretty text-ink-quiet'>
+      <p className='py-3 font-text text-copy text-balance text-ink-quiet'>
         No imports yet. Import a statement file from your bank to add its transactions.
       </p>
     );

@@ -343,7 +343,6 @@ export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
       <FailedLoad
         size='page'
         titleAs='h3'
-        showsCode
         title="Couldn't load this transaction"
         failure={failure}
       />

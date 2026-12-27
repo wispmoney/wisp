@@ -23,7 +23,7 @@ function Words({kind, title, text, action}: FormMessageContent) {
       <span className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-4', tone)}>
         <Icon aria-hidden className='icon-stroke' />
       </span>
-      <span className='min-w-0 flex-1 text-pretty wrap-anywhere'>
+      <span className='min-w-0 flex-1 text-balance wrap-anywhere'>
         {title && <span className={cn('block font-medium', tone)}>{title}</span>}
         <span className={cn('block', !title && kind === 'failure' && tone)}>{text}</span>
         {action && <span className='flex flex-wrap gap-x-6'>{action}</span>}

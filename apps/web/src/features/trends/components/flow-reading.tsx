@@ -186,7 +186,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
           },
         },
       }}
-      failed={failure && <FailedLoad showsCode title={view.failed} failure={failure} />}
+      failed={failure && <FailedLoad title={view.failed} failure={failure} />}
       above={(picked) => (
         <ReadingLabel note={<UncountedNote figures={figures} part={PART} />}>
           {labelOf(picked)}

@@ -65,12 +65,7 @@ export function AccountChooser({
     >
       {failure && (
         <div className='py-3'>
-          <FailedLoad
-            title="Couldn't load bank accounts"
-            titleAs='h3'
-            showsCode
-            failure={failure}
-          />
+          <FailedLoad title="Couldn't load bank accounts" titleAs='h3' failure={failure} />
         </div>
       )}
       {!failure && accounts?.length === 0 && (

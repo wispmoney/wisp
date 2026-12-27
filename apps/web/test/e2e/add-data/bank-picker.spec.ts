@@ -16,7 +16,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
-import {CHECKING, importSummary, mockFileImport, sentForm} from '../../utils/file-import';
+import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
@@ -378,14 +378,14 @@ test.describe('the bank picker in Add data', () => {
     const country = sheet.getByRole('button', {name: 'Country Netherlands'});
     await expect(country).toBeFocused();
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
-    await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
-    await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
 
     const name = sheet.getByLabel('Bank name');
     await name.press('Enter');
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
     await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
+    await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
 
     const again = sheet.getByRole('button', {name: 'Try again'});
     const still = [sheet.getByRole('heading', {level: 1}), addDataPage(page).back];
@@ -411,18 +411,43 @@ test.describe('the bank picker in Add data', () => {
     }
     await expect(sheet.getByRole('heading', {name: 'Sent'})).toBeFocused();
     await expect(sheet.getByText("You won't get a reply.")).toBeVisible();
-    const sent = {
+    const sent = (fileTypes: CreateBankRequest['fileTypes']) => ({
       contentType: 'application/json',
-      body: {
-        bankName: 'Example Regional Bank',
-        country: 'NL',
-        fileTypes: ['csv', 'excel'],
-      } satisfies CreateBankRequest,
-    };
-    expect(requests).toEqual([sent, sent]);
+      body: {bankName: 'Example Regional Bank', country: 'NL', fileTypes},
+    });
+    expect(requests).toEqual([sent([]), sent(['csv', 'excel'])]);
 
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
+  });
+
+  test('a mouse press in a search field rings only the field, and an arrow key marks the row that Enter takes', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await mockFileImport(page, {uploads: [refused({code: 'pdf_not_supported', file: 1})]});
+    await page.goto('/add-data?step=file');
+    const {root} = addDataPage(page);
+    await statementImport(page).fileInput.setInputFiles([statementFile('statement.pdf', 'PDF')]);
+    await root.getByRole('button', {name: 'Tell us your bank'}).click();
+    await root.getByRole('button', {name: 'Country Netherlands'}).click();
+    const countries = page.getByRole('dialog', {name: 'Country', exact: true});
+    const search = countries.getByRole('combobox', {name: 'Search countries'});
+    const marked = countries.locator('[role=option][data-highlighted]');
+    const ring = () => marked.evaluate((row) => getComputedStyle(row, '::before').outlineStyle);
+    await search.click();
+    await expect(search).toBeFocused();
+    await expect(marked).toHaveText('Netherlands');
+    expect(await ring()).toBe('none');
+    await search.press('ArrowDown');
+    await expect.poll(ring).toBe('solid');
+    await search.blur();
+    await expect(marked).toHaveCount(0);
+    await search.focus();
+    await expect.poll(ring).toBe('solid');
+    const next = await marked.textContent();
+    await search.press('Enter');
+    await expect(root.getByRole('button', {name: `Country ${next}`})).toBeFocused();
   });
 });
 
