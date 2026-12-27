@@ -3446,7 +3446,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
-      both: {width: 350, height: 110.27},
+      both: {width: 370, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {

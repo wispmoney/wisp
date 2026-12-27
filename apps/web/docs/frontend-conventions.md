@@ -125,7 +125,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
-- How far a list has loaded lives in the history entry (`src/hooks/use-grown-list.ts`). Each list on a page has its own place name; a second name is what the list shows, and a new one starts it over.
+- How far a list has loaded lives in the history entry (`src/hooks/use-grown-list.ts`). Each list on a page has its own place name.
 - An opened item (a transaction, a merchant) lives in search: push from another page, `replace` when switching.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
@@ -145,7 +145,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.
-- A read that a write waits for is a plain request with `failsInPlace`, never `fetchQuery` or `refetch`: a query pauses offline, and the write would wait with it.
+- A read that a write waits for is a plain request with `failsInPlace`: a query pauses offline.
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.
 
