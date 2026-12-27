@@ -3,9 +3,8 @@ import {useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
-import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
-import {periodSearch} from '@/features/banking/utils/shown-period';
+import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -18,10 +17,8 @@ import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {TrendsSearch} from '../types/trends-search';
-import {periodOnTab, tabSearch} from '../utils/trends-links';
-import {CashFlowReport} from './cash-flow-report';
 import {MerchantSheet} from './merchant-details';
-import {SpendingReport} from './spending-report';
+import {PeriodReport} from './period-report';
 import {TrendsGate} from './trends-gate';
 import {TrendsHeader, TrendsTitle} from './trends-header';
 
@@ -61,10 +58,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
       <TrendsGate title={<TrendsTitle />}>
         <TrendsReport search={search} onChange={change} onMerchantClose={closeMerchant} />
       </TrendsGate>
-      <MerchantSheet
-        id={search.tab === 'cash' ? undefined : search.merchant}
-        onClose={closeMerchant}
-      />
+      <MerchantSheet id={search.view ? undefined : search.merchant} onClose={closeMerchant} />
     </PageFrame>
   );
 }
@@ -79,19 +73,19 @@ function TrendsReport({
   onMerchantClose: () => void;
 }) {
   const today = useLocalDate();
-  const ownStartDay = useMonthStartDay();
-  const {period, startDay} = periodOnTab(search, {today, startDay: ownStartDay});
+  const startDay = useMonthStartDay();
+  const calendar = {today, startDay};
+  const period = shownPeriod(search, calendar);
   const {accounts} = search;
   const choice: ReportChoice = {accounts, period: period.query};
-  const isCash = search.tab === 'cash';
-  const categories = useCategories(today, choice, !isCash);
+  const categories = useCategories(today, choice);
   const {history} = useHistoryMonths(today);
   const firstMonth = history?.months[0];
   const prefetch = usePrefetchReport(today);
   useFocusOpener();
   const [pinned, setPinned] = useState<HTMLElement | null>(null);
   const [columns, setColumns] = useState<HTMLElement | null>(null);
-  const room = useKeptRoom(JSON.stringify([choice, today, isCash]));
+  const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
   const header = (
     <TrendsHeader
@@ -101,42 +95,26 @@ function TrendsReport({
       startDay={startDay}
       firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
       accounts={accounts}
-      tab={search.tab}
+      view={search.view ?? 'spending'}
       onPeriod={(next) => onChange({...periodSearch(next), day: undefined})}
       onAccounts={(next) => onChange({accounts: next, day: undefined})}
-      onTab={(next) => onChange({...tabSearch(next, period, ownStartDay), day: undefined})}
-      onAboutToOpen={(next) => {
-        if (!isCash) prefetch.report({accounts, period: next.query}, search.by);
-      }}
+      onView={(view) => onChange({view, merchant: undefined})}
+      onAboutToOpen={(next) => prefetch.report({accounts, period: next.query}, search.by)}
     />
   );
   return (
     <PageColumns
       ref={setColumns}
       minHeight={room.minHeight}
-      className={isCash ? 'wide:grid-cols-1' : undefined}
       main={
         <>
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              {isCash ? (
-                // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
-                <TooltipProvider delayDuration={300}>
-                  <CashFlowReport
-                    period={period}
-                    today={today}
-                    accounts={accounts}
-                    compare={search.compare}
-                    onChange={onChange}
-                  />
-                </TooltipProvider>
-              ) : (
-                <SpendingReport
-                  {...{columns, room, today, startDay, period, choice, search, categories}}
-                  {...{onChange, onMerchantClose}}
-                />
-              )}
+              <PeriodReport
+                {...{columns, room, calendar, period, choice, search, categories}}
+                {...{onChange, onMerchantClose}}
+              />
             </div>
           </GroupTop>
         </>

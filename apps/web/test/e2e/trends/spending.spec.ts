@@ -31,7 +31,6 @@ import {
   expectSpent,
   spentFigure as figure,
   groupBy,
-  leftOverFigure,
   listedDates,
   openTrends,
   pickComparison,
@@ -357,11 +356,6 @@ test('Back from another period, other accounts and the other tab returns to the 
   await accounts.getByRole('button', {name: /^Show/}).click();
   await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
   await expect(label).toHaveText('Spent');
-  await page.goBack();
-  await expect(label).toHaveText('Spent, to 1 Mar');
-
-  await showTab(page, 'Cash flow').click();
-  await expect(leftOverFigure(page)).toBeVisible();
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');
 });

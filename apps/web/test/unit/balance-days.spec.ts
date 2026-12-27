@@ -25,7 +25,7 @@ const trend = (
   baseCurrency: 'EUR',
   interval,
   periods,
-  scope: reportScope(periods[0]?.start ?? null, periods.at(-1)?.end ?? null),
+  scope: reportScope(periods[0]?.start ?? null, periods[periods.length - 1]?.end ?? null),
 });
 
 const TODAY = '2026-11-05';
@@ -37,12 +37,15 @@ test('the line has day ends for up to 92 days, week ends for up to 104 weeks, el
     balanceInterval(periodOf({interval: 'custom', period, to}));
   expect(balanceInterval(periodOf({}))).toBe('day');
   expect(balanceInterval(periodOf({interval: 'quarter', period: '2026-07-01'}))).toBe('day');
-  expect(balanceInterval(periodOf({interval: 'year'}))).toBe('month');
+  expect(balanceInterval(periodOf({interval: 'year', period: '2026-01-01'}))).toBe('month');
   expect(own('2026-07-01', '2026-09-30')).toBe('day');
   expect(own('2026-07-01', '2026-10-01')).toBe('week');
   expect(own('2024-10-07', '2026-10-04')).toBe('week');
   expect(own('2024-10-06', '2026-10-03')).toBe('month');
 });
+
+const covered = (...days: [date: string, known: boolean][]) =>
+  days.map(([date, known]) => ({date, known}));
 
 test('a balance stands on every day that knows the same accounts as the last one, and on no other', () => {
   const {days, counted} = balanceDays(
@@ -52,10 +55,18 @@ test('a balance stands on every day that knows the same accounts as the last one
       at('2026-10-03', '2026-10-03', '300.00'),
       at('2026-10-04', '2026-10-04', '250.50'),
     ]),
-    {compared: 20_000},
+    covered(
+      ['2026-09-30', true],
+      ['2026-10-01', true],
+      ['2026-10-02', true],
+      ['2026-10-03', true],
+      ['2026-10-04', true],
+      ['2026-10-05', false],
+    ),
+    20_000,
   );
-  expect(days.map(({through}) => through)).toEqual([null, null, 30_000, 25_050]);
-  expect(days.map(({known}) => known)).toEqual([false, false, true, true]);
+  expect(days.map(({through}) => through)).toEqual([null, null, null, 30_000, 25_050, null]);
+  expect(days.map(({known}) => known)).toEqual([false, false, false, true, true, false]);
   expect(counted).toMatchObject({date: '2026-10-04', compared: 20_000});
 });
 
@@ -66,7 +77,8 @@ test('days no data covers have no balance, and a month end stands for all its da
       at('2026-09-01', '2026-09-30', '200.00'),
       at('2026-10-01', '2026-10-31', '300.00'),
     ]),
-    {compared: null, isUncovered: (date) => date === '2026-09-30'},
+    covered(['2026-08-31', true], ['2026-09-30', false], ['2026-10-31', true]),
+    null,
   );
   expect(days.map(({from, date, through}) => [from, date, through])).toEqual([
     ['2026-08-01', '2026-08-31', 10_000],
@@ -105,7 +117,7 @@ test('a balance is compared with the end of the period before, or the same day o
     previous: '2024-12-31',
     lastYear: undefined,
   });
-  expect(days({interval: 'year'}, TODAY)).toEqual({
+  expect(days({interval: 'year', period: '2026-01-01'}, TODAY)).toEqual({
     previous: '2025-12-31',
     lastYear: '2025-11-05',
   });

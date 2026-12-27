@@ -1,4 +1,5 @@
 import {
+  type BankTransactionCashFlowFilterValue,
   type ReportScope,
   SPENDING_COMPARISONS,
   type ScopedSpendingPace,
@@ -9,24 +10,12 @@ import {daysAfter} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 
 import type {BankTransactionSearchParams} from '../types/bank-transaction';
-import {flowDrill} from './drill-links';
+import {periodDrill} from './drill-links';
+import type {Comparison, ReadingDay, ReadingDays} from './reading-days';
 
-export type SpendingDay = {
-  day: number;
-  date: string;
-  known: boolean;
-  through: number | null;
-  only: number | null;
-  compared: number | null;
-};
+export type SpendingDay = ReadingDay & {day: number};
 
-export type Comparison = 'compared' | 'missing-days' | 'too-little-history' | 'unknown';
-
-export type SpendingDays = {
-  days: SpendingDay[];
-  counted: SpendingDay | null;
-  comparison: Comparison;
-};
+export type SpendingDays = ReadingDays<SpendingDay>;
 
 export function comparedPace(pace: ScopedSpendingPace, against: SpendingComparison) {
   if (against === 'usual') {
@@ -49,6 +38,12 @@ export function comparedPace(pace: ScopedSpendingPace, against: SpendingComparis
   );
 }
 
+export function newAccountsOf(pace: ScopedSpendingPace, against: SpendingComparison) {
+  const {start, scope} = pace;
+  const compareFrom = [start, ...(comparedPace(pace, against)?.starts ?? [])].sort()[0];
+  return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
+}
+
 const SMALLEST_ROOM_CENTS = 999_999_999;
 
 export const comparedCents = (paces: ScopedSpendingPace[]) =>
@@ -68,6 +63,11 @@ const NOTABLE_OF_PERIOD = 0.005;
 export const isNotableAgainst = (cents: number, wholePeriod: number) =>
   cents !== 0 && Math.abs(cents) >= Math.abs(wholePeriod) * NOTABLE_OF_PERIOD;
 
+export const hasEndedWhole = (
+  {spending, daily, daysInMonth, end}: ScopedSpendingPace,
+  today: string,
+) => spending !== null && daily.length === daysInMonth && end < today;
+
 export function spendingDays(
   pace: ScopedSpendingPace,
   {against, today}: {against: SpendingComparison; today: string},
@@ -81,7 +81,7 @@ export function spendingDays(
   const comparison = comparisonOf();
   const unknown = (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to);
   const counted = pace.spending === null ? 0 : pace.daily.length;
-  const isComplete = counted === pace.daysInMonth && pace.end < today;
+  const isComplete = hasEndedWhole(pace, today);
   const comparedAt = (day: number) =>
     isComplete && day === counted ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
@@ -108,13 +108,15 @@ export const chosenAccounts = (
   chosen: string[] | undefined,
 ): TransactionsSearch => (chosen ? {bankAccountIds: scope.bankAccountIds} : {});
 
-export function spendingLinks(
+export function flowLinks(
+  flows: BankTransactionCashFlowFilterValue[],
   pace: ScopedSpendingPace,
   date: string,
   chosen: string[] | undefined,
 ) {
   const rule = (from: string): TransactionsSearch => ({
-    ...flowDrill('SPENDING', from, date),
+    ...periodDrill(from, date),
+    cashFlows: flows,
     ...chosenAccounts(pace, chosen),
   });
   return {through: rule(pace.start), only: rule(date)};

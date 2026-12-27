@@ -47,7 +47,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
+import {chosenAddress, merchantIdOf, shownPeriod, viewed} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -206,20 +206,23 @@ const SPENDING_VIEWS = [
   },
 ] as const;
 
-const CASH_FLOW_VIEWS = [
-  {view: 'month', address: '', month: /^November 2026/},
-  {view: 'year', address: '&interval=year&period=2025-01-01', month: /^June 2025/},
+const OTHER_VIEWS = [
+  {view: 'income', address: '&period=2026-10-01', rows: 'From whom'},
+  {view: 'income', address: '&interval=year&period=2026-01-01', rows: 'From whom'},
+  {view: 'left-over', address: '', rows: 'In and out'},
+  {view: 'left-over', address: '&period=2026-10-01', rows: 'In and out'},
+  {view: 'balance', address: '&interval=year&period=2025-01-01', rows: 'By account'},
 ] as const;
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
   const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year|period)$/}));
   const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
-  const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
+  const [spending, balance] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
   expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
-  expect.soft(cash.y).toBe(spending.y);
-  expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
-  expect.soft(spending.width).toBeGreaterThan(width / 3);
+  expect.soft(balance.y).toBe(spending.y);
+  expect.soft(Math.abs(balance.width - spending.width)).toBeLessThanOrEqual(1);
+  expect.soft(spending.width).toBeGreaterThan(width / 5);
 }
 
 async function expectPeriodControlsFit(page: Page, width: number) {
@@ -257,20 +260,6 @@ async function pickPeriodFits(page: Page) {
   await expect(choices).toHaveCount(0);
 }
 
-async function hoverAfresh(target: Locator) {
-  await target.page().mouse.move(0, 0);
-  await target.hover();
-}
-
-async function readLastMonth(months: Locator, month: RegExp, width: number) {
-  const {width: section} = await boxOf(months);
-  if (section >= 12 * 44) await hoverAfresh(months.getByRole('link', {name: month}));
-  else await months.getByRole('slider').press('End');
-  const read = await boxOf(months.getByText(/^(\w+ \d{4})( · so far)?Left over/));
-  expect.soft(read.x).toBeGreaterThanOrEqual(0);
-  expect.soft(read.x + read.width).toBeLessThanOrEqual(width);
-}
-
 const merchantDetails = (page: Page, width: number) =>
   width >= 1024
     ? page.getByRole('complementary', {name: 'Merchant', exact: true})
@@ -292,7 +281,7 @@ async function expectCategoryDetailsPlaced(page: Page, spending: Locator, width:
   else expect(side.y).toBeGreaterThan(main.y + main.height);
 }
 
-type Layout = {name: string; extreme: 'month' | 'year'; width: number; theme: 'light' | 'dark'};
+type Layout = {name: string; width: number; theme: 'light' | 'dark'};
 
 async function openLayout(page: Page, {name, width, theme}: Layout) {
   const errors: string[] = [];
@@ -332,33 +321,28 @@ async function expectSpendingTabFits(
   expect(errors).toEqual([]);
 }
 
-async function expectCashFlowTabFits(
-  page: Page,
-  layout: Layout,
-  {view, address, month}: (typeof CASH_FLOW_VIEWS)[number],
-) {
-  const {width, theme, extreme} = layout;
+async function expectViewsFit(page: Page, layout: Layout) {
+  const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  await page.goto(`/trends?tab=cash${address}`);
-  const flow = page.getByRole('region', {name: /^Where your money went/});
-  const months = page.getByRole('region', {name: 'Left over each month'});
-  await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
-  await expect(page.getByTestId('balance-line')).toBeVisible();
-  await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
-  await expectFits(page, theme, width);
-  await capture(`trends-cash-flow-${view}`);
-  const inside = async () => {
-    await readLastMonth(months, month, width);
-    expect.soft(await outside(months, 'li, li span')).toEqual([]);
-    expect.soft(await outside(flow, 'h2, p, li, li span')).toEqual([]);
-    await page.keyboard.press('Escape');
-  };
-  await inside();
-  await atLargeText(page, async () => {
-    await expectNoHorizontalOverflow(page);
-    expect.soft(await brokenAmounts(page)).toEqual([]);
+  for (const [index, {view, address, rows}] of OTHER_VIEWS.entries()) {
+    await page.goto(`/trends?view=${view}${address}`);
+    const breakdown = page.getByRole('region', {name: rows});
+    const reading = viewed(page, view).region;
+    await expect(breakdown.getByRole('listitem').first()).toBeVisible();
+    await expectFits(page, theme, width);
+    await expectPhoneHeading(page, width);
+    await capture(`trends-${view}-${index}`);
+    const inside = async () => {
+      expect.soft(await outside(breakdown, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await outside(reading, 'p, a, button')).toEqual([]);
+    };
     await inside();
-  });
+    await atLargeText(page, async () => {
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenAmounts(page)).toEqual([]);
+      await inside();
+    });
+  }
   expect(errors).toEqual([]);
 }
 
@@ -440,7 +424,7 @@ const demoTrends = () =>
 
 for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
-    const layout: Layout = {name: 'demo', extreme: 'year', width, theme};
+    const layout: Layout = {name: 'demo', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
       await bankData(demoTrends());
@@ -451,9 +435,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
         expectSpendingTabFits(page, layout, spending));
 
-    for (const cashFlow of CASH_FLOW_VIEWS)
-      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
-        expectCashFlowTabFits(page, layout, cashFlow));
+    test('as income, left over and balance', ({page}) => expectViewsFit(page, layout));
 
     test('on the spending tab for the days with the longest name, of chosen accounts with long names', async ({
       page,
@@ -487,7 +469,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
 
   test.describe(`Trends fits worst-case data at ${width}px in ${theme}`, () => {
     test.use(MOCKED);
-    const layout: Layout = {name: 'worst-case', extreme: 'month', width, theme};
+    const layout: Layout = {name: 'worst-case', width, theme};
 
     test.beforeEach(({page}) => mockWorstTrends(page));
 
@@ -495,9 +477,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
         expectSpendingTabFits(page, layout, spending));
 
-    for (const cashFlow of CASH_FLOW_VIEWS)
-      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
-        expectCashFlowTabFits(page, layout, cashFlow));
+    test('as income, left over and balance', ({page}) => expectViewsFit(page, layout));
 
     test('in a merchant’s details', ({page}) =>
       expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));

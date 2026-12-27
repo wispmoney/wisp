@@ -33,13 +33,48 @@ export function spent(page: Page) {
     chart: figure.getByRole('slider', {name: 'Spending up to and including the day'}),
   };
 }
-export async function expectSpent(page: Page, label: string, amount: string, delta: string) {
+export async function expectSpent(
+  page: Page,
+  label: string,
+  amount: string,
+  delta: string | RegExp,
+) {
   const figure = spent(page);
   await expect(figure.amount).toHaveText(amount);
   await expect(figure.label).toHaveText(label);
   await expect(figure.delta).toHaveText(delta);
 }
-export const leftOverFigure = (page: Page) => page.getByRole('region', {name: /^Left over in /});
+const VIEWS = {
+  income: {region: /^Income in /, label: /^Income/},
+  'left-over': {region: /^Left over in /, label: /^(Left over( so far.*)?|To .*)$/},
+  balance: {region: /^Balance in /, label: /^Balance/},
+} as const;
+export function viewed(page: Page, view: keyof typeof VIEWS) {
+  const {region, label} = VIEWS[view];
+  const figure = page.getByRole('region', {name: region});
+  const paragraphs = figure.getByRole('paragraph');
+  return {
+    region: figure,
+    label: paragraphs.filter({hasText: label}),
+    amount: figure.getByText(/^-?[€$][\d,.]+$/).first(),
+    figureLink: figure.getByRole('link', {name: / up to and including /}),
+    delta: paragraphs.filter({hasText: /\b(than|as|with|once|ends on|missing)\b/}),
+    chart: figure.getByRole('slider'),
+    dayLink: figure.getByRole('link', {name: /^(Only|Transactions,) /}),
+  };
+}
+export async function expectViewed(
+  page: Page,
+  view: keyof typeof VIEWS,
+  [label, amount, delta]: [label: string, amount: string, delta: string | RegExp],
+) {
+  const figure = viewed(page, view);
+  await expect(figure.amount).toHaveText(amount);
+  await expect(figure.label).toHaveText(label);
+  await expect(figure.delta).toHaveText(delta);
+}
+export const breakdownRows = (page: Page, name: 'From whom' | 'In and out' | 'By account') =>
+  page.getByRole('region', {name}).getByRole('listitem');
 export const categoryFigures = (page: Page) =>
   page.getByRole('region', {name: 'Spending'}).getByRole('term').locator('..');
 export const byCategory = (page: Page) => page.getByRole('region', {name: 'By category'});
@@ -55,7 +90,7 @@ export async function merchantIdOf(page: Page, name: string) {
 export const byTag = (page: Page) => page.getByRole('region', {name: 'By tag'});
 export const groupBy = (page: Page, name: string) =>
   page.getByRole('tablist', {name: 'Group by'}).getByRole('tab', {name});
-export const showTab = (page: Page, name: 'Spending' | 'Cash flow') =>
+export const showTab = (page: Page, name: 'Spending' | 'Income' | 'Left over' | 'Balance') =>
   page.getByRole('tablist', {name: 'Show'}).getByRole('tab', {name});
 
 export async function listedDates(page: Page, open: () => Promise<void>) {

@@ -13,10 +13,10 @@ test.use({
 
 const CHARTS = [
   {
-    name: "a month of Trends' left over chart",
-    address: '/trends?tab=cash',
+    name: "a month of a category's chart",
+    address: '/trends/categories/GROCERIES',
     frame: (page: Page) =>
-      page.getByRole('region', {name: 'Left over each month'}).getByRole('link', {name: /^July/}),
+      page.getByRole('list', {name: /^Spent per month/}).getByRole('link', {name: /^July/}),
     across: 0.5,
     opens: /[?&]period=2026-07/,
   },

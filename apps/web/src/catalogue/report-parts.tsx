@@ -331,14 +331,21 @@ function AnotherYear() {
 }
 
 const ACCOUNTS: ReportAccount[] = [
-  {id: 'daily', name: 'Daily account', bankName: 'Example Bank', freshness: 'Synced 5 min ago'},
+  {
+    id: 'daily',
+    name: 'Daily account',
+    bankName: 'Example Bank',
+    currency: 'EUR',
+    freshness: 'Synced 5 min ago',
+  },
   {
     id: 'savings',
     name: 'Savings account',
     bankName: 'Sample Savings',
+    currency: 'EUR',
     freshness: 'Imported · up to 2 Oct',
   },
-  {id: 'long', name: LONG_NAME, bankName: null, freshness: 'Imported'},
+  {id: 'long', name: LONG_NAME, bankName: null, currency: 'EUR', freshness: 'Imported'},
 ];
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
 const nothing = () => undefined;

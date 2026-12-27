@@ -109,12 +109,24 @@ export function comparisonLabel({interval}: ShownPeriod, value: SpendingComparis
   return labels[value];
 }
 
-export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
-  if (value === 'usual') return 'usual';
+export const comparisonChoices = (period: ShownPeriod) =>
+  comparisonsOf(period).map((value) => ({value, label: comparisonLabel(period, value)}));
+
+export function comparedPeriod(
+  period: ShownPeriod,
+  value: Exclude<SpendingComparison, 'usual'>,
+  calendar: Calendar,
+) {
   const inYear = period.interval === 'quarter' ? 4 : 12;
   const steps = value === 'previous' ? 1 : inYear;
   let earlier = period;
   for (let step = 0; step < steps; step++) earlier = besidePeriod(earlier, -1, calendar);
+  return earlier;
+}
+
+export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
+  if (value === 'usual') return 'usual';
+  const earlier = comparedPeriod(period, value, calendar);
   return value === 'previous' && isCalendarMonth(earlier)
     ? format(parseISO(earlier.start), 'MMMM')
     : earlier.name;

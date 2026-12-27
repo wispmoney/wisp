@@ -1,22 +1,46 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {type DayFlows, flowDays} from '../../src/features/trends/utils/flow-days';
+import {flowDays} from '../../src/features/trends/utils/flow-days';
 import {april} from '../data/spending-pace.data';
 
-const flows = (days: Record<string, [income: number, spending: number]>): DayFlows =>
-  new Map(Object.entries(days).map(([date, [income, spending]]) => [date, {income, spending}]));
+type Money = Record<number, [income: number, spending: number]>;
 
-const APRIL = flows({'2026-04-01': [0, 120_000], '2026-04-25': [300_000, 5_000]});
-const MARCH = {
-  start: '2026-03-01',
-  end: '2026-03-31',
-  flows: flows({'2026-03-01': [1_000, 0], '2026-03-29': [2_000, 500], '2026-03-31': [4_000, 0]}),
-};
+function withFlows(pace: ScopedSpendingPace, money: Money): ScopedSpendingPace {
+  const days = Object.entries(money).map(([day, [income, spending]]) => ({
+    day: Number(day),
+    income,
+    spending,
+  }));
+  return {
+    ...pace,
+    daily: pace.daily.map(({day, cumulative}) => ({
+      day,
+      cumulative,
+      spending: `${days.find((one) => one.day === day)?.spending ?? 0}`,
+    })),
+    incomeDays: days.map(({day, income}) => ({day, income: `${income}`})),
+  };
+}
+
+const daysLong = (length: number) =>
+  Array.from({length}, (_, index) => ({day: index + 1, spending: '0', cumulative: '0'}));
+
+const year = (start: string, end: string, length: number, money: Money) =>
+  withFlows(
+    {...april(30), interval: 'year', start, end, daysInMonth: 365, daily: daysLong(length)},
+    money,
+  );
+
+const APRIL: Money = {1: [0, 1200], 25: [3000, 50]};
+const MARCH = withFlows(
+  {...april(30), start: '2026-03-01', end: '2026-03-31', daily: daysLong(31)},
+  {1: [10, 0], 29: [20, 5], 31: [40, 0]},
+);
 
 test('income and left over add up day by day, through days without transactions', () => {
   const read = (flow: 'income' | 'left-over') =>
-    flowDays(april(30), {flow, flows: APRIL, against: 'previous', today: '2026-05-01'}).days;
+    flowDays(withFlows(april(30), APRIL), {flow, against: 'previous', today: '2026-05-01'}).days;
   const income = read('income');
   expect(income[0]).toMatchObject({only: 0, through: 0});
   expect(income[24]).toMatchObject({only: 300_000, through: 300_000});
@@ -29,9 +53,8 @@ test('income and left over add up day by day, through days without transactions'
 
 test('a finished period ends on the whole period before, and its earlier days and a running one on the same day', () => {
   const compared = (through: number, today: string) =>
-    flowDays(april(through), {
+    flowDays(withFlows(april(through), APRIL), {
       flow: 'left-over',
-      flows: APRIL,
       earlier: MARCH,
       against: 'previous',
       today,
@@ -44,36 +67,18 @@ test('a finished period ends on the whole period before, and its earlier days an
 });
 
 test('a running year is compared through the same date, also past a leap day', () => {
-  const year: ScopedSpendingPace = {
-    ...april(30),
-    interval: 'year',
-    start: '2025-01-01',
-    end: '2025-12-31',
-    daysInMonth: 365,
-    daily: Array.from({length: 60}, (_, index) => ({
-      day: index + 1,
-      spending: '0.00',
-      cumulative: '0.00',
-    })),
-  };
-  const {counted} = flowDays(year, {
+  const {counted} = flowDays(year('2025-01-01', '2025-12-31', 60, {}), {
     flow: 'income',
-    flows: flows({}),
-    earlier: {
-      start: '2024-01-01',
-      end: '2024-12-31',
-      flows: flows({'2024-02-29': [100, 0], '2024-03-01': [10, 0], '2024-03-02': [1, 0]}),
-    },
+    earlier: year('2024-01-01', '2024-12-31', 366, {60: [100, 0], 61: [10, 0], 62: [1, 0]}),
     against: 'previous',
     today: '2025-03-01',
   });
-  expect(counted).toMatchObject({date: '2025-03-01', compared: 110});
+  expect(counted).toMatchObject({date: '2025-03-01', compared: 11_000});
 });
 
 test('the usual amount is known for the last counted day only', () => {
-  const {days, comparison} = flowDays(april(20), {
+  const {days, comparison} = flowDays(withFlows(april(20), {}), {
     flow: 'income',
-    flows: APRIL,
     usual: 7_000,
     against: 'usual',
     today: '2026-04-20',
@@ -84,10 +89,8 @@ test('the usual amount is known for the last counted day only', () => {
 });
 
 test('days no data covers have no amount, and what came before them still counts after', () => {
-  const pace = {...april(30), uncovered: [{from: 2, to: 4}]};
-  const {days} = flowDays(pace, {
+  const {days} = flowDays(withFlows({...april(30), uncovered: [{from: 2, to: 4}]}, APRIL), {
     flow: 'left-over',
-    flows: APRIL,
     against: 'usual',
     today: '2026-05-01',
   });

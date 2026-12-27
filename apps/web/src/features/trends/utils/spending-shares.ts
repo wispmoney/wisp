@@ -7,3 +7,5 @@ export function shareLabel(share: number) {
   const percent = Math.round(share * 100);
   return percent === 0 && share > 0 ? '<1%' : `${percent}%`;
 }
+
+export const shareText = (share: number) => (isShare(share) ? shareLabel(share) : undefined);

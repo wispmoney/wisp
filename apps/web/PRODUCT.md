@@ -39,13 +39,13 @@ Everyone has the same app: the same pages, figures and controls. Bank sync is th
 
 ## What each page answers
 
-| Page         | Question                                      |
-| ------------ | --------------------------------------------- |
-| Home         | How is this month going, and what needs me?   |
-| Transactions | Which payments are these, and are they right? |
-| Trends       | How does my spending change, and on what?     |
-| Upcoming     | What is due next?                             |
-| Accounts     | What do I have, and is it up to date?         |
+| Page         | Question                                       |
+| ------------ | ---------------------------------------------- |
+| Home         | How is this month going, and what needs me?    |
+| Transactions | Which payments are these, and are they right?  |
+| Trends       | How do my spending, income and balance change? |
+| Upcoming     | What is due next?                              |
+| Accounts     | What do I have, and is it up to date?          |
 
 A figure belongs on the page whose question it answers, and needs a decision it helps someone make.
 
@@ -53,7 +53,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Transactions.** One list for everything. A figure elsewhere opens it with the filters a person would recognise (`docs/frontend-conventions.md`, "Charts"). The list, its total, its counts, picked rows and export use the same filters.
 
-**Trends.** One period applies to every figure. Spending splits by category, merchant or tag. A tag's share is of all spending, because a transaction can carry several.
+**Trends.** Spending, Income, Left over and Balance share one period, accounts, comparison and day. Spending splits by category, merchant or tag. A tag's share is of all spending, because a transaction can carry several.
 
 **Upcoming.** Expected bills and income, one kind at a time. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on or that was the last one.
 
@@ -67,7 +67,8 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual". A comparison never shows a bare "+€40"; without room it says "€40 more".
-- Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and what is left is named "so far" wherever it shows. The usual left over is the average of the newest complete months before the last month shown, and unknown with too few of them (`usualLeftOver` in `apps/web/src/features/trends/utils/cash-flow-months.ts`).
+- Left over is headlined only for a period that has ended, because late income makes a running one look like a shortfall. There, what came in and went out lead, and what is left is named "so far".
+- Two balances are compared only when both know the same accounts.
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the average of earlier full weeks.
 - A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.

@@ -1,17 +1,14 @@
-import {type NavigateOptions, linkOptions} from '@tanstack/react-router';
+import {linkOptions} from '@tanstack/react-router';
 import {
   type ScopedMerchantRanking,
   type ScopedPeriodSpending,
   type ScopedTagSpending,
 } from '@wisp/contracts';
-import {type MouseEvent, type ReactNode, useEffect} from 'react';
+import {type ReactNode, useEffect} from 'react';
 
-import {FigureRoom} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
-import {LoadedListEnd} from '@/components/core/list-end';
-import {RowList} from '@/components/core/row-list';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
-import {SpendingCategoryMark, SpendingRow} from '@/features/banking/components/spending-row';
+import {SpendingCategoryMark} from '@/features/banking/components/spending-row';
 import {TagMark} from '@/features/banking/components/tag-mark';
 import type {Against} from '@/features/banking/utils/against';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
@@ -20,19 +17,16 @@ import {flowDrill} from '@/features/banking/utils/drill-links';
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {type GrownRows, keptGrownList} from '@/hooks/use-grown-list';
-import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
+import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
-import {longestOf} from '@/utils/figure-text';
 import {formatMoney, toCents} from '@/utils/money';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {TrendsSearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
 import {type SpendingChange, rowChange} from '../utils/spending-changes';
-import {isShare, shareLabel, sharedTotal} from '../utils/spending-shares';
-
-const PART = 'breakdown';
+import {shareText, sharedTotal} from '../utils/spending-shares';
+import {BreakdownText, PART, ReportRows} from './report-rows';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -40,33 +34,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
-type Row = {
-  key: string;
-  label: string;
-  cents: number;
-  mark: ReactNode;
-  share: number | null;
-  change: SpendingChange | null;
-  link: Pick<NavigateOptions, 'to' | 'params' | 'search'>;
-  isOpen?: boolean;
-  onOpen?: () => void;
-};
-
-export function BreakdownText({children}: {children: ReactNode}) {
-  return (
-    <p className='py-3 font-text text-detail text-pretty text-ink-quiet tabular-nums'>{children}</p>
-  );
-}
-
 const NothingSpent = () => <BreakdownText>No spending in this period.</BreakdownText>;
 
 const money = (cents: number, currency: string | null) => formatMoney(cents / 100, currency);
 
 function drawChange(
-  {cents, isNew}: SpendingChange,
+  change: SpendingChange | null,
   currency: string | null,
   comparedWith: string,
 ): {secondValue?: string; wholeSecondValue?: ReactNode} {
+  if (!change) return {};
+  const {cents, isNew} = change;
   if (isNew) return {secondValue: 'New'};
   const more = cents > 0;
   const difference = `${money(Math.abs(cents), currency)} ${more ? 'more' : 'less'}`;
@@ -80,50 +58,6 @@ function drawChange(
       </span>
     ),
   };
-}
-
-function Rows({
-  rows,
-  currency,
-  comparedWith,
-  end,
-}: {
-  rows: Row[];
-  comparedWith: string;
-  currency: string | null;
-  end?: ReactNode;
-}) {
-  const linkFrom = useOpenerLinks(PART);
-  const longest = longestOf(rows.map(({cents}) => ({text: money(cents, currency)})));
-  const press = (row: Row, leave: (event: MouseEvent) => void) => (event: MouseEvent) => {
-    if (!row.onOpen) return leave(event);
-    if (opensNewTab(event)) return;
-    event.preventDefault();
-    row.onOpen();
-  };
-  return (
-    <>
-      <FigureRoom as='column' longest={longest}>
-        <RowList>
-          {rows.map((row) => (
-            <SpendingRow
-              key={row.key}
-              link={row.link}
-              opener={row.key}
-              onClick={press(row, linkFrom(row.key, row.link).onClick)}
-              selected={row.isOpen}
-              mark={row.mark}
-              label={row.label}
-              detail={row.share === null ? undefined : shareLabel(row.share)}
-              amount={money(row.cents, currency)}
-              {...(row.change && drawChange(row.change, currency, comparedWith))}
-            />
-          ))}
-        </RowList>
-      </FigureRoom>
-      {end}
-    </>
-  );
 }
 
 type RowsOf<Answer> = {
@@ -147,19 +81,17 @@ export function CategoryRows({
   if (count === 0) return <NothingSpent />;
   const total = sharedTotal(categories.map((row) => toCents(row.spending)));
   return (
-    <Rows
-      currency={baseCurrency}
-      comparedWith={against.name}
-      rows={categories.map((row) => {
+    <ReportRows
+      items={categories}
+      rowOf={(row) => {
         const cents = toCents(row.spending);
-        const share = cents / total;
         return {
           key: row.category,
           label: categoryLabel(row.category),
-          cents,
+          amount: money(cents, baseCurrency),
           mark: <SpendingCategoryMark category={row.category} />,
-          share: isShare(share) ? share : null,
-          change: rowChange(row, spending, against.value),
+          detail: shareText(cents / total),
+          ...drawChange(rowChange(row, spending, against.value), baseCurrency, against.name),
           link: categoryLink(row.category, {
             period,
             from: start,
@@ -168,7 +100,7 @@ export function CategoryRows({
             comparison: against.value,
           }),
         };
-      })}
+      }}
     />
   );
 }
@@ -191,21 +123,20 @@ export function MerchantRows({
   if (total === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
   if (count === 0) return <NothingSpent />;
   return (
-    <Rows
-      currency={baseCurrency}
-      comparedWith={against.name}
-      end={<LoadedListEnd shown={grown.count} total={merchants.length} onMore={grown.showMore} />}
-      rows={merchants.slice(0, grown.count).map((merchant) => {
+    <ReportRows
+      items={merchants}
+      grown={grown}
+      rowOf={(merchant) => {
         const cents = toCents(merchant.spending);
-        const share = cents / toCents(total);
         const link = linkOptions({to: '/trends', search: {...search, merchant: merchant.id}});
         return {
           key: merchant.id,
           label: merchant.name,
-          cents,
+          amount: money(cents, baseCurrency),
           mark: <MerchantMark merchant={merchant} />,
-          share: isShare(share) ? share : null,
-          change: spending ? rowChange(merchant, spending, against.value) : null,
+          detail: shareText(cents / toCents(total)),
+          ...(spending &&
+            drawChange(rowChange(merchant, spending, against.value), baseCurrency, against.name)),
           link,
           isOpen: search.merchant === merchant.id,
           onOpen: () =>
@@ -218,7 +149,7 @@ export function MerchantRows({
               },
             ),
         };
-      })}
+      }}
     />
   );
 }
@@ -240,27 +171,26 @@ export function TagRows({
   if (count === 0 && toCents(tagged) === 0)
     return <BreakdownText>No tagged spending in this period.</BreakdownText>;
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
-  const shareOf = (cents: number) => (isShare(cents / total) ? cents / total : null);
-  const share = shareOf(toCents(tagged));
+  const share = shareText(toCents(tagged) / total);
   return (
     <>
       <BreakdownText>
         {money(toCents(tagged), baseCurrency)} tagged
-        {share !== null && ` · ${shareLabel(share)} of your spending`}
+        {share && ` · ${share} of your spending`}
       </BreakdownText>
-      <Rows
-        currency={baseCurrency}
-        comparedWith={against.name}
-        end={<LoadedListEnd shown={grown.count} total={count} onMore={grown.showMore} />}
-        rows={tags.slice(0, grown.count).map((tag) => {
+      <ReportRows
+        items={tags}
+        grown={grown}
+        rowOf={(tag) => {
           const cents = toCents(tag.spending);
           return {
             key: tag.id,
             label: tag.name,
-            cents,
+            amount: money(cents, baseCurrency),
             mark: <TagMark color={tag.color} size='row' />,
-            share: shareOf(cents),
-            change: spending ? rowChange(tag, spending, against.value) : null,
+            detail: shareText(cents / total),
+            ...(spending &&
+              drawChange(rowChange(tag, spending, against.value), baseCurrency, against.name)),
             link: linkOptions({
               to: '/transactions',
               search: {
@@ -270,7 +200,7 @@ export function TagRows({
               },
             }),
           };
-        })}
+        }}
       />
     </>
   );

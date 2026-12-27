@@ -7,8 +7,10 @@ import {
   byMerchant,
   chosenAddress,
   groupBy,
+  showTab,
   spent,
   startMonthOn,
+  viewed,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
@@ -23,6 +25,8 @@ async function sumOf(section: Locator) {
     0,
   );
 }
+
+const VIEW_OF = {Income: 'income', 'Left over': 'left-over', Balance: 'balance'} as const;
 
 const homeData = () => {
   const [{accounts}] = lateSavingsHome();
@@ -102,4 +106,39 @@ for (const {kind, address, startDay = 1, all, one} of [
       const listed = new URL(page.url()).searchParams.get('bankAccountIds');
       expect(listed && (JSON.parse(listed) as string[])).toEqual(ids ?? null);
     }
+  });
+
+for (const {kind, address, startDay = 1} of [
+  {kind: 'a finished month', address: 'period=2026-09-01'},
+  {kind: 'a month from the 25th', address: 'period=2026-08-25', startDay: 25},
+  {kind: 'a quarter', address: 'interval=quarter&period=2026-07-01'},
+  {kind: 'own days over two years', address: 'interval=custom&period=2025-12-01&to=2026-09-30'},
+])
+  test(`in ${kind}, income minus spending is what is left over, the sources add up to income and the accounts to the balance`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeData());
+    await page.clock.setFixedTime(new Date('2026-10-20T12:00:00.000Z'));
+    await startMonthOn(page, startDay);
+    await page.goto(`/trends?${address}`);
+    await expect(spent(page).amount).toContainText('€');
+    const spending = cents((await spent(page).amount.textContent())!);
+
+    const read = async (tab: 'Income' | 'Left over' | 'Balance', says: string) => {
+      const {amount, chart} = viewed(page, VIEW_OF[tab]);
+      await showTab(page, tab).click();
+      await expect(amount).toBeVisible();
+      const total = (await amount.textContent())!;
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        new RegExp(says.replace('{total}', total.replace('.', '\\.'))),
+      );
+      return cents(total);
+    };
+    const income = await read('Income', ', {total} came in');
+    expect(await sumOf(page.getByRole('region', {name: 'From whom'}))).toBe(income);
+    expect(await read('Left over', ', {total} left over')).toBe(income - spending);
+    const balance = await read('Balance', ', balance {total}');
+    expect(await sumOf(page.getByRole('region', {name: 'By account'}))).toBe(balance);
   });
