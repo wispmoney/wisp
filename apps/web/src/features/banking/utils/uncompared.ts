@@ -8,6 +8,7 @@ export type Uncompared =
   | 'failed'
   | 'only-the-total'
   | 'too-little-history'
+  | 'no-balance'
   | {missingDays: string}
   | {missingRate: string};
 

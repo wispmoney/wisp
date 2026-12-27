@@ -56,8 +56,8 @@ export function SettingsScreen() {
     else leave();
   };
   useEscape((event) => {
-    if ((forms.opening && !forms.opening.isOver) || event.composedPath().some(isOverSettings))
-      return;
+    const isInSheet = document.querySelector('[data-layer]') !== null;
+    if (isInSheet || event.composedPath().some(isOverSettings)) return;
     event.preventDefault();
     goBack();
   });

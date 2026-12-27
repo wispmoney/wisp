@@ -73,7 +73,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
-import {CalendarParts} from './calendar-parts';
+import {CalendarParts, DayGrids} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {MarkParts} from './marks';
@@ -86,6 +86,7 @@ import {
   UNBROKEN,
   UnknownSections,
 } from './parts';
+import {PictureChoices} from './picture-choices';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
@@ -2180,6 +2181,8 @@ export function Catalogue() {
       <ReportParts />
 
       <CalendarParts />
+      <DayGrids />
+      <PictureChoices />
 
       <RecurringParts />
 

@@ -102,6 +102,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   const correct = useMutation({
+    meta: {savesChange: true},
     mutationFn: (attempt: CorrectionAttempt<CategoryCorrection>) =>
       writeTransactions(queryClient, {
         kind: 'category',
@@ -119,6 +120,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   const {unconfirmed, save: sendNew, repeat, end} = useCorrectionAttempt(correct.mutateAsync);
 
   const restore = useMutation({
+    meta: {savesChange: true},
     mutationFn: ({undoId, ids}: CorrectionUndo) =>
       writeTransactions<TakenBack>(queryClient, {
         kind: 'undo',

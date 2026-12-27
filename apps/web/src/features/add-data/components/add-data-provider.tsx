@@ -1,4 +1,4 @@
-import {useMatch, useNavigate} from '@tanstack/react-router';
+import {useMatch} from '@tanstack/react-router';
 import {
   type ReactNode,
   Suspense,
@@ -26,7 +26,7 @@ import {
   type StepsState,
   useAddData,
 } from '../use-add-data';
-import {ADD_DATA_PATH, PLAN_PATH} from '../utils/add-data-address';
+import {ADD_DATA_PATH} from '../utils/add-data-address';
 import type {StepsHandle} from './add-data-steps';
 
 const loadSteps = () => import('./add-data-steps');
@@ -52,7 +52,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const pending = useRef<AddDataAsk | null>(null);
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   if (isShown && !wanted) setWanted(true);
-  const navigate = useNavigate();
   const rememberOpener = useReturnFocus('Add data');
   const accountId = useCurrentAccountId();
   const firstRunRef = useRef(false);
@@ -74,22 +73,11 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     handle.answer(waiting);
   }, []);
 
-  const openPlan = useCallback(
-    (event?: Opener) => {
-      rememberOpener(event);
-      void navigate({to: PLAN_PATH});
-    },
-    [navigate, rememberOpener],
-  );
-
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
-      openConnect: (event?: Opener) => {
-        if (bankSync) return ask({kind: 'connect'}, event);
-        openPlan(event);
-      },
+      openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult, entry: string) =>
         ask({kind: 'returned', result, connecting: takeConnectingBank(accountId), entry}),
@@ -98,7 +86,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
         firstRunRef.current = shown;
       },
     }),
-    [accountId, ask, bankSync, openPlan],
+    [accountId, ask],
   );
   const value = useMemo<AddData>(
     () => ({
@@ -126,7 +114,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
             awaitsImportAnswer={awaitsImportAnswer}
             bankSync={bankSync}
             onConnect={connect}
-            onPlan={openPlan}
             isStarting={isStarting}
             onState={setSteps}
           />

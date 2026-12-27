@@ -479,8 +479,8 @@ test('a payment on a category’s page shows its note and tags at the height of 
   const signed = rows.filter({hasText: DELI}).first();
   const plain = rows.filter({hasText: 'Example Bakery'}).first();
   for (const [width, tags] of [
-    [1440, 'Garden party+1'],
-    [1000, 'Garden party+1'],
+    [1440, /^Garden party\+1/],
+    [1000, /^Garden party\+1/],
     [390, '2'],
     [320, '2'],
   ] as const) {
@@ -496,6 +496,30 @@ test('a payment on a category’s page shows its note and tags at the height of 
         const {height} = await boxOf(plain);
         expect((await boxOf(signed)).height, `${width}px`).toBeCloseTo(height, 1);
       });
+  }
+});
+
+test('with months from the 25th a period reads the same here and on Trends, and a day chosen elsewhere reaches the next period with its months', async ({
+  page,
+  bankData,
+}) => {
+  await openTrends(page, bankData, cashFlowBankData(), GROCERIES);
+  const tabs = categoryPeriods(page).getByRole('tab');
+  const {bars} = categorySpent(page);
+  await expect(bars).toHaveAttribute('aria-valuetext', /^November 2026, so far, /);
+  await startMonthOn(page, 25);
+  await tabs.filter({hasText: '6 months'}).click();
+  await expect(bars).toHaveAttribute('aria-valuetext', /^25 Oct – 24 Nov, so far, /);
+
+  for (const [search, name] of [
+    ['period=2026-11-01', '25 Oct – 24 Nov'],
+    ['period=2026-10-01', '25 Sep – 24 Oct'],
+    ['interval=year&period=2026-11-01', '25 Jan 2026 – 24 Jan 2027'],
+  ]) {
+    await page.goto(`/trends?${search}`);
+    await expect(shownPeriod(page, name)).toBeVisible();
+    await page.goto(`${GROCERIES}?${search}`);
+    await expect(page.getByRole('main').getByText(name, {exact: true}).first()).toBeVisible();
   }
 });
 

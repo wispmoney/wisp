@@ -65,6 +65,7 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
       ].map((queryKey) => queryClient.invalidateQueries({queryKey})),
     ]);
   const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Save>({
+    meta: {savesChange: true},
     mutationFn: async ({change, target}) => {
       const {url, body} = requestOf(change, target);
       await api.patch<void>(url, body, {failsInPlace: true});

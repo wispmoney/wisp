@@ -32,7 +32,7 @@ Bank sync through Enable Banking stays current by itself. Statement files fill i
 
 Everyone has the same app: the same pages, figures and controls. Bank sync is the only thing that needs a subscription.
 
-- A paid feature is visible where it belongs, such as "Connect a bank" beside importing a file. Someone without a subscription who uses it goes to the Plan page, which says what it does and what it costs. While it can't be bought, that page says it isn't available yet and offers importing.
+- A paid feature is visible where it belongs, such as "Connect a bank" beside importing a file. Someone without a subscription who uses it is told there what it does and what it costs. While it can't be bought, Wisp says it isn't available yet and offers importing.
 - Nothing else asks for money: no banners, no locks or badges on controls, no interruptions, and no price before someone reaches for the feature.
 - Free is complete, not a trial. Importing, every page and every correction work fully without paying.
 - When a subscription ends, syncing stops and everything already in Wisp stays.

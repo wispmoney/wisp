@@ -165,7 +165,7 @@ function useTagFailure(message: string, entered: unknown) {
 export function TagCreateForm() {
   const form = useSettingsForm();
   const {tags} = useGetTags();
-  const {createTag, isPending} = useCreateTag({failsInPlace: true});
+  const {createTag, isPending} = useCreateTag({failsInPlace: true, savesChange: true});
   const [name, setName] = useState('');
   const [chosenColor, setChosenColor] = useState<TagColor>();
   const color = chosenColor ?? nextTagColor(tags?.map((tag) => tag.color) ?? []);

@@ -96,18 +96,6 @@ ${colorConfig
 
 function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>) {
   const {touch, inspecting} = React.useContext(ChartTouchContext);
-  const label = RechartsPrimitive.useActiveTooltipLabel();
-  const lastLabel = React.useRef<string | number | undefined>(undefined);
-  React.useEffect(() => {
-    if (!inspecting) {
-      lastLabel.current = undefined;
-      return;
-    }
-    if (label !== undefined && label !== lastLabel.current) {
-      lastLabel.current = label;
-      navigator.vibrate?.(8);
-    }
-  }, [inspecting, label]);
 
   return (
     <RechartsPrimitive.Tooltip

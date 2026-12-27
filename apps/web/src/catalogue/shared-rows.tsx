@@ -144,6 +144,13 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow
+            data-sample='property-one-line'
+            label='Note'
+            value={LONG_NAME}
+            oneLine
+            onClick={nothing}
+          />
+          <PropertyRow
             data-sample='property-action'
             label='Password'
             value='Set'

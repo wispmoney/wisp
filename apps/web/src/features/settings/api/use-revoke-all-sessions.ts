@@ -21,6 +21,7 @@ export const useRevokeAllSessions = () => {
   });
   const {mutateAsync, isPending} = useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: async () => {
       await api.delete(`/auth/sessions`);
     },

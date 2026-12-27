@@ -1,4 +1,4 @@
-import {Fragment, type ReactNode, useId} from 'react';
+import {Fragment, type MouseEvent, type ReactNode, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -36,6 +36,7 @@ type Data = {[data: `data-${string}`]: string | undefined};
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
+  oneLine?: boolean;
 } & (
     | {
         loading: true;
@@ -49,7 +50,7 @@ type PropertyRowProps = Data & {
     | {
         loading?: false;
         value: ReactNode;
-        onClick: () => void;
+        onClick: (event: MouseEvent<HTMLButtonElement>) => void;
         look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
         action?: undefined;
@@ -90,6 +91,7 @@ export function PropertyRow({
   label,
   value,
   mark,
+  oneLine = false,
   loading = false,
   onClick,
   look = 'text',
@@ -108,7 +110,7 @@ export function PropertyRow({
       ) : (
         <span
           className={cn(
-            'min-w-0',
+            oneLine ? 'w-0 grow truncate' : 'min-w-0',
             look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
           )}
         >

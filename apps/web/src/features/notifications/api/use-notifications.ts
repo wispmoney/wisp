@@ -31,13 +31,14 @@ export function useNotificationSettings({enabled = true, background = false} = {
   });
 }
 
-export function useUpdateNotificationPreferences() {
+export function useUpdateNotificationPreferences({savesChange = true} = {}) {
   const queryClient = useQueryClient();
   const writes = useWritesTo<NotificationSettings>([{queryKey: SETTINGS_KEY, exact: true}], {
     stores: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
   });
   return useMutation({
     ...writes,
+    meta: {savesChange},
     mutationFn: (update: NotificationPreferencesUpdate) =>
       api.patch<NotificationSettings>('/notifications/preferences', update),
     onMutate: async (update) => {
@@ -71,8 +72,9 @@ export function useDeviceSubscription() {
 
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
-  const update = useUpdateNotificationPreferences();
+  const update = useUpdateNotificationPreferences({savesChange: false});
   return useMutation({
+    meta: {savesChange: true},
     mutationFn: async ({publicKey}: {publicKey: string; bankAlertsOff: boolean}) => {
       const registration = await subscribeDevice(publicKey);
       await api.put(SUBSCRIPTIONS, registration);
@@ -93,6 +95,7 @@ export function useAllowNotifications() {
 export function useTurnOffNotifications() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: {savesChange: true},
     mutationFn: async () => {
       setDeviceTurnedOff(true);
       const endpoint = await unsubscribeDevice();
