@@ -60,19 +60,17 @@ const placesOf = (
     {headings: [...headings], parts: [...parts]},
   );
 
-const controlStrengths = (page: Page) =>
-  page.locator('[data-outline]').evaluateAll((outlines) => {
+const strengthsOf = (page: Page, parts: string) =>
+  page.locator('[data-outline]').evaluateAll((outlines, parts) => {
     const strength = (element: Element | null): number =>
       element ? Number(getComputedStyle(element).opacity) * strength(element.parentElement) : 1;
-    const controls = outlines.flatMap((outline) => [
-      ...outline.querySelectorAll(':is(a, button, input):not(li *)'),
-    ]);
-    return [...new Set(controls.filter((control) => control.checkVisibility()).map(strength))];
-  });
+    const found = outlines.flatMap((outline) => [...outline.querySelectorAll(parts)]);
+    return [...new Set(found.filter((part) => part.checkVisibility()).map(strength))];
+  }, parts);
 
 for (const [path, marks] of Object.entries(PAGES))
   for (const width of [390, 1440])
-    test(`at ${width}px, the outline of ${path} dims its controls and has its parts where the loaded page has them`, async ({
+    test(`at ${width}px, the outline of ${path} dims only its controls and has its parts where the loaded page has them`, async ({
       page,
       bankData,
     }) => {
@@ -82,7 +80,8 @@ for (const [path, marks] of Object.entries(PAGES))
       await expect(page.locator('[data-outline=still]').first()).toBeVisible();
       const outlined = await placesOf(page, marks);
       expect(Object.values(outlined)).not.toContain(null);
-      expect(await controlStrengths(page)).toEqual([0.5]);
+      expect(await strengthsOf(page, ':is(a, button, input):not(li *)')).toEqual([0.5]);
+      expect(await strengthsOf(page, '.outline-shape, .word-bone')).not.toContain(0.5);
       await bankData(standingOutHome());
       await page.reload();
       await expect(page.locator('[data-outline]')).toHaveCount(0);

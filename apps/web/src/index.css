@@ -1548,11 +1548,19 @@
   --color-action: var(--color-ink-quiet);
   --color-positive: var(--color-ink-quiet);
   &
-    :is(a, button, input, [data-field], [role='tablist'], [role='group'], [role='radiogroup']):not(
+    :is(
+      a,
+      button,
+      input,
+      [data-field],
+      [role='tablist'],
+      [role='group']:has(> [data-day]),
+      [role='radiogroup']
+    ):not(
       li *,
       [data-field] *,
       [role='tablist'] *,
-      [role='group'] *,
+      [role='group']:has(> [data-day]) *,
       [role='radiogroup'] *
     ) {
     opacity: 0.5;
