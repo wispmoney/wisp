@@ -1,5 +1,6 @@
 import {type ReactNode, useState} from 'react';
 
+import {keepFocusClear} from '@/components/core/keep-focus-clear';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
@@ -10,7 +11,6 @@ import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
-import {keepFocusClearOfNav} from './keep-focus-clear';
 import {useIsDockless} from './use-is-dockless';
 import {useNavInPage} from './use-nav-in-page';
 
@@ -50,7 +50,7 @@ export function AppShell({children}: {children: ReactNode}) {
           viewportProps={{
             'data-page-scroller': '',
             className: 'relative overscroll-contain max-md:overscroll-auto',
-            onKeyUp: isNavOverPage ? keepFocusClearOfNav : undefined,
+            onKeyUp: isNavOverPage ? keepFocusClear : undefined,
           }}
           scrollbarProps={{className: 'z-30'}}
         >

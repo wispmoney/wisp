@@ -134,18 +134,6 @@ export function removeDescription(
     .join(' ');
 }
 
-const nameList = (names: readonly string[]) =>
-  `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
-export function stoppedReminders(reminded: readonly string[], removed: number) {
-  if (reminded.length === 0) return null;
-  if (removed === 1) return 'Its monthly import reminder stops too.';
-  if (reminded.length === removed) return 'Their monthly import reminders stop too.';
-  return reminded.length === 1
-    ? `The monthly import reminder of ${reminded[0]} stops too.`
-    : `The monthly import reminders of ${nameList(reminded)} stop too.`;
-}
-
 function removedRows(added: number) {
   if (added === 0) return 'It added no transactions, so none are removed.';
   if (added === 1) return 'This removes the transaction it added, and any changes you made to it.';

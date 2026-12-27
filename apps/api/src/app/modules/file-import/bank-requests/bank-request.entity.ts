@@ -1,4 +1,4 @@
-import type {BankRequestFileType} from '@wisp/contracts';
+import type {StoredBankRequestFileType} from '@wisp/contracts';
 import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -23,7 +23,7 @@ export class BankRequest {
 	country: string;
 
 	@Column({type: 'jsonb'})
-	fileTypes: BankRequestFileType[];
+	fileTypes: StoredBankRequestFileType[];
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;

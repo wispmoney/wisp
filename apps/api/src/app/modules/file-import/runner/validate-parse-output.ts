@@ -129,6 +129,7 @@ function validateStatement(value: unknown, owned: readonly CsvLayout[]): Normali
 		entriesSkipped,
 		openingBalance: validBalance(statement.openingBalance),
 		closingBalance: validBalance(statement.closingBalance),
+		...(statement.periodThrough !== undefined && {periodThrough: validDate(statement.periodThrough)}),
 		rows: (statement.rows as unknown[]).map(validateRow),
 	};
 }

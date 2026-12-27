@@ -219,10 +219,10 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 					FROM jsonb_array_elements(bank_import."statementGaps") gap
 					WHERE gap->>'bankAccountId' = written."id"::text
 				), '[]'::jsonb) AS "gaps",
-				COALESCE(last_day."files", '[]'::jsonb) || COALESCE((
+				COALESCE(last_day."files", (
 					SELECT jsonb_agg(jsonb_build_object('from', closing->>'from', 'to', closing->>'date'))
 					FROM jsonb_array_elements(bank_import."closingBalances") closing
-					WHERE closing->>'bankAccountId' = written."id"::text AND closing ? 'from'
+					WHERE closing->>'bankAccountId' = written."id"::text AND closing->>'opening' IS NOT NULL
 				), '[]'::jsonb) AS "files",
 				CASE WHEN last_day."files" IS NULL THEN to_char(
 					CASE WHEN cardinality(bank_import."bankAccountIds") = 1 THEN bank_import."dateFrom" ELSE (

@@ -947,11 +947,13 @@ export function isPickableBankId(id: string): boolean {
 }
 
 /** The kinds of file a bank may offer, as a "Tell us your bank" request names them. */
-export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf', 'other'] as const;
+export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf'] as const;
 export type BankRequestFileType = (typeof BANK_REQUEST_FILE_TYPES)[number];
+/** The kinds of file a stored request may name. `other` stands only in stored requests: a new one can't send it. */
+export type StoredBankRequestFileType = BankRequestFileType | 'other';
 
 /** Whether a request says PDF is the only file the bank offers. */
-export function isPdfOnly(fileTypes: readonly BankRequestFileType[]): boolean {
+export function isPdfOnly(fileTypes: readonly StoredBankRequestFileType[]): boolean {
 	return fileTypes.length === 1 && fileTypes[0] === 'pdf';
 }
 
@@ -969,10 +971,9 @@ export const createBankRequestSchema = z.object({
 	bankName: bankNameText(BANK_REQUEST_MAX_NAME_LENGTH),
 	/** ISO 3166-1 alpha-2, upper case. */
 	country: countryCode(),
-	/** At least one, each once. */
+	/** Each once; empty when the user named none. */
 	fileTypes: z
 		.array(z.enum(BANK_REQUEST_FILE_TYPES))
-		.min(1)
 		.refine((types) => new Set(types).size === types.length, 'Must not repeat a file type.'),
 });
 export type CreateBankRequest = z.output<typeof createBankRequestSchema>;

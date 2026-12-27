@@ -3,6 +3,7 @@ import {type ComponentProps, type ReactNode, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {keepFocusClear} from './keep-focus-clear';
 import {useMeasured} from './use-measured';
 
 const COARSE_POINTER =
@@ -35,13 +36,13 @@ export function ScrollArea({
     isBesidePage && 'overscroll-auto data-has-overflow-y:overscroll-contain',
     sideways && 'overscroll-x-contain overscroll-y-auto',
   );
-  const pageMark = isPage ? '' : undefined;
+  const page = isPage ? {'data-page-scroller': '', onKeyUp: keepFocusClear} : {};
   if (COARSE_POINTER)
     return (
       <TouchScroller
         label={label}
         sideways={sideways}
-        data-page-scroller={pageMark}
+        {...page}
         {...props}
         className={cn(
           'relative overflow-auto focus-ring focus-inside focus-visible:z-31',
@@ -58,7 +59,7 @@ export function ScrollArea({
       <BaseScrollArea.Viewport
         role='group'
         aria-label={label}
-        data-page-scroller={pageMark}
+        {...page}
         className={cn(
           'relative min-h-0 flex-1 rounded-[inherit] outline-none',
           overscroll,

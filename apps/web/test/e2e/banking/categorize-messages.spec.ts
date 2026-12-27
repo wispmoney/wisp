@@ -281,7 +281,7 @@ for (const {outcome, answer, message} of [
     await expect(walk.onTop(/^Groceries/)).not.toHaveAttribute('aria-disabled');
   });
 
-test('a list that fails to load says why with a code and Try again, and one that fails at the end keeps what was done', async ({
+test('a list that fails to load says why and offers Try again, and one that fails at the end keeps what was done', async ({
   page,
 }) => {
   test.slow();
@@ -293,7 +293,7 @@ test('a list that fails to load says why with a code and Try again, and one that
     name: "Couldn't load the transactions to categorize",
   });
   await expect(failed).toBeVisible({timeout: 15_000});
-  await expect(walk.root).toContainText('500');
+  await expect(walk.root).toContainText('The server had an error.');
   failing = false;
   await walk.root.getByRole('button', {name: 'Try again'}).click();
   await walk.onTop(/^Groceries/).click();
