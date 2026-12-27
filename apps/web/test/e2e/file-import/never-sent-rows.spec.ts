@@ -156,6 +156,7 @@ test.describe('rows a bank never sent', () => {
     try {
       await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
       await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
+      await expect(files.sheet.getByText('3 rows in 1 group', {exact: true})).toBeVisible();
       await expect(files.sheet.getByText('1 transaction', {exact: true})).toBeVisible();
       await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
     } finally {

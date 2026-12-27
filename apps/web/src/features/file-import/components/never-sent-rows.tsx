@@ -4,7 +4,7 @@ import {
   type BankImportNeverSentRow,
   type BankImportSummary,
 } from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -18,6 +18,7 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {
@@ -41,6 +42,16 @@ type Kind = {
   added: ReadonlySet<string>;
   onAdded: (ids: readonly string[]) => void;
 };
+
+function countLine(
+  count: number,
+  groups: number,
+  {noun, line}: (typeof NEVER_SENT_COPY)[Kind['kind']],
+) {
+  if (count === 0) return line(0);
+  const words = `${plural(count, noun)} in ${plural(groups, 'group')}`;
+  return groups > 1 ? `${words}, largest first` : words;
+}
 
 type Asked = {ids: readonly string[]; by: string};
 type FailedAdd = {by: string; text: string};
@@ -111,13 +122,14 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
 
   const rows = read.data.filter((row) => row.kind === kind);
   const groups = neverSentGroups(rows);
+  const groupsLeft = groups.filter((group) => group.rows.some(({id}) => !added.has(id)));
   // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
   return (
     <div className='pb-3.5 font-text'>
       <p className='pb-2 text-copy text-pretty text-ink-quiet'>{copy.intro}</p>
       {groups.length > 1 && (
         <p className='pb-2 text-detail text-ink-quiet tabular-nums'>
-          {plural(rows.length, copy.noun)} in {plural(groups.length, 'group')}, largest first
+          {countLine(neverSentCount(summary, kind), groupsLeft.length, copy)}
         </p>
       )}
       <ul aria-label={copy.list} className='flex flex-col'>
@@ -184,6 +196,32 @@ function AddButton({
   );
 }
 
+function KeepsRoom({
+  gone,
+  instead,
+  children,
+}: {
+  gone: boolean;
+  instead?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className='relative shrink-0'>
+      <span aria-hidden={gone || undefined} inert={gone} className={cn(gone && 'invisible')}>
+        {children}
+      </span>
+      {gone && instead && (
+        <span
+          role='status'
+          className='absolute inset-y-0 right-0 flex items-center text-detail whitespace-nowrap text-ink-quiet'
+        >
+          {instead}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const groupId = ({key}: NeverSentGroup) => `group:${key}`;
 
 function Group({
@@ -214,15 +252,17 @@ function Group({
             <GivesWay failure={{text: failure}}>{plural(group.rows.length, copy.noun)}</GivesWay>
           </span>
         </span>
-        {(ids.length > 1 || isAdding || failure) && (
-          <AddButton
-            {...adds}
-            kind={kind}
-            by={by}
-            ids={ids}
-            words={words}
-            label={`${words} from ${group.label}`}
-          />
+        {group.rows.length > 1 && (
+          <KeepsRoom gone={ids.length < 2 && !isAdding && !failure}>
+            <AddButton
+              {...adds}
+              kind={kind}
+              by={by}
+              ids={ids}
+              words={words}
+              label={`${words} from ${group.label}`}
+            />
+          </KeepsRoom>
         )}
       </div>
       <ul className='flex flex-col'>
@@ -275,11 +315,7 @@ function NeverSentRow({
           </span>
         )}
       </span>
-      {isAdded ? (
-        <span role='status' className='shrink-0 text-detail text-ink-quiet'>
-          {copy.added}
-        </span>
-      ) : (
+      <KeepsRoom gone={isAdded} instead={copy.added}>
         <AddButton
           {...adds}
           kind={kind}
@@ -288,7 +324,7 @@ function NeverSentRow({
           words={copy.add}
           label={`${copy.add} ${title} on ${date}`}
         />
-      )}
+      </KeepsRoom>
     </li>
   );
 }
