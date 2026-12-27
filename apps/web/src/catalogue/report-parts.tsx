@@ -493,6 +493,7 @@ export function ReportParts() {
                 usual={{label: 'Average month', cents: 41_310}}
                 currency='EUR'
                 by='month'
+                linkLabel='Show transactions'
                 hasWords={false}
               />
             </div>
