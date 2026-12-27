@@ -133,8 +133,9 @@ test.describe('own transfers', () => {
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
     const details = transactionDetails(page);
-    await expect(details.field('Type')).toContainText('Own transfer');
-    await expect(details.inTotals).toContainText('Own transfer');
+    await expect(details.inTotals).toHaveText('TypeOwn transfer');
+    await expect(details.inTotals.locator('svg.lucide-arrow-left-right')).toBeVisible();
+    await expect(details.root.getByText('In totals', {exact: true})).toHaveCount(0);
     await expect(details.category).toHaveCount(0);
     await expectOwnTransferBecause(page, 'Matched by IBAN');
     await details.back.click();

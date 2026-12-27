@@ -75,6 +75,7 @@ describe('Cancel a recurring bill', () => {
 		expect(after.expected.payments.map(({series}) => series.key)).toEqual([internet.key]);
 		expect(after.summary).toMatchObject({flagged: [], upcoming: [{key: internet.key}]});
 		expect(await owner.detail(owner.ids[0])).toMatchObject({key: gym.key, status: 'ENDED'});
+		expect(await owner.recurringRows()).toEqual([...owner.ids].sort());
 		expect(await storedRows(owner.ids)).toEqual(rows);
 
 		await owner.cancel(gym.key, null).expect(204);
