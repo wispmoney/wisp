@@ -29,6 +29,7 @@ import {useShownEntry} from '@/hooks/use-shown-entry';
 import {holdPageScroll} from '@/utils/page-scroller';
 
 import {useCategoryHistory, useCategoryMerchants} from '../api/report-reads';
+import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
@@ -140,6 +141,8 @@ export function CategoryReport({
     ...categoryDrill(category, range.from, range.to),
     ...chosenAccounts(months!, accounts),
   };
+  const hasUncounted = figures?.isPartUncounted ?? false;
+  const uncounted = useUncountedInCategory(drill ?? {}, hasUncounted) ?? 0;
   const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
 
   const strip = (
@@ -183,7 +186,8 @@ export function CategoryReport({
           key={round}
           category={category}
           filters={drill}
-          hasUncounted={figures?.isPartUncounted ?? false}
+          hasUncounted={hasUncounted}
+          uncounted={uncounted}
           today={today}
         />
       </>
@@ -201,6 +205,7 @@ export function CategoryReport({
         key={round}
         {...{category, search, figures, calendar, period, names}}
         months={months}
+        uncounted={uncounted}
         drill={drill}
       />
     );

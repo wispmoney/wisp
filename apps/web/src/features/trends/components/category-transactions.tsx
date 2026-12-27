@@ -20,6 +20,7 @@ import {wasToasted} from '@/utils/api';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
 import {BreakdownText} from './report-rows';
+import {UncountedLink} from './uncounted-note';
 
 const PART = 'transactions';
 const BONES = 8;
@@ -28,11 +29,13 @@ export function CategoryTransactions({
   category,
   filters,
   hasUncounted,
+  uncounted,
   today,
 }: {
   category: BankTransactionCategoryFilterValue;
   filters: TransactionsSearch;
   hasUncounted: boolean;
+  uncounted: number;
   today: string;
 }) {
   const wide = useWide();
@@ -108,6 +111,9 @@ export function CategoryTransactions({
       }
     >
       {rows()}
+      {!wide && (pages.data ?? failure) && (
+        <UncountedLink missing={uncounted} search={filters} part={PART} />
+      )}
     </ListSection>
   );
 }

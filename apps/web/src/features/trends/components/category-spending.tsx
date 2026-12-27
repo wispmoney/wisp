@@ -7,10 +7,10 @@ import {type ReactNode, useState} from 'react';
 import {LoadingBars} from '@/components/charts/bars-frame';
 import type {BarsLook, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
-import {TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
+import {useWide} from '@/components/core/use-wide';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
@@ -19,11 +19,11 @@ import {useShownEntry} from '@/hooks/use-shown-entry';
 import {dayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
-import {useUncountedInCategory} from '../api/use-category-transactions';
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
 import type {CategoryPeriod} from '../utils/category-periods';
 import {PART} from './report-frame';
+import {UncountedLink} from './uncounted-note';
 
 const LINE = 'flex min-h-link items-center font-text text-delta text-ink-quiet tabular-nums';
 const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
@@ -43,7 +43,7 @@ function Head({
 }) {
   return (
     <>
-      <div className='flex flex-wrap items-center justify-between gap-x-4'>
+      <div className='flex items-center justify-between gap-x-4'>
         <p className={LINE}>{label}</p>
         {aside}
       </div>
@@ -82,7 +82,8 @@ export function LoadingCategorySpending({
 export function CategorySpending({
   category,
   search,
-  figures: {total, average, by, bars, isPartUncounted},
+  figures: {total, average, by, bars},
+  uncounted,
   months,
   calendar: {today},
   period,
@@ -92,6 +93,7 @@ export function CategorySpending({
   category: BankTransactionCategoryFilterValue;
   search: CategorySearch;
   figures: CategoryFigures;
+  uncounted: number;
   months: ScopedBankTransactionBreakdown;
   calendar: Calendar;
   period: CategoryPeriod;
@@ -106,7 +108,7 @@ export function CategorySpending({
   });
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
-  const uncounted = useUncountedInCategory(drill, isPartUncounted) ?? 0;
+  const wide = useWide();
   const isPart = period.end >= today || scope.through! < period.end;
   const {accounts, compare} = search;
   const linkOf = ({period: {query}}: CategoryBar): PageLink => {
@@ -132,21 +134,7 @@ export function CategorySpending({
     <>
       <Head
         label={isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
-        aside={
-          uncounted > 0 && (
-            <TextLink
-              look='quiet'
-              {...linkFrom('missing', {
-                to: '/transactions',
-                search: {...drill, baseAmount: 'MISSING'},
-              })}
-            >
-              {uncounted === 1
-                ? '1 transaction not counted yet'
-                : `${uncounted.toLocaleString()} transactions not counted yet`}
-            </TextLink>
-          )
-        }
+        aside={wide && <UncountedLink missing={uncounted} search={drill} part={PART} />}
         total={<Total amount={total / 100} currency={currency} />}
       >
         {average !== null && (

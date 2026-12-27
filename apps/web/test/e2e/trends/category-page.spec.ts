@@ -206,7 +206,7 @@ test('scrolling loads every transaction once, a failed page keeps the rows, and 
   await expect(rows).toHaveCount(12);
 });
 
-test('the chosen accounts come along from Trends, and transactions without an exchange rate are named beside the total', async ({
+test('the chosen accounts come along from Trends, and transactions without an exchange rate are named beside the total, and after the list on a phone', async ({
   page,
   bankData,
 }) => {
@@ -226,6 +226,14 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
   await page.goBack();
   await expect(missing).toBeFocused();
+  const beside = await boxOf(categorySpent(page).label);
+  expect((await boxOf(missing)).y).toBeLessThan(beside.y + beside.height);
+
+  await page.setViewportSize({width: 390, height: 900});
+  const last = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem').last();
+  await expect(last).toBeVisible();
+  const above = await boxOf(last);
+  expect((await boxOf(missing)).y).toBeGreaterThanOrEqual(above.y + above.height);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
