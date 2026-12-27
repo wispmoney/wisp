@@ -11,7 +11,12 @@ export type Asked = {
 export type BalanceComparison =
   | {is: 'loading' | 'no-balance'}
   | {is: 'failed'; request: 'current' | 'earlier'}
-  | {is: 'not-comparable'; missingDays?: ReportScope['missingDays']; lacksRate?: KnownBalance}
+  | {
+      is: 'not-comparable';
+      missingDays?: ReportScope['missingDays'];
+      lacksRate?: KnownBalance;
+      isUnknown?: true;
+    }
   | {is: 'known'; cents: number};
 
 const rowsOf = ({accounts}: KnownBalance) =>
@@ -52,7 +57,7 @@ export function balanceComparison(now: Asked, before: Asked): BalanceComparison 
   if (missingBefore.length > 0) return {is: 'not-comparable', missingDays: missingBefore};
   if (!earlier) return {is: 'not-comparable'};
   if (earlier.lacksRate) return {is: 'not-comparable', lacksRate: earlier};
-  if (earlier.cents === null || !knowsSameAccounts(latest.accounts, earlier.accounts))
-    return {is: 'not-comparable'};
+  if (earlier.cents === null) return {is: 'not-comparable', isUnknown: true};
+  if (!knowsSameAccounts(latest.accounts, earlier.accounts)) return {is: 'not-comparable'};
   return {is: 'known', cents: earlier.cents};
 }

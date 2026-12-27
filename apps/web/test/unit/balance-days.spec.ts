@@ -140,6 +140,30 @@ test('a month end unknown for one account has no total, one the answer knows has
   expect(days.map(({through}) => through)).toEqual([10_000, null, 30_000]);
 });
 
+test.each<{name: string; totals: (string | null)[]; expected: (number | null)[]}>([
+  {name: 'ends', totals: ['100.00', '200.00', null], expected: [10_000, 20_000, null]},
+  {name: 'starts', totals: [null, '200.00', '300.00'], expected: [null, 20_000, 30_000]},
+  {name: 'starts and ends', totals: [null, null, null], expected: [null, null, null]},
+])(
+  'a period that $name on days without a balance keeps every balance it knows',
+  ({totals, expected}) => {
+    const months = trend(
+      'month',
+      totals.map((total, i) => at(`2026-0${i + 1}-01`, `2026-0${i + 1}-28`, total, total ? 0 : 1)),
+    );
+    const known = knownBalances({
+      ...months,
+      scope: {...months.scope, bankAccountIds: ['one']},
+    });
+    const {days} = balanceDays(
+      known,
+      {start: '2026-01-01', end: '2026-03-28'},
+      {compared: null, today: TODAY},
+    );
+    expect(days.map(({through}) => through)).toEqual(expected);
+  },
+);
+
 test('an account the report leaves out has no amount, and a rate missing for it alone explains nothing', () => {
   const {latest} = knownBalances({
     ...trend('day', [

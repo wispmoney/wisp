@@ -26,11 +26,14 @@ export function knownBalances({
 }: ScopedBankBalanceTrend): KnownBalances {
   const countedOf = ({accounts}: BankBalanceTrendPeriod) =>
     accounts.filter(({id}) => scope.bankAccountIds.includes(id));
-  const lastPeriod = periods[periods.length - 1];
+  const lastKnown = periods.filter(({total}) => total !== null).pop();
   const days = periods.map((period) => {
     const {start, end, total} = period;
     const accounts = countedOf(period);
-    const isKnown = total !== null && knowsSameAccounts(accounts, countedOf(lastPeriod));
+    const isKnown =
+      total !== null &&
+      lastKnown !== undefined &&
+      knowsSameAccounts(accounts, countedOf(lastKnown));
     return {
       from: start,
       date: end,

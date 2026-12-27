@@ -27,7 +27,7 @@ const trendOf = (
       unknownBalances: Object.values(amounts).filter((amount) => amount === null).length,
       accounts: Object.entries(amounts).map(([id, amount]) => ({
         id,
-        balance: total === null ? null : amount,
+        balance: total === null && !Object.values(amounts).includes(null) ? null : amount,
         ownBalance: amount,
         unknown: amount === null,
       })),
@@ -146,6 +146,8 @@ test('days without data and a missing exchange rate say why the balances are not
     ...not,
     lacksRate: {date: BEFORE},
   });
+  const unknownBefore = trendOf(BEFORE, {...BOTH, two: null}, {total: null});
+  expect(balanceComparison(now, asked(unknownBefore))).toEqual({...not, isUnknown: true});
   expect(balanceComparison(now, before)).toEqual(KNOWN);
 });
 

@@ -515,6 +515,8 @@ test('days between two statements have no balance and break the line, balances o
   await expect(balance.region).toContainText('No balance known for 5 October');
   await expect(breakdownRows(page, 'By account')).toContainText('Not known');
   await expect(breakdownRows(page, 'By account')).not.toContainText('€');
+  await balance.region.getByRole('button', {name: 'Day by day'}).click();
+  await expect(dayTable(page).getByRole('row', {name: /^4 October/})).toContainText('€3,960.00');
 
   failing = true;
   await page.goto('/trends?view=balance&period=2026-10-01');

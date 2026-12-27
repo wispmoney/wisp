@@ -64,8 +64,9 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'loading') return 'waiting';
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
-    const {missingDays, lacksRate} = comparison;
+    const {missingDays, lacksRate, isUnknown} = comparison;
     if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
+    if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
   const failures = {
