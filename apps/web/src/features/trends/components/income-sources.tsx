@@ -82,7 +82,7 @@ export function IncomeSources({
       <BreakdownSection
         name={NAME}
         scrollsAs={`${NAME} ${round}`}
-        note={(data ?? failure) && <UncountedNote figures={figures} part={PART} />}
+        note={(data ?? failure) && <UncountedNote endsList figures={figures} part={PART} />}
       >
         {rows()}
       </BreakdownSection>

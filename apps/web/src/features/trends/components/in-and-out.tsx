@@ -68,11 +68,9 @@ function FlowPair({
 }
 
 export function LeftOverRoom({
-  period,
   pace,
   fallbackCurrency,
-}: Pick<ReportFigures, 'period' | 'pace' | 'fallbackCurrency'>) {
-  if (!period.isRunning) return null;
+}: Pick<ReportFigures, 'pace' | 'fallbackCurrency'>) {
   return (
     <FlowPair
       currency={pace?.baseCurrency ?? fallbackCurrency}
@@ -142,7 +140,7 @@ export function InAndOut({
       <BreakdownSection
         name={NAME}
         scrollsAs={NAME}
-        note={<UncountedNote figures={figures} part={BREAKDOWN} />}
+        note={<UncountedNote endsList figures={figures} part={BREAKDOWN} />}
       >
         {rows()}
       </BreakdownSection>

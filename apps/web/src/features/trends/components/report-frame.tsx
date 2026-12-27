@@ -11,13 +11,16 @@ import {useWide} from '@/components/core/use-wide';
 import {LoadingTogether} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
-import {DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
+import {Comparison, DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
+import type {Uncompared} from '@/features/banking/utils/uncompared';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type PickedDay, usePickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
+import {missingAmountsLabel} from '@/utils/currency-names';
 
+import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import type {TrendsSearch} from '../types/trends-search';
 import {balanceAgainstOf, comparedOnceEnded, flowAgainst} from './report-against';
 import {PART as BREAKDOWN} from './report-rows';
@@ -26,6 +29,7 @@ export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
+const LONGEST_NOTE = missingAmountsLabel(888, 'MWK');
 
 export type ReportFigures = {
   today: string;
@@ -61,33 +65,41 @@ export function PickedDayKeeper({
 export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
   const {today, period, notes, fallbackCurrency, pace} = figures;
   const {names, room, startedAccounts} = notes;
+  const missingRateRooms = useMissingRateRooms(figures);
   const currency = pace?.baseCurrency ?? fallbackCurrency;
   const lastDay = period.end < today ? period.end : today;
   const shared = {today, room, names, currency};
+  const balance = balanceAgainstOf(figures, lastDay);
+  const missingDays = missingDaysNotes(pace?.scope.missingDays ?? [], names);
+  const uncomparedRooms: Uncompared[] = [
+    ...missingRateRooms.map((missingRate) => ({missingRate})),
+    ...(missingDays ? [{missingDays}] : []),
+  ];
   return (
     <HoldRoom
       room={[
         <DeltaRoom key='flow' {...shared} {...{startedAccounts}} against={flowAgainst(figures)} />,
-        <DeltaRoom
-          key='balance'
-          {...shared}
-          startedAccounts={[]}
-          against={balanceAgainstOf(figures, lastDay)}
-        />,
+        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} />,
         <div
           key='failed'
           className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
         >
-          <p className={DELTA}>
-            Not compared with {balanceAgainstOf(figures, lastDay).choiceRoom?.(LONGEST_DAY)}
-          </p>
+          <p className={DELTA}>Not compared with {balance.choiceRoom?.(LONGEST_DAY)}</p>
           <FailedLineRoom title={EARLIER_FAILED} />
         </div>,
+        ...uncomparedRooms.map((uncompared, i) => (
+          <div key={`balance-${i}`} className={DELTA}>
+            <Comparison
+              {...{uncompared, currency, names}}
+              compared={null}
+              through={null}
+              newAccounts={[]}
+              against={{...balance, choice: balance.choiceRoom?.(LONGEST_DAY)}}
+            />
+          </div>
+        )),
         <p key='ended' className={DELTA}>
-          <UnfinishedNote
-            text={comparedOnceEnded(period)}
-            missing={missingDaysNotes(pace?.scope.missingDays ?? [], names)}
-          />
+          <UnfinishedNote text={comparedOnceEnded(period)} missing={missingDays} />
         </p>,
       ]}
     >
@@ -146,7 +158,13 @@ export function ReadingLabel({children, note}: {children: string; note?: ReactNo
           {children}
         </HoldRoom>
       </p>
-      {wide && note}
+      {wide && (
+        <div className='flex items-center text-right text-meta'>
+          <HoldRoom as='text' room={[LONGEST_NOTE]}>
+            {note}
+          </HoldRoom>
+        </div>
+      )}
     </div>
   );
 }

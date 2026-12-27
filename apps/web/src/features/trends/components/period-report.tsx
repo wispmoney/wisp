@@ -23,7 +23,9 @@ import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import type {TrendsSearch} from '../types/trends-search';
+import {noTotal} from '../utils/missing-rates';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
@@ -194,6 +196,7 @@ export function PeriodReport({
       {!isTogether && (
         <EveryTransaction
           period={period}
+          today={today}
           accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
         />
       )}
@@ -233,6 +236,7 @@ function PeriodSpending(figures: ReadingProps) {
       noData={`No data for ${period.name} yet`}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
+      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
       deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
       failed={
         failure && <FailedLoad showsCode title="Couldn't load your spending" failure={failure} />

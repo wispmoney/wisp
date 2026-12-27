@@ -1,4 +1,5 @@
-import type {ScopedSpendingPace} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {ScopedBankBalanceTrend, ScopedSpendingPace} from '@wisp/contracts';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
@@ -71,63 +72,106 @@ test('nothing moves while the next visit to a view loads', async ({page, bankDat
   expect(layoutShifts(loaded, await reportPlaces(page))).toEqual([]);
 });
 
+const TEXTS = [
+  ['usual', atUsualText],
+  ['large', atLargeText],
+] as const;
+const VIEWS = ['Spending', 'Income', 'Left over', 'Balance'] as const;
+
+const withUncounted = (page: Page, count: number) =>
+  worstCaseReply(page, '**/bank-transactions/spending-pace?**', async (route) => {
+    const response = await route.fetch();
+    const pace = (await response.json()) as ScopedSpendingPace;
+    const excluded = {...pace.excluded, missingBaseAmount: count};
+    await fulfillJson<ScopedSpendingPace>(route, {...pace, excluded}, response);
+  });
+
+for (const width of [320, 360, 390, 1000, 1440])
+  for (const [text, atText] of TEXTS)
+    test(`at ${width}px with ${text} text the chart, its axis and the heading stand still in every view, in a running month, an ended one and one whose total lacks a rate, also on a read day`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 1000});
+      await withUncounted(page, 3);
+      let lacksRate = false;
+      await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+        const response = await route.fetch();
+        const trend = (await response.json()) as ScopedBankBalanceTrend;
+        const last = trend.periods.length - 1;
+        const periods = trend.periods.map((period, i) => ({
+          ...period,
+          total: lacksRate && i === last ? null : period.total,
+          accounts: period.accounts.map((account) =>
+            lacksRate && i === last ? {...account, balance: null} : account,
+          ),
+        }));
+        await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+      });
+      await openReport(page, bankData, 'compare=previous');
+      const report = page.getByRole('region', {name: / in (October|November) 2026$/});
+      const chart = report.getByRole('slider');
+      const reset = report.getByRole('button', {name: 'Reset'});
+      await atText(page, async () => {
+        await expect(chart).toBeVisible();
+        const placed = await reportPlaces(page);
+        const everyView = async (month: string) => {
+          for (const tab of VIEWS) {
+            await showTab(page, tab).click();
+            await expect(chart).toBeVisible();
+            expect
+              .soft(layoutShifts(placed, await reportPlaces(page)), `${month}, ${tab}`)
+              .toEqual([]);
+            await chart.press('ArrowLeft');
+            await expect(reset).toBeVisible();
+            expect
+              .soft(layoutShifts(placed, await reportPlaces(page)), `${month}, ${tab}, read`)
+              .toEqual([]);
+            await reset.click();
+          }
+        };
+        await everyView('running');
+        await page.getByRole('button', {name: 'Previous month'}).click();
+        await expect(page.getByRole('region', {name: 'Balance in October 2026'})).toBeVisible();
+        await everyView('ended');
+        lacksRate = true;
+        await reconnect(page);
+        await expect(
+          report.getByText(/^No total, because an exchange rate/).filter({visible: true}),
+        ).toBeVisible();
+        await everyView('no total');
+      });
+    });
+
 for (const width of [320, 360, 390])
-  for (const [text, atText] of [
-    ['usual', atUsualText],
-    ['large', atLargeText],
-  ] as const)
-    test(`at ${width}px with ${text} text a running month keeps the chart in place in every view and on a read day, and uncounted transactions end the breakdown`, async ({
+  for (const [text, atText] of TEXTS)
+    test(`at ${width}px with ${text} text uncounted transactions end the breakdown, and what came in and went out keeps its distance and stands level with Reset`, async ({
       page,
       bankData,
     }) => {
       await page.setViewportSize({width, height: 1000});
-      let uncounted = 0;
-      await worstCaseReply(page, '**/bank-transactions/spending-pace?**', async (route) => {
-        const response = await route.fetch();
-        const pace = (await response.json()) as ScopedSpendingPace;
-        const excluded = {...pace.excluded, missingBaseAmount: uncounted};
-        await fulfillJson<ScopedSpendingPace>(route, {...pace, excluded}, response);
-      });
+      await withUncounted(page, 3);
       await openReport(page, bankData, 'view=left-over');
       await atText(page, async () => {
         const region = page.getByRole('region', {name: / in November 2026$/});
-        await expect(region.getByRole('slider')).toBeVisible();
-        const placed = await reportPlaces(page);
-        uncounted = 3;
-        await reconnect(page);
-        const note = page.getByRole('link', {name: '3 transactions not counted yet'});
-        const rows = breakdownRows(page, 'In and out');
+        const note = page.getByRole('link', {name: "3 transactions aren't included in EUR totals"});
         await expect(note).toBeVisible();
-        const [last, end] = [await boxOf(rows.last()), await boxOf(note)];
-        expect(end.y).toBeGreaterThanOrEqual(last.y + last.height);
+        const last = await boxOf(breakdownRows(page, 'In and out').last());
+        expect((await boxOf(note)).y).toBeGreaterThanOrEqual(last.y + last.height);
         const pair = await boxOf(region.getByRole('link', {name: /^Out so far/}));
         const sentence = await boxOf(viewed(page, 'left-over').delta);
         expect(sentence.y - (pair.y + pair.height)).toBeGreaterThanOrEqual(10);
-        for (const tab of ['Spending', 'Income', 'Left over', 'Balance'] as const) {
-          await showTab(page, tab).click();
-          await expect(region.getByRole('slider')).toBeVisible();
-          expect.soft(layoutShifts(placed, await reportPlaces(page)), tab).toEqual([]);
-          await region.getByRole('slider').press('ArrowLeft');
-          const reset = await boxOf(region.getByRole('button', {name: 'Reset'}));
-          const read = await boxOf(
-            region
-              .getByText(/^-?€[\d,.]+$/)
-              .filter({visible: true})
-              .first(),
-          );
-          expect.soft(reset.y + reset.height / 2, tab).toBeGreaterThan(read.y);
-          expect.soft(reset.y + reset.height / 2, tab).toBeLessThan(read.y + read.height);
-          expect.soft(layoutShifts(placed, await reportPlaces(page)), `${tab}, read`).toEqual([]);
-          await region.getByRole('button', {name: 'Reset'}).click();
-        }
+        await region.getByRole('slider').press('ArrowLeft');
+        const reset = await boxOf(region.getByRole('button', {name: 'Reset'}));
+        const read = await boxOf(viewed(page, 'left-over').amount);
+        expect(reset.y + reset.height / 2).toBeGreaterThan(read.y);
+        expect(reset.y + reset.height / 2).toBeLessThan(read.y + read.height);
       });
     });
 
 for (const width of [320, 360, 390, 1000])
-  for (const [text, atText] of [
-    ['usual', atUsualText],
-    ['large', atLargeText],
-  ] as const)
+  for (const [text, atText] of TEXTS)
     test(`at ${width}px with ${text} text a running month in hundreds of millions of forints keeps the pair as small amounts have it, and the chart in place in every view`, async ({
       page,
       bankData,

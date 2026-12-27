@@ -6,18 +6,17 @@ import {Comparison, DeltaBone} from '@/features/banking/components/spending-comp
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
+import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
+import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
+import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
-import {
-  type KnownBalance,
-  comparedBalance,
-  holdSameAccounts,
-  withoutRate,
-} from '../utils/known-balances';
+import {type KnownBalance, withoutRate} from '../utils/known-balances';
+import {lacksRateFor, noTotal} from '../utils/missing-rates';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
@@ -28,34 +27,47 @@ export function BalanceReading(figures: ReadingProps) {
   const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
   const interval = balanceInterval(period);
   const {data: known, read} = useBalance(today, choice, interval);
-  const failure = useHeldFailure(read, {scope: round, section: {missing: !known, reads: []}});
   const latest = known?.latest;
   const lastDay = period.end < today ? period.end : today;
   const against = balanceAgainstOf(figures, latest?.date ?? lastDay);
   const {data: asked, read: earlier} = useBalanceOn(today, choice, latest && against.day);
 
-  const before = known && asked && holdSameAccounts(known, asked) ? asked : undefined;
-  const earlierFailure = useHeldFailure(
-    {...earlier, data: before},
-    {scope: `${round} ${against.day}`},
+  const isOfOneMoment = areOfOneMoment(known, asked);
+  const failure = useHeldFailure(
+    {...read, data: isOfOneMoment ? known : undefined},
+    {scope: round, section: {missing: false, reads: [earlier]}},
   );
+  const earlierFailure = useHeldFailure(
+    {...earlier, data: isOfOneMoment ? asked : undefined},
+    {scope: `${round} ${against.day}`, section: {missing: false, reads: [read]}},
+  );
+  const comparison = balanceComparison(
+    {answer: known, isRunning: read.fetchStatus === 'fetching', hasFailed: failure !== undefined},
+    {
+      answer: asked,
+      isRunning: earlier.fetchStatus === 'fetching',
+      hasFailed: earlierFailure !== undefined,
+    },
+  );
+  const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
   const {accounts: named} = useReportAccounts();
   const names = useAccountNames();
-
-  const compared = known && before ? comparedBalance(known, before) : null;
-  const missingDays = [known, before]
-    .map((of) => of?.scope.missingDays ?? [])
-    .find((days) => days.length > 0);
-  const waits = !before && !missingDays;
-  const isSentenceKnown = useSettledOnce(
-    known !== undefined && (!waits || earlierFailure !== undefined),
-  );
   const nameOfAccount = (id: string) => names.get(id) ?? 'An account';
-  const uncompared = () => {
-    if (waits) return earlierFailure ? 'failed' : 'waiting';
+  const missingRate = (on: KnownBalance | undefined) =>
+    lacksRateFor(
+      withoutRate(on?.accounts ?? []).flatMap(
+        ({id}) => named?.find((account) => account.id === id)?.currency ?? [],
+      ),
+    );
+  const uncompared = (): Uncompared | undefined => {
+    if (comparison.is === 'loading') return 'waiting';
+    if (comparison.is === 'failed') return 'failed';
+    if (comparison.is !== 'not-comparable') return undefined;
+    const {missingDays, lacksRate} = comparison;
     if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
-    return before?.latest?.lacksRate ? {missingRate: missingRate(before.latest)} : undefined;
+    return lacksRate && {missingRate: missingRate(lacksRate)};
   };
+  const compared = comparison.is === 'known' ? comparison.cents : null;
   const reading = known && balanceDays(known, period, {compared, today});
   const currency = known?.baseCurrency ?? null;
   const spanOf = ({from, date}: ReadingDay) =>
@@ -68,17 +80,8 @@ export function BalanceReading(figures: ReadingProps) {
     return day && day < today ? `Balance on ${nameOf(day)}` : 'Balance';
   };
 
-  const missingRate = (on: KnownBalance | undefined) => {
-    const currencies = new Set(
-      withoutRate(on?.accounts ?? []).flatMap(
-        ({id}) => named?.find((account) => account.id === id)?.currency ?? [],
-      ),
-    );
-    const of = currencies.size > 0 ? ` for ${[...currencies].join(' and ')}` : '';
-    return `because an exchange rate${of} is missing`;
-  };
   const noTotalOn = (date: string) =>
-    `No total, ${missingRate(known?.days.find((day) => day.date === date))}`;
+    noTotal(missingRate(known?.days.find((day) => day.date === date)));
   const lacksEveryRate =
     reading?.counted?.lacksRate === true && reading.days.every(({through}) => through === null);
 
@@ -130,16 +133,22 @@ export function BalanceReading(figures: ReadingProps) {
         },
       }}
       failed={
+        !known &&
         failure && <FailedLoad showsCode title="Couldn't load your balance" failure={failure} />
       }
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
+      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
       hasNoChart={lacksEveryRate}
       inFigurePlace={(day) => day.lacksRate && noTotalOn(day.date)}
       delta={(day) => (
         <EarlierDelta
           figures={figures}
-          failure={waits && day?.through != null ? earlierFailure : undefined}
+          failure={
+            comparison.is === 'failed' && day?.through != null
+              ? (earlierFailure ?? failure)
+              : undefined
+          }
           data-testid='balance-delta'
         >
           {words(day)}

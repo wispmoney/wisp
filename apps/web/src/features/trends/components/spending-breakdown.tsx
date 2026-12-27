@@ -169,7 +169,7 @@ export function SpendingBreakdown({
           scrollsAs={`${shownBy} ${round}`}
           scrollLabel={`Spending by ${shownBy}`}
           isBusy={isHeld}
-          note={isShown && <UncountedNote figures={figures} part={PART} />}
+          note={isShown && <UncountedNote endsList figures={figures} part={PART} />}
         >
           {content()}
         </BreakdownSection>

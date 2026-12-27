@@ -187,8 +187,10 @@ export const openReport = (
 export const reportLines = async (page: Page) => {
   const main = page.getByRole('main');
   await animationsSettled(main);
+  const chart = await boxOf(main.getByTestId('chart-room'));
   return {
-    line: (await boxOf(main.getByTestId('chart-room'))).y,
+    line: chart.y,
+    axis: chart.y + chart.height,
     heading: (await boxOf(main.getByRole('heading', {level: 2}).last())).y,
   };
 };

@@ -663,43 +663,47 @@ test('past midnight into a new month, no figure of the month before stands under
   await expect(page.getByRole('region', {name: 'No data for December 2026 yet'})).toBeVisible();
 });
 
-test('an earlier balance saved without one of the accounts is not compared, and offers Try again when it cannot be read again', async ({
-  page,
-  bankData,
-}) => {
-  const isEarlier = (request: Request) =>
-    new URL(request.url()).searchParams.get('scope[period]') === '2026-02-28';
-  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
-    if (!isEarlier(route.request())) return route.fallback();
-    const response = await route.fetch();
-    const trend = (await response.json()) as ScopedBankBalanceTrend;
-    const periods = trend.periods.map((period) => ({
-      ...period,
-      accounts: period.accounts.slice(1),
-    }));
-    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+for (const {which, isEarlierOne} of [
+  {which: 'an earlier', isEarlierOne: true},
+  {which: 'the current', isEarlierOne: false},
+])
+  test(`${which} balance saved without one of the accounts is not compared, and offers Try again when it cannot be read again`, async ({
+    page,
+    bankData,
+  }) => {
+    const isSaved = (request: Request) =>
+      (new URL(request.url()).searchParams.get('scope[period]') === '2026-02-28') === isEarlierOne;
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+      if (!isSaved(route.request())) return route.fallback();
+      const response = await route.fetch();
+      const trend = (await response.json()) as ScopedBankBalanceTrend;
+      const periods = trend.periods.map((period) => ({
+        ...period,
+        accounts: period.accounts.slice(1),
+      }));
+      await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+    });
+    let failing = false;
+    await rateLimited(page, '**/bank-transactions/balance-trend?**', {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+      when: (request) => failing && isSaved(request),
+    });
+    const data = cashFlowBankData();
+    data.accounts.push({
+      alias: 'Savings',
+      balance: '1000.00',
+      transactionsFetchedThrough: '2026-11-05',
+      transactions: [paid('2024-12-10', '1000.00', 'Example Employer', 'INCOME')],
+    });
+    const saved = page.waitForResponse((response) => isSaved(response.request()));
+    await openTrends(page, bankData, data, `/trends?view=balance&${MARCH}`);
+    const {amount, delta, region} = viewed(page, 'balance');
+    await expect(amount).toHaveText('€19,500.00');
+    await (await saved).finished();
+    await expect(delta).toHaveText('Not enough history to compare with 28 Feb');
+    failing = true;
+    await reconnect(page);
+    await expect(region).toContainText('Not compared with 28 Feb');
+    await expect(region).toContainText("Couldn't load the earlier amounts.");
+    await expect(delta).not.toContainText('€');
   });
-  let failing = false;
-  await rateLimited(page, '**/bank-transactions/balance-trend?**', {
-    body: {statusCode: 429, message: 'Too Many Requests'},
-    when: (request) => failing && isEarlier(request),
-  });
-  const data = cashFlowBankData();
-  data.accounts.push({
-    alias: 'Savings',
-    balance: '1000.00',
-    transactionsFetchedThrough: '2026-11-05',
-    transactions: [paid('2024-12-10', '1000.00', 'Example Employer', 'INCOME')],
-  });
-  const saved = page.waitForResponse((response) => isEarlier(response.request()));
-  await openTrends(page, bankData, data, `/trends?view=balance&${MARCH}`);
-  const {amount, delta, region} = viewed(page, 'balance');
-  await expect(amount).toHaveText('€19,500.00');
-  await (await saved).finished();
-  await expect(delta).toHaveCount(0);
-  failing = true;
-  await reconnect(page);
-  await expect(region).toContainText('Not compared with 28 Feb');
-  await expect(region).toContainText("Couldn't load the earlier amounts.");
-  await expect(delta).not.toContainText('€');
-});

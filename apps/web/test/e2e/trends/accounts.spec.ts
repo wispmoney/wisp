@@ -70,7 +70,7 @@ for (const width of [390, 1440])
         .click(),
     );
     await page.goBack();
-    const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
+    const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
     await listed(() => missing.click());
     await expect(page.getByText('Example Travel Shop')).toBeVisible();
     await page.goBack();
