@@ -22,7 +22,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {documentRequests} from '../../utils/documents';
-import {serverSessionStatus} from '../../utils/saved-data';
+import {readSavedData, serverSessionStatus} from '../../utils/saved-data';
 
 const profilePath = '/settings/profile';
 const elsewhere = 'https://elsewhere.example/';
@@ -228,6 +228,17 @@ async function refuseToSaveLogout(page: Page) {
   });
 }
 
+async function logInOnAnotherTab(context: BrowserContext, page: Page) {
+  const otherTab = await context.newPage();
+  await otherTab.goto('/login');
+  await expect(loginForm(otherTab).heading).toBeVisible();
+  const {email, password} = await createVerifiedAccount(page.request);
+  await loginForm(otherTab).submitWith(email, password);
+  await sidebar(otherTab).settings.click();
+  await expect(profileSettings(otherTab).email).toContainText(email);
+  return {otherTab, email};
+}
+
 for (const {failure, retryWithin, failLogouts} of [
   {
     failure: 'unreachable',
@@ -281,7 +292,7 @@ for (const {failure, retryWithin, failLogouts} of [
   });
 }
 
-test('a restored page sends its unfinished logout again at once while an earlier try is unanswered', async ({
+test('a restored page signs out at once and sends its unfinished logout again, while an earlier try is unanswered', async ({
   context,
   page,
   freshAccount: firstAccount,
@@ -291,7 +302,7 @@ test('a restored page sends its unfinished logout again at once while an earlier
     'Only a page the browser restores still holds a logout kept in memory.',
   );
   await recordRestores(context);
-  const releaseTry = await holdRequests(context, isLogout, {times: 1});
+  const releaseTry = await holdRequests(context, isLogout);
   try {
     await openProfile(page, firstAccount);
     await refuseToSaveLogout(page);
@@ -299,13 +310,16 @@ test('a restored page sends its unfinished logout again at once while an earlier
     await expect.poll(() => releaseTry.held.length).toBe(1);
     await leaveWisp(page);
 
-    const confirmed = page.waitForResponse((response) => isLogout(new URL(response.url())));
     await page.goBack({waitUntil: 'commit'});
-    expect((await confirmed).ok()).toBe(true);
+    await expect.poll(() => releaseTry.held.length).toBe(2);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText(firstAccount.name)).toHaveCount(0);
+    await expect.poll(() => readSavedData(page)).toBeNull();
+    expect(await serverSessionStatus(page)).toBe(200);
   } finally {
     releaseTry();
   }
-  await expect(page).toHaveURL(/\/login$/);
+  await expect.poll(() => serverSessionStatus(page)).toBe(401);
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
     JSON.stringify(['visible']),
   );
@@ -334,24 +348,52 @@ test('a logout confirmed while Wisp was left leaves another tab, where someone e
     releaseAnswer();
   }
   await releaseAnswer.held[0].response();
-  const otherTab = await context.newPage();
-  await otherTab.goto('/login');
-  await expect(loginForm(otherTab).heading).toBeVisible();
-  const secondAccount = await createVerifiedAccount(page.request);
-  await loginForm(otherTab).submitWith(secondAccount.email, secondAccount.password);
-  await sidebar(otherTab).settings.click();
-  await expect(profileSettings(otherTab).email).toContainText(secondAccount.email);
+  const {otherTab, email} = await logInOnAnotherTab(context, page);
 
   await page.goBack({waitUntil: 'commit'});
   await expect(page).not.toHaveURL(profilePath);
   await nextFrames(otherTab);
   await expect(otherTab).toHaveURL(profilePath);
-  await expect(profileSettings(otherTab).email).toContainText(secondAccount.email);
+  await expect(profileSettings(otherTab).email).toContainText(email);
   await expect(page).toHaveURL('/');
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
     JSON.stringify(['visible']),
   );
   expect(await serverSessionStatus(otherTab)).toBe(200);
+});
+
+test('a logout sent again on Back takes every tab to login, also one where someone else logged in since', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  test.skip(
+    test.info().project.name !== 'chrome',
+    'Only a page the browser restores still holds a logout kept in memory.',
+  );
+  const releaseAnswer = await holdRequests(context, isLogout, {times: 1, serverFirst: true});
+  let releaseNewTry = () => {};
+  try {
+    await openProfile(page, firstAccount);
+    await refuseToSaveLogout(page);
+    await settingsDialog(page).logOutButton.click();
+    await expect.poll(() => releaseAnswer.held.length).toBe(1);
+    await leaveWisp(page);
+    const {otherTab} = await logInOnAnotherTab(context, page);
+    const newTry = await holdRequests(context, isLogout);
+    releaseNewTry = newTry;
+
+    await page.goBack({waitUntil: 'commit'});
+    await expect.poll(() => newTry.held.length).toBe(1);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(/\/login$/);
+    expect(await serverSessionStatus(otherTab)).toBe(200);
+    newTry();
+    await expect.poll(() => serverSessionStatus(otherTab)).toBe(401);
+  } finally {
+    releaseNewTry();
+    releaseAnswer();
+  }
 });
 
 test('a logout on its way when Wisp is left ends the session without Wisp being opened again', async ({

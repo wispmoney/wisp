@@ -135,6 +135,7 @@ const ANSWER_HANDOVER_MS = 250;
 
 let logoutRequest: Promise<void> | undefined;
 let logoutTry: AbortController | undefined;
+let giveUpFirstTry = () => {};
 let unpersistedLogout = false;
 
 let pageLeft = false;
@@ -171,6 +172,9 @@ export function onAccountChangeElsewhere(
   });
 }
 
+export const firstLogoutTryGivenUp = () =>
+  new Promise<void>((resolve) => (giveUpFirstTry = resolve));
+
 export function finishLogoutOnRestoredPage() {
   if (!unpersistedLogout) return false;
   pageLeft = false;
@@ -178,6 +182,7 @@ export function finishLogoutOnRestoredPage() {
   logoutTry = undefined;
   // Chrome: hands over an answer that came while the page was frozen just after its pageshow.
   window.setTimeout(() => {
+    giveUpFirstTry();
     if (navigator.onLine) staleTry?.abort();
   }, ANSWER_HANDOVER_MS);
   void completePendingLogout().catch(() => {});
@@ -197,7 +202,10 @@ async function sendLogout(): Promise<void> {
     signal: anySignal([thisTry.signal, AbortSignal.timeout(15000)]),
   }).catch(() => undefined);
   if (response?.ok || response?.status === 401) return;
-  if (logoutTry !== thisTry) return sendLogout();
+  if (logoutTry !== thisTry) {
+    giveUpFirstTry();
+    return sendLogout();
+  }
   if (response) throw new HttpError(response.status, "Couldn't confirm the logout.");
   onlineManager.setOnline(false);
   throw new NetworkError();
