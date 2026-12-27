@@ -36,7 +36,7 @@ export function YourData() {
         ref={opener}
         variant='text'
         tone='quiet'
-        className='text-center'
+        className='text-center text-balance'
         onClick={() => setOpen(true)}
       >
         {TITLE}

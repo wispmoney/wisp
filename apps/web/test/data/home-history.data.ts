@@ -634,6 +634,7 @@ const RECURRING_SERIES_BASE = {
   merchantLogoUrl: null,
   thisMonth: null,
   nextMonth: null,
+  dueAfterNextMonth: [],
 } satisfies Partial<RecurringSeries>;
 
 export const RENT_KEY = 'a1'.repeat(16);

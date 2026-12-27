@@ -53,9 +53,11 @@ export function monthItems(lists: RecurringSeriesLists): MonthItem[] {
     .sort(byDate);
 }
 
-export function nextMonthItems(lists: RecurringSeriesLists): MonthItem[] {
+export function itemsAfterThisMonth(lists: RecurringSeriesLists): MonthItem[] {
   return counted(lists)
-    .flatMap((series) => dueItems(series, series.nextMonth.due, 'next'))
+    .flatMap((series) =>
+      dueItems(series, [...series.nextMonth.due, ...series.dueAfterNextMonth], 'next'),
+    )
     .sort(byDate);
 }
 

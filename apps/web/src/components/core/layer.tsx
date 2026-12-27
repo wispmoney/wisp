@@ -97,7 +97,7 @@ function Body({
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
-        tall && 'layer-view',
+        tall && presentation !== 'panel' && 'layer-view',
         BLEED[presentation].area,
       )}
       viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
@@ -240,7 +240,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide && tall) presentation = 'dialog';
+  if (wide && tall && panel === undefined) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const wanted = returnTo?.();
@@ -540,6 +540,8 @@ function usePressOnOpener(open: boolean, opener: LayerProps['opener'], onPress: 
   }, [open]);
 }
 
+const topOf = (element: HTMLElement) => element.getBoundingClientRect().top;
+
 function useStepFocus(
   open: boolean,
   title: string,
@@ -555,6 +557,7 @@ function useStepFocus(
           control,
           name: openerName(control),
           index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
+          top: topOf(control),
         };
     };
     const forget = () => (pressed.current = null);
@@ -580,8 +583,10 @@ function useStepFocus(
     }
     const earlier = steps.current.findIndex((step) => step.title === title);
     let target: HTMLElement | null = null;
+    let pressedAt: number | undefined;
     if (earlier >= 0) {
       target = findOpener(body, steps.current[earlier].opener);
+      pressedAt = steps.current[earlier].opener?.top;
       steps.current.length = earlier;
     } else {
       const opener = pressed.current ?? openedFrom.current.get(title);
@@ -591,7 +596,11 @@ function useStepFocus(
     shown.current = title;
     const place = target ?? titleRef.current;
     place?.focus({preventScroll: true});
-    const showPlace = () => void place?.scrollIntoView({block: 'nearest'});
+    const showPlace = () => {
+      const standsWherePressed =
+        target && pressedAt !== undefined && Math.abs(topOf(target) - pressedAt) < 1;
+      if (!standsWherePressed) place?.scrollIntoView({block: 'nearest'});
+    };
     showPlace();
     // Base UI: scrolls a new list to its ticked option in the next frame.
     let frame = 0;
@@ -600,7 +609,7 @@ function useStepFocus(
   }, [open, title, titleRef, body]);
 }
 
-type StepOpener = {control: HTMLElement; name: string | null; index: number};
+type StepOpener = {control: HTMLElement; name: string | null; index: number; top: number};
 
 const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? textContent;
 
