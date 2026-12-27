@@ -1,10 +1,15 @@
 import {
+  type BankImportLayoutColumn,
   type BankImportLayoutField,
   type BankImportLayoutMapping,
+  type BankImportLayoutPreview,
   type BankImportLayoutPreviewRow,
   type BankImportLayoutProposal,
   bankNameKey,
 } from '@wisp/contracts';
+import {format, parseISO} from 'date-fns';
+
+import {formatDateRange, plural} from './import-format';
 
 const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
@@ -29,52 +34,59 @@ const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
   moneyOut: 'on money out',
 };
 
-function columnsInWords(columns: number[]) {
-  if (columns.length === 1) return `column ${columns[0]}`;
-  return `columns ${columns.slice(0, -1).join(', ')} and ${columns[columns.length - 1]}`;
+const inWords = ({column, header}: BankImportLayoutColumn) =>
+  header === null ? `column ${column}` : `column ${column} "${header}"`;
+
+const sentenceCase = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+type Fact = [label: string, value: string];
+
+function noteOn(field: BankImportLayoutField, mapping: BankImportLayoutMapping) {
+  const {amount, direction, balance} = mapping;
+  if (field === 'amount' && amount === 'signed') return 'negative for money out';
+  if (field === 'amount' && amount === 'positiveOut') return 'positive for money out';
+  if (field === 'direction' && direction)
+    return `"${direction.moneyOut}" for money out, "${direction.moneyIn}" for money in`;
+  if (field === 'balance' && balance) return `${balance} each transaction`;
+  return null;
 }
 
-export function mappingInWords(mapping: BankImportLayoutMapping): string[] {
-  const fields = new Map<string, {field: BankImportLayoutField; name: string; columns: number[]}>();
-  for (const {field, column, onlyFor} of mapping.columns) {
-    const key = onlyFor ? `${field} ${onlyFor}` : field;
-    const name = onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
-    const entry = fields.get(key) ?? {field, name, columns: []};
-    entry.columns.push(column);
-    fields.set(key, entry);
+export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
+  const kinds = new Map<string, BankImportLayoutColumn[]>();
+  for (const column of mapping.columns) {
+    const {field, onlyFor} = column;
+    const label = onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
+    kinds.set(label, [...(kinds.get(label) ?? []), column]);
   }
-
-  const parts = [...fields.values()].map(({field, name, columns}) => {
-    const words = `${name}: ${columnsInWords(columns)}`;
-    if (field === 'amount' && mapping.amount === 'signed')
-      return `${words}, negative for money out`;
-    if (field === 'amount' && mapping.amount === 'positiveOut')
-      return `${words}, positive for money out`;
-    if (field === 'direction' && mapping.direction)
-      return `${words}, "${mapping.direction.moneyOut}" for money out and "${mapping.direction.moneyIn}" for money in`;
-    if (field === 'balance' && mapping.balance)
-      return `${words}, ${mapping.balance === 'after' ? 'after' : 'before'} each transaction`;
-    return words;
+  const facts = [...kinds].map(([label, columns]): Fact => {
+    const words = sentenceCase(columns.map(inWords).join(' and '));
+    return [label, [words, noteOn(columns[0].field, mapping)].filter(Boolean).join(' · ')];
   });
   if (mapping.accountLine !== null)
-    parts.push(`Account: line ${mapping.accountLine} above the table`);
-  parts.push(`Dates written ${mapping.dateFormat}`);
-  return parts;
+    facts.push(['Account', `Line ${mapping.accountLine} above the table`]);
+  facts.push(['Dates', `Written ${mapping.dateFormat}`]);
+  return facts;
 }
+
+export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPreview) =>
+  [plural(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)].filter(Boolean).join(' · ');
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
 }
 
-export function dateCheckCopy({written, date}: {written: string; date: string}) {
-  const read = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`));
-  return `${written} was read as ${read}`;
+// Excel: a date cell holds the number of days since 1900, not the date a person sees.
+const isExcelDayNumber = (written: string) => /^\d{1,5}(\.\d+)?$/.test(written);
+
+export function dateExampleInWords({written, date}: BankImportLayoutProposal['dateExample']) {
+  return {
+    written: isExcelDayNumber(written) ? null : written,
+    read: format(parseISO(date), 'd MMMM yyyy'),
+  };
 }
+
+export const DATE_CHECK_COPY =
+  "This date can be read two ways. Check it matches your bank's statement before you continue.";
 
 export const END_CHECK_COPY: Record<NonNullable<BankImportLayoutProposal['endCheck']>, string> = {
   lastLine:

@@ -1,0 +1,113 @@
+import type {BankImportLayoutPreview, BankImportLayoutPreviewRow} from '@wisp/contracts';
+import {useId} from 'react';
+
+import {PreviewRow} from '@/components/core/preview-row';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {signedAmount} from '@/utils/format-currency';
+import {formatMoney} from '@/utils/money';
+
+import {formatCount} from '../utils/import-format';
+import {previewRowTitle, previewWords} from '../utils/layout-mapping';
+
+type Preview = {preview: BankImportLayoutPreview; currency: string | null};
+
+export function PreviewRows(props: Preview) {
+  const heading = useId();
+  return (
+    <section aria-labelledby={heading} className='pb-4.5 font-text'>
+      <h3 id={heading} className='pb-1 text-detail text-ink-quiet tabular-nums'>
+        {previewWords(props.preview)}
+      </h3>
+      <PreviewList labelledBy={heading} {...props} />
+      <PreviewTotals {...props} />
+    </section>
+  );
+}
+
+export function PreviewList({
+  preview: {rowCount, firstRows, lastRows},
+  currency,
+  labelledBy,
+}: Preview & {labelledBy: string}) {
+  const hidden = rowCount - firstRows.length - lastRows.length;
+  const line = (row: BankImportLayoutPreviewRow, key: string) => (
+    <li key={key}>
+      <PreviewLine row={row} currency={currency ?? row.currency} />
+    </li>
+  );
+  return (
+    <ol aria-labelledby={labelledBy}>
+      {firstRows.map((row, index) => line(row, `first-${index}`))}
+      {hidden > 0 && (
+        <li className='py-1.5 text-center font-text text-detail text-ink-quiet tabular-nums'>
+          {formatCount(hidden)} more
+        </li>
+      )}
+      {lastRows.map((row, index) => line(row, `last-${index}`))}
+    </ol>
+  );
+}
+
+function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency: string}) {
+  const amount = Number(row.amount);
+  return (
+    <PreviewRow
+      leading={
+        <PaymentMark
+          transaction={{
+            merchantLogoUrl: null,
+            category: null,
+            cashFlowTreatment: amount < 0 ? 'EXPENSE' : 'INCOME',
+          }}
+          size='preview'
+        />
+      }
+      title={previewRowTitle(row)}
+      detail={[
+        formatBankTransactionCompactDate(row.date),
+        row.description && row.counterparty,
+        row.balanceAfter !== null && `Balance ${formatMoney(row.balanceAfter, currency)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      value={
+        <>
+          {signedAmount(amount, currency)}
+          <span className='sr-only'>{amount < 0 ? ' money out' : ' money in'}</span>
+        </>
+      }
+    />
+  );
+}
+
+export function PreviewTotals({preview: {totals, accounts}, currency}: Preview) {
+  return (
+    <div role='group' aria-label='Totals'>
+      <PropertyGroup>
+        {totals.flatMap((total) => {
+          const unit = currency ?? total.currency;
+          return [
+            <PropertyRow
+              key={`${total.currency}-in`}
+              label='Money in'
+              value={signedAmount(Number(total.moneyIn), unit)}
+            />,
+            <PropertyRow
+              key={`${total.currency}-out`}
+              label='Money out'
+              value={signedAmount(-Number(total.moneyOut), unit)}
+            />,
+          ];
+        })}
+        {accounts.length > 0 && (
+          <PropertyRow
+            label={accounts.length === 1 ? 'Account' : 'Accounts'}
+            value={accounts.join(', ')}
+          />
+        )}
+      </PropertyGroup>
+    </div>
+  );
+}

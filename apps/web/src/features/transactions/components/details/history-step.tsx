@@ -17,9 +17,9 @@ import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merch
 import {PaymentMerchantMark} from '@/features/merchants/components/payment-merchant-mark';
 import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {formatCurrency} from '@/utils/format-currency';
+import {formatCurrency, signedAmount} from '@/utils/format-currency';
 
-import {shortDate, signedAmount} from '../../utils/lines';
+import {shortDate} from '../../utils/lines';
 
 function merchantFacts(merchant: MerchantGroup) {
   const {baseCurrency, count, spent} = merchant;

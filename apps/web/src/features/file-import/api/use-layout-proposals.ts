@@ -8,9 +8,11 @@ import type {
 import {api} from '@/utils/api';
 
 import type {PickedBankId} from '../utils/picked-bank';
+import {bankImportBanksQueryOptions} from './use-bank-import-banks';
 import {bankImportQueryKeys} from './use-bank-imports';
 
 export function useProposeLayout() {
+  const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
     mutationFn: ({
       file,
@@ -26,6 +28,8 @@ export function useProposeLayout() {
       if (bankId) form.append('bankId', bankId);
       return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
     },
+    onSuccess: ({id}) =>
+      queryClient.prefetchQuery({...bankImportBanksQueryOptions(id), retry: false}),
   });
   return {proposeLayout: mutateAsync};
 }
@@ -37,7 +41,9 @@ export function useConfirmLayout() {
       proposalId,
       ...request
     }: ConfirmBankImportLayoutProposalRequest & {proposalId: string}) =>
-      api.post<BankImportLayout>(`/bank-imports/layout-proposals/${proposalId}/confirm`, request),
+      api.post<BankImportLayout>(`/bank-imports/layout-proposals/${proposalId}/confirm`, request, {
+        failsInPlace: true,
+      }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),

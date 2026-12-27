@@ -7,7 +7,7 @@ import {
   formatBankTransactionCategory,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
-import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
+import {signedAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
 export const countLabel = (count: number) =>
@@ -35,12 +35,6 @@ export function isWithinYear(range: BankTransactionFilterParams['date'], today: 
 export function shortDate(day: string | null, withYear: boolean) {
   if (!day) return '';
   return format(parseISO(day), withYear ? 'd MMM yyyy' : 'd MMM');
-}
-
-export function signedAmount(amount: number, currency: string) {
-  const zero = amountRoundsToZero(amount, currency);
-  const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
-  return !zero && amount > 0 ? `+${text}` : text;
 }
 
 export function summaryFigure(

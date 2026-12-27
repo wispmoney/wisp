@@ -2,15 +2,11 @@ import {useQuery} from '@tanstack/react-query';
 import {LoaderCircle} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Button} from '@/components/ui/button';
-
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {possibleDuplicates} from '../utils/import-format';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
-import {FileList} from './file-choice';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
@@ -21,6 +17,7 @@ import {QuestionStep} from './question-step';
 import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
 import {type FileImportController} from './use-file-import';
+import {WorkingOutStep} from './working-out-step';
 
 export function FileImportSteps({
   controller,
@@ -89,6 +86,7 @@ export function FileImportSteps({
       <PreviewStep
         key={answered.proposal.id}
         step={answered}
+        bankId={bankId}
         isReading={step.kind === 'reading'}
         onTyped={(typed) => controller.keepTyped({...answered, typed})}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
@@ -145,21 +143,10 @@ export function FileImportSteps({
     );
   if (step.kind === 'proposing')
     return (
-      <ImportFrame
-        title='Import a file'
-        body={
-          <div className='grid grid-cols-1 gap-4'>
-            <p role='status' className='flex items-center font-text text-copy text-ink-soft'>
-              <PendingLabel>Working out the columns…</PendingLabel>
-            </p>
-            <FileList files={[step.files[step.file - 1]]} />
-          </div>
-        }
-        footer={
-          <Button variant='outline' onClick={controller.cancelProposal}>
-            Cancel
-          </Button>
-        }
+      <WorkingOutStep
+        file={step.files[step.file - 1]}
+        bankId={bankId}
+        onCancel={controller.cancelProposal}
       />
     );
   if (step.kind === 'summary')

@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, test} from '../../fixtures';
+import {columnCheck} from '../../parts/column-check';
 import {holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
@@ -23,7 +24,7 @@ async function openColumns(page: Page) {
   const input = dialog.getByTestId('bank-import-file-input');
   await input.setInputFiles([statement('export.csv')]);
   await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-  return {dialog, input, preview: dialog.getByRole('group', {name: 'Preview'})};
+  return {dialog, input, check: columnCheck(page)};
 }
 
 test.describe('a column check left waiting, against a mocked column mapper', () => {
@@ -43,14 +44,14 @@ test.describe('a column check left waiting, against a mocked column mapper', () 
       ],
       proposals: [proposed(layoutProposal({bankName: 'Example Regional Bank'}))],
     });
-    const {dialog, preview} = await openColumns(page);
-    await preview.getByLabel('Bank name').fill('Example Savings Bank');
+    const {check} = await openColumns(page);
+    await check.bankName.fill('Example Savings Bank');
     await addDataPage(page).leave();
     await reopenImport(page);
 
-    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('Other');
-    await expect(preview.getByLabel('Bank name')).toHaveValue('Example Savings Bank');
-    await dialog.getByRole('button', {name: 'Looks right'}).click();
+    await expect(check.bank).toHaveText('Other');
+    await expect(check.bankName).toHaveValue('Example Savings Bank');
+    await check.confirm.click();
     await expect.poll(() => api.confirms).toEqual([{bankName: 'Example Savings Bank'}]);
   });
 
@@ -63,17 +64,13 @@ test.describe('a column check left waiting, against a mocked column mapper', () 
       ],
       proposals: [proposed(layoutProposal({currencyNeeded: true}))],
     });
-    const {dialog, preview} = await openColumns(page);
-    await preview.getByLabel('Currency').click();
-    await page
-      .getByRole('dialog', {name: 'Currency'})
-      .getByRole('button', {name: 'GBP British Pound'})
-      .click();
+    const {check} = await openColumns(page);
+    await (await check.openCurrencies()).option('GBP · British Pound').click();
     await addDataPage(page).leave();
     await reopenImport(page);
 
-    await expect(preview.getByLabel('Currency')).toHaveText('GBP · British Pound');
-    await dialog.getByRole('button', {name: 'Looks right'}).click();
+    await expect(check.currency).toHaveText('GBP · British Pound');
+    await check.confirm.click();
     await expect.poll(() => api.confirms).toEqual([{bankName: 'Example Bank', currency: 'GBP'}]);
   });
 

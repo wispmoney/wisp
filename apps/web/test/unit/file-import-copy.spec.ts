@@ -7,7 +7,10 @@ import {
   nameEndsWithCurrency,
   removeDescription,
 } from '../../src/features/file-import/utils/import-format';
-import {mappingInWords} from '../../src/features/file-import/utils/layout-mapping';
+import {
+  dateExampleInWords,
+  mappingFacts,
+} from '../../src/features/file-import/utils/layout-mapping';
 import {
   type ShownFailure,
   describeRefusal,
@@ -318,7 +321,7 @@ test('a proposed layout in words names the rows a payer or payee column is read 
     header: null,
   });
   expect(
-    mappingInWords({
+    mappingFacts({
       columns: [
         column('date', 1),
         column('amount', 2),
@@ -333,18 +336,18 @@ test('a proposed layout in words names the rows a payer or payee column is read 
       dateFormat: 'DD.MM.YYYY',
     }),
   ).toEqual([
-    'Date: column 1',
-    'Amount: column 2, negative for money out',
-    'Name on money in: column 3',
-    'Name on money out: column 5',
-    'Their account: column 6',
-    'Dates written DD.MM.YYYY',
+    ['Date', 'Column 1'],
+    ['Amount', 'Column 2 · negative for money out'],
+    ['Name on money in', 'Column 3'],
+    ['Name on money out', 'Column 5'],
+    ['Their account', 'Column 6'],
+    ['Dates', 'Written DD.MM.YYYY'],
   ]);
 });
 
 test('a proposed layout in words says when positive amounts are money out', () => {
   expect(
-    mappingInWords({
+    mappingFacts({
       columns: [{field: 'amount', column: 7, header: 'Belopp'}],
       amount: 'positiveOut',
       direction: null,
@@ -352,5 +355,21 @@ test('a proposed layout in words says when positive amounts are money out', () =
       accountLine: null,
       dateFormat: 'YYYY-MM-DD',
     }),
-  ).toEqual(['Amount: column 7, positive for money out', 'Dates written YYYY-MM-DD']);
+  ).toEqual([
+    ['Amount', 'Column 7 "Belopp" · positive for money out'],
+    ['Dates', 'Written YYYY-MM-DD'],
+  ]);
+});
+
+test('a date in the file is shown as written, but an Excel day number only as the date it was read as', () => {
+  expect(dateExampleInWords({written: '03/04/2026', date: '2026-04-03'})).toEqual({
+    written: '03/04/2026',
+    read: '3 April 2026',
+  });
+  for (const written of ['46115', '46115.5'])
+    expect(dateExampleInWords({written, date: '2026-04-03'}), written).toEqual({
+      written: null,
+      read: '3 April 2026',
+    });
+  expect(dateExampleInWords({written: '260403', date: '2026-04-03'}).written).toBe('260403');
 });

@@ -3,6 +3,7 @@ import type {BankImportError} from '@wisp/contracts';
 
 import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
+import {columnCheck} from '../../parts/column-check';
 import {
   MALFORMED_REQUEST,
   errorReply,
@@ -71,8 +72,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       ],
     });
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
-    return {api, dialog, preview: dialog.getByRole('group', {name: 'Preview'})};
+    const check = columnCheck(page);
+    await expect(check.confirm).toBeEnabled();
+    return {api, dialog, check};
   }
 
   test("an unknown file's layout is worked out on request, with a working line while Cancel stays enabled, then previews the columns, the owner's first and last rows, their totals and the account", async ({
@@ -103,42 +105,51 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     } finally {
       answer();
     }
-    await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
-    const preview = dialog.getByRole('group', {name: 'Preview'});
+    const check = columnCheck(page);
+    const {rows} = check;
+    await expect(check.heading).toBeFocused();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
-    await expect(preview).toContainText(
-      'Date: column 1 · Money out: column 5 · Money in: column 6 · Currency: column 7 · Name: column 3 · Description: column 4 · Account: line 2 above the table · Dates written DD.MM.YYYY',
-    );
-    await expect(preview.getByText('9 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
-    const rows = preview.getByRole('listitem').filter({hasNotText: / more$/});
+    await expect(dialog.getByText('9 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
+    await expect(check.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
     await expect(rows).toHaveCount(7);
     await expect(rows.first()).toContainText('Card payment Example Shop');
     await expect(rows.first()).toContainText('-€12.50');
     await expect(rows.first()).toContainText('money out');
     await expect(rows.nth(2)).toContainText('€2,500.00');
     await expect(rows.nth(2)).toContainText('money in');
-    await expect(preview.getByText('2 more')).toBeVisible();
-    await expect(preview.getByRole('group', {name: 'Totals'})).toHaveText(
-      /Money in\s*€2,545.00\s*Money out\s*-€944.69/,
+    await expect(check.leftOut).toHaveText('2 more');
+    await expect(check.totals).toHaveText(
+      /^Money in\+€2,545.00Money out-€944.69AccountDE89370400440532013000$/,
     );
-    await expect(preview.getByText('Account DE89370400440532013000')).toBeVisible();
+  });
+
+  test('how the file is read is folded, and names the columns, their headings, the account line and the dates', async ({
+    page,
+  }) => {
+    const {check} = await workOutColumns(page);
+    await expect(check.fact('Dates')).toHaveCount(0);
+    await check.howRead.click();
+    await expect(check.fact('Date')).toHaveText('Column 1 "Buchungstag"');
+    await expect(check.fact('Money out').last()).toHaveText('Column 5 "Soll"');
+    await expect(check.fact('Account').last()).toHaveText('Line 2 above the table');
+    await expect(check.fact('Dates')).toHaveText('Written DD.MM.YYYY');
   });
 
   test('a worked-out layout asks no bank name or currency, guesses the bank, and imports the same drop with another bank picked once it looks right', async ({
     page,
   }) => {
-    const {api, dialog, preview} = await workOutColumns(page);
-    await expect(preview.getByRole('note')).toHaveCount(0);
-    const bank = preview.getByLabel('Bank', {exact: true});
-    await expect(bank).toHaveText('Example Bank');
-    await expect(preview.getByLabel('Bank name')).toHaveCount(0);
-    await expect(preview.getByLabel('Currency')).toHaveCount(0);
-    await bank.click();
-    await expect(page.getByRole('option')).toHaveText([...KNOWN_BANKS, 'Other']);
-    await page.getByRole('option', {name: 'ING'}).click();
-    await expect(bank).toHaveText('ING');
+    const {api, dialog, check} = await workOutColumns(page);
+    await expect(dialog.getByRole('note')).toHaveCount(0);
+    await expect(check.bank).toHaveText('Example Bank');
+    await expect(check.bankName).toHaveCount(0);
+    await expect(check.currency).toHaveCount(0);
+    await check.bank.click();
+    const banks = page.getByRole('menuitemradio');
+    await expect(banks).toHaveText([...KNOWN_BANKS, 'Other']);
+    await banks.filter({hasText: 'ING'}).click();
+    await expect(check.bank).toHaveText('ING');
 
-    await dialog.getByRole('button', {name: 'Looks right'}).click();
+    await check.confirm.click();
     await importFound(dialog);
 
     await expect(toasts(page)).toContainText('Imported 2 files');
@@ -176,12 +187,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-      const preview = dialog.getByRole('group', {name: 'Preview'});
-      await expect(preview.getByText(`${rowCount} transactions`)).toBeVisible();
-      await expect(preview.getByRole('listitem').filter({hasNotText: / more$/})).toHaveCount(
-        sample.firstRows.length + lastShown,
-      );
-      await expect(preview.getByText(/^\s*\d+\s+more\s*$/)).toHaveText([...separators]);
+      const check = columnCheck(page);
+      await expect(dialog.getByText(`${rowCount} transactions`)).toBeVisible();
+      await expect(check.rows).toHaveCount(sample.firstRows.length + lastShown);
+      await expect(check.leftOut).toHaveText([...separators]);
     });
   }
 
@@ -234,44 +243,33 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const preview = dialog.getByRole('group', {name: 'Preview'});
-    await expect(preview.getByRole('note', {name: 'Date check'})).toContainText(
-      '03/04/2026 was read as 3 April 2026',
+    const check = columnCheck(page);
+    const {bankName, confirm, currency} = check;
+    await expect(check.dateCheck).toHaveText(
+      "This date can be read two ways. Check it matches your bank's statement before you continue.",
     );
-    await expect(preview.getByRole('note', {name: 'End of file check'})).toHaveText(
+    await expect(check.dates.getByRole('row').last()).toHaveText('03/04/20263 April 2026');
+    await expect(check.endCheck).toHaveText(
       "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
     );
-    await expect(preview).toContainText('Amount: column 7, positive for money out');
-    const confirm = dialog.getByRole('button', {name: 'Looks right'});
-    const bank = preview.getByLabel('Bank', {exact: true});
-    await expect(bank).toHaveText('Choose a bank');
+    await expect(check.bank).toHaveText('Choose a bank');
     await expect(confirm).toBeDisabled();
-    await bank.click();
-    await page.getByRole('option', {name: 'Other'}).click();
-    const bankName = preview.getByLabel('Bank name');
+    await check.chooseBank('Other');
     await expect(bankName).toHaveValue('');
     await expect(bankName).toHaveAttribute('maxlength', '60');
     await expect(confirm).toBeDisabled();
     await bankName.fill('Revolut');
-    await confirm.click();
-    await expect(preview.getByText(RESERVED_BANK_NAME)).toBeVisible();
-    await expect(bankName).toHaveAttribute('aria-invalid', 'true');
+    await bankName.press('Enter');
+    await expect(bankName).toHaveAccessibleDescription(RESERVED_BANK_NAME);
+    await expect(bankName).toBeFocused();
     expect(await countAfterToasts(page, page.getByText("Couldn't save this layout"))).toBe(0);
     await bankName.fill('  Example Savings Bank ');
-    await expect(preview.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
-    const currency = preview.getByLabel('Currency');
+    await expect(dialog.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(currency).toHaveText('EUR · Euro');
-    await currency.click();
-    const currencies = page.getByRole('dialog', {name: 'Currency'});
-    await currencies.getByRole('button', {name: 'GBP British Pound'}).click();
+    await (await check.openCurrencies()).option('GBP · British Pound').click();
     await expect(currency).toHaveText('GBP · British Pound');
-    await expect(preview.getByRole('group', {name: 'Totals'})).toContainText('£2,545.00');
-    await expect(
-      preview
-        .getByRole('listitem')
-        .filter({hasNotText: / more$/})
-        .first(),
-    ).toContainText('Balance £995.50');
+    await expect(check.totals).toContainText('£2,545.00');
+    await expect(check.rows.first()).toContainText('Balance £995.50');
 
     await confirm.click();
     await importFound(dialog);
@@ -283,23 +281,28 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
   });
 
-  test('a layout that could not be saved says so in a toast, and saves on a second try', async ({
+  test('a layout that could not be saved says so above the button, keeps what was chosen and saves on a second try', async ({
     page,
   }) => {
-    const {dialog, preview} = await workOutColumns(page);
+    const {api, dialog, check} = await workOutColumns(page);
+    await check.chooseBank('ING');
     await errorReply(page, `${API_URL}/bank-imports/layout-proposals/*/confirm`, {
       status: 400,
       times: 1,
       body: MALFORMED_REQUEST,
     });
-    const confirm = dialog.getByRole('button', {name: 'Looks right'});
-    await confirm.click();
-    await expect(toasts(page)).toContainText("Couldn't save this layout");
-    await expect(preview.getByRole('alert')).toHaveCount(0);
+    await check.confirm.click();
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't save this layout"});
+    await expect(failed).toHaveText("Couldn't save this layout. Try again.");
+    await expect(check.confirm).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await expect(check.bank).toHaveText('ING');
 
-    await confirm.click();
+    await check.confirm.click();
+    await expect(failed).toHaveCount(0);
     await importFound(dialog);
     await expect(toasts(page)).toContainText('Imported 2 files');
+    expect(api.confirms).toEqual([{bankName: 'ING'}]);
   });
 
   test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({
@@ -309,35 +312,34 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 1})],
       proposals: [proposed(layoutProposal())],
-      banksFailures: 1,
+      banksFailures: 2,
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const preview = dialog.getByRole('group', {name: 'Preview'});
-    const failed = preview.getByRole('alert').filter({hasText: "Couldn't load your banks"});
+    const check = columnCheck(page);
+    const {bank, confirm} = check;
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your banks"});
     await expect(failed).toHaveCount(1);
-    await expect(failed).toContainText('429');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect(preview.getByLabel('Bank', {exact: true})).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeDisabled();
+    await expect(bank).toHaveCount(0);
+    await expect(confirm).toBeDisabled();
+    const confirmAt = await boxOf(confirm);
 
     const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/banks`);
-    const bank = preview.getByLabel('Bank', {exact: true});
     try {
-      await failed.getByRole('button', {name: 'Try again'}).click();
-      await expect(failed).toHaveCount(0);
-      await expect(bank).toHaveText('Loading your banks…');
-      await expect(bank).toBeDisabled();
-      await expect(preview.getByLabel('Bank name')).toHaveCount(0);
+      await dialog.getByRole('button', {name: 'Try again'}).click();
+      await expect(dialog.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+      expect(layoutShifts(confirmAt, await boxOf(confirm))).toEqual([]);
     } finally {
       release();
     }
 
     await expect(bank).toHaveText('Example Bank');
-    await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
+    await expect(confirm).toBeEnabled();
+    expect(layoutShifts(confirmAt, await boxOf(confirm))).toEqual([]);
   });
 
   test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked, which survives leaving', async ({
@@ -358,24 +360,24 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const preview = dialog.getByRole('group', {name: 'Preview'});
-    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('Other');
-    await expect(preview.getByLabel('Bank name')).toHaveValue('example  bank');
+    const check = columnCheck(page);
+    await expect(check.bank).toHaveText('Other');
+    await expect(check.bankName).toHaveValue('example  bank');
     await expectNoHorizontalOverflow(page);
 
-    await preview.getByLabel('Bank', {exact: true}).press('Enter');
-    const banks = page.getByRole('dialog', {name: 'Bank', exact: true});
-    await expect(banks.getByRole('radio')).toHaveText(['ABN AMRO', 'ING', 'Other']);
-    await expect(banks.getByRole('radio', {name: 'Other'})).toBeFocused();
+    await check.bank.press('Enter');
+    const banks = page.getByRole('menuitemradio');
+    await expect(banks).toHaveText(['ABN AMRO', 'ING', 'Other']);
+    await expect(banks.last()).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(banks.getByRole('radio', {name: 'ING'})).toBeFocused();
+    await expect(banks.nth(1)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(banks).toHaveCount(0);
-    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
+    await expect(check.bank).toHaveText('ING');
     await addDataPage(page).leave();
     await reopenImport(page);
-    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
-    await dialog.getByRole('button', {name: 'Looks right'}).click();
+    await expect(check.bank).toHaveText('ING');
+    await check.confirm.click();
     await importFound(dialog);
 
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -595,22 +597,20 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('example.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    const currency = dialog.getByLabel('Currency');
-    await currency.click();
-    const currencies = page.getByRole('dialog', {name: 'Currency'});
-    const search = currencies.getByRole('searchbox', {name: 'Search currencies'});
+    const check = columnCheck(page);
+    const {picker, search, option} = await check.openCurrencies();
 
-    await expect(currencies.getByRole('button', {name: 'EUR Euro'})).toBeInViewport();
+    await expect(option('EUR · Euro')).toBeInViewport();
     await search.fill('dollar');
-    await expect(currencies.getByRole('button', {name: 'AUD Australian Dollar'})).toBeInViewport();
+    await expect(option('AUD · Australian Dollar')).toBeInViewport();
     await search.fill('dirham');
-    await expect(currencies.getByRole('listitem')).toHaveText([/^AED/, /^MAD/]);
+    await expect(picker.getByRole('option')).toHaveText([/^AED/, /^MAD/]);
     // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await search.fill('hrk');
-    await currencies.getByRole('button', {name: 'HRK Croatian Kuna'}).click();
-    await expect(currencies).toBeHidden();
-    await expect(currency).toHaveText('HRK · Croatian Kuna');
-    await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
+    await option('HRK · Croatian Kuna').click();
+    await expect(picker).toBeHidden();
+    await expect(check.currency).toHaveText('HRK · Croatian Kuna');
+    await expect(check.heading).toBeVisible();
   });
 
   test('keeps the column preview and Your layouts inside 390px and 320px with long names and amounts', async ({
@@ -654,49 +654,27 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(dialog.getByRole('note', {name: 'Date check'})).toBeVisible();
-    await expect(dialog.getByRole('note', {name: 'End of file check'})).toHaveText(
+    const check = columnCheck(page);
+    await expect(check.dateCheck).toBeVisible();
+    await expect(check.endCheck).toHaveText(
       'This file may stop partway through its last amount. Check that amount below, or download the file again.',
     );
-
-    const previewRow = dialog
-      .getByRole('group', {name: 'Preview'})
-      .getByRole('listitem')
-      .filter({hasNotText: / more$/})
-      .last();
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({width, height: 844});
-      await animationsSettled(dialog);
-      await expect
-        .poll(async () => {
-          const [box, tile] = await Promise.all([
-            previewRow.boundingBox(),
-            previewRow.locator('[aria-hidden="true"]').first().boundingBox(),
-          ]);
-          return box && tile ? [box.height, tile.width, tile.height] : null;
-        })
-        .toEqual([60, 36, 36]);
-    }
-    for (const width of [390, 320]) {
+    await check.howRead.click();
+    for (const width of [1440, 1000, 390, 320]) {
       await page.setViewportSize({width, height: 700});
+      await animationsSettled(dialog);
       await expectNoHorizontalOverflow(page);
-      const confirm = dialog.getByRole('button', {name: 'Looks right'});
-      await expect(confirm).toBeInViewport();
-      expect((await boxOf(confirm)).height).toBeGreaterThanOrEqual(44);
-      const currency = dialog.getByLabel('Currency');
-      expect((await boxOf(currency)).height).toBeGreaterThanOrEqual(44);
-      await currency.click();
-      const currencies = page.getByRole('dialog', {name: 'Currency'});
-      await animationsSettled(currencies);
-      await expect(currencies).toBeFocused();
-      await expectNoHorizontalOverflow(page);
-      await currencies.getByRole('searchbox', {name: 'Search currencies'}).fill('aed');
-      const dirham = currencies.getByRole('button', {name: 'AED United Arab Emirates Dirham'});
-      expect((await boxOf(dirham)).height).toBeGreaterThanOrEqual(44);
-      await dirham.click();
-      await expect(currencies).toBeHidden();
-      await expect(currency).toHaveText('AED · United Arab Emirates Dirham');
     }
+    await expect(check.confirm).toBeInViewport();
+    expect((await boxOf(check.confirm)).height).toBeGreaterThanOrEqual(44);
+    const {picker, search, option} = await check.openCurrencies();
+    await animationsSettled(picker);
+    await expectNoHorizontalOverflow(page);
+    await search.fill('aed');
+    await option('AED · United Arab Emirates Dirham').click();
+    await expect(picker).toBeHidden();
+    await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
+    await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not right'}).click();
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
     await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();

@@ -4,9 +4,9 @@ import {Checkbox} from '@/components/core/checkbox';
 import {FailedLoad} from '@/components/core/failed-load';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import type {Failure} from '@/hooks/use-held-failure';
+import {signedAmount} from '@/utils/format-currency';
 
 import {useWhenAndWhere} from '../../hooks/use-when-and-where';
-import {signedAmount} from '../../utils/lines';
 
 type Earlier = {category: BankTransactionCategory; payments: BankTransaction[]};
 
