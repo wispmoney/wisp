@@ -1,5 +1,5 @@
-import type {Locator, Request} from '@playwright/test';
-import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
+import type {Locator, Page, Request} from '@playwright/test';
+import type {BankTransactionCategory, BankTransactionCategoryUpdate} from '@wisp/contracts';
 
 import {
   HOME_NOW,
@@ -423,6 +423,120 @@ test('merchants and transactions that cannot load say so on their own, and an un
   await expect(page.getByRole('main')).toContainText('No category at this address');
   await page.getByRole('link', {name: 'Open Trends'}).click();
   await expect(spent(page).amount).toBeVisible();
+});
+
+const merchantList = (page: Page) => {
+  const region = page.getByRole('region', {name: 'Top merchants'});
+  return {
+    region,
+    rows: region.getByRole('listitem'),
+    more: region.getByRole('button', {name: /^(All [\d,]+ merchants|Loading…)$/}),
+  };
+};
+
+for (const [width, scroller] of [
+  [390, 'main'],
+  [1000, '[data-side-scroller]'],
+  [1480, '[data-side-scroller]'],
+] as const)
+  test(`at ${width}px the line under the six merchants opens the rest in place, which grows near its end and is still open after a merchant, and another period starts with six`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await openTrends(page, bankData, manyMarkets(), `${GROCERIES}?interval=year&period=2026-01-01`);
+    const {region, rows, more} = merchantList(page);
+    await expect(rows).toHaveCount(6);
+    await expect(more).toHaveAccessibleName('All 121 merchants');
+    const [heading, sixth] = [region.getByRole('heading'), rows.nth(5)];
+    const places = async () => [await boxOf(heading), await boxOf(sixth)];
+    await more.focus();
+    const before = await places();
+    const rest = await holdRequests(page, '**/merchants?**');
+    try {
+      await page.keyboard.press('Enter');
+      await expect(more).toHaveAccessibleName('Loading…');
+      await expect(rows).toHaveCount(6);
+      expect(await places()).toEqual(before);
+    } finally {
+      rest();
+    }
+    await expect(rows).toHaveCount(50);
+    await expect(more).toHaveCount(0);
+    expect(await places()).toEqual(before);
+    await expect(rows.nth(6).getByRole('link')).toBeFocused();
+
+    const over = page.locator(scroller);
+    await wheelPage(over, 2500);
+    await expect(rows).toHaveCount(100);
+    await wheelPage(over, 3000);
+    await expect(rows).toHaveCount(121);
+
+    const opened = rows.nth(60).getByRole('link');
+    await opened.hover();
+    const place = await boxOf(opened);
+    await opened.click();
+    const merchant = merchantPanel(page);
+    await merchant.close.click();
+    await expect(opened).toBeFocused();
+    await expect(rows).toHaveCount(121);
+    expect((await boxOf(opened)).y).toBeCloseTo(place.y, 0);
+
+    await categoryPeriods(page).getByRole('tab').filter({hasText: 'All'}).click();
+    await expect(more).toHaveAccessibleName('All 121 merchants');
+    await expect(rows).toHaveCount(6);
+  });
+
+test('six merchants have no line under them, and a merchant that only refunded is neither listed nor counted', async ({
+  page,
+  bankData,
+}) => {
+  const shops = (names: string, category: BankTransactionCategory) => [
+    ...[...names].map((name, index) =>
+      paid('2026-10-15', `-${index + 1}.00`, `Example Shop ${name}`, category),
+    ),
+    paid('2026-10-16', '5.00', 'Example Refunds', category),
+  ];
+  await openTrends(
+    page,
+    bankData,
+    withRows(cashFlowBankData(), ...shops('ABCDE', 'TRAVEL'), ...shops('ABCDEF', 'HEALTH')),
+    '/trends/categories/TRAVEL',
+  );
+  const {rows, more} = merchantList(page);
+  await expect(rows).toHaveCount(6);
+  await expect(more).toHaveCount(0);
+
+  await page.goto('/trends/categories/HEALTH');
+  await expect(more).toHaveAccessibleName('All 7 merchants');
+  await more.click();
+  await expect(rows).toHaveCount(7);
+  await expect(rows.last()).toContainText('Example Shop A');
+  await expect(more).toHaveCount(0);
+});
+
+test('the rest of the merchants that cannot load says so where the line was, and Try again opens them', async ({
+  page,
+  bankData,
+}) => {
+  await openTrends(page, bankData, manyMarkets(), GROCERIES);
+  const {region, rows, more} = merchantList(page);
+  await expect(more).toBeVisible();
+  let failing = true;
+  await rateLimited(page, '**/merchants?**', {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  const sixth = await boxOf(rows.nth(5));
+  await more.click();
+  await expect(region.getByRole('alert')).toContainText("Couldn't load all merchants");
+  await expect(rows).toHaveCount(6);
+  expect(await boxOf(rows.nth(5))).toEqual(sixth);
+  failing = false;
+  await region.getByRole('button', {name: 'Try again'}).click();
+  await expect(rows).toHaveCount(50);
+  await expect(region.getByRole('alert')).toHaveCount(0);
+  await expect(rows.nth(6).getByRole('link')).toBeFocused();
 });
 
 test('on a phone, merchants that load after all leave the transactions where they are, and a payment shows its date without the page’s category', async ({

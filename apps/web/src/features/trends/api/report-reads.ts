@@ -1,4 +1,10 @@
-import {type UseQueryResult, queryOptions, useQuery} from '@tanstack/react-query';
+import {
+  type UseQueryResult,
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   type BalanceTrendInterval,
   type BankTransactionCategoryFilterValue,
@@ -18,6 +24,7 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, readScoped, scopedPath} from '@/features/banking/api/report-scope';
+import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {api} from '@/utils/api';
 
 import type {CategoryPeriod} from '../utils/category-periods';
@@ -81,10 +88,10 @@ const sourcesQuery = (asOf: string, choice: ReportChoice, interval: CashFlowInte
     ...FRESHNESS,
   });
 
-function useAcceptedAnswer<Answer extends {baseCurrency: string | null}>(
-  query: UseQueryResult<Answer>,
-  hasData: (answer: Answer) => boolean,
-) {
+function useAcceptedAnswer<
+  Answer extends {baseCurrency: string | null},
+  Query extends Pick<UseQueryResult<Answer>, 'data'>,
+>(query: Query & {data: Answer | undefined}, hasData: (answer: Answer) => boolean) {
   const accepted = useFiguresAccepted();
   const {data} = query;
   const isAccepted = data && accepted({hasData: hasData(data), currency: data.baseCurrency});
@@ -140,33 +147,70 @@ export const useCategoryHistory = (
     periods.some(({total}) => total !== null),
   );
 
-const TOP_MERCHANTS = 6;
+export const TOP_MERCHANTS = 6;
 
-const categoryMerchantsQuery = (
+export type CategoryMerchantsRead = [
   asOf: string,
   accounts: string[] | undefined,
   category: BankTransactionCategoryFilterValue,
   range: {from: string; to: string} | undefined,
+];
+
+const readCategoryMerchants = (
+  {limit, offset = 0}: {limit: number; offset?: number},
+  ...[asOf, accounts, category, range]: CategoryMerchantsRead
 ) =>
+  api.get<ScopedMerchantGroupsResponse>(
+    scopedPath('/merchants', asOf, {accounts, period: undefined}, {
+      ...range,
+      category,
+      limit: String(limit),
+      offset: String(offset),
+    } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit' | 'offset'>, string>),
+  );
+
+const categoryMerchantsQuery = (...[asOf, accounts, category, range]: CategoryMerchantsRead) =>
   queryOptions({
     queryKey: merchantQueryKeys.inCategory(category, asOf, accounts, range),
-    queryFn: () =>
-      api.get<ScopedMerchantGroupsResponse>(
-        scopedPath('/merchants', asOf, {accounts, period: undefined}, {
-          ...range,
-          category,
-          limit: String(TOP_MERCHANTS),
-        } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit'>, string>),
-      ),
+    queryFn: () => readCategoryMerchants({limit: TOP_MERCHANTS}, asOf, accounts, category, range),
     enabled: range !== undefined,
     ...FRESHNESS,
   });
 
-export const useCategoryMerchants = (
-  ...[asOf, accounts, category, range]: Parameters<typeof categoryMerchantsQuery>
-) =>
+export const useCategoryMerchants = (...read: CategoryMerchantsRead) =>
   useAcceptedAnswer(
-    useQuery(categoryMerchantsQuery(asOf, accounts, category, range)),
+    useQuery(categoryMerchantsQuery(...read)),
+    ({merchants}) => merchants.length > 0,
+  );
+
+const allCategoryMerchantsQuery = (...[asOf, accounts, category, range]: CategoryMerchantsRead) =>
+  infiniteQueryOptions({
+    queryKey: merchantQueryKeys.allInCategory(category, asOf, accounts, range),
+    queryFn: ({pageParam}) =>
+      readCategoryMerchants(
+        {limit: ROWS_AT_ONCE, offset: pageParam},
+        asOf,
+        accounts,
+        category,
+        range,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: ({withSpending}, pages) => {
+      const next = pages.length * ROWS_AT_ONCE;
+      return next < withSpending ? next : undefined;
+    },
+    select: ({pages}) => ({
+      baseCurrency: pages[0].baseCurrency,
+      merchants: [
+        ...new Map(pages.flatMap(({merchants}) => merchants).map((one) => [one.id, one])).values(),
+      ],
+    }),
+    ...FRESHNESS,
+  });
+
+export const useAllCategoryMerchants = (read: CategoryMerchantsRead, enabled: boolean) =>
+  useAcceptedAnswer(
+    useInfiniteQuery({...allCategoryMerchantsQuery(...read), enabled}),
     ({merchants}) => merchants.length > 0,
   );
 

@@ -96,7 +96,11 @@ export type MerchantGroupsResponse = {
 export type ScopableMerchantGroupsQuery = MerchantGroupsQuery & ListScopeQuery;
 
 /** `GET /merchants` with a scope; no merchants when nothing in the days asked for is counted. */
-export type ScopedMerchantGroupsResponse = MerchantGroupsResponse & {scope: ReportScope};
+export type ScopedMerchantGroupsResponse = MerchantGroupsResponse & {
+	/** Groups of `total` with net spending, which come first in the list. */
+	withSpending: number;
+	scope: ReportScope;
+};
 
 /** One merchant key inside a group. */
 export type MerchantGroupVariant = {
