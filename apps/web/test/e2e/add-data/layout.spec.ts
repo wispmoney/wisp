@@ -356,7 +356,7 @@ test.describe('Add data', () => {
       test.setTimeout(30_000);
       await page.setViewportSize({width, height: 800});
       await storeTheme(page, theme);
-      const unbroken = LONG_ACCOUNT.replaceAll(' ', '');
+      const unbroken = LONG_ACCOUNT.replace(/ /g, '');
       const amount = '-123456789012.89';
       const row = fileRow({date: '2026-10-01', amount, description: unbroken});
       const matches = [unbroken, LONG_ACCOUNT].map((description, index) =>
