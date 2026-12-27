@@ -1,4 +1,4 @@
-import {addMonths, endOfMonth, format, parse} from 'date-fns';
+import {addMonths, format, parse} from 'date-fns';
 
 export const MONTH_PATTERN = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 
@@ -24,8 +24,4 @@ export function localDate(now = new Date()) {
 
 export function shiftMonth(month: string, months: number) {
   return format(addMonths(parseMonth(month), months), 'yyyy-MM');
-}
-
-export function monthDates(month: string) {
-  return {from: `${month}-01`, to: format(endOfMonth(parseMonth(month)), 'yyyy-MM-dd')};
 }

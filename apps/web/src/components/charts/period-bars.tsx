@@ -18,18 +18,18 @@ import {
   type FiguresOfBar,
   PERIODS,
   type PeriodBar,
-  STATE_WORDS,
   TONE,
   barLook,
   edgeOf,
   figuresOf,
   isKnown,
   nameOf,
+  stateOf,
   wordsOf,
 } from './period-bar';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
-import {ReportTable} from './report-table';
+import {DetailedName, ReportTable} from './report-table';
 import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
@@ -332,14 +332,7 @@ export function BarsTable({
         rows={bars.map((bar, at) => ({
           key: bar.key,
           cells: [
-            <>
-              {bar.tick}
-              {isKnown(bar) && STATE_WORDS[bar.state] && (
-                <span className='block text-detail text-ink-quiet'>
-                  {capitalized(STATE_WORDS[bar.state])}
-                </span>
-              )}
-            </>,
+            <DetailedName name={bar.tick} detail={stateOf(bar)} />,
             ...(isKnown(bar)
               ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
                   wordsOf(value, null),
@@ -370,7 +363,7 @@ export function BarsTable({
         ...bars.map((bar) => ({
           key: bar.key,
           name: bar.name,
-          detail: isKnown(bar) ? capitalized(STATE_WORDS[bar.state]) : undefined,
+          detail: stateOf(bar),
           cells: isKnown(bar)
             ? [
                 ...bar.values.map((cents) => ({
@@ -394,6 +387,3 @@ export function BarsTable({
     />
   );
 }
-
-const capitalized = (words: string) =>
-  words ? words[0].toUpperCase() + words.slice(1) : undefined;

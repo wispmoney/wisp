@@ -470,11 +470,11 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
     'MonthSpent',
     'April 2026No data',
     'May 2026€980.00',
-    'June 2026Some days missing€1,120.50',
+    'June 2026, some days missing€1,120.50',
     'July 2026No data',
     'August 2026€840.20',
     'September 2026€1,200.00',
-    'October 2026So far€610.10',
+    'October 2026, so far€610.10',
     'Average month€1,035.00',
   ]);
   await expect(table.getByRole('link')).toHaveCount(5);
@@ -521,42 +521,40 @@ test('counts are read with the figures beside them, and the line of steps stays 
   await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
 });
 
-for (const [pointer, hasTouch] of [
-  ['touch', true],
-  ['a mouse', false],
-] as const)
-  test.describe(`with ${pointer}`, () => {
-    test.use({hasTouch, viewport: PHONE});
-
-    test('a period with a second line has even room above and below, at usual and 150% text', async ({
-      page,
-    }) => {
-      await openCatalogue(page, {sections: ['period-bars']});
-      await bars(page, 'Every state').getByRole('button', {name: 'Month by month'}).click();
+for (const width of [320, 390, 1280])
+  test(`at ${width}px every period of a table is one row of the same height, at usual and 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await openCatalogue(page, {sections: ['period-bars']});
+    const table = layer(page).getByRole('table');
+    for (const state of ['Every state', 'Twelve months, money out and in']) {
+      await bars(page, state).getByRole('button', {name: 'Month by month'}).click();
       await animationsSettled(layer(page));
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
-          const rooms = await layer(page)
-            .getByRole('rowheader')
-            .evaluateAll((names) =>
-              names
-                .filter((name) => name.children.length > 0)
-                .map((name) => {
-                  const row = name.parentElement!.getBoundingClientRect();
-                  const ends = [...name.parentElement!.children].map(
-                    (part) => part.getBoundingClientRect().bottom,
-                  );
-                  return {
-                    above: name.getBoundingClientRect().top - row.top,
-                    below: row.bottom - Math.max(...ends),
-                  };
-                }),
+          const rows = await table
+            .getByRole('row')
+            .filter({has: page.getByRole('link')})
+            .evaluateAll((all) =>
+              all.map((row) => {
+                const [name, ...cells] = [...row.children].map((part) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(part);
+                  return range.getBoundingClientRect();
+                });
+                const isApart = cells.every(
+                  (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
+                );
+                return {height: Math.round(row.getBoundingClientRect().height), isApart};
+              }),
             );
-          expect(rooms).toHaveLength(2);
-          for (const {above, below} of rooms) {
-            expect(above).toBeGreaterThanOrEqual(8);
-            expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
-          }
+          expect(rows.length).toBeGreaterThan(4);
+          expect(new Set(rows.map((row) => JSON.stringify(row)))).toEqual(
+            new Set([JSON.stringify({height: rows[0].height, isApart: true})]),
+          );
         });
-    });
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
   });

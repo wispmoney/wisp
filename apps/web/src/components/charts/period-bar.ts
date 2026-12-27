@@ -24,7 +24,7 @@ export const PERIODS = {
   year: {title: 'Year by year', name: 'Year'},
   payment: {title: 'Payment by payment', name: 'Date'},
 } as const;
-export const STATE_WORDS = {
+const STATE_WORDS = {
   complete: '',
   'so-far': 'so far',
   'partly-covered': 'some days missing',
@@ -41,8 +41,8 @@ export type BarsLook = {
   by: keyof typeof PERIODS;
 };
 
-export const nameOf = (bar: PeriodBar) =>
-  isKnown(bar) && STATE_WORDS[bar.state] ? `${bar.name}, ${STATE_WORDS[bar.state]}` : bar.name;
+export const stateOf = (bar: PeriodBar) => (isKnown(bar) && STATE_WORDS[bar.state]) || undefined;
+export const nameOf = (bar: PeriodBar) => [bar.name, stateOf(bar)].filter(Boolean).join(', ');
 
 export type FiguresOfBar = {
   series: readonly BarSeries[];

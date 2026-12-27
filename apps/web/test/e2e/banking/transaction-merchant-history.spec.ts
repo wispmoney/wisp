@@ -13,6 +13,7 @@ import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
+import {startMonthOn} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -142,6 +143,18 @@ test('while a merchant’s totals fail to load, its months wait under the one al
   await expect(months).toHaveCount(0);
   await expect(history.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
   await expect(paymentsAround.getByRole('listitem').first()).toBeVisible();
+});
+
+test('a merchant’s months in History run from the owner’s start day', async ({page, bankData}) => {
+  await startMonthOn(page, 5);
+  const {months} = await openStudioPayment(page, bankData, {
+    accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
+  });
+  await expect(months.getByRole('row').last().locator('th, td')).toHaveText([
+    /^5 Nov – 4 Dec so far, this payment's month$/,
+    '€12,345,678.90',
+    '1 payment',
+  ]);
 });
 
 test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({

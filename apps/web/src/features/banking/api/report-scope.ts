@@ -1,5 +1,12 @@
 import type {QueryClient} from '@tanstack/react-query';
-import type {Account, ReportPeriodQuery, ReportScope, ReportScopeQuery} from '@wisp/contracts';
+import type {
+  Account,
+  BalanceTrendInterval,
+  PeriodInterval,
+  ReportPeriodQuery,
+  ReportScope,
+  ReportScopeQuery,
+} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
@@ -24,15 +31,18 @@ export const scopedPath = (
   path: string,
   asOf: string,
   choice: ReportChoice,
-  more: Record<string, string> = {},
+  more: Record<string, string> & {interval?: BalanceTrendInterval} = {},
 ) => `${path}?${new URLSearchParams({asOf, ...more})}&${scopeParams(choice)}`;
 
 type Scoped = {scope: Pick<ReportScope, 'from'>};
 
-function fitsMonthStart(client: QueryClient, {scope: {from}}: Scoped, {period}: ReportChoice) {
-  const interval = period?.interval ?? 'month';
+function fitsMonthStart(
+  client: QueryClient,
+  {scope: {from}}: Scoped,
+  interval: BalanceTrendInterval | PeriodInterval,
+) {
   const account = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (!account || !from || interval === 'custom') return true;
+  if (!account || !from || interval === 'custom' || interval === 'day') return true;
   return periodAround(interval, from, account.monthStartDay).from === from;
 }
 
@@ -42,9 +52,10 @@ export async function readScoped<Answer extends Scoped>(
   client: QueryClient,
   ...[path, asOf, choice, more]: Parameters<typeof scopedPath>
 ) {
+  const interval = choice.period?.interval ?? more?.interval ?? 'month';
   const answer = await api.get<Answer>(scopedPath(path, asOf, choice, more));
-  if (fitsMonthStart(client, answer, choice)) return answer;
+  if (fitsMonthStart(client, answer, interval)) return answer;
   await client.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
-  if (fitsMonthStart(client, answer, choice)) return answer;
+  if (fitsMonthStart(client, answer, interval)) return answer;
   throw new Error('The figures and the account name different month starts');
 }

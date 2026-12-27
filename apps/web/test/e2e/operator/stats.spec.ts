@@ -196,7 +196,7 @@ test('a pressed week is read above the chart, keys walk the weeks, and Week by w
     '21 Sep6318',
     '28 Sep7523',
     '5 Oct7427',
-    '12 OctSo far5128',
+    '12 Oct, so far5128',
   ]);
 });
 
