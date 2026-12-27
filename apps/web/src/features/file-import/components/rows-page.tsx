@@ -53,7 +53,8 @@ function startOver(list: HTMLElement, pinned: HTMLElement, searches: boolean) {
   if (!searches) list.style.minHeight = '';
   if (hidden <= 0) return;
   if (searches) list.style.minHeight = `${page.clientHeight}px`;
-  page.scrollTop -= hidden;
+  // WebKit: cuts a scroll position down to whole pixels, so a fraction would leave the pinned field short of its place.
+  page.scrollTop -= Math.floor(hidden);
 }
 
 export function RowsPage({
