@@ -17,6 +17,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
+import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
@@ -88,6 +89,7 @@ function Body({
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     host.current!.append(content);
+    announceMovedContent();
     onAttached();
     return () => content.remove();
   }, [content, onAttached]);
