@@ -339,7 +339,7 @@ test.describe('possible duplicates and balances', () => {
     await review.save.click();
 
     await expect(review.answers).toHaveText([
-      /^Example Refund.*Couldn't save this answer$/,
+      /^Example Refund.*Not saved$/,
       /^Example Florist.*Not answered$/,
     ]);
     await expect(

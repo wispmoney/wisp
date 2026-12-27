@@ -31,6 +31,7 @@ import {
   atLargeText,
   atUsualText,
   boxOf,
+  brokenAmounts,
   expectNoHorizontalOverflow,
   expectTextInside,
   expectTheme,
@@ -376,7 +377,10 @@ test.describe('Add data', () => {
       const review = duplicates(page);
       const expectTextWhole = async () => {
         await expectWhole(page);
-        const check = () => expectTextInside(root);
+        const check = async () => {
+          await expectTextInside(root);
+          expect(await brokenAmounts(root)).toEqual([]);
+        };
         await check();
         await atLargeText(page, check);
       };

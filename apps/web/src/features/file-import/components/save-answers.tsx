@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {FailingLine} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
@@ -119,8 +120,13 @@ export function SaveAnswers({
 
   const stateOf = (row: BankImportDoubtfulRow) => {
     if (saved.has(row.id)) return 'Saved';
-    if (failed.has(row.id)) return "Couldn't save this answer";
+    if (failed.has(row.id)) return 'Not saved';
     return answerWords(row, answerTo(row, answers));
+  };
+
+  const roomOf = (row: BankImportDoubtfulRow) => {
+    const answer = answerTo(row, answers);
+    return answer ? [answerWords(row, answer), 'Saved', 'Not saved'] : [];
   };
 
   return (
@@ -143,11 +149,13 @@ export function SaveAnswers({
                   value={
                     <span
                       className={cn(
-                        'text-detail',
+                        'text-right text-detail',
                         failed.has(row.id) ? 'text-negative' : 'text-ink-soft',
                       )}
                     >
-                      {stateOf(row)}
+                      <HoldRoom as='text' room={roomOf(row)}>
+                        {stateOf(row)}
+                      </HoldRoom>
                     </span>
                   }
                   aria-disabled={saving || undefined}
