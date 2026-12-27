@@ -965,9 +965,9 @@
   }
 }
 
-@utility end-room {
-  margin-inline-end: -0.1em;
-  padding-inline-end: 0.1em;
+@utility clip-room {
+  overflow: clip;
+  overflow-clip-margin: 1px;
 }
 
 @utility figure {

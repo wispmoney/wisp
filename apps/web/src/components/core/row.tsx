@@ -83,7 +83,7 @@ const SECOND_LINE =
 export function PendingTitle({children}: {children: ReactNode}) {
   return (
     <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
-      <span className='end-room max-w-max min-w-0 flex-1 basis-pending-name truncate'>
+      <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate clip-room'>
         {children}
       </span>{' '}
       <span
@@ -122,9 +122,9 @@ export function RowLine({
       <span className='flex min-w-0 items-center gap-row-gap'>
         {leading}
         <span className='min-w-0'>
-          <span className='end-room block truncate'>{title}</span>
+          <span className='block truncate clip-room'>{title}</span>
           {detail && (
-            <span className='end-room mt-0.75 block truncate text-detail text-ink-quiet'>
+            <span className='mt-0.75 block truncate clip-room text-detail text-ink-quiet'>
               {detail}
             </span>
           )}
@@ -200,14 +200,18 @@ function drawList({
           <span className={cn('min-w-0', hasSecondLine && ['flex-1', NARROW.text])}>
             <span
               ref={titleRef}
-              className={cn('relative end-room block truncate', hasSecondLine && NARROW.title)}
+              className={cn(
+                'relative block min-w-0 truncate clip-room',
+                hasSecondLine && NARROW.title,
+              )}
             >
               {title}
             </span>
             {detail && (
               <span
                 className={cn(
-                  'end-room mt-0.75 block truncate',
+                  'mt-0.75 block',
+                  wholeSecondValue ? 'whitespace-nowrap' : 'truncate clip-room',
                   SECOND_LINE,
                   NARROW.detail,
                   !wholeSecondValue && NARROW.detailTakesRoom,

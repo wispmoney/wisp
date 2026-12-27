@@ -569,7 +569,8 @@ test('on a phone, a merchant closes onto the grown list where it was, and Back f
   const row = list.nth(70).getByRole('link');
   await row.hover();
   const before = await scrollTop(pageScroller(page));
-  await row.click();
+  await page.mouse.down();
+  await page.mouse.up();
   const details = page.getByRole('dialog', {name: 'Merchant', exact: true});
   await expect(details).toBeVisible();
   await page.keyboard.press('Escape');

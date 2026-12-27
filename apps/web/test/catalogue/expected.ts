@@ -33,6 +33,8 @@ export type Measured = Partial<{
   scrollPaddingTop: number;
   scrollPaddingBottom: number;
   overscrollBehaviorY: string;
+  overflowX: string;
+  overflowClipMargin: string;
   rotate: string;
 }>;
 
@@ -2665,9 +2667,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'row-link-difference',
+      part: ':scope > span:first-child > span > span:first-child',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+    },
+    {
+      sample: 'row-link-difference',
       part: ':scope > span:first-child > span > span:last-child',
-      both: {paddingRight: 1.28, marginRight: -1.28},
-      wide: {paddingRight: 1.31, marginRight: -1.31},
+      both: {overflowX: 'visible'},
     },
     {sample: 'row-link-difference-short', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-link-difference-short', part: '[data-shown]', words: '€148.97 more'},

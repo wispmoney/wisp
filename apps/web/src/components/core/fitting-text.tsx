@@ -16,7 +16,7 @@ export function FittingText({texts, whole = false, keepsLast = false}: FittingTe
     [whole, ...needed].join('\n'),
     (element) => [...element.querySelectorAll('[data-text]')],
     (element, candidates) => {
-      const room = widthOf(element) - parseFloat(getComputedStyle(element).paddingRight);
+      const room = widthOf(element);
       const fits = candidates.findIndex((text) => widthOf(text) <= room);
       setAt(fits < 0 ? candidates.length - Number(!whole) : fits);
     },
@@ -27,13 +27,13 @@ export function FittingText({texts, whole = false, keepsLast = false}: FittingTe
     <span
       ref={line}
       data-shortened={shown !== full || undefined}
-      className='relative end-room block overflow-hidden'
+      className='relative block clip-room'
     >
       {shown !== full && <span className='sr-only'>{full}</span>}
       <span
         data-shown
         aria-hidden={shown !== full || undefined}
-        className={keepsLast ? 'block w-0 min-w-full' : 'end-room block truncate'}
+        className={keepsLast ? 'block w-0 min-w-full' : 'block truncate clip-room'}
       >
         {shown}
       </span>

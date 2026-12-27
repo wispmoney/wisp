@@ -195,6 +195,8 @@ test('a difference names its comparison, shortens as a whole, and takes a line o
     paid('2026-01-20', '-550.00', 'Example Clinic', 'HEALTH'),
     paid('2025-12-20', '-10.00', 'Example Airline', 'TRAVEL'),
     paid('2026-01-20', '-123456799.01', 'Example Airline', 'TRAVEL'),
+    paid('2025-12-20', '-10.00', 'Example Furniture', 'SHOPPING'),
+    paid('2026-01-20', '-98765432319.87', 'Example Furniture', 'SHOPPING'),
   );
   await page.setViewportSize({width: 1440, height: 900});
   await openTrends(
@@ -205,6 +207,7 @@ test('a difference names its comparison, shortens as a whole, and takes a line o
   );
   const usual = rows(page).filter({hasText: 'Health'});
   const large = rows(page).filter({hasText: 'Travel'});
+  const largest = rows(page).filter({hasText: 'Shopping'});
   const words = (row: Locator) => row.locator('[data-shown]');
   const isBelowShare = async (row: Locator) => {
     const share = await boxOf(row.getByText(/^(<1|\d+)%$/));
@@ -213,6 +216,7 @@ test('a difference names its comparison, shortens as a whole, and takes a line o
   const expectShort = async () => {
     await expect(words(usual)).toHaveText('€500.00 more');
     await expect(words(large)).toHaveText('€123,456,789.01 more');
+    await expect(words(largest)).toHaveText('€98,765,432,109.87 more');
     expect(await isBelowShare(usual)).toBe(false);
   };
   await expect(words(usual)).toHaveText('€500.00 more than 17 Dec 2025 – 12 Jan 2026');
@@ -225,9 +229,12 @@ test('a difference names its comparison, shortens as a whole, and takes a line o
   }
   await atLargeText(page, async () => {
     await expectShort();
-    expect(await isBelowShare(large)).toBe(true);
-    expect((await boxOf(words(large))).height).toBe((await boxOf(words(usual))).height);
-    expect(await words(large).evaluate((line) => line.scrollWidth - line.clientWidth)).toBe(0);
+    expect(await isBelowShare(largest)).toBe(true);
+    const {height} = await boxOf(words(usual));
+    for (const row of [large, largest]) {
+      expect((await boxOf(words(row))).height).toBe(height);
+      expect(await words(row).evaluate((line) => line.scrollWidth - line.clientWidth)).toBe(0);
+    }
   });
 });
 
