@@ -26,6 +26,7 @@ import {
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
+import {Select} from '@/components/core/select';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
 import {CountryFlag} from '@/features/banking/components/country-flag';
@@ -734,6 +735,17 @@ function SelectParts() {
           <SelectField
             busy
             look='text'
+            label='Reminder'
+            value='3'
+            onValueChange={nothing}
+            options={REMINDER_DAYS}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Small, while its form is sent'>
+        <div data-sample='select-locked' className='flex justify-end'>
+          <Select
+            locked
             label='Reminder'
             value='3'
             onValueChange={nothing}

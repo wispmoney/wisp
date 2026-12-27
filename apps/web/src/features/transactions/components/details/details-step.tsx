@@ -29,6 +29,7 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {signedAmount} from '@/utils/format-currency';
 
 import {
   type DetailsMessage,
@@ -39,7 +40,7 @@ import {
   isMovement,
   messageText,
 } from '../../utils/details';
-import {categoryOf, signedAmount} from '../../utils/lines';
+import {categoryOf} from '../../utils/lines';
 import type {Step} from './transaction-details';
 
 const FLASH_MS = 2400;

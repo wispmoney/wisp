@@ -4,8 +4,7 @@ import {FigureRoom} from '@/components/core/figure';
 import {useAccountCurrency} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 import {type FigureText, longestOf} from '@/utils/figure-text';
-
-import {signedAmount} from '../utils/lines';
+import {signedAmount} from '@/utils/format-currency';
 
 const USUAL_AMOUNT = -1234;
 

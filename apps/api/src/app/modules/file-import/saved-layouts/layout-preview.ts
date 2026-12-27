@@ -1,14 +1,20 @@
 import type {
 	BankImportCorrectedLayoutProposal,
+	BankImportDateExample,
+	BankImportFileColumn,
 	BankImportLayoutColumn,
 	BankImportLayoutMapping,
 	BankImportLayoutPreview,
 	BankImportLayoutPreviewRow,
 	BankImportLayoutProposal as BankImportLayoutProposalResponse,
 } from '@wisp/contracts';
+import {createHash} from 'node:crypto';
 
 import {NormalizedRow, NormalizedStatement} from '../parsers/parse-result';
-import {CsvByDirection, CsvLayout} from '../parsers/tables/csv-layout';
+import {CsvByDirection, CsvLayout, csvLayoutColumnCount} from '../parsers/tables/csv-layout';
+import {dateReadings, textCell} from '../parsers/tables/table-cell';
+import {TableSample} from '../parsers/tables/table-sample';
+import {readInEveryFormat} from '../parsers/values/dates';
 import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal';
 import {PreviewOutcome} from '../runner/parse-runner';
 import {BankImportLayoutProposal} from './bank-import-layout-proposal.entity';
@@ -30,10 +36,41 @@ export function proposalView(
 		currencyNeeded,
 		defaultCurrency,
 		mapping: mappingOf(layout, header),
+		version: layoutVersion(layout, currencyNeeded),
+		dateExample: dateExampleOf(preview.dateExample),
 		dateCheck: preview.dateCheck,
 		endCheck: endCheckOf(layout, preview.endsInAmount),
 		preview: previewOf(preview.statements),
 	};
+}
+
+export function fileColumnsOf(
+	layout: CsvLayout,
+	{header, examples}: Pick<TableSample, 'header' | 'examples'>,
+): BankImportFileColumn[] {
+	return Array.from({length: csvLayoutColumnCount(layout)}, (_, index) => ({
+		column: index + 1,
+		header: header?.[index] || null,
+		example: examples[index]?.text ?? null,
+		readAs: examples[index]?.readAs ?? {},
+		isDayCount: examples[index]?.isDayCount ?? false,
+	}));
+}
+
+function dateExampleOf({written, date}: {written: string; date: string}): BankImportDateExample {
+	const readAs = dateReadings(textCell(written));
+	const isDayCount = Object.keys(readAs).length === 0;
+	return {written, date, readAs: isDayCount ? readInEveryFormat(date) : readAs, isDayCount};
+}
+
+// PostgreSQL: jsonb keeps an object's keys in an order of its own.
+const inKeyOrder = (_key: string, value: unknown) =>
+	value !== null && typeof value === 'object' && !Array.isArray(value)
+		? Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)))
+		: value;
+
+export function layoutVersion(layout: CsvLayout, currencyNeeded: boolean): string {
+	return createHash('sha256').update(JSON.stringify({layout, currencyNeeded}, inKeyOrder)).digest('hex');
 }
 
 function endCheckOf(layout: CsvLayout, endsInAmount: boolean): BankImportLayoutProposalResponse['endCheck'] {

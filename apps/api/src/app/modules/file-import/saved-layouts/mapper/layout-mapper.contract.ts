@@ -1,6 +1,7 @@
+import {BANK_IMPORT_DATE_FORMATS} from '@wisp/contracts';
 import {z} from 'zod';
 
-import {CSV_DATE_FORMATS, CSV_THOUSANDS_SEPARATORS} from '../../parsers/tables/csv-layout';
+import {CSV_THOUSANDS_SEPARATORS} from '../../parsers/tables/csv-layout';
 import type {ColumnHint} from '../../parsers/tables/table-mask';
 import type {TableSample} from '../../parsers/tables/table-sample';
 
@@ -25,7 +26,7 @@ const byDirection = z.union([column, z.object({moneyIn: column, moneyOut: column
 export const layoutAnswerSchema = z
 	.object({
 		bankName: nullable(z.string()),
-		dateFormat: z.enum(CSV_DATE_FORMATS),
+		dateFormat: z.enum(BANK_IMPORT_DATE_FORMATS),
 		bookingDate: column,
 		valueDate: nullable(column),
 		transactionDate: nullable(column),
@@ -67,7 +68,7 @@ const strictObject = (properties: Record<string, object>) => ({
 
 export const LAYOUT_ANSWER_JSON_SCHEMA = strictObject({
 	bankName: nullableJson({type: 'string'}),
-	dateFormat: {type: 'string', enum: [...CSV_DATE_FORMATS]},
+	dateFormat: {type: 'string', enum: [...BANK_IMPORT_DATE_FORMATS]},
 	bookingDate: integer,
 	valueDate: nullableJson(integer),
 	transactionDate: nullableJson(integer),

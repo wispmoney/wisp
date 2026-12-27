@@ -1,6 +1,6 @@
 import type {ReportingCurrency} from '@wisp/contracts';
 
-import {currencyLabel} from '@/utils/currency-names';
+import {currencyLabel} from './currency-names';
 
 export function currencyOptions({
   options,
