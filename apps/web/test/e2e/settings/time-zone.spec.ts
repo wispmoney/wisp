@@ -134,10 +134,11 @@ test.describe('Account Settings: Time zone', () => {
       page,
     }) => {
       await profileSettings(page).chooseTimeZone('new york', 'America/New York');
+      const list = timeZoneList(page);
+      await expect(list).toBeHidden();
       await expect(profileSettings(page).timeZone).toContainText('America/New York');
       await page.context().setOffline(true);
       await profileSettings(page).timeZone.click();
-      const list = timeZoneList(page);
       const current = list.getByRole('option', {name: 'America/New York'});
       await expect(current).toBeInViewport({ratio: 1});
       const reason = list.getByRole('status').filter({hasText: /^Offline\s· Connect to save$/});

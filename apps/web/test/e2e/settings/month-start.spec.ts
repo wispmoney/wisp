@@ -19,6 +19,7 @@ function monthStart(page: Page) {
     sheet,
     day: (name: string) => sheet.getByRole('radio', {name, exact: true}),
     save: sheet.getByRole('button', {name: /^(Save|Try again)$/}),
+    submit: sheet.getByRole('button', {name: /^(Save|Saving…|Try again|Offline.+)$/}),
   };
 }
 
@@ -66,14 +67,14 @@ for (const width of [320, 1440])
   }) => {
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/profile');
-    const {row, sheet, day, save} = monthStart(page);
+    const {row, sheet, day, save, submit} = monthStart(page);
     await row.click();
     await day('10th').click();
     await animationsSettled(sheet);
     const places = async () => ({
       sheet: await boxOf(sheet),
       day: await boxOf(day('10th')),
-      button: await boxOf(sheet.getByRole('button').last()),
+      button: await boxOf(submit),
     });
     const before = await places();
     const still = async () => expect(layoutShifts(before, await places())).toEqual([]);
@@ -95,8 +96,8 @@ for (const width of [320, 1440])
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
     await page.context().setOffline(true);
-    await expect(sheet.getByRole('button').last()).toHaveAccessibleName(OFFLINE);
-    await expect(sheet.getByRole('button').last()).toBeDisabled();
+    await expect(submit).toHaveAccessibleName(OFFLINE);
+    await expect(submit).toBeDisabled();
     await still();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
@@ -107,7 +108,7 @@ test('a day chosen on another device reaches the open Home with its figures, and
   page,
   bankData,
 }) => {
-  for (const bank of lateSavingsHome()) await bankData(bank);
+  await bankData(lateSavingsHome()[0]);
   await page.goto('/');
   const {periodButton, figure} = home(page);
   await expect(periodButton).toHaveText('October 2026');

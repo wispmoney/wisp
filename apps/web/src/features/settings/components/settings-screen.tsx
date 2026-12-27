@@ -1,4 +1,3 @@
-import {usePrefetchQuery} from '@tanstack/react-query';
 import {useBlocker, useChildMatches, useLocation, useNavigate} from '@tanstack/react-router';
 import {ArrowLeft} from 'lucide-react';
 import {useEffect, useLayoutEffect, useRef} from 'react';
@@ -12,7 +11,6 @@ import {useEscape} from '@/hooks/use-escape';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {placeName} from '@/utils/place-name';
 
-import {pendingEmailQuery} from '../api/use-pending-email-change';
 import {sectionAt} from '../sections';
 import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
@@ -31,7 +29,6 @@ export function SettingsScreen() {
   const {leave, showList} = useSettingsMoves();
   const forms = useSettingsForms(section?.key);
   const {held, isHeld} = forms;
-  usePrefetchQuery(pendingEmailQuery);
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLElement>(null);
 

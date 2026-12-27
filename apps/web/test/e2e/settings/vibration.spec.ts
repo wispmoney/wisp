@@ -1,7 +1,9 @@
 import type {Page} from '@playwright/test';
 
-import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
+import {expect, profileSettings, settingsDialog, statementImport, test} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
+import {camt053, statementFile} from '../../utils/statement-files';
+import {openFirstDetails, setInTotals} from '../../utils/transaction-details';
 
 async function recordPulses(page: Page, answer: 'vibrates' | 'refuses' = 'vibrates') {
   await page.addInitScript((mode) => {
@@ -59,6 +61,43 @@ test.describe('on a phone that can vibrate', () => {
     await page.goto('/settings/appearance');
     await vibration(page).tap();
     await expect(vibration(page)).not.toBeChecked();
+    expect(await pulses()).toBe(0);
+  });
+
+  test('a choice that sends two writes gives one pulse, and an import that names its accounts gives none', async ({
+    page,
+    bankData,
+  }) => {
+    const pulses = await recordPulses(page);
+    await bankData({
+      accounts: [
+        {transactions: [{amount: '-12.40', bookingDate: '2026-08-24', leftOutOfTotals: true}]},
+      ],
+    });
+    await page.goto('/settings/appearance');
+    await vibration(page).tap();
+    await openFirstDetails(page);
+    await pulses();
+    await setInTotals(page, 'Own transfer');
+    expect(await pulses()).toBe(1);
+
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'a.xml',
+        camt053({entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Shop'}]}),
+      ),
+    ]);
+    await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example account');
+    const renamed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().includes('/accounts/'),
+    );
+    await files.confirm();
+    await renamed;
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     expect(await pulses()).toBe(0);
   });
 

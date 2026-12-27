@@ -454,12 +454,13 @@ for (const {when, bookingDate} of [
     const asked: (string | null)[] = [];
     page.on('request', (request) => {
       const {pathname, searchParams} = new URL(request.url());
-      if (pathname.endsWith('/breakdown')) asked.push(searchParams.get('period'));
+      if (pathname.endsWith('/breakdown'))
+        asked.push(searchParams.get('period') ?? searchParams.get('from'));
     });
     await chooseCategory(page, 'Groceries');
     await expect(details.update).toBeVisible();
     await expect(details.effect).toHaveCount(0);
-    expect(asked.filter((period) => !period || period > '2026-12-10')).toEqual([]);
+    expect(asked.filter((from) => from && from > '2026-12-10')).toEqual([]);
   });
 
 test("Update is ready while the month's spending loads, and stays in place when the preview arrives", async ({

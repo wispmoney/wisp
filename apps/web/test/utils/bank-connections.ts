@@ -11,7 +11,6 @@ import type {
   ImportReminderList,
   LatestDataExportResponse,
   NotificationSettings,
-  PendingEmailChange,
   ReportingCurrency,
   ScopedBankBalanceTrend,
   Session,
@@ -126,8 +125,6 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
       return fulfillJson<LatestDataExportResponse>(route, {export: null});
     if (url.origin === API_URL && url.pathname === '/import-reminders')
       return fulfillJson<ImportReminderList>(route, {reminders: []});
-    if (url.origin === API_URL && url.pathname === '/auth/change-email')
-      return fulfillJson<PendingEmailChange>(route, {pending: null});
     if (url.origin === API_URL && url.pathname === '/auth/sessions')
       return fulfillJson<Session[]>(route, []);
     await route.abort('blockedbyclient');

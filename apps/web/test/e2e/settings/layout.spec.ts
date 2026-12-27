@@ -410,12 +410,6 @@ for (const {width, theme} of LAYOUTS) {
 test.describe('against worst-case replies', () => {
   test.use({storageState: {cookies: [], origins: []}});
 
-  test.beforeEach(async ({page}) => {
-    await mockApi<PendingEmailChange>(page, '**/auth/change-email', {
-      pending: worstCase.waitingEmail,
-    });
-  });
-
   for (const {width, theme} of LAYOUTS) {
     test(`Settings fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
       test.setTimeout(30_000);
@@ -424,6 +418,9 @@ test.describe('against worst-case replies', () => {
       await page.setViewportSize({width, height: 900});
       await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', worstCase.account);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+        pending: worstCase.waitingEmail,
+      });
       await mockApi<Session[]>(page, '**/auth/sessions', []);
       await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', worstCase.allowance);
       await mockApi<ReportingCurrency>(page, '**/reporting-currency', CURRENCY);
