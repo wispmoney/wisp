@@ -234,6 +234,8 @@ test('when a later day is counted, the open merchants stay with their focus unti
   await expect(rows).toHaveCount(50);
   await wheelPage(page.locator('[data-side-scroller]'), 2500);
   await expect(rows).toHaveCount(100);
+  await wheelPage(page.locator('[data-side-scroller]'), 3000);
+  await expect(rows).toHaveCount(121);
   const read = region.getByRole('link', {name: /^Example Market 041/});
   await read.focus();
   const next = await holdRequests(page, /\/merchants\?.*to=2026-11-05/);
@@ -241,13 +243,13 @@ test('when a later day is counted, the open merchants stay with their focus unti
     through = '2026-11-05';
     await skipClock(page, 31_000);
     await expect.poll(() => next.held.length).toBeGreaterThan(1);
-    await expect(rows).toHaveCount(100);
+    await expect(rows).toHaveCount(121);
     await expect(read).toBeFocused();
   } finally {
     next();
   }
   await expect(region).toContainText('Example Newcomer');
-  await expect(rows).toHaveCount(100);
+  await expect(rows).toHaveCount(122);
   await expect(read).toBeFocused();
 });
 
@@ -271,7 +273,7 @@ test('a period that starts on the same day as another shows none of its merchant
   try {
     await categoryPeriods(page).getByRole('tab', {name: 'All'}).click();
     await expect.poll(() => own.held.length).toBeGreaterThan(0);
-    await expect(region.getByRole('status')).toHaveText('Loading merchants');
+    await expect(region.getByRole('group')).toHaveText('Loading merchants');
     await expect(rows).toHaveCount(0);
     await expect(more).toHaveCount(0);
   } finally {
