@@ -5,6 +5,7 @@ import {type Ref, useState} from 'react';
 import {IconButton} from '@/components/core/icon-button';
 import {PageSwitch} from '@/components/core/page-switch';
 import {PageTitle} from '@/components/core/page-title';
+import {OutlineControls} from '@/components/shared/outline';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
@@ -22,6 +23,7 @@ const TABS = [
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
 type TrendsHeaderProps = {
+  hasFigures: boolean;
   ref: Ref<HTMLDivElement>;
   period: ShownPeriod;
   today: string;
@@ -37,6 +39,7 @@ type TrendsHeaderProps = {
 
 export function TrendsHeader({
   ref,
+  hasFigures,
   period,
   today,
   startDay,
@@ -59,7 +62,7 @@ export function TrendsHeader({
     >
       <header className='flex flex-wrap items-center justify-between gap-x-2 max-md:pb-px wide:pb-2'>
         <TrendsTitle />
-        <div className='-mr-1.5 ml-auto flex items-center'>
+        <OutlineControls isOff={!hasFigures} className='-mr-1.5 ml-auto flex items-center'>
           <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
           <IconButton
             label={accounts ? `Accounts, ${accounts.length} chosen` : 'Accounts, all'}
@@ -70,7 +73,7 @@ export function TrendsHeader({
               setIsOpen(true);
             }}
           />
-        </div>
+        </OutlineControls>
       </header>
       <PageSwitch
         label='Show'

@@ -26,14 +26,21 @@ export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
 export type NoteLine =
   | {kind: 'chosen'; accounts: string[]}
   | {kind: 'behind'}
-  | {kind: 'out-of-date'; account: ReportScope['outOfDate'][number]};
+  | {kind: 'out-of-date'; account: ReportScope['outOfDate'][number]}
+  | {kind: 'no-data'; accounts: string[]};
 
 export function noteLines(notes: ScopeNotes): NoteLine[] {
   const {chosen, outOfDate} = notes;
+  const noData = outOfDate.filter(({coveredThrough}) => coveredThrough === null);
+  const isListed = noData.length > 1;
+  const single = isListed
+    ? outOfDate.filter(({coveredThrough}) => coveredThrough !== null)
+    : outOfDate;
   return [
     ...(chosen ? [{kind: 'chosen', accounts: chosen} as const] : []),
     ...(canLeaveOut(notes) ? [{kind: 'behind'} as const] : []),
-    ...outOfDate.map((account) => ({kind: 'out-of-date', account}) as const),
+    ...single.map((account) => ({kind: 'out-of-date', account}) as const),
+    ...(isListed ? [{kind: 'no-data', accounts: idsOf(noData)} as const] : []),
   ];
 }
 

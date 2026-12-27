@@ -1,15 +1,12 @@
-import {Link, useNavigate, useRouter} from '@tanstack/react-router';
+import {useNavigate, useRouter} from '@tanstack/react-router';
 import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
 import {
   ArrowDownUp,
   CircleCheck,
   Download,
   Ellipsis,
-  FileUp,
-  Landmark,
   Layers,
   ListChecks,
-  ReceiptText,
   Search,
   SlidersHorizontal,
   Undo2,
@@ -18,7 +15,6 @@ import {
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {ACTION_LINK} from '@/components/core/action-link';
 import {Button, InlineLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -34,12 +30,16 @@ import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
-import {useAddData} from '@/features/add-data/use-add-data';
+import {Outline} from '@/components/shared/outline';
+import {usePageContent} from '@/components/shared/page-status';
+import {WaitingPage} from '@/components/shared/waiting-message';
+import {AddFirstData} from '@/features/add-data/components/add-first-data';
+import {useStartData} from '@/features/add-data/use-start-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
-import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
+import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -49,10 +49,12 @@ import {
   useDismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
-import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
+import {isArriving, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -103,7 +105,17 @@ const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
-export function TransactionsPage({searchParams}: {searchParams: BankTransactionSearchParams}) {
+type PageProps = {searchParams: BankTransactionSearchParams};
+
+export function TransactionsPage(props: PageProps) {
+  return (
+    <WaitingPage name='Transactions'>
+      <Ledger {...props} />
+    </WaitingPage>
+  );
+}
+
+function Ledger({searchParams}: PageProps) {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
   const wide = useWide();
@@ -255,7 +267,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     {...pages, isError: status.isError},
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const online = useIsOnline();
+  const {data: currencySettings} = useReportingCurrency();
+  const recalculating = online && currencySettings?.recalculating === true;
+  const heldTotalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const totalsFailure = recalculating ? undefined : heldTotalsFailure;
   const countsFailure = useHeldFailure({...countsRead, data: reviewCounts});
   const isError = failure !== undefined;
   const isPending = status.isPending && !isError;
@@ -263,12 +279,17 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const isEmpty =
     knownEmpty ||
     (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
+  const {isHeld, connections} = useStartData();
+  const fetching = connections?.filter(isOnFirstFetch) ?? [];
+  const isAwaited = isEmpty && online && fetching.length > 0;
+  usePageContent(rows.length > 0 && !recalculating);
   const settled = !pages.isPlaceholderData && !isPending;
   const noMatches = settled && rows.length === 0;
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
   const view = JSON.stringify(filters);
   const [announced, setAnnounced] = useState<{view: string; text: string | null}>({view, text: ''});
   const resultsText = () => {
+    if (isAwaited) return '';
     if (isEmpty) return NOTHING_YET;
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
     return countLabel(total);
@@ -314,7 +335,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
         totals &&
-        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+        !totalsPlaceholder && (
+          <MetaSummary
+            totals={totals}
+            cashFlows={filters.cashFlows}
+            recalculating={recalculating}
+          />
+        )
       );
     }
     if (uncategorized > 0)
@@ -415,7 +442,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           filters={filters}
           isEmpty={rows.length === 0}
           canSelect={isListCurrent}
-          disabled={picking}
+          disabled={picking || isEmpty}
           onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
           sort={sort}
           onSort={applySort}
@@ -507,6 +534,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       </div>
     );
 
+  const outlineLook = isHeld || fetching.some(isArriving) ? 'sweep' : 'still';
   const main = () => {
     if (failure)
       return (
@@ -528,12 +556,30 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       return (
         <>
           {header}
-          <NoTransactionsYet />
+          {!isHeld && (
+            <div className='pt-2 pb-6'>
+              {isAwaited ? (
+                <FirstFetchMessage connections={fetching} />
+              ) : (
+                <AddFirstData page='transactions' />
+              )}
+            </div>
+          )}
+          <Outline look={outlineLook}>
+            {searchLine}
+            <ListMeta failed={COUNTS_FAILED}>{null}</ListMeta>
+            <GroupBones counts={ROWS_IN_A_DAY} cells />
+          </Outline>
         </>
       );
     return (
       <>
         {header}
+        {recalculating && (
+          <div className='pt-2'>
+            <RecalculatingTotals currency={currencySettings.currency} />
+          </div>
+        )}
         {searchLine}
         <GroupTop below={toolbar}>
           <ListMeta
@@ -581,15 +627,20 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     );
   };
 
-  const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
+  const viewTotals = (
     <ViewTotals
       inactive={picking}
-      totals={totalsFailure ? undefined : totals}
+      recalculating={recalculating}
+      totals={totalsFailure || isEmpty ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
     />
   );
+  const totalsSide =
+    !transactionId &&
+    !isError &&
+    (isEmpty ? <Outline look={outlineLook}>{viewTotals}</Outline> : !noMatches && viewTotals);
   const side = wide && (transactionId || totalsSide) && (
     <>
       <div
@@ -740,44 +791,6 @@ function MoreMenu({
         Export this view
       </MenuItem>
     </StepMenu>
-  );
-}
-
-function NoTransactionsYet() {
-  const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
-  const {bankConnections} = useGetAllBankConnections();
-  const needsBank = bankSync && bankConnections?.filter(isConnectedBank).length === 0;
-  const detail = () => {
-    if (!bankSync)
-      return 'Import a statement file from your bank and its transactions appear here.';
-    return needsBank
-      ? 'Connect a bank and its transactions appear here after the first sync.'
-      : 'They appear here once your banks finish their first sync.';
-  };
-  const action = () => {
-    if (!bankSync)
-      return (
-        <span className='flex flex-wrap justify-center gap-x-6 gap-y-1.5'>
-          {(importOn || awaitsImportAnswer) && (
-            <Button variant='text' icon={<FileUp />} onClick={openImport}>
-              Import a file
-            </Button>
-          )}
-          <Button variant='text' icon={<Landmark />} onClick={openConnect}>
-            Connect a bank
-          </Button>
-        </span>
-      );
-    if (needsBank)
-      return (
-        <Link to='/accounts' className={ACTION_LINK}>
-          Connect a bank
-        </Link>
-      );
-    return undefined;
-  };
-  return (
-    <StateBlock icon={<ReceiptText />} title={NOTHING_YET} detail={detail()} action={action()} />
   );
 }
 

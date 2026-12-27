@@ -975,6 +975,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {
+      sample: 'card-icon',
+      part: 'svg',
+      both: {width: 18, height: 18},
+      ...paint('color', INK_QUIET),
+    },
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},
@@ -1422,6 +1428,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
   ],
+  'Page before its data': [
+    {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},
+    {
+      sample: 'outline-still',
+      part: '[data-bone-row] .size-mark',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'outline-sweep',
+      part: '[data-bone-row] .size-mark',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', BONE),
+    },
+    {sample: 'outline-totals', part: 'h3.font-display', ...paint('color', INK)},
+    {
+      sample: 'outline-totals',
+      part: 'h3.font-display + * .rounded-full',
+      ...paint('backgroundColor', BONE),
+    },
+  ],
   Loading: [
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
@@ -1516,7 +1545,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontFamily: GEIST, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'fills-in', part: 'li > div', both: {columnGap: 12}, wide: {columnGap: 11}},
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},

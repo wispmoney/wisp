@@ -47,6 +47,7 @@ type SpendingPanelProps = {
   counted: CountedDays | undefined;
   pickedDay: PickedDay;
   isRoomKnown: boolean;
+  recalculating?: boolean;
   reachable: ScopeNotes[];
   startedAccounts: NewAccounts;
   fallbackCurrency: string;
@@ -71,6 +72,7 @@ export function SpendingPanel({
   counted,
   pickedDay,
   isRoomKnown,
+  recalculating = false,
   reachable,
   startedAccounts,
   fallbackCurrency,
@@ -118,6 +120,7 @@ export function SpendingPanel({
       <SpendingReading
         key={JSON.stringify([search.accounts, period.query])}
         part='spending'
+        period={period}
         today={today}
         pace={pace}
         unscoped={unscoped}
@@ -127,7 +130,8 @@ export function SpendingPanel({
         names={names}
         chosen={search.accounts}
         pickedDay={pickedDay}
-        isRoomKnown={isRoomKnown}
+        isRoomKnown={isRoomKnown || recalculating}
+        areDatesKnown={recalculating}
         deltaRoom={(delta) => (
           <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
             {delta}
@@ -145,7 +149,7 @@ export function SpendingPanel({
           chosen={search.accounts}
           room={room}
           fallbackCurrency={fallbackCurrency}
-          isRoomKnown={isRoomKnown}
+          isRoomKnown={isRoomKnown || recalculating}
         />
       </SpendingReading>
     </section>

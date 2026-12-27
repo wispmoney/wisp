@@ -79,6 +79,12 @@ export function useReportingCurrency() {
   return query;
 }
 
+export const asksForCurrency = ({
+  setupRequired,
+  currency,
+  currencyUnavailable,
+}: ReportingCurrency) => setupRequired && (currency === null || currencyUnavailable);
+
 export function useKnownCurrency() {
   const settings = useReportingCurrency();
   return reportingCurrencyKnown(settings) ? settings.data : 'loading';

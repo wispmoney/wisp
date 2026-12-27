@@ -45,7 +45,6 @@ import {StateLine} from '@/components/core/state-line';
 import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
-import {FillsInList} from '@/components/shared/fills-in-list';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
@@ -1034,16 +1033,6 @@ function PageStates() {
           <BandMessage title='Your data is on its way'>
             {LONG_NAME} is sending your transactions. Home updates as soon as they arrive.
           </BandMessage>
-        </div>
-      </Specimen>
-      <Specimen state='What fills in on an empty page'>
-        <div data-sample='fills-in'>
-          <FillsInList
-            items={[
-              {icon: Shapes, title: 'Spending by category', detail: 'For any period you choose'},
-              {icon: Receipt, title: LONG_NAME, detail: LONG_NAME},
-            ]}
-          />
         </div>
       </Specimen>
       <Specimen state='No matches'>

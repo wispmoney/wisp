@@ -11,8 +11,18 @@ import {
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
+import {MAIN_CURRENCY_ROW, useLandsHere} from '../hooks/use-lands-here';
 
 export function ReportingCurrencyRow() {
+  const {data} = useReportingCurrency();
+  return (
+    <div ref={useLandsHere(MAIN_CURRENCY_ROW, data !== undefined)} className='contents'>
+      <CurrencyRow />
+    </div>
+  );
+}
+
+function CurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();
   const {choose, isPending} = useChooseReportingCurrency();
   if (!settings) {

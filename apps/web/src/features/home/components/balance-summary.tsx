@@ -35,6 +35,7 @@ import {useRememberedRoom} from '../hooks/use-remembered-room';
 import {accountRowCount, rememberSectionCounts} from '../utils/section-counts';
 
 type BalanceProps = {
+  recalculating?: boolean;
   connections: BankConnection[] | undefined;
   failure: Failure | undefined;
   now: number;
@@ -43,31 +44,31 @@ type BalanceProps = {
 const USUAL_TOTAL = {amount: 10_000, currency: 'EUR'};
 
 function totalText(balance: ReturnType<typeof useBalance>): FigureText {
-  const total = balance ? balance.total : USUAL_TOTAL;
+  const total = balance?.total === undefined ? USUAL_TOTAL : balance.total;
   return total ? smallCents(total.amount, total.currency) : {text: '—'};
 }
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
-  if (!balance) return <WordBone className='w-[4.5em]' />;
+  if (balance?.total === undefined) return <WordBone className='w-[4.5em]' />;
   return balance.total ? <SmallCents {...balance.total} /> : '—';
 }
 
-function useBalance(connections: BankConnection[] | undefined, now: number) {
+function useBalance({connections, now, recalculating}: Omit<BalanceProps, 'failure'>) {
   const bankSync = useBankSync();
   if (!connections) return undefined;
   const {total, groups} = groupAccounts(connections, now, bankSync);
   const accounts = groups.flatMap(({name, connection, accounts}) =>
     accounts.map((entry) => ({...entry, bank: {name, connection}})),
   );
-  return {total, accounts, day: balanceDays(connections)?.oldest};
+  return {
+    total: total ?? (recalculating ? undefined : null),
+    accounts,
+    day: balanceDays(connections)?.oldest,
+  };
 }
 
-export function BalanceButton({connections, failure, now}: BalanceProps) {
-  return failure ? (
-    <FailedBalance failure={failure} />
-  ) : (
-    <BalanceLink connections={connections} now={now} />
-  );
+export function BalanceButton({failure, ...balance}: BalanceProps) {
+  return failure ? <FailedBalance failure={failure} /> : <BalanceLink {...balance} />;
 }
 
 function FailedBalance({failure}: {failure: Failure}) {
@@ -88,9 +89,9 @@ function FailedBalance({failure}: {failure: Failure}) {
   );
 }
 
-function BalanceLink({connections, now}: Omit<BalanceProps, 'failure'>) {
+function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
-  const balance = useBalance(connections, now);
+  const balance = useBalance({now, ...read});
   const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
   const count = balance?.accounts.length ?? 0;
@@ -132,9 +133,10 @@ export function BalanceColumn({
   connections,
   failure,
   now,
+  recalculating,
   accounts,
 }: BalanceProps & {accounts: AccountsRoom}) {
-  const balance = useBalance(connections, now);
+  const balance = useBalance({connections, now, recalculating});
   return (
     <section
       aria-label='Total balance'
@@ -291,7 +293,13 @@ function BalanceDetail({
               link={linkFrom('more', {to: '/accounts'})}
               mark={<Mark size='bank' icon={<Ellipsis />} />}
               name={`${rest.length} more`}
-              amount={<AccountAmount text={balanceText(restTotal(rest))} />}
+              amount={
+                <AccountAmount text={balanceText(restTotal(rest))}>
+                  {balance.total === undefined && !restTotal(rest) ? (
+                    <WordBone words='€1,000.00' />
+                  ) : undefined}
+                </AccountAmount>
+              }
             />
           )}
         </ul>

@@ -1,11 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
-import {CalendarDays, Repeat, Wallet} from 'lucide-react';
+import {Repeat} from 'lucide-react';
 import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
-import {DataOnItsWay} from '@/components/shared/data-on-its-way';
-import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
@@ -13,7 +11,8 @@ import {useStartData} from '@/features/add-data/use-start-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
+import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
+import {awaitingFirstFetch, isArriving, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {allSeries} from '@/features/banking/utils/hidden-series';
 import {
   moneyFiguresReady,
@@ -24,6 +23,7 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 
@@ -31,6 +31,7 @@ import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
+import {withOwnAmounts} from '../utils/own-amounts';
 import {itemsOn, scheduleOf} from '../utils/schedule';
 import {AllRecurring} from './all-recurring';
 import {SchedulePage} from './schedule-page';
@@ -38,20 +39,6 @@ import {SeriesPanel} from './series-panel';
 import {UpcomingFrame} from './upcoming-frame';
 
 const AFTER_FIRST_VIEW_MS = 1000;
-
-const FILLS_IN: readonly FillsIn[] = [
-  {
-    icon: CalendarDays,
-    title: 'Bills due in the next 30 days',
-    detail: 'On a calendar and in a list',
-  },
-  {
-    icon: Wallet,
-    title: 'What you already paid this month',
-    detail: 'At the end of the list, with its total',
-  },
-  {icon: Repeat, title: 'Every recurring payment', detail: 'With its cost per month and year'},
-];
 
 type Address = ReturnType<typeof useUpcomingAddress>;
 type PageProps = {search: RecurringSearch; address: Address};
@@ -65,41 +52,51 @@ export function UpcomingPage({search}: {search: RecurringSearch}) {
   );
 }
 
-function Message({children}: {children: ReactNode}) {
+const NOTHING_TO_SHOW = {onShow: () => undefined, awaited: () => []};
+
+function EmptySchedule({message}: {message: ReactNode}) {
   return (
-    <UpcomingFrame>
-      <div className='mt-4 grid grid-cols-1 gap-8'>{children}</div>
-    </UpcomingFrame>
+    <SchedulePage
+      {...NOTHING_TO_SHOW}
+      outline='still'
+      message={message}
+      schedule={undefined}
+      currency={null}
+      today={useLocalDate()}
+      search={{}}
+      title={{onAll: () => undefined, waits: true}}
+      rows={{openKey: null, onOpen: () => undefined}}
+      side={{ref: null, isOpen: false}}
+    />
   );
 }
 
 function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
+  const isOnline = useIsOnline();
   const {isEmpty} = useStartData();
   const {data: settings} = reporting;
-  if (isEmpty)
-    return (
-      <Message>
-        <AddFirstData />
-        <FillsInList items={FILLS_IN} />
-      </Message>
-    );
+  if (isEmpty) return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
   if (settings?.setupRequired && settings.currency === null)
-    return (
-      <Message>
-        <ReportingCurrencySetup />
-      </Message>
-    );
-  if (settings?.recalculating)
-    return (
-      <Message>
-        <RecalculatingTotals currency={settings.currency} />
-      </Message>
-    );
-  return <Recurring isReady={moneyFiguresReady(reporting)} {...props} />;
+    return <EmptySchedule message={<ReportingCurrencySetup />} />;
+  const recalculating = isOnline && settings?.recalculating === true;
+  return (
+    <Recurring
+      isReady={recalculating || moneyFiguresReady(reporting)}
+      recalculating={recalculating}
+      {...props}
+    />
+  );
 }
 
-function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
+function Recurring({
+  isReady,
+  recalculating,
+  search,
+  address,
+}: PageProps & {isReady: boolean; recalculating: boolean}) {
+  const isOnline = useIsOnline();
+  const {data: settings} = useReportingCurrency();
   const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
   const {view} = search;
   const today = useLocalDate();
@@ -125,10 +122,11 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     lists !== undefined &&
     (all.length === 0 ||
       [lists.expenses, lists.income].every(({baseCurrency}) => accepted(baseCurrency)));
-  const schedule = useMemo(
-    () => (lists && areListsAccepted ? scheduleOf(lists, today) : undefined),
-    [lists, areListsAccepted, today],
-  );
+  const shownLists = useMemo(() => {
+    if (lists && recalculating) return withOwnAmounts(lists);
+    return areListsAccepted ? lists : undefined;
+  }, [lists, recalculating, areListsAccepted]);
+  const schedule = useMemo(() => shownLists && scheduleOf(shownLists, today), [shownLists, today]);
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
   const isDayGone =
@@ -140,7 +138,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     if (dropsDay) change({day: undefined});
   }, [dropsDay, change]);
   const isRead = schedule !== undefined;
-  usePageContent(isRead);
+  usePageContent(isRead && !recalculating);
   const namesPayment = search.series !== undefined;
   useEffect(() => {
     if (namesPayment) preloadPanelContent();
@@ -153,13 +151,9 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const isFound = all.length > 0;
   const isShown = isReady && isRead && (isFound || !mayBeEmpty);
-  if (isShown && !isFound && connections && awaitingFirstFetch(connections, undefined))
-    return (
-      <Message>
-        <DataOnItsWay page='Upcoming' connections={connections.filter(isOnFirstFetch)} />
-      </Message>
-    );
-  if (isShown && !isFound)
+  const fetching = connections?.filter(isOnFirstFetch) ?? [];
+  const isAwaited = isShown && !isFound && isOnline && awaitingFirstFetch(fetching, undefined);
+  if (isShown && !isFound && !isAwaited && !recalculating)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -170,6 +164,14 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       </UpcomingFrame>
     );
 
+  const outline = () => {
+    if (!isAwaited) return undefined;
+    return fetching.some(isArriving) ? 'sweep' : 'still';
+  };
+  const message = () => {
+    if (recalculating) return <RecalculatingTotals currency={settings?.currency ?? null} />;
+    return isAwaited ? <FirstFetchMessage connections={fetching} /> : undefined;
+  };
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
   const isSeriesUnread = opened === null && failure !== undefined;
@@ -183,7 +185,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
           <AllRecurring
             view={view}
             month={search.month}
-            lists={areListsAccepted ? lists : undefined}
+            lists={areListsAccepted && !recalculating ? lists : undefined}
             failure={failure}
             today={today}
             onShow={change}
@@ -220,12 +222,15 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     );
   return (
     <SchedulePage
-      schedule={isShown ? schedule : undefined}
-      currency={baseCurrency}
+      outline={outline()}
+      message={message()}
+      recalculating={recalculating}
+      schedule={isShown && !isAwaited ? schedule : undefined}
+      currency={shownLists?.expenses.baseCurrency ?? null}
       today={today}
       search={search}
       onShow={show}
-      title={{onAll: pressAll, isAllOpen: view !== undefined, waits: !isShown}}
+      title={{onAll: pressAll, isAllOpen: view !== undefined, waits: !isShown || isAwaited}}
       awaited={awaited.of}
       rows={rows}
       side={side}

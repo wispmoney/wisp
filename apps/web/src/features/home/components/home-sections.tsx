@@ -32,6 +32,7 @@ import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
+import {sectionColumns} from '../utils/section-columns';
 import {
   STANDS_OUT_ROWS,
   categoryRowCount,
@@ -65,7 +66,8 @@ export function HomeSections({
   connectionsRead,
   failure,
   known,
-  band,
+  recalculating,
+  message,
   search,
   chosen,
   mayBeEmpty,
@@ -74,7 +76,8 @@ export function HomeSections({
   connectionsRead: Read;
   failure: Failure | undefined;
   known: boolean;
-  band?: ReactNode;
+  recalculating: boolean;
+  message?: ReactNode;
   search: HomeSearch;
   chosen: HomePeriod;
   mayBeEmpty: boolean;
@@ -83,16 +86,11 @@ export function HomeSections({
   const {today, startDay} = calendar;
   const now = useNow();
   const wide = useWide();
-  const hasBand = band !== undefined;
-  const onScreen = (keys: HomeSectionKey[]) =>
-    keys.filter((key) => !(hasBand && FIGURES.includes(key)));
-  const main = onScreen(
-    wide ? ['needs', 'latest'] : ['categories', 'needs', 'standsOut', 'coming', 'latest'],
-  );
-  const side = onScreen(wide ? ['categories', 'standsOut', 'coming'] : []);
+  const {main, side} = sectionColumns(wide);
   const sections = [...main, ...side];
-  const [earlier, setEarlier] = useState(() => ({hasBand, counts: readSectionCounts()}));
-  if (earlier.hasBand !== hasBand) setEarlier({hasBand, counts: readSectionCounts()});
+  const [earlier, setEarlier] = useState(() => ({recalculating, counts: readSectionCounts()}));
+  if (earlier.recalculating !== recalculating)
+    setEarlier({recalculating, counts: readSectionCounts()});
   const counts = hasSectionCounts(sections) ? readSectionCounts() : earlier.counts;
   const reporting = useReportingCurrency();
   const {data: settings} = reporting;
@@ -102,7 +100,7 @@ export function HomeSections({
   const {accounts} = search;
   const reading = useSpendingReading(today, scope);
   const recurring = useGetRecurringSeries(today, {refresh: true});
-  const standsOutRead = useStandsOut(today, {enabled: !band});
+  const standsOutRead = useStandsOut(today, {enabled: !recalculating});
   const hasData = Boolean(reading.data?.firstDate);
   const isEmptyKnown = !mayBeEmpty || hasData;
   const isBelieved = (hasAny: boolean) => hasAny || isEmptyKnown;
@@ -140,10 +138,11 @@ export function HomeSections({
     scope: recurring.data?.scope,
   });
   const fallbackCurrency = reading.data?.baseCurrency ?? settings?.currency ?? 'EUR';
-  const spendingFailure = useHeldFailure(reading, {
+  const heldFailure = useHeldFailure(reading, {
     scope: JSON.stringify(scope),
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
+  const spendingFailure = recalculating ? undefined : heldFailure;
 
   const missing = (pace && noPaceData(pace, period)) ?? undefined;
   const pickedDay = usePickedDay(search.day, keptWith(period));
@@ -158,19 +157,21 @@ export function HomeSections({
   const restedDay = isPartOfPeriod(lastRested) ? lastRested : undefined;
   const listPeriod = JSON.stringify(scope);
   const latestTo = restedDay ?? period.end;
-  const hasYears = hasBand || [period.start, period.end].some((day) => inOtherYear(day, today));
-  const listedTo = (to: string) => (hasBand ? {} : {days: {from: period.start, to}, accounts});
+  const isUndated = recalculating && !isAsked;
+  const hasYears = isUndated || [period.start, period.end].some((day) => inOtherYear(day, today));
+  const listedTo = (to: string) =>
+    isUndated ? {accounts} : {days: {from: period.start, to}, accounts};
   const wholePeriod = useLatestTransactions(listedTo(period.end));
   const latest = useLatestTransactions(listedTo(latestTo));
   const latestFailure = useHeldFailure(latest, {scope: `${listPeriod} ${latestTo}`});
-  const isPeriodKnown = isAsked || hasBand || Boolean(pace ?? spendingFailure);
+  const isPeriodKnown = isAsked || recalculating || Boolean(pace ?? spendingFailure);
   const isListBelieved = isPeriodKnown && isBelieved(Boolean(latest.data?.transactions.length));
   const listed = useHeldAnswer(isListBelieved ? latest.answer : undefined, listPeriod);
   const headedTo = (to: string | undefined) =>
     to === period.end && period.isRunning ? undefined : to;
   const allTransactions: TransactionsSearch = {
-    ...(!hasBand && periodDrill(period.start, throughDay ?? period.end)),
-    ...(!hasBand && accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
+    ...(!isUndated && periodDrill(period.start, throughDay ?? period.end)),
+    ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
   };
 
   const hidden = hiddenKeys(recurring.data);
@@ -193,7 +194,7 @@ export function HomeSections({
   const due = dueRead && isBelieved(dueRead.shown.length > 0) ? dueRead : undefined;
 
   const rows = latestRows(wide);
-  const isChosen = !hasBand && (isAsked || accounts !== undefined);
+  const isChosen = isAsked || accounts !== undefined;
   const view = isChosen
     ? ({
         categories: 'chosenCategories',
@@ -252,20 +253,20 @@ export function HomeSections({
     latest: latestFailure,
   };
   usePageContent(
-    !band &&
+    !recalculating &&
       reporting.fetchStatus !== 'fetching' &&
       Boolean(pace) &&
       sections.every((key) => loaded[key] !== undefined),
   );
   const firstVisit = useFirstVisit({
     columns: [main, wide ? ['balance', ...side] : side],
-    isRoomKnown: isRoomKnown || hasBand,
+    isRoomKnown: isRoomKnown || recalculating,
     isInTime: isVisitInTime,
-    isFigureSettled: Boolean(pace ?? band ?? (isFailureSettled && spendingFailure)),
+    isFigureSettled: recalculating || Boolean(pace ?? (isFailureSettled && spendingFailure)),
     isAnswered: (key) =>
       key === 'balance'
         ? (known && isRead) || failure !== undefined
-        : Boolean(loaded[key] ?? failures[key]),
+        : Boolean(loaded[key] ?? failures[key]) || (recalculating && FIGURES.includes(key)),
   });
   const rowsLoading: Record<HomeSectionKey, number> = {
     categories: counts[seen('categories')],
@@ -416,34 +417,35 @@ export function HomeSections({
     <PageColumns
       sideScrolls
       main={
-        <HomeStack startsWithText={hasBand}>
-          {band ?? (
-            <SpendingPanel
-              today={today}
-              startDay={startDay}
-              period={period}
-              search={search}
-              pace={pace}
-              firstDate={reading.data?.firstDate ?? undefined}
-              missing={missing}
-              remembersAs={view}
-              rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
-              periodDays={inPeriod}
-              counted={counted}
-              pickedDay={pickedDay}
-              fallbackCurrency={fallbackCurrency}
-              failure={spendingFailure}
-              isRoomKnown={isRoomKnown}
-              {...notes}
-            />
-          )}
+        <HomeStack startsWithText={message !== undefined} sweeps={recalculating}>
+          {message}
+          <SpendingPanel
+            today={today}
+            startDay={startDay}
+            period={period}
+            search={search}
+            pace={pace}
+            firstDate={reading.data?.firstDate ?? undefined}
+            missing={missing}
+            remembersAs={view}
+            rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
+            periodDays={inPeriod}
+            counted={counted}
+            pickedDay={pickedDay}
+            fallbackCurrency={fallbackCurrency}
+            failure={spendingFailure}
+            isRoomKnown={isRoomKnown}
+            recalculating={recalculating}
+            {...notes}
+          />
           {columnOf(main)}
         </HomeStack>
       }
       side={
         wide && (
-          <HomeStack>
+          <HomeStack sweeps={recalculating}>
             <BalanceColumn
+              recalculating={recalculating}
               connections={known ? connections : undefined}
               failure={failure}
               now={now}

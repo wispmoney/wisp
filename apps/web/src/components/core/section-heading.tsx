@@ -1,4 +1,4 @@
-import type {ReactNode, Ref} from 'react';
+import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -37,10 +37,6 @@ export function SectionHeading({title, note, action, id}: SectionHeadingProps) {
   );
 }
 
-export function MessageHeading({title, ref}: {title: string; ref?: Ref<HTMLHeadingElement>}) {
-  return (
-    <h2 ref={ref} tabIndex={ref ? -1 : undefined} className={HEADING}>
-      {title}
-    </h2>
-  );
+export function MessageHeading({title}: {title: string}) {
+  return <h2 className={HEADING}>{title}</h2>;
 }

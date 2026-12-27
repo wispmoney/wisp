@@ -10,17 +10,13 @@ import {WaitingMessage} from '@/components/shared/waiting-message';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {currencyOptions} from '@/utils/currency-options';
+import {listed} from '@/utils/listed';
 
 import {
   CURRENCY_SAVE_FAILED,
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
-import {useReportingCurrency} from '../api/use-reporting-currency';
-
-const codeList = (codes: string[]) =>
-  codes.length < 2
-    ? codes.join('')
-    : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
+import {asksForCurrency, useReportingCurrency} from '../api/use-reporting-currency';
 
 const QUESTION = 'Which currency should totals use?';
 const OFFLINE = 'Offline\u00a0· Connect to save';
@@ -34,7 +30,7 @@ const SEARCH = {
 
 export function ReportingCurrencySetup() {
   const {data: settings} = useReportingCurrency();
-  if (!settings?.setupRequired) return null;
+  if (!settings || !asksForCurrency(settings)) return null;
   return <Setup settings={settings} />;
 }
 
@@ -113,7 +109,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
     >
       {settings.currencyUnavailable && settings.currency
         ? `Can't convert amounts into ${settings.currency}, because there are no current exchange rates for it. Choose another main currency. Each account and transaction keeps its own.`
-        : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
+        : `Your accounts are in ${listed(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
     </BandMessage>
   );
 }

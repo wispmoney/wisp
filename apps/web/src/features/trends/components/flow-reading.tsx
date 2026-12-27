@@ -166,6 +166,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
     <PeriodReading
       view={flow}
       part={PART}
+      period={period}
       reading={reading}
       currency={currency}
       fallbackCurrency={fallbackCurrency}

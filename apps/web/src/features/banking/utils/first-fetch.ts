@@ -1,6 +1,6 @@
 import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
 
-import {isConnectedBank, isFileConnection} from './bank-sync-status';
+import {isConnectedBank, isFileConnection, isSyncBroken} from './bank-sync-status';
 
 const FETCHING: readonly BankSyncStatus[] = ['IDLE', 'QUEUED', 'RUNNING', 'RATE_LIMITED'];
 
@@ -11,6 +11,9 @@ export function isOnFirstFetch(connection: BankConnection) {
     FETCHING.includes(connection.syncStatus)
   );
 }
+
+export const isArriving = (connection: BankConnection) =>
+  isOnFirstFetch(connection) && !isSyncBroken(connection);
 
 export function onFirstFetch(connections: readonly BankConnection[]) {
   return connections.some(isOnFirstFetch);

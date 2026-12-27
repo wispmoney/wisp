@@ -3,6 +3,7 @@ import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -17,10 +18,11 @@ import {holdScrollOf} from '@/utils/page-scroller';
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
+import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
 import {PeriodReport} from './period-report';
-import {TrendsGate} from './trends-gate';
-import {TrendsHeader, TrendsTitle} from './trends-header';
+import {TrendsHeader} from './trends-header';
+import {TrendsOutline} from './trends-outline';
 
 const merchantRow = (id: string) =>
   document.querySelector<HTMLElement>(
@@ -61,9 +63,9 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
   };
   return (
     <PageFrame className='mb-6 wide:mb-page-top'>
-      <TrendsGate title={<TrendsTitle />}>
+      <WaitingPage name='Trends'>
         <TrendsReport search={search} onChange={change} merchantRef={setMerchantPlace} />
-      </TrendsGate>
+      </WaitingPage>
       <MerchantLayer
         id={search.view ? undefined : search.merchant}
         panel={merchantPlace}
@@ -98,9 +100,13 @@ function TrendsReport({
   const [columns, setColumns] = useState<HTMLElement | null>(null);
   const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
+  const state = useTrendsState();
+  const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
+
   const header = (
     <TrendsHeader
       ref={setPinned}
+      hasFigures={!state || state.is === 'recalculating'}
       period={period}
       today={today}
       startDay={startDay}
@@ -122,10 +128,11 @@ function TrendsReport({
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <PeriodReport
-                {...{columns, room, calendar, period, choice, search, categories}}
-                {...{onChange, merchantRef}}
-              />
+              {state ? (
+                <TrendsOutline state={state} {...report} />
+              ) : (
+                <PeriodReport {...report} categories={categories} />
+              )}
             </div>
           </GroupTop>
         </>

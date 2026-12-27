@@ -233,6 +233,7 @@ function PeriodSpending(figures: ReadingProps) {
   return (
     <SpendingReading
       part={PART}
+      period={period}
       today={today}
       pace={pace}
       unscoped={notes.unscoped}
