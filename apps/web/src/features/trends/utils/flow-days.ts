@@ -16,7 +16,7 @@ type Amounts = {
 };
 
 function amountsByDay({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
-  const amounts = daily.map(({spending}) => (flow === 'income' ? 0 : -toCents(spending)));
+  const amounts = daily.map(({spending}) => (flow === 'income' ? 0 : 0 - toCents(spending)));
   for (const {day, income} of incomeDays) amounts[day - 1] += toCents(income);
   return amounts;
 }

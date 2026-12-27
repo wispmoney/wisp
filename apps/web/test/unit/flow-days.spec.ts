@@ -48,6 +48,7 @@ test('income and left over add up day by day, through days without transactions'
   const left = read('left-over');
   expect(left[0]).toMatchObject({only: -120_000, through: -120_000});
   expect(left[23].through).toBe(-120_000);
+  expect(left[23].only).toBe(0);
   expect(left[29].through).toBe(175_000);
 });
 

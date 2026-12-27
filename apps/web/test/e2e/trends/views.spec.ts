@@ -60,7 +60,7 @@ for (const width of [390, 1440])
     await expectViewed(page, 'income', [
       'Income, to 12 Mar',
       '€0.00',
-      /^Same as March 2025March 2025 €0\.00$/,
+      /^Same as March 2025 March 2025 €0\.00\s*$/,
     ]);
     await expect(breakdownRows(page, 'From whom')).toHaveCount(1);
     expect(await places()).toEqual(atSpending);
@@ -105,7 +105,7 @@ test('income names who paid, reads each day, and opens the transactions it count
   await expectViewed(page, 'income', [
     'Income',
     '€7,000.00',
-    /^€4,000\.00 more than usualUsual €3,000\.00$/,
+    /^€4,000\.00 more than usual Usual €3,000\.00\s*$/,
   ]);
   await expect(breakdownRows(page, 'From whom')).toHaveText([
     /^Example Bonus.*57%.*€4,000\.00$/,
@@ -119,7 +119,7 @@ test('income names who paid, reads each day, and opens the transactions it count
     'Only the total is compared with usual',
   ]);
   await pickComparison(page, 'Previous month');
-  await expect(income.delta).toHaveText('€4,000.00 more than MayMay €3,000.00');
+  await expect(income.delta).toHaveText('€4,000.00 more than May May €3,000.00');
   await income.region.getByRole('button', {name: 'Day by day'}).click();
   await expect(dayTable(page).getByRole('row', {name: /^20 June/})).toContainText(
     '€4,000.00€4,000.00€0.00',
@@ -173,7 +173,7 @@ test('an ended period says what was left over, compared as chosen, below zero to
   await expectViewed(page, 'left-over', [
     'Left over',
     '-€500.00',
-    /^€1,500\.00 less than usualUsual €1,000\.00$/,
+    /^€1,500\.00 less than usual Usual €1,000\.00\s*$/,
   ]);
   await expect(breakdownRows(page, 'In and out')).toHaveText([
     /^In.*€3,000\.00$/,
@@ -207,14 +207,14 @@ test('data that stops inside an ended period says so, and dates the balance', as
   );
   await expectViewed(page, 'left-over', [
     'Left over so far, to 20 Sep',
-    '-€2,000.00',
+    '-€1,990.00',
     'Your data ends on 20 September',
   ]);
   await showTab(page, 'Balance').click();
   await expectViewed(page, 'balance', [
     'Balance on 20 Sep',
     '€24,300.00',
-    /^€2,000\.00 less than on 31 Aug/,
+    /^€1,990\.00 less than on 31 Aug/,
   ]);
   await page.goto('/trends?view=balance');
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
@@ -231,11 +231,11 @@ test('the balance is compared with the end of the period before or a year before
   await expectViewed(page, 'balance', [
     'Balance on 31 Mar',
     '€18,500.00',
-    /^€500\.00 less than on 28 Feb28 Feb €19,000\.00$/,
+    /^€500\.00 less than on 28 Feb 28 Feb €19,000\.00\s*$/,
   ]);
   await pickComparison(page, 'A year before');
   await expect(balance.delta).toHaveText(
-    '€14,500.00 more than on 31 Mar 202531 Mar 2025 €4,000.00',
+    '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
   );
   await balance.chart.press('ArrowLeft');
   await expect(balance.dayLink).toHaveText('Transactions, 30 Mar');

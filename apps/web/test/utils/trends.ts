@@ -56,7 +56,10 @@ export function viewed(page: Page, view: keyof typeof VIEWS) {
   return {
     region: figure,
     label: paragraphs.filter({hasText: label}),
-    amount: figure.getByText(/^-?[€$][\d,.]+$/).first(),
+    amount: figure
+      .getByText(/^-?[€$][\d,.]+$/)
+      .filter({visible: true})
+      .first(),
     figureLink: figure.getByRole('link', {name: / up to and including /}),
     delta: paragraphs.filter({hasText: /\b(than|as|with|once|ends on|missing)\b/}),
     chart: figure.getByRole('slider'),

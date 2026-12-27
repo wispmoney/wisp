@@ -88,7 +88,7 @@ export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
 }
 
-export function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
+function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
   if (interval === 'custom') return ['previous'];
   return SPENDING_COMPARISONS.filter(
     (value) => value !== 'lastYear' || interval === 'month' || interval === 'quarter',
@@ -100,7 +100,7 @@ export function comparisonOf(compare: SpendingComparison | undefined, period: Sh
   return compare && offered.includes(compare) ? compare : offered[0];
 }
 
-export function comparisonLabel({interval}: ShownPeriod, value: SpendingComparison) {
+function comparisonLabel({interval}: ShownPeriod, value: SpendingComparison) {
   const labels: Record<SpendingComparison, string> = {
     usual: `Usual ${interval}`,
     previous: `Previous ${interval}`,

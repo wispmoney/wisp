@@ -44,7 +44,7 @@ export const tagsQuery = (asOf: string, choice: ReportChoice) =>
     ...FRESHNESS,
   });
 
-export const balanceQuery = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
+const balanceQuery = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
   queryOptions({
     queryKey: dashboardQueryKeys.scopedBalanceTrend(interval, asOf, choice),
     queryFn: () =>
