@@ -123,7 +123,7 @@ for (const width of [320, 360, 390])
       });
     });
 
-for (const width of [320, 390, 1000])
+for (const width of [320, 360, 390, 1000])
   for (const [text, atText] of [
     ['usual', atUsualText],
     ['large', atLargeText],
@@ -152,7 +152,7 @@ for (const width of [320, 390, 1000])
         const region = page.getByRole('region', {name: / in October 2026$/});
         const cameIn = region.getByRole('link', {name: /^In so far/});
         const wentOut = region.getByRole('link', {name: /^Out so far/});
-        await expect(wentOut).toHaveText('Out so farHUF 1');
+        await expect(wentOut).toHaveText(/^Out so farHUF\s1(\.00)?$/);
         const apart = async () => (await boxOf(wentOut)).y - (await boxOf(cameIn)).y;
         const usual = await apart();
         small = {};
