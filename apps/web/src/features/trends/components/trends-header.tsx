@@ -4,8 +4,8 @@ import {type Ref, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
+import {PageSwitch} from '@/components/core/page-switch';
 import {PageTitle} from '@/components/core/page-title';
-import {Tabs} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
@@ -84,7 +84,7 @@ export function TrendsHeader({
       data-opener-part='header'
       className='pinned-paper top-0 z-20 pb-2 short:top-auto'
     >
-      <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
+      <header className='flex flex-wrap items-center justify-between gap-x-2 max-md:pb-px wide:pb-2'>
         <TrendsTitle />
         <div className='-mr-1.5 ml-auto flex items-center'>
           <IconButton label={`Previous ${noun}`} icon={<ChevronLeft />} {...step(-1)} />
@@ -111,14 +111,12 @@ export function TrendsHeader({
       <p aria-live='polite' className='sr-only'>
         {period.name}
       </p>
-      <div className='wide:max-w-side'>
-        <Tabs
-          label='Show'
-          value={tab ?? 'spending'}
-          onValueChange={(next) => onTab(next === 'cash' ? 'cash' : undefined)}
-          items={TABS}
-        />
-      </div>
+      <PageSwitch
+        label='Show'
+        value={tab ?? 'spending'}
+        onValueChange={(next) => onTab(next === 'cash' ? 'cash' : undefined)}
+        items={TABS}
+      />
       <PeriodChooser
         open={isOpen && opened?.layer === 'period'}
         opener={opened?.from ?? null}

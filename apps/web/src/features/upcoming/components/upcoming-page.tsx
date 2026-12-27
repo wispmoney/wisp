@@ -46,8 +46,8 @@ const FILLS_IN: readonly FillsIn[] = [
   },
   {
     icon: Wallet,
-    title: 'What is left to pay this month',
-    detail: 'At the end of the list, with what you already paid',
+    title: 'What you already paid this month',
+    detail: 'At the end of the list, with its total',
   },
   {icon: Repeat, title: 'Every recurring payment', detail: 'With its cost per month and year'},
 ];

@@ -14,7 +14,6 @@ import {
   detail,
   figureOf,
   hideSwitch,
-  leftThisMonth,
   properties,
   row,
   section,
@@ -136,7 +135,6 @@ test('a bill whose bank has no data for its day waits under that day, outside th
   await expect(section(page, 'Late')).toHaveCount(0);
   await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
   await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
-  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
   await expect(row(section(page, 'Friday 20 November'), PHONE)).toContainText('Monthly');
   await row(waiting, PHONE).getByRole('button').click();
   await expect(properties(page).first()).toHaveText(
@@ -274,13 +272,13 @@ for (const failing of ['**/recurring-series?**', '**/recurring-series/expected?*
     await expect(page.getByRole('button', {name: 'All recurring'})).toHaveCount(0);
     await page.unroute(failing);
     await page.getByRole('button', {name: 'Try again'}).click();
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
+    await expect(figureOf(page)).toContainText('in the next 30 days');
 
     await rateLimited(page, failing);
     const refused = page.waitForResponse((response) => response.status() === 429);
     await page.context().setOffline(true);
     await page.context().setOffline(false);
     await refused;
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
+    await expect(figureOf(page)).toContainText('in the next 30 days');
     await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
   });

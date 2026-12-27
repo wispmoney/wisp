@@ -27,7 +27,6 @@ import {
   closeButton,
   detail as detailOf,
   figureOf,
-  leftThisMonth,
   paymentChart,
   properties,
   showAllRecurring,
@@ -503,7 +502,7 @@ for (const {width, text} of [
     } finally {
       release();
     }
-    await expect(leftThisMonth(page)).toContainText('October');
+    await expect(page.getByLabel('Loading recurring payments')).toHaveCount(0);
     await expectLoaded(page);
     expect(layoutShifts(before, await parts())).toEqual([]);
   });
