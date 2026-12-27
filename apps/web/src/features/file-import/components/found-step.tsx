@@ -100,13 +100,7 @@ export function FoundStep({
               You can add {preview.rowsNotInBank === 1 ? 'it' : 'them'} after importing.
             </StepHint>
           )}
-          <RowsWay
-            look='way'
-            title={fileRowsTitle(files)}
-            count={totalIn(preview)}
-            wasLeft={leftList}
-            onOpen={onRows}
-          />
+          <RowsWay look='way' title={fileRowsTitle(files)} wasLeft={leftList} onOpen={onRows} />
           <ChosenFiles files={files} />
         </>
       }

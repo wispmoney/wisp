@@ -41,7 +41,7 @@ No copy calls import a fallback or assumes a bank is connected.
   because it moves the day the statements run to. The step stays while the import runs. An import
   refused as busy or failed for a lost connection stays on this step with the names typed.
 - **Searching an import's rows.** The check lists the rows its reading answered, the summary the transactions that import
-  still holds, hidden accounts' too. The file's rows and the search stay in memory while their step is open: never in the
+  still holds, hidden accounts' too. The file's rows and their search stay in memory while their step is open: never in the
   address, the saved data or an error report. The summary can't tell why a transaction left, so it only says how many are still there.
 - **A lost reply**, or a proxy's error. The API may have saved the import, whose id the browser chose, so it is sent
   again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until the API

@@ -83,6 +83,8 @@ describe('Bank transaction filters', () => {
 		const {agent: reader} = await ownerWith(
 			COFFEE,
 			bankRow('2025-08-24', '-12.50', {description: 'Example Bakery'}),
+			bankRow('2026-08-19', '2500.00', {description: 'Example Employer'}),
+			bankRow('2026-08-19', '-1234.00', {description: 'Example Garage'}),
 			named('Example 24 Aug club'),
 			named('Example 12.50 menu'),
 			named('Example 24-08 sale'),
@@ -99,6 +101,11 @@ describe('Bank transaction filters', () => {
 			['31-02-2026', []],
 			['12.50', ['Example 12.50 menu', 'Example Bakery']],
 			['24-08', ['Example 24-08 sale']],
+			['2,500.00', ['Example Employer']],
+			['+€2.500,00', ['Example Employer']],
+			['1.234', ['Example Garage']],
+			['1,23', []],
+			['2,50', []],
 		] as const) {
 			const {transactions} = await list(reader, {filter: {search}});
 			expect([search, transactions.map(({description}) => description).sort()]).toEqual([

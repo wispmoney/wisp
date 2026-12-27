@@ -1,17 +1,20 @@
 import type {BankImportSummary} from '@wisp/contracts';
+import {ReceiptText} from 'lucide-react';
 import {useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {ListEnd} from '@/components/core/list-end';
 import {PreviewRowBones} from '@/components/core/preview-row';
+import {StateBlock} from '@/components/core/state-block';
 import {describeFailure} from '@/components/shared/load-failure';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
-import {IMPORTED_ROWS_TITLE, formatCount} from '../utils/import-format';
+import {IMPORTED_ROWS_TITLE, formatCount, plural} from '../utils/import-format';
+import {ImportFrame} from './import-frame';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
 import type {RowsView} from './use-file-import';
@@ -62,6 +65,24 @@ export function ImportedRowsStep({
       );
     return undefined;
   };
+  const foot = <Button onClick={onClose}>{doneWords}</Button>;
+  if (total === 0)
+    return (
+      <ImportFrame
+        title={IMPORTED_ROWS_TITLE}
+        body={
+          <StateBlock
+            size='section'
+            titleAs='h2'
+            icon={<ReceiptText />}
+            title='No transactions left in this import'
+            detail={`It added ${plural(summary.rowsAdded, 'transaction')}. Look in Transactions for any that are still in Wisp.`}
+            action={<TextLink to='/transactions'>Open Transactions</TextLink>}
+          />
+        }
+        foot={foot}
+      />
+    );
   return (
     <RowsPage
       title={IMPORTED_ROWS_TITLE}
@@ -88,7 +109,7 @@ export function ImportedRowsStep({
           failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
         />
       }
-      foot={<Button onClick={onClose}>{doneWords}</Button>}
+      foot={foot}
     >
       {rows.map((row) => (
         <li key={row.id}>

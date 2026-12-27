@@ -82,7 +82,6 @@ export function ImportSummaryBody({
             <RowsWay
               look='wrapped'
               title={IMPORTED_ROWS_TITLE}
-              count={summary.rowsAdded}
               wasLeft={leftList}
               onOpen={onRows}
             />

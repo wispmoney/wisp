@@ -8,6 +8,7 @@ import {
 	type BankTransactionFilter,
 	type CashFlowInterval,
 	type SearchedDay,
+	searchedAmount,
 	searchedDay,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
@@ -254,12 +255,4 @@ function sqlOnDay({day, month, year}: SearchedDay): [condition: string, paramete
 		'(EXTRACT(MONTH FROM transaction.date) = :searchMonth AND EXTRACT(DAY FROM transaction.date) = :searchDay)',
 		{searchMonth: month, searchDay: day},
 	];
-}
-
-const SEARCHED_AMOUNT = /^[+\-\u2212]?\p{Sc}?\s*(\d{1,12})(?:[.,](\d{1,2}))?\s*\p{Sc}?$/u;
-
-function searchedAmount(search: string): string | null {
-	const match = SEARCHED_AMOUNT.exec(search.trim());
-	if (!match) return null;
-	return match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
 }

@@ -6,13 +6,23 @@ import {
   type BankConnectionAspsp,
   type BankImportDoubtfulRow,
   type BankImportLayoutProposal,
+  type BankTransactionsResponse,
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
 import {dateExample} from '../../data/bank-import-layout-proposal.data';
-import {addDataPage, duplicates, expect, sidebar, test} from '../../fixtures';
+import {createBankTransaction} from '../../data/bank-transaction.data';
+import {
+  API_URL,
+  addDataPage,
+  duplicates,
+  expect,
+  sidebar,
+  statementImport,
+  test,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
@@ -409,6 +419,75 @@ test.describe('Add data', () => {
       await root.getByRole('button', {name: '2 rows not added'}).click();
       await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
       await expectTextWhole();
+    });
+
+    test(`shows the transactions of an import whole, before and after importing, at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      const amount = '-123456789012.89';
+      const names = [LONG_ACCOUNT, LONG_ACCOUNT.replace(/ /g, '')];
+      const summary = importSummary({
+        filesCount: 1,
+        rowsParsed: 2,
+        rowsAdded: 2,
+        rowsAlreadyPresent: 0,
+        rowsDoubtful: 0,
+        accounts: names.map((name, index) => ({
+          id: `00000000-0000-4000-8000-00000000092${index}`,
+          name,
+          currency: 'EUR',
+          created: true,
+          removedWithImport: true,
+        })),
+      });
+      await mockFileImport(page, {
+        uploads: [created(summary)],
+        previewRows: names.map((name, account) => ({
+          date: '2026-10-01',
+          name,
+          amount,
+          currency: 'EUR',
+          account,
+          outcome: 'not_in_bank',
+        })),
+      });
+      await mockApi<BankTransactionsResponse>(page, `${API_URL}/bank-transactions?*`, {
+        transactions: names.map((displayDescription, index) =>
+          createBankTransaction({
+            id: `00000000-0000-4000-8000-00000000093${index}`,
+            bookingDate: '2026-10-01',
+            displayDescription,
+            amount,
+            bankAccountId: summary.accounts[index].id,
+          }),
+        ),
+        total: 2,
+      });
+      await page.goto('/accounts');
+      await expectTheme(page, theme);
+      const root = await openImport(page);
+      const {fileRows, importedRows, rowList, back} = statementImport(page);
+      const expectRowsWhole = async () => {
+        await expect(rowList.rows).toHaveCount(2);
+        await expectWhole(page);
+        const check = async () => {
+          await expectTextInside(rowList.rows.last().locator('[data-detail]'));
+          expect(await brokenAmounts(root)).toEqual([]);
+        };
+        await check();
+        await atLargeText(page, check);
+      };
+      await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
+      await fileRows.click();
+      await expect(rowList.rows.first()).toContainText("Not in bank's records");
+      await expectRowsWhole();
+      await back.click();
+      await importFound(root);
+      await importedRows.click();
+      await expectRowsWhole();
     });
 
     test(`shows Import history and Tell us your bank whole at ${width}px in ${theme}, also with 150% text`, async ({

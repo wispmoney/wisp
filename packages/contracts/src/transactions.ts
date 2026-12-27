@@ -258,7 +258,7 @@ export const bankTransactionFilterSchema = z.object({
 	bankAccountIds: z.array(z.uuidv4()).optional(),
 	/** Only the rows of one import of the owner's; those bank sync took over since are no longer its rows. */
 	bankImportId: z.uuidv4().optional(),
-	/** Matches the description, counterparty, remittance information and note; text that reads as an amount (`12.50`, `-12,5`, `€12`) also matches the amount exactly, in its own currency or the reporting currency, in or out; text that names a day (`searchedDay`) also matches that `date`, in every year when it names none. */
+	/** Matches the description, counterparty, remittance information and note; text that names an amount (`searchedAmount`) also matches the amount exactly, in its own currency or the reporting currency, in or out; text that names a day (`searchedDay`) also matches that `date`, in every year when it names none. */
 	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
 	categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),

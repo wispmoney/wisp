@@ -198,6 +198,7 @@ export async function mockFileImport(
   {
     imports = [],
     uploads = [],
+    previewRows,
     doubtfulRows = [],
     decidedRows = [],
     neverSentRows = [],
@@ -211,6 +212,7 @@ export async function mockFileImport(
   }: {
     imports?: BankImportSummary[];
     uploads?: UploadAnswer[];
+    previewRows?: BankImportPreviewRow[];
     doubtfulRows?: BankImportDoubtfulRow[];
     decidedRows?: readonly BankImportDecidedRow[];
     neverSentRows?: BankImportNeverSentRow[];
@@ -252,7 +254,10 @@ export async function mockFileImport(
     api.previews.push(route.request());
     const answer = uploads[0];
     if (!answer) throw new Error('Unexpected preview');
-    if (!answer.refusal) return fulfillJson<BankImportPreview>(route, previewOf(answer.summary));
+    if (!answer.refusal) {
+      const preview = previewOf(answer.summary);
+      return fulfillJson<BankImportPreview>(route, {...preview, rows: previewRows ?? preview.rows});
+    }
     uploads.shift();
     await answer(route, api);
   });

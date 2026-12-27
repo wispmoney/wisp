@@ -19,13 +19,11 @@ import type {RowsView} from './use-file-import';
 export function RowsWay({
   look,
   title,
-  count,
   wasLeft,
   onOpen,
 }: {
   look: 'way' | 'wrapped';
   title: string;
-  count: number;
   wasLeft: boolean;
   onOpen: () => void;
 }) {
@@ -41,9 +39,9 @@ export function RowsWay({
     <Row
       ref={way}
       look={look}
-      leading={<Mark size={look === 'way' ? 'way' : undefined} icon={<ReceiptText />} />}
+      leading={<Mark size={look === 'way' ? 'way' : 'bank'} icon={<ReceiptText />} />}
       title={title}
-      detail={plural(count, 'transaction')}
+      detail='Search by merchant, date or amount'
       onClick={onOpen}
     />
   );
@@ -123,7 +121,7 @@ export function RowsPage({
             </p>
           </div>
           <ListRoom label={title} startsOverWith={typed} placeRef={view.topRef}>
-            <div ref={box}>
+            <div ref={box} className='[overflow-anchor:none]'>
               {instead ??
                 (isNoMatch ? (
                   <StateBlock

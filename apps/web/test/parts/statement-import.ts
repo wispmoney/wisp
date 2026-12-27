@@ -29,7 +29,7 @@ export function statementImport(page: Page) {
         name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,
       }),
       search: sheet.getByRole('searchbox', {name: 'Merchant, date or amount'}),
-      count: sheet.getByRole('status').filter({hasText: /transactions?$/}),
+      count: sheet.getByRole('status').filter({hasText: /^[\d,]+( of [\d,]+)? transactions?$/}),
       rows: sheet
         .getByRole('list', {
           name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,

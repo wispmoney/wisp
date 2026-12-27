@@ -155,6 +155,8 @@ test('the transactions an import added are found by name, date and amount from i
 
 const ROWS = 20_000;
 
+const AT_ONCE = 2000;
+
 test.describe('a drop of 20,000 rows, against a mocked API', () => {
   test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
@@ -197,7 +199,7 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
       await files.fileInput.setInputFiles([statement('a.xml')]);
       await files.fileRows.click();
 
-      await expect(count).toHaveText('20,000 transactions');
+      await expect(count).toHaveText('20,000 transactions', {timeout: AT_ONCE});
       await expect(rows).toHaveCount(50);
       await animationsSettled(dialog);
       const importAt = await boxOf(files.importButton);
@@ -205,8 +207,11 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
       await expect(rows).toHaveCount(100);
       await expect(files.importButton).toBeInViewport({ratio: 1});
       await expectNoHorizontalOverflow(page);
+      await search.press('Tab');
+      await page.keyboard.press('End');
+      await expect(rows).toHaveCount(150, {timeout: AT_ONCE});
       await search.fill('payment 19999');
-      await expect(count).toHaveText('1 of 20,000 transactions');
+      await expect(count).toHaveText('1 of 20,000 transactions', {timeout: AT_ONCE});
       await expect(rows).toContainText(['Example payment 19999']);
       await expect(rows).toBeInViewport();
       await expect(files.importButton).toHaveAccessibleName('Import 20,000 transactions');
@@ -252,6 +257,7 @@ test('the transactions of an import load as they are scrolled, after a refused p
       ? params.get('pagination[pageIndex]')
       : null,
   );
+  await page.setViewportSize({width: 390, height: 844});
   await page.goto('/accounts');
   const files = statementImport(page);
   await files.open();
@@ -268,6 +274,14 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await tryAgain.click();
   await expect(rows).toHaveCount(60);
 
+  await wheelIntoView(page, rows.nth(40));
+  const {y} = await boxOf(search);
+  await search.fill('shop 6');
+  await expect(rows).toContainText(['Example Shop 6', 'Example Shop 60']);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toBeInViewport({ratio: 1});
+  expect((await boxOf(search)).y).toBe(y);
+
   await page.reload();
   await expect(count).toHaveText('60 transactions');
   await expect(rows.first()).toContainText('Example Shop 1');
@@ -280,4 +294,25 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await page.context().setOffline(false);
   await expect(count).toHaveText('1 of 60 transactions');
   await expect(rows).toContainText(['Example Shop 59']);
+});
+
+test('an import whose transactions have all left it says so and leads to Transactions', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const summary = importSummary({rowsAdded: 12});
+  await mockFileImport(page, {imports: [summary]});
+  await mockApi<BankTransactionsResponse>(page, `${API_URL}/bank-transactions?*`, {
+    transactions: [],
+    total: 0,
+  });
+  await page.goto(`/add-data?step=rows&import=${summary.id}`);
+  const files = statementImport(page);
+  await expect(
+    files.sheet.getByRole('heading', {name: 'No transactions left in this import'}),
+  ).toBeVisible();
+  await expect(files.sheet.getByText(/^It added 12 transactions\./)).toBeVisible();
+  await expect(files.rowList.search).toHaveCount(0);
+  await files.sheet.getByRole('link', {name: 'Open Transactions'}).click();
+  await expect(page).toHaveURL(/\/transactions$/);
 });
