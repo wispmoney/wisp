@@ -799,3 +799,13 @@ export async function setBottomInset(page: Page, bottom: number) {
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom}});
 }
+
+export async function expectTextInside(part: Locator) {
+  const past = await part.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    const {right} = element.getBoundingClientRect();
+    return Math.max(0, ...[...text.getClientRects()].map((box) => box.right - right));
+  });
+  expect(past).toBeLessThanOrEqual(0.5);
+}

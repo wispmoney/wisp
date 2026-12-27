@@ -17,6 +17,7 @@ export const addDataSearchSchema = z.object({
     .optional()
     .catch(undefined),
   import: z.uuid().optional().catch(undefined),
+  question: z.int().min(2).optional().catch(undefined),
   result: z.enum(['connected', 'no_accounts', 'cancelled', 'error']).optional().catch(undefined),
 });
 

@@ -93,7 +93,7 @@ test.describe('which account a statement is', () => {
       ),
     ]);
     await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(sent.uploads).toHaveLength(1);
   });
 
@@ -240,7 +240,7 @@ test.describe('which account a statement is', () => {
     }
     await files.confirm();
 
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     await expect(files.wentTo).toContainText(['Example Holder']);
     expect(sent.previews).toHaveLength(2);
     expect(sent.uploads).toHaveLength(1);
@@ -294,7 +294,7 @@ test.describe('which account a statement is', () => {
       await question.getByText('A new account').click();
       await files.sheet.getByRole('button', {name: 'Continue'}).click();
       await files.confirm();
-      await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+      await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
       expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
         'Rabobank:EUR': 'new',
       });
@@ -414,7 +414,7 @@ test.describe('a saved layout question, against a mocked API', () => {
     await dialog.getByRole('button', {name: 'Continue'}).click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     expect(JSON.parse(sentForm(api.uploads[0]).fields.accountChoices)).toEqual({
       'Example Bank:EUR': 'new',
     });

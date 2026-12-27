@@ -140,11 +140,7 @@ export function ChooseStep({
     </>
   );
 
-  const chosenFiles = isReading && step.files.length > 1 && (
-    <div className='pt-3'>
-      <ChosenFiles files={step.files} />
-    </div>
-  );
+  const chosenFiles = isReading && <ChosenFiles isApart files={step.files} />;
 
   return (
     <ImportFrame

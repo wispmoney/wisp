@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankImportDecidedRow,
   BankImportDoubtfulRow,
   ResolveBankImportDoubtfulRowRequest,
   TestBankDataRequest,
@@ -15,14 +16,15 @@ import {
   APP_ORIGIN_HEADERS,
   accountsPage,
   addDataPage,
+  duplicates,
   expect,
   statementImport,
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectTheme, pastTheCover, storeTheme} from '../../utils/layout';
+import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
+import {animationsSettled, boxOf, expectTheme, setTextSize, storeTheme} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -52,22 +54,6 @@ function watchResolves(page: Page) {
       resolves.push(response.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest);
   });
   return resolves;
-}
-
-async function openReview(page: Page, count: number) {
-  await page
-    .getByRole('region', {name: 'Imports'})
-    .getByRole('button', {name: /files? ·/})
-    .filter({hasText: 'possible duplicate'})
-    .click();
-  const dialog = addDataPage(page).root;
-  const title = new RegExp(`^Review ${count} possible duplicates?$`);
-  await dialog.getByRole('button', {name: title}).click();
-  await expect(dialog.getByRole('heading', {name: title})).toBeVisible();
-  return {
-    dialog,
-    blocks: dialog.getByRole('list', {name: 'Possible duplicates'}).locator(':scope > li'),
-  };
 }
 
 async function importOverSyncedRows(
@@ -161,86 +147,133 @@ async function importOverRemovedMatch(page: Page) {
 test.describe('possible duplicates and balances', () => {
   test.use({timezoneId: 'Europe/Amsterdam'});
 
-  test('reviews doubtful rows in place, each with the transactions it may match and none chosen yet', async ({
+  test('asks about each possible duplicate on its own, naming the payment and what it may be', async ({
     page,
     bankData,
   }) => {
     await importOverSyncedRows(page, bankData);
-    const {dialog, blocks} = await openReview(page, 2);
+    const review = duplicates(page);
+    await review.open(2);
 
-    await expect(blocks).toHaveCount(2);
-    const first = blocks.nth(0);
-    await animationsSettled(dialog);
-    await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
-    await expect(dialog.getByText(/^Some are in Wisp twice/)).toHaveCount(0);
-    await expect(first).toContainText('Example Grocer');
-    await expect(first).toContainText('1 Oct · from the file');
-    await expect(first).toContainText('Same as one of these?');
-    await expect(first.getByText('1 Oct · same day')).toBeVisible();
-    await expect(first.getByText('3 Oct · 2 days later')).toBeVisible();
-    const firstChoices = first.getByRole('radio');
-    await expect(firstChoices).toHaveCount(3);
-    for (const choice of await firstChoices.all()) await expect(choice).not.toBeChecked();
-    await expect(firstChoices.nth(2)).toHaveAccessibleName("No, it's a new transaction");
-    await expect(dialog.getByRole('button', {name: /^Save/})).toBeDisabled();
-
-    const amounts = first.getByText(/^[-−]€23\.40$/);
-    await expect(amounts).toHaveCount(3);
-    const rights = await Promise.all(
-      (await amounts.all()).map(async (amount) => {
-        const box = await boxOf(amount);
-        return Math.round(box.x + box.width);
-      }),
+    await expect(review.place).toHaveText('1 of 2');
+    await expect(review.inFile).toContainText('In the file');
+    await expect(review.inFile).toContainText('Example Grocer');
+    await expect(review.inFile).toContainText(/[-−]€23\.40/);
+    await expect(review.inFile).toContainText('1 Oct');
+    await expect(page.getByText(SYNCED_LINE)).toBeVisible();
+    await expect(page.getByRole('radiogroup')).toHaveAccessibleName(
+      'Which payment is Example Grocer?',
     );
-    expect(new Set(rights).size).toBe(1);
-    const save = dialog.getByRole('button', {name: /^Save/});
-    expect(await pastTheCover(save, blocks)).toEqual([]);
+    await expect(review.matches).toHaveCount(2);
+    for (const match of await review.matches.all()) await expect(match).not.toBeChecked();
+    await expect(review.match('Example Grocer Outlet')).toHaveAccessibleDescription(
+      /[-−]€23\.40 · 3 Oct · 2 days later/,
+    );
+    await expect(review.previous).toBeDisabled();
+    await expect(review.same).toBeDisabled();
+    await expect(page.getByText('Choose the one it matches.')).toBeVisible();
+
+    await expect(page.getByText('Nothing is saved until the end.')).toBeVisible();
   });
 
-  test('changes a choice, saves every answer and returns to the summary', async ({
+  test('Previous and Back lead to the question before with its answer, and Check later leaves without saving', async ({
+    page,
+    bankData,
+  }) => {
+    await importOverSyncedRows(page, bankData);
+    const resolves = watchResolves(page);
+    const review = duplicates(page);
+    await review.open(2);
+    await review.matches.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(review.matches.nth(1)).toBeChecked();
+    await review.match('Example Grocer Outlet').click();
+    await review.same.click();
+    await expect(review.question).toBeFocused();
+    await expect(review.place).toHaveText('2 of 2');
+    await expect(review.onlyMatch).toContainText('Example Refund');
+    await expect(review.onlyMatch).toContainText('€12.00');
+    await expect(review.onlyMatch).toContainText(/2 Oct · same day$/);
+    await expect(review.matches).toHaveCount(0);
+    await expect(review.same).toBeEnabled();
+
+    await review.previous.click();
+    await expect(review.place).toHaveText('1 of 2');
+    await expect(review.match('Example Grocer Outlet')).toBeChecked();
+    await page.goForward();
+    await expect(review.place).toHaveText('2 of 2');
+    await page.goBack();
+    await expect(review.place).toHaveText('1 of 2');
+
+    await review.later.click();
+    await expect(review.saving).toBeFocused();
+    await expect(review.answers).toHaveText([/Already in Wisp$/, /Not answered$/]);
+    await review.later.click();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+    await addDataPage(page).leave();
+    await page.getByRole('region', {name: 'Imports'}).waitFor();
+    await review.open(2);
+    await expect(review.matches.first()).not.toBeChecked();
+    await review.later.click();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+    await expect(review.matchesFold).toHaveCount(0);
+    expect(resolves).toEqual([]);
+  });
+
+  test('saves every answer at the end, then lists them under Your matches, also after a reload', async ({
     page,
     bankData,
   }) => {
     const transactionIds = await importOverSyncedRows(page, bankData);
     const resolves = watchResolves(page);
-    const {dialog, blocks} = await openReview(page, 2);
-    const [first, second] = [blocks.nth(0), blocks.nth(1)];
-    const firstChoices = first.getByRole('radio');
-    const save = dialog.getByRole('button', {name: /^Save/});
+    const review = duplicates(page);
+    await review.open(2);
+    await review.separate.click();
+    await review.separate.click();
+    await expect(review.saving).toBeFocused();
+    await expect(review.answers).toHaveText([/Added separately$/, /Added separately$/]);
 
-    await first.getByText("It's a new transaction").click();
-    await expect(firstChoices.nth(2)).toBeChecked();
-    await firstChoices.nth(2).press('ArrowUp');
-    await expect(firstChoices.nth(1)).toBeChecked();
-    await expect(firstChoices.nth(2)).not.toBeChecked();
-    await first.getByText('Example Grocer Outlet').click();
-    await expect(
-      first.getByRole('radio', {name: 'Same as Example Grocer Outlet on 3 Oct'}),
-    ).toBeChecked();
-    await expect(save).toHaveText('Save answer');
-    await second.getByText("It's a new transaction").click();
-    await expect(save).toHaveText('Save 2 answers');
+    await review.answers.first().getByRole('button').click();
+    await expect(review.place).toHaveText('1 of 2');
+    await review.match('Example Grocer Outlet').click();
+    await review.same.click();
+    await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
+    await expect(review.save).toHaveAccessibleName('Save 2 answers');
     expect(resolves).toEqual([]);
 
     const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
+    const releaseMatches = await holdRequests(page, `${API_URL}/bank-imports/*/decided-rows`);
     try {
-      await save.click();
-      await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-      await expect(dialog.getByText('Possible duplicates')).toHaveCount(0);
-      await expect(dialog.getByText('New transactions', {exact: true}).locator('..')).toContainText(
-        '1',
-      );
-      await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
+      await review.save.click();
+      await expect(page.getByText('Loading your import…')).toBeVisible();
+      releaseMatches();
+      await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+      await expect(page.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
+      await expect(statementImport(page).fact('New')).toContainText('1');
+      await expect(statementImport(page).fact('Already in Wisp')).toContainText('1');
     } finally {
+      releaseMatches();
       releaseList();
     }
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(resolves).toEqual([
       {decision: 'duplicate', transactionId: transactionIds[1]},
       {decision: 'new'},
     ]);
+    const expectMatches = async () => {
+      await expect(review.matchesFold).toHaveAttribute('aria-expanded', 'false');
+      await review.matchesFold.click();
+      await expect(review.decided).toHaveText([
+        /^Example Grocer1 Oct · Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
+        /^Example Refund2 Oct · Kept as its own transaction€12.00$/,
+      ]);
+    };
+    await expectMatches();
+    await page.reload();
+    await expectMatches();
   });
 
-  test('a save that is rate limited keeps the unsaved answers chosen, including a row nothing matches any more, and saves them on the next try', async ({
+  test('a save that is rate limited keeps the other answers, including one about a row nothing matches any more, and saves them on the next try', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -250,179 +283,97 @@ test.describe('possible duplicates and balances', () => {
       times: 1,
       body: {statusCode: 429, message: 'Synthetic failure'},
     });
-    await storeTheme(page, 'dark');
     await page.goto('/settings/data');
-    await expectTheme(page, 'dark');
-    const {dialog, blocks} = await openReview(page, 4);
-    const [grocer, refund, bakery] = [0, 1, 2].map((index) => blocks.nth(index));
-    await expect(blocks).toHaveCount(4);
-    await animationsSettled(dialog);
-    await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
-    await expect(refund).toContainText('Nothing already in Wisp matches it now');
-    await expect(refund.getByRole('radio')).toHaveCount(1);
+    const review = duplicates(page);
+    await review.open(4);
+    await expect(page.getByText(SYNCED_LINE)).toHaveCount(0);
+    await expect(review.onlyMatch).toContainText('Example Grocer');
+    await review.same.click();
+    await expect(page.getByText('Nothing already in Wisp matches it now')).toBeVisible();
+    await expect(review.matches).toHaveCount(0);
+    await expect(review.same).toHaveCount(0);
+    await review.separate.click();
+    await review.separate.click();
+    await review.separate.click();
+    await review.save.click();
 
-    await grocer.getByText('Example Grocer', {exact: true}).last().click();
-    await refund.getByText("It's a new transaction").click();
-    await bakery.getByText("It's a new transaction").click();
-    await expect(dialog.getByText('1 left for later')).toBeVisible();
-    await dialog.getByRole('button', {name: 'Save 3 answers'}).click();
+    await expect(review.answers).toHaveCount(3);
+    await expect(page.getByText(/^Too many requests/).filter({visible: true})).toBeVisible();
+    await expect(review.save).toHaveAccessibleName('Try again');
+    await expect(review.save).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await expect(review.answers).toHaveText([
+      /^Example Refund.*Not saved$/,
+      /Added separately$/,
+      /Added separately$/,
+    ]);
 
-    await expect(grocer.getByRole('status')).toHaveText(
-      'Marked as the same as Example Grocer on 1 Oct',
-    );
-    await expect(grocer.getByRole('radio')).toHaveCount(0);
-    await expect(toasts(page)).toHaveText(/^Too many requests/);
-    await expect(dialog.getByRole('button', {name: 'Save 2 answers'})).toBeEnabled();
-    await expect(refund.getByRole('alert')).toHaveCount(0);
-    await expect(bakery.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
-
-    await dialog.getByRole('button', {name: 'Save 2 answers'}).click();
-    await expect(refund.getByRole('status')).toHaveText('Kept as new');
-    await expect(bakery.getByRole('status')).toHaveText('Kept as new');
+    await review.save.click();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
     expect(resolves).toEqual([
       {decision: 'duplicate', transactionId: grocerRow.candidates[0].id},
+      {decision: 'new'},
       {decision: 'new'},
       {decision: 'new'},
     ]);
   });
 
-  test('keeps a doubtful row whose answer failed open with its choice, saves only the rows with one, and saves it on the next try', async ({
+  test('an answer that fails to save is named and saved on the next try, and one not given stays for later', async ({
     page,
     freshAccount: _account,
   }) => {
-    const {grocerRow, refundRow} = await importOverRemovedMatch(page);
+    const {refundRow} = await importOverRemovedMatch(page);
     const resolves = watchResolves(page);
     await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, {
       times: 1,
       body: {statusCode: 500, message: 'Synthetic failure'},
     });
     await page.goto('/settings/data');
-    const {dialog, blocks} = await openReview(page, 4);
-    const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
+    const review = duplicates(page);
+    await review.open(4);
+    for (const answer of [review.same, review.separate, review.separate]) await answer.click();
+    await expect(review.place).toHaveText('4 of 4');
+    await review.later.click();
+    await expect(review.saving).toBeVisible();
+    await expect(review.answers.last()).toHaveText(/Not answered$/);
+    await review.save.click();
 
-    await grocer.getByText('Example Grocer', {exact: true}).last().click();
-    await refund.getByText("It's a new transaction").click();
-    await bakery.getByText("It's a new transaction").click();
-    await dialog.getByRole('button', {name: 'Save 3 answers'}).click();
-
-    await expect(grocer.getByRole('status')).toHaveText(
-      'Marked as the same as Example Grocer on 1 Oct',
-    );
-    await expect(bakery.getByRole('status')).toHaveText('Kept as new');
-    await expect(refund.getByRole('alert')).toHaveText(
-      "Couldn't save this answer. Save to try again.",
-    );
-    expect(await countAfterToasts(page, page.getByText(/Couldn.t save/))).toBe(1);
-    await expect(refund.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
-    for (const choice of await florist.getByRole('radio').all())
-      await expect(choice).not.toBeChecked();
-    await expect(dialog.getByRole('heading', {name: 'Review 4 possible duplicates'})).toBeVisible();
-
-    await dialog.getByRole('button', {name: 'Save answer'}).click();
-    await expect(refund.getByRole('status')).toHaveText('Kept as new');
-    await expect(florist.getByRole('radio')).toHaveCount(2);
-    await expect(dialog.getByRole('button', {name: 'Save answer'})).toBeDisabled();
-    expect(resolves).toEqual([
-      {decision: 'duplicate', transactionId: grocerRow.candidates[0].id},
-      {decision: 'new'},
-      {decision: 'new'},
+    await expect(review.answers).toHaveText([
+      /^Example Refund.*Not saved$/,
+      /^Example Florist.*Not answered$/,
     ]);
-  });
-
-  test('shows a long list of rows to check 50 at a time, and choices on every shown row are saved', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    test.setTimeout(30_000);
-    await page.setViewportSize({width: 390, height: 844});
-    const payments = Array.from({length: 120}, (_, index) => ({
-      day: format(addDays(new Date(2026, 5, 1), index), 'yyyy-MM-dd'),
-      amount: (-4.2 - index / 100).toFixed(2),
-      info: `Example Payee ${index + 1}`,
-      index,
-    }));
-    await importStatements(page.request, [
-      otherAccountStatement(
-        'earlier.xml',
-        payments.map(({day, amount, info, index}) => ({
-          amount,
-          day,
-          info,
-          reference: `EARLIER-${index}`,
-        })),
-      ),
-    ]);
-    const later = await importStatements(page.request, [
-      otherAccountStatement(
-        'later.xml',
-        payments.map(({day, amount, info, index}) => ({
-          amount,
-          day,
-          info,
-          reference: `LATER-${index}`,
-        })),
-      ),
-    ]);
-    const questions = (await (
-      await page.request.get(`${API_URL}/bank-imports/${later.id}/doubtful-rows`)
-    ).json()) as BankImportDoubtfulRow[];
-    const resolves = watchResolves(page);
-    await page.goto('/settings/data');
-    const {dialog, blocks} = await openReview(page, 120);
-
-    await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
-    await expect(blocks).toHaveCount(50);
-    await expect(blocks.last()).toContainText('Example Payee 50');
-    await blocks.nth(0).getByText("It's a new transaction").click();
-    await blocks.nth(49).getByText('Example Payee 50', {exact: true}).last().click();
-    const save = dialog.getByRole('button', {name: /^Save/});
-    await expect(save).toHaveText('Save 2 answers');
-
-    await dialog.getByRole('button', {name: 'Show 50 more'}).click();
-    await expect(blocks).toHaveCount(100);
-    await expect(blocks.nth(50).getByRole('radio').first()).toBeFocused();
-    await expect
-      .poll(async () => {
-        const [row, choice, bar] = await Promise.all([
-          boxOf(blocks.nth(50)),
-          boxOf(blocks.nth(50).locator('label').first()),
-          boxOf(save.locator('..')),
-        ]);
-        return row.y >= 0 && choice.y + choice.height <= bar.y;
-      })
-      .toBe(true);
-    await expect(blocks.nth(0).getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
-    await blocks.nth(50).getByText("It's a new transaction").click();
-    await expect(save).toHaveText('Save 3 answers');
-
-    await dialog.getByRole('button', {name: 'Show 20 more'}).focus();
-    await page.keyboard.press('Enter');
-    await expect(blocks).toHaveCount(120);
-    await expect(blocks.nth(100).getByRole('radio').first()).toBeFocused();
-    await expect(dialog.getByRole('button', {name: /^Show \d+ more$/})).toHaveCount(0);
-    await blocks.nth(119).getByText("It's a new transaction").click();
-    await expect(save).toHaveText('Save 4 answers');
-    await expect(dialog.getByText('116 left for later')).toBeVisible();
-
-    await save.click();
-    await expect(blocks.nth(119).getByRole('status')).toHaveText('Kept as new');
-    await expect(blocks.nth(49).getByRole('status')).toHaveText(
-      'Marked as the same as Example Payee 50 on 20 Jul',
-    );
-    await expect(blocks).toHaveCount(120);
-    await expect(blocks.nth(1).getByRole('radio')).toHaveCount(2);
     await expect(
-      dialog.getByRole('heading', {name: 'Review 120 possible duplicates'}),
+      page.getByText("Couldn't save 1 answer. Try again.").filter({visible: true}),
     ).toBeVisible();
-    expect(resolves).toEqual([
-      {decision: 'new'},
-      {decision: 'duplicate', transactionId: questions[49].candidates[0].id},
-      {decision: 'new'},
-      {decision: 'new'},
-    ]);
+    await expect(review.save).toHaveAccessibleName('Try again');
+    expect(resolves).toHaveLength(2);
+
+    await review.save.click();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+    await expect(page.getByRole('button', {name: /^1 possible duplicate/})).toBeVisible();
+    await expect(review.matchesFold).toHaveAccessibleName(/3$/);
+    expect(resolves).toHaveLength(3);
   });
 
-  test('asks for the balance today of an imported-files account that has none, and saves it in place', async ({
+  const statementOf = (iban: string, name = 'statement.xml') =>
+    statementFile(
+      name,
+      camt053({iban, entries: [{amount: '-12.50', day: '2026-10-02', info: 'Example Shop'}]}),
+    );
+
+  async function importWithoutBalance(page: Page, ibans = [EXAMPLE_IBAN]) {
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles(
+      ibans.map((iban, index) => statementOf(iban, `statement-${index}.xml`)),
+    );
+    await files.confirm();
+    const prompt = files.balance;
+    return {files, prompt, field: prompt.getByRole('textbox')};
+  }
+
+  test('asks for the balance today of an imported account that has none, and saves it in place', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -436,49 +387,28 @@ test.describe('possible duplicates and balances', () => {
         amounts.push((request.postDataJSON() as {amount: string}).amount);
     });
     const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*/balance`);
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([
-      statementFile(
-        'statement.xml',
-        camt053({entries: [{amount: '-12.50', day: '2026-10-02', info: 'Example Shop'}]}),
-      ),
-    ]);
-    await files.confirm();
-
-    const prompt = files.sheet.getByRole('region', {name: 'Balances'});
-    const field = prompt.getByLabel(`Balance of ${ACCOUNT} today`);
-    await expect(field).toBeVisible();
-    await expect(
-      prompt.getByText('Earlier balances are worked out from your transactions.'),
-    ).toBeVisible();
-    await expectCurrencyInside(field, 'EUR');
-    const [fieldBox, saveBox] = await Promise.all([
-      boxOf(field),
-      boxOf(prompt.getByRole('button', {name: 'Save'})),
-    ]);
-    expect(saveBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-
-    await field.fill('1250.405');
-    await prompt.getByRole('button', {name: 'Save'}).click();
-    await expect(prompt.getByRole('alert')).toContainText('Enter an amount');
-    await expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(amounts).toEqual([]);
+    const {files, prompt, field} = await importWithoutBalance(page);
+    await expect(field).toHaveAccessibleName("What's your balance today? EUR");
+    await expect(field).toHaveAccessibleDescription(
+      'Earlier balances are worked out from your transactions.',
+    );
+    const save = prompt.getByRole('button');
+    await expect(save).toBeDisabled();
 
     try {
       await field.fill('1250,40');
-      await expect(prompt.getByRole('alert')).toHaveCount(0);
-      await prompt.getByRole('button', {name: 'Save'}).click();
-      await expect(prompt.getByRole('button', {name: 'Saving…'})).toBeDisabled();
+      await save.click();
+      await expect(save).toHaveText(/Saving…/);
+      await expect(save).toHaveAttribute('aria-disabled', 'true');
+      await expect(save).toBeFocused();
     } finally {
       release();
     }
 
-    await expect(prompt.getByRole('status')).toContainText('€1,250.40');
-    await expect(prompt.getByRole('status')).toContainText('Saved');
-    await expect(field).toHaveCount(0);
+    await expect(prompt.getByRole('status')).toHaveText('Saved');
+    await expect(save).toHaveAccessibleName('Saved');
+    await expect(save).toBeFocused();
+    await expect(field).toHaveValue('1250,40');
     expect(amounts).toEqual(['1250.40']);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
@@ -493,32 +423,106 @@ test.describe('possible duplicates and balances', () => {
     ).toBeVisible();
   });
 
-  test('closes the summary without a balance, and a refused save says why', async ({
+  test('an amount that is no balance is refused under the field, which stays ready to correct', async ({
     page,
     freshAccount: _account,
   }) => {
-    await errorReply(page, `${API_URL}/bank-connections/*/accounts/*/balance`, {
-      status: 409,
-      body: {statusCode: 409, message: 'Refused.', code: 'balance_from_bank'},
-    });
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([
-      statementFile(
-        'statement.xml',
-        camt053({entries: [{amount: '-12.50', day: '2026-10-02', info: 'Example Shop'}]}),
-      ),
-    ]);
-    await files.confirm();
-    const prompt = files.sheet.getByRole('region', {name: 'Balances'});
-    await prompt.getByLabel(`Balance of ${ACCOUNT} today`).fill('-40.5');
-    await prompt.getByRole('button', {name: 'Save'}).click();
+    const {prompt, field} = await importWithoutBalance(page);
+    await field.fill('1250.405');
+    await field.press('Enter');
+    await expect(field).toHaveAccessibleDescription(
+      'Enter an amount. Use digits with at most two decimals, such as 1250.00 or -40.50.',
+    );
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toBeFocused();
+    await field.fill('1250.40');
+    await expect(field).not.toHaveAttribute('aria-invalid');
+    await expect(prompt.getByRole('button')).toHaveAccessibleName('Save');
+  });
 
-    await expect(toasts(page)).toContainText("This account's balance comes from its bank");
-    await expect(prompt.getByRole('button', {name: 'Save'})).toBeEnabled();
+  test('asks for one balance when several accounts have none, and says where the others go', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {files, field} = await importWithoutBalance(page, [EXAMPLE_IBAN, OTHER_IBAN]);
+    await expect(files.balance).toHaveCount(1);
+    await expect(field).toHaveAccessibleName(/^Balance of .+ today EUR$/);
+    await expect(files.balance.getByText('Add the other balances from Accounts.')).toBeVisible();
     await files.done.click();
     await expect(files.sheet).toBeHidden();
+  });
+
+  test('a balance that is refused or fails to save says why under it, with what was typed', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const balance = `${API_URL}/bank-connections/*/accounts/*/balance`;
+    await errorReply(page, balance, {
+      status: 409,
+      times: 1,
+      body: {statusCode: 409, message: 'Refused.', code: 'balance_from_bank'},
+    });
+    const {prompt, field} = await importWithoutBalance(page);
+    const save = prompt.getByRole('button');
+    await field.fill('-40.5');
+    await save.click();
+    await expect(field).toHaveAccessibleDescription(/^This account's balance comes from its bank/);
+    await expect(save).toHaveAccessibleName('Save');
+    await expect(field).toHaveValue('-40.5');
+
+    await page.unroute(balance);
+    await errorReply(page, balance, {
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await save.click();
+    await expect(field).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(save).toHaveAccessibleName('Try again');
+    await expect(save).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await page.unroute(balance);
+    await save.click();
+    await expect(save).toHaveAccessibleName('Saved');
+  });
+
+  test('turns on a monthly reminder for the next file, on a chosen day, and off again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {files} = await importWithoutBalance(page);
+    const reminder = files.reminder;
+    const day = files.sheet.getByRole('button', {name: /^Day of the month/});
+    await expect(reminder).not.toBeChecked();
+    await expect(reminder).toHaveAccessibleDescription('By email, off');
+    await expect(day).toBeHidden();
+    const doneAt = await boxOf(files.done);
+
+    await errorReply(page, `${API_URL}/import-reminders/*`, {
+      method: 'PUT',
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await reminder.click();
+    await expect(reminder).toHaveAccessibleDescription(/Couldn't save the reminder. Try again.$/);
+    await expect(reminder).not.toBeChecked();
+    await expect(reminder).toBeFocused();
+
+    await reminder.click();
+    await expect(reminder).toBeChecked();
+    await expect(reminder).toHaveAccessibleDescription(/^Next email on \d+ [A-Z][a-z]+$/);
+    await expect(day).toHaveAccessibleName('Day of the month Day 1');
+    await day.click();
+    await page.getByRole('menuitemradio', {name: 'Day 17', exact: true}).click();
+    await expect(reminder).toHaveAccessibleDescription(/^Next email on 17 /);
+    await expect(day).toHaveAccessibleName('Day of the month Day 17');
+    expect((await boxOf(files.done)).y).toBeCloseTo(doneAt.y, 0);
+
+    await page.reload();
+    await expect(reminder).toBeChecked();
+    await expect(day).toHaveAccessibleName('Day of the month Day 17');
+    await reminder.click();
+    await expect(reminder).toHaveAccessibleDescription('By email, off');
+    await expect(day).toBeHidden();
   });
 });
 
@@ -557,24 +561,148 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
       doubtfulRows: rows,
     });
     await page.goto('/settings/data');
-    const {dialog, blocks} = await openReview(page, 1);
+    const review = duplicates(page);
+    await review.open(1);
     await expect(
-      dialog.getByText(
-        'Some are in Wisp twice, from the file and from your bank. Until you answer, both count in your totals.',
+      page.getByText(
+        "It's in Wisp twice, from the file and from your bank. Until you answer, both count in your totals.",
       ),
     ).toBeVisible();
-    await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
-    const row = blocks.first();
-    await expect(row).toContainText('1 Oct · from the file, already in Wisp');
-    await expect(row).toContainText('Your bank also sent');
-    await expect(row.getByRole('radio').nth(1)).toHaveAccessibleName(
-      'Different payments, keep both',
-    );
-    await row.getByText('Example Bakery Amsterdam').click();
-    await dialog.getByRole('button', {name: 'Save answer'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
+    await expect(page.getByText(SYNCED_LINE)).toHaveCount(0);
+    await expect(review.inFile).toContainText('In the file, already in Wisp');
+    await expect(page.getByRole('heading', {name: 'Your bank also sent'})).toBeVisible();
+    await expect(review.separate).toHaveText('Keep both');
+    await review.separate.click();
+    await expect(review.answers).toHaveText([/Kept both$/]);
+    await page.goBack();
+    await review.same.click();
+    await review.save.click();
+    await expect(addDataPage(page).heading('Statements imported')).toBeVisible();
     expect(api.resolves).toEqual([
       {decision: 'duplicate', transactionId: '00000000-0000-4000-8000-000000000704'},
+    ]);
+  });
+
+  test('forty possible duplicates stay usable on a phone, one at a time, with every answer in the list', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    const rows = Array.from({length: 40}, (_, index): BankImportDoubtfulRow => {
+      const date = format(addDays(new Date(2026, 8, 1), index), 'yyyy-MM-dd');
+      const payment = {date, amount: (-4.2 - index).toFixed(2)};
+      const id = String(index).padStart(3, '0');
+      return {
+        id: `00000000-0000-4000-8000-000000001${id}`,
+        bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
+        row: fileRow({...payment, description: `Example Payee ${index + 1}`}),
+        candidates: [
+          candidate({
+            ...payment,
+            id: `00000000-0000-4000-8000-000000002${id}`,
+            description: `Example Payee ${index + 1}`,
+          }),
+        ],
+        importedTransactionId: null,
+      };
+    });
+    const api = await mockFileImport(page, {
+      imports: [importSummary({rowsDoubtful: 40})],
+      doubtfulRows: rows,
+    });
+    await page.goto('/settings/data');
+    const review = duplicates(page);
+    await review.open(40);
+    for (const place of ['1 of 40', '2 of 40', '3 of 40']) {
+      await expect(review.place).toHaveText(place);
+      await expect(review.same).toBeInViewport();
+      await review.same.click();
+    }
+    await review.later.click();
+    await expect(review.answers).toHaveCount(40);
+    await expect(review.save).toBeInViewport();
+    await review.answers.last().getByRole('button').click();
+    await expect(review.place).toHaveText('40 of 40');
+    await expect(review.onlyMatch).toContainText('Example Payee 40');
+    await review.separate.click();
+    await expect(review.save).toHaveAccessibleName('Save 4 answers');
+    await review.save.click();
+    await expect(addDataPage(page).heading('Statements imported')).toBeVisible();
+    expect(api.resolves).toHaveLength(4);
+    await page.goBack();
+    await expect(page.getByRole('region', {name: 'Imports'})).toBeVisible();
+  });
+
+  test('an old import opened from the list waits a second for its matches, then moves nothing when they arrive, fail or load on the next try', async ({
+    page,
+  }) => {
+    const payment = {date: '2026-06-02', amount: '-5.00', description: 'Example Shop'};
+    const decided = (id: number, match: Partial<BankImportDecidedRow>): BankImportDecidedRow => ({
+      id: `00000000-0000-4000-8000-00000000080${id}`,
+      bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
+      row: fileRow(payment),
+      decision: 'duplicate',
+      transaction: null,
+      ...match,
+    });
+    const summary = importSummary({rowsDoubtful: 0});
+    await mockFileImport(page, {
+      imports: [summary],
+      decidedRows: [
+        decided(1, {}),
+        decided(2, {decision: 'new'}),
+        decided(3, {
+          transaction: candidate({...payment, id: '00000000-0000-4000-8000-000000000810'}),
+        }),
+      ],
+    });
+    const decidedUrl = `${API_URL}/bank-imports/*/decided-rows`;
+    let fails = true;
+    await errorReply(page, decidedUrl, {
+      status: 404,
+      when: () => fails,
+      body: {statusCode: 404, message: 'Synthetic failure'},
+    });
+    const release = await holdRequests(page, decidedUrl);
+    const review = duplicates(page);
+    await page.setViewportSize({width: 320, height: 800});
+    await setTextSize(page, '150%');
+    await page.goto('/settings/data');
+    await page
+      .getByRole('region', {name: 'Imports'})
+      .getByRole('button', {name: /files? ·/})
+      .click();
+    const {done} = statementImport(page);
+    const pageLength = async () => {
+      const top = await boxOf(root.getByRole('heading', {level: 1}));
+      const end = await boxOf(root.getByRole('button', {name: 'What happens with your data'}));
+      return end.y - top.y;
+    };
+    const {root} = addDataPage(page);
+    let before = 0;
+    try {
+      await expect(page.getByText('Loading your import…')).toBeVisible();
+      await expect(done).toHaveCount(0);
+      await expect(done).toBeVisible();
+      await expect(review.matchesFold).toHaveCount(0);
+      before = await pageLength();
+    } finally {
+      release();
+    }
+    await expect(page.getByText("Couldn't load your matches")).toBeVisible();
+    await animationsSettled(root);
+    expect(await pageLength()).toBeCloseTo(before, 0);
+
+    fails = false;
+    await addDataPage(page).root.getByRole('button', {name: 'Try again'}).click();
+    await expect(review.matchesFold).toBeVisible();
+    await animationsSettled(root);
+    expect(await pageLength()).toBeCloseTo(before, 0);
+    await review.matchesFold.click();
+    await expect(review.decided).toHaveText([
+      /Matched to a transaction that was deleted since-€5.00$/,
+      /Kept as its own transaction, deleted since-€5.00$/,
+      /Matched to Example Shop on 2 Jun-€5.00$/,
     ]);
   });
 });

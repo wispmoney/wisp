@@ -12,13 +12,14 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
 import {dateExample} from '../../data/bank-import-layout-proposal.data';
-import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {addDataPage, duplicates, expect, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
 import {
   CHECKING,
   created,
+  expectInsideViewport,
   importFound,
   importSummary,
   mockFileImport,
@@ -31,7 +32,9 @@ import {
   atLargeText,
   atUsualText,
   boxOf,
+  brokenAmounts,
   expectNoHorizontalOverflow,
+  expectTextInside,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -147,29 +150,28 @@ test.describe('Add data', () => {
   });
 
   for (const text of [atUsualText, atLargeText])
-    test(`on a desktop, Save answer stands on the line pinned under it ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
+    test(`on a desktop, the answers are saved from under the title, however many there are ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 1440, height: 800});
-      const summary = importSummary({rowsDoubtful: 8});
+      const summary = importSummary({rowsDoubtful: 40});
       await mockFileImport(page, {
         imports: [summary],
-        doubtfulRows: Array.from({length: 8}, (_, index) => ({
+        doubtfulRows: Array.from({length: 40}, (_, index) => ({
           ...DOUBTFUL_ROW,
-          id: `00000000-0000-4000-8000-00000000080${index}`,
+          id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
         })),
       });
       await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
-      const {root} = addDataPage(page);
-      const save = root.getByRole('button', {name: 'Save answer'});
-      await expect(save).toBeVisible();
-      await animationsSettled(root);
+      const review = duplicates(page);
+      await review.separate.click();
+      await review.later.click();
+      await expect(review.answers).toHaveCount(40);
+      await animationsSettled(addDataPage(page).root);
       await text(page, async () => {
-        const [bar, line] = await Promise.all([
-          boxOf(save.locator('..')),
-          boxOf(root.locator('footer')),
-        ]);
-        expect(bar.y + bar.height).toBeCloseTo(line.y, 0);
+        await expectInsideViewport(page, review.save);
+        const [title, save] = await Promise.all([boxOf(review.saving), boxOf(review.save)]);
+        expect(save.y).toBeGreaterThanOrEqual(title.y + title.height);
       });
     });
 
@@ -340,7 +342,7 @@ test.describe('Add data', () => {
       } finally {
         release();
       }
-      await expect(heading('Imported 1 file')).toBeVisible();
+      await expect(heading('Statement imported')).toBeVisible();
       await expectWhole(page);
       await root.getByRole('button', {name: /possible duplicate/}).click();
       await expect(root.getByText(LONG_ACCOUNT).first()).toBeVisible();
@@ -349,6 +351,64 @@ test.describe('Add data', () => {
       await root.getByRole('button', {name: 'Remove import'}).click();
       await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
       await expectWhole(page);
+    });
+
+    test(`shows several possible matches, the answers, Your matches and missing rows whole at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      const unbroken = LONG_ACCOUNT.replace(/ /g, '');
+      const amount = '-123456789012.89';
+      const row = fileRow({date: '2026-10-01', amount, description: unbroken});
+      const matches = [unbroken, LONG_ACCOUNT].map((description, index) =>
+        candidate({
+          id: `00000000-0000-4000-8000-00000000090${index}`,
+          date: '2026-10-03',
+          amount,
+          description,
+        }),
+      );
+      const summary = importSummary({rowsDoubtful: 1, rowsNotInBank: 2});
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: [{...DOUBTFUL_ROW, row, candidates: matches}],
+        neverSentRows: [1, 2].map((index) => ({
+          id: `00000000-0000-4000-8000-00000000095${index}`,
+          kind: 'not_in_bank',
+          bankAccountId: CHECKING.id,
+          row: {...row, description: `${unbroken}${index}`, counterpartyName: unbroken},
+        })),
+      });
+      const {root, heading} = addDataPage(page);
+      const review = duplicates(page);
+      const expectTextWhole = async () => {
+        await expectWhole(page);
+        const check = async () => {
+          await expectTextInside(root);
+          expect(await brokenAmounts(root)).toEqual([]);
+        };
+        await check();
+        await atLargeText(page, check);
+      };
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      await expectTheme(page, theme);
+      await expect(review.matches).toHaveCount(2);
+      await expectTextWhole();
+      await review.matches.first().click();
+      await review.same.click();
+      await expect(review.answers).toHaveText([/Already in Wisp$/]);
+      await expectTextWhole();
+      await review.save.click();
+      await expect(heading('Statements imported')).toBeVisible();
+      await review.matchesFold.click();
+      await expect(review.decided).toHaveCount(1);
+      await expectTextWhole();
+      await review.matchesFold.click();
+      await root.getByRole('button', {name: '2 rows not added'}).click();
+      await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
+      await expectTextWhole();
     });
 
     test(`shows Import history and Tell us your bank whole at ${width}px in ${theme}, also with 150% text`, async ({

@@ -12,14 +12,16 @@ import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
-import {useImportReminders} from '@/features/banking/api/import-reminders';
+import {
+  useImportReminders,
+  useUpdateImportReminders,
+} from '@/features/banking/api/import-reminders';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {useKnownSize} from '@/hooks/use-known-size';
 
-import {useUpdateImportReminders} from '../api/use-import-reminders';
 import {
   type ImportReminderAccount,
   importReminderAccounts,

@@ -194,7 +194,13 @@ export function AddDataSteps({
 
   const shownStep = () => {
     if (isImportAddress(search))
-      return <FileImportSteps controller={fileImport} followsBanks={before === BANKS} />;
+      return (
+        <FileImportSteps
+          controller={fileImport}
+          followsBanks={before === BANKS}
+          originName={originName}
+        />
+      );
     if (search.step === 'history')
       return (
         <ImportHistory
@@ -267,17 +273,23 @@ export function AddDataSteps({
       ? fileImport.checkColumns
       : before !== null && (() => window.history.back());
 
+  const {step} = fileImport;
   return (
-    <StepFrame
-      label='Add data'
-      step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
-      place={position}
-      leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
-      onClose={back ? close : undefined}
-      locked={isStarting || isTellingBank}
-      quiet={<YourData />}
-    >
-      {shownStep()}
-    </StepFrame>
+    <>
+      <p role='status' className='sr-only'>
+        {showsImport && step.kind === 'summary' && step.said}
+      </p>
+      <StepFrame
+        label='Add data'
+        step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
+        place={position}
+        leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
+        onClose={back ? close : undefined}
+        locked={isStarting || isTellingBank}
+        quiet={<YourData />}
+      >
+        {shownStep()}
+      </StepFrame>
+    </>
   );
 }

@@ -18,7 +18,7 @@ import {cn} from '@/utils/cn';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
-import {FailureWidth, FailureWords, GivesWay, type GrowingFailure} from './gives-way';
+import {type FailureInPlace, FailureWidth, FailureWords, GivesWay} from './gives-way';
 import {IconButton} from './icon-button';
 import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
@@ -46,7 +46,7 @@ export type FieldWords = {
   labelAction?: ReactNode;
   hint?: ReactNode;
   hintBeside?: string;
-  failure?: GrowingFailure;
+  failure?: FailureInPlace | {text: string | undefined; room?: undefined};
 };
 
 type FieldFrameProps = FieldWords & {
@@ -105,6 +105,7 @@ export function FieldFrame({
 }: FieldFrameProps) {
   const text = failure?.text;
   const failed = text !== undefined;
+  const line = failure?.room ? failure : {text, growsInForm: true as const};
   const beside = labelAction ?? hintBeside;
   const {row, fits} = useFitsBeside({label, beside, text});
   const hint = hintBelow ?? (fits.beside ? undefined : hintBeside);
@@ -124,7 +125,7 @@ export function FieldFrame({
   const shownLabel =
     failure && hint === undefined ? (
       <GivesWay
-        failure={isUnder ? {text: undefined} : failure}
+        failure={isUnder ? {text: undefined, growsInForm: true} : line}
         id={failed && !isUnder ? lineId : undefined}
         className='items-end'
       >
@@ -174,7 +175,7 @@ export function FieldFrame({
       {hint !== undefined && (
         <span className={UNDER}>
           {failure ? (
-            <GivesWay failure={failure} id={failed ? lineId : undefined}>
+            <GivesWay failure={line} id={failed ? lineId : undefined}>
               <span id={hintId} aria-hidden={failed || undefined}>
                 {hint}
               </span>
@@ -214,6 +215,7 @@ type InputFieldProps = FieldInput &
     end?: ReactNode;
     endId?: string;
     after?: ReactNode;
+    action?: ReactNode;
   };
 
 function InputField({
@@ -228,6 +230,7 @@ function InputField({
   end,
   endId,
   after,
+  action,
   id: givenId,
   ref,
   readOnly,
@@ -239,6 +242,21 @@ function InputField({
   const labelId = `${ownId}-label`;
   const input = useRefusedInput(ref, {refused, busy});
   const failed = failure?.text !== undefined;
+  const box = (
+    <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
+      <input
+        id={id}
+        ref={input}
+        readOnly={busy || readOnly}
+        aria-invalid={failed || undefined}
+        aria-labelledby={endId && `${labelId} ${endId}`}
+        aria-describedby={failed || (hint ?? hintBeside) !== undefined ? lineId : undefined}
+        className={cn(FIELD_INPUT, look)}
+        {...props}
+      />
+      {end}
+    </span>
+  );
   return (
     <FieldFrame
       {...{label, labelAction, hint, hintBeside, failure, lineId, after}}
@@ -248,19 +266,14 @@ function InputField({
         </label>
       )}
     >
-      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
-        <input
-          id={id}
-          ref={input}
-          readOnly={busy || readOnly}
-          aria-invalid={failed || undefined}
-          aria-labelledby={endId && `${labelId} ${endId}`}
-          aria-describedby={failed || (hint ?? hintBeside) !== undefined ? lineId : undefined}
-          className={cn(FIELD_INPUT, look)}
-          {...props}
-        />
-        {end}
-      </span>
+      {action ? (
+        <span className='flex flex-wrap items-start gap-2.5'>
+          <span className='min-w-0 flex-[1_1_var(--spacing-beside-action)]'>{box}</span>
+          {action}
+        </span>
+      ) : (
+        box
+      )}
     </FieldFrame>
   );
 }
@@ -424,7 +437,10 @@ export function CopyFieldLook({
   );
 }
 
-type AmountFieldProps = Omit<TextFieldProps, 'type' | 'inputMode'> & {currency: string};
+type AmountFieldProps = Omit<TextFieldProps, 'type' | 'inputMode'> & {
+  currency: string;
+  action?: ReactNode;
+};
 
 export function AmountField({currency, ...props}: AmountFieldProps) {
   const currencyId = useId();
