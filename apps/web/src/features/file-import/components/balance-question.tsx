@@ -1,4 +1,3 @@
-import type {BankImportSummary} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -8,6 +7,7 @@ import {saveFailureTexts} from '@/utils/save-failure';
 
 import {useSetAccountBalance} from '../api/use-set-account-balance';
 import {
+  type AskedBalance,
   BALANCE_HELP,
   BALANCE_SAVE_FAILED,
   type BalanceFailure,
@@ -21,19 +21,12 @@ import {type KnownAccount, importAccountName} from './use-known-accounts';
 const ROOM = saveFailureTexts(BALANCE_SAVE_FAILED);
 
 export function BalanceQuestion({
-  summary,
+  asked: {account, isNamed, areMore},
   known,
 }: {
-  summary: BankImportSummary;
+  asked: AskedBalance;
   known: Map<string, KnownAccount>;
 }) {
-  const [asked] = useState(() => {
-    const order = summary.accounts.map(({id}) => id);
-    const [account] = [...summary.accountsWithoutBalance].sort(
-      (left, right) => order.indexOf(left.id) - order.indexOf(right.id),
-    );
-    return account && {account, areMore: summary.accountsWithoutBalance.length > 1};
-  });
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState<string>();
   const [kind, setKind] = useState<BalanceFailure['kind']>();
@@ -41,8 +34,6 @@ export function BalanceQuestion({
   const {trackShown} = failure;
   useEffect(() => trackShown(true), [trackShown]);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
-  if (!asked) return null;
-  const {account, areMore} = asked;
   const isSaved = saved !== undefined && saved === value;
 
   const save = async () => {
@@ -74,9 +65,7 @@ export function BalanceQuestion({
     >
       <AmountField
         label={
-          summary.accounts.length > 1
-            ? balanceLabel(importAccountName(account, known))
-            : "What's your balance today?"
+          isNamed ? balanceLabel(importAccountName(account, known)) : "What's your balance today?"
         }
         currency={account.currency}
         value={value}

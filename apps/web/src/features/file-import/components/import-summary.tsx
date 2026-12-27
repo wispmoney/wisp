@@ -5,11 +5,12 @@ import {useState} from 'react';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 
+import {balanceToAsk} from '../utils/balance-copy';
 import {possibleDuplicates} from '../utils/import-format';
 import {BalanceQuestion} from './balance-question';
 import {DecidedMatches} from './decided-matches';
 import {ImportAccounts} from './import-accounts';
-import {ImportReminder} from './import-reminder';
+import {MonthlyReminder} from './import-reminder';
 import {NeverSentRows} from './never-sent-rows';
 import {StatementGaps} from './statement-gaps';
 import type {SummaryReads} from './use-summary-reads';
@@ -20,6 +21,8 @@ export function ImportSummaryBody({
   summary,
   known,
   matches,
+  reminders,
+  fileAccountIds,
   keepsRoom,
   onReview,
   onImport,
@@ -28,16 +31,13 @@ export function ImportSummaryBody({
   onReview: () => void;
   onImport: () => void;
 } & Omit<SummaryReads, 'isWaiting'>) {
-  const [asksBalance] = useState(summary.accountsWithoutBalance.length > 0);
+  const [asked] = useState(() => balanceToAsk(summary));
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
   const neverSent = {
     added: neverSentAdded,
     onAdded: (ids: readonly string[]) =>
       setNeverSentAdded((current) => new Set([...current, ...ids])),
   };
-  const fileAccounts = summary.accounts.filter(
-    ({id, created}) => created || known.get(id)?.synced === false,
-  );
 
   return (
     <div data-testid='bank-import-summary'>
@@ -53,9 +53,9 @@ export function ImportSummaryBody({
             />
           </div>
         )}
-        {asksBalance && (
+        {asked && (
           <div className={SECTION}>
-            <BalanceQuestion summary={summary} known={known} />
+            <BalanceQuestion asked={asked} known={known} />
           </div>
         )}
         {summary.statementGaps.length > 0 && (
@@ -63,7 +63,9 @@ export function ImportSummaryBody({
             <StatementGaps summary={summary} known={known} onImport={onImport} />
           </div>
         )}
-        {fileAccounts.length > 0 && <ImportReminder accountIds={fileAccounts.map(({id}) => id)} />}
+        {fileAccountIds.length > 0 && (
+          <MonthlyReminder reminders={reminders} accountIds={fileAccountIds} />
+        )}
         {summary.accounts.length > 0 && (
           <ImportAccounts accounts={summary.accounts} known={known} />
         )}

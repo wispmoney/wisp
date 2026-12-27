@@ -1,17 +1,20 @@
-import {IMPORT_REMINDER_FIRST_DAY, IMPORT_REMINDER_LAST_DAY} from '@wisp/contracts';
+import {
+  IMPORT_REMINDER_FIRST_DAY,
+  IMPORT_REMINDER_LAST_DAY,
+  type ImportReminder,
+} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 import {useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
-import {
-  useImportReminders,
-  useUpdateImportReminders,
-} from '@/features/banking/api/import-reminders';
+import {useUpdateImportReminders} from '@/features/banking/api/import-reminders';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
+
+import {type SummaryReads, lacksReminder} from './use-summary-reads';
 
 const LABEL = 'Remind me every month to add the next file';
 const OFF = 'By email, off';
@@ -28,25 +31,43 @@ const DAYS = Array.from(
 const nextEmail = (date: string | null) =>
   date ? `Next email on ${format(parseISO(date), 'd MMMM')}` : 'By email, on';
 
-export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
-  const reminders = useImportReminders();
-  const loadFailure = useHeldFailure(reminders);
+const isOn = ({day}: ImportReminder) => day !== null;
+
+function stateLine(own: readonly ImportReminder[]) {
+  const on = own.filter(isOn);
+  if (on.length === 0) return OFF;
+  if (on.length < own.length) return `By email, on for ${on.length} of ${own.length} accounts`;
+  const sent = on.find(({paused}) => !paused);
+  return sent ? nextEmail(sent.nextEmailDate) : 'Stopped until your next import';
+}
+
+export function MonthlyReminder({
+  reminders,
+  accountIds,
+}: {
+  reminders: SummaryReads['reminders'];
+  accountIds: readonly string[];
+}) {
+  const isUnknown =
+    lacksReminder(reminders, accountIds) &&
+    (reminders.fetchStatus !== 'idle' || !reminders.isSuccess);
+  const loadFailure = useHeldFailure({...reminders, data: isUnknown ? undefined : reminders.data});
   const update = useUpdateImportReminders({failsInPlace: true});
   const failure = useFailureReport(SAVE_FAILED);
   const {trackShown} = failure;
   useEffect(() => trackShown(true), [trackShown]);
 
-  const own = reminders.data?.filter(({bankAccountId}) => accountIds.includes(bankAccountId));
+  const own = isUnknown
+    ? undefined
+    : reminders.data?.filter(({bankAccountId}) => accountIds.includes(bankAccountId));
   if (own?.length === 0) return null;
-  const on = own?.find(({day}) => day !== null);
-  const elsewhere = reminders.data?.find(({day}) => day !== null);
-  const day = on?.day ?? elsewhere?.day ?? IMPORT_REMINDER_FIRST_DAY;
-  const save = async (next: number | null) => {
-    if (!own) return;
+  const on = own?.every(isOn) ?? false;
+  const day = (own?.find(isOn) ?? reminders.data?.find(isOn))?.day ?? IMPORT_REMINDER_FIRST_DAY;
+  const save = async (changed: readonly ImportReminder[], next: number | null) => {
     const report = failure.attempt();
     try {
       await update.mutateAsync({
-        bankAccountIds: own.map(({bankAccountId}) => bankAccountId),
+        bankAccountIds: changed.map(({bankAccountId}) => bankAccountId),
         day: next,
       });
     } catch (error) {
@@ -58,12 +79,19 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
       {own ? (
         <Switch
           label={LABEL}
-          detail={on ? nextEmail(on.nextEmailDate) : OFF}
+          detail={stateLine(own)}
           lineRoom={OFF}
-          checked={on !== undefined}
+          checked={on}
           saving={update.isPending}
           failure={failure.inPlace}
-          onCheckedChange={(checked) => void save(checked ? day : null)}
+          onCheckedChange={(checked) =>
+            void (checked
+              ? save(
+                  own.filter((one) => !isOn(one)),
+                  day,
+                )
+              : save(own, null))
+          }
         />
       ) : (
         <Switch loading label={LABEL} waitsFor='Loading the reminder' failure={failure.inPlace} />
@@ -75,7 +103,7 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
           value={String(day)}
           options={DAYS}
           busy={update.isPending}
-          onValueChange={(value) => void save(Number(value))}
+          onValueChange={(value) => own && void save(own, Number(value))}
         />
       </div>
     </div>
