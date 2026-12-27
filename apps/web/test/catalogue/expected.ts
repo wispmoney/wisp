@@ -33,6 +33,8 @@ export type Measured = Partial<{
   scrollPaddingTop: number;
   scrollPaddingBottom: number;
   overscrollBehaviorY: string;
+  overflowX: string;
+  overflowClipMargin: string;
   rotate: string;
 }>;
 
@@ -51,6 +53,7 @@ export type Expectation = {
   opensOnHover?: boolean;
   presses?: string;
   part?: string;
+  words?: string;
   both?: Measured;
   wide?: Measured;
   light?: Painted;
@@ -2721,6 +2724,32 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'row-link-quiet', part: 'svg', ...paint('color', INK_QUIET)},
     {sample: 'row-link-second', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-link-difference', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-link-difference',
+      part: '[data-shown]',
+      words: '€148.97 more than usual',
+    },
+    {
+      sample: 'row-link-difference',
+      part: ':scope > span:first-child > span > span:first-child',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+    },
+    {
+      sample: 'row-link-difference',
+      part: ':scope > span:first-child > span > span:last-child',
+      both: {overflowX: 'visible'},
+    },
+    {
+      sample: 'row-link-share',
+      part: ':scope > span:first-child > span > span:last-child',
+      both: {overflowX: 'visible'},
+    },
+    {sample: 'row-link-difference-short', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-link-difference-short', part: '[data-shown]', words: '€148.97 more'},
+    {sample: 'row-link-difference-below', both: {height: 68.19}, wide: {height: 66.14}},
+    {sample: 'row-link-difference-below', part: '[data-shown]', words: '€123,456,789.01 more'},
+    {sample: 'row-link-difference-alone', both: {height: 64}, wide: {height: 51}},
     {sample: 'row-ruled-press', both: {height: 67.81, paddingTop: 14, borderTopWidth: 1}},
     {sample: 'row-link', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-link-line', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
@@ -3241,7 +3270,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
     {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
+    {
+      sample: 'row-cells-long',
+      part: '[data-sample=row-account-long]',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+      wide: {height: 33.59},
+    },
+    {
+      sample: 'row-cells-long',
+      part: ':scope > span:nth-child(2) > span:last-child',
+      both: {overflowX: 'clip', overflowClipMargin: '1px'},
+    },
     {sample: 'bank-mark-unnamed', both: {width: 31, height: 31}},
   ],
   'Filter chip and filter button': [
@@ -3287,7 +3326,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'List end': [
-    {sample: 'list-end', both: {height: 37.27}},
+    {sample: 'list-end-loaded', both: {height: 16}},
     {
       sample: 'list-end-failed',
       part: 'button',

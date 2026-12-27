@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
 import {
@@ -17,7 +18,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {atLargeText, boxOf, expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
@@ -133,8 +134,8 @@ test('categories stand by amount with a share and any change worth naming, witho
   );
   await expect(rows(page)).toHaveText([
     'Housing and utilities60%€1,300.00',
-    'Groceries37%€800.00+€300.00',
-    'Eating out3%€60.00−€40.00',
+    'Groceries37%€800.00€300.00 more than usual',
+    'Eating out3%€60.00€40.00 less than usual',
     'Personal care1%€23.00',
     'Refund-€40.00',
   ]);
@@ -158,9 +159,6 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   ]);
   await page.getByRole('menuitemradio', {name: 'Previous quarter'}).click();
   await expect(spent(page).delta).toContainText('€1,500.00 more than 1 Oct – 31 Dec 2025');
-  await expect(page.getByRole('region', {name: 'One-off purchases'})).toContainText(
-    'Example Airline',
-  );
   await page.getByRole('button', {name: 'Previous quarter'}).click();
   await expect(shownPeriod(page, '1 Oct – 31 Dec 2025')).toBeVisible();
   await expect(spent(page).amount).toHaveText('€6,000.00');
@@ -176,13 +174,69 @@ test('the period chooser opens a week, a quarter and own days, each with the com
     '€1,050.00 more than 17 Feb – 4 Mar 17 Feb – 4 Mar €1,240.00',
   );
   await expect(compareWith(page)).toHaveCount(0);
-  await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText('Groceries22%€500.00+€500.00');
+  await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText(
+    'Groceries22%€500.00€500.00 more than 17 Feb – 4 Mar',
+  );
   const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);
   await page.goBack();
   await expect(range).toBeFocused();
   const groceries = rows(page).filter({hasText: 'Groceries'}).getByRole('link');
   expect(await listedDates(page, () => groceries.click())).toEqual(['2026-03-05', '2026-03-20']);
+});
+
+test('a difference names its comparison, shortens as a whole, and takes a line of its own before anything is cut', async ({
+  page,
+  bankData,
+}) => {
+  const data = withRows(
+    cashFlowBankData(),
+    paid('2025-12-20', '-50.00', 'Example Clinic', 'HEALTH'),
+    paid('2026-01-20', '-550.00', 'Example Clinic', 'HEALTH'),
+    paid('2025-12-20', '-10.00', 'Example Airline', 'TRAVEL'),
+    paid('2026-01-20', '-123456799.01', 'Example Airline', 'TRAVEL'),
+    paid('2025-12-20', '-10.00', 'Example Furniture', 'SHOPPING'),
+    paid('2026-01-20', '-98765432319.87', 'Example Furniture', 'SHOPPING'),
+  );
+  await page.setViewportSize({width: 1440, height: 900});
+  await openTrends(
+    page,
+    bankData,
+    data,
+    '/trends?period=2026-01-13&interval=custom&compare=previous&to=2026-02-08',
+  );
+  const usual = rows(page).filter({hasText: 'Health'});
+  const large = rows(page).filter({hasText: 'Travel'});
+  const largest = rows(page).filter({hasText: 'Shopping'});
+  const words = (row: Locator) => row.locator('[data-shown]');
+  const isBelowShare = async (row: Locator) => {
+    const share = await boxOf(row.getByText(/^(<1|\d+)%$/));
+    return (await boxOf(words(row))).y >= share.y + share.height;
+  };
+  const expectShort = async () => {
+    await expect(words(usual)).toHaveText('€500.00 more');
+    await expect(words(large)).toHaveText('€123,456,789.01 more');
+    await expect(words(largest)).toHaveText('€98,765,432,109.87 more');
+    expect(await isBelowShare(usual)).toBe(false);
+  };
+  await expect(words(usual)).toHaveText('€500.00 more than 17 Dec 2025 – 12 Jan 2026');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await expectLoaded(page);
+    await expectShort();
+    await expect(usual.getByRole('link')).toHaveAccessibleName(
+      /€560\.00 €500\.00 more than 17 Dec 2025 – 12 Jan 2026$/,
+    );
+  }
+  await atLargeText(page, async () => {
+    await expectShort();
+    expect(await isBelowShare(largest)).toBe(true);
+    const {height} = await boxOf(words(usual));
+    for (const row of [large, largest]) {
+      expect((await boxOf(words(row))).height).toBe(height);
+      expect(await words(row).evaluate((line) => line.scrollWidth - line.clientWidth)).toBe(0);
+    }
+  });
 });
 
 test('a day is read on the line and in the table, and Back from its transactions returns to it', async ({
@@ -246,7 +300,6 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('region', {name: 'One-off purchases'}).getByRole('link').first(),
     page.getByRole('link', {name: '1 transaction not counted yet'}),
     page.getByRole('link', {name: 'Every transaction in March'}),
   ]) {
@@ -327,7 +380,7 @@ test('a finished month is compared with the whole of the month before, whichever
   await expect(amount).toHaveText('€2,030.00');
   await expect(delta).toHaveText('€1,570.00 less than March March €3,600.00');
   await expect(rows(page).filter({hasText: 'Shopping'})).toHaveText(
-    /^Shopping.*€230\.00[-−]€70\.00$/,
+    /^Shopping.*€230\.00€70\.00 less than March$/,
   );
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
@@ -628,8 +681,8 @@ for (const width of [390, 1440])
     );
     await openTrends(page, bankData, data, '/trends?period=2026-03-01');
     await expect(figure(page).getByRole('alert')).toContainText("Couldn't load your spending");
-    const below = page.getByRole('region', {name: 'One-off purchases'});
-    await expect(below.getByRole('listitem').first()).toBeVisible();
+    const below = page.getByRole('link', {name: 'Every transaction in March'});
+    await expect(below).toBeVisible();
     await expectLoaded(page);
     const {y} = await boxOf(below);
     failing = false;

@@ -30,10 +30,12 @@ type SpendingRowProps = {
   mark: ReactNode;
   label: ReactNode;
   detail?: ReactNode;
+  keepsDetail?: boolean;
   amount: string;
   widestAmount?: string;
   quiet?: boolean;
   secondValue?: ReactNode;
+  wholeSecondValue?: ReactNode;
   selected?: boolean;
 };
 
@@ -44,10 +46,12 @@ export function SpendingRow({
   mark,
   label,
   detail,
+  keepsDetail,
   amount,
   widestAmount,
   quiet = false,
   secondValue,
+  wholeSecondValue,
   selected,
 }: SpendingRowProps) {
   return (
@@ -59,8 +63,9 @@ export function SpendingRow({
         onClick={onClick}
         selected={selected}
         leading={mark}
-        title={<bdi className='block truncate'>{label}</bdi>}
+        title={<bdi className='block truncate clip-room'>{label}</bdi>}
         detail={detail}
+        keepsDetail={keepsDetail}
         value={
           <WidestLabel labels={widestAmount === undefined ? [] : [widestAmount]}>
             <Figure
@@ -73,6 +78,7 @@ export function SpendingRow({
           </WidestLabel>
         }
         secondValue={secondValue}
+        wholeSecondValue={wholeSecondValue}
       />
     </li>
   );

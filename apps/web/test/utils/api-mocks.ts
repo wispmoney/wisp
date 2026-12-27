@@ -26,13 +26,11 @@ import {
   INVALID_REQUEST_MESSAGE,
   type InvalidRequestError,
   REPORTING_CURRENCIES,
-  type RecurringChanges,
   type ReportingCurrency,
   type ScopedBankBalanceTrend,
   type ScopedBankTransactionBreakdown,
   type ScopedBankTransactionCashFlow,
   type ScopedMerchantRanking,
-  type ScopedOneOffPurchases,
   type ScopedPeriodSpending,
   type ScopedRecurringSeriesLists,
   type ScopedSpendingPace,
@@ -466,25 +464,6 @@ export async function mockEmptyHome(page: Page) {
       scope: reportScope(start, null),
     });
   });
-  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const {interval, period: start} = askedPeriod(params);
-    return fulfillJson<ScopedOneOffPurchases>(route, {
-      baseCurrency: 'EUR',
-      interval,
-      start,
-      end: start,
-      through: start,
-      purchases: [],
-      scope: reportScope(start, start),
-    });
-  });
-  await page.route('**/recurring-series/changes?**', (route) =>
-    fulfillJson<RecurringChanges>(route, {
-      month: askedPeriod(new URL(route.request().url()).searchParams).period.slice(0, 7),
-      changes: [],
-    }),
-  );
   const monthOf = (route: Route) => {
     const month = (new URL(route.request().url()).searchParams.get('asOf') ?? '').slice(0, 7);
     const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));

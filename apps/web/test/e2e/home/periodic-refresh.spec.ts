@@ -252,30 +252,26 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   const reads: string[] = [];
   page.on('request', (request) => {
     const {pathname, searchParams} = new URL(request.url());
-    if (
-      /\/(spending-pace|period-spending|one-off-purchases|recurring-series\/changes)$/.test(
-        pathname,
-      )
-    )
+    if (/\/(spending-pace|period-spending)$/.test(pathname))
       reads.push(searchParams.get('scope[period]')!.slice(0, 7));
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
   await page.goto('/trends?period=2026-09-01');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
-  await expect.poll(() => reads).toEqual(Array(4).fill('2026-09'));
+  await expect.poll(() => reads).toEqual(Array(2).fill('2026-09'));
 
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
-  await expect.poll(() => readsOf('2026-08')).toBe(4);
+  await expect.poll(() => readsOf('2026-08')).toBe(2);
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
   await expect(spentFigure(page, 'August 2026')).toContainText('€1,965');
-  await expect.poll(() => readsOf('2026-07')).toBe(4);
+  await expect.poll(() => readsOf('2026-07')).toBe(2);
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(shownPeriod(page, 'September 2026')).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
-  expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([4, 4]);
+  expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([2, 2]);
 });
 
 test('a month that can’t be read ahead says nothing and loads once it is opened', async ({

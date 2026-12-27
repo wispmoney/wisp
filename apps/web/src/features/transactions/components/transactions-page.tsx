@@ -90,7 +90,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const PAGE_SIZE = 50;
 const ROWS_IN_A_DAY = [2, 1, 3, 2];
 const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
@@ -466,8 +465,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           <ListEnd
             pages={pages}
             loaded={rows.length}
-            total={total}
-            pageSize={PAGE_SIZE}
             noun={NOUN}
             bones={<NextRowBones after={rows} byDay={byDay} withYear={withYear} />}
             failure={
@@ -613,7 +610,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <p role='status' className='sr-only'>
         <span key={announced.view}>{announced.text}</span>
       </p>
-      <PageFrame>
+      <PageFrame className='mb-6'>
         <PageColumns
           main={main()}
           side={side || undefined}

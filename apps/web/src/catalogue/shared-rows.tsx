@@ -43,6 +43,7 @@ import {FillsInList} from '@/components/shared/fills-in-list';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -428,6 +429,47 @@ function LinkRows() {
           value='−$12.80'
           secondValue='−€11.71'
         />
+      </Specimen>
+      <Specimen state='A second value that stays whole: in full, short, on a line of its own, with nothing beside it, and a row without one'>
+        {(
+          [
+            ['row-link-difference', 'w-80', '37%', '€148.97 more'],
+            ['row-link-difference-short', 'w-52', '37%', '€148.97 more'],
+            ['row-link-difference-below', 'w-52', '37%', '€123,456,789.01 more'],
+            ['row-link-difference-alone', 'w-80', undefined, '€148.97 more'],
+          ] as const
+        ).map(([sample, width, detail, difference]) => (
+          <div key={sample} className={cn('@container/rows max-w-full', width)}>
+            <RowLink
+              data-sample={sample}
+              look='list'
+              to='/'
+              leading={BASKET}
+              title={LONG_NAME}
+              keepsDetail
+              detail={detail}
+              value='€800.00'
+              wholeSecondValue={
+                <FittingText
+                  keepsLast
+                  texts={[{text: `${difference} than usual`}, {text: difference}]}
+                />
+              }
+            />
+          </div>
+        ))}
+        <div className='@container/rows w-80 max-w-full'>
+          <RowLink
+            data-sample='row-link-share'
+            look='list'
+            to='/'
+            leading={BASKET}
+            title={LONG_NAME}
+            keepsDetail
+            detail='37%'
+            value='€800.00'
+          />
+        </div>
       </Specimen>
       <Specimen state='Open now, with hover, focus and pressed'>
         {(['rest', 'hover', 'focus', 'press'] as const).map((force) => (

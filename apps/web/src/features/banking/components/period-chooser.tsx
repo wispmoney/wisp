@@ -206,7 +206,7 @@ export function PeriodChooser({
           />
         </div>
         <div className='grid min-h-link items-center justify-items-center text-detail text-ink-quiet'>
-          {isRunning && <p>{`So far, through ${dayLabel(today)}`}</p>}
+          {isRunning && <p>{`So far, to ${dayLabel(today)}`}</p>}
           {!isRunning && !isCustom && (
             <Button
               variant='text'

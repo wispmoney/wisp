@@ -6,6 +6,7 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {periodSearch} from '@/features/banking/utils/shown-period';
+import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
@@ -16,7 +17,6 @@ import {holdScrollOf} from '@/utils/page-scroller';
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
-import {keptFullList} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {periodOnTab, tabSearch} from '../utils/trends-links';
 import {CashFlowReport} from './cash-flow-report';
@@ -35,7 +35,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
       replace,
       resetScroll: false,
       search: (previous) => ({...(isNextLoading() ? search : previous), ...next}),
-      state: (previous) => keptFullList(isNextLoading() ? shown : previous),
+      state: (previous) => keptGrownList(isNextLoading() ? shown : previous),
     });
   const closeMerchant = () => {
     if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});
@@ -51,7 +51,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
         replace: true,
         resetScroll: false,
         search: {...search, merchant: undefined, day},
-        state: {...latestLocation.state, ...keptFullList(shown)},
+        state: {...latestLocation.state, ...keptGrownList(shown)},
       });
     });
     router.history.go(steps);
