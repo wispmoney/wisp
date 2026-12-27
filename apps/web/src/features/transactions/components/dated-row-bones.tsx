@@ -3,9 +3,10 @@ import type {BankTransaction} from '@wisp/contracts';
 import {FigureRoom} from '@/components/core/figure';
 import {RowBones} from '@/components/core/row-bones';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {FigureText} from '@/utils/figure-text';
 
-import {useListedAmounts} from '../hooks/use-listed-amounts';
 import {DatedRoom} from './dated-room';
 
 const PAYMENTS = [
@@ -50,7 +51,7 @@ export function NextRowBones({
   byDay: boolean;
   withYear: boolean;
 }) {
-  const {longest} = useListedAmounts(after);
+  const {longest} = useListedAmounts(after, useKnownCurrency());
   if (!byDay) return <DatedRowBones count={2} withYear={withYear} longest={longest} />;
   return (
     <FigureRoom as='column' longest={longest}>

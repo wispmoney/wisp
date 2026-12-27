@@ -44,7 +44,7 @@ export function ScrollArea({
         data-page-scroller={pageMark}
         {...props}
         className={cn(
-          'overflow-auto focus-ring focus-inside focus-visible:z-31',
+          'relative overflow-auto focus-ring focus-inside focus-visible:z-31',
           overscroll,
           className,
           viewportClassName,
@@ -60,7 +60,7 @@ export function ScrollArea({
         aria-label={label}
         data-page-scroller={pageMark}
         className={cn(
-          'min-h-0 flex-1 rounded-[inherit] outline-none',
+          'relative min-h-0 flex-1 rounded-[inherit] outline-none',
           overscroll,
           viewportClassName,
         )}

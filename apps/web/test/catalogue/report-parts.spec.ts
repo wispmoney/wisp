@@ -543,8 +543,13 @@ for (const [pointer, hasTouch] of [
                 .filter((name) => name.children.length > 0)
                 .map((name) => {
                   const row = name.parentElement!.getBoundingClientRect();
-                  const {top, bottom} = name.getBoundingClientRect();
-                  return {above: top - row.top, below: row.bottom - bottom};
+                  const ends = [...name.parentElement!.children].map(
+                    (part) => part.getBoundingClientRect().bottom,
+                  );
+                  return {
+                    above: name.getBoundingClientRect().top - row.top,
+                    below: row.bottom - Math.max(...ends),
+                  };
                 }),
             );
           expect(rooms).toHaveLength(2);

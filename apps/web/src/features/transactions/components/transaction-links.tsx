@@ -5,11 +5,12 @@ import type {Ref} from 'react';
 import {FigureRoom} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
+import {drawTransaction} from '@/features/banking/components/transaction-drawing';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 
-import {useListedAmounts} from '../hooks/use-listed-amounts';
 import {shortDate} from '../utils/lines';
-import {drawTransaction} from './transaction-drawing';
 
 export function TransactionLinks({
   transactions,
@@ -22,7 +23,7 @@ export function TransactionLinks({
   today: string;
   linkTo: (id: string) => Pick<LinkProps, 'to' | 'search' | 'state' | 'resetScroll'>;
 }) {
-  const {items, longest} = useListedAmounts(transactions);
+  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   return (
     <FigureRoom as='column' longest={longest}>
       <RowList ref={ref} columns={2}>

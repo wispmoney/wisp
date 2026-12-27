@@ -6,7 +6,8 @@ import type {ChartLink} from './chart-link';
 export type BarState = 'complete' | 'so-far' | 'partly-covered';
 
 export type PeriodBar = {key: string; tick: string; name: string} & (
-  {state: BarState; values: readonly number[]; link?: ChartLink} | {state: 'no-data'}
+  | {state: BarState; values: readonly number[]; transactions?: number; link?: ChartLink}
+  | {state: 'no-data'}
 );
 
 export type BarSeries = {label: string; tone: 'out' | 'in' | 'count'};
@@ -20,6 +21,7 @@ export const TONE = {
 export const PERIODS = {
   week: {title: 'Week by week', name: 'Week'},
   month: {title: 'Month by month', name: 'Month'},
+  year: {title: 'Year by year', name: 'Year'},
   payment: {title: 'Payment by payment', name: 'Date'},
 } as const;
 export const STATE_WORDS = {

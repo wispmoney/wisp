@@ -7,7 +7,7 @@ import {KeepsFolds} from '@/components/core/fold';
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import {useHeldFailure} from '@/hooks/use-held-failure';
+import {usePanelPayments} from '@/features/banking/api/use-panel-payments';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
@@ -216,8 +216,7 @@ function Session({
   const isFirstOpen = firstAwaited.isLoading || firstAwaited.isReading;
   if (isFirstOpen && awaited !== firstAwaited) setFirstAwaited(awaited);
   const loading = usePanelContent(open);
-  const query = useGetRecurringPayments(series.key);
-  const payments = {...useListedTransactions(query), query, failure: useHeldFailure(query)};
+  const payments = usePanelPayments(useGetRecurringPayments(series.key));
 
   const isOpen = useRef(open);
   useEffect(() => {

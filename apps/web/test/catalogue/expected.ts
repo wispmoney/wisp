@@ -75,6 +75,7 @@ const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', dark
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
+const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
 const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
@@ -1299,6 +1300,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bar-bones] span span',
       wide: {width: 40},
     },
+    ...['chart-stage-loading', 'bars-grey'].map((sample) => ({
+      sample,
+      part: '[data-bar-bones]',
+      both: {height: 189},
+      wide: {height: 216},
+    })),
+    ...['chart-stage-loading', 'chart-stage-message'].map((sample) => ({
+      sample,
+      part: ':scope > div',
+      both: {height: 324.31},
+      wide: {height: 334},
+    })),
     {
       sample: '[data-bars="Every state"]',
       part: 'ul',
@@ -1307,6 +1320,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Report table': [
+    {
+      sample: SHEET,
+      opener: '[data-bars="Ten years, with how many transactions"] button',
+      part: 'tbody tr:last-child td:last-child',
+      both: {textAlign: 'right'},
+      ...paint('color', INK),
+    },
     {
       sample: SHEET,
       opener: '[data-bars="Every state"] button',
@@ -2637,6 +2657,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 254.48},
       wide: {height: 252.33},
     })),
+    {sample: 'steady-whole', part: 'h3', both: {height: 225.5}, wide: {height: 140.94}},
     {sample: 'steady-low', part: ':scope > div', both: {height: 161.28}, wide: {height: 159.13}},
     ...['steady-line', 'steady-long-line'].map((sample) => ({sample, both: {height: 24}})),
     {
@@ -2650,6 +2671,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, columnGap: 8, fontFamily: GEIST},
       wide: {height: 39},
     },
+    ...['property-steady', 'property-steady-loading'].map((sample) => ({
+      sample,
+      both: {height: 46},
+      wide: {height: 39},
+    })),
     {
       sample: 'property-fact',
       part: 'dt',
@@ -3349,9 +3375,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
     {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
     {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'layer-header', part: 'header > button', both: {width: 36, height: 36}},
+    {sample: 'layer-header', part: 'h2', both: {fontSize: 15.36, fontWeight: '580'}},
+    {sample: 'layer-header', part: 'header', ...paint('backgroundColor', PAPER)},
+    {sample: 'layer-header-card', part: 'header', ...paint('backgroundColor', CARD)},
+    {sample: 'side-place', part: ':scope > div > :first-child', both: {position: 'static'}},
+    {
+      sample: 'side-place-taken',
+      part: ':scope > div > :last-child',
+      both: {position: 'sticky'},
+    },
     {sample: 'page-columns-scroll', part: 'aside', both: {position: 'static'}},
     {sample: 'side-column-scroll', part: 'aside', both: {position: 'static'}},
-    {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
+    {
+      sample: 'scroll-beside',
+      part: '[role=group]',
+      both: {overscrollBehaviorY: 'auto', position: 'relative'},
+    },
     {
       sample: 'page-title-row',
       part: 'header',

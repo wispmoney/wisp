@@ -1,7 +1,11 @@
 import {BANK_TRANSACTION_ERROR_COPY, BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, FileQuestion} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
 
+import {PERIODS} from '@/components/charts/period-bar';
+import {LayerHeader} from '@/components/core/layer';
+import {ScrollArea as CoreScrollArea} from '@/components/core/scroll-area';
+import {useStepFocus} from '@/components/core/use-step-focus';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
@@ -9,10 +13,11 @@ import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
+import {MerchantDetails} from '@/features/merchants/components/merchant-details';
 import {BankTransactionCategoryImpactStep} from '@/features/transactions/components/bank-transaction-category-impact';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {useLayerStep} from '@/hooks/use-layer-step';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -20,7 +25,12 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
-import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
+import {
+  type CategoryDraft,
+  CategoryDraftContext,
+  type ReturnPlace,
+  returnPlaceOf,
+} from './bank-transaction-category-draft';
 import {BankTransactionDetails, BankTransactionDetailsSkeleton} from './bank-transaction-details';
 import {PaymentMark} from './merchant-mark';
 
@@ -62,48 +72,54 @@ export function BankTransactionDetailsPanel({
   const accountId = useCurrentAccountId();
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
   const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
+  const [table, setTable] = useState<keyof typeof PERIODS>();
+  const showTransaction = () => {
+    setTable(undefined);
+    setHistoryMerchantId(null);
+  };
   const [shown, setShown] = useState({transactionId, accountId});
   if (shown.transactionId !== transactionId || shown.accountId !== accountId) {
     setShown({transactionId, accountId});
     setDraft(null);
-    setHistoryMerchantId(null);
+    showTransaction();
   }
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusOnOpen) headingRef.current?.focus({preventScroll: true});
   }, [focusOnOpen, transactionId]);
   const historyRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  // Safari: resets the scroll of a hidden element.
-  const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
+  const returnRef = useRef<ReturnPlace | null>(null);
   const focusHeadingRef = useRef(false);
+  const isCorrecting = draft !== null && transaction !== undefined;
   useEffect(() => {
+    if (isCorrecting) return;
     if (historyMerchantId) {
       historyRef.current?.focus({preventScroll: true});
     } else if (focusHeadingRef.current) {
       focusHeadingRef.current = false;
       headingRef.current?.focus();
     } else {
-      const scroll = returnScrollRef.current;
-      if (scroll) scroll.viewport.scrollTop = scroll.top;
-      returnScrollRef.current = null;
-      returnFocusRef.current?.focus({preventScroll: true});
-      returnFocusRef.current = null;
+      const place = returnRef.current;
+      returnRef.current = null;
+      if (place?.viewport) place.viewport.scrollTop = place.top;
+      place?.control.focus({preventScroll: true});
     }
-  }, [historyMerchantId, transactionId]);
+  }, [isCorrecting, historyMerchantId, transactionId]);
   const openHistory = (merchantGroupId: string, from: HTMLElement) => {
-    returnFocusRef.current = from;
-    const viewport = from.closest('[data-radix-scroll-area-viewport]');
-    returnScrollRef.current = viewport && {viewport, top: viewport.scrollTop};
+    returnRef.current = returnPlaceOf(from);
     setHistoryMerchantId(merchantGroupId);
   };
-  const dropHistory = () => {
-    returnFocusRef.current = null;
-    returnScrollRef.current = null;
-    setHistoryMerchantId(null);
+  const openFromMerchant = (picked: string, event: MouseEvent) => {
+    if (!onOpenTransaction || opensNewTab(event)) return;
+    event.preventDefault();
+    if (picked === transactionId) return showTransaction();
+    returnRef.current = null;
+    focusHeadingRef.current = true;
+    onOpenTransaction(picked);
   };
-  const startDraft = (next: CategoryDraft) => {
-    dropHistory();
+  const startDraft = (next: CategoryDraft, from: ReturnPlace) => {
+    returnRef.current = from;
+    showTransaction();
     setDraft(next);
   };
 
@@ -123,17 +139,7 @@ export function BankTransactionDetailsPanel({
     transaction !== undefined &&
     formatCurrency(Number(transaction.amount), transaction.currency).length > 12;
 
-  if (draft && transaction) {
-    return (
-      <BankTransactionCategoryImpactStep
-        transaction={transaction}
-        draft={draft}
-        onSaved={() => setDraft(null)}
-        onCancel={() => setDraft(null)}
-      />
-    );
-  }
-
+  const inStep = isCorrecting || historyMerchantId !== null;
   const pinnedPlace = onPaper ? 'beside' : 'pinned';
   const place = pinClose ? pinnedPlace : 'sheet';
   const closeButton = (
@@ -192,17 +198,18 @@ export function BankTransactionDetailsPanel({
         className='relative flex min-h-0 flex-1 flex-col'
         onClickCapture={(event) => {
           const picked = pickedTransaction(event);
-          if (!onOpenTransaction || !picked || picked === transactionId) return;
+          if (historyMerchantId || !onOpenTransaction || !picked || picked === transactionId)
+            return;
           event.preventDefault();
           onOpenTransaction(picked);
         }}
       >
-        {pinClose && !historyMerchantId && closeButton}
-        {pinClose && !historyMerchantId && backButton}
+        {pinClose && !inStep && closeButton}
+        {pinClose && !inStep && backButton}
         <ScrollArea
           key={transactionId}
           type='auto'
-          hidden={historyMerchantId !== null}
+          hidden={inStep}
           className={SCROLL_AREA}
           aria-busy={isPending || isFetching}
         >
@@ -246,39 +253,76 @@ export function BankTransactionDetailsPanel({
             {detailsBody()}
           </div>
         </ScrollArea>
+        {isCorrecting && (
+          <BankTransactionCategoryImpactStep
+            transaction={transaction}
+            draft={draft}
+            onSaved={() => setDraft(null)}
+            onCancel={() => setDraft(null)}
+          />
+        )}
         {historyMerchantId && (
-          <ScrollArea type='auto' className={SCROLL_AREA}>
-            <div
-              ref={historyRef}
-              tabIndex={-1}
-              onClickCapture={(event) => {
-                const picked = pickedTransaction(event);
-                if (!picked) return;
-                if (picked === transactionId) {
-                  event.preventDefault();
-                  setHistoryMerchantId(null);
-                } else {
-                  returnFocusRef.current = null;
-                  returnScrollRef.current = null;
-                  focusHeadingRef.current = true;
-                }
-              }}
-              role='region'
-              aria-label='Merchant'
-              className='px-4 pt-6 pb-6 focus-visible:outline-none'
-            >
-              <MerchantPanel
-                id={historyMerchantId}
-                onBack={() => setHistoryMerchantId(null)}
-                backLabel='Transaction'
-                keepListView
-                currentTransactionId={transactionId}
-                onClose={onClose}
-              />
-            </div>
-          </ScrollArea>
+          <MerchantStep
+            ref={historyRef}
+            title={table ? PERIODS[table].title : 'Merchant'}
+            onBack={table ? () => setTable(undefined) : showTransaction}
+            onClose={onClose}
+          >
+            <MerchantDetails
+              key={historyMerchantId}
+              id={historyMerchantId}
+              isTable={table !== undefined}
+              onTable={setTable}
+              currentTransactionId={transactionId}
+              onPressTransaction={openFromMerchant}
+            />
+          </MerchantStep>
         )}
       </div>
     </CategoryDraftContext.Provider>
+  );
+}
+
+function MerchantStep({
+  ref,
+  title,
+  onBack,
+  onClose,
+  children,
+}: {
+  ref: Ref<HTMLDivElement>;
+  title: string;
+  onBack: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useLayerStep(onBack);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useStepFocus(true, title, titleRef, body);
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role='region'
+      aria-label='Merchant'
+      className='flex min-h-0 flex-1 flex-col px-4 pt-3 outline-none'
+    >
+      <LayerHeader
+        presentation='panel'
+        ground='card'
+        title={title}
+        titleRef={titleRef}
+        onBack={onBack}
+        onClose={onClose}
+      />
+      <CoreScrollArea
+        label='Merchant'
+        className='-mx-3 under-lid min-h-0 flex-1'
+        viewportClassName='px-3 pb-6 lid-room'
+      >
+        <div ref={setBody}>{children}</div>
+      </CoreScrollArea>
+    </div>
   );
 }

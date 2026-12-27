@@ -1,6 +1,8 @@
 import {X} from 'lucide-react';
 import * as React from 'react';
 
+import {keepOpenForNotices} from '@/components/core/notice';
+import {wasPressedOverLayer} from '@/components/core/page-marks';
 import {Button} from '@/components/ui/button';
 import {
   Dialog,
@@ -25,6 +27,7 @@ import {
 import {SheetContent} from '@/components/ui/sheet';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
+import {LayerStepContext} from '@/hooks/use-layer-step';
 import {cn} from '@/utils/cn';
 
 interface BaseProps {
@@ -153,6 +156,14 @@ const ResponsiveDialogContent = ({
   const {isDesktop, side, close} = useResponsiveDialogContext();
   const ResponsiveDialogContent = CONTENT[contentKind(isDesktop, side)];
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(close);
+  const step = React.useRef<(() => void) | null>(null);
+  const stepBack = (event: CustomEvent<{originalEvent: Event}>) => {
+    keepOpenForNotices(event);
+    if (!step.current || event.defaultPrevented || wasPressedOverLayer(event.detail.originalEvent))
+      return;
+    event.preventDefault();
+    step.current();
+  };
 
   return (
     <ResponsiveDialogContent
@@ -164,6 +175,7 @@ const ResponsiveDialogContent = ({
         className,
       )}
       onEscapeKeyDown={escapeToTopmost}
+      onPointerDownOutside={stepBack}
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
       {...(isDesktop && !side && {ownScroll})}
@@ -175,7 +187,7 @@ const ResponsiveDialogContent = ({
         </div>
       )}
       <CornerCloseContext.Provider value={dismiss === 'close'}>
-        {children}
+        <LayerStepContext.Provider value={step}>{children}</LayerStepContext.Provider>
       </CornerCloseContext.Provider>
     </ResponsiveDialogContent>
   );

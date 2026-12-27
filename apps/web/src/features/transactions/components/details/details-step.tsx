@@ -23,6 +23,7 @@ import {
   formatBankTransactionType,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -40,7 +41,6 @@ import {
   isMovement,
   messageText,
 } from '../../utils/details';
-import {categoryOf} from '../../utils/lines';
 import type {Step} from './transaction-details';
 
 const FLASH_MS = 2400;

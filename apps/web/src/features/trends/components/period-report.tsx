@@ -1,6 +1,8 @@
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, type Ref, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {SidePlace} from '@/components/core/side-place';
+import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
@@ -35,6 +37,7 @@ import {InAndOut, LeftOverRoom} from './in-and-out';
 import {IncomeSources} from './income-sources';
 import {flowAgainst} from './report-against';
 import {
+  BreakdownPlace,
   PART,
   PickedDayKeeper,
   ReadingLabel,
@@ -89,7 +92,7 @@ type PeriodReportProps = {
   search: TrendsSearch;
   categories: ReturnType<typeof useCategories>;
   onChange: (next: Partial<TrendsSearch>) => void;
-  onMerchantClose: () => void;
+  merchantRef: Ref<HTMLDivElement>;
 };
 
 export function PeriodReport({
@@ -101,9 +104,11 @@ export function PeriodReport({
   search,
   categories,
   onChange,
-  onMerchantClose,
+  merchantRef,
 }: PeriodReportProps) {
   const {today} = calendar;
+  const wide = useWide();
+  const isMerchantOpen = !search.view && search.merchant !== undefined;
   const {accounts} = choice;
   const {region, words, reading: readingOf, breakdown} = VIEWS[search.view ?? 'spending'];
   const round = JSON.stringify([choice, today]);
@@ -163,6 +168,11 @@ export function PeriodReport({
       <>
         {notesAbove}
         <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+        {wide && isMerchantOpen && (
+          <BreakdownPlace columns={columns} isTogether={false} count={0}>
+            <SidePlace list={undefined} panel={{ref: merchantRef, isOpen: true}} />
+          </BreakdownPlace>
+        )}
       </>
     );
 
@@ -204,7 +214,7 @@ export function PeriodReport({
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}
           onGroup={(by) => onChange({by})}
-          onMerchantClose={onMerchantClose}
+          merchantPanel={{ref: merchantRef, isOpen: isMerchantOpen}}
         />
       )}
     </div>
