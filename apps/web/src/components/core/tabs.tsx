@@ -14,8 +14,13 @@ type TabsProps = {
 };
 
 export function Tabs({label, value, onValueChange, wraps, items, children}: TabsProps) {
+  const pairsUp = !wraps && items.length === 4;
   return (
-    <BaseTabs.Root value={value} onValueChange={(next: string) => onValueChange(next)}>
+    <BaseTabs.Root
+      value={value}
+      onValueChange={(next: string) => onValueChange(next)}
+      className={cn(pairsUp && '@container')}
+    >
       <BaseTabs.List
         aria-label={label}
         className={cn(
@@ -23,6 +28,8 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
           wraps
             ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
             : 'auto-cols-[1fr] grid-flow-col',
+          pairsUp &&
+            '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
         )}
       >
         {items.map(({value: tab, label: name, alert, ...data}) => (

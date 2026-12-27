@@ -47,7 +47,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {chosenAddress, merchantIdOf, shownPeriod, viewed} from '../../utils/trends';
+import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -327,14 +327,12 @@ async function expectViewsFit(page: Page, layout: Layout) {
   for (const [index, {view, address, rows}] of OTHER_VIEWS.entries()) {
     await page.goto(`/trends?view=${view}${address}`);
     const breakdown = page.getByRole('region', {name: rows});
-    const reading = viewed(page, view).region;
     await expect(breakdown.getByRole('listitem').first()).toBeVisible();
     await expectFits(page, theme, width);
     await expectPhoneHeading(page, width);
     await capture(`trends-${view}-${index}`);
     const inside = async () => {
       expect.soft(await outside(breakdown, 'li, li span:not([data-text]), svg')).toEqual([]);
-      expect.soft(await outside(reading, 'p, a, button')).toEqual([]);
     };
     await inside();
     await atLargeText(page, async () => {

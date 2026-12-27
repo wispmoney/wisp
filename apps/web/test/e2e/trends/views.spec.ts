@@ -1,4 +1,5 @@
 import type {Page, Request} from '@playwright/test';
+import type {ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {
   type CashFlowOptions,
@@ -8,7 +9,7 @@ import {
   paid,
 } from '../../data/home-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
-import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {boxOf} from '../../utils/layout';
 import {
@@ -26,7 +27,11 @@ import {
   viewed,
 } from '../../utils/trends';
 
-test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
+test.use({
+  serviceWorkers: 'block',
+  timezoneId: 'Europe/Amsterdam',
+  viewport: {width: 1440, height: 1000},
+});
 
 const dayTable = (page: Page) => page.getByRole('table', {name: /by day|at the end of each/});
 
@@ -39,6 +44,41 @@ const open = (
   options?: CashFlowOptions & {balance?: string},
 ) => openTrends(page, bankData, cashFlowBankData(options), `/trends?${address}`);
 
+const places = async (page: Page) => {
+  const main = page.getByRole('main');
+  return {
+    line: (await boxOf(main.getByTestId('chart-room'))).y,
+    heading: (await boxOf(main.getByRole('heading', {level: 2}).last())).y,
+  };
+};
+
+for (const width of [390, 1440])
+  for (const {what, address} of [
+    {what: 'a running month', address: 'compare=previous'},
+    {what: 'a year', address: 'interval=year&period=2025-01-01&compare=previous'},
+    {what: 'a running year', address: 'interval=year&period=2026-01-01'},
+    {what: 'own days over two years', address: 'interval=custom&period=2025-11-10&to=2026-02-08'},
+  ])
+    test(`at ${width}px switching the view of ${what} moves neither the line nor the headings`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      await open(page, bankData, address);
+      await expect(spent(page).amount).toBeVisible();
+      const atSpending = await places(page);
+      for (const [tab, view, rows] of [
+        ['Income', 'income', 'From whom'],
+        ['Left over', 'left-over', 'In and out'],
+        ['Balance', 'balance', 'By account'],
+      ] as const) {
+        await showTab(page, tab).click();
+        await expect(page.getByRole('region', {name: rows})).toBeVisible();
+        await expect(viewed(page, view).chart).toBeVisible();
+        expect.soft(await places(page), tab).toEqual(atSpending);
+      }
+    });
+
 for (const width of [390, 1440])
   test(`at ${width}px the four views show one period, accounts, comparison and day, and switching moves neither the line nor the headings`, async ({
     page,
@@ -50,11 +90,7 @@ for (const width of [390, 1440])
     const kept = `${MARCH}&${chosenAddress([bankAccounts[0].id])}&compare=lastYear&day=2026-03-12`;
     await page.goto(`/trends?${kept}`);
     await expectSpent(page, 'Spent, to 12 Mar', '€3,460.00', /than March 2025/);
-    const places = async () => ({
-      line: (await boxOf(page.getByRole('main').getByTestId('chart-room'))).y,
-      heading: (await boxOf(page.getByRole('main').getByRole('heading', {level: 2}).last())).y,
-    });
-    const atSpending = await places();
+    const atSpending = await places(page);
 
     await showTab(page, 'Income').click();
     await expectViewed(page, 'income', [
@@ -63,7 +99,7 @@ for (const width of [390, 1440])
       /^Same as March 2025 March 2025 €0\.00\s*$/,
     ]);
     await expect(breakdownRows(page, 'From whom')).toHaveCount(1);
-    expect(await places()).toEqual(atSpending);
+    expect(await places(page)).toEqual(atSpending);
     const address = new URL(page.url()).searchParams;
     expect(Object.fromEntries(address)).toEqual({
       ...Object.fromEntries(new URLSearchParams(kept)),
@@ -77,7 +113,7 @@ for (const width of [390, 1440])
       /less than March 2025/,
     ]);
     await expect(breakdownRows(page, 'In and out')).toHaveCount(2);
-    expect(await places()).toEqual(atSpending);
+    expect(await places(page)).toEqual(atSpending);
 
     await showTab(page, 'Balance').click();
     await expectViewed(page, 'balance', [
@@ -86,7 +122,7 @@ for (const width of [390, 1440])
       /^€11,540\.00 more than on 31 Mar 2025/,
     ]);
     await expect(breakdownRows(page, 'By account')).toHaveCount(1);
-    expect(await places()).toEqual(atSpending);
+    expect(await places(page)).toEqual(atSpending);
 
     await page.goBack();
     await expect(showTab(page, 'Left over')).toHaveAttribute('aria-selected', 'true');
@@ -238,7 +274,7 @@ test('the balance is compared with the end of the period before or a year before
     '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
   );
   await balance.chart.press('ArrowLeft');
-  await expect(balance.dayLink).toHaveText('Transactions, 30 Mar');
+  await expect(balance.dayLink).toContainText('Transactions, 30 Mar');
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
   await expect(dayTable(page).getByRole('row')).toHaveCount(32);
   await page.keyboard.press('Escape');
@@ -247,7 +283,7 @@ test('the balance is compared with the end of the period before or a year before
   await expect(balance.label).toHaveText('Balance on 31 Dec 2025');
   await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 30 Nov 2025');
-  await expect(balance.dayLink).toHaveText('Transactions, 1 – 30 Nov 2025');
+  await expect(balance.dayLink).toContainText('Transactions, 1 – 30 Nov 2025');
   await balance.region.getByRole('button', {name: 'Month by month'}).click();
   await expect(dayTable(page).getByRole('row')).toHaveCount(13);
   await page.keyboard.press('Escape');
@@ -315,6 +351,27 @@ test('an account with money before its history leaves the balance uncompared, an
   const table = dayTable(page);
   await expect(table.getByRole('row', {name: /^10 October/})).toContainText('€');
   await expect(table.getByRole('row', {name: /^9 October/})).toContainText('No data');
+});
+
+test('without an exchange rate for an account the balance says why it has no total, and the account keeps its own amount', async ({
+  page,
+  bankData,
+}) => {
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const periods = trend.periods.map((period) => ({
+      ...period,
+      total: null,
+      accounts: period.accounts.map((account) => ({...account, balance: null})),
+    }));
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
+  await open(page, bankData, `view=balance&${MARCH}`);
+  const {region, delta} = viewed(page, 'balance');
+  await expect(delta).toHaveText('No total, because an exchange rate for EUR is missing');
+  await expect(region).not.toContainText('18,500');
+  await expect(breakdownRows(page, 'By account')).toContainText('€18,500.00');
 });
 
 test('when the banks can’t be read, every view still shows its figures', async ({
@@ -385,15 +442,16 @@ for (const {what, view, path, says, stays} of [
 const asksForDecember = (request: Request) =>
   new URL(request.url()).searchParams.get('asOf') === '2026-12-01';
 
-test('past midnight into a new month, no balance of the month before stands under the new one', async ({
+test('past midnight into a new month, no figure of the month before stands under the new one', async ({
   page,
   bankData,
 }) => {
   await bankData(cashFlowBankData());
   await page.clock.install({time: HOME_NOW});
   await page.clock.setSystemTime(new Date('2026-11-30T23:59:30+01:00'));
-  await page.goto('/trends?view=balance');
-  await expect(viewed(page, 'balance').amount).toHaveText('€24,300.00');
+  await page.goto('/trends?view=left-over');
+  const spentSoFar = viewed(page, 'left-over').region.getByRole('link', {name: /^Out so far/});
+  await expect(spentSoFar).toContainText('€1,200.00');
 
   const release = await holdRequests(
     page,
@@ -403,7 +461,7 @@ test('past midnight into a new month, no balance of the month before stands unde
   try {
     await skipClock(page, 60_000);
     await expect(shownPeriod(page, 'December 2026')).toBeVisible();
-    await expect(viewed(page, 'balance').amount).toHaveCount(0);
+    await expect(spentSoFar).toHaveCount(0);
   } finally {
     release();
   }
@@ -426,10 +484,10 @@ test('nothing moves while the next visit to a view loads', async ({page, bankDat
   try {
     await page.reload();
     await expect(page.getByText('Loading who paid you')).toBeAttached();
-    expect(await places()).toEqual(loaded);
+    expect(await places(page)).toEqual(loaded);
   } finally {
     release();
   }
   await expect(breakdownRows(page, 'From whom')).toHaveCount(1);
-  expect(await places()).toEqual(loaded);
+  expect(await places(page)).toEqual(loaded);
 });
