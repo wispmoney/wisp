@@ -1,9 +1,4 @@
 {
-  "src/components/charts/balance-chart.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/components/charts/data-tip.tsx": {
     "design/values": {
       "count": 1
@@ -134,11 +129,6 @@
       "count": 5
     }
   },
-  "src/features/accounts/components/account-charts.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/accounts/components/account-join-dialog.tsx": {
     "design/values": {
       "count": 17
@@ -167,11 +157,6 @@
   "src/features/accounts/components/remove-connection-dialog.tsx": {
     "design/values": {
       "count": 10
-    }
-  },
-  "src/features/accounts/utils/balance-range.ts": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/banking/api/use-bank-logos.ts": {

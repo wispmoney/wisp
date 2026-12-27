@@ -1,92 +1,101 @@
+import type {BankConnection} from '@wisp/contracts';
 import type {Ref} from 'react';
 
-import {Bone, TextBone} from '@/components/shared/loading';
+import {HoldRoom} from '@/components/core/hold-room';
+import {Total, TotalBone} from '@/components/core/total';
+import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
 import type {Money} from '@/features/banking/utils/account-groups';
-import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
+import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
+import {longestFigure} from '@/features/banking/utils/reading-days';
+import {useLocalDate} from '@/hooks/use-local-date';
+import type {PickedDay} from '@/hooks/use-picked-day';
+import {longestOf, smallCents} from '@/utils/figure-text';
 
-import {headlineFigure} from '../utils/account-labels';
-import {type BalanceRange, NOTE, longest} from '../utils/balance-range';
-import {useBalanceView} from './use-balance-view';
+import type {BalanceRange} from '../utils/balance-range';
+import {shownAccounts, whyNoTotal} from '../utils/missing-total';
+import {useBalanceOverTime} from './use-balance-over-time';
 
-export function TotalSection({
-  total,
-  range,
-  onRange,
-  figureRef,
-}: {
+const PART = 'total-balance';
+
+type TotalSectionProps = {
+  connections: BankConnection[] | undefined;
   total: Money | null | undefined;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
-  figureRef?: Ref<HTMLParagraphElement>;
-}) {
-  const view = useBalanceView({range, onRange, waiting: total === undefined});
-  const today = total && formatCurrency(total.amount, total.currency);
-  const figure = view.shownFigure ?? today;
-  const widest = longest([today ?? '', ...view.figures]);
+  pickedDay: PickedDay;
+  figureRef?: Ref<HTMLDivElement>;
+};
+
+export function TotalSection({
+  connections = [],
+  total,
+  range,
+  onRange,
+  pickedDay,
+  figureRef,
+}: TotalSectionProps) {
+  const today = useLocalDate();
+  const isLoading = total === undefined;
+  const shown = shownAccounts(connections);
+  const {
+    day,
+    days,
+    currency,
+    label,
+    isPicked,
+    isLoading: isLineLoading,
+    delta,
+    line,
+  } = useBalanceOverTime({
+    part: PART,
+    subject: 'Total balance',
+    range,
+    onRange,
+    pickedDay,
+    now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
+    isWaiting: isLoading,
+  });
+  const currenciesOf = (ids: string[]) =>
+    shown.flatMap(({account}) => (ids.includes(account.id) ? account.currency : []));
+  const reason = () => {
+    if (!day) return total === null ? whyNoTotal(shown, today) : undefined;
+    return day.lacksRate ? noTotal(lacksRateFor(currenciesOf(day.accountsWithoutRate))) : undefined;
+  };
+  const why = reason();
+  const figure = () => {
+    if (isLoading) return <TotalBone />;
+    if (why) return <Reason>{why}</Reason>;
+    return (
+      <Total
+        amount={day ? day.through && day.through / 100 : total!.amount}
+        currency={day ? currency! : total!.currency}
+        longest={longestOf([
+          longestFigure(currency, days),
+          ...(total ? [smallCents(total.amount, total.currency)] : []),
+        ])}
+      />
+    );
+  };
   return (
     <section
       aria-label='Total balance'
-      aria-busy={total === undefined || view.noteLoading || undefined}
+      aria-busy={isLoading || isLineLoading || undefined}
+      data-opener-part={PART}
+      className='@container'
       data-testid='accounts-total'
     >
-      <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
-        <div className='min-w-0'>
-          <p className='text-body-small text-muted-foreground'>Across all accounts</p>
-          {total === undefined && !view.shownFigure && <FigurePlaceholder />}
-          {figure && (
-            <div className='mt-1 grid'>
-              <p
-                ref={figureRef}
-                className={cn(headlineFigure(widest), '[grid-area:1/1]')}
-                data-testid='accounts-total-figure'
-              >
-                {figure}
-              </p>
-              <span
-                aria-hidden='true'
-                data-widest={widest}
-                className={cn(
-                  headlineFigure(widest),
-                  'invisible [grid-area:1/1] after:content-[attr(data-widest)]',
-                )}
-              />
-            </div>
-          )}
-        </div>
-        <div className='ml-auto'>{view.picker}</div>
+      <h2 className='flex min-h-link items-center font-text text-delta text-ink-quiet'>
+        <HoldRoom as='text' room={['Total balance on 28 Sep 2025']}>
+          {label}
+        </HoldRoom>
+      </h2>
+      <div ref={figureRef} className='grid min-h-reading items-center'>
+        <FigureBesideReset isPicked={isPicked} onReset={pickedDay.reset}>
+          <p>{figure()}</p>
+        </FigureBesideReset>
       </div>
-      {view.note ? (
-        <p className={cn(NOTE, 'mt-1')} data-testid='balance-change'>
-          {view.note}
-        </p>
-      ) : (
-        view.noteLoading && <NotePlaceholder />
-      )}
-      {view.line}
+      {delta}
+      {line}
     </section>
-  );
-}
-
-function FigurePlaceholder() {
-  const typical = formatCurrency(1000, 'EUR');
-  return (
-    <p
-      aria-hidden='true'
-      className={cn(headlineFigure(typical), 'relative mt-1 max-w-full overflow-hidden')}
-    >
-      <span className='invisible'>{typical}</span>
-      <Bone className='absolute inset-x-0 inset-y-1' />
-    </p>
-  );
-}
-
-function NotePlaceholder() {
-  return (
-    <p aria-hidden='true' className={cn(NOTE, 'mt-1')}>
-      <span className='min-w-0'>
-        <TextBone className='w-[12em]' />
-      </span>
-    </p>
   );
 }

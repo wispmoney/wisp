@@ -9,7 +9,9 @@ type TabsProps = {
   value: string;
   onValueChange: (value: string) => void;
   wraps?: boolean;
-  items: ({value: string; label: string; alert?: string} & {[data: `data-${string}`]: string})[];
+  items: ({value: string; label: string; alert?: string; spokenLabel?: string} & {
+    [data: `data-${string}`]: string;
+  })[];
   children?: ReactNode;
 };
 
@@ -43,11 +45,11 @@ function TabRow({
             '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
         )}
       >
-        {items.map(({value: tab, label: name, alert, ...data}) => (
+        {items.map(({value: tab, label: name, alert, spokenLabel, ...data}) => (
           <BaseTabs.Tab
             key={tab}
             value={tab}
-            aria-label={alert && `${name}, ${alert}`}
+            aria-label={alert ? `${name}, ${alert}` : spokenLabel}
             {...data}
             className='hit-area min-h-control press rounded-segment px-0.5 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >

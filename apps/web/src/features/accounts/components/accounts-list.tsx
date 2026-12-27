@@ -1,6 +1,13 @@
 import {type BankAccountJoinCandidate, type BankConnection, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
-import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useState,
+} from 'react';
 
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
@@ -36,7 +43,6 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {accountDetail} from '../utils/account-labels';
-import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
@@ -112,8 +118,7 @@ export function AccountsList({
   candidates,
   onReview,
   empty,
-  range,
-  onRange,
+  line,
   totalRef,
 }: {
   connections: BankConnection[];
@@ -130,9 +135,8 @@ export function AccountsList({
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
   empty: ReactNode;
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
-  totalRef?: Ref<HTMLParagraphElement>;
+  line: Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
+  totalRef?: Ref<HTMLDivElement>;
 }) {
   const [showHidden, setShowHidden] = useState(false);
   const artwork = useBankArtwork(
@@ -146,7 +150,7 @@ export function AccountsList({
   if (isPending)
     return (
       <div className='@container grid grid-cols-1'>
-        <TotalSection total={undefined} range={range} onRange={onRange} />
+        <TotalSection connections={undefined} total={undefined} {...line} />
         <AccountsSkeleton />
       </div>
     );
@@ -168,7 +172,7 @@ export function AccountsList({
 
   return (
     <div className='@container grid grid-cols-1' data-testid='accounts-overview'>
-      <TotalSection total={total} range={range} onRange={onRange} figureRef={totalRef} />
+      <TotalSection connections={connections} total={total} figureRef={totalRef} {...line} />
       {allEnded && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />

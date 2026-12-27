@@ -1,29 +1,62 @@
-import {type ReactNode, useState} from 'react';
+import type {BankAccount} from '@wisp/contracts';
+import {useState} from 'react';
 
+import {Button} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
+import {accountBalance} from '@/features/banking/utils/account-groups';
+import {useDayOnScreen} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
+import {formatCurrency} from '@/utils/format-currency';
 
-import {type BalanceRange, NOTE, longest} from '../utils/balance-range';
-import {type ChartAccount, useBalanceView} from './use-balance-view';
+import type {BalanceRange} from '../utils/balance-range';
+import {useBalanceOverTime} from './use-balance-over-time';
+
+const PART = 'account-balance';
 
 export function useAccountChart({
   account,
   coveredThrough,
 }: {
-  account: ChartAccount;
+  account: BankAccount;
   coveredThrough?: string | null;
 }) {
   const [range, setRange] = useState<BalanceRange>('1y');
-  const view = useBalanceView({range, onRange: setRange, account, coveredThrough});
-  const chart: ReactNode = (
-    <div>
-      <div className='flex items-start justify-between gap-3'>
-        <p className={cn(NOTE, 'min-w-0 flex-1 self-center')} data-testid='balance-change'>
-          {view.note}
+  const pickedDay = useDayOnScreen();
+  const balance = accountBalance(account);
+  const {day, days, label, isPicked, delta, line} = useBalanceOverTime({
+    part: PART,
+    subject: 'Balance',
+    range,
+    onRange: setRange,
+    pickedDay,
+    now: {cents: balance && Math.round(balance.amount * 100), currency: account.currency},
+    account: {id: account.id, coveredThrough},
+  });
+  const figureOf = (cents: number | null) =>
+    cents === null ? '—' : formatCurrency(cents / 100, account.currency);
+  const chart = (
+    <section aria-label='Balance' data-opener-part={PART} className='@container'>
+      <div className='flex items-center justify-between gap-x-4 font-text text-delta text-ink-quiet'>
+        <p>
+          <HoldRoom as='text' room={['Balance on 28 Sep 2025']}>
+            {label}
+          </HoldRoom>
         </p>
-        {view.picker}
+        <Button
+          variant='text'
+          className={cn('shrink-0', !isPicked && 'invisible')}
+          onClick={pickedDay.reset}
+        >
+          Reset
+        </Button>
       </div>
-      {view.line}
-    </div>
+      {delta}
+      {line}
+    </section>
   );
-  return {figure: view.shownFigure, longest: longest(view.figures), chart};
+  return {
+    figure: day && figureOf(day.through),
+    longest: Math.max(0, ...days.map(({through}) => figureOf(through).length)),
+    chart,
+  };
 }

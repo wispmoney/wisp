@@ -38,3 +38,13 @@ export function usePickedDay(savedDay: Day, keptWith = dayAlone) {
 }
 
 export type PickedDay = ReturnType<typeof usePickedDay>;
+
+export function useDayOnScreen(): PickedDay {
+  const [day, setDay] = useState<Day>();
+  const chart = useRef<HTMLDivElement>(null);
+  const reset = () => {
+    setDay(undefined);
+    chart.current?.focus({preventScroll: true});
+  };
+  return {day, read: setDay, save: () => undefined, reset, takeAlong: () => ({}), chart};
+}

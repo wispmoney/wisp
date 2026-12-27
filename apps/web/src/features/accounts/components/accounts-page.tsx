@@ -18,9 +18,11 @@ import {groupAccounts, importedBesideSync} from '@/features/banking/utils/accoun
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {ReportingCurrencySetup} from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {usePickedDay} from '@/hooks/use-picked-day';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
@@ -36,10 +38,10 @@ const accountRowOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
 
 type AccountsPageProps = {
-  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange};
+  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
 };
 
-export function AccountsPage({search: {result, accountId, range = '1y'}}: AccountsPageProps) {
+export function AccountsPage({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -114,11 +116,14 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
       accountRowOf(accountId)?.focus({preventScroll: true});
     });
   };
+  const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
+  const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void navigate({
-      search: (prev) => ({...prev, range: next === '1y' ? undefined : next}),
+      search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
       replace: true,
+      resetScroll: false,
     });
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
@@ -172,8 +177,7 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
               onImport={importOn ? addData.openImport : undefined}
               candidates={bankSync ? candidates : []}
               onReview={setJoinFor}
-              range={range}
-              onRange={onRange}
+              line={{range, onRange, pickedDay}}
               totalRef={totalFigure}
               empty={
                 <AccountsEmpty
@@ -199,6 +203,8 @@ export function AccountsPage({search: {result, accountId, range = '1y'}}: Accoun
       {!hasRail && (
         <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
           <DrawerContent
+            ref={sheetRef}
+            onEscapeKeyDown={closeTopmost}
             data-testid='account-sheet'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >

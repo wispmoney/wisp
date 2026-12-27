@@ -13,22 +13,15 @@ export const useGetBankBalanceTrend = (
   to: string,
   asOf: string,
   {enabled = true}: {enabled?: boolean} = {},
-) => {
-  const {data, isPending, isPlaceholderData, isError, error, refetch} =
-    useQuery<ScopedBankBalanceTrend>({
-      enabled,
-      queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf),
-      queryFn: () => {
-        const params = new URLSearchParams({interval, from, to, asOf});
-        return api.get<ScopedBankBalanceTrend>(
-          `/bank-transactions/balance-trend?${params.toString()}`,
-        );
-      },
-      placeholderData: (previous) => (previous?.interval === interval ? previous : undefined),
-      refetchInterval: BALANCE_TREND_REFRESH_MS,
-      staleTime: BALANCE_TREND_REFRESH_MS,
-      refetchOnReconnect: 'always',
-    });
-
-  return {balanceTrend: data, isPending, isPlaceholderData, isError, error, refetch};
-};
+) =>
+  useQuery<ScopedBankBalanceTrend>({
+    enabled,
+    queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf),
+    queryFn: () => {
+      const params = new URLSearchParams({interval, from, to, asOf});
+      return api.get<ScopedBankBalanceTrend>(`/bank-transactions/balance-trend?${params}`);
+    },
+    refetchInterval: BALANCE_TREND_REFRESH_MS,
+    staleTime: BALANCE_TREND_REFRESH_MS,
+    refetchOnReconnect: 'always',
+  });

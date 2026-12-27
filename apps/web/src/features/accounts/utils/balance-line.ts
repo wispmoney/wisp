@@ -4,7 +4,11 @@ import {knowsSameAccounts, withoutRate} from '@/features/banking/utils/known-acc
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 
-export type BalanceLineDay = ReadingDay & {isRunning: boolean; carriedOn: boolean};
+export type BalanceLineDay = ReadingDay & {
+  isRunning: boolean;
+  carriedOn: boolean;
+  accountsWithoutRate: string[];
+};
 
 export type BalanceLine = {days: BalanceLineDay[]; comparedWith: BalanceLineDay | undefined};
 
@@ -22,22 +26,35 @@ function balanceDay(
     lacksRate: false,
     isRunning: !complete,
     carriedOn: false,
+    accountsWithoutRate: [],
   };
 }
 
+const comparedTo = (first: BalanceLineDay | undefined, day: BalanceLineDay): BalanceLineDay =>
+  first && day.known && day.date > first.date ? {...day, compared: first.through} : day;
+
 export function totalBalanceLine({periods}: BankBalanceTrend): BalanceLine {
-  const all = periods.map((period) => ({
-    day: {
-      ...balanceDay(period, period.total === null ? null : toCents(period.total)),
-      lacksRate: period.total === null && withoutRate(period.accounts).length > 0,
-    },
-    accounts: period.accounts,
-  }));
+  const all = periods.map((period) => {
+    const lacking = period.total === null ? withoutRate(period.accounts).map(({id}) => id) : [];
+    return {
+      day: {
+        ...balanceDay(period, period.total === null ? null : toCents(period.total)),
+        lacksRate: lacking.length > 0,
+        accountsWithoutRate: lacking,
+      },
+      accounts: period.accounts,
+    };
+  });
   const known = all.filter(({day}) => day.known);
   const latest = known.pop();
+  const comparedWith = known.find(({accounts}) => knowsSameAccounts(accounts, latest!.accounts));
   return {
-    days: all.map(({day}) => day),
-    comparedWith: known.find(({accounts}) => knowsSameAccounts(accounts, latest!.accounts))?.day,
+    days: all.map(({day, accounts}) =>
+      comparedWith && knowsSameAccounts(accounts, comparedWith.accounts)
+        ? comparedTo(comparedWith.day, day)
+        : day,
+    ),
+    comparedWith: comparedWith?.day,
   };
 }
 
@@ -55,5 +72,6 @@ export function accountBalanceLine(
   });
   const known = all.filter((day) => day.known);
   const days = known.length === 0 ? [] : all.slice(all.indexOf(known[0]));
-  return {days, comparedWith: known.length > 1 ? known[0] : undefined};
+  const comparedWith = known.length > 1 ? known[0] : undefined;
+  return {days: days.map((day) => comparedTo(comparedWith, day)), comparedWith};
 }

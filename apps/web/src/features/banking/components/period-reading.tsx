@@ -1,34 +1,25 @@
 import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useMemo, useState} from 'react';
+import {type ReactNode, useMemo} from 'react';
 
-import {LineChart} from '@/components/charts/line-chart';
-import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
+import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
-import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
+import type {FigureText} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {type ReadingDay, type ReadingDays, indexOfDay} from '../utils/reading-days';
-import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
+import {useReadDay} from '../hooks/use-read-day';
+import {type ReadingDay, type ReadingDays, longestFigure} from '../utils/reading-days';
+import type {DayLinks} from './day-by-day';
+import {FigureBesideReset, Reason} from './figure-beside-reset';
+import {type LineWords, ReadingLine} from './reading-line';
 
-export type ReadingWords = {
-  chart: string;
-  figure?: (day: string) => string;
-  spoken: (amount: string) => string;
-  compared: string;
-  only?: (day: ReadingDay) => string;
-  table: DayNames;
-};
+export type ReadingWords = LineWords & {figure?: (day: string) => string};
 
 type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
@@ -85,40 +76,13 @@ export function PeriodReading({
   delta,
   children,
 }: PeriodReadingProps) {
-  const leave = useLeavePage();
   const linkFrom = useOpenerLinks(part);
-  const {chart, save} = pickedDay;
   const isLoading = !reading;
   const {days, counted} = reading ?? {days: NO_DAYS, counted: null};
-  const found = indexOfDay(days, pickedDay.day);
-  const picked = found >= 0 ? found : null;
-  const [pointed, setPointed] = useState<number | null>(null);
-  const [tableOpen, setTableOpen] = useState(false);
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const restIndex = counted ? days.indexOf(counted) : days.length - 1;
-  const at = picked ?? restIndex;
-  const dayToPick = (date: string) =>
-    !figuresAtRest && date === days[restIndex]?.date ? undefined : date;
-  const day: ReadingDay | undefined = days[pointed ?? at];
-  const isRead = pointed === null ? picked !== null : day && dayToPick(day.date) !== undefined;
+  const readDay = useReadDay(days, counted, pickedDay, {picksRest: Boolean(figuresAtRest)});
+  const {day, isPicked, isRead} = readDay;
   const links = day && linksOf(day);
 
-  const toRows = (name: 'figure' | 'only', search: DayLinks['only']) =>
-    linkFrom(name, {to: '/transactions', search});
-
-  const [points, roomPoints] = useMemo(
-    () =>
-      [days, roomFor].map((all) =>
-        all.map(({date, through, compared, lacksRate}) => ({
-          key: date,
-          label: nameOf(date),
-          value: through,
-          isBlank: lacksRate,
-          compared: drawsCompared ? compared : undefined,
-        })),
-      ),
-    [days, roomFor, nameOf, drawsCompared],
-  );
   const longest = useMemo(
     () => longestFigure(currency, [...days, ...roomFor]),
     [currency, days, roomFor],
@@ -142,136 +106,41 @@ export function PeriodReading({
         currency={currency}
         longest={longest}
         isRead={isRead}
-        isPicked={picked !== null}
+        isPicked={isPicked}
         figuresAtRest={figuresAtRest}
         figureRoom={figureRoom}
         reasonRoom={reasonRoom}
         inFigurePlace={day && inFigurePlace?.(day)}
-        link={day?.known && links?.through ? toRows('figure', links.through) : undefined}
+        link={
+          day?.known && links?.through
+            ? linkFrom('figure', {to: '/transactions', search: links.through})
+            : undefined
+        }
         onReset={pickedDay.reset}
       />
       {delta(day)}
-      {!hasNoChart && !isLoading && currency && days.length > 0 ? (
-        <LineChart
-          ref={chart}
-          data-report-opener='chart'
-          data-testid={`${view}-chart`}
-          points={points}
-          roomFor={roomPoints}
-          zero={zero}
-          pageStep={pageStep}
-          at={at}
-          pointed={pointed}
-          onPoint={setPointed}
-          isPicked={picked !== null}
-          currency={currency}
-          label={words.chart}
-          valueText={valueText(days[at], currency, words)}
-          onPick={(index) =>
-            pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
-          }
-          onSettle={save}
-          onOpen={() => {
-            if (!day?.known || !links) return;
-            const rows = {to: '/transactions', search: links.through ?? links.only} as const;
-            leave({part, name: 'chart'}, rows, pickedDay.takeAlong(pickedDay.day));
-          }}
-        />
-      ) : (
-        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined} />
-      )}
-      <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
-        <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
-          {isLoading && <WordBone className='w-40 text-link' />}
-          {links && currency && day?.known && (
-            <TextLink {...toRows('only', links.only)} data-testid='only-day-link'>
-              <OnlyDay day={day} currency={currency} words={words} />
-            </TextLink>
-          )}
-        </div>
-        <div className='flex min-h-link shrink-0 items-center'>
-          {isLoading && (
-            <span className='text-link'>
-              <BoneOver>{words.table.title}</BoneOver>
-            </span>
-          )}
-          {day && currency && !hasNoChart && (
-            <Button
-              variant='text'
-              data-report-opener='daily'
-              onClick={(event) => {
-                setOpener(event.currentTarget);
-                setTableOpen(true);
-              }}
-            >
-              {words.table.title}
-            </Button>
-          )}
-        </div>
-      </div>
+      <ReadingLine
+        name={`${view}-chart`}
+        part={part}
+        read={readDay}
+        pickedDay={pickedDay}
+        isLoading={isLoading}
+        roomFor={roomFor}
+        currency={currency}
+        fallbackCurrency={fallbackCurrency}
+        words={words}
+        linksOf={linksOf}
+        isDated={isDated}
+        drawsCompared={drawsCompared}
+        nameOf={nameOf}
+        zero={zero}
+        pageStep={pageStep}
+        hasNoChart={hasNoChart}
+      />
       {children?.(day)}
-      {!isLoading && currency && (
-        <DayByDay
-          {...words.table}
-          open={tableOpen}
-          opener={opener}
-          onClose={() => setTableOpen(false)}
-          days={days}
-          currency={currency}
-          nameOf={nameOf}
-          isDated={isDated}
-          linksOf={linksOf}
-          onOpen={(date, to, event) => {
-            if (opensNewTab(event)) return;
-            event.preventDefault();
-            setTableOpen(false);
-            leave(
-              {part, name: 'daily'},
-              {to: '/transactions', search: to},
-              pickedDay.takeAlong(dayToPick(date)),
-            );
-          }}
-        />
-      )}
     </>
   );
   return failed ? <HoldRoom room={[read]}>{failed}</HoldRoom> : read;
-}
-
-function OnlyDay({day, currency, words}: {day: ReadingDay; currency: string; words: ReadingWords}) {
-  const end = <ChevronRight aria-hidden />;
-  if (words.only || day.only === null)
-    return (
-      <span>
-        {words.only?.(day)}
-        <LinkEnd icon={end}>{'\u2060'}</LinkEnd>
-      </span>
-    );
-  return (
-    <span>
-      Only {dayLabel(day.date)},{' '}
-      <LinkEnd icon={end}>
-        <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
-      </LinkEnd>
-    </span>
-  );
-}
-
-function valueText(day: ReadingDay | undefined, currency: string, words: ReadingWords) {
-  if (!day) return '';
-  if (day.through === null)
-    return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
-  const compared =
-    day.compared === null ? '' : `, ${words.compared} ${centsMoney(day.compared, currency)}`;
-  return `${longDayLabel(day.date)}, ${words.spoken(centsMoney(day.through, currency))}${compared}`;
-}
-
-function longestFigure(currency: string | null, days: ReadingDay[]): FigureText {
-  return longestOf(
-    days.flatMap(({through}) =>
-      through === null || !currency ? [] : [smallCents(through / 100, currency)],
-    ),
-  );
 }
 
 function ReadingFigure({
@@ -342,33 +211,24 @@ function ReadingFigure({
     );
   };
   const isAtRest = Boolean(figuresAtRest) && !isRead && !isLoading;
-  const besideReset = (content: ReactNode) => (
-    <div className='flex items-center gap-x-reading-gap'>
-      <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)]'>
-        {content}
-      </div>
-      <Button
-        variant='text'
-        className={cn('ml-auto shrink-0', !isPicked && 'invisible')}
-        onClick={onReset}
-      >
-        Reset
-      </Button>
-    </div>
-  );
   const line = isAtRest ? (
     <div className='grid min-h-total items-end'>{figuresAtRest}</div>
   ) : (
-    besideReset(figure())
+    <FigureBesideReset isPicked={isPicked} onReset={onReset}>
+      {figure()}
+    </FigureBesideReset>
   );
-  const room = [figureRoom, ...reasonRoom.map((words) => besideReset(<Reason>{words}</Reason>))];
+  const room = [
+    figureRoom,
+    ...reasonRoom.map((words) => (
+      <FigureBesideReset key={words}>
+        <Reason>{words}</Reason>
+      </FigureBesideReset>
+    )),
+  ];
   return (
     <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
       <HoldRoom room={room}>{line}</HoldRoom>
     </div>
   );
 }
-
-const Reason = ({children}: {children: ReactNode}) => (
-  <span className='font-text text-detail text-balance text-ink-quiet'>{children}</span>
-);
