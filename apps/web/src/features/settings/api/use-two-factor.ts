@@ -41,6 +41,7 @@ export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) =
   const writes = useStoreTwoFactor(true);
   return useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorEnableRequest) =>
         api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto, {failsInPlace: true}),
@@ -53,6 +54,7 @@ export const useDisableTwoFactor = () => {
   const writes = useStoreTwoFactor(false);
   return useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: async (dto: TwoFactorDisableRequest) => {
       await api.post('/auth/two-factor/disable', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,

@@ -474,6 +474,30 @@ test('on a phone, merchants that load after all leave the transactions where the
   expect(await roomAbove()).toBeCloseTo(before, 0);
 });
 
+test('with months from the 25th a period reads the same here and on Trends, and a day chosen elsewhere reaches the next period with its months', async ({
+  page,
+  bankData,
+}) => {
+  await openTrends(page, bankData, cashFlowBankData(), GROCERIES);
+  const tabs = categoryPeriods(page).getByRole('tab');
+  const {bars} = categorySpent(page);
+  await expect(bars).toHaveAttribute('aria-valuetext', /^November 2026, so far, /);
+  await startMonthOn(page, 25);
+  await tabs.filter({hasText: '6 months'}).click();
+  await expect(bars).toHaveAttribute('aria-valuetext', /^25 Oct – 24 Nov, so far, /);
+
+  for (const [search, name] of [
+    ['period=2026-11-01', '25 Oct – 24 Nov'],
+    ['period=2026-10-01', '25 Sep – 24 Oct'],
+    ['interval=year&period=2026-11-01', '25 Jan 2026 – 24 Jan 2027'],
+  ]) {
+    await page.goto(`/trends?${search}`);
+    await expect(shownPeriod(page, name)).toBeVisible();
+    await page.goto(`${GROCERIES}?${search}`);
+    await expect(page.getByRole('main').getByText(name, {exact: true}).first()).toBeVisible();
+  }
+});
+
 test('with months from the 25th the years start with the first payment, and the strip stays while a failed read is tried again', async ({
   page,
   bankData,

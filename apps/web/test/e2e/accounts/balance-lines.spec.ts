@@ -10,6 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {mockBankRefresh} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const BANK = 'Example Bank';
 
@@ -277,6 +278,48 @@ test.describe('in a fixed time zone', () => {
     ]);
   });
 });
+
+for (const width of [390, 1440])
+  test(`at ${width} px, the total and an account say on a day between two statements that no balance is known`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const daysAgo = (days: number) => iso(subDays(new Date(), days));
+    const file = (name: string, opening: string, closing: string, days: number[]) =>
+      statementFile(
+        name,
+        camt053({
+          opening,
+          closing,
+          entries: days.map((day) => ({
+            amount: '-10.00',
+            day: daysAgo(day),
+            info: 'Example Shop',
+          })),
+        }),
+      );
+    const {accounts: imported} = await importStatements(page.request, [
+      file('before.xml', '920.00', '900.00', [70, 80]),
+      file('after.xml', '2420.00', '2400.00', [2, 12]),
+    ]);
+    const accounts = accountsPage(page);
+
+    for (const [address, part] of [
+      ['/accounts', accounts.total],
+      [`/accounts?accountId=${imported[0].id}`, accounts.panel],
+    ] as const) {
+      await page.goto(address);
+      await accounts.balanceRange(part).getByRole('radio', {name: '3 months'}).click();
+      const box = await boxOf(accounts.balanceLine(part));
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(accounts.balanceNote(part)).toHaveText(/^No balance known for \d/);
+      await expect(accounts.balanceLine(part).locator('path.recharts-area-curve')).toHaveAttribute(
+        'd',
+        /M.+M/,
+      );
+    }
+  });
 
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});

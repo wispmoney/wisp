@@ -157,8 +157,8 @@ export class BankImportService {
 					placed.map(({account, connection, created, rows}) => ({
 						bankAccountId: account.id,
 						created,
-						fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
-						closingBalance: rows.closingBalance,
+						isLinked: connection.provider !== BANK_CONNECTION_PROVIDERS.FILE,
+						closingBalances: rows.closingBalances,
 						lastDay:
 							rows.byFormat
 								.flatMap((part) => part.rows.flatMap(({bookingDate}) => bookingDate ?? []))

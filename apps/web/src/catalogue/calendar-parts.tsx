@@ -1,6 +1,7 @@
 import {Dumbbell, House, ShoppingBasket, Tv, Zap} from 'lucide-react';
 import {useState} from 'react';
 
+import {DayGrid} from '@/components/core/day-grid';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {LogoMark, Mark} from '@/components/core/mark';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
@@ -87,6 +88,47 @@ function Demo({
 const NO_PAYMENTS = new Map<string, PaymentDay>();
 const TODAY_DUE = new Map([[TODAY, due(1, [{text: '€9.99'}])]]);
 const nothing = () => undefined;
+
+function DaysDemo({chosen}: {chosen: number | null}) {
+  const [day, setDay] = useState(chosen);
+  return <DayGrid label='Day of the month' last={31} value={day} onValueChange={setDay} />;
+}
+
+export function DayGrids() {
+  return (
+    <Chapter id='day-grids' title='Day grid'>
+      <div className='flex max-w-96 flex-col gap-8'>
+        <Specimen state='A chosen day'>
+          <div data-sample='day-grid'>
+            <DaysDemo chosen={25} />
+          </div>
+        </Specimen>
+        <Specimen state='No day chosen, up to the 28th'>
+          <div data-sample='day-grid-none'>
+            <DayGrid label='Day of the month' last={28} value={null} onValueChange={nothing} />
+          </div>
+        </Specimen>
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <Specimen key={force} state={{hover: 'Hover', focus: 'Focus', press: 'Press'}[force]}>
+            <ForcedWithin data-sample={`day-grid-${force}`} parts='[data-day="9"]' force={force}>
+              <DayGrid label='Day of the month' last={14} value={null} onValueChange={nothing} />
+            </ForcedWithin>
+          </Specimen>
+        ))}
+        <Specimen state='Focus on the chosen day'>
+          <ForcedWithin data-sample='day-grid-chosen-focus' parts='[data-day="9"]' force='focus'>
+            <DayGrid label='Day of the month' last={14} value={9} onValueChange={nothing} />
+          </ForcedWithin>
+        </Specimen>
+        <Specimen state='While saving'>
+          <div data-sample='day-grid-busy'>
+            <DayGrid busy label='Day of the month' last={31} value={9} onValueChange={nothing} />
+          </div>
+        </Specimen>
+      </div>
+    </Chapter>
+  );
+}
 
 export function CalendarParts() {
   return (

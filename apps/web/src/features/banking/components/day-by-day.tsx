@@ -17,6 +17,7 @@ export type DayNames = {
   title: string;
   caption: string;
   columns: {only?: string; through: string; compared?: string};
+  noData?: string;
 };
 
 type TableProps = Omit<DayNames, 'title'> & {
@@ -46,6 +47,7 @@ export function DayByDay({title, open, opener, onClose, ...table}: DayByDayProps
 function DayTable({
   caption,
   columns,
+  noData,
   days,
   currency,
   nameOf,
@@ -76,6 +78,7 @@ function DayTable({
     <ReportTable
       data-testid='day-by-day'
       caption={caption}
+      noData={noData}
       names={{label: 'Day', room: isDated ? 'period' : 'day'}}
       columns={[
         ...(columns.only ? [columns.only] : []),

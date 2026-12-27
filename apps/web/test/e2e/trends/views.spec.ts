@@ -354,7 +354,7 @@ test('an account with money before its history leaves the balance uncompared, an
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
   const table = dayTable(page);
   await expect(table.getByRole('row', {name: /^10 October/})).toContainText('€');
-  await expect(table.getByRole('row', {name: /^9 October/})).toContainText('No data');
+  await expect(table.getByRole('row', {name: /^9 October/})).toContainText('Not known');
   await page.keyboard.press('Escape');
   for (let day = 31; day > 10; day--) await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 10 Oct');
@@ -473,7 +473,7 @@ test('when the banks can’t be read, every view still shows its figures, and an
   await expect(rows.last()).toContainText('€900.00');
 });
 
-test('days between two statements have no balance, neither end of a comparison lies in them, and an unfinished left over names them, also when spending cannot load', async ({
+test('days between two statements have no balance and break the line, balances on both sides of them are compared, and an unfinished left over names them, also when spending cannot load', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -523,13 +523,20 @@ test('days between two statements have no balance, neither end of a comparison l
   await expect(balance.region).toContainText('No balance known for 5 October');
   await expect(breakdownRows(page, 'By account')).toContainText('Not known');
   await expect(breakdownRows(page, 'By account')).not.toContainText('€');
+  await balance.region.getByRole('button', {name: 'Day by day'}).click();
+  await expect(dayTable(page).getByRole('row', {name: /^4 October/})).toContainText('€3,960.00');
+  await page.keyboard.press('Escape');
+  await expect(balance.chart).toHaveAttribute('aria-valuetext', '5 October, not known');
+  await balance.chart.press('ArrowLeft');
+  await expect(balance.delta).toContainText('€41.00 less than on 30 Sep');
 
   failing = true;
   await page.goto('/trends?view=balance&period=2026-10-01');
-  await expect(balance.delta).toHaveText(`Not compared with 30 Sep. ${gap} 5 – 6 Oct`);
+  await expect(balance.delta).toContainText('€3,094.50 less than on 30 Sep');
+  await expect(balance.region.locator('[data-chart-line]')).toHaveCount(2);
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
-  await expect(dayTable(page).getByRole('row', {name: /^4 October/})).toContainText('€');
-  await expect(dayTable(page).getByRole('row', {name: /^5 October/})).toContainText('No data');
+  await expect(dayTable(page).getByRole('row', {name: /^4 October/})).toContainText('€3,960.00');
+  await expect(dayTable(page).getByRole('row', {name: /^5 October/})).toContainText('Not known');
 });
 
 for (const {view, choice, against, before} of [

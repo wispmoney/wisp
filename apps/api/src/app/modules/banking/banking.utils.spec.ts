@@ -1,4 +1,10 @@
-import {buildPostgresValuesList, chunkArray, getBalancePreference, selectPreferredBalance} from './banking.utils';
+import {
+	buildPostgresValuesList,
+	chunkArray,
+	countsOnlyBookedPayments,
+	getBalancePreference,
+	selectPreferredBalance,
+} from './banking.utils';
 import {EnableBankingBalance} from './sync/enable-banking.types';
 
 describe('getBalancePreference', () => {
@@ -30,6 +36,20 @@ describe('getBalancePreference', () => {
 	it('returns the neutral preference for unknown balance types', () => {
 		expect(getBalancePreference('NOT_AVAILABLE')).toBe(0);
 		expect(getBalancePreference('__proto__')).toBe(0);
+	});
+});
+
+describe('countsOnlyBookedPayments', () => {
+	it.each([
+		['CLBD', true],
+		['ITBD', true],
+		['closing_booked', true],
+		['OPBD', true],
+		['PRCD', true],
+		['CLAV', false],
+		['XPCD', false],
+	])('is %s: %s', (balanceType, expected) => {
+		expect(countsOnlyBookedPayments({balanceType})).toBe(expected);
 	});
 });
 

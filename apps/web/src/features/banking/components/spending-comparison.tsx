@@ -144,6 +144,7 @@ const SENTENCES = {
   failed: 'Not compared with',
   'only-the-total': 'Only the total is compared with',
   'too-little-history': 'Not enough history to compare with',
+  'no-balance': 'No balance known for',
 } as const;
 
 function wordsAround(why: Uncompared): [before: string, after?: string] {

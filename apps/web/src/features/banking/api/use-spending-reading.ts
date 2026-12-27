@@ -7,15 +7,13 @@ import {
 } from '@tanstack/react-query';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 
-import {api} from '@/utils/api';
-
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {lastAnswer} from './last-answer';
 import {FRESHNESS} from './refresh-interval';
-import {type ReportChoice, scopedRead} from './report-scope';
+import {type ReportChoice, readScoped} from './report-scope';
 
-const readPace = (asOf: string, choice: ReportChoice) =>
-  api.get<ScopedSpendingPace>(scopedRead('/bank-transactions/spending-pace', asOf, choice));
+const readPace = (client: QueryClient, asOf: string, choice: ReportChoice) =>
+  readScoped<ScopedSpendingPace>(client, '/bank-transactions/spending-pace', asOf, choice);
 
 const startsAfterCount = (pace: ScopedSpendingPace) =>
   pace.lastCoveredDay !== null && pace.lastCoveredDay < pace.start;
@@ -23,10 +21,10 @@ const startsAfterCount = (pace: ScopedSpendingPace) =>
 export const spendingQueryOptions = (asOf: string, choice: ReportChoice) =>
   queryOptions({
     queryKey: dashboardQueryKeys.spendingPace(asOf, choice),
-    queryFn: async () => {
-      const pace = await readPace(asOf, choice);
+    queryFn: async ({client}) => {
+      const pace = await readPace(client, asOf, choice);
       if (choice.period || !startsAfterCount(pace)) return pace;
-      const counted = await readPace(asOf, {
+      const counted = await readPace(client, asOf, {
         ...choice,
         period: {interval: 'month', period: pace.lastCoveredDay!},
       });

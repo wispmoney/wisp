@@ -57,6 +57,7 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
       queryClient.invalidateQueries({queryKey: dashboardQueryKeys.standsOutRoot}),
     ]);
   const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Save>({
+    meta: {savesChange: true},
     mutationFn: async ({change, target}) => {
       const {url, body} = requestOf(change, target);
       await api.patch<void>(url, body, {failsInPlace: true});
