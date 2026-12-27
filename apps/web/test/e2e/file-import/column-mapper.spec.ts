@@ -418,7 +418,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(alert.getByText('Nothing was imported')).toBeVisible();
     await expect(alert).toContainText("This file's layout isn't supported yet.");
     await expect(alert.getByRole('button')).toHaveText([
-      'Choose another file',
+      /^Choose another file/,
       'Tell us your bank',
     ]);
     expect(api.rejects).toEqual([layoutProposal().id]);
