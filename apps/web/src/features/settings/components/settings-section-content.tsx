@@ -14,7 +14,6 @@ import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {CategoryCounts} from './category-counts';
 import {DataExportSettings} from './data-export/data-export-settings';
-import {PlanSettings} from './plan-settings';
 import {ProfileSettings} from './profile-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
@@ -80,7 +79,6 @@ const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
   profile: ProfileSettings,
   security: SecuritySettings,
   data: DataSettings,
-  plan: PlanSettings,
   appearance: AppearanceSettings,
   notifications: NotificationSettings,
   categories: CategoriesSettings,

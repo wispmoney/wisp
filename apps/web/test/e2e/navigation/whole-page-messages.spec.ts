@@ -164,7 +164,6 @@ const NOT_OPENED: Record<string, string> = {
   '/settings/notifications/': LIKE_PROFILE,
   '/settings/security/': LIKE_PROFILE,
   '/settings/tags/': LIKE_PROFILE,
-  '/settings/plan/': LIKE_PROFILE,
   '/accounts/$accountId': 'moves to Accounts',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',
