@@ -177,7 +177,7 @@ test('a new password whose answer got lost leaves no ended token in a list first
   });
   try {
     await page.goto('/settings/security');
-    await button(page, 'Change password').click();
+    await securitySettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
     await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
