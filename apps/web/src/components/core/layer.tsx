@@ -102,7 +102,7 @@ function Body({
       )}
       viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
     >
-      <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
+      <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
     </ScrollArea>
   );
 }
