@@ -32,9 +32,7 @@ export class McpController {
 			await transport.handleRequest(request, response, request.body);
 		} catch {
 			if (!response.headersSent) {
-				response
-					.status(500)
-					.json({jsonrpc: '2.0', error: {code: -32603, message: 'Internal error'}, id: null});
+				response.status(500).json({jsonrpc: '2.0', error: {code: -32603, message: 'Internal error'}, id: null});
 			} else if (!response.writableEnded) {
 				response.end();
 			}
