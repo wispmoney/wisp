@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {
   BURGER,
+  BURGER_ONLINE,
   MERCHANTS_NOW,
   burgerPayment,
   fetchedToday,
@@ -79,6 +80,14 @@ async function openRow(page: Page) {
   return {row, place, details};
 }
 
+async function openAndGoBack(page: Page, opened: Locator) {
+  await opened.click();
+  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
+  await page.goBack();
+  await expect(opened).toBeFocused();
+}
+
 for (const width of [390, 999, 1280]) {
   test(`at ${width}px a merchant opens from its row, and Close, Escape and Back return to the row in the same place`, async ({
     page,
@@ -110,20 +119,45 @@ for (const width of [390, 999, 1280]) {
     const {details} = await openRow(page);
     await details.interval('Year').click();
     const opened = details.rows.nth(17);
-    await wheelTo(details.root, details.rows.nth(19), 300);
+    await wheelTo(details.root, details.rows.nth(19), 600);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
-    await opened.click();
-    await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-    await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
-    await page.goBack();
-    await expect(opened).toBeFocused();
+    await openAndGoBack(page, opened);
     await animationsSettled(details.root);
     expect(layoutShifts(place, await boxOf(opened))).toEqual([]);
     await expect(details.interval('Year')).toHaveAttribute('aria-selected', 'true');
     await details.close.click();
     await expect(details.root).toHaveCount(0);
     await expect(page).toHaveURL(CATEGORY);
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`at ${width}px Back puts a transaction where it was pressed, with the statement names folded again`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(
+      fetchedToday(
+        ['One', 'Two', 'Three'].map((branch) =>
+          burgerPayment('2026-07-10', '-8.00', `${BURGER_ONLINE} ${branch}`, {
+            merchant: {brand: BURGER},
+          }),
+        ),
+      ),
+    );
+    await page.setViewportSize({width, height: 700});
+    const {details} = await openRow(page);
+    await details.foldNames.click();
+    await expect(details.names).toHaveCount(4);
+    const opened = details.rows.nth(17);
+    await wheelTo(details.root, details.rows.nth(19), 600);
+    await animationsSettled(details.root);
+    const place = await boxOf(opened);
+    await openAndGoBack(page, opened);
+    await animationsSettled(details.root);
+    await expect(details.names).toHaveCount(0);
+    expect((await boxOf(opened)).y).toBeCloseTo(place.y, 0);
   });
 }
 
@@ -291,14 +325,10 @@ test('Back returns to a transaction’s row when the chart fails, and a chart th
   const {details} = await openRow(page);
   const again = details.overTime.getByRole('button', {name: 'Try again'});
   await expect(again).toBeVisible();
-  await wheelTo(details.root, details.rows.nth(19), 300);
+  await wheelTo(details.root, details.rows.nth(19), 600);
   await animationsSettled(details.root);
   const opened = details.rows.nth(17);
-  await opened.click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
-  await page.goBack();
-  await expect(opened).toBeFocused();
+  await openAndGoBack(page, opened);
   await expect(opened).toBeInViewport();
   await wheelTo(details.root, again, -300);
   failing = false;
@@ -308,10 +338,11 @@ test('Back returns to a transaction’s row when the chart fails, and a chart th
   expect(layoutShifts(place, await boxOf(details.overTime))).toEqual([]);
 });
 
-for (const [width, size, atSize] of [
-  [390, 'usual', atUsualText],
-  [390, '150%', atLargeText],
-  [320, '150%', atLargeText],
+for (const [width, size, atSize, income] of [
+  [390, 'usual', atUsualText, '2150.00'],
+  [390, '150%', atLargeText, '2150.00'],
+  [320, '150%', atLargeText, '2150.00'],
+  [1440, '150%', atLargeText, '98765432.10'],
 ] as const) {
   for (const received of [[], ['2026-07-03', '2026-08-03', '2026-09-03']])
     test(`at ${width}px with ${size} text the chart of a merchant ${received.length > 0 ? 'with' : 'without'} income keeps its room by week, month and year, and its table fits`, async ({
@@ -320,7 +351,7 @@ for (const [width, size, atSize] of [
     }) => {
       await bankData(
         fetchedToday(
-          received.map((date) => burgerPayment(date, '2150.00', BURGER, {category: 'INCOME'})),
+          received.map((date) => burgerPayment(date, income, BURGER, {category: 'INCOME'})),
         ),
       );
       await page.setViewportSize({width, height: 844});
@@ -347,6 +378,7 @@ for (const [width, size, atSize] of [
           ...(received.length > 0 ? ['Received'] : []),
           'Transactions',
         ]);
+        await animationsSettled(details.root);
         expect(await wordsOutsideCells(details.table)).toEqual([]);
         const [table, count] = await Promise.all([
           boxOf(details.table),

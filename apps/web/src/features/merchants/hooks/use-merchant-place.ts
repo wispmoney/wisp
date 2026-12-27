@@ -22,6 +22,9 @@ declare module '@tanstack/react-router' {
   }
 }
 
+const placeIn = (scroller: HTMLElement, link: HTMLElement) =>
+  link.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
 export function useMerchantPlace(id: string | undefined) {
   const {merchantPlace} = useShownEntry();
   return merchantPlace && merchantPlace.id === id ? merchantPlace : undefined;
@@ -42,16 +45,18 @@ export function useLeaveMerchant(
     if (!wanted || !isReady || !root.current) return;
     waits.current = undefined;
     const scroller = scrollerOf(root.current);
-    if (scroller) scroller.scrollTop = wanted.top;
-    root.current
-      .querySelector<HTMLElement>(`a[href='${CSS.escape(wanted.link)}']`)
-      ?.focus({preventScroll: true});
+    const link = root.current.querySelector<HTMLElement>(`a[href='${CSS.escape(wanted.link)}']`);
+    if (!scroller || !link) return;
+    scroller.scrollTop += placeIn(scroller, link) - wanted.top;
+    link.focus({preventScroll: true});
   }, [isReady]);
   const leave = (event: MouseEvent) => {
-    const link = (event.target as Element).closest('a')?.getAttribute('href');
+    const pressed = (event.target as Element).closest('a');
+    const link = pressed?.getAttribute('href');
     if (!link || opensNewTab(event)) return;
     event.preventDefault();
-    const top = scrollerOf(root.current!)?.scrollTop ?? 0;
+    const scroller = scrollerOf(pressed!);
+    const top = scroller ? placeIn(scroller, pressed!) : 0;
     void keep({state: {merchantPlace: {...place, top, link}}}).then(() =>
       router.navigate({href: link}),
     );
