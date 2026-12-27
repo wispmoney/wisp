@@ -1,6 +1,8 @@
 import {useNavigate, useRouter, useSearch} from '@tanstack/react-router';
 import {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
 
+import {useMounted} from '@/hooks/use-mounted';
+
 import type {OpenedForm} from '../utils/settings-search';
 
 export type SettingsForms = {
@@ -14,7 +16,16 @@ export const FormsContext = createContext<SettingsForms | null>(null);
 export function useSettingsForm() {
   const forms = useContext(FormsContext);
   if (!forms) throw new Error('useSettingsForm must be used inside Settings');
-  return forms;
+  const mounted = useMounted();
+  return useMemo(
+    () => ({
+      ...forms,
+      close: () => {
+        if (mounted.current) forms.close();
+      },
+    }),
+    [forms, mounted],
+  );
 }
 
 export function useSettingsForms() {

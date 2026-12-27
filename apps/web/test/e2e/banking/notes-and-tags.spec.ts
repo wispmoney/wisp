@@ -33,7 +33,6 @@ import {
   storeTheme,
   visibleText,
 } from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {saveNote} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
@@ -412,7 +411,7 @@ test.describe('notes and tags', () => {
         const release = await holdRequests(page, '**/tags/*', {method: 'PATCH'});
         try {
           await edit.getByRole('button', {name: 'Save'}).click();
-          await edit.getByRole('button', {name: 'Close'}).click();
+          await settingsDialog(page).closeForm.click();
           await expect(edit).toBeHidden();
           await tag.click();
           await expect(edit.getByRole('button', {name: 'Saving…'})).toBeDisabled();
@@ -548,7 +547,9 @@ test.describe('notes and tags', () => {
         await expect(result).toContainText('4 transactions');
         await errorReply(page, '**/tags/*/merge');
         await confirm.click();
-        await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
+        await expect(dialog.getByRole('alert').first()).toHaveText(
+          "Couldn't merge the tags. Try again.",
+        );
         expect(
           await countAfterToasts(page, page.getByText("Couldn't merge the tags. Try again.")),
         ).toBe(1);
@@ -592,7 +593,7 @@ test.describe('notes and tags', () => {
       const {settings, edit} = await tagSettings(page);
       await settings.getByRole('button', {name: /^Italy/}).click();
       await edit.getByRole('button', {name: 'Delete tag'}).click();
-      const confirmation = overSettings(page);
+      const confirmation = page.getByRole('alertdialog');
       await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
       await expect(confirmation).toContainText(
         'Delete Italy? It will be removed from 4 transactions.',
@@ -663,7 +664,9 @@ test.describe('notes and tags', () => {
     const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
     await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
     await edit.getByRole('button', {name: 'Delete tag'}).click();
-    await expect(overSettings(page)).toContainText('Delete Example trip? No transactions have it.');
+    await expect(page.getByRole('alertdialog')).toContainText(
+      'Delete Example trip? No transactions have it.',
+    );
     await page.keyboard.press('Escape');
     await edit.getByRole('button', {name: 'Cancel'}).click();
 

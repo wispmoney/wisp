@@ -574,14 +574,14 @@ function ColorChoice({
         disabled={disabled}
         // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(next) => next && onChange(next as TagColor)}
-        className='w-full flex-nowrap gap-0 sm:-ml-1.5 sm:w-fit'
+        className='w-full flex-nowrap gap-0 sm:-ml-1.5'
       >
         {TAG_COLORS.map((color) => (
           <ToggleGroupItem
             key={color}
             value={color}
             aria-label={TAG_COLOR_META[color].label}
-            className='group/colour h-11 min-w-0 flex-1 rounded-full p-0 hover:bg-transparent focus-visible:outline-none data-[state=on]:bg-transparent sm:size-10 sm:flex-none'
+            className='group/colour h-11 min-w-0 flex-1 rounded-full p-0 hover:bg-transparent focus-visible:outline-none data-[state=on]:bg-transparent sm:h-10 sm:max-w-10'
           >
             <span
               className={cn(

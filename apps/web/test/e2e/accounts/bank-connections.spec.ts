@@ -494,7 +494,7 @@ test.describe('an account without bank sync', () => {
     await withoutBankSync(page);
   });
 
-  test("offers only file import on Accounts at 320px, says in Add data that automatic updates aren't available yet, and asks nothing of banks", async ({
+  test("leads from Connect a bank on Accounts and in Add data to Plan at 320px, ignores a bank's return, and asks nothing of banks", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -507,20 +507,20 @@ test.describe('an account without bank sync', () => {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
       await expect(
-        page.getByText('Import a statement file from your bank to see its accounts here.'),
+        page.getByText(
+          'Connect a bank to keep its accounts up to date, or import statement files.',
+        ),
       ).toBeVisible();
       await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
-      await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
       await page.getByRole('button', {name: 'Add data'}).first().click();
       await addData.connect.click();
-      await expect(addData.heading("Automatic updates aren't available yet")).toBeFocused();
+      await expect(page).toHaveURL(/\/settings\/plan$/);
+      await expectNoHorizontalOverflow(page);
     } finally {
       release();
     }
-    await addData.root.getByRole('button', {name: 'Import a statement'}).click();
-    await expect(addData.heading('Which bank is the file from?')).toBeFocused();
-    await addData.leave();
 
     await page.goto('/accounts?result=error');
     await expect(page).toHaveURL(/\/accounts$/);

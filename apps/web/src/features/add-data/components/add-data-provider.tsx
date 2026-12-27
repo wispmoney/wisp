@@ -75,14 +75,21 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     handle.answer(waiting);
   }, []);
 
+  const openPlan = useCallback(
+    (event?: Opener) => {
+      rememberOpener(event);
+      void navigate({to: PLAN_PATH});
+    },
+    [navigate, rememberOpener],
+  );
+
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
       openConnect: (event?: Opener) => {
         if (bankSync) return ask({kind: 'connect'}, event);
-        rememberOpener(event);
-        void navigate({to: PLAN_PATH});
+        openPlan(event);
       },
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult, entry: string) =>
@@ -92,7 +99,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
         firstRunRef.current = shown;
       },
     }),
-    [accountId, ask, bankSync, navigate, rememberOpener],
+    [accountId, ask, bankSync, openPlan],
   );
   const value = useMemo<AddData>(
     () => ({
@@ -120,6 +127,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
             awaitsImportAnswer={awaitsImportAnswer}
             bankSync={bankSync}
             onConnect={connect}
+            onPlan={openPlan}
             isStarting={isStarting}
             onState={setSteps}
           />

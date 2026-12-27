@@ -59,7 +59,7 @@ async function createToken(page: Page, name: string, password: string) {
 const lifetimesOf = (page: Page) =>
   page
     .getByRole('menuitemradio')
-    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio'));
+    .or(page.getByRole('dialog', {name: 'Expiration'}).locator('[aria-pressed]'));
 
 async function createInDialog(page: Page, password: string) {
   await page.goto('/settings/integrations');

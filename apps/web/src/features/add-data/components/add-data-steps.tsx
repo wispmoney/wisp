@@ -27,7 +27,7 @@ import {placeName} from '@/utils/place-name';
 
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
-import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
+import type {AddDataAsk, ConnectResult, Opener, StepsState} from '../use-add-data';
 import {type AddDataSearch, PLAN_PATH, isImportAddress} from '../utils/add-data-address';
 import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';
@@ -58,6 +58,7 @@ export function AddDataSteps({
   awaitsImportAnswer,
   bankSync,
   onConnect,
+  onPlan,
   isStarting,
   onState,
 }: {
@@ -68,6 +69,7 @@ export function AddDataSteps({
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   onConnect: (bank: ConnectingBank, from: Origin | null) => Promise<void>;
+  onPlan: (event?: Opener) => void;
   isStarting: boolean;
   onState: (state: StepsState) => void;
 }) {
@@ -129,11 +131,14 @@ export function AddDataSteps({
   const busy = BUSY.includes(current.kind);
   useEffect(() => onState({open: isOpen, busy}), [busy, onState, isOpen]);
 
-  const openConnect = useCallback(() => {
-    setBankSearch(NO_SEARCH);
-    if (bankSync) go({step: 'find'});
-    else void navigate({to: PLAN_PATH});
-  }, [bankSync, go, navigate]);
+  const openConnect = useCallback(
+    (event?: Opener) => {
+      setBankSearch(NO_SEARCH);
+      if (bankSync) go({step: 'find'});
+      else onPlan(event);
+    },
+    [bankSync, go, onPlan],
+  );
   const needsBankSync = !bankSync && BANK_SYNC_STEPS.includes(search?.step);
   useEffect(() => {
     if (needsBankSync) void navigate({to: PLAN_PATH, replace: true});

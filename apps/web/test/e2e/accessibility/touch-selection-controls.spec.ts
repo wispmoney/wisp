@@ -66,7 +66,7 @@ async function openExpirationSelect(page: Page) {
 const expirationOption = (page: Page, name: string) =>
   page
     .getByRole('menuitemradio', {name, exact: true})
-    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true}));
+    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('button', {name, exact: true}));
 
 const roomToSpare = (date: Locator) =>
   date.evaluate((input: HTMLInputElement) => {
@@ -376,8 +376,8 @@ test('cancelled touch selection leaves the value unchanged and keyboard selectio
   });
   await touch.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
   await touch.detach();
-  await expect(option).toHaveAttribute('aria-checked', 'false');
-  await expect(expirationOption(page, '90 days')).toBeChecked();
+  await expect(option).toHaveAttribute('aria-pressed', 'false');
+  await expect(expirationOption(page, '90 days')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
   );

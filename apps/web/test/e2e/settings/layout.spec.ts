@@ -316,7 +316,7 @@ async function expectSettingsScreensFit(
       {button: profile.changeEmail, view: 'change-email', title: 'Change email'},
     ]) {
       await button.click();
-      const form = settings.getByRole('region', {name: title});
+      const form = page.getByRole('dialog', {name: title, exact: true});
       await expect(form).toBeVisible();
       await capture(page, `${view}-form-${name}-${theme}-${width}`);
       await expectSettingsFits(form);
@@ -620,7 +620,7 @@ test.describe('against worst-case replies', () => {
       const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
       await expect(keptOption).toBeVisible();
       await animationsSettled(picker);
-      expect.soft(await overflowing(picker, '[role="option"]')).toEqual([]);
+      expect.soft(await overflowing(picker, '[role="option"] > *')).toEqual([]);
       await expectSettingsFits(picker);
       await expectNoHorizontalOverflow(page);
       await capture(page, `tag-merge-${theme}-${width}-${text}`);
