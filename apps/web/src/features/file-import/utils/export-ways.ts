@@ -18,5 +18,5 @@ export function exportWays(
   return {first, other};
 }
 
-export const spreadsheetCanChange = (file: string | undefined) =>
-  file === undefined || /\b(CSV|TXT)\b/.test(file);
+export const mayBeCsv = (file: string | undefined) =>
+  file === undefined || /\bCSV\b/.test(file);

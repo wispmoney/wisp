@@ -10,7 +10,7 @@ import {useWide} from '@/components/core/use-wide';
 import {bankShortName} from '@/features/banking/utils/listed-banks';
 
 import {useOwnBanksOnArrival} from '../api/use-own-banks';
-import {type ExportWay, exportWays, spreadsheetCanChange} from '../utils/export-ways';
+import {type ExportWay, exportWays, mayBeCsv} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
 import {useCanDropFiles} from './drop-files';
 import {SupportedFiles, type SupportedFilesFold} from './supported-files';
@@ -81,7 +81,7 @@ export function FileHints({
         </div>
       )}
       {!canDrop && !appCanExport && <StepHint icon={<Info aria-hidden />}>{NOT_IN_APPS}</StepHint>}
-      {spreadsheetCanChange(file) && (
+      {mayBeCsv(file) && (
         <StepHint icon={<Info aria-hidden />}>
           If you open the file in Excel, don&apos;t save it. Excel can change the dates.
         </StepHint>
