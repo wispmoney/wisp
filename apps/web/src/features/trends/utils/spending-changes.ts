@@ -17,7 +17,7 @@ export function totalChange(
   return notableChange(toCents(total.spending) - toCents(compared), spending, comparison);
 }
 
-export const notableChange = (
+const notableChange = (
   cents: number,
   spending: Pick<ScopedPeriodSpending, 'comparisons'>,
   comparison: SpendingComparison,

@@ -162,7 +162,7 @@ function CategoryReport({
   const read = useTrendsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
   usePageContent(categories !== null);
-  const kept = {...subPagePeriod(period), compare: search.compare, tab: search.tab};
+  const kept = {...subPagePeriod(period), compare: search.compare};
   const monthSearch = (month: string): TrendsSearch => ({
     ...spendingSearch(month, startDay),
     compare: search.compare,
@@ -195,7 +195,7 @@ function CategoryReport({
     void navigate({
       to: '/trends/categories/$category',
       params: {category},
-      search: {...subPagePeriod(next), compare: search.compare, tab: search.tab},
+      search: {...subPagePeriod(next), compare: search.compare},
     });
   const merchants = (
     <CategoryMerchants

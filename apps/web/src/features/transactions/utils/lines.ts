@@ -42,3 +42,14 @@ export function summaryFigure(
   if (only === 'INCOME') return {label: 'Received', text: formatMoney(income, currency)};
   return {label: 'Left over', text: signedAmount(Number(net), currency)};
 }
+
+export const missingAmountsOf = ({
+  excluded,
+  baseCurrency,
+}: Pick<BankTransactionTotals, 'excluded' | 'baseCurrency'>) => ({
+  count: excluded.missingBaseAmount,
+  currency: baseCurrency,
+  to: '/transactions' as const,
+  search: (prev: object) => ({...prev, baseAmount: 'MISSING' as const}),
+  'data-testid': 'missing-base-amounts-link',
+});

@@ -236,14 +236,14 @@ describe('Bank account settings', () => {
 		expect(august(before.balanceTrend)).toMatchObject({total: '1700.00'});
 		expect(august(after.balanceTrend)).toMatchObject({
 			total: '1500.00',
-			accounts: expect.arrayContaining([{id: card.id, balance: '200.00', ownBalance: '200.00'}]),
+			accounts: expect.arrayContaining([{id: card.id, balance: '200.00', ownBalance: '200.00', unknown: false}]),
 		});
 		const march = (body: unknown) => (body as BankBalanceTrend).periods[0];
 		expect(march(before.balanceTrend)).toMatchObject({start: '2026-03-01', total: '500.00'});
 		expect(march(after.balanceTrend)).toMatchObject({
 			start: '2026-03-01',
 			total: null,
-			accounts: expect.arrayContaining([{id: card.id, balance: '500.00', ownBalance: '500.00'}]),
+			accounts: expect.arrayContaining([{id: card.id, balance: '500.00', ownBalance: '500.00', unknown: false}]),
 		});
 
 		const reader = app.get(McpReaderService).forAccount(await accountRow(id));

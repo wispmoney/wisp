@@ -32,6 +32,7 @@ export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Fail
       id: account.id,
       name: names.get(account.id)!,
       bankName: account.bankName,
+      currency: account.currency,
       artwork: artwork(account.id),
       freshness: accountFreshness({
         connection,

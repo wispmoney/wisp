@@ -3,6 +3,7 @@ import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered
 import type {HomeSectionKey} from './section-names';
 
 const PAGE = 'home';
+const MOST_LATEST_ROWS = 14;
 
 const FIRST = {
   line: 1,
@@ -31,7 +32,7 @@ const FIRST = {
   due: 3,
   dueMore: 0,
   dueRoom: 0,
-  latest: 6,
+  latest: MOST_LATEST_ROWS,
   latestRoom: 0,
 };
 export type SectionCounts = typeof FIRST;
@@ -89,7 +90,14 @@ export const hasSectionCounts = (sections: HomeSectionKey[]) =>
 export const hasAccountCount = () => hasRowCounts(PAGE, ['accounts']);
 
 export const STANDS_OUT_ROWS = 3;
-export const latestRows = (wide: boolean) => (wide ? 6 : 4);
+export const latestRows = (wide: boolean) => (wide ? MOST_LATEST_ROWS : 4);
+
+const ACCOUNT_ROWS = 5;
+
+export const accountRowCount = (accounts: number) => ({
+  shown: accounts > ACCOUNT_ROWS ? ACCOUNT_ROWS - 1 : accounts,
+  all: Math.min(accounts, ACCOUNT_ROWS),
+});
 
 const CATEGORY_ROWS = 5;
 

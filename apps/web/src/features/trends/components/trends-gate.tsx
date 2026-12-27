@@ -36,7 +36,7 @@ const FILLS_IN: readonly FillsIn[] = [
   },
   {
     icon: ArrowLeftRight,
-    title: 'What came in and what went out',
+    title: 'Income, and what is left over',
     detail: 'With your balance over time',
   },
 ];

@@ -3,6 +3,7 @@ import type {
   BankTransactionsResponse,
   MerchantGroup,
   MerchantGroupsResponse,
+  ScopedBankBalanceTrend,
   ScopedMerchantGroupPeriods,
   ScopedMerchantRanking,
   ScopedTagSpending,
@@ -25,6 +26,7 @@ import {
 import {
   FREE_TEXT,
   HUGE_CHANGE,
+  worstConnections,
   worstRanking,
   worstTags,
   worstTrends,
@@ -32,7 +34,7 @@ import {
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, merchantPanel, test} from '../../fixtures';
-import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -194,6 +196,46 @@ async function mockWorstTrends(page: Page) {
   });
 }
 
+const WORST_BALANCES = [
+  {currency: 'IDR', balance: '98765432.10', ownBalance: '1987654321098.76'},
+  {currency: 'EUR', balance: '-48123456.78', ownBalance: '-48123456.78'},
+  {currency: 'CHF', balance: null, ownBalance: '48123456.78'},
+] as const;
+
+async function mockWorstBalances(page: Page) {
+  const [connection] = worstConnections();
+  const bankAccounts = WORST_BALANCES.map(({currency}, index) => ({
+    ...connection.bankAccounts[index],
+    currency,
+  }));
+  await mockBankConnections(page, [{...connection, bankAccounts}]);
+  const accounts = WORST_BALANCES.map(({balance, ownBalance}, index) => ({
+    id: bankAccounts[index].id,
+    balance,
+    ownBalance,
+    unknown: false,
+  }));
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', (route) =>
+    fulfillJson<ScopedBankBalanceTrend>(route, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      periods: monthsBetween('2025-01', '2025-12').map((month) => ({
+        start: `${month}-01`,
+        end: `${month}-28`,
+        complete: true,
+        total: '50641975.32',
+        unknownBalances: 0,
+        accounts,
+      })),
+      scope: reportScope(
+        '2025-01-01',
+        '2025-12-31',
+        bankAccounts.map(({id}) => id),
+      ),
+    }),
+  );
+}
+
 const SPENDING_VIEWS = [
   {
     view: 'month',
@@ -205,20 +247,23 @@ const SPENDING_VIEWS = [
   },
 ] as const;
 
-const CASH_FLOW_VIEWS = [
-  {view: 'month', address: '', month: /^November 2026/},
-  {view: 'year', address: '&interval=year&period=2025-01-01', month: /^June 2025/},
+const OTHER_VIEWS = [
+  {view: 'income', address: '&period=2026-10-01', rows: 'From whom'},
+  {view: 'income', address: '&interval=year&period=2026-01-01', rows: 'From whom'},
+  {view: 'left-over', address: '', rows: 'In and out'},
+  {view: 'left-over', address: '&period=2026-10-01', rows: 'In and out'},
+  {view: 'balance', address: '&interval=year&period=2025-01-01', rows: 'By account'},
 ] as const;
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
   const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year|period)$/}));
   const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
-  const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
+  const [spending, balance] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
   expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
-  expect.soft(cash.y).toBe(spending.y);
-  expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
-  expect.soft(spending.width).toBeGreaterThan(width / 3);
+  expect.soft(balance.y).toBe(spending.y);
+  expect.soft(Math.abs(balance.width - spending.width)).toBeLessThanOrEqual(1);
+  expect.soft(spending.width).toBeGreaterThan(width / 5);
 }
 
 async function expectPeriodControlsFit(page: Page, width: number) {
@@ -256,20 +301,6 @@ async function pickPeriodFits(page: Page) {
   await expect(choices).toHaveCount(0);
 }
 
-async function hoverAfresh(target: Locator) {
-  await target.page().mouse.move(0, 0);
-  await target.hover();
-}
-
-async function readLastMonth(months: Locator, month: RegExp, width: number) {
-  const {width: section} = await boxOf(months);
-  if (section >= 12 * 44) await hoverAfresh(months.getByRole('link', {name: month}));
-  else await months.getByRole('slider').press('End');
-  const read = await boxOf(months.getByText(/^(\w+ \d{4})( · so far)?Left over/));
-  expect.soft(read.x).toBeGreaterThanOrEqual(0);
-  expect.soft(read.x + read.width).toBeLessThanOrEqual(width);
-}
-
 const panelBox = (page: Page) => page.getByRole('group', {name: 'Merchant', exact: true});
 
 async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
@@ -286,7 +317,7 @@ async function expectCategoryDetailsPlaced(page: Page, spending: Locator, width:
   else expect(y).toBeGreaterThan(main.y + main.height);
 }
 
-type Layout = {name: string; extreme: 'month' | 'year'; width: number; theme: 'light' | 'dark'};
+type Layout = {name: string; width: number; theme: 'light' | 'dark'};
 
 async function openLayout(page: Page, {name, width, theme}: Layout) {
   const errors: string[] = [];
@@ -326,33 +357,42 @@ async function expectSpendingTabFits(
   expect(errors).toEqual([]);
 }
 
-async function expectCashFlowTabFits(
+const namesOverMarks = (rows: Locator) =>
+  rows.getByRole('listitem').evaluateAll((items) =>
+    items.flatMap((item) => {
+      const mark = item.querySelector('[aria-hidden="true"]:not(i, svg)');
+      const name = document.createRange();
+      name.selectNodeContents(mark!.nextElementSibling!);
+      const overlap = mark!.getBoundingClientRect().right - name.getBoundingClientRect().left;
+      return overlap > 0 ? [`${name.toString()}: ${overlap} px`] : [];
+    }),
+  );
+
+async function expectViewsFit(
   page: Page,
   layout: Layout,
-  {view, address, month}: (typeof CASH_FLOW_VIEWS)[number],
+  views: readonly (typeof OTHER_VIEWS)[number][] = OTHER_VIEWS,
 ) {
-  const {width, theme, extreme} = layout;
+  const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  await page.goto(`/trends?tab=cash${address}`);
-  const flow = page.getByRole('region', {name: /^Where your money went/});
-  const months = page.getByRole('region', {name: 'Left over each month'});
-  await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
-  await expect(page.getByTestId('balance-line')).toBeVisible();
-  await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
-  await expectFits(page, theme, width);
-  await capture(`trends-cash-flow-${view}`);
-  const inside = async () => {
-    await readLastMonth(months, month, width);
-    expect.soft(await outside(months, 'li, li span')).toEqual([]);
-    expect.soft(await outside(flow, 'h2, p, li, li span')).toEqual([]);
-    await page.keyboard.press('Escape');
-  };
-  await inside();
-  await atLargeText(page, async () => {
-    await expectNoHorizontalOverflow(page);
-    expect.soft(await brokenAmounts(page)).toEqual([]);
+  for (const [index, {view, address, rows}] of views.entries()) {
+    await page.goto(`/trends?view=${view}${address}`);
+    const breakdown = page.getByRole('region', {name: rows});
+    await expect(breakdown.getByRole('listitem').first()).toBeVisible();
+    await expectFits(page, theme, width);
+    await expectPhoneHeading(page, width);
+    await capture(`trends-${view}-${index}`);
+    const inside = async () => {
+      expect.soft(await outside(breakdown, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await namesOverMarks(breakdown)).toEqual([]);
+    };
     await inside();
-  });
+    await atLargeText(page, async () => {
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenAmounts(page)).toEqual([]);
+      await inside();
+    });
+  }
   expect(errors).toEqual([]);
 }
 
@@ -433,7 +473,7 @@ const demoTrends = () =>
 
 for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
-    const layout: Layout = {name: 'demo', extreme: 'year', width, theme};
+    const layout: Layout = {name: 'demo', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
       await bankData(demoTrends());
@@ -444,9 +484,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
         expectSpendingTabFits(page, layout, spending));
 
-    for (const cashFlow of CASH_FLOW_VIEWS)
-      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
-        expectCashFlowTabFits(page, layout, cashFlow));
+    test('as income, left over and balance', ({page}) => expectViewsFit(page, layout));
 
     test('on the spending tab for the days with the longest name, of chosen accounts with long names', async ({
       page,
@@ -480,7 +518,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
 
   test.describe(`Trends fits worst-case data at ${width}px in ${theme}`, () => {
     test.use(MOCKED);
-    const layout: Layout = {name: 'worst-case', extreme: 'month', width, theme};
+    const layout: Layout = {name: 'worst-case', width, theme};
 
     test.beforeEach(({page}) => mockWorstTrends(page));
 
@@ -488,9 +526,19 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       test(`on the spending tab for a ${spending.view}`, ({page}) =>
         expectSpendingTabFits(page, layout, spending));
 
-    for (const cashFlow of CASH_FLOW_VIEWS)
-      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
-        expectCashFlowTabFits(page, layout, cashFlow));
+    test('as income, left over and balance', ({page}) => expectViewsFit(page, layout));
+
+    test('as the balance of accounts with long names, in other currencies, some without a rate', async ({
+      page,
+    }) => {
+      await mockWorstBalances(page);
+      await expectViewsFit(
+        page,
+        {...layout, name: 'worst-balances'},
+        OTHER_VIEWS.filter(({view}) => view === 'balance'),
+      );
+      await expect(page.getByRole('region', {name: 'By account'})).toContainText('€98,765,432.10');
+    });
 
     test('in a merchant’s details', ({page}) =>
       expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));

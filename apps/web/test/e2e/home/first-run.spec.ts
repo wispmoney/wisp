@@ -205,10 +205,10 @@ test.describe('First run', () => {
   for (const {tab, path, answers, shapes} of [
     {tab: 'Spending', path: '/trends', answers: ['period-spending'], shapes: 1},
     {
-      tab: 'Cash flow',
-      path: '/trends?tab=cash',
-      answers: ['cash-flow', 'balance-trend'],
-      shapes: 2,
+      tab: 'Balance',
+      path: '/trends?view=balance',
+      answers: ['spending-pace', 'balance-trend'],
+      shapes: 1,
     },
   ])
     test(`an empty Trends, on ${tab}, keeps one loading shape until its page stands`, async ({
@@ -247,7 +247,7 @@ test.describe('First run', () => {
   for (const {name, path, shown, last = shown} of [
     {name: 'Home', path: '/', shown: 'Needs you'},
     {name: 'Spending', path: '/trends', shown: 'Trends', last: 'Merchant'},
-    {name: 'Cash flow', path: '/trends?tab=cash', shown: 'Trends'},
+    {name: 'Left over', path: '/trends?view=left-over', shown: 'Trends'},
     {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},
   ])
     test(`${name} without data stays grey and unannounced while its figures answer before the bank connections`, async ({

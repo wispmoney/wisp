@@ -2319,6 +2319,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', SURFACE),
     },
     {
+      sample: 'tabs-pairs',
+      part: '[role="tablist"]',
+      both: {width: 240, height: 94},
+      wide: {height: 78},
+    },
+    {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',
       both: {width: 240, height: 94, borderRadius: '16px'},

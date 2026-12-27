@@ -31,7 +31,6 @@ import {
   expectSpent,
   spentFigure as figure,
   groupBy,
-  leftOverFigure,
   listedDates,
   openTrends,
   pickComparison,
@@ -300,7 +299,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('link', {name: '1 transaction not counted yet'}),
+    page.getByRole('link', {name: "1 transaction isn't included in EUR totals"}),
     page.getByRole('link', {name: 'Every transaction in March'}),
   ]) {
     await link.click();
@@ -357,11 +356,6 @@ test('Back from another period, other accounts and the other tab returns to the 
   await accounts.getByRole('button', {name: /^Show/}).click();
   await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
   await expect(label).toHaveText('Spent');
-  await page.goBack();
-  await expect(label).toHaveText('Spent, to 1 Mar');
-
-  await showTab(page, 'Cash flow').click();
-  await expect(leftOverFigure(page)).toBeVisible();
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');
 });
@@ -459,6 +453,10 @@ test('files imported without a balance keep every month and year of their transa
   await previous.click();
   await expect(page).toHaveURL('/trends?period=2024-12-01');
   await expect(previous).toBeDisabled();
+  await showTab(page, 'Balance').click();
+  await expect(page.getByRole('region', {name: 'Balance in December 2024'})).toContainText(
+    'No balance for December 2024 yet',
+  );
 
   await page.goto('/trends/categories/GROCERIES?period=2025');
   await expect(page.getByRole('radio', {name: '2025'})).toBeChecked();

@@ -1,15 +1,7 @@
-import {
-  type BreakdownInterval,
-  SPENDING_COMPARISONS,
-  type ScopedPeriodSpending,
-  type SpendingComparison,
-} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
+import type {BreakdownInterval} from '@wisp/contracts';
 
 import type {CalendarPeriod} from '@/features/banking/utils/shown-period';
-import {formatMonth, monthDates, shiftMonth} from '@/utils/month';
-
-import type {TrendsSearch} from '../types/trends-search';
+import {formatMonth, monthDates} from '@/utils/month';
 
 export type SpendingPeriod = {
   interval: BreakdownInterval;
@@ -38,39 +30,3 @@ export function spendingPeriod(asked: CalendarPeriod | undefined, today: string)
     running: at === current,
   };
 }
-
-export function shiftPeriod({interval, at}: SpendingPeriod, steps: number) {
-  return interval === 'month' ? shiftMonth(at, steps) : String(Number(at) + steps);
-}
-
-export function spendingComparison(
-  compare: TrendsSearch['compare'],
-  {interval}: SpendingPeriod,
-): SpendingComparison {
-  return compare === undefined || (compare === 'lastYear' && interval === 'year')
-    ? 'usual'
-    : compare;
-}
-
-export function comparisonOptions({interval}: SpendingPeriod) {
-  const labels: Record<SpendingComparison, string> = {
-    usual: `Usual ${interval}`,
-    previous: `Previous ${interval}`,
-    lastYear: 'Same month last year',
-  };
-  return SPENDING_COMPARISONS.filter((value) => interval === 'month' || value !== 'lastYear').map(
-    (value) => ({value, label: labels[value]}),
-  );
-}
-
-export function comparisonName(period: SpendingPeriod, comparison: SpendingComparison) {
-  if (comparison === 'usual') return 'usual';
-  const earlier = shiftPeriod(period, comparison === 'lastYear' ? -12 : -1);
-  if (period.interval === 'year') return earlier;
-  return formatMonth(earlier, comparison === 'lastYear' ? 'MMMM yyyy' : 'MMMM');
-}
-
-export const formatDay = (date: string, pattern = 'd MMM') => format(parseISO(date), pattern);
-
-export const countedDay = ({through}: ScopedPeriodSpending, {running, end}: SpendingPeriod) =>
-  through && (running || through < end) ? formatDay(through) : undefined;
