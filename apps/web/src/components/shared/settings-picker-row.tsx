@@ -1,11 +1,14 @@
 import {useState} from 'react';
 
+import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {SavingRow} from './saving-row';
+
+const OFFLINE = offlineReason('save');
 
 type SettingsPickerRowProps = {
   setting: string;
@@ -53,9 +56,10 @@ export function SettingsPickerRow({
       />
       <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
         <div className='min-h-picker-list font-text'>
-          <p className='pb-2 text-detail text-pretty text-ink-quiet'>{description}</p>
-          <p role='status' className='text-detail text-ink-soft not-empty:pb-2'>
-            {!online && offlineReason('save')}
+          <p role='status' className='pb-2 text-detail text-pretty text-ink-quiet'>
+            <HoldRoom as='text' room={[description, OFFLINE]}>
+              {online ? description : OFFLINE}
+            </HoldRoom>
           </p>
           <SearchList
             clearable

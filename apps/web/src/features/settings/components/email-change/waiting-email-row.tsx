@@ -53,7 +53,6 @@ export function WaitingEmailRow({
         control={
           <Button
             variant='text'
-            bleeds='start'
             busy={isPending}
             busyLabel='Cancelling…'
             failed={failed}
