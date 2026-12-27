@@ -12,7 +12,7 @@ type ChartStageProps = {
 export function ChartStage({loading, loadingLabel, instead, children}: ChartStageProps) {
   if (children && !instead) return children;
   return (
-    <div className='grid *:col-start-1 *:row-start-1'>
+    <div className='grid font-text *:col-start-1 *:row-start-1'>
       <div aria-hidden={!instead} className={cn(instead && 'invisible')}>
         {loading}
       </div>

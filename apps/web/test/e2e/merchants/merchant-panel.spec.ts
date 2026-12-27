@@ -21,6 +21,7 @@ import {
 import {failLaterPages, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
   isInScroller,
@@ -442,6 +443,23 @@ for (const {what, account, overrides, excluded, row} of [
     await expect(paymentDetails(page).merchant).toHaveText(`Merchant${BURGER}${row}`);
   });
 
+test('a merchant without payments in the last year says so in place of its chart, and its years still show', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    fetchedToday(
+      ['2025-06-10', '2025-07-10', '2025-08-10'].map((day) => burgerPayment(day, '-8.00')),
+    ),
+  );
+  const {details} = await openBurger(page);
+  await expect(details.overTime.getByText('Nothing in the last 12 months.')).toBeVisible();
+  await expect(details.chart).toHaveCount(0);
+  await details.interval('Year').click();
+  await details.chart.press('ArrowLeft');
+  await expect(details.reading).toHaveText(/^2025\b.*€24\.00$/);
+});
+
 test('a merchant without transactions shows not found', async ({page, bankData}) => {
   await bankData(fetchedToday(burgerYear()));
   await page.goto(`/trends/categories/EATING_OUT?merchant=${UNKNOWN_MERCHANT}`);
@@ -527,6 +545,31 @@ test.describe('on a touch phone', () => {
     ({browserName}) => browserName !== 'chromium',
     'Touch gestures are sent with Chromium DevTools.',
   );
+
+  test('with 150% text each period of the table stands right above its own figures', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(fetchedToday(burgerYear()));
+    const {details} = await openBurger(page);
+    await atLargeText(page, async () => {
+      await details.openTable.click();
+      await animationsSettled(details.root);
+      const [august, september] = await Promise.all(
+        ['August 2026', 'September 2026'].map(async (name) => {
+          const row = details.table.getByRole('row', {name: new RegExp(`^${name}`)});
+          return {
+            period: await boxOf(row.getByRole('rowheader')),
+            figure: await boxOf(row.getByRole('cell').first()),
+          };
+        }),
+      );
+      const toOwn = august.figure.y - august.period.y - august.period.height;
+      const toNext = september.period.y - august.figure.y - august.figure.height;
+      expect(toOwn).toBeLessThanOrEqual(1);
+      expect(toNext).toBeGreaterThan(8);
+    });
+  });
 
   test('a finger scrolls a merchant opened from its category', async ({page, bankData}) => {
     await bankData(fetchedToday(burgerYear()));

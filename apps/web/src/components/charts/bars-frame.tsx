@@ -5,6 +5,7 @@ import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, LineBone} from '@/components/core/line-bone';
+import {WidestLabel} from '@/components/core/widest-label';
 
 import {barPath} from './bar-shapes';
 import {
@@ -24,6 +25,7 @@ import {ChartRoom} from './plot-frame';
 
 const LONGEST_NAME = '28 Sep – 4 Oct 2026';
 const LONGEST_WEEK = '28 Dec 2026 – 3 Jan 2027';
+const SWITCHED = [PERIODS.week.title, PERIODS.month.title, PERIODS.year.title];
 const LARGEST_ROOM = {cents: -99_999_999, counts: 99_999};
 const MARK = {width: 8, height: 12};
 
@@ -72,7 +74,9 @@ export function BarsFrame({
   };
   const openTable = (
     <Button variant='text' disabled={!onTable} onClick={onTable}>
-      {PERIODS[by].title}
+      <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
+        {PERIODS[by].title}
+      </WidestLabel>
     </Button>
   );
   return (

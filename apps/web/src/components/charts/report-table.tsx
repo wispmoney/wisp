@@ -38,11 +38,11 @@ const NAME_ROOM = {
 const NAME_ABOVE = {
   two: {
     row: '@max-phone:min-h-0 @max-phone:pl-0',
-    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto',
+    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto pointer-coarse:@max-phone:-mb-press-gap',
   },
   three: {
     row: '@max-sm:min-h-0 @max-sm:pl-0',
-    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto',
+    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto pointer-coarse:@max-sm:-mb-press-gap',
   },
 } as const;
 const HEAD = 'text-right font-normal';
