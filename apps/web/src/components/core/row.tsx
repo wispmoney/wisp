@@ -25,13 +25,19 @@ type Drawing = {
   attention?: boolean;
   titleRef?: Ref<HTMLSpanElement>;
   hidesSecondValue?: boolean;
+  secondValueUnder?: boolean;
 };
 
-type Given = Omit<Drawing, 'titleRef' | 'hidesSecondValue' | 'wholeSecondValue' | 'keepsDetail'>;
+type Given = Omit<
+  Drawing,
+  'titleRef' | 'hidesSecondValue' | 'secondValueUnder' | 'wholeSecondValue' | 'keepsDetail'
+>;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
 export type RowDetail =
-  {detail?: ReactNode; wholeDetail?: undefined} | {detail?: undefined; wholeDetail: FittingTexts};
+  | {detail?: ReactNode; wholeDetail?: undefined; wrappingDetail?: undefined}
+  | {detail?: undefined; wholeDetail: FittingTexts; wrappingDetail?: undefined}
+  | {detail?: undefined; wholeDetail?: undefined; wrappingDetail: FittingTexts};
 type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
@@ -39,6 +45,7 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: 
     | ({
         look: 'wrapped' | 'ruled' | 'way';
         wholeDetail?: undefined;
+        wrappingDetail?: undefined;
         secondValue?: undefined;
       } & FreeLook)
   );
@@ -166,6 +173,7 @@ function drawList({
   cells,
   titleRef,
   hidesSecondValue = false,
+  secondValueUnder = lead !== undefined,
 }: Drawing): Drawn {
   const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
   const hasSecondLine = Boolean(detail ?? wholeSecondValue);
@@ -254,7 +262,7 @@ function drawList({
                   : [
                       'mt-0.75 whitespace-nowrap',
                       detail &&
-                        (lead === undefined ? NARROW.secondValue : NARROW.secondValueUnderValue),
+                        (secondValueUnder ? NARROW.secondValueUnderValue : NARROW.secondValue),
                       cells && 'wide:-mt-px wide:leading-none',
                     ],
               )}
@@ -368,6 +376,7 @@ function draw<Rest>({
   attention,
   titleRef,
   hidesSecondValue,
+  secondValueUnder,
   className,
   ...rest
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
@@ -387,6 +396,7 @@ function draw<Rest>({
     attention,
     titleRef,
     hidesSecondValue,
+    secondValueUnder,
   };
   const drawn = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return {
@@ -400,13 +410,17 @@ function draw<Rest>({
   };
 }
 
-function useDetailRoom(texts: FittingTexts | undefined, hasSecondValue: boolean) {
+function useDetailRoom(
+  {wholeDetail, wrappingDetail}: {wholeDetail?: FittingTexts; wrappingDetail?: FittingTexts},
+  hasSecondValue: boolean,
+) {
+  const texts = wholeDetail ?? wrappingDetail;
   const titleRef = useRef<HTMLSpanElement>(null);
   const [isFolded, setFolded] = useState(false);
-  const [hidesSecondValue, setHidesSecondValue] = useState(false);
+  const [isSecondBeside, setSecondBeside] = useState(true);
   useMeasured(
     titleRef,
-    texts ? [hasSecondValue, texts[0].text].join('\n') : null,
+    texts ? [hasSecondValue, ...texts.map(({text}) => text)].join('\n') : null,
     (title) => {
       const row = title.closest('button')!;
       return [row, ...row.querySelectorAll('[data-text], [data-value], [data-second-value]')];
@@ -418,18 +432,21 @@ function useDetailRoom(texts: FittingTexts | undefined, hasSecondValue: boolean)
       };
       const gap = parseFloat(getComputedStyle(row).columnGap);
       const room = row.getBoundingClientRect().right - title.getBoundingClientRect().left - gap;
-      const detail = widthIn('[data-text]');
+      const candidates = parts.filter((one) => one.matches('[data-text]')).map(widthOf);
+      const detail = candidates[wholeDetail ? 0 : candidates.length - 1];
       const second = widthIn('[data-second-value]');
-      const hides = detail + second > room;
-      setHidesSecondValue(hides);
-      setFolded(detail + Math.max(widthIn('[data-value]'), hides ? 0 : second) > room);
+      const isBeside = detail + second <= room;
+      setSecondBeside(isBeside);
+      setFolded(detail + Math.max(widthIn('[data-value]'), isBeside ? second : 0) > room);
     },
   );
   return texts
     ? {
         titleRef,
-        hidesSecondValue,
-        detail: <FittingText texts={texts} />,
+        ...(wholeDetail
+          ? {hidesSecondValue: !isSecondBeside}
+          : {secondValueUnder: !isSecondBeside}),
+        detail: <FittingText wraps={!wholeDetail} texts={texts} />,
         'data-folded': isFolded || undefined,
       }
     : undefined;
@@ -440,9 +457,10 @@ export function Row({
   selected = false,
   type = 'button',
   wholeDetail,
+  wrappingDetail,
   ...props
 }: RowProps) {
-  const kept = useDetailRoom(wholeDetail, Boolean(props.secondValue));
+  const kept = useDetailRoom({wholeDetail, wrappingDetail}, Boolean(props.secondValue));
   const {className, children, rest} = draw({look, ...props, ...kept});
   return (
     <button

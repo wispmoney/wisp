@@ -108,26 +108,35 @@ test.describe('imports whose reply is lost', () => {
       expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
     });
 
-  test('a proxy that refuses the import sent again proves nothing: the check and the typed name stay, and Try again shows the import that arrived', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const files = await openCheck(page);
-    const name = files.foundAccounts.getByRole('textbox');
-    await name.fill('Example household account');
-    const url = `${API_URL}/bank-imports`;
-    await errorReply(page, url, {method: 'POST', status: 413, times: 1});
-    await loseReplies(page, url, {method: 'POST', times: 1});
-    await files.confirm();
+  const REFUSED_UNREAD = {statusCode: 422, message: 'Not read', file: null};
+  for (const [name, reply] of [
+    ['a proxy that refuses it', {status: 413}],
+    [
+      'a reading that ran out of time',
+      {status: 422, body: {...REFUSED_UNREAD, code: 'parse_timeout'}},
+    ],
+    ['a reading that broke off', {status: 422, body: {...REFUSED_UNREAD, code: 'parse_failed'}}],
+  ] as const)
+    test(`after a lost reply, ${name} on the second try proves nothing: the check and the typed name stay, and Try again shows the import that arrived`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const files = await openCheck(page);
+      const name = files.foundAccounts.getByRole('textbox');
+      await name.fill('Example household account');
+      const url = `${API_URL}/bank-imports`;
+      await errorReply(page, url, {method: 'POST', times: 1, ...reply});
+      await loseReplies(page, url, {method: 'POST', times: 1});
+      await files.confirm();
 
-    await expect(files.alert).toHaveText(
-      'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.',
-    );
-    await expect(files.checkHeading).toBeVisible();
-    await expect(name).toHaveValue('Example household account');
-    await files.sheet.getByRole('button', {name: 'Try again'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    const saved = await page.request.get(url);
-    expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
-  });
+      await expect(files.alert).toHaveText(
+        'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.',
+      );
+      await expect(files.checkHeading).toBeVisible();
+      await expect(name).toHaveValue('Example household account');
+      await files.sheet.getByRole('button', {name: 'Try again'}).click();
+      await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+      const saved = await page.request.get(url);
+      expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
+    });
 });

@@ -668,6 +668,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await page.setViewportSize({width, height: 700});
       await animationsSettled(dialog);
       await expectNoHorizontalOverflow(page);
+      expect(await check.rows.first().evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
     }
     await expect(check.confirm).toBeInViewport();
     expect((await boxOf(check.confirm)).height).toBeGreaterThanOrEqual(44);

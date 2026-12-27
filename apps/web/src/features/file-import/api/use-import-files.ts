@@ -5,7 +5,7 @@ import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/
 
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';
-import {isRefusedByWisp} from '../utils/refusal-copy';
+import {provesNothingSaved} from '../utils/refusal-copy';
 import {invalidateAfterImportChange, storeImportSummary} from './use-bank-imports';
 
 export type ImportFilesRequest = {
@@ -40,7 +40,7 @@ function isReplyLost(error: unknown) {
 }
 
 const settlesIt = (error: unknown) =>
-  error instanceof SessionChangedError || isAuthError(error) || isRefusedByWisp(error);
+  error instanceof SessionChangedError || isAuthError(error) || provesNothingSaved(error);
 
 async function sendImport({importId, mayHaveArrived = false, ...request}: ImportRequest) {
   const form = dropForm(request);

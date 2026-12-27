@@ -165,6 +165,12 @@ export type RecurringSeries = {
 	thisMonth: RecurringSeriesThisMonth | null;
 	/** The calendar month after `asOf`'s: what a counted series paid early for it, and the payments it expects then. */
 	nextMonth: RecurringSeriesThisMonth | null;
+	/**
+	 * The payments a counted series expects after `nextMonth`, oldest first, through the last of the
+	 * `RECURRING_UPCOMING_DAYS` days from `asOf`. Only the end of January reaches a third month, so it is empty on every
+	 * other day.
+	 */
+	dueAfterNextMonth: RecurringDuePayment[];
 };
 
 /**
@@ -179,6 +185,9 @@ export type RecurringPaidPayment = {date: string; amount: string | null};
  * late payment from last month stays due this month.
  */
 export type RecurringDuePayment = {date: string; amount: string | null; late: boolean};
+
+/** The days from `asOf`, itself included, whose expected payments `GET /recurring-series` always holds. */
+export const RECURRING_UPCOMING_DAYS = 30;
 
 /** One series' calendar month: the list's `thisMonth.paid` and `remaining` add these amounts up. */
 export type RecurringSeriesThisMonth = {

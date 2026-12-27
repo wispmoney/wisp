@@ -21,7 +21,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -377,12 +377,15 @@ test.describe('a saved layout question, against a mocked API', () => {
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement.csv'), statement('statement-april.csv')]);
 
-    await dialog.getByRole('button', {name: 'Chosen files 2'}).click();
+    const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
+    const chosenFiles = dialog.getByRole('button', {name: 'Chosen files 2'});
+    await expect(chosenFiles).toBeVisible();
+    expect(await gapBetween(question, chosenFiles)).toBeGreaterThan(12);
+    await chosenFiles.click();
     await expect(statementImport(page).chosenFiles).toContainText([
       'statement.csv',
       'statement-april.csv',
     ]);
-    const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     await expect(
       question.getByText(
         'This file has no header and names no account, so it may not be from Example Bank. Check the transactions below look right.',

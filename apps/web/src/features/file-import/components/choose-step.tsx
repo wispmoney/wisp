@@ -81,8 +81,8 @@ export function ChooseStep({
   const fold = {shown: opened ?? namesTheFiles(failure), onShownChange: setOpened};
   const bank = pickedBank(bankId);
   const dropHint = canDrop ? 'Drop here or browse' : undefined;
-  const again = step.files === files ? 'again' : 'other';
-  const running = isReading ? again : null;
+  const read = step.files === files ? 'again' : 'other';
+  const running = isReading ? read : null;
   const waiting =
     running === 'other' ? {title: reads, detail: <FileWords files={step.files} />} : undefined;
 

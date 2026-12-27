@@ -1,11 +1,12 @@
 import {Info} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
 import {accountName} from '@/features/banking/utils/bank-account-name';
+import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
@@ -48,6 +49,11 @@ export function FoundStep({
     failure,
     files.map(({name}) => name),
   );
+  const reason = useRef<HTMLDivElement>(null);
+  const opensFailed = useRef(fails);
+  useEffect(() => {
+    if (opensFailed.current) bringIntoView(reason.current!);
+  }, []);
   const importWords = () => {
     if (failure) return 'Try again';
     if (preview.rowsAdded > 0) return `Import ${plural(preview.rowsAdded, 'transaction')}`;
@@ -107,7 +113,10 @@ export function FoundStep({
           >
             {importWords()}
           </Button>
-          <div className='w-full pt-1 text-center font-text text-detail text-balance text-ink-quiet'>
+          <div
+            ref={reason}
+            className='w-full pt-1 text-center font-text text-detail text-balance text-ink-quiet'
+          >
             <FailingLine
               failure={{
                 text: fails ? last?.text : undefined,

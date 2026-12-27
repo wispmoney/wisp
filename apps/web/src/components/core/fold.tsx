@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useId, useState} from 'react';
+import {type ReactNode, createContext, use, useId, useMemo, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -21,13 +21,33 @@ function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
   );
 }
 
+type Kept = {open: readonly string[]; onChange: (open: readonly string[]) => void};
+
+const KeptFolds = createContext<Kept | null>(null);
+
+export function KeepsFolds({open, onChange, children}: Kept & {children: ReactNode}) {
+  const kept = useMemo(() => ({open, onChange}), [open, onChange]);
+  return <KeptFolds value={kept}>{children}</KeptFolds>;
+}
+
+function useFold(name: string | undefined) {
+  const kept = use(KeptFolds);
+  const [isOpen, setOpen] = useState(false);
+  if (!kept || !name) return [isOpen, () => setOpen(!isOpen)] as const;
+  const others = kept.open.filter((one) => one !== name);
+  const isKept = others.length < kept.open.length;
+  return [isKept, () => kept.onChange(isKept ? others : [...others, name])] as const;
+}
+
 export function Fold({
+  name,
   title,
   value,
   shown,
   onShownChange,
   children,
 }: {
+  name?: string;
   title: ReactNode;
   value?: ReactNode;
   children: ReactNode;
@@ -35,9 +55,9 @@ export function Fold({
   | {shown: boolean; onShownChange: (shown: boolean) => void}
   | {shown?: undefined; onShownChange?: undefined}
 )) {
-  const [isOpened, setIsOpened] = useState(false);
-  const open = shown ?? isOpened;
-  const setOpen = onShownChange ?? setIsOpened;
+  const [ownOpen, toggleOwn] = useFold(name);
+  const open = shown ?? ownOpen;
+  const toggle = onShownChange ? () => onShownChange(!open) : toggleOwn;
   const contentId = useId();
   return (
     <>
@@ -45,7 +65,7 @@ export function Fold({
         type='button'
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
         className={FOLD}
       >
         <FoldWords title={title} value={value} />

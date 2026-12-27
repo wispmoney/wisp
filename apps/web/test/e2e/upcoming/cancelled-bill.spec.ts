@@ -25,10 +25,12 @@ import {
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
+  allRecurring,
   cancelSwitch,
   closeDetails,
   detail,
   doneThisMonth,
+  openListedSeries,
   openSeries,
   properties,
   row,
@@ -133,10 +135,10 @@ for (const width of [390, 1280]) {
 
       await showAllRecurring(page);
       await page.getByRole('button', {name: '1 ended'}).click();
-      await expect(row(section(page, 'Ended'), ENERGY)).toContainText(
-        'Monthly · cancelled 15 Oct 2026',
+      await expect(row(allRecurring(page), ENERGY)).toContainText(
+        'Monthly · you cancelled this on 15 Oct',
       );
-      await openSeries(page, ENERGY);
+      await openListedSeries(page, ENERGY);
       await cancelSwitch(page).click();
       await expect(cancelSwitch(page)).not.toBeChecked();
       await expect(properties(page).first()).toHaveText('ExpectedSat 10 Oct · 5 days late');
@@ -376,7 +378,7 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
         await mockRecurringPage(page, recurringLists([bill]));
         await page.goto('/upcoming');
         await showAllRecurring(page);
-        await row(page, bill.name).getByRole('button').first().click();
+        await openListedSeries(page, bill.name);
         const facts = properties(page);
         const place = async () =>
           (await boxOf(cancelSwitch(page))).y -

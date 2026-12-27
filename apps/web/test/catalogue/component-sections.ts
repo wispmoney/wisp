@@ -37,6 +37,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Message in a form': ['form-messages'],
   'Support banner': ['support-banner'],
   'Failure in a sheet': ['failures'],
+  'All recurring': ['recurring'],
   Switch: ['switches'],
   Tabs: ['tabs'],
   Notice: ['notices'],

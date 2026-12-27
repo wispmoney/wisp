@@ -74,6 +74,7 @@ import {
   UNBROKEN,
   UnknownSections,
 } from './parts';
+import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
@@ -682,10 +683,12 @@ export function Catalogue() {
               Delete account
             </Button>
           </Specimen>
-          <Specimen state='Disabled'>
+          <Specimen state='Locked, keeps the focus'>
             <Button locked data-sample='negative-locked' variant='negative'>
               Delete account
             </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
             <Button data-sample='negative-disabled' disabled variant='negative'>
               Delete account
             </Button>
@@ -1019,6 +1022,11 @@ export function Catalogue() {
           <Specimen state='Focus'>
             <Button data-sample='header-focus' data-force='focus' variant='header'>
               Undo
+            </Button>
+          </Specimen>
+          <Specimen state='What it opens is open'>
+            <Button data-sample='header-expanded' aria-expanded variant='header'>
+              All recurring
             </Button>
           </Specimen>
           <Specimen state='Waiting'>
@@ -1946,6 +1954,8 @@ export function Catalogue() {
       <ReportParts />
 
       <CalendarParts />
+
+      <RecurringParts />
 
       <SharedRows />
 

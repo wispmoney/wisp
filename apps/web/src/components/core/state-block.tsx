@@ -28,7 +28,7 @@ export function StateBlock({
   return (
     <div
       className={cn(
-        'flex flex-col items-center px-2.5 text-center font-text text-copy text-ink',
+        'flex flex-col items-center px-2.5 text-center font-text text-copy text-balance text-ink',
         isPage ? 'pt-14 pb-6' : 'pt-6 pb-4',
       )}
     >
@@ -44,7 +44,7 @@ export function StateBlock({
         </span>
         <Title
           className={cn(
-            'max-w-full text-balance wrap-anywhere',
+            'max-w-full wrap-anywhere',
             isPage ? 'pt-display-top font-display text-subheading' : 'font-text text-row',
           )}
         >
@@ -53,7 +53,7 @@ export function StateBlock({
         {detail && (
           <p
             className={cn(
-              'max-w-full text-pretty wrap-anywhere text-ink-quiet',
+              'max-w-full wrap-anywhere text-ink-quiet',
               isPage ? 'my-2.5' : 'mt-1 mb-1.5 text-detail',
             )}
           >

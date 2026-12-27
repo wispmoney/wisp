@@ -44,7 +44,7 @@ export function CurrencyList({
 
   const choices =
     groups.length === 0 ? (
-      <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
+      <p className='px-4 py-8 text-center text-body-small text-balance text-muted-foreground'>
         No currency called &quot;{query}&quot;
       </p>
     ) : (

@@ -36,6 +36,11 @@ function retryWhen(retryAt: string | undefined, now = new Date()) {
 }
 
 const RETRYABLE_CODES: readonly RefusalCode[] = ['account_busy', 'import_busy'];
+const ONLY_ABOUT_THIS_TRY: readonly RefusalCode[] = [
+  ...RETRYABLE_CODES,
+  'parse_timeout',
+  'parse_failed',
+];
 
 const LOCAL_COPY = {
   file_empty: {
@@ -89,10 +94,10 @@ const isBankImportError = (body: unknown): body is BankImportError =>
   typeof body.code === 'string' &&
   (BANK_IMPORT_ERROR_CODES as readonly string[]).includes(body.code);
 
-export const isRefusedByWisp = (error: unknown) =>
+export const provesNothingSaved = (error: unknown) =>
   error instanceof HttpError &&
   isBankImportError(error.body) &&
-  !RETRYABLE_CODES.includes(error.body.code);
+  !ONLY_ABOUT_THIS_TRY.includes(error.body.code);
 
 // Nginx: refuses an upload over client_max_body_size with its own 413 page.
 export function toBankImportError(status: number, body: unknown): BankImportError | null {

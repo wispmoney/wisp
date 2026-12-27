@@ -43,8 +43,8 @@ No copy calls import a fallback or assumes a bank is connected.
   because it moves the day the statements run to. The step stays while the import runs. An import
   refused as busy or failed for a lost connection stays on this step with the names typed.
 - **A lost reply**, or a proxy's error. The API may have saved the import, whose id the browser chose, so it is sent
-  again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until an answer
-  settles it, the check says it may have gone through.
+  again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until the API
+  answers about saving, the check says it may have gone through.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and **Import a file** on Accounts reopen them; **Import statements** starts over.
 - **First run.** From the empty Home, the page closes on the filled Home once the account list has the new

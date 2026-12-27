@@ -17,7 +17,7 @@ import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
 import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
-import {type FileImportController} from './use-file-import';
+import {type FileImportController, buildingHome} from './use-file-import';
 import {WorkingOutStep} from './working-out-step';
 
 export function FileImportSteps({
@@ -120,11 +120,12 @@ export function FileImportSteps({
   if (step.kind === 'tell')
     return <TellUsYourBankStep bankId={bankId} onSent={() => setStep({kind: 'told'})} />;
   if (step.kind === 'told') return <BankRequestSentStep onDone={() => close()} />;
-  if (firstRun && step.kind === 'importing' && step.fillsHome)
+  const building = buildingHome(step, firstRun);
+  if (building)
     return (
       <ImportFrame
         title='Building your Home'
-        description={<FileWords files={step.files} />}
+        description={<FileWords files={building.files} />}
         body={
           <>
             <p
@@ -137,7 +138,7 @@ export function FileImportSteps({
               />
               Saving your transactions and filling in Home…
             </p>
-            <ChosenFiles files={step.files} />
+            <ChosenFiles files={building.files} />
           </>
         }
       />

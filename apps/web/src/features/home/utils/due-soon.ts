@@ -1,7 +1,11 @@
 import type {RecurringSeriesLists} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
-import {type MonthItem, monthItems, nextMonthItems} from '@/features/banking/utils/recurring-month';
+import {
+  type MonthItem,
+  itemsAfterThisMonth,
+  monthItems,
+} from '@/features/banking/utils/recurring-month';
 import {toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -13,7 +17,7 @@ export const dueUntil = (today: string) =>
 
 export function dueSoon(lists: RecurringSeriesLists, today: string) {
   const until = dueUntil(today);
-  const items = [...monthItems(lists), ...nextMonthItems(lists)];
+  const items = [...monthItems(lists), ...itemsAfterThisMonth(lists)];
   return {
     late: items.filter(({kind}) => kind === 'late'),
     coming: items.filter(({kind, date}) => kind === 'coming' && date <= until),
