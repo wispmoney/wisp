@@ -1,9 +1,5 @@
-import {
-  BANK_IMPORT_REQUEST_ERROR_MESSAGES,
-  type BankImportDoubtfulRow,
-  type BankImportSummary,
-} from '@wisp/contracts';
-import {useState} from 'react';
+import type {BankImportDoubtfulRow, BankImportSummary} from '@wisp/contracts';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -15,7 +11,7 @@ import {Row} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {useOwnGrownList} from '@/hooks/use-grown-list';
+import {useGrownList} from '@/hooks/use-grown-list';
 import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -42,6 +38,7 @@ const stopsSaving = (error: unknown) =>
   (error instanceof HttpError && [401, 429].includes(error.status));
 
 const ALREADY_ANSWERED = 'Already answered';
+const MATCH_GONE = 'The match is gone. Answer this one again.';
 const FINAL = "You can't change an answer afterwards.";
 
 export function SaveAnswers({
@@ -50,6 +47,7 @@ export function SaveAnswers({
   answers,
   onQuestion,
   onSaved,
+  onRefused,
   onChanged,
   onDone,
   onPrevious,
@@ -60,36 +58,43 @@ export function SaveAnswers({
   answers: DuplicateAnswers;
   onQuestion: (at: number) => void;
   onSaved: (rowIds: ReadonlySet<string>) => void;
-  onChanged: () => Promise<unknown>;
-  onDone: (summary: BankImportSummary) => void;
+  onRefused: (matches: ReadonlyMap<string, string>) => void;
+  onChanged: (kept: ReadonlySet<string>) => Promise<void>;
+  onDone: (summary: BankImportSummary, said?: string) => void;
   onPrevious: () => void;
   onLater: () => void;
 }) {
   const {resolveDoubtfulRow} = useResolveDoubtfulRow();
   const isHere = useMounted();
-  const {count: shown, showMore} = useOwnGrownList(`answers ${summary.id}`);
+  const {count: shown, showMore} = useGrownList(`answers ${summary.id}`);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [elsewhere, setElsewhere] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [finished, setFinished] = useState<{summary: BankImportSummary}>();
+  const forgetSettled = useEffectEvent(() => onSaved(new Set([...saved, ...elsewhere])));
+  useEffect(() => () => forgetSettled(), []);
   const answered = rows.flatMap((row) => {
+    if (elsewhere.has(row.id)) return [];
     const answer = answerTo(row, answers);
     return answer ? [{row, answer}] : [];
   });
   const noticeId = `bank-import-answers-${summary.id}`;
-  const failure = useFailureInPlace(`Couldn't save ${plural(rows.length, 'answer')}. Try again.`, {
-    toastId: noticeId,
-  });
-  const left = rows.length - answered.length;
+  const failure = useFailureInPlace(
+    [`Couldn't save ${plural(rows.length, 'answer')}. Try again.`, MATCH_GONE],
+    {toastId: noticeId},
+  );
+  const left = rows.filter((row) => !elsewhere.has(row.id)).length - answered.length;
+  const locked = saving || finished !== undefined;
 
   const save = async () => {
     const report = failure.attempt();
     setSaving(true);
     setFailed(new Set());
     const done = new Set<string>();
-    const answeredElsewhere = new Set<string>();
+    const answeredElsewhere = new Set(elsewhere);
     const refused = new Set<string>();
-    let withoutMatch = 0;
+    const withoutMatch = new Map<string, string>();
     let latest = summary;
     let problem: unknown;
     let isOutdated = false;
@@ -107,35 +112,40 @@ export function SaveAnswers({
         problem = error;
         refused.add(row.id);
         if (stopsSaving(error)) break;
-        if (hasNoSuchMatch(error)) withoutMatch += 1;
+        if (hasNoSuchMatch(error) && answer.transactionId)
+          withoutMatch.set(row.id, answer.transactionId);
         isOutdated ||= hasChanged(error);
         continue;
       }
       done.add(row.id);
       setSaved(new Set(done));
     }
-    const settled = new Set([...done, ...answeredElsewhere]);
-    const missed = answered.length - settled.size;
+    const missed = answered.filter(
+      ({row}) => !done.has(row.id) && !answeredElsewhere.has(row.id),
+    ).length;
+    const said = done.size > 0 ? `${plural(done.size, 'answer')} saved` : undefined;
+    const forgetOnceLeft = () =>
+      !isHere.current && onSaved(new Set([...done, ...answeredElsewhere]));
     if (missed === 0) {
-      if (isHere.current) return onDone(latest);
-      onSaved(settled);
-      if (done.size > 0) notice(`${plural(done.size, 'answer')} saved`, {id: noticeId});
+      if (isHere.current && answeredElsewhere.size === 0) return onDone(latest, said);
+      setSaving(false);
+      setFinished({summary: latest});
+      forgetOnceLeft();
+      if (!isHere.current && said) notice(said, {id: noticeId});
       return;
     }
-    if (isOutdated) await onChanged();
+    if (withoutMatch.size > 0) onRefused(withoutMatch);
+    if (isOutdated) await onChanged(answeredElsewhere);
     setSaving(false);
     setSaved(new Set());
-    setElsewhere(new Set());
     setFailed(refused);
     const title = `Couldn't save ${plural(missed, 'answer')}`;
     report(problem, {
-      said:
-        withoutMatch === missed
-          ? BANK_IMPORT_REQUEST_ERROR_MESSAGES.not_a_candidate
-          : `${title}. Try again.`,
+      said: withoutMatch.size === missed ? MATCH_GONE : `${title}. Try again.`,
       away: {title, description: 'Open the import to answer again.'},
     });
-    onSaved(settled);
+    onSaved(done);
+    forgetOnceLeft();
   };
 
   const stateOf = (row: BankImportDoubtfulRow) => {
@@ -149,6 +159,11 @@ export function SaveAnswers({
   const roomOf = (row: BankImportDoubtfulRow) => {
     const answer = answerTo(row, answers);
     return answer ? [answerWords(row, answer), 'Saved', 'Not saved', ALREADY_ANSWERED] : [];
+  };
+
+  const buttonWords = () => {
+    if (finished) return 'Back to the import';
+    return answered.length === 0 ? 'Save answers' : `Save ${plural(answered.length, 'answer')}`;
   };
 
   return (
@@ -182,8 +197,8 @@ export function SaveAnswers({
                       </HoldRoom>
                     </span>
                   }
-                  aria-disabled={saving || undefined}
-                  onClick={() => !saving && onQuestion(index + 1)}
+                  aria-disabled={locked || elsewhere.has(row.id) || undefined}
+                  onClick={() => !locked && !elsewhere.has(row.id) && onQuestion(index + 1)}
                 />
               </li>
             ))}
@@ -194,7 +209,9 @@ export function SaveAnswers({
             </p>
           )}
           <p role='status' className='sr-only'>
-            {saving && (saved.size > 0 ? `${plural(saved.size, 'answer')} saved` : 'Saving…')}
+            {saving && saved.size === 0
+              ? 'Saving…'
+              : saved.size > 0 && `${plural(saved.size, 'answer')} saved`}
           </p>
           <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
         </>
@@ -203,18 +220,23 @@ export function SaveAnswers({
       foot={
         <>
           <Button
-            disabled={answered.length === 0}
+            locked={answered.length === 0 && !finished}
             busy={saving}
             busyLabel='Saving…'
             failed={failure.failed && answered.length > 0}
-            onClick={() => void save()}
+            onClick={() => (finished ? onDone(finished.summary) : void save())}
           >
-            {answered.length === 0 ? 'Save answers' : `Save ${plural(answered.length, 'answer')}`}
+            {buttonWords()}
           </Button>
           <div className='w-full text-center text-detail text-balance text-ink-quiet'>
             <FailingLine failure={failure.inPlace}>{FINAL}</FailingLine>
           </div>
-          <div className='flex w-full items-center justify-between gap-4'>
+          <div
+            className={cn(
+              'flex w-full items-center justify-between gap-4',
+              finished && 'invisible',
+            )}
+          >
             <Button variant='text' locked={saving} onClick={onPrevious}>
               Previous
             </Button>

@@ -257,21 +257,27 @@ export function AddDataSteps({
     );
   };
 
+  const {step} = fileImport;
   return (
-    <StepFrame
-      label='Add data'
-      step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
-      place={position}
-      leave={
-        before === null
-          ? {label: originName, onLeave: close}
-          : {label: 'Back', onLeave: () => window.history.back()}
-      }
-      onClose={before === null ? undefined : close}
-      locked={isStarting || isTellingBank}
-      quiet={<YourData />}
-    >
-      {shownStep()}
-    </StepFrame>
+    <>
+      <p role='status' className='sr-only'>
+        {showsImport && step.kind === 'summary' && step.said}
+      </p>
+      <StepFrame
+        label='Add data'
+        step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
+        place={position}
+        leave={
+          before === null
+            ? {label: originName, onLeave: close}
+            : {label: 'Back', onLeave: () => window.history.back()}
+        }
+        onClose={before === null ? undefined : close}
+        locked={isStarting || isTellingBank}
+        quiet={<YourData />}
+      >
+        {shownStep()}
+      </StepFrame>
+    </>
   );
 }

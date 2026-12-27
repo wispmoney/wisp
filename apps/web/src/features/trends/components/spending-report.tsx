@@ -137,7 +137,7 @@ export function SpendingReport({
   }, [by, isGroupedReady]);
   usePageContent(pace !== undefined && spending !== undefined);
 
-  const grown = useGrownList(`${shownBy} ${round}`);
+  const grown = useGrownList('report', `${shownBy} ${round}`);
   const comparison = comparisonOf(search.compare, period);
   const against = useAgainst({
     period,

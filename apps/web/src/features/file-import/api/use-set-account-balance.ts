@@ -2,7 +2,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankAccount, BankConnection, SetBankAccountBalanceRequest} from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
+import {readBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
@@ -15,7 +15,7 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
         connections?.find(({bankAccounts}) => bankAccounts.some(({id}) => id === accountId))?.id;
       const connectionId =
         connectionOf(queryClient.getQueryData(bankQueryKeys.connections)) ??
-        connectionOf(await queryClient.fetchQuery({...bankConnectionsQueryOptions, staleTime: 0}));
+        connectionOf(await readBankConnections({failsInPlace}));
       if (!connectionId) throw new AccountGoneError();
       return api.put<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}/balance`,

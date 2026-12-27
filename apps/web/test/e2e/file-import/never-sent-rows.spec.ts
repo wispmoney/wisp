@@ -155,6 +155,7 @@ test.describe('rows a bank never sent', () => {
     }
     try {
       await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
+      await expect(groups.nth(1).getByRole('status')).toBeFocused();
       await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
       await expect(files.sheet.getByText('3 rows in 1 group', {exact: true})).toBeVisible();
       await expect(files.sheet.getByText('1 transaction', {exact: true})).toBeVisible();
@@ -167,6 +168,7 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
     await expect(files.sheet.getByRole('button', {name: 'Added every row'})).toBeVisible();
     await expect(files.sheet.getByText('4 transactions', {exact: true})).toBeVisible();
+    await expect(groups.nth(0).getByText('Example Pocket', {exact: true}).first()).toBeFocused();
     const fold = files.sheet.getByRole('button', {name: 'Added every row'});
     await fold.click();
     await expect(pocketRows).toHaveCount(0);
@@ -416,6 +418,35 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await wheelIntoView(page, list.getByRole('listitem').nth(50));
     await expect(groups).toHaveCount(2);
     await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
+  });
+
+  test('a row added while offline says so at once and can be tried again', async ({
+    page,
+    context,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 1});
+    const row: BankImportNeverSentRow = {
+      id: '00000000-0000-4000-8000-000000000951',
+      kind: 'not_in_bank',
+      bankAccountId: CHECKING.id,
+      row: fileRow({date: '2026-06-03', amount: '-30.00', description: 'Example Fee'}),
+    };
+    await mockFileImport(page, {imports: [summary], neverSentRows: [row]});
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {root} = addDataPage(page);
+    await root.getByRole('button', {name: '1 row not added'}).click();
+    const add = root.getByRole('button', {name: 'Add Example Fee on 3 Jun'});
+    await expect(add).toBeVisible();
+    await context.setOffline(true);
+    await add.click();
+    const again = root.getByRole('button', {name: 'Try again: Add Example Fee on 3 Jun'});
+    await expect(again).toBeVisible();
+    await expect(again).toBeEnabled();
+    await context.setOffline(false);
+    await again.click();
+    await expect(root.getByRole('list', {name: 'Rows not added'}).getByRole('status')).toHaveText(
+      'Added',
+    );
   });
 
   test('shows the rows a later sync removed in the import summary only, and adds them back by row or by group', async ({

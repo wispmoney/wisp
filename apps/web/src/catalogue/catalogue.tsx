@@ -39,6 +39,7 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
+import {KeepsRoom} from '@/components/core/keeps-room';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
@@ -550,6 +551,13 @@ export function Catalogue() {
               <HoldRoom as='text' room={[LONG_NAME]}>
                 Short text
               </HoldRoom>
+            </p>
+          </Specimen>
+          <Specimen state='Room kept where a button was, with words in its place'>
+            <p data-sample='keeps-room' className='flex w-44 justify-end'>
+              <KeepsRoom gone instead='Added'>
+                <Button variant='text'>Add</Button>
+              </KeepsRoom>
             </p>
           </Specimen>
           <Specimen state='Room held for longer text, at the end of a line'>

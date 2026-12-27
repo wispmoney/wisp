@@ -471,7 +471,6 @@ test.describe('First run on an iPhone', () => {
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
-    sent();
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toHaveCount(0);
@@ -493,7 +492,19 @@ test.describe('First run on an iPhone', () => {
     await choose.click();
     await (await chooser).setFiles([FILE]);
 
-    await checkAndImport(sheet);
+    const {heading} = addDataPage(page);
+    const check = heading('Check before you import');
+    await expect(check).toBeVisible();
+    await animationsSettled(sheet);
+    const {y: titleAt} = await boxOf(check);
+    try {
+      await checkAndImport(sheet);
+      await expect(heading('Building your Home')).toBeVisible();
+      await animationsSettled(sheet);
+      expect((await boxOf(heading('Building your Home'))).y).toBeCloseTo(titleAt, 0);
+    } finally {
+      sent();
+    }
     await expectResultThenFilledHome(page);
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
     await expect(

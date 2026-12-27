@@ -6,6 +6,7 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
+import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChooseStep} from './choose-step';
 import {DuplicatesStep} from './duplicates-step';
@@ -13,6 +14,7 @@ import {FileList} from './file-choice';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
+import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
@@ -120,6 +122,7 @@ export function FileImportSteps({
     return (
       <ImportFrame
         title='Building your Home'
+        art={<ImportBankMark large bank={pickedBank(building.found.bankId)} />}
         description={<FileWords files={building.files} />}
         body={
           <>
@@ -186,7 +189,7 @@ export function FileImportSteps({
         at={step.at}
         answers={step.answers}
         onMove={(at, answers) => setStep({...step, at, answers})}
-        onDone={(summary) => setStep({kind: 'summary', summary})}
+        onDone={(summary, said) => setStep({kind: 'summary', summary, said})}
       />
     );
   return (

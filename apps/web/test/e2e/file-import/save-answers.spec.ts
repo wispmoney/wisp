@@ -8,6 +8,7 @@ import {errorReply, holdRequests, mockBankConnections} from '../../utils/api-moc
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {CHECKING, TODAY, importSummary, mockFileImport} from '../../utils/file-import';
 import {wheelIntoView} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const payment = {date: '2026-10-01', amount: '-3.10'};
 
@@ -52,9 +53,10 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
     });
     await errorReply(page, resolve(2), {
       status: 400,
+      times: 1,
       body: {statusCode: 400, code: 'not_a_candidate', message: 'Synthetic refusal'},
     });
-    const release = await holdRequests(page, resolve(2));
+    const release = await holdRequests(page, resolve(2), {times: 1});
     await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
     const review = duplicates(page);
     await expect(review.question).toHaveAccessibleDescription(/Example Payee 1.*3\.10.*1 Oct/);
@@ -63,7 +65,7 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
       await review.same.click();
     }
     await review.later.click();
-    const {root} = addDataPage(page);
+    const {root, heading} = addDataPage(page);
     await expect(root.getByText('1 left for later')).toBeVisible();
     try {
       await review.save.click();
@@ -74,18 +76,57 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
         /Not answered$/,
       ]);
       await expect(root.getByRole('status').filter({hasText: '1 answer saved'})).toBeAttached();
-      rows[2].candidates = [];
+      await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows`, {
+        body: {statusCode: 500, message: 'Synthetic failure'},
+      });
     } finally {
       release();
     }
     await expect(review.answers).toHaveText([
+      /^Example Payee 2.*Already answered$/,
       /^Example Payee 3.*Not answered$/,
       /^Example Payee 4.*Not answered$/,
     ]);
     await expect(root.getByRole('alert')).toContainText(
-      'Choose one of the transactions this row may be.',
+      'The match is gone. Answer this one again.',
     );
     await expect(review.save).toBeDisabled();
+    await expect(review.save).toBeFocused();
+
+    await review.answers.nth(1).getByRole('button').click();
+    await expect(review.place).toHaveText('1 of 2');
+    await expect(review.inFile).toContainText('Example Payee 3');
+    await expect(review.same).toHaveCount(0);
+    await review.separate.click();
+    await review.later.click();
+    await review.save.click();
+    await expect(heading('Statements imported')).toBeFocused();
+    await expect(page.getByRole('status').filter({hasText: '1 answer saved'})).toBeAttached();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a last answer another tab gave first is shown before the way back to the import', async ({
+    page,
+  }) => {
+    const rows = [question(1), question(2)];
+    const summary = importSummary({rowsDoubtful: 2});
+    await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
+    await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows/${rows[1].id}/resolve`, {
+      status: 409,
+      body: {statusCode: 409, code: 'row_answered', message: 'You already answered this row.'},
+    });
+    await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+    const review = duplicates(page);
+    const {root, heading} = addDataPage(page);
+    await review.same.click();
+    await expect(review.place).toHaveText('2 of 2');
+    await review.same.click();
+    await review.save.click();
+    const goOn = root.getByRole('button', {name: 'Back to the import'});
+    await expect(goOn).toBeFocused();
+    await expect(review.answers).toHaveText([/Saved$/, /Already answered$/]);
+    await goOn.click();
+    await expect(heading('Statements imported')).toBeVisible();
   });
 
   test('a long list of answers keeps the rows it loaded when one of them is opened and answered', async ({

@@ -21,10 +21,13 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
+const readDoubtfulRows = (importId: string, options?: {failsInPlace: boolean}) =>
+  api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`, options);
+
 const doubtfulRowsQueryOptions = (importId: string) =>
   queryOptions({
     queryKey: bankImportQueryKeys.doubtfulRows(importId),
-    queryFn: () => api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`),
+    queryFn: () => readDoubtfulRows(importId),
     staleTime: Infinity,
     gcTime: 0,
   });
@@ -53,6 +56,33 @@ export function useForgetAnsweredRows(importId: string) {
     queryClient.setQueryData(doubtfulRowsQueryOptions(importId).queryKey, (rows) =>
       rows?.filter(({id}) => !answered.has(id)),
     );
+}
+
+export function useDropRefusedMatches(importId: string) {
+  const queryClient = useQueryClient();
+  return (refused: ReadonlyMap<string, string>) =>
+    queryClient.setQueryData(doubtfulRowsQueryOptions(importId).queryKey, (rows) =>
+      rows?.map((row) => ({
+        ...row,
+        candidates: row.candidates.filter(({id}) => id !== refused.get(row.id)),
+      })),
+    );
+}
+
+export function useRereadDoubtfulRows(importId: string) {
+  const queryClient = useQueryClient();
+  return async (kept: ReadonlySet<string>) => {
+    let fresh: BankImportDoubtfulRow[];
+    try {
+      fresh = await readDoubtfulRows(importId, {failsInPlace: true});
+    } catch {
+      return;
+    }
+    const byId = new Map(fresh.map((row) => [row.id, row]));
+    queryClient.setQueryData(doubtfulRowsQueryOptions(importId).queryKey, (rows) =>
+      rows?.flatMap((row) => byId.get(row.id) ?? (kept.has(row.id) ? [row] : [])),
+    );
+  };
 }
 
 export function useResolveDoubtfulRow() {

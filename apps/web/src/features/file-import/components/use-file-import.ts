@@ -1,4 +1,4 @@
-import {isCancelledError, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
   BankConnection,
   BankImportAccountQuestion,
@@ -11,7 +11,10 @@ import type {
 import {useCallback, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
+import {
+  bankConnectionsQueryOptions,
+  readBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
@@ -92,7 +95,7 @@ export type ImportStep =
   | QuestionStep
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | ColumnsStep
-  | {kind: 'summary'; summary: BankImportSummary}
+  | {kind: 'summary'; summary: BankImportSummary; said?: string}
   | ReviewStep
   | {kind: 'remove'; summary: BankImportSummary}
   | {kind: 'tell'; back: ChooseStep}
@@ -404,10 +407,9 @@ export function useFileImport(place: ImportPlace) {
       if (renames.length === 0) return;
       let connections: BankConnection[] = [];
       try {
-        connections = await queryClient.fetchQuery(bankConnectionsQueryOptions);
+        connections = await readBankConnections();
       } catch (error) {
-        if (isCancelledError(error) || error instanceof SessionChangedError || wasToasted(error))
-          return;
+        if (error instanceof SessionChangedError || wasToasted(error)) return;
       }
       const known = accountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
       await Promise.all(
@@ -429,7 +431,7 @@ export function useFileImport(place: ImportPlace) {
         }),
       );
     },
-    [queryClient, updateBankAccount],
+    [updateBankAccount],
   );
 
   const importFound = useCallback(

@@ -4,21 +4,21 @@ import {
   type BankImportNeverSentRow,
   type BankImportSummary,
 } from '@wisp/contracts';
-import {type ReactNode, useState} from 'react';
+import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {GivesWay} from '@/components/core/gives-way';
+import {KeepsRoom} from '@/components/core/keeps-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {RowBones} from '@/components/core/row-bones';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {useOwnGrownList} from '@/hooks/use-grown-list';
+import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
-import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {
@@ -85,7 +85,7 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
   const failure = useFailureInPlace(`${copy.failed(1)}. Try again.`);
   const {text} = failure.inPlace;
   const failed = askedLast && text ? {actionId: askedLast, text} : null;
-  const {count: shown, showMore} = useOwnGrownList(`${kind} ${summary.id}`);
+  const {count: shown, showMore} = useGrownList(`${kind} ${summary.id}`);
 
   if (loadFailure) return <FailedLoad title="Couldn't load these rows" failure={loadFailure} />;
   if (!read.data)
@@ -200,32 +200,6 @@ function AddButton({
   );
 }
 
-function KeepsRoom({
-  gone,
-  instead,
-  children,
-}: {
-  gone: boolean;
-  instead?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className='relative shrink-0'>
-      <span aria-hidden={gone || undefined} inert={gone} className={cn(gone && 'invisible')}>
-        {children}
-      </span>
-      {gone && instead && (
-        <span
-          role='status'
-          className='absolute inset-y-0 right-0 flex items-center text-detail whitespace-nowrap text-ink-quiet'
-        >
-          {instead}
-        </span>
-      )}
-    </span>
-  );
-}
-
 const groupId = ({key}: NeverSentGroup) => `group:${key}`;
 
 function Group({
@@ -241,6 +215,7 @@ function Group({
   added: ReadonlySet<string>;
 }) {
   const copy = NEVER_SENT_COPY[kind];
+  const label = useRef<HTMLSpanElement>(null);
   const actionId = groupId(group);
   const isAdding = adds.adding?.actionId === actionId;
   const left = group.rows.filter(({id}) => !added.has(id)).map(({id}) => id);
@@ -252,13 +227,19 @@ function Group({
     <li className='flex flex-col border-t border-rule pt-3 pb-1'>
       <div className='flex items-center gap-3'>
         <span className='min-w-0 flex-1'>
-          <span className='block text-nav-title wrap-anywhere text-ink'>{group.label}</span>
+          <span
+            ref={label}
+            tabIndex={-1}
+            className='block rounded-focus text-nav-title wrap-anywhere text-ink focus-ring'
+          >
+            {group.label}
+          </span>
           <span className='mt-0.5 block text-detail text-ink-quiet'>
             <GivesWay failure={{text: failure}}>{plural(group.rows.length, copy.noun)}</GivesWay>
           </span>
         </span>
         {group.rows.length > 1 && (
-          <KeepsRoom gone={ids.length < 2 && !isAdding && !failure}>
+          <KeepsRoom gone={ids.length < 2 && !isAdding && !failure} returnTo={label}>
             <AddButton
               {...adds}
               kind={kind}

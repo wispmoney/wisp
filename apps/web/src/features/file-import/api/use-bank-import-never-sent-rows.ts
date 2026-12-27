@@ -14,8 +14,8 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
-const readNeverSentRows = (importId: string) =>
-  api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);
+const readNeverSentRows = (importId: string, options?: {failsInPlace: boolean}) =>
+  api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`, options);
 
 const neverSentRowsQueryOptions = (importId: string) =>
   queryOptions({
@@ -23,15 +23,6 @@ const neverSentRowsQueryOptions = (importId: string) =>
     queryFn: () => readNeverSentRows(importId),
     staleTime: Infinity,
     gcTime: 0,
-  });
-
-const rereadRowsQueryOptions = (importId: string) =>
-  queryOptions({
-    queryKey: [...bankImportQueryKeys.neverSentRows(importId), 'reread'],
-    queryFn: () => readNeverSentRows(importId),
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
   });
 
 export function useBankImportNeverSentRows(importId: string, {enabled = true} = {}) {
@@ -48,7 +39,7 @@ export function useFindAddedNeverSentRows(importId: string) {
     ).map(({id}) => id);
     let fresh: BankImportNeverSentRow[];
     try {
-      fresh = await queryClient.fetchQuery(rereadRowsQueryOptions(importId));
+      fresh = await readNeverSentRows(importId, {failsInPlace: true});
     } catch {
       return [];
     }

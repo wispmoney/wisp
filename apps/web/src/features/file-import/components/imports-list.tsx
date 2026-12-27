@@ -8,7 +8,7 @@ import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
-import {useOwnGrownList} from '@/hooks/use-grown-list';
+import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 
@@ -26,7 +26,7 @@ export function ImportsList({
   const {data: imports} = query;
   const failure = useHeldFailure(query);
   const size = useKnownSize('imports', imports?.length);
-  const {count: shown, showMore} = useOwnGrownList('imports');
+  const {count: shown, showMore} = useGrownList('imports');
 
   if (failure) return <FailedLoad title="Couldn't load your imports" failure={failure} />;
   if (!imports)

@@ -24,7 +24,7 @@ import {
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectTheme, layoutShifts, storeTheme} from '../../utils/layout';
+import {animationsSettled, boxOf, expectTheme, setTextSize, storeTheme} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -665,32 +665,39 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     });
     const release = await holdRequests(page, decidedUrl);
     const review = duplicates(page);
+    await page.setViewportSize({width: 320, height: 800});
+    await setTextSize(page, '150%');
     await page.goto('/settings/data');
     await page
       .getByRole('region', {name: 'Imports'})
       .getByRole('button', {name: /files? ·/})
       .click();
     const {done} = statementImport(page);
+    const pageLength = async () => {
+      const top = await boxOf(root.getByRole('heading', {level: 1}));
+      const end = await boxOf(root.getByRole('button', {name: 'What happens with your data'}));
+      return end.y - top.y;
+    };
     const {root} = addDataPage(page);
-    let before: Awaited<ReturnType<typeof boxOf>>;
+    let before = 0;
     try {
       await expect(page.getByText('Loading your import…')).toBeVisible();
       await expect(done).toHaveCount(0);
       await expect(done).toBeVisible();
       await expect(review.matchesFold).toHaveCount(0);
-      before = await boxOf(done);
+      before = await pageLength();
     } finally {
       release();
     }
     await expect(page.getByText("Couldn't load your matches")).toBeVisible();
     await animationsSettled(root);
-    expect(layoutShifts(before, await boxOf(done))).toEqual([]);
+    expect(await pageLength()).toBeCloseTo(before, 0);
 
     fails = false;
     await addDataPage(page).root.getByRole('button', {name: 'Try again'}).click();
     await expect(review.matchesFold).toBeVisible();
     await animationsSettled(root);
-    expect(layoutShifts(before, await boxOf(done))).toEqual([]);
+    expect(await pageLength()).toBeCloseTo(before, 0);
     await review.matchesFold.click();
     await expect(review.decided).toHaveText([
       /Matched to a transaction that was deleted since-€5.00$/,

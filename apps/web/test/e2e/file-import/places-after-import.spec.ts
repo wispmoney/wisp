@@ -19,6 +19,7 @@ import {
   layoutShifts,
   pageScroller,
   scrollSettled,
+  wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
 
@@ -192,5 +193,24 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await expectInsideViewport(page, review.saving);
     await expectInsideViewport(page, save);
     expect(await gap()).toBeCloseTo(before, 0);
+  });
+
+  test('loading more of a long list of imports in Settings keeps its address', async ({page}) => {
+    await mockFileImport(page, {
+      imports: Array.from({length: 60}, (_, index) =>
+        importSummary({
+          id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
+          rowsDoubtful: 0,
+        }),
+      ),
+    });
+    await page.goto('/settings/data');
+    const imports = page
+      .getByRole('region', {name: 'Imports'})
+      .getByRole('button', {name: /files? ·/});
+    await expect(imports).toHaveCount(50);
+    await wheelIntoView(page, imports.last());
+    await expect(imports).toHaveCount(60);
+    await expect(page).toHaveURL(/\/settings\/data$/);
   });
 });

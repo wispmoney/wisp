@@ -4,11 +4,12 @@ import {
   type ImportReminder,
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
+import {KeepsRoom} from '@/components/core/keeps-room';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
 import {useUpdateImportReminders} from '@/features/banking/api/import-reminders';
@@ -45,7 +46,8 @@ function stateLine(own: readonly ImportReminder[]) {
   return nextEmail(dates[0] ?? null);
 }
 
-type Asked = {bankAccountIds: string[]; day: number | null; hasFailed?: boolean};
+type Asked = {bankAccountIds: string[]; day: number | null};
+type AskedDay = {bankAccountIds: string[]; day: number};
 
 export function MonthlyReminder({
   reminders,
@@ -65,6 +67,8 @@ export function MonthlyReminder({
   const update = useUpdateImportReminders({failsInPlace: true});
   const failure = useFailureInPlace(SAVE_FAILED);
   const [asked, setAsked] = useState<Asked>();
+  const [failedDay, setFailedDay] = useState<AskedDay>();
+  const dayField = useRef<HTMLButtonElement>(null);
 
   const own = known?.filter(({bankAccountId}) => accountIds.includes(bankAccountId));
   if (own?.length === 0 && !tookRoom) return null;
@@ -72,17 +76,24 @@ export function MonthlyReminder({
   const days = new Set(own?.filter(isOn).map((one) => one.day));
   const day = [...days][0] ?? known?.find(isOn)?.day ?? IMPORT_REMINDER_FIRST_DAY;
   const ownDay = days.size > 1 ? null : day;
-  const shownDay = asked ? asked.day : ownDay;
+  const shownDay = asked?.day ?? failedDay?.day ?? ownDay;
   const save = async (next: Asked) => {
     const report = failure.attempt();
     setAsked(next);
     try {
       await update.mutateAsync(next);
-      setAsked(undefined);
+      return true;
     } catch (error) {
-      setAsked({...next, hasFailed: true});
       report(error);
+      return false;
+    } finally {
+      setAsked(undefined);
     }
+  };
+  const saveDay = async (next: AskedDay) => {
+    if (failedDay) setFailedDay(next);
+    const isSaved = await save(next);
+    setFailedDay(isSaved ? undefined : next);
   };
   const idsOf = (some: readonly ImportReminder[]) => some.map(({bankAccountId}) => bankAccountId);
   const shape = (
@@ -90,18 +101,19 @@ export function MonthlyReminder({
       {own ? (
         <Switch
           label={LABEL}
-          detail={asked?.hasFailed ? 'Not saved' : stateLine(own)}
+          detail={failedDay ? 'Not saved' : stateLine(own)}
           lineRoom={OFF}
           checked={on}
           saving={update.isPending}
           failure={failure.inPlace}
-          onCheckedChange={(checked) =>
+          onCheckedChange={(checked) => {
+            setFailedDay(undefined);
             void save(
               checked
                 ? {bankAccountIds: idsOf(own.filter((one) => !isOn(one))), day}
                 : {bankAccountIds: idsOf(own), day: null},
-            )
-          }
+            );
+          }}
         />
       ) : (
         <Switch loading label={LABEL} waitsFor='Loading the reminder' failure={failure.inPlace} />
@@ -109,6 +121,7 @@ export function MonthlyReminder({
       <div className='flex items-center justify-between gap-4'>
         <div className={cn('min-w-0', !on && 'invisible')}>
           <SelectField
+            ref={dayField}
             look='text'
             label='Day of the month'
             value={shownDay === null ? '' : String(shownDay)}
@@ -116,20 +129,20 @@ export function MonthlyReminder({
             options={DAYS}
             busy={update.isPending}
             onValueChange={(value) =>
-              own && void save({bankAccountIds: idsOf(own), day: Number(value)})
+              own && void saveDay({bankAccountIds: idsOf(own), day: Number(value)})
             }
           />
         </div>
-        {asked?.hasFailed && (
+        <KeepsRoom gone={!failedDay} returnTo={dayField}>
           <Button
             variant='text'
             busy={update.isPending}
             busyLabel='Saving…'
-            onClick={() => void save(asked)}
+            onClick={() => failedDay && void saveDay(failedDay)}
           >
             Try again
           </Button>
-        )}
+        </KeepsRoom>
       </div>
     </div>
   );

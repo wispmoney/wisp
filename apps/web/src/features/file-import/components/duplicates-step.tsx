@@ -10,7 +10,9 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {
   useBankImportDoubtfulRows,
+  useDropRefusedMatches,
   useForgetAnsweredRows,
+  useRereadDoubtfulRows,
 } from '../api/use-bank-import-doubtful-rows';
 import {
   type DuplicateAnswers,
@@ -34,9 +36,11 @@ export function DuplicatesStep({
   at: number;
   answers: DuplicateAnswers;
   onMove: (at: number, answers: DuplicateAnswers) => void;
-  onDone: (summary: BankImportSummary) => void;
+  onDone: (summary: BankImportSummary, said?: string) => void;
 }) {
   const forgetAnswered = useForgetAnsweredRows(summary.id);
+  const dropRefused = useDropRefusedMatches(summary.id);
+  const reread = useRereadDoubtfulRows(summary.id);
   const read = useBankImportDoubtfulRows(summary.id);
   const failure = useHeldFailure(read);
   const {known} = useKnownAccounts();
@@ -97,7 +101,8 @@ export function DuplicatesStep({
         answers={answers}
         onQuestion={(question) => onMove(question, answers)}
         onSaved={forgetAnswered}
-        onChanged={read.refetch}
+        onRefused={dropRefused}
+        onChanged={reread}
         onDone={onDone}
         onPrevious={() => onMove(rows.length, answers)}
         onLater={leave}

@@ -1145,6 +1145,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'hold-room', both: {width: 176, height: 86.44}},
     {sample: 'hold-room-text', both: {width: 176, height: 86.44}},
     {
+      sample: 'keeps-room',
+      part: '[role=status]',
+      both: {height: 44, fontSize: 12.8},
+      wide: {height: 34},
+      ...paint('color', COLOURS['ink-quiet']),
+    },
+    {
       sample: 'hold-room-end',
       part: ':scope > div',
       both: {justifyItems: 'end', width: 117.16},
