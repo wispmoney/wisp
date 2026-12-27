@@ -19,18 +19,17 @@ import type {Uncompared} from '@/features/banking/utils/uncompared';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type PickedDay, usePickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
-import {missingAmountsLabel} from '@/utils/currency-names';
 
 import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import type {TrendsSearch} from '../types/trends-search';
 import {balanceAgainstOf, comparedOnceEnded, flowAgainst} from './report-against';
 import {PART as BREAKDOWN} from './report-rows';
+import {NoteBesideLabel} from './uncounted-note';
 
 export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
-const LONGEST_NOTE = missingAmountsLabel(888, 'MWK');
 
 export type ReportFigures = {
   today: string;
@@ -161,13 +160,7 @@ export function ReadingLabel({children, note}: {children: string; note?: ReactNo
           {children}
         </HoldRoom>
       </p>
-      {wide && (
-        <div className='flex items-center text-right text-meta'>
-          <HoldRoom as='text' room={[LONGEST_NOTE]}>
-            {note}
-          </HoldRoom>
-        </div>
-      )}
+      {wide && <NoteBesideLabel>{note}</NoteBesideLabel>}
     </div>
   );
 }

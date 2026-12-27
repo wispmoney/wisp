@@ -1,6 +1,5 @@
 import {
   Bell,
-  CreditCard,
   Database,
   type LucideIcon,
   Plug,
@@ -15,7 +14,6 @@ export type SettingsSectionKey =
   | 'profile'
   | 'security'
   | 'data'
-  | 'plan'
   | 'appearance'
   | 'notifications'
   | 'categories'
@@ -73,15 +71,8 @@ const data: SettingsSection = {
   icon: Database,
 };
 
-const plan: SettingsSection = {
-  key: 'plan',
-  to: '/settings/plan',
-  label: 'Plan',
-  icon: CreditCard,
-};
-
 export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
-  {label: 'Account', sections: [security, data, plan]},
+  {label: 'Account', sections: [security, data]},
   {label: 'App', sections: [appearance, notifications, categories, tags, integrations]},
 ];
 

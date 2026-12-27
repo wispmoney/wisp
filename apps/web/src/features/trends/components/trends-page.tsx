@@ -20,14 +20,10 @@ import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
+import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
 import {TrendsHeader} from './trends-header';
 import {TrendsOutline} from './trends-outline';
-
-const merchantRow = (id: string) =>
-  document.querySelector<HTMLElement>(
-    `[data-opener-part='breakdown'] [data-report-opener='${CSS.escape(id)}']`,
-  );
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});

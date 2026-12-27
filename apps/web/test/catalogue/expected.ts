@@ -834,6 +834,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36, borderRadius: '8px'},
       ...paint('color', INK),
     },
+    {sample: 'icon-link-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
     {sample: 'icon-link-hover', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'icon-link-focus',
@@ -1200,6 +1201,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {sample: 'section-heading-action-below', part: ':scope > div', both: {height: 92}},
     {
       sample: 'section-heading-note',
       part: 'div:has(> h2) + div',
@@ -2372,6 +2374,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 240, height: 94},
       wide: {height: 78},
     },
+    {sample: 'tabs-strip', part: ':scope > div', both: {height: 50}, wide: {height: 42}},
     {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',
@@ -3426,6 +3429,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {position: 'sticky', borderBottomWidth: 1},
       ...paint('borderBottomColor', TRANSPARENT),
     },
+    {sample: 'under-title-row', both: {height: 46}, wide: {height: 85}},
     {
       sample: 'page-title-row-stuck',
       part: 'header',

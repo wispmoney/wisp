@@ -60,6 +60,7 @@ export function BarsFrame({
 }: BarsFrameProps) {
   const line = {series, currency, linkLabel};
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
+  const hasLegend = usual !== undefined || series.length + steps.length > 1;
   const roomFor = (known: readonly number[]) => {
     const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
     return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
@@ -107,7 +108,11 @@ export function BarsFrame({
         <HoldRoom
           room={[<Legend key='full' series={series} steps={steps} usual={usual?.label} soFar />]}
         >
-          <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
+          {isGrey && hasLegend ? (
+            <LineBone className='h-3 w-24' />
+          ) : (
+            <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
+          )}
         </HoldRoom>
         {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
       </div>

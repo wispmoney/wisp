@@ -63,14 +63,22 @@ export function LoadingList({
   );
 }
 
-export function LoadingTogether({label, counts}: {label: string; counts: number[]}) {
+export function LoadingTogether({
+  label,
+  counts,
+  headings = [],
+}: {
+  label: string;
+  counts: number[];
+  headings?: ReactNode[];
+}) {
   return (
     <div aria-busy>
       <LoadingLabel>{label}</LoadingLabel>
       <div aria-hidden className='flex flex-col gap-8'>
         {counts.map((count, index) => (
           <div key={index}>
-            <SectionHeading title={<WordBone className='w-40' />} />
+            {headings[index] ?? <SectionHeading title={<WordBone className='w-40' />} />}
             <RowBones count={count} columns={2} />
           </div>
         ))}

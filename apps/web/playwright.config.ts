@@ -41,6 +41,7 @@ const phoneDockSpec = 'e2e/navigation/phone-dock.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
 const mainFlowSpecs = [
   'e2e/auth/signup.spec.ts',
+  'e2e/home/first-fetch.spec.ts',
   'e2e/home/first-run.spec.ts',
   'e2e/home/home.spec.ts',
   'e2e/home/import-reminders.spec.ts',

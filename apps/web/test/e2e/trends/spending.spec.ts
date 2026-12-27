@@ -24,7 +24,8 @@ import {
   byCategory,
   byMerchant,
   byTag,
-  categoryFigures,
+  categoryPeriods,
+  categorySpent,
   chooseDays,
   choosePeriod,
   compareWith,
@@ -89,11 +90,10 @@ test('the next month, a changed comparison and an opened category each stay in t
   await expect(delta).toHaveText('Same as April 2025 April 2025 €2,000.00');
 
   await rows(page).filter({hasText: 'Groceries'}).getByRole('link').click();
-  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-04&compare=lastYear');
-  await expect(
-    page.getByRole('radiogroup', {name: 'Period'}).getByRole('radio', {name: 'April 2026'}),
-  ).toBeChecked();
-  await expect(categoryFigures(page).first()).toHaveText('Spent€500');
+  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-04-01&compare=lastYear');
+  await expect(categoryPeriods(page).getByRole('tab').first()).toHaveText('April 2026');
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('April 2026');
+  await expect(categorySpent(page).amount).toHaveText('€500.00');
 
   await page.goBack();
   await expect(delta).toContainText('Same as April 2025');
@@ -408,7 +408,8 @@ test('a month whose data stops early counts the same days on a category’s page
     '2026-10-01',
     '2026-10-20',
   ]);
-  await expect(categoryFigures(page).first()).toHaveText('Spent€30');
+  await expect(categorySpent(page).label).toHaveText('Spent so far, to 20 Oct');
+  await expect(categorySpent(page).amount).toHaveText('€30.00');
 });
 
 test('a category’s page shows no total while the days its period counts are unknown, and says when there are none', async ({
@@ -418,24 +419,24 @@ test('a category’s page shows no total while the days its period counts are un
   await bankData(cashFlowBankData({through: '2026-09-20'}));
   await page.clock.setFixedTime(HOME_NOW);
   let failing = true;
-  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+  await rateLimited(page, '**/bank-transactions/spending-pace?**', {
     body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => failing,
   });
-  await page.goto('/trends/categories/GROCERIES?period=2026-10');
+  await page.goto('/trends/categories/GROCERIES?period=2026-10-01');
   const main = page.getByRole('main');
   await expect(main.getByRole('alert')).toContainText("Couldn't load this category");
   expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);
-  await expect(categoryFigures(page)).toHaveCount(0);
+  await expect(categorySpent(page).amount).toHaveCount(0);
 
   failing = false;
   await main.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByRole('region', {name: 'No data for October 2026 yet'})).toContainText(
     'Your data ends on 20 September 2026.',
   );
-  await expect(categoryFigures(page)).toHaveCount(0);
-  await page.getByRole('radio', {name: '12 months'}).click();
-  await expect(categoryFigures(page).first()).toContainText('€');
+  await expect(categorySpent(page).amount).toHaveCount(0);
+  await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
+  await expect(categorySpent(page).amount).toContainText('€');
 });
 
 test('files imported without a balance keep every month and year of their transactions', async ({
@@ -458,9 +459,10 @@ test('files imported without a balance keep every month and year of their transa
     'No balance for December 2024 yet',
   );
 
-  await page.goto('/trends/categories/GROCERIES?period=2025');
-  await expect(page.getByRole('radio', {name: '2025'})).toBeChecked();
-  await expect(categoryFigures(page)).toHaveText(['Spent€6,000', 'Average month€500']);
+  await page.goto('/trends/categories/GROCERIES?interval=year&period=2025-01-01');
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2025');
+  await expect(categorySpent(page).amount).toHaveText('€6,000.00');
+  await expect(categorySpent(page).average).toHaveText('Average month €500.00');
 });
 
 test('a year adds up its months, compares through the same day, and opens its categories for the year', async ({
@@ -493,8 +495,11 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await page.getByRole('menuitemradio', {name: 'Previous year'}).click();
   await expect(delta).toHaveText('€1,500.00 more than 2025 2025 €21,200.00');
   await rows(page).filter({hasText: 'Travel'}).getByRole('link').click();
-  await expect(page).toHaveURL('/trends/categories/TRAVEL?period=2026&compare=previous');
-  await expect(categoryFigures(page)).toHaveText(['Spent€1,500', 'Average month€150']);
+  await expect(page).toHaveURL(
+    '/trends/categories/TRAVEL?interval=year&period=2026-01-01&compare=previous',
+  );
+  await expect(categorySpent(page).amount).toHaveText('€1,500.00');
+  await expect(categorySpent(page).average).toHaveText('Average month €150.00');
 });
 
 test('months follow the day the owner’s month starts on, in every figure and list', async ({
@@ -511,32 +516,30 @@ test('months follow the day the owner’s month starts on, in every figure and l
   await expect(shownPeriod(page, '10 Feb – 9 Mar')).toBeVisible();
 });
 
-test('when the owner’s month starts on another day, a category’s months and Back open the calendar month they name', async ({
+test('when the owner’s month starts on another day, a category counts, draws and opens those months', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await startMonthOn(page, 25);
-  await openTrends(
-    page,
-    bankData,
-    cashFlowBankData(),
-    '/trends/categories/GROCERIES?period=2026-03',
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-03-25');
+  const groceries = rows(page).filter({hasText: 'Groceries'});
+  await expect(groceries).toContainText('€500.00');
+  await groceries.getByRole('link').click();
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText(
+    '25 Mar – 24 Apr',
   );
-  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
-  await expect(shownPeriod(page, '1 – 31 Mar')).toBeVisible();
-  await expect(spent(page).amount).toHaveText('€3,500.00');
+  await expect(categorySpent(page).amount).toHaveText('€500.00');
 
-  await rows(page).filter({hasText: 'Groceries'}).getByRole('link').click();
-  await page.getByRole('radio', {name: '12 months'}).click();
-  await page.getByRole('link', {name: /^October 2026/}).click();
-  await expect(shownPeriod(page, '1 – 31 Oct')).toBeVisible();
-  await expect(spent(page).amount).toHaveText('€2,000.00');
-
-  await page.goto('/trends/categories/GROCERIES?period=2025');
-  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
-  await expect(shownPeriod(page, '1 Jan – 31 Dec 2025')).toBeVisible();
-  await expect(spent(page).amount).toHaveText('€24,000.00');
+  await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
+  await expect(categorySpent(page).average).toHaveText('Average month €500.00');
+  const {bars} = categorySpent(page);
+  await bars.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(bars).toHaveAttribute('aria-valuetext', /^25 Sep – 24 Oct, Spent €500\.00/);
+  await page.getByRole('link', {name: /^Open in Trends/}).click();
+  await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
+  await expect(groceries).toContainText('€500.00');
 });
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
@@ -595,11 +598,11 @@ for (const {address, shows} of [
   });
 
 for (const {width, period} of [
-  {width: 1440, period: '12m'},
-  {width: 390, period: '12m'},
-  {width: 1440, period: '2026-03'},
+  {width: 1440, period: 'span=12m'},
+  {width: 390, period: 'span=12m'},
+  {width: 390, period: 'period=2026-03-01'},
 ])
-  test(`at ${width}px nothing above a category’s lists moves while its ${period} page loads`, async ({
+  test(`at ${width}px nothing above a category’s lists moves while its page with ${period} loads`, async ({
     page,
     bankData,
   }) => {
@@ -608,23 +611,17 @@ for (const {width, period} of [
     await page.clock.setFixedTime(HOME_NOW);
     const transactions = page.getByRole('region', {name: 'Transactions'});
     const places = async () => {
-      const boxes = await Promise.all([
-        boxOf(page.getByRole('radiogroup', {name: 'Period'})),
-        boxOf(page.getByRole('region', {name: 'Spending'})),
-        boxOf(transactions),
-      ]);
-      return boxes.map(({y}) => Math.round(y));
+      const {y, height} = await boxOf(categorySpent(page).region);
+      return [y, y + height].map(Math.round);
     };
     const release = await holdRequests(
       page,
-      /\/bank-transactions(\/(period-spending|cash-flow|balance-trend|breakdown))?\?/,
+      /\/bank-transactions(\/(spending-pace|balance-trend|breakdown))?\?/,
     );
     try {
-      await page.goto(`/trends/categories/GROCERIES?period=${period}`);
-      await expect(page.getByRole('region', {name: 'Spending'})).toHaveAttribute(
-        'aria-busy',
-        'true',
-      );
+      await page.goto(`/trends/categories/GROCERIES?${period}`);
+      await expect(categorySpent(page).region).toContainText('Spent');
+      await expect(categorySpent(page).amount).toHaveCount(0);
       const loading = await places();
       release();
       await expect(transactions.getByRole('listitem').first()).toBeVisible();
@@ -690,7 +687,7 @@ for (const width of [390, 1440])
     expect((await boxOf(below)).y).toBeCloseTo(y, 0);
   });
 
-test('a category whose spending is rate-limited while its history fails says how long to wait', async ({
+test('a category whose months are rate-limited while its period fails says how long to wait', async ({
   page,
   bankData,
 }) => {
@@ -702,10 +699,10 @@ test('a category whose spending is rate-limited while its history fails says how
     then: (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
   });
   page.on('request', (request) => {
-    if (request.url().includes('/bank-transactions/cash-flow?') && ++serverErrors === 4)
+    if (request.url().includes('/bank-transactions/spending-pace?') && ++serverErrors === 4)
       releaseBreakdown();
   });
-  await errorReply(page, '**/bank-transactions/cash-flow?**', {
+  await errorReply(page, '**/bank-transactions/spending-pace?**', {
     body: {statusCode: 500, message: 'Synthetic server error'},
   });
   await page.goto('/trends/categories/GROCERIES');

@@ -27,7 +27,14 @@ import {
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  layoutShifts,
+  storeTheme,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -494,7 +501,7 @@ test.describe('an account without bank sync', () => {
     await withoutBankSync(page);
   });
 
-  test("leads from Connect a bank on Accounts and in Add data to Plan at 320px, ignores a bank's return, and asks nothing of banks", async ({
+  test("says in Add data that bank sync isn't available at 320px with nothing moving once importing is known to be on, ignores a bank's return, and asks nothing of banks", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -503,6 +510,7 @@ test.describe('an account without bank sync', () => {
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
     const addData = addDataPage(page);
+    const importFile = addData.root.getByRole('button', {name: 'Import a statement file'});
     try {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
@@ -510,7 +518,14 @@ test.describe('an account without bank sync', () => {
       await expectNoHorizontalOverflow(page);
       await page.getByRole('button', {name: 'Add data'}).first().click();
       await addData.connect.click();
-      await expect(page).toHaveURL(/\/settings\/plan$/);
+      await expect(addData.noBankSync).toBeVisible();
+      await animationsSettled(addData.root);
+      await expect(importFile).toHaveCount(0);
+      const before = await boxOf(addData.noBankSync);
+      release();
+      await expect(importFile).toBeVisible();
+      await expect(addData.root).toContainText('You can import statement files until then.');
+      expect(layoutShifts(before, await boxOf(addData.noBankSync))).toEqual([]);
       await expectNoHorizontalOverflow(page);
     } finally {
       release();

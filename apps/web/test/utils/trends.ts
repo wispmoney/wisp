@@ -79,8 +79,18 @@ export async function expectViewed(
 }
 export const breakdownRows = (page: Page, name: 'From whom' | 'In and out' | 'By account') =>
   page.getByRole('region', {name}).getByRole('listitem');
-export const categoryFigures = (page: Page) =>
-  page.getByRole('region', {name: 'Spending'}).getByRole('term').locator('..');
+export function categorySpent(page: Page) {
+  const region = page.getByRole('region', {name: 'Spending', exact: true});
+  const paragraphs = region.getByRole('paragraph');
+  return {
+    region,
+    label: paragraphs.filter({hasText: /^Spent/}),
+    amount: paragraphs.filter({hasText: /^[€$]/}),
+    average: paragraphs.filter({hasText: /^Average month/}),
+    bars: region.getByRole('slider', {name: /^Spent per (month|year), /}),
+  };
+}
+export const categoryPeriods = (page: Page) => page.getByRole('tablist', {name: 'Period'});
 export const byCategory = (page: Page) => page.getByRole('region', {name: 'By category'});
 export const categoryRows = (page: Page) => byCategory(page).getByRole('listitem');
 export const byMerchant = (page: Page) => page.getByRole('region', {name: 'By merchant'});

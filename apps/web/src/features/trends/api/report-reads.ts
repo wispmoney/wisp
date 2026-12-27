@@ -1,11 +1,14 @@
 import {type UseQueryResult, queryOptions, useQuery} from '@tanstack/react-query';
 import {
   type BalanceTrendInterval,
+  type BankTransactionCategoryFilterValue,
   type CashFlowInterval,
   MERCHANT_RANKING_MAX_LIMIT,
+  type MerchantGroupsQuery,
   type ScopedBankBalanceTrend,
   type ScopedBankTransactionBreakdown,
   type ScopedBankTransactionSummary,
+  type ScopedMerchantGroupsResponse,
   type ScopedMerchantRanking,
   type ScopedPeriodSpending,
   type ScopedTagSpending,
@@ -17,6 +20,7 @@ import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, scopedRead} from '@/features/banking/api/report-scope';
 import {api} from '@/utils/api';
 
+import type {CategoryPeriod} from '../utils/category-periods';
 import {knownBalances} from '../utils/known-balances';
 import {useFiguresAccepted} from './use-figures-accepted';
 
@@ -99,6 +103,67 @@ export const useBalance = (asOf: string, choice: ReportChoice, interval: Balance
   useAcceptedAnswer(
     useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances}),
     ({days}) => days.length > 0,
+  );
+
+const categoryHistoryQuery = (
+  asOf: string,
+  accounts: string[] | undefined,
+  period: CategoryPeriod,
+) => {
+  const {start, end} = period;
+  const choice: ReportChoice = {accounts, period: period.opened?.query};
+  const range = {from: start, to: end < asOf ? end : asOf};
+  return queryOptions({
+    queryKey: dashboardQueryKeys.categoryHistory(asOf, choice, range),
+    queryFn: () =>
+      api.get<ScopedBankTransactionBreakdown>(
+        scopedRead('/bank-transactions/breakdown', asOf, choice, {
+          interval: 'month',
+          by: 'category',
+          ...(!choice.period && range),
+        }),
+      ),
+    ...FRESHNESS,
+  });
+};
+
+export const useCategoryHistory = (
+  asOf: string,
+  accounts: string[] | undefined,
+  period: CategoryPeriod,
+) =>
+  useAcceptedAnswer(useQuery(categoryHistoryQuery(asOf, accounts, period)), ({periods}) =>
+    periods.some(({total}) => total !== null),
+  );
+
+const TOP_MERCHANTS = 6;
+
+const categoryMerchantsQuery = (
+  asOf: string,
+  accounts: string[] | undefined,
+  category: BankTransactionCategoryFilterValue,
+  range: {from: string; to: string} | undefined,
+) =>
+  queryOptions({
+    queryKey: merchantQueryKeys.inCategory(category, asOf, accounts, range),
+    queryFn: () =>
+      api.get<ScopedMerchantGroupsResponse>(
+        scopedRead('/merchants', asOf, {accounts, period: undefined}, {
+          ...range,
+          category,
+          limit: String(TOP_MERCHANTS),
+        } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit'>, string>),
+      ),
+    enabled: range !== undefined,
+    ...FRESHNESS,
+  });
+
+export const useCategoryMerchants = (
+  ...[asOf, accounts, category, range]: Parameters<typeof categoryMerchantsQuery>
+) =>
+  useAcceptedAnswer(
+    useQuery(categoryMerchantsQuery(asOf, accounts, category, range)),
+    ({merchants}) => merchants.length > 0,
   );
 
 export const useSources = (asOf: string, choice: ReportChoice, interval: CashFlowInterval) =>

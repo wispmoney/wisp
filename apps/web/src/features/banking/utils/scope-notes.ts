@@ -5,7 +5,7 @@ import {
   type ReportScope,
 } from '@wisp/contracts';
 
-import {dayLabel, daysAfter, rangeLabel} from '@/utils/day-labels';
+import {datedRangeLabel, dayLabel, daysAfter, rangeLabel} from '@/utils/day-labels';
 
 export type ScopeNotes = {
   chosen: string[] | undefined;
@@ -114,7 +114,9 @@ type Names = (id: string) => string;
 export const missingDaysNote = (
   {bankAccountId, from, to}: ReportScope['missingDays'][number],
   names: Names,
-) => `${names(bankAccountId)} has no data for ${rangeLabel(from, to)}`;
+  today?: string,
+) =>
+  `${names(bankAccountId)} has no data for ${today ? datedRangeLabel(from, to, today) : rangeLabel(from, to)}`;
 
 export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
   missingDays.map((run) => missingDaysNote(run, names)).join('. ');
@@ -122,4 +124,14 @@ export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names:
 export const newAccountNote = (
   {bankAccountId, coveredFrom}: ReportScope['newAccounts'][number],
   names: Names,
-) => `${names(bankAccountId)} counts from ${dayLabel(coveredFrom)}`;
+  today?: string,
+) =>
+  `${names(bankAccountId)} counts from ${today ? datedRangeLabel(coveredFrom, coveredFrom, today) : dayLabel(coveredFrom)}`;
+
+export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportScope) {
+  const starts = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
+  const empty = outOfDate.filter(({coveredThrough}) => coveredThrough === null);
+  const isEveryStartNew = newAccounts.length + empty.length === bankAccountIds.length;
+  const dataStart = isEveryStartNew ? starts[0] : '';
+  return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
+}
