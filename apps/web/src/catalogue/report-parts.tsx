@@ -214,6 +214,21 @@ const PAYMENTS = (
   values: [cents],
 }));
 
+const named = (
+  names: string[],
+  by: 'month' | 'year',
+  figures = 1,
+  last: 'so-far' | 'partly-covered' = 'so-far',
+) =>
+  names.map((name, index): PeriodBar => ({
+    key: name,
+    tick: by === 'year' ? name : name.slice(3, 6),
+    name,
+    state: index === names.length - 1 ? last : 'complete',
+    values: Array.from({length: figures}, (_, i) => 98_000 + index * 11_000 + i * 60_000),
+    link,
+  }));
+
 const BARS: {
   state: string;
   bars: PeriodBar[] | undefined;
@@ -226,6 +241,20 @@ const BARS: {
 }[] = [
   {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
   {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
+  {
+    state: 'Long names of months',
+    bars: named(['25 Dec 2025 – 24 Jan 2026', '25 Jan – 24 Feb', '25 Feb – 24 Mar'], 'month'),
+  },
+  {
+    state: 'Long names with money out and in',
+    bars: named(['25 Dec 2025 – 24 Jan 2026', '25 Jan – 24 Feb', '25 Feb – 24 Mar'], 'month', 2),
+    series: [OUT, IN],
+  },
+  {
+    state: 'A year with missing days',
+    bars: named(['2024', '2025', '2026'], 'year', 1, 'partly-covered'),
+    by: 'year',
+  },
   {state: 'No periods', bars: [], usual: {label: 'Average month', cents: null}},
   {state: 'One payment', bars: monthBars([[1_299]])},
   {

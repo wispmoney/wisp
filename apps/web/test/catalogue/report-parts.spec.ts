@@ -528,8 +528,16 @@ for (const width of [320, 390, 1280])
     await page.setViewportSize({width, height: 800});
     await openCatalogue(page, {sections: ['period-bars']});
     const table = layer(page).getByRole('table');
-    for (const state of ['Every state', 'Twelve months, money out and in']) {
-      await bars(page, state).getByRole('button', {name: 'Month by month'}).click();
+    for (const state of [
+      'Every state',
+      'Twelve months, money out and in',
+      'Long names of months',
+      'Long names with money out and in',
+      'A year with missing days',
+    ]) {
+      await bars(page, state)
+        .getByRole('button', {name: /^(Month by month|Year by year)$/})
+        .click();
       await animationsSettled(layer(page));
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
@@ -549,7 +557,7 @@ for (const width of [320, 390, 1280])
                 return {height: Math.round(row.getBoundingClientRect().height), isApart};
               }),
             );
-          expect(rows.length).toBeGreaterThan(4);
+          expect(rows.length).toBeGreaterThan(2);
           expect(new Set(rows.map((row) => JSON.stringify(row)))).toEqual(
             new Set([JSON.stringify({height: rows[0].height, isApart: true})]),
           );

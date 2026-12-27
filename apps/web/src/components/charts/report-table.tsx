@@ -1,6 +1,8 @@
 import {Link} from '@tanstack/react-router';
+import {type CSSProperties, useRef, useState} from 'react';
 
 import {Figure} from '@/components/core/figure';
+import {useMeasured} from '@/components/core/use-measured';
 import {cn} from '@/utils/cn';
 import {type FigureText, measured} from '@/utils/figure-text';
 
@@ -31,32 +33,11 @@ const ROW =
 const PRESSED_ROW =
   'pointer-coarse:gap-y-press-gap pointer-coarse:[--day-space:calc(var(--spacing-press-gap)/2)]';
 const NAME = 'absolute top-(--day-space) left-0 text-left font-normal';
-const DAY_ROOM = {row: 'pl-14.5', name: undefined};
-const PERIOD_ROOMS = [
-  {letters: 17, row: 'pl-33', name: 'w-31'},
-  {letters: 23, row: 'pl-38', name: 'w-36'},
-] as const;
+const DAY_ROOM = 'pl-14.5';
 const NAME_ABOVE = {
-  always: {
-    row: 'pl-0',
-    name: 'static col-span-full w-auto',
-    pressedRow: 'pointer-coarse:gap-y-0 pointer-coarse:pb-0 pointer-coarse:[&>td]:my-(--day-space)',
-    pressedName: 'pointer-coarse:-mb-(--day-space)',
-  },
-  two: {
-    row: '@max-phone:pl-0',
-    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto',
-    pressedRow:
-      'pointer-coarse:@max-phone:gap-y-0 pointer-coarse:@max-phone:pb-0 pointer-coarse:@max-phone:[&>td]:my-(--day-space)',
-    pressedName: 'pointer-coarse:@max-phone:-mb-(--day-space)',
-  },
-  three: {
-    row: '@max-sm:pl-0',
-    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto',
-    pressedRow:
-      'pointer-coarse:@max-sm:gap-y-0 pointer-coarse:@max-sm:pb-0 pointer-coarse:@max-sm:[&>td]:my-(--day-space)',
-    pressedName: 'pointer-coarse:@max-sm:-mb-(--day-space)',
-  },
+  name: 'static col-span-full w-auto',
+  pressedRow: 'pointer-coarse:gap-y-0 pointer-coarse:pb-0 pointer-coarse:[&>td]:my-(--day-space)',
+  pressedName: 'pointer-coarse:-mb-(--day-space)',
 } as const;
 const HEAD = 'text-right font-normal';
 const HEAD_LETTER = 0.48;
@@ -69,15 +50,52 @@ export const DetailedName = ({name, detail}: Pick<ReportRow, 'name' | 'detail'>)
   </>
 );
 
-function nameLayout(room: 'day' | 'period', columns: number, rows: ReportRow[]) {
-  if (room === 'day') return {beside: DAY_ROOM, above: undefined};
-  const longest = Math.max(
-    0,
-    ...rows.map(({name, detail}) => (detail ? `${name}, ${detail}` : name).length),
+const wordsOf = ({name, detail}: Pick<ReportRow, 'name' | 'detail'>) =>
+  detail ? `${name}, ${detail}` : name;
+
+function useNameRoom(names: string[], isFixed: boolean) {
+  const table = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number>();
+  useMeasured(
+    table,
+    isFixed ? null : names.join('|'),
+    (element) => [...element.querySelectorAll<HTMLElement>('[data-full-size]')],
+    (element, [whole]) => {
+      const {offsetWidth, firstElementChild} = whole as HTMLElement;
+      const isWithRoom = offsetWidth < element.clientWidth;
+      setRoom(isWithRoom ? (firstElementChild as HTMLElement).offsetWidth + 1 : undefined);
+    },
   );
-  const beside = PERIOD_ROOMS.find(({letters}) => longest <= letters);
-  if (!beside) return {beside: undefined, above: NAME_ABOVE.always};
-  return {beside, above: NAME_ABOVE[columns > 2 ? 'three' : 'two']};
+  return {table, room};
+}
+
+function FullSize({
+  names,
+  columns,
+  style,
+}: {
+  names: string[];
+  columns: string[];
+  style: CSSProperties;
+}) {
+  return (
+    <div aria-hidden className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
+      <div
+        data-full-size=''
+        style={style}
+        className='flex w-max gap-x-1.5 whitespace-nowrap figure'
+      >
+        <span className='grid pr-0.5 *:[grid-area:1/1]'>
+          {names.map((words) => (
+            <span key={words} data-words={words} className='after:content-[attr(data-words)]' />
+          ))}
+        </span>
+        {columns.map((column) => (
+          <span key={column} className='w-[max(var(--figure-ems)*1em,var(--head-need))]' />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function ReportTable({
@@ -89,28 +107,29 @@ export function ReportTable({
   noData = 'No data',
   'data-testid': testId,
 }: ReportTableProps) {
-  const {beside, above} = nameLayout(names.room, columns.length, rows);
+  const isDays = names.room === 'day';
+  const words = [...new Set([names.label, ...rows.map(wordsOf)])];
+  const {table, room} = useNameRoom(words, isDays);
+  const above = isDays || room !== undefined ? undefined : NAME_ABOVE;
   const headLetters = Math.max(...columns.map((column) => column.length));
+  const needs = {...measured(longest), '--head-need': `${headLetters * HEAD_LETTER}em`};
   const row = {
     role: 'row',
     style: {
-      ...measured(longest),
-      '--head-need': `${headLetters * HEAD_LETTER}em`,
+      ...needs,
+      paddingLeft: room,
       '--column-share': `calc((100% - ${columns.length - 1} * var(--column-gap)) / ${columns.length} - 0.5px)`,
     },
   };
-  const name = cn(NAME, beside?.name, above?.name);
+  const name = {className: cn(NAME, above?.name), style: {width: room}};
   return (
-    <div className='@container'>
-      <table
-        role='table'
-        className='flex w-full flex-col font-text text-detail text-ink'
-        data-testid={testId}
-      >
+    <div ref={table} className='@container relative font-text text-detail'>
+      {!isDays && <FullSize names={words} columns={columns} style={needs} />}
+      <table role='table' className='flex w-full flex-col text-ink' data-testid={testId}>
         <caption className='sr-only'>{caption}</caption>
         <thead role='rowgroup' className='text-ink-quiet'>
-          <tr {...row} className={cn(ROW, beside?.row, above?.row)}>
-            <th role='columnheader' scope='col' className={name}>
+          <tr {...row} className={cn(ROW, isDays && DAY_ROOM)}>
+            <th role='columnheader' scope='col' {...name}>
               {names.label}
             </th>
             {columns.map((column) => (
@@ -125,9 +144,14 @@ export function ReportTable({
             <tr
               key={key}
               {...row}
-              className={cn(ROW, PRESSED_ROW, beside?.row, above?.row, above?.pressedRow)}
+              className={cn(ROW, PRESSED_ROW, isDays && DAY_ROOM, above?.pressedRow)}
             >
-              <th role='rowheader' scope='row' className={cn(name, above?.pressedName)}>
+              <th
+                role='rowheader'
+                scope='row'
+                className={cn(name.className, above?.pressedName)}
+                style={name.style}
+              >
                 {spokenName ? (
                   <>
                     <span aria-hidden>{shown}</span>

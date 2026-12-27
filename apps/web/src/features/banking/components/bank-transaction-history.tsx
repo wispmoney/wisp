@@ -31,8 +31,8 @@ import {
 } from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useLocalDate} from '@/hooks/use-local-date';
-import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -484,7 +484,7 @@ function MonthChart({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   const figuresCurrency = useFiguresCurrency(merchant);
-  const calendar = {today: useLocalDate(), startDay: useMonthStartDay()};
+  const calendar = useCalendar();
   const {
     data: periods,
     isPlaceholderData,
