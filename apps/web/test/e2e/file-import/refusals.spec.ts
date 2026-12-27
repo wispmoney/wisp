@@ -69,7 +69,7 @@ test.describe('files an import refuses', () => {
     await chooser;
     await files.fileInput.setInputFiles([APRIL]);
     await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(previews).toBe(2);
     expect(uploads).toBe(1);
   });
@@ -117,7 +117,7 @@ test.describe('files an import refuses', () => {
       country: 'NL',
       fileTypes: ['excel'],
     } satisfies CreateBankRequest);
-    await files.done.click();
+    await files.sheet.getByRole('button', {name: 'Done'}).click();
 
     await files.open();
     await chooseFile();

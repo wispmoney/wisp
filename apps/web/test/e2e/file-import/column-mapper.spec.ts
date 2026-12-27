@@ -190,7 +190,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await check.confirm.click();
     await importFound(dialog);
 
-    await expect(toasts(page)).toContainText('Imported 2 files');
+    await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeFocused();
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
     expect([...api.previews, ...api.uploads].map((request) => sentForm(request).files)).toEqual([
       ['statement-april.xml', 'export-example.csv'],
@@ -313,7 +313,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await confirm.click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(api.confirms).toEqual([
       {bankName: 'Revolut', currency: 'EUR', version: 'proposed'},
       {bankName: 'Example Savings Bank', currency: 'GBP', version: 'proposed'},
@@ -340,7 +340,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await check.confirm.click();
     await expect(failed).toHaveCount(0);
     await importFound(dialog);
-    await expect(toasts(page)).toContainText('Imported 2 files');
+    await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeFocused();
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
@@ -403,7 +403,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await check.confirm.click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 

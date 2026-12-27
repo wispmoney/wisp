@@ -24,3 +24,5 @@ export const TEXT_STATES =
 export const TEXT_VARIANT = cn(TEXT_LOOK, TEXT_STATES);
 
 export const TEXT_ROOM = 'min-h-link';
+
+export const HOLDS_FOCUS = 'rounded-focus focus-ring focus-outside';

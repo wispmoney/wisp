@@ -1,4 +1,4 @@
-import {isCancelledError, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
   BankConnection,
   BankImportAccountQuestion,
@@ -13,12 +13,23 @@ import type {
 import {useCallback, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
+import {
+  bankConnectionsQueryOptions,
+  readBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
+import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {HttpError, NetworkError, SessionChangedError, errorCode, wasToasted} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  errorCode,
+  isReportedElsewhere,
+  wasToasted,
+} from '@/utils/api';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -31,6 +42,7 @@ import {
 } from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
 import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
+import type {DuplicateAnswers} from '../utils/duplicate-answers';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
 import {summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
@@ -83,6 +95,13 @@ type ChooseStep = {
   lost?: boolean;
 };
 
+type ReviewStep = {
+  kind: 'review';
+  summary: BankImportSummary;
+  at: number;
+  answers: DuplicateAnswers;
+};
+
 export type ReadingFrom = {answered?: QuestionStep | ColumnsStep; from?: ChooseStep};
 
 export type ImportStep =
@@ -95,12 +114,12 @@ export type ImportStep =
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | ColumnsStep
   | ChangeColumnsStep
-  | {kind: 'summary'; summary: BankImportSummary}
-  | {kind: 'review'; summary: BankImportSummary; count: number}
+  | {kind: 'summary'; summary: BankImportSummary; said?: string}
+  | ReviewStep
   | {kind: 'remove'; summary: BankImportSummary}
   | {kind: 'tell'; back: ChooseStep}
   | {kind: 'told'}
-  | {kind: 'opening'; to: OpenedAt; importId: string; error?: unknown};
+  | {kind: 'opening'; to: OpenedAt; importId: string; question?: number; error?: unknown};
 
 type OpenedAt = 'summary' | 'duplicates' | 'remove';
 
@@ -264,8 +283,11 @@ export function useFileImport(place: ImportPlace) {
         putImported(null);
         return advance(next);
       }
+      const shown = importedRef.current;
+      const goesOn = shown?.kind === 'review' && next.kind === 'review' && next.at > shown.at;
       putImported(next);
-      if (openRef.current) place.show(importAddress(next, null));
+      if (openRef.current)
+        place.show(importAddress(next, null), goesOn ? {replace: false} : undefined);
     },
     [advance, place, putImported],
   );
@@ -282,6 +304,7 @@ export function useFileImport(place: ImportPlace) {
   const {importFiles} = useImportFiles();
   const {previewFiles} = usePreviewFiles();
   const {updateBankAccount} = useUpdateBankAccount();
+  const readConnections = useAwaitedRead(readBankConnections);
   const {proposeLayout} = useProposeLayout();
   const {correctLayout} = useCorrectLayout();
   const {confirmLayout} = useConfirmLayout();
@@ -434,10 +457,9 @@ export function useFileImport(place: ImportPlace) {
       if (renames.length === 0) return;
       let connections: BankConnection[] = [];
       try {
-        connections = await queryClient.fetchQuery(bankConnectionsQueryOptions);
+        connections = await readConnections();
       } catch (error) {
-        if (isCancelledError(error) || error instanceof SessionChangedError || wasToasted(error))
-          return;
+        if (isReportedElsewhere(error)) return;
       }
       const known = accountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
       await Promise.all(
@@ -459,7 +481,7 @@ export function useFileImport(place: ImportPlace) {
         }),
       );
     },
-    [queryClient, updateBankAccount],
+    [readConnections, updateBankAccount],
   );
 
   const importFound = useCallback(
@@ -483,18 +505,13 @@ export function useFileImport(place: ImportPlace) {
         });
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
-        const fillsShownHome = buildingHome(importing, firstRunRef.current) !== null;
-        if (fillsShownHome)
+        if (buildingHome(importing, firstRunRef.current))
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();
         const isShown = showsCurrent();
         putCurrent(START);
         const done: ImportStep = {kind: 'summary', summary};
-        if (isShown && !fillsShownHome) return setStep(done);
-        if (isShown) {
-          setOpen(false);
-          place.close();
-        }
+        if (isShown) return setStep(done);
         notice(summaryTitle(summary), {
           id: `bank-import-${summary.id}`,
           action: {label: 'View', run: () => show(done)},
@@ -518,11 +535,9 @@ export function useFileImport(place: ImportPlace) {
       importFiles,
       mapper,
       nameAccounts,
-      place,
       putCurrent,
       queryClient,
       reopen,
-      setOpen,
       setStep,
       show,
       showFailed,
@@ -727,8 +742,8 @@ export function useFileImport(place: ImportPlace) {
   }, [place, setOpen]);
 
   const openImported = useCallback(
-    async (to: OpenedAt, importId: string) => {
-      const opening: ImportedStep = {kind: 'opening', to, importId};
+    async (to: OpenedAt, importId: string, question?: number) => {
+      const opening: ImportedStep = {kind: 'opening', to, importId, question};
       putImported(opening);
       const isWaiting = () => importedRef.current === opening;
       try {
@@ -738,7 +753,7 @@ export function useFileImport(place: ImportPlace) {
         if (!summary) return miss();
         if (to === 'remove') return putImported({kind: 'remove', summary});
         if (to === 'duplicates' && summary.rowsDoubtful > 0)
-          return putImported({kind: 'review', summary, count: summary.rowsDoubtful});
+          return putImported({kind: 'review', summary, at: question ?? 1, answers: {}});
         setStep({kind: 'summary', summary});
       } catch (error) {
         if (isWaiting()) putImported({...opening, error});
@@ -749,14 +764,16 @@ export function useFileImport(place: ImportPlace) {
 
   const follow = useCallback(
     (address: ImportAddress) => {
-      const {step: to, bank, import: importId} = address;
+      const {step: to, bank, import: importId, question} = address;
       const wasShown = showsCurrent();
       setOpen(true);
       if (to === 'summary' || to === 'duplicates' || to === 'remove') {
         if (!importId) return miss();
         const shown = importedRef.current;
         if (shown && addressKey(importAddress(shown, null)) === addressKey(address)) return;
-        return void openImported(to, importId);
+        if (to === 'duplicates' && shown?.kind === 'review' && shown.summary.id === importId)
+          return putImported({...shown, at: question ?? 1});
+        return void openImported(to, importId, question);
       }
       putImported(null);
       const current = currentRef.current;

@@ -9,6 +9,7 @@ export const bankQueryKeys = {
   connectedBankLogos: ['connected-bank-logos'] as const,
   transaction: (id: string) => ['bank-transaction', id] as const,
   transactionRoot: ['bank-transaction'] as const,
+  decidedRows: (importId: string) => ['bank-transaction', 'decided-rows', importId] as const,
   transactions: (filters: BankTransactionFilterParams, sort: BankTransactionSortParams) =>
     ['bank-transactions', 'ledger', filters, sort] as const,
   transactionsRoot: ['bank-transactions'] as const,

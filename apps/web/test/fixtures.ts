@@ -145,6 +145,7 @@ export {accountDeletion} from './parts/account-deletion';
 export {accountsPage} from './parts/accounts-page';
 export {addDataPage} from './parts/add-data-page';
 export {categorizeWalk} from './parts/categorize-walk';
+export {duplicates} from './parts/duplicates';
 export {filterPanel} from './parts/filter-panel';
 export {home, onlyMainAccount} from './parts/home';
 export {loginForm} from './parts/login-form';

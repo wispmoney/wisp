@@ -1,6 +1,6 @@
 # Frontend conventions
 
-Rules the frontend code follows but does not state. What screens show is in `PRODUCT.md`, how they look and behave in `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
+Rules the frontend code follows but does not state. What screens show: `PRODUCT.md`; how they look and behave: `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
 
 ## Layers
 
@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
+- Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps: "Older parts".
 
 ## Feedback: one message per event
 
@@ -93,7 +93,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
 - A long list asks for more rows before its end shows, where a failed page offers another try. One loaded whole uses `LoadedListEnd` with `useGrownList`. A failed first page shows the list's error state. Older lists: `LoadMore`.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
-- Optional columns keep their grid track, so the next column has the same x in every row.
+- Optional columns keep their grid track, so the next column's x never changes.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
 
 ## Interaction feedback and motion
@@ -123,11 +123,12 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Copy
 
-Every text a person reads follows `docs/wording.md` at the repository root.
+Every text a person reads follows the repository's `docs/wording.md`.
 
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
+- `src/hooks/use-grown-list.ts` keeps a list's loaded length in the history entry.
 - An opened item (a transaction, a merchant) lives in search: push from another page, `replace` when switching.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
@@ -140,14 +141,15 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refreshing goes by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
-- Spending's reads on Home and Trends (the figures and the days covered) poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch. Other sections have a timer of their own.
+- Spending's reads on Home and Trends (the figures and the days covered) poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly, as its retry drops the oldest view when a save throws.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Categorize reads under its own root, one key per opening: a changed currency drops those reads, a saved transaction doesn't.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.
-- `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
+- A read that a write waits for runs in its mutation or `useAwaitedRead`: a query pauses offline, a bare request misses an ended session.
+- `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (as in `src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.
 
 ## Older parts
@@ -160,5 +162,4 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
-- Drawer content hides vaul's `::after` filler, which creates empty scroll space.
 - Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

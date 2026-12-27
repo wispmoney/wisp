@@ -1,5 +1,12 @@
-import type {BankImportAccount, BankImportSummary} from '@wisp/contracts';
-import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
+import type {BankImportSummary} from '@wisp/contracts';
+import {
+  differenceInCalendarMonths,
+  format,
+  isThisYear,
+  isToday,
+  isYesterday,
+  parseISO,
+} from 'date-fns';
 
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -72,8 +79,29 @@ export function missingAmount(amount: string, currency: string) {
   return `${formatCurrency(Number(amount), currency)} not in Wisp`;
 }
 
-export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount'>) {
-  return `Imported ${plural(summary.filesCount, 'file')}`;
+export function summaryTitle({filesCount}: Pick<BankImportSummary, 'filesCount'>) {
+  return filesCount === 1 ? 'Statement imported' : 'Statements imported';
+}
+
+const monthsIn = (from: string, to: string) =>
+  differenceInCalendarMonths(parseISO(to), parseISO(from)) + 1;
+
+export function summaryLine(
+  summary: Pick<
+    BankImportSummary,
+    'rowsAdded' | 'rowsAlreadyPresent' | 'rowsDoubtful' | 'dateFrom' | 'dateTo'
+  >,
+) {
+  const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, dateFrom, dateTo} = summary;
+  if (rowsAdded > 0) {
+    const months = dateFrom && dateTo ? monthsIn(dateFrom, dateTo) : 1;
+    const added = plural(rowsAdded, 'transaction');
+    return months > 1 ? `${added} from ${formatCount(months)} months` : added;
+  }
+  if (rowsDoubtful > 0) return 'Nothing new until you answer';
+  return rowsAlreadyPresent > 0
+    ? `Nothing new, ${plural(rowsAlreadyPresent, 'transaction')} already in Wisp`
+    : 'Nothing new';
 }
 
 export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
@@ -87,46 +115,31 @@ export function possibleDuplicates(count: number) {
 }
 
 export function removeDescription(
-  summary: Pick<BankImportSummary, 'rowsAdded' | 'accounts'>,
-  {
-    intoSyncedAccount,
-    nameOf,
-    remindedOf = () => false,
-  }: {
-    intoSyncedAccount: boolean;
-    nameOf: (account: BankImportAccount) => string;
-    remindedOf?: (account: BankImportAccount) => boolean;
-  },
+  {rowsAdded}: Pick<BankImportSummary, 'rowsAdded'>,
+  {intoSyncedAccount}: {intoSyncedAccount: boolean},
 ) {
-  const added = summary.rowsAdded;
-  const accounts = summary.accounts.filter((account) => account.removedWithImport);
-  const removed = accounts.map(nameOf);
-  const reminded = accounts.filter(remindedOf).map(nameOf);
   return [
-    removedRows(added),
-    intoSyncedAccount && added > 0 && 'Any that bank sync has picked up since then are kept.',
-    removed.length === 1 &&
-      (reminded.length === 1
-        ? `${removed[0]} and its monthly import reminder are removed with it.`
-        : `${removed[0]} is removed with it.`),
-    removed.length > 1 && `${listNames(removed)} are removed with it.`,
-    removed.length > 1 &&
-      reminded.length === 1 &&
-      `The monthly import reminder for ${reminded[0]} stops too.`,
-    removed.length > 1 &&
-      reminded.length > 1 &&
-      `The monthly import reminders for ${listNames(reminded)} stop too.`,
+    removedRows(rowsAdded),
+    intoSyncedAccount && rowsAdded > 0 && 'Any that bank sync has picked up since then are kept.',
   ]
     .filter(Boolean)
     .join(' ');
 }
 
-function listNames(names: string[]) {
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+const nameList = (names: readonly string[]) =>
+  `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+export function stoppedReminders(reminded: readonly string[], removed: number) {
+  if (reminded.length === 0) return null;
+  if (removed === 1) return 'Its monthly import reminder stops too.';
+  if (reminded.length === removed) return 'Their monthly import reminders stop too.';
+  return reminded.length === 1
+    ? `The monthly import reminder of ${reminded[0]} stops too.`
+    : `The monthly import reminders of ${nameList(reminded)} stop too.`;
 }
 
 function removedRows(added: number) {
   if (added === 0) return 'It added no transactions, so none are removed.';
-  if (added === 1) return 'This removes the transaction it added.';
-  return `This removes the ${plural(added, 'transaction')} it added.`;
+  if (added === 1) return 'This removes the transaction it added, and any changes you made to it.';
+  return `This removes the ${plural(added, 'transaction')} it added, and any changes you made to them.`;
 }

@@ -3,7 +3,7 @@ import {
   type BankImportLayoutProposal,
   type ConfirmBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {useEffect, useId, useState} from 'react';
+import {useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
@@ -13,7 +13,7 @@ import {SelectField} from '@/components/core/select-field';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
@@ -67,11 +67,10 @@ export function PreviewStep({
   const [isSaving, setIsSaving] = useState(false);
   const [bankRefusal, setBankRefusal] = useState<string>();
   const [refusal, setRefusal] = useState<string>();
-  const {inPlace, giveWay, trackShown, attempt} = useFailureReport(`${SAVE_FAILED}. Try again.`, {
+  const {inPlace, giveWay, attempt} = useFailureInPlace(`${SAVE_FAILED}. Try again.`, {
     toastId: 'bank-import-layout-confirm-failed',
     toast: {title: SAVE_FAILED, description: 'Try again in a moment.'},
   });
-  useEffect(() => trackShown(true), [trackShown]);
   const busy = isSaving || isReading;
   const said = refusal ?? inPlace.text;
   const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
