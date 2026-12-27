@@ -210,6 +210,20 @@ test.describe('logging in again after the session expired', () => {
     ).not.toContain('coffee');
   });
 
+  test('someone else who logs in where a Settings form was open gets that Settings page, without the form', async ({
+    page,
+    request,
+    freshAccount: _account,
+  }) => {
+    const other = await createVerifiedAccount(request);
+    await page.goto('/settings/profile?form=change-email');
+    await expect(profileSettings(page).emailForm).toBeVisible();
+    await expire(page);
+    await loginForm(page).submitWith(other.email, other.password);
+    await expect(settingsDialog(page).root).toContainText(other.email);
+    await expect(page).toHaveURL('/settings/profile');
+  });
+
   test('a tab that another tab logged out returns to its own page', async ({
     page,
     context,

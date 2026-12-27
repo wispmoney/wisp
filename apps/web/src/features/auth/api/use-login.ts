@@ -5,7 +5,7 @@ import type {Account, LogInRequest} from '@wisp/contracts';
 import {OPENED_BY_ADDRESS} from '@/hooks/use-bank-transaction-inspector';
 import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
-import {returnPageOf} from '@/utils/return-page';
+import {returnAddressOf} from '@/utils/return-page';
 
 import {rememberSignUpPassword} from '../utils/sign-up-password';
 
@@ -23,7 +23,7 @@ export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
     },
     onSuccess: async (account, {password}) => {
       await onAccepted();
-      const returnPage = returnPageOf(account.id);
+      const returnAddress = returnAddressOf(account.id);
       signIn(account);
 
       if (!account.isEmailVerified) {
@@ -31,9 +31,9 @@ export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
         return navigate({to: '/verify-email', search: {email: account.email}, replace: true});
       }
       if (redirectTo) return navigate({href: redirectTo, replace: true});
-      if (!returnPage) return navigate({to: '/', replace: true});
+      if (!returnAddress) return navigate({to: '/', replace: true});
       return navigate({
-        href: returnPage.href,
+        href: returnAddress,
         state: {transactionOpenedAt: OPENED_BY_ADDRESS},
         replace: true,
       });
