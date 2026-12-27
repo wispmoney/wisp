@@ -16,7 +16,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountName, accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
 
 import {accountQuestionKey} from '../utils/refusal-copy';
-import {PreviewRows} from './layout-preview';
+import {PreviewRows} from './preview-rows';
 import {useKnownAccounts} from './use-known-accounts';
 
 const NEW_ACCOUNT = 'new';

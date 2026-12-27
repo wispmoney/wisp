@@ -24,7 +24,7 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
-import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
+import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
@@ -512,6 +512,8 @@ function Ways() {
   );
 }
 
+const ROWS_HINT = `These are the first rows of ${LONG_NAME}, as they would be imported.`;
+
 function FileParts() {
   return (
     <Specimens>
@@ -648,6 +650,22 @@ function FileParts() {
         <div data-sample='step-hint'>
           <StepHint icon={<Info aria-hidden />}>
             If you open the file in Excel, don&apos;t save it. Excel can change the dates.
+          </StepHint>
+        </div>
+        <div data-sample='step-action'>
+          <StepAction message={{kind: 'failure', text: "Couldn't read the file. Try again."}}>
+            <Button>Show the rows</Button>
+          </StepAction>
+        </div>
+        <div data-sample='step-hint-working'>
+          <StepHint working>Reading the file…</StepHint>
+        </div>
+        <div data-sample='step-hint-plain'>
+          <StepHint>{ROWS_HINT}</StepHint>
+        </div>
+        <div data-sample='step-hint-room'>
+          <StepHint working keepsRoomFor={ROWS_HINT}>
+            Reading the file…
           </StepHint>
         </div>
       </Specimen>

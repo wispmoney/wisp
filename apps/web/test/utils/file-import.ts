@@ -3,7 +3,6 @@ import type {
   AddBankImportNeverSentRowsRequest,
   BankAccount,
   BankConnection,
-  BankImportBanks,
   BankImportDecidedRow,
   BankImportDoubtfulCandidate,
   BankImportDoubtfulRow,
@@ -25,7 +24,7 @@ import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
 import {addDataPage} from '../parts/add-data-page';
 import {sidebar} from '../parts/sidebar';
-import {fulfillError, fulfillJson, holdRequests} from './api-mocks';
+import {fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -33,7 +32,6 @@ export const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 export const FILE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000401';
 
 export const LAYOUT_ID = '00000000-0000-4000-8000-000000000601';
-export const KNOWN_BANKS = ['ABN AMRO', 'Example Bank', 'ING'];
 export const RESERVED_BANK_NAME =
   "Revolut's own exports already import into your Revolut accounts. Name this bank differently.";
 
@@ -114,8 +112,8 @@ export type ImportApi = {
   added: Set<string>;
   removals: string[];
   proposals: Request[];
+  corrections: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
-  banksReads: number;
   rejects: string[];
   layouts: BankImportLayout[];
   removed: string[];
@@ -180,9 +178,9 @@ export async function mockFileImport(
     failAdds = {},
     mapper = false,
     proposals = [],
+    corrections = [],
     layouts = [],
-    banks = KNOWN_BANKS,
-    banksFailures = 0,
+    confirmRefusals = [],
   }: {
     imports?: BankImportSummary[];
     uploads?: UploadAnswer[];
@@ -193,9 +191,9 @@ export async function mockFileImport(
     failAdds?: Record<number, number>;
     mapper?: boolean;
     proposals?: ((route: Route) => Promise<void>)[];
+    corrections?: ((route: Route) => Promise<void>)[];
     layouts?: BankImportLayout[];
-    banks?: string[];
-    banksFailures?: number;
+    confirmRefusals?: ((route: Route) => Promise<void>)[];
   } = {},
 ) {
   const api: ImportApi = {
@@ -208,8 +206,8 @@ export async function mockFileImport(
     neverSentReads: 0,
     removals: [],
     proposals: [],
+    corrections: [],
     confirms: [],
-    banksReads: 0,
     rejects: [],
     layouts: [...layouts],
     removed: [],
@@ -303,12 +301,17 @@ export async function mockFileImport(
     if (!answer) throw new Error('Unexpected proposal');
     await answer(route);
   });
-  const confirmed = new Set<string>();
-  const proposalOf = (route: Route) =>
-    new URL(route.request().url()).pathname.split('/').slice(-2)[0];
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/confirm`, (route) => {
+  await page.route(`${API_URL}/bank-imports/layout-proposals/*/correct`, async (route) => {
+    api.corrections.push(route.request());
+    const answer = corrections.shift();
+    if (!answer) throw new Error('Unexpected correction');
+    await answer(route);
+  });
+  await page.route(`${API_URL}/bank-imports/layout-proposals/*/confirm`, async (route) => {
     const request = route.request().postDataJSON() as ConfirmBankImportLayoutProposalRequest;
     api.confirms.push(request);
+    const refusal = confirmRefusals.shift();
+    if (refusal) return refusal(route);
     if (request.bankName.trim().toLowerCase() === 'revolut')
       return fulfillJson<BankImportLayoutError>(
         route,
@@ -317,7 +320,6 @@ export async function mockFileImport(
       );
     const layout = {id: LAYOUT_ID, bankName: request.bankName, createdAt: TODAY.toISOString()};
     api.layouts = [layout, ...api.layouts];
-    confirmed.add(proposalOf(route));
     return fulfillJson<BankImportLayout>(route, layout, 201);
   });
   await page.route(`${API_URL}/bank-imports/layout-proposals/*/reject`, (route) => {
@@ -328,17 +330,6 @@ export async function mockFileImport(
   await page.route(`${API_URL}/bank-imports/layouts`, (route) =>
     fulfillJson<BankImportLayout[]>(route, api.layouts),
   );
-  let banksFailed = 0;
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, (route) => {
-    if (route.request().resourceType() === 'document') return route.continue();
-    api.banksReads += 1;
-    if (confirmed.has(proposalOf(route))) return fulfillError(route, 409, 'Conflict');
-    if (banksFailed < banksFailures) {
-      banksFailed += 1;
-      return fulfillError(route, 429, 'Too Many Requests');
-    }
-    return fulfillJson<BankImportBanks>(route, {banks});
-  });
   await page.route(`${API_URL}/bank-imports/layouts/*`, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
     api.removed.push(id);

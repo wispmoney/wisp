@@ -9,13 +9,13 @@ import {usePageQuestion} from '@/components/shared/page-status';
 import {WaitingMessage} from '@/components/shared/waiting-message';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {currencyOptions} from '@/utils/currency-options';
 
 import {
   CURRENCY_SAVE_FAILED,
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
-import {currencyOptions} from '../utils/currency-options';
 
 const codeList = (codes: string[]) =>
   codes.length < 2

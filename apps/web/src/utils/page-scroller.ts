@@ -12,8 +12,8 @@ export function roomToStay(area: HTMLElement | null) {
   const scroller = pageScroller();
   if (!area || !scroller) return 0;
   const {scrollTop, clientHeight, scrollHeight} = scroller;
-  const around = scrollHeight - area.offsetHeight;
-  return Math.max(0, Math.ceil(scrollTop + clientHeight - around));
+  const around = scrollHeight - area.getBoundingClientRect().height;
+  return Math.max(0, scrollTop + clientHeight - around);
 }
 
 const sideScroller = () =>

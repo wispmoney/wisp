@@ -26,6 +26,7 @@ export type LinePoint = {
   value: number | null;
   compared?: number | null;
   carriedOn?: boolean;
+  isBlank?: boolean;
 };
 
 type LineChartProps = ReadingAreaProps & {
@@ -63,7 +64,8 @@ export function LineChart({
   const count = points.length;
   const x = indexScale(count);
   const known = runsOf(points, isKnown);
-  const unknown = count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point));
+  const unknown =
+    count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point) && !point.isBlank);
   const comparedRuns = runsOf(points, ({compared}) => compared != null);
   const pointsOf = (run: {from: number; to: number}, value: (point: LinePoint) => number) =>
     points

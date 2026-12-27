@@ -6,10 +6,10 @@ import {accountsParam, dayParam, periodParams} from '@/features/banking/types/re
 import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
 
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
-const tab = z.literal('cash').optional().catch(undefined);
+const view = z.enum(['income', 'left-over', 'balance']).optional().catch(undefined);
 
 export const trendsSearchSchema = z.object({
-  tab,
+  view,
   ...periodParams,
   accounts: accountsParam,
   compare,
@@ -19,6 +19,7 @@ export const trendsSearchSchema = z.object({
 });
 
 export type TrendsSearch = z.infer<typeof trendsSearchSchema>;
+export type TrendsView = NonNullable<TrendsSearch['view']> | 'spending';
 
 // TanStack Router: parses a search value that looks like a number as one.
 const year = z.number().int().min(1900).max(2099);
@@ -29,7 +30,6 @@ export const trendsSubPageSearchSchema = z.object({
     .optional()
     .catch(undefined),
   compare,
-  tab,
 });
 
 export type TrendsSubPageSearch = z.infer<typeof trendsSubPageSearchSchema>;

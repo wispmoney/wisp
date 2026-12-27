@@ -2088,6 +2088,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
+    {
+      sample: 'select-locked',
+      part: 'button',
+      both: {height: 44, opacity: '0.5'},
+      wide: {height: 36},
+    },
     {sample: 'select-field-saving', part: 'button > span', ...paint('color', INK_QUIET)},
     {
       sample: 'select-field-error',
@@ -2311,6 +2317,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 50, borderRadius: '16px'},
       wide: {height: 42, borderRadius: '9px'},
       ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'tabs-pairs',
+      part: '[role="tablist"]',
+      both: {width: 240, height: 94},
+      wide: {height: 78},
     },
     {
       sample: 'tabs-wrap',
@@ -2662,6 +2674,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
+    {
+      sample: 'property-detail',
+      part: 'label > span:first-child',
+      both: {fontSize: 15.36},
+      wide: {fontSize: 13.76},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'property-detail',
+      part: 'label > span:last-child',
+      both: {fontSize: 12.8, marginTop: 2},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'property-detail', both: {height: 62}},
+    {sample: 'property-group-unruled', part: 'div', both: {borderTopWidth: 0, paddingTop: 10}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'property-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
@@ -2985,17 +3012,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
-    {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row-bones', part: '.grid', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row-bones', part: '.grid > span > span', both: {width: 33, height: 33}},
+    {sample: 'preview-row', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
     {
       sample: 'preview-row',
-      part: 'span:last-child',
+      part: '[data-detail]',
       both: {fontSize: 12.8, fontWeight: '420', lineHeight: 17.28},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'preview-row',
-      part: 'div > span:last-child',
+      part: '.grid > span:last-child',
       both: {fontSize: 14.4, fontWeight: '535', lineHeight: 17.71},
       wide: {fontSize: 13.44, lineHeight: 16.53},
       ...paint('color', INK),
@@ -3060,6 +3089,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Select: [
+    {sample: 'select-detail', part: 'button', both: {height: 44}, wide: {height: 36}},
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:first-of-type',
+      both: {height: 53},
+      wide: {height: 42},
+    },
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:last-of-type',
+      both: {height: 57.33},
+      wide: {height: 56.14},
+    },
     {
       sample: 'select',
       part: 'button',
@@ -3456,6 +3500,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
     {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
+    {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-hint-plain', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-hint-room', part: 'p[role=status]', both: {fontSize: 14.4, paddingBottom: 14}},
+    {
+      sample: 'step-hint-working',
+      part: 'svg',
+      ...paint('color', ACTION),
+    },
   ],
   'Page of steps': [
     {

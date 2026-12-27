@@ -407,7 +407,7 @@ test.describe('a saved layout question, against a mocked API', () => {
           ]);
           return box && tile ? [box.height, tile.width, tile.height] : null;
         })
-        .toEqual([60, 36, 36]);
+        .toEqual([56, 33, 33]);
       await expectNoHorizontalOverflow(page);
     }
     await question.getByText('A new account').click();

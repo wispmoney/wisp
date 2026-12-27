@@ -7,7 +7,7 @@ import {
   formatBankTransactionCategory,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
-import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
+import {signedAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
 export const countLabel = (count: number) =>
@@ -37,12 +37,6 @@ export function shortDate(day: string | null, withYear: boolean) {
   return format(parseISO(day), withYear ? 'd MMM yyyy' : 'd MMM');
 }
 
-export function signedAmount(amount: number, currency: string) {
-  const zero = amountRoundsToZero(amount, currency);
-  const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
-  return !zero && amount > 0 ? `+${text}` : text;
-}
-
 export function summaryFigure(
   {spending, income, net}: Pick<BankTransactionTotals, 'spending' | 'income' | 'net'>,
   currency: string,
@@ -53,6 +47,17 @@ export function summaryFigure(
   if (only === 'INCOME') return {label: 'Received', text: formatMoney(income, currency)};
   return {label: 'Left over', text: signedAmount(Number(net), currency)};
 }
+
+export const missingAmountsOf = ({
+  excluded,
+  baseCurrency,
+}: Pick<BankTransactionTotals, 'excluded' | 'baseCurrency'>) => ({
+  count: excluded.missingBaseAmount,
+  currency: baseCurrency,
+  to: '/transactions' as const,
+  search: (prev: object) => ({...prev, baseAmount: 'MISSING' as const}),
+  'data-testid': 'missing-base-amounts-link',
+});
 
 export type SecondAmount =
   {state: 'known'; label: string; text: string} | {state: 'waiting'; text: string};

@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
 
-import {NEUTRAL_COLOR, OTHER_COLOR} from '../../src/features/trends/utils/money-flow-nodes';
 import {
   type Context,
   type Theme,
@@ -242,24 +241,6 @@ for (const theme of ['light', 'dark'] as const) {
       }),
     );
     expect(failures).toEqual([]);
-  });
-}
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`in the ${theme} theme Cash flow's category colours and greys stand out from the page, "Other" the quieter grey`, () => {
-    const page = utility('content', theme);
-    const track = groundColour({color: 'sunk', alpha: 1, over: 'content'}, theme);
-    const standsOut = (color: string) => Math.min(contrast(color, page), contrast(color, track));
-    expect(
-      CATEGORIES.filter((name) => standsOut(utility(`category-${name}`, theme)) < GRAPHIC),
-    ).toEqual([]);
-
-    const [neutral, other] = [NEUTRAL_COLOR, OTHER_COLOR].map((color) => {
-      const [, token, strength] = /var\(--color-([\w-]+)\) (\d+%)/.exec(color) ?? [];
-      return standsOut(mixOklab(utility(token, theme), percent(strength), track));
-    });
-    expect(other).toBeGreaterThanOrEqual(GRAPHIC);
-    expect(other).toBeLessThan(neutral);
   });
 }
 

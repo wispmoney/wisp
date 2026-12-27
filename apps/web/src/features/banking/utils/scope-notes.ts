@@ -109,6 +109,9 @@ export const missingDaysNote = (
   names: Names,
 ) => `${names(bankAccountId)} has no data for ${rangeLabel(from, to)}`;
 
+export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
+  missingDays.map((run) => missingDaysNote(run, names)).join('. ');
+
 export const newAccountNote = (
   {bankAccountId, coveredFrom}: ReportScope['newAccounts'][number],
   names: Names,

@@ -21,7 +21,7 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {boxOf, layoutShifts, visibleText} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
-import {leftOverFigure, spentFigure} from '../../utils/trends';
+import {breakdownRows, spentFigure, viewed} from '../../utils/trends';
 
 const QUESTION = 'Which currency should totals use?';
 
@@ -275,11 +275,9 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     }
     await expect(home(page).figure).toContainText('$');
 
-    await page.goto('/trends?tab=cash&period=2026-10-01');
-    await expect(leftOverFigure(page)).toContainText('$');
-    const went = page.getByRole('region', {name: /^Where your money went/});
-    await expect(went).toBeVisible();
-    expect(await went.innerText()).not.toContain('$');
+    await page.goto('/trends?view=left-over&period=2026-10-01');
+    await expect(viewed(page, 'left-over').amount).toContainText('$');
+    await expect(breakdownRows(page, 'In and out').first()).toContainText('$');
   });
 
   test('Home stops adding up figures when a change elsewhere is still being converted', async ({

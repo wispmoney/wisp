@@ -1,21 +1,18 @@
 import {ChevronDown} from 'lucide-react';
-import {Fragment, type MouseEvent, type ReactNode, type Ref, useId, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {Layer} from './layer';
-import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 import {type SearchItem, SearchList} from './search-list';
+import {OptionsMenu, type ShortOption} from './select';
 import {PRESSABLE, TEXT_ROOM, TEXT_VARIANT} from './text-look';
 import {WidestLabel} from './widest-label';
-
-type ShortOption = {value: string; label: string; startsGroup?: boolean};
 
 type LongList = {
   label: string;
@@ -25,7 +22,6 @@ type LongList = {
 };
 
 type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
-  failure?: FailureInPlace;
   value: string | null;
   onValueChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
@@ -34,10 +30,10 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
   saving?: boolean;
   busy?: boolean;
   disabled?: boolean;
-  look?: 'field' | 'text';
   action?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-} & (
+} & ({look?: 'field'; failure?: FieldWords['failure']} | {look: 'text'; failure?: FailureInPlace}) &
+  (
     | {options: readonly ShortOption[]; search?: undefined}
     | {options: SearchItem[]; search: LongList}
   );
@@ -63,7 +59,6 @@ export function SelectField(props: SelectFieldProps) {
   const lineId = `${id}-line`;
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const pointerType = useRef('');
   const chosen = options.find((option) => option.value === value);
   const current = shown ?? chosen?.label;
   const mark =
@@ -146,33 +141,15 @@ export function SelectField(props: SelectFieldProps) {
       </Layer>
     </>
   ) : (
-    <Menu title={label} open={open} onOpenChange={changeOpen} trigger={trigger}>
-      <MenuStartsAtChosen>
-        <div
-          onPointerDownCapture={(event) => {
-            pointerType.current = event.pointerType;
-          }}
-          onKeyDownCapture={() => {
-            pointerType.current = '';
-          }}
-        >
-          <MenuRadioGroup
-            value={value ?? ''}
-            onValueChange={(next) => {
-              if (next !== value) selectionHaptic(pointerType.current);
-              choose(next);
-            }}
-          >
-            {options.map((option) => (
-              <Fragment key={option.value}>
-                {option.startsGroup && <MenuDivider />}
-                <MenuRadioItem value={option.value}>{option.label}</MenuRadioItem>
-              </Fragment>
-            ))}
-          </MenuRadioGroup>
-        </div>
-      </MenuStartsAtChosen>
-    </Menu>
+    <OptionsMenu
+      title={label}
+      open={open}
+      onOpenChange={changeOpen}
+      trigger={trigger}
+      value={value}
+      onValueChange={onValueChange}
+      options={options}
+    />
   );
   const name = (text: ReactNode) => (
     <label id={labelId} htmlFor={id}>
@@ -181,8 +158,8 @@ export function SelectField(props: SelectFieldProps) {
   );
   return (
     <div data-select className='font-text'>
-      {look === 'field' ? (
-        <FieldFrame {...{label, hint, failure, name, lineId}}>
+      {props.look !== 'text' ? (
+        <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
               <div className='min-w-0 flex-1'>{picker}</div>
@@ -200,8 +177,8 @@ export function SelectField(props: SelectFieldProps) {
               failed ? 'min-w-0' : 'min-w-min',
             )}
           >
-            {failure ? (
-              <GivesWay failure={failure} id={lineId}>
+            {props.failure ? (
+              <GivesWay failure={props.failure} id={lineId}>
                 {name(label)}
               </GivesWay>
             ) : (

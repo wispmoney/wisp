@@ -1,6 +1,11 @@
 import {type UseQueryResult, queryOptions, useQuery} from '@tanstack/react-query';
 import {
+  type BalanceTrendInterval,
+  type CashFlowInterval,
   MERCHANT_RANKING_MAX_LIMIT,
+  type ScopedBankBalanceTrend,
+  type ScopedBankTransactionBreakdown,
+  type ScopedBankTransactionSummary,
   type ScopedMerchantRanking,
   type ScopedPeriodSpending,
   type ScopedTagSpending,
@@ -12,6 +17,7 @@ import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, scopedRead} from '@/features/banking/api/report-scope';
 import {api} from '@/utils/api';
 
+import {knownBalances} from '../utils/known-balances';
 import {useFiguresAccepted} from './use-figures-accepted';
 
 export const categoriesQuery = (asOf: string, choice: ReportChoice) =>
@@ -39,6 +45,34 @@ export const tagsQuery = (asOf: string, choice: ReportChoice) =>
     ...FRESHNESS,
   });
 
+const balanceQuery = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.scopedBalanceTrend(interval, asOf, choice),
+    queryFn: () =>
+      api.get<ScopedBankBalanceTrend>(
+        scopedRead('/bank-transactions/balance-trend', asOf, choice, {interval}),
+      ),
+    ...FRESHNESS,
+  });
+
+export const summaryQuery = (asOf: string, choice: ReportChoice) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.scopedSummary(asOf, choice),
+    queryFn: () =>
+      api.get<ScopedBankTransactionSummary>(scopedRead('/bank-transactions/summary', asOf, choice)),
+    ...FRESHNESS,
+  });
+
+const sourcesQuery = (asOf: string, choice: ReportChoice, interval: CashFlowInterval) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.scopedSources(interval, asOf, choice),
+    queryFn: () =>
+      api.get<ScopedBankTransactionBreakdown>(
+        scopedRead('/bank-transactions/breakdown', asOf, choice, {interval, by: 'source'}),
+      ),
+    ...FRESHNESS,
+  });
+
 function useAcceptedAnswer<Answer extends {baseCurrency: string | null}>(
   query: UseQueryResult<Answer>,
   hasData: (answer: Answer) => boolean,
@@ -49,11 +83,8 @@ function useAcceptedAnswer<Answer extends {baseCurrency: string | null}>(
   return {read: query, data: isAccepted ? data : undefined};
 }
 
-export const useCategories = (asOf: string, choice: ReportChoice, enabled: boolean) =>
-  useAcceptedAnswer(
-    useQuery({...categoriesQuery(asOf, choice), enabled}),
-    ({firstDate}) => firstDate !== null,
-  );
+export const useCategories = (asOf: string, choice: ReportChoice) =>
+  useAcceptedAnswer(useQuery(categoriesQuery(asOf, choice)), ({firstDate}) => firstDate !== null);
 
 export const useMerchants = (asOf: string, choice: ReportChoice, enabled: boolean) =>
   useAcceptedAnswer(
@@ -63,3 +94,28 @@ export const useMerchants = (asOf: string, choice: ReportChoice, enabled: boolea
 
 export const useTagTotals = (asOf: string, choice: ReportChoice, enabled: boolean) =>
   useAcceptedAnswer(useQuery({...tagsQuery(asOf, choice), enabled}), ({tags}) => tags.length > 0);
+
+export const useBalance = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
+  useAcceptedAnswer(
+    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances}),
+    ({days}) => days.length > 0,
+  );
+
+export const useSources = (asOf: string, choice: ReportChoice, interval: CashFlowInterval) =>
+  useAcceptedAnswer(useQuery(sourcesQuery(asOf, choice, interval)), ({periods}) =>
+    periods.some(({total}) => total !== null),
+  );
+
+export const useBalanceOn = (asOf: string, {accounts}: ReportChoice, day: string | undefined) =>
+  useAcceptedAnswer(
+    useQuery({
+      ...balanceQuery(
+        asOf,
+        {accounts, period: {interval: 'custom', period: day ?? asOf, to: day ?? asOf}},
+        'day',
+      ),
+      select: knownBalances,
+      enabled: day !== undefined,
+    }),
+    () => true,
+  );

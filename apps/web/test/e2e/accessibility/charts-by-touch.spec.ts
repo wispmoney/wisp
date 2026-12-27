@@ -58,19 +58,20 @@ async function openUpcoming(page: Page) {
   await page.goto('/upcoming');
 }
 
-const leftOver = {
+const balance = {
   open: async (page: Page) => {
     await mockSyntheticHome(page);
-    await page.goto('/trends?tab=cash');
-    const chart = page.getByRole('region', {name: 'Left over each month'});
+    await page.goto('/trends?view=balance&interval=year&period=2025-01-01');
+    const plot = page.getByRole('slider', {name: 'Balance at the end of the month'});
     return {
-      plot: chart.getByRole('list').or(chart.getByRole('slider')).first(),
-      reads: textIn(chart.getByText(/^(\w+ \d{4})( · so far)?Left over/)),
+      plot,
+      reads: (reading: Reading) => expect(plot).toHaveAttribute('aria-valuetext', reading),
     };
   },
-  rest: NOTHING,
-  at: {0.2: /^February 2026/, 0.5: /^June 2026/, 0.8: /^September 2026/},
-  end: /^November 2026/,
+  rest: /^31 December/,
+  at: {0.2: /^31 March/, 0.5: /^(30 June|31 July)/, 0.8: /^31 October/},
+  end: /^31 December/,
+  keepsReading: true,
 };
 
 const CHARTS: Chart[] = [
@@ -90,14 +91,8 @@ const CHARTS: Chart[] = [
     end: /^5 November/,
     keepsReading: true,
   },
-  {name: "Trends' left over per month", height: 640, ...leftOver, keepsReading: false},
-  {
-    name: "Trends' wide left over per month",
-    width: 1024,
-    height: 640,
-    ...leftOver,
-    keepsReading: true,
-  },
+  {name: "Trends' balance per month", height: 640, ...balance},
+  {name: "Trends' wide balance per month", width: 1024, height: 640, ...balance},
   {
     name: 'the total balance',
     open: async (page) => {

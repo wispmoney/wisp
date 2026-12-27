@@ -268,6 +268,11 @@ export function AddDataSteps({
     );
   };
 
+  const back =
+    search.step === 'change' && before !== addressKey({...search, step: 'columns'})
+      ? fileImport.checkColumns
+      : before !== null && (() => window.history.back());
+
   const {step} = fileImport;
   return (
     <>
@@ -278,12 +283,8 @@ export function AddDataSteps({
         label='Add data'
         step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
         place={position}
-        leave={
-          before === null
-            ? {label: originName, onLeave: close}
-            : {label: 'Back', onLeave: () => window.history.back()}
-        }
-        onClose={before === null ? undefined : close}
+        leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
+        onClose={back ? close : undefined}
         locked={isStarting || isTellingBank}
         quiet={<YourData />}
       >

@@ -21,3 +21,9 @@ export function amountRoundsToZero(amount: number, currency: string) {
 export function formatCurrency(amount: number, currency: string) {
   return getCurrencyFormatter(currency).format(amount);
 }
+
+export function signedAmount(amount: number, currency: string) {
+  const zero = amountRoundsToZero(amount, currency);
+  const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
+  return !zero && amount > 0 ? `+${text}` : text;
+}

@@ -65,10 +65,12 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
-- **Column preview.** The bank a layout is saved under is a `ResponsiveSelect` of the owner's own banks, then
-  **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
-  no notice (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
-  **Not right** ignores a failed discard, since the proposal expires an hour after it is made.
+- **Check the columns.** A layout's bank is one of the owner's own banks, or
+  **Other** with a "Bank name" input. Columns refused as `preview_changed`
+  are read again. An answer counts only while the step it was asked from is current.
+  **Not right** ignores a failed discard, since the proposal expires within the hour.
+- **Change columns.** The first proposal's
+  account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
   statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
   After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync

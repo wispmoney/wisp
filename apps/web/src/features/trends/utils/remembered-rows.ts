@@ -7,7 +7,8 @@ const FIRST = {
   merchants: 10,
   tags: 0,
   tagRows: 3,
-  moneyFlow: 320,
+  sources: 4,
+  accounts: 3,
 };
 
 export const trendsRows = () => readRowCounts(PAGE, FIRST);

@@ -737,6 +737,16 @@ function SelectDemo() {
   );
 }
 
+function DetailSelect() {
+  const [order, setOrder] = useState<string | null>(null);
+  return <Select label='Date order' value={order} options={DATE_ORDERS} onValueChange={setOrder} />;
+}
+
+const DATE_ORDERS = [
+  {value: 'short', label: 'DD.MM.YYYY', detail: '2 March 2026'},
+  {value: 'long', label: 'DD MMM YYYY', detail: `2 March 2026, as in ${LONG_NAME}`},
+];
+
 function DialogDemo() {
   const {depth, push, pop} = useHistorySteps('dialog');
   return (
@@ -1156,6 +1166,7 @@ function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
   const [span, setSpan] = useState('month');
+  const [view, setView] = useState('income');
   const [grouping, setGrouping] = useState('category');
   return (
     <Specimens>
@@ -1248,6 +1259,21 @@ function TabsDemo() {
             items={[
               {value: 'bills', label: 'Bills'},
               {value: 'income', label: 'Income'},
+            ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Four, in pairs where they do not fit'>
+        <div data-sample='tabs-pairs' className='max-w-60'>
+          <Tabs
+            label='Views'
+            value={view}
+            onValueChange={setView}
+            items={[
+              {value: 'spending', label: 'Spending'},
+              {value: 'income', label: 'Income'},
+              {value: 'left-over', label: 'Left over'},
+              {value: 'balance', label: 'Balance'},
             ]}
           />
         </div>
@@ -1725,6 +1751,11 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Select'>
             <SelectDemo />
+          </Specimen>
+          <Specimen state='Select, nothing chosen, options with a detail'>
+            <div data-sample='select-detail' className='w-fit'>
+              <DetailSelect />
+            </div>
           </Specimen>
         </Specimens>
       </Chapter>

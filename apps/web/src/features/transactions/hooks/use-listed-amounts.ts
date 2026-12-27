@@ -6,8 +6,9 @@ import {
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {longestOf} from '@/utils/figure-text';
+import {signedAmount} from '@/utils/format-currency';
 
-import {secondAmount, signedAmount} from '../utils/lines';
+import {secondAmount} from '../utils/lines';
 
 export function useListedAmounts(transactions: BankTransaction[]) {
   const {accountNameOf, rowAccount, awaitsAccounts} = useActiveBankAccounts();
