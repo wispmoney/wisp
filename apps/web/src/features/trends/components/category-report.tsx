@@ -16,6 +16,7 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
+import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {noData, noPaceData} from '@/features/banking/utils/no-data';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
@@ -79,6 +80,7 @@ export function CategoryReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
+  const isAwaited = awaitsTransactions(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const [remembered] = useState(trendsRows);
   const reading = useSpendingReading(today, choice);
@@ -131,8 +133,8 @@ export function CategoryReport({
 
   const missingIn = (): ReturnType<typeof noData> => {
     if (!pace || !months) return null;
-    if (period.opened) return noPaceData(pace, period.opened, {isAwaited: true});
-    return noData({...pace, through: months.scope.through}, period, {isAwaited: true});
+    if (period.opened) return noPaceData(pace, period.opened, {isAwaited});
+    return noData({...pace, through: months.scope.through}, period, {isAwaited});
   };
   const missing = missingIn();
   const [waitsForNotes] = useState(!isRoomKnown);

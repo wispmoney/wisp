@@ -11,6 +11,7 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
+import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -91,7 +92,6 @@ type PeriodReportProps = {
   choice: ReportChoice;
   search: TrendsSearch;
   categories: ReturnType<typeof useCategories>;
-  isAwaited?: boolean;
   onChange: (next: Partial<TrendsSearch>) => void;
   merchantRef: Ref<HTMLDivElement>;
 };
@@ -104,7 +104,6 @@ export function PeriodReport({
   choice,
   search,
   categories,
-  isAwaited = true,
   onChange,
   merchantRef,
 }: PeriodReportProps) {
@@ -119,6 +118,7 @@ export function PeriodReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
+  const isAwaited = awaitsTransactions(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});

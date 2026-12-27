@@ -14,7 +14,7 @@ import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {isArriving} from '@/features/banking/utils/first-fetch';
+import {awaitsTransactions, isArriving} from '@/features/banking/utils/first-fetch';
 import {type PageState, outlineLookOf} from '@/features/banking/utils/page-state';
 import {
   asksForCurrency,
@@ -118,7 +118,7 @@ function useHomeStart() {
     state,
     settings: reporting.data,
     connectionsRead,
-    mayBeEmpty,
+    mayBeEmpty: mayBeEmpty || state.is === 'unread',
     connections,
     isCurrencyKnown,
     isFigureKnown,
@@ -174,7 +174,7 @@ function HomeBody({start}: {start: Start}) {
       waitsForMessage={!isCurrencyKnown}
       recalculating={recalculating}
       message={messageOf()}
-      isAwaited={state.is !== 'bankFailed'}
+      isAwaited={awaitsTransactions(start.connections)}
       search={search}
       chosen={chosen}
       mayBeEmpty={start.mayBeEmpty}

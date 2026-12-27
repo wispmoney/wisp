@@ -31,15 +31,17 @@ export type PageFacts = {
 function firstStateOf({banks, banksFailure, offline, hasData}: PageFacts): FirstState {
   const fetching = banks?.filter(isOnFirstFetch) ?? [];
   const failed = banks?.filter(failedFirstFetch) ?? [];
-  const isWithoutAnswer = !banks || fetching.length > 0 || failed.length > 0;
-  if (hasData === false && isWithoutAnswer && offline) return {is: 'offline', failure: offline};
+  const isWithoutData = !banks || fetching.length > 0 || failed.length > 0;
+  if (hasData === false && isWithoutData && offline) return {is: 'offline', failure: offline};
   if (hasData === false && fetching.length > 0)
     return {is: 'firstFetch', isLate: !fetching.some(isArriving), connections: fetching};
-  if (hasData === true || hasData === 'failed') return {is: 'data'};
+  if (hasData === true) return {is: 'data'};
   if (!banks && !banksFailure) return {is: 'unread'};
-  if (hasData === undefined) return {is: fetching.length > 0 && !offline ? 'unread' : 'data'};
-  if (banksFailure && !banks) return {is: 'failed', failure: banksFailure};
-  return failed.length > 0 ? {is: 'bankFailed', connections: failed} : {is: 'data'};
+  if (hasData === undefined) return {is: banks && isWithoutData && !offline ? 'unread' : 'data'};
+  if (hasData === false && banksFailure && !banks) return {is: 'failed', failure: banksFailure};
+  if (failed.length > 0 && fetching.length === 0 && !offline)
+    return {is: 'bankFailed', connections: failed};
+  return {is: 'data'};
 }
 
 export function pageStateOf(facts: PageFacts): PageState {

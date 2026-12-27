@@ -35,15 +35,19 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
 export function reportingCurrencyKnown({
   isPending,
   isFetched,
+  failureCount,
   fetchStatus,
-}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'isFetched' | 'fetchStatus'>) {
-  return !isPending || isFetched || fetchStatus === 'paused';
+}: Pick<
+  ReturnType<typeof useReportingCurrency>,
+  'isPending' | 'isFetched' | 'failureCount' | 'fetchStatus'
+>) {
+  return !isPending || isFetched || failureCount > 0 || fetchStatus === 'paused';
 }
 
 export function useCurrencyAnswer() {
   const query = useReportingCurrency();
   const [wasKnown, setWasKnown] = useState(false);
-  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query) || query.failureCount > 0;
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query);
   if (isCurrencyKnown && !wasKnown) setWasKnown(true);
   return {settings: query.data, isCurrencyKnown};
 }
