@@ -661,6 +661,24 @@ const scopeField = {scope: reportScopeQuerySchema.optional()};
 /** Reads {@link Scopable}`<Query>`. */
 export const scopable = <Shape extends z.ZodRawShape>(query: z.ZodObject<Shape>) => query.extend(scopeField);
 
+/** What a list takes for its scope, beside its own filters. */
+export type ListScopeQuery = {
+	scope?: ReportScopeQuery;
+	/** The client's local date; required with a scope. */
+	asOf?: string;
+};
+
+/** Reads {@link ListScopeQuery} beside a list's own query; `asOf` only with a scope. */
+export const listScopeQuerySchema = z
+	.object({...scopeField, asOf: z.unknown().optional()})
+	.transform(({scope, asOf}, context): ListScopeQuery => {
+		if (scope === undefined) return {};
+		const day = calendarDate().safeParse(asOf);
+		if (day.success) return {scope, asOf: day.data};
+		for (const {message} of day.error.issues) context.addIssue({code: 'custom', path: ['asOf'], message});
+		return z.NEVER;
+	});
+
 /** Reads {@link PeriodScopable}`<Query, Keys>`: `keys` are refused beside a scope period and required without one. */
 export function periodScopable<Query, Key extends keyof Query & string>(
 	query: z.ZodObject,

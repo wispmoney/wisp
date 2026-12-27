@@ -18,7 +18,8 @@ export const BREAKDOWN = `${LIST}/breakdown`;
 export const TOTALS = `${LIST}/totals`;
 export const CASH_FLOW = `${LIST}/cash-flow`;
 export const PERIOD_SPENDING = `${LIST}/period-spending`;
-export const RANKING = '/merchants/ranking';
+export const MERCHANTS = '/merchants';
+export const RANKING = `${MERCHANTS}/ranking`;
 export const TAG_SPENDING = '/tags/spending';
 export const ONE_OFFS = `${LIST}/one-off-purchases`;
 export const STANDS_OUT = `${LIST}/stands-out`;
@@ -35,6 +36,7 @@ export const SCOPED_READS = [
 	['cash flow', `${CASH_FLOW}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
 	['balance trend', `${BALANCE_TREND}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
 	['period spending', `${PERIOD_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+	['merchant list', `${MERCHANTS}?asOf=${AS_OF}`],
 	['merchant ranking', `${RANKING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 	[
 		'merchant history',
