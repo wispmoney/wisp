@@ -757,11 +757,11 @@ test.describe('notes and tags', () => {
       await expect.poll(() => saves).toEqual(['sent', 'finished']);
       await saveNote(
         page,
-        'Return ticket for the Example Conference, second class, booked with a long reference',
+        'Return ticket for the Example Conference, second class, with a seat by the window and a bicycle, to be paid back by the organisers, booked with a long reference',
       );
       const icon = await boxOf(details.note.locator('svg'));
       const text = await boxOf(details.note.getByText('Return ticket'));
-      expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width);
+      expect(text.x - (icon.x + icon.width)).toBeGreaterThan(4);
       await expectNoHorizontalOverflow(page);
       const box = (await details.tags.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(320);
@@ -769,7 +769,7 @@ test.describe('notes and tags', () => {
       await details.close.click();
       await expect(details.root).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
-        new RegExp(`, note: Return ticket .*reference, tagged ${LONG_TAG}`),
+        new RegExp(`, note: Return ticket .* bicycle, to…, tagged ${LONG_TAG}`),
       );
       const row = transactionRow(page, 'Example Railways');
       await expect(row.line.locator('[data-sign=note] svg')).toBeVisible();
