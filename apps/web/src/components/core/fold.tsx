@@ -5,9 +5,8 @@ import {cn} from '@/utils/cn';
 
 import {WordBone} from './line-bone';
 
-const LINE =
-  'flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
-const FOLD = cn('row-surface', LINE);
+const FOLD =
+  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
 
 function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
   return (
@@ -19,23 +18,6 @@ function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
         </span>
       )}
     </span>
-  );
-}
-
-export function FoldLine({
-  title,
-  value,
-  aboveFold = false,
-}: {
-  title: ReactNode;
-  value: ReactNode;
-  aboveFold?: boolean;
-}) {
-  return (
-    <p className={LINE}>
-      <FoldWords title={title} value={value} />
-      {aboveFold && <span className='size-4 shrink-0' />}
-    </p>
   );
 }
 
