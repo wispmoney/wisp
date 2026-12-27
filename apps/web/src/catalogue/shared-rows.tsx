@@ -324,6 +324,20 @@ function PropertyRows() {
             </SteadyIdentity>
           </div>
         ))}
+        <div data-sample='steady-whole'>
+          <SteadyIdentity
+            wholeTitle
+            mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
+            title={LONG_NAME.repeat(3)}
+            amount={
+              <Figure size='figure' longest={{text: '−€11.71'}}>
+                −€11.71
+              </Figure>
+            }
+          >
+            18 payments
+          </SteadyIdentity>
+        </div>
         <div data-sample='steady-loading'>
           <SteadyIdentityBones />
         </div>

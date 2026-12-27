@@ -9,6 +9,7 @@ import {
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   boxOf,
@@ -50,6 +51,7 @@ const scenarios = [
   {name: 'narrow phone', width: 320},
   {name: 'large amounts', width: 320, opened: LARGE},
   {name: 'large text', width: 320, scale: 2},
+  {name: 'large amounts at large text', width: 320, opened: LARGE, scale: 2},
 ].map((scenario) => ({
   theme: 'light' as const,
   opened: PENDING,
@@ -230,6 +232,10 @@ for (const scenario of scenarios) {
       await expect(merchant.names).toHaveCount(3);
       expect(await spillOf(region)).toEqual([]);
       await expectNoHorizontalOverflow(page);
+      const cut = await merchant
+        .name(UNBROKEN)
+        .evaluate((name) => name.scrollHeight - name.clientHeight);
+      expect(cut).toBeLessThanOrEqual(1);
 
       await merchant.back.click();
       await expect(region).toHaveCount(0);
@@ -237,10 +243,35 @@ for (const scenario of scenarios) {
       await expect(line).toBeInViewport();
       await line.click();
       await expect(region).toBeFocused();
-      await page.keyboard.press('Escape');
+      for (let repeat = 0; repeat < 6; repeat++) await page.keyboard.down('Escape');
+      await nextFrames(page);
+      await page.keyboard.up('Escape');
       await expect(region).toHaveCount(0);
       await expect(line).toBeFocused();
       await expect(details.root).toBeVisible();
+    });
+
+    test('the merchant’s table takes the focus, and Back and Escape return it to its button', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {region, merchant} = await openMerchant(details, scenario);
+      const heading = region.getByRole('heading', {level: 2});
+      for (const leave of [
+        () => merchant.back.press('Enter'),
+        () => page.keyboard.press('Escape'),
+      ]) {
+        await merchant.openTable.press('Enter');
+        await expect(merchant.table).toBeVisible();
+        await expect(heading).toHaveText('Month by month');
+        await expect(heading).toBeFocused();
+        await leave();
+        await expect(merchant.table).toHaveCount(0);
+        await expect(heading).toHaveText('Merchant');
+        await expect(merchant.openTable).toBeFocused();
+        await expect(merchant.openTable).toBeInViewport();
+      }
     });
 
     test('the merchant’s chart by week puts a read week in the total, and leaving the chart restores it', async ({
@@ -297,6 +328,7 @@ for (const scenario of scenarios) {
       }
       await wheelTo(region, merchant.items.nth(27), 600);
       expect(await merchant.ids()).toEqual(ids);
+      expect(await spillOf(region)).toEqual([]);
 
       await wheelTo(region, current, -600);
       await current.click();
@@ -332,3 +364,24 @@ for (const scenario of scenarios) {
     });
   });
 }
+
+for (const [width, height] of [
+  [1000, 700],
+  [768, 844],
+  [390, 844],
+])
+  test(`at ${width}px a press outside goes from the merchant back to the transaction, and closes the details from there`, async ({
+    page,
+    bankData,
+  }) => {
+    const {details} = await openTransaction(page, bankData, {...scenarios[0], width});
+    await page.setViewportSize({width, height});
+    const {region} = await openMerchant(details, scenarios[0]);
+    await page.mouse.click(5, 5);
+    await expect(region).toHaveCount(0);
+    await expect(details.merchant).toBeFocused();
+    await animationsSettled(details.root);
+    await page.mouse.click(5, 5);
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/upcoming$/);
+  });

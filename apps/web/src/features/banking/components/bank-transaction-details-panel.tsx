@@ -1,18 +1,11 @@
 import {BANK_TRANSACTION_ERROR_COPY, BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, FileQuestion} from 'lucide-react';
-import {
-  type CSSProperties,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
 
 import {PERIODS} from '@/components/charts/period-bar';
 import {LayerHeader} from '@/components/core/layer';
 import {ScrollArea as CoreScrollArea} from '@/components/core/scroll-area';
+import {useStepFocus} from '@/components/core/use-step-focus';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
@@ -20,11 +13,11 @@ import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {useEscapeBeforeSheet} from '@/features/banking/use-escape-before-sheet';
 import {MerchantDetails} from '@/features/merchants/components/merchant-details';
 import {BankTransactionCategoryImpactStep} from '@/features/transactions/components/bank-transaction-category-impact';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {useLayerStep} from '@/hooks/use-layer-step';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -295,8 +288,6 @@ export function BankTransactionDetailsPanel({
   );
 }
 
-const ON_CARD = {'--color-paper': 'var(--color-card)'} as CSSProperties;
-
 function MerchantStep({
   ref,
   title,
@@ -310,7 +301,10 @@ function MerchantStep({
   onClose: () => void;
   children: ReactNode;
 }) {
-  useEscapeBeforeSheet(onBack, false);
+  useLayerStep(onBack);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useStepFocus(true, title, titleRef, body);
   return (
     <div
       ref={ref}
@@ -319,15 +313,20 @@ function MerchantStep({
       aria-label='Merchant'
       className='flex min-h-0 flex-1 flex-col px-4 pt-3 outline-none'
     >
-      <div style={ON_CARD}>
-        <LayerHeader presentation='panel' title={title} onBack={onBack} onClose={onClose} />
-      </div>
+      <LayerHeader
+        presentation='panel'
+        ground='card'
+        title={title}
+        titleRef={titleRef}
+        onBack={onBack}
+        onClose={onClose}
+      />
       <CoreScrollArea
         label='Merchant'
         className='-mx-3 under-lid min-h-0 flex-1'
         viewportClassName='px-3 pb-6 lid-room'
       >
-        {children}
+        <div ref={setBody}>{children}</div>
       </CoreScrollArea>
     </div>
   );

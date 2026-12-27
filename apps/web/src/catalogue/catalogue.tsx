@@ -1743,6 +1743,17 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state="A panel's header on a card">
+            <div data-sample='layer-header-card'>
+              <LayerHeader
+                presentation='panel'
+                ground='card'
+                title='Merchant'
+                onBack={() => undefined}
+                onClose={() => undefined}
+              />
+            </div>
+          </Specimen>
           <Specimen state='Page columns whose side column scrolls with the page'>
             <div data-sample='page-columns-scroll'>
               <PageColumns
