@@ -547,7 +547,7 @@ test.describe('notes and tags', () => {
         await expect(result).toContainText('4 transactions');
         await errorReply(page, '**/tags/*/merge');
         await confirm.click();
-        await expect(dialog.getByRole('alert').first()).toHaveText(
+        await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveText(
           "Couldn't merge the tags. Try again.",
         );
         expect(

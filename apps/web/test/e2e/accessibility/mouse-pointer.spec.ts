@@ -72,7 +72,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   },
   'a select in Settings': async (page) => {
     await (await newToken(page)).click();
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(page.getByRole('menuitemradio').first()).toBeVisible();
   },
   'adding data': async (page) => {
     await page.goto('/accounts');

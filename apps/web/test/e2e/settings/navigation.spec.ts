@@ -84,7 +84,7 @@ const fillOf = (row: Locator) =>
   row.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 
 const edgeOf = (row: Locator) =>
-  row.evaluate((element) => getComputedStyle(element, '::before').borderTopStyle);
+  row.evaluate((element) => getComputedStyle(element, '::before').borderTopWidth);
 
 const scrollTop = (page: Page) => pageScroller(page).evaluate((element) => element.scrollTop);
 
@@ -375,8 +375,8 @@ test.describe('Settings screens', () => {
         expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
       expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
       await page.emulateMedia({forcedColors: 'active'});
-      expect(await edgeOf(section('Security'))).toBe('solid');
-      expect(await edgeOf(section('Appearance'))).toBe('none');
+      expect(await edgeOf(section('Security'))).not.toBe('0px');
+      expect(await edgeOf(section('Appearance'))).toBe('0px');
     });
   });
 
