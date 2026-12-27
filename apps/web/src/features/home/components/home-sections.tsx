@@ -10,7 +10,7 @@ import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
-import {withoutHidden} from '@/features/banking/utils/hidden-series';
+import {hiddenKeys} from '@/features/banking/utils/hidden-series';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -120,6 +120,7 @@ export function HomeSections({
     scope: JSON.stringify([search.period, search.accounts]),
     section: {missing: !pace, reads: [reporting, all, coverage]},
   });
+  const hidden = hiddenKeys(recurring.data);
   const standsOut =
     known &&
     standsOutRead.data &&
@@ -127,7 +128,9 @@ export function HomeSections({
     accepted(standsOutRead.data.baseCurrency)
       ? {
           ...standsOutRead.data,
-          items: withoutHidden(standsOutRead.data.items, recurring.data),
+          items: standsOutRead.data.items.filter(
+            (item) => !('series' in item) || !hidden.has(item.series.key),
+          ),
         }
       : undefined;
   const standsOutFailure = useHeldFailure(standsOutRead, {

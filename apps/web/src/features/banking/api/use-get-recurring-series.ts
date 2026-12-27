@@ -6,7 +6,7 @@ import {api} from '@/utils/api';
 import {recurringQueryKeys} from './recurring-query-keys';
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-export const readRecurringSeries = (asOf: string) =>
+const readRecurringSeries = (asOf: string) =>
   api.get<ScopedRecurringSeriesLists>(
     `/recurring-series?${new URLSearchParams({asOf} satisfies RecurringSeriesQuery)}`,
   );
@@ -14,6 +14,7 @@ export const readRecurringSeries = (asOf: string) =>
 export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = true} = {}) => {
   const {
     data,
+    dataUpdatedAt,
     isPlaceholderData,
     isPending,
     isError,
@@ -34,6 +35,7 @@ export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = 
 
   return {
     data,
+    dataUpdatedAt,
     isPlaceholderData,
     isPending,
     isError,

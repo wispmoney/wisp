@@ -2,7 +2,12 @@ import type {Page} from '@playwright/test';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {everydayRecurring, variableBill, yearlyBillOnly} from '../../data/recurring-bank-data.data';
-import {SLOW_BANK, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
+import {
+  SLOW_BANK,
+  mockRecurringPage,
+  recurringLists,
+  worstCaseRecurring,
+} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
@@ -419,6 +424,20 @@ test.describe('with worst-case data', () => {
     }) => {
       test.slow();
       await expectListFits(page, {...layout, browserName}, open(page));
+
+      const {expenses, income} = worstCaseRecurring();
+      const [first, ...others] = expenses.series;
+      const unread = {...first, thisMonth: null, nextMonth: null};
+      await mockRecurringPage(page, recurringLists([unread, ...others], income.series));
+      await page.goto('/upcoming');
+      const expectUpdatingFits = async () => {
+        await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
+        await expect(leftThisMonth(page)).toHaveText('Left to pay in OctoberUpdating');
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await cutStatuses(page)).toEqual([]);
+      };
+      await expectUpdatingFits();
+      await atLargeText(page, expectUpdatingFits);
     });
 
     test(`a recurring payment's details fit worst-case data at ${layout.width}px in ${layout.theme}`, async ({
@@ -512,7 +531,7 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 900});
     await page.clock.setFixedTime(NOW);
     await bankData(everydayRecurring());
-    const release = await holdRequests(page, '**/recurring-series/expected?**');
+    const release = await holdRequests(page, '**/recurring-series?**');
 
     const parts = async () => {
       const calendarBox = await boxOf(calendar(page));

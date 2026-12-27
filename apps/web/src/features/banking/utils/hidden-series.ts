@@ -52,18 +52,10 @@ export function withHidden<Lists extends RecurringSeriesLists>(
 ): Lists {
   const now = allSeries(lists).find((one) => one.key === key);
   if (!now || now.hidden === hidden) return lists;
-  const next = {...now, hidden, ...(hidden ? NO_MONTHS : {thisMonth, nextMonth})};
+  const shown = {...now, hidden};
+  const next = {...shown, ...(isCounted(shown) ? {thisMonth, nextMonth} : NO_MONTHS)};
   return {...lists, expenses: withOne(lists.expenses, next), income: withOne(lists.income, next)};
 }
 
-export function withoutHidden<Item extends object>(
-  items: readonly Item[],
-  lists: RecurringSeriesLists | undefined,
-) {
-  const hidden = new Set(
-    (lists ? allSeries(lists) : []).filter((one) => one.hidden).map(({key}) => key),
-  );
-  return items.filter(
-    (item) => !('series' in item) || !hidden.has((item.series as {key: string}).key),
-  );
-}
+export const hiddenKeys = (lists: RecurringSeriesLists | undefined) =>
+  new Set((lists ? allSeries(lists) : []).filter(({hidden}) => hidden).map(({key}) => key));

@@ -1,5 +1,4 @@
 import type {
-  RecurringExpectedPayments,
   RecurringSeries,
   RecurringSeriesList,
   RecurringSeriesLists,
@@ -12,10 +11,9 @@ import {isCounted} from '../../src/features/banking/utils/recurring-format';
 import type {MonthItem} from '../../src/features/banking/utils/recurring-month';
 import {
   type KindSchedule,
+  daysPastNextMonth,
   scheduleOf,
   sumCents,
-  windowOf,
-  withNewestHidden,
 } from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
 
@@ -31,7 +29,6 @@ type Bill = Pick<RecurringSeries, 'name'> &
 
 function readOn(today: string, bills: Bill[]) {
   const month = today.slice(0, 7);
-  const {from, to} = windowOf(today);
   const priceOf = ({price}: Bill) => (price === undefined ? '10.00' : price);
   const seriesOf = (bill: Bill): RecurringSeries => {
     const {name, paid = [], late = [], due = [], next = [], after = []} = bill;
@@ -84,27 +81,18 @@ function readOn(today: string, bills: Bill[]) {
     } as RecurringSeriesList;
   };
   const lists: RecurringSeriesLists = {expenses: listOf('EXPENSE'), income: listOf('INCOME')};
-  const expected: RecurringExpectedPayments = {
-    from,
-    to,
-    expenseTotal: '0.00',
-    incomeTotal: '0.00',
-    baseCurrency: 'EUR',
-    payments: bills.flatMap((bill, index) =>
-      bill.status === 'ENDED' || bill.hidden
-        ? []
-        : [bill.due, bill.next, bill.after]
-            .flatMap((dates) => dates ?? [])
-            .filter((date) => from <= date && date <= to)
-            .map((date) => ({date, amount: priceOf(bill), series: all[index]})),
-    ),
-  };
-  return {lists, expected};
+  const days = daysPastNextMonth(today);
+  const past = bills.flatMap(({after = [], ...bill}, index) =>
+    after
+      .filter((date) => days && days.from <= date && date <= days.to)
+      .map((date) => ({date, amount: priceOf(bill), series: all[index]})),
+  );
+  return {lists, past};
 }
 
 function answersOn(today: string, bills: Bill[]) {
-  const {lists, expected} = readOn(today, bills);
-  return scheduleOf(lists, expected);
+  const {lists, past} = readOn(today, bills);
+  return scheduleOf(lists, today, past);
 }
 
 const lines = (items: MonthItem[]) => items.map(({date, series}) => `${date} ${series.name}`);
@@ -159,7 +147,12 @@ test('on the last day of January, the 30 days reach the first of March', () => {
     coming: ['2027-01-31 Loan', '2027-02-01 Rent', '2027-02-28 Loan', '2027-03-01 Rent'],
     later: {},
   });
-  expect(EXPENSE).toMatchObject({totalCents: 4_000, leftCents: 1_000});
+  expect(EXPENSE).toMatchObject({totalCents: 4_000, leftCents: 1_000, isUpdating: false});
+});
+
+test('on the last day of January, the figures are updating until the first of March is read', () => {
+  const {lists} = readOn('2027-01-31', [{name: 'Rent', next: ['2027-02-01']}]);
+  expect(scheduleOf(lists, '2027-01-31', undefined).EXPENSE.isUpdating).toBe(true);
 });
 
 test('on 1 March, a bill late since February counts for March and today’s bill is in the 30 days', () => {
@@ -211,34 +204,40 @@ test('income and bills keep their own figures, and ended, unconverted and just h
   expect(INCOME).toMatchObject({totalCents: 250_000, leftCents: 250_000, unconverted: 0});
 });
 
-describe('when the newest list hides or shows payments the last whole answer had otherwise', () => {
+describe('a payment hidden or counted again in the saved list', () => {
+  const TODAY = '2026-10-15';
   const read = (hidden: boolean) =>
-    readOn('2026-10-15', [
+    readOn(TODAY, [
       {name: 'Gym', due: ['2026-10-20'], next: ['2026-11-20']},
       {name: 'Phone', hidden, late: ['2026-10-08'], due: ['2026-10-28'], next: ['2026-11-08']},
-      {name: 'Hosting', hidden, price: null, due: ['2026-10-20'], next: ['2026-11-20']},
-      {name: 'Salary', hidden, direction: 'INCOME', price: '2500.00', due: ['2026-10-25']},
-    ]);
+      {name: 'Hosting', price: null, due: ['2026-10-20'], next: ['2026-11-20']},
+    ]).lists;
+  const phoneIn = ({expenses}: RecurringSeriesLists) =>
+    expenses.series.find(({name}) => name === 'Phone')!;
 
   test.each([
-    {name: 'hidden', now: true, leftCents: 1_000},
-    {name: 'counted again', now: false, leftCents: 3_000},
-  ])('$name ones follow the newest list in every figure', ({now, leftCents}) => {
-    const [whole, newest] = [read(!now), read(now)];
-    const {lists, expected} = withNewestHidden(whole, newest.lists);
-    expect(lists).toEqual(newest.lists);
-    expect(scheduleOf(lists, expected)).toEqual(scheduleOf(newest.lists, newest.expected));
-    expect(scheduleOf(lists, expected).EXPENSE).toMatchObject({leftCents, isUpdating: false});
+    {name: 'hidden', hidden: true},
+    {name: 'counted again', hidden: false},
+  ])('$name leaves the list as the server would answer it', ({hidden}) => {
+    const months = phoneIn(read(false));
+    expect(withHidden(read(!hidden), 'Phone', hidden, months)).toEqual(read(hidden));
   });
 
-  test('one counted again without known days leaves its kind updating', () => {
-    const whole = read(true);
-    const phone = whole.lists.expenses.series.find(({name}) => name === 'Phone')!;
-    const newest = withHidden(whole.lists, phone.key, false, phone);
-    const {lists, expected} = withNewestHidden(whole, newest);
-    const {EXPENSE, INCOME} = scheduleOf(lists, expected);
+  test('counted again without known days leaves its kind updating', () => {
+    const lists = withHidden(read(true), 'Phone', false, phoneIn(read(true)));
+    const {EXPENSE, INCOME} = scheduleOf(lists, TODAY, []);
     expect(EXPENSE.isUpdating).toBe(true);
     expect(INCOME.isUpdating).toBe(false);
+  });
+
+  test('counted again after it ended owes nothing', () => {
+    const [ended] = readOn(TODAY, [{name: 'Phone', hidden: true, status: 'ENDED'}]).lists.expenses
+      .series;
+    const lists = read(true);
+    const {expenses} = lists;
+    const withEnded = {...lists, expenses: {...expenses, series: [ended]}};
+    const shown = withHidden(withEnded, 'Phone', false, phoneIn(read(false)));
+    expect(shown.expenses).toEqual({...withEnded.expenses, series: [{...ended, hidden: false}]});
   });
 });
 

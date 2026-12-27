@@ -153,9 +153,6 @@ for (const viewport of [
       await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.19');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€38.99');
       expect(listReads.filter((url) => url.includes('/recurring-series?'))).toHaveLength(1);
-      expect(listReads.filter((url) => url.includes('/recurring-series/expected?'))).toHaveLength(
-        1,
-      );
 
       await expect(section(page, 'Late')).toContainText('€78.50');
       await expect(row(section(page, 'Late'), 'Example Energy')).toContainText(

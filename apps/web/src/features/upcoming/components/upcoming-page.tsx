@@ -13,6 +13,7 @@ import {useStartData} from '@/features/add-data/use-start-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
+import {allSeries} from '@/features/banking/utils/hidden-series';
 import {
   moneyFiguresReady,
   useFiguresCurrencyAccepted,
@@ -104,19 +105,12 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, answers, read, listsRead, isSettled} = useUpcomingAnswers(today, {
-    enabled: isReady,
-    readsLists: view !== undefined,
-  });
+  const {lists, past, read, isSettled} = useUpcomingAnswers(today, {enabled: isReady});
   const coverage = useQuery(dataCoverageQueryOptions(today));
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
   const failure = useHeldFailure(read);
-  const listsFailure = useHeldFailure({...listsRead, data: lists});
 
-  const all = useMemo(
-    () => (lists ? [...lists.expenses.series, ...lists.income.series] : []),
-    [lists],
-  );
+  const all = useMemo(() => (lists ? allSeries(lists) : []), [lists]);
   const onMoved = useCallback(
     (key: string | undefined) =>
       change(key ? {series: key} : {series: undefined, payment: undefined}),
@@ -125,15 +119,13 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const opened = useOpenSeries({all, settled: isSettled, asked: search.series, onMoved});
 
   const accepted = useFiguresCurrencyAccepted();
-  const isAccepted = (figures: {baseCurrency: string | null}[]) =>
-    all.length === 0 || figures.every(({baseCurrency}) => accepted(baseCurrency));
-  const areListsAccepted = lists !== undefined && isAccepted([lists.expenses, lists.income]);
-  const areAnswersAccepted =
-    answers !== undefined &&
-    isAccepted([answers.lists.expenses, answers.lists.income, answers.expected]);
+  const areListsAccepted =
+    lists !== undefined &&
+    (all.length === 0 ||
+      [lists.expenses, lists.income].every(({baseCurrency}) => accepted(baseCurrency)));
   const schedule = useMemo(
-    () => (answers && areAnswersAccepted ? scheduleOf(answers.lists, answers.expected) : undefined),
-    [answers, areAnswersAccepted],
+    () => (lists && areListsAccepted ? scheduleOf(lists, today, past) : undefined),
+    [lists, areListsAccepted, today, past],
   );
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
@@ -178,7 +170,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const isSeriesUnread = opened === null && listsFailure !== undefined;
+  const isSeriesUnread = opened === null && failure !== undefined;
   const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
   const panel = (
     <SeriesPanel
@@ -190,7 +182,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
             view={view}
             month={search.month}
             lists={areListsAccepted ? lists : undefined}
-            failure={listsFailure}
+            failure={failure}
             today={today}
             onShow={change}
             rows={rows}

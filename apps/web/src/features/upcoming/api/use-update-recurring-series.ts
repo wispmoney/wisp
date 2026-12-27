@@ -1,4 +1,4 @@
-import {type Query, useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 import {useCallback, useState} from 'react';
 
@@ -26,9 +26,6 @@ export type SavePlace = ChangeKind | 'answer';
 type Next = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
 type Save = Next & {onSaved: (refreshed: Promise<unknown>) => void};
 
-const isLists = ({queryKey}: Query) =>
-  queryKey[1] === 'lists' || queryKey[1] === 'lists-and-expected';
-
 export function useUpdateRecurringSeries(series: RecurringSeries) {
   const queryClient = useQueryClient();
   const today = useLocalDate();
@@ -45,9 +42,10 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
   const [failedAnswer, setFailedAnswer] = useState<SeriesChange | null>(null);
   const storeHidden = async ({change, target}: Save) => {
     if (change.kind !== 'hidden') return;
-    await queryClient.cancelQueries({queryKey: recurringQueryKeys.root, predicate: isLists});
+    const queryKey = recurringQueryKeys.lists(today);
+    await queryClient.cancelQueries({queryKey});
     queryClient.setQueryData<RecurringSeriesLists>(
-      recurringQueryKeys.lists(today),
+      queryKey,
       (lists) => lists && withHidden(lists, target.key, change.to, change.series),
     );
   };

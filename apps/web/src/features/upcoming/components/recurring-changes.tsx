@@ -6,7 +6,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {IconButton} from '@/components/core/icon-button';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
-import {withoutHidden} from '@/features/banking/utils/hidden-series';
+import {hiddenKeys} from '@/features/banking/utils/hidden-series';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatMonth, shiftMonth} from '@/utils/month';
 
@@ -79,7 +79,8 @@ function Changes({
         <RowBones count={3} />
       </div>
     );
-  const changes = withoutHidden(read.data.changes, lists);
+  const hidden = hiddenKeys(lists);
+  const changes = read.data.changes.filter(({series}) => !hidden.has(series.key));
   if (changes.length === 0)
     return (
       <StateBlock

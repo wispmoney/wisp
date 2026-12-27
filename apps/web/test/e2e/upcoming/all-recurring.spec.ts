@@ -3,13 +3,14 @@ import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
+import {notice} from '../../parts/bulk-editing';
 import {fulfillJson, holdRequests, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {toasts} from '../../utils/toasts';
 import {
   allRecurring,
   backToAll,
   calendarDay,
+  cancelSwitch,
   closeDetails,
   detail,
   figureOf,
@@ -29,11 +30,15 @@ const ENERGY = 'Example Energy';
 const GYM = 'Example Gym';
 const PHONE = 'Example Phone';
 const LISTS = '**/recurring-series?**';
-const EXPECTED = '**/recurring-series/expected?**';
 const LAST_ENDED = 'Example Magazine 6';
 const STANDS_OUT = 'Stands out this month';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+async function refresh(page: Page) {
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+}
 
 const bills = () =>
   fetchedThrough('2026-10-15', [
@@ -121,13 +126,13 @@ for (const width of [390, 1440])
       try {
         await hideSwitch(page).click();
         await closeDetails(page);
-        await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+        await expect(notice(page).root).toContainText('Hidden from recurring payments.');
         await page.getByRole('link', {name: 'Home', exact: true}).click();
         await expect(section(page, 'Latest transactions')).toBeVisible();
         await expect(standsOut.getByText(STREAMING)).toHaveCount(0);
-        await page.getByRole('button', {name: 'Undo'}).click();
+        await notice(page).undo.click();
         await expect(standsOut).toContainText(STREAMING);
-        await expect(toasts(page)).toContainText('Counted as recurring again.');
+        await expect(notice(page).root).toContainText('Counted as recurring again.');
         expect(release.held.length).toBeGreaterThan(0);
       } finally {
         release();
@@ -156,7 +161,7 @@ test.describe('with the list beside the page', () => {
       },
     },
   ])
-    test(`a bill opened from ${place} is hidden, then counted again, in its switch, the calendar and the figures while the next 30 days fail to load`, async ({
+    test(`a bill opened from ${place} is hidden, and Undo counts it again, in its switch, the calendar and the figures while they can't be read again`, async ({
       page,
     }) => {
       const figures = async () => [
@@ -168,22 +173,15 @@ test.describe('with the list beside the page', () => {
       await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
       const counted = await figures();
       await open(page);
-      await rateLimited(page, EXPECTED);
+      await rateLimited(page, LISTS);
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+      await expect(notice(page).root).toContainText('Hidden from recurring payments.');
       await expect(hideSwitch(page)).toBeChecked();
       await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
       await expect(day).toBeDisabled();
 
-      await page.unroute(EXPECTED);
-      const read = page.waitForResponse(EXPECTED);
-      await page.context().setOffline(true);
-      await page.context().setOffline(false);
-      await (await read).finished();
-      await expect(hideSwitch(page)).toBeEnabled();
-      await rateLimited(page, EXPECTED);
-      await hideSwitch(page).click();
-      await expect(page.getByText('Counted as recurring again.')).toBeVisible();
+      await notice(page).undo.click();
+      await expect(notice(page).root).toContainText('Counted as recurring again.');
       await expect(hideSwitch(page)).not.toBeChecked();
       await expect(day).toBeEnabled();
       await close(page);
@@ -191,27 +189,95 @@ test.describe('with the list beside the page', () => {
       expect(await figures()).toEqual(counted);
     });
 
-  test('a bill counted again while nothing can be read says the figures are updating until they are', async ({
+  test('a bill counted again by its switch says the figures are updating until they are read', async ({
     page,
   }) => {
     await page.goto('/upcoming');
     await openSeries(page, GYM);
     await hideSwitch(page).click();
-    await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
-    await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
+    await expect(notice(page).root).toContainText('Hidden from recurring payments.');
+    await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
     await rateLimited(page, LISTS);
-    await rateLimited(page, EXPECTED);
     await hideSwitch(page).click();
-    await expect(page.getByText('Counted as recurring again.')).toBeVisible();
+    await expect(notice(page).root).toContainText('Counted as recurring again.');
     await expect(hideSwitch(page)).not.toBeChecked();
     await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
     await closeDetails(page);
     await expect(leftThisMonth(page)).toHaveText('Left to pay in OctoberUpdating');
     await page.unroute(LISTS);
-    await page.unroute(EXPECTED);
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
+    await refresh(page);
     await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
+  });
+
+  test('a refresh that began before a bill was hidden leaves it hidden when its answer comes late', async ({
+    page,
+  }) => {
+    await page.goto('/upcoming');
+    await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
+    const release = await holdRequests(page, LISTS, {times: 1, serverFirst: true});
+    try {
+      await refresh(page);
+      await expect.poll(() => release.held.length).toBe(1);
+      await rateLimited(page, LISTS);
+      await openSeries(page, GYM);
+      await hideSwitch(page).click();
+      await expect(notice(page).root).toContainText('Hidden from recurring payments.');
+    } finally {
+      release();
+    }
+    const [late] = release.held;
+    await (await late.response())?.finished();
+    await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
+    await expect(hideSwitch(page)).toBeChecked();
+    await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
+  });
+
+  test('a cancelled bill that goes on after all, then is hidden and counted again, is on its day', async ({
+    page,
+  }) => {
+    await page.goto('/upcoming');
+    await openSeries(page, GYM);
+    const day = calendarDay(page, '2026-11-05');
+    for (const isCancelled of [true, false]) {
+      await cancelSwitch(page).click();
+      await expect(cancelSwitch(page)).toBeChecked({checked: isCancelled});
+      await expect(cancelSwitch(page)).not.toHaveAttribute('aria-disabled');
+    }
+    for (const isHidden of [true, false]) {
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
+      await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
+    }
+    await expect(day).toBeEnabled();
+    await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
+  });
+
+  test('a bill the bank brought in since the page opened is hidden and counted again on its day', async ({
+    page,
+    bankData,
+  }) => {
+    await page.goto('/upcoming');
+    await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
+    await bankData(
+      fetchedThrough(
+        '2026-10-15',
+        payments(
+          'Example Climbing',
+          'HEALTH',
+          onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 9).map((date) => [date, '-24.00']),
+        ),
+      ),
+    );
+    await refresh(page);
+    await showAllRecurring(page);
+    await openListedSeries(page, 'Example Climbing');
+    for (const isHidden of [true, false]) {
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
+      await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
+    }
+    await expect(calendarDay(page, '2026-11-09')).toBeEnabled();
+    await expect(figureOf(page)).toContainText('5 bills in the next 30 days');
   });
 
   test('with two bills hidden, Undo of the first brings only that one back to Home', async ({
@@ -235,10 +301,10 @@ test.describe('with the list beside the page', () => {
       await page.getByRole('link', {name: 'Home', exact: true}).click();
       await expect(section(page, 'Latest transactions')).toBeVisible();
       await expect(standsOut.getByText(/^Example (Streaming|Phone)/)).toHaveCount(0);
-      const newest = await toasts(page).elementHandle();
-      await toasts(page).getByRole('button', {name: 'Close'}).click();
+      const newest = await notice(page).root.elementHandle();
+      await notice(page).close.click();
       await newest.waitForElementState('hidden');
-      await toasts(page).getByRole('button', {name: 'Undo'}).click();
+      await notice(page).undo.click();
       await expect(standsOut).toContainText(STREAMING);
       await expect(standsOut).not.toContainText(PHONE);
     } finally {

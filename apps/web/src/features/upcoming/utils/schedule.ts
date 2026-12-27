@@ -1,12 +1,12 @@
 import type {
-  RecurringExpectedPayments,
+  RecurringExpectedPayment,
   RecurringSeries,
   RecurringSeriesDirection,
   RecurringSeriesList,
   RecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {allSeries, withHidden} from '@/features/banking/utils/hidden-series';
+import {allSeries} from '@/features/banking/utils/hidden-series';
 import {isCounted} from '@/features/banking/utils/recurring-format';
 import {
   type MonthItem,
@@ -57,55 +57,24 @@ export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string) {
   return groups;
 }
 
-function comingItems(lists: RecurringSeriesLists, expected: RecurringExpectedPayments) {
+export function daysPastNextMonth(today: string) {
+  const {to} = windowOf(today);
+  const from = `${shiftMonth(today.slice(0, 7), 2)}-01`;
+  return from <= to ? {from, to} : null;
+}
+
+function pastItems(lists: RecurringSeriesLists, past: readonly RecurringExpectedPayment[]) {
   const shown = new Map(
-    [...lists.expenses.series, ...lists.income.series]
+    allSeries(lists)
       .filter(isCounted)
       .map((series) => [series.key, series]),
   );
-  return expected.payments
-    .flatMap(({date, amount, series: {key}}): MonthItem[] => {
-      const series = shown.get(key);
-      if (!series) return [];
-      const cents = amount === null ? null : toCents(amount);
-      return [{id: `${key}-${date}`, series, date, kind: 'coming', cents}];
-    })
-    .sort(byDate);
-}
-
-type Answers<Lists> = {lists: Lists; expected: RecurringExpectedPayments};
-
-const NO_MONTHS = {thisMonth: null, nextMonth: null};
-
-export function withNewestHidden<Lists extends RecurringSeriesLists>(
-  {lists, expected}: Answers<Lists>,
-  newest: RecurringSeriesLists | undefined,
-): Answers<Lists> {
-  const read = new Map(allSeries(lists).map((one) => [one.key, one]));
-  const changed = (newest ? allSeries(newest) : []).filter(
-    ({key, hidden}) => read.has(key) && read.get(key)!.hidden !== hidden,
-  );
-  if (!newest || changed.length === 0) return {lists, expected};
-  const {from, to} = expected;
-  const areDaysKnown = to.slice(0, 7) <= newest.expenses.nextMonth.month;
-  const keys = new Set(changed.map(({key}) => key));
-  const payments = changed
-    .filter(isCounted)
-    .flatMap((series) =>
-      [...(series.thisMonth?.due ?? []), ...(series.nextMonth?.due ?? [])]
-        .filter(({date}) => from <= date && date <= to)
-        .map(({date, amount}) => ({date, amount, series})),
-    );
-  return {
-    lists: changed.reduce(
-      (all, one) => withHidden(all, one.key, one.hidden, areDaysKnown ? one : NO_MONTHS),
-      lists,
-    ),
-    expected: {
-      ...expected,
-      payments: [...expected.payments.filter(({series}) => !keys.has(series.key)), ...payments],
-    },
-  };
+  return past.flatMap(({date, amount, series: {key}}): MonthItem[] => {
+    const series = shown.get(key);
+    if (!series) return [];
+    const cents = amount === null ? null : toCents(amount);
+    return [{id: `${key}-${date}`, series, date, kind: 'coming', cents}];
+  });
 }
 
 const nextPayment = (series: RecurringSeries): MonthItem => ({
@@ -119,20 +88,16 @@ const nextPayment = (series: RecurringSeries): MonthItem => ({
 export const isRare = ({cadence}: RecurringSeries) =>
   cadence === 'QUARTERLY' || cadence === 'YEARLY';
 
-function laterItems(lists: RecurringSeriesLists, thisMonth: MonthItem[], after: string) {
+function laterItems(lists: RecurringSeriesLists, expected: MonthItem[], after: string) {
   const {month} = lists.expenses.thisMonth;
-  const rare = [...lists.expenses.series, ...lists.income.series].filter(
+  const rare = allSeries(lists).filter(
     (series) =>
       isCounted(series) &&
       isRare(series) &&
       series.nextExpectedDate.slice(0, 7) < shiftMonth(month, MONTHS_AHEAD),
   );
   const items = new Map<string, MonthItem>();
-  for (const item of [
-    ...thisMonth.filter(({kind}) => kind === 'coming'),
-    ...nextMonthItems(lists),
-    ...[...laterSeries(lists), ...rare].map(nextPayment),
-  ]) {
+  for (const item of [...expected, ...[...laterSeries(lists), ...rare].map(nextPayment)]) {
     const key = `${item.series.key} ${item.date}`;
     if (item.date > after && !items.has(key)) items.set(key, item);
   }
@@ -141,12 +106,18 @@ function laterItems(lists: RecurringSeriesLists, thisMonth: MonthItem[], after: 
 
 export function scheduleOf(
   lists: RecurringSeriesLists,
-  expected: RecurringExpectedPayments,
+  today: string,
+  past: readonly RecurringExpectedPayment[] | undefined,
 ): Schedule {
-  const {from: today, to: lastDay} = expected;
+  const {to: lastDay} = windowOf(today);
   const thisMonth = monthItems(lists);
-  const coming = comingItems(lists, expected);
-  const later = laterItems(lists, thisMonth, lastDay);
+  const expected = [
+    ...thisMonth.filter(({kind}) => kind === 'coming'),
+    ...nextMonthItems(lists),
+    ...pastItems(lists, past ?? []),
+  ].sort(byDate);
+  const coming = expected.filter(({date}) => today <= date && date <= lastDay);
+  const later = laterItems(lists, expected, lastDay);
   const {month: nextMonth} = lists.expenses.nextMonth;
 
   const kindOf = (
@@ -170,7 +141,7 @@ export function scheduleOf(
       totalCents: sumCents(window),
       leftCents: toCents(remaining),
       unconverted: unconvertedCount,
-      isUpdating: series.some((one) => isCounted(one) && one.thisMonth === null),
+      isUpdating: !past || series.some((one) => isCounted(one) && one.thisMonth === null),
     };
   };
 
