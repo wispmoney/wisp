@@ -21,6 +21,10 @@ export function linkedDays(from: string): CoveredPeriod {
 	return {from, through: NO_LAST_DAY, firstPayment: from, opening: null, stated: null};
 }
 
+export function balanceDays(from: string): CoveredPeriod {
+	return {...linkedDays(from), firstPayment: null};
+}
+
 export function balanceAfter({day, units}: DayBalance, on: string, bookedBetween: BookedBetween): bigint {
 	return units + bookedBetween(day, on) - bookedBetween(on, day);
 }
@@ -44,6 +48,7 @@ export function countBackOverCoveredDays(
 	bookedBetween: BookedBetween,
 ): BalanceStretch[] {
 	const stretches: BalanceStretch[] = [];
+	const isFromBank = current.source === 'bank' || current.source === 'removed';
 	let counted: DayBalance = current;
 	let later: CoveredBlock | null = null;
 	let uncoveredThrough: string | null = null;
@@ -51,7 +56,7 @@ export function countBackOverCoveredDays(
 	for (const earlier of [...blocks].reverse()) {
 		const {through} = earlier;
 		const holdsCurrent = !later && through >= current.day;
-		const kept = lastKeptBalance(earlier);
+		const kept = earlier.parts.some(({stated}) => stated?.byBank === 'keeps');
 		if (holdsCurrent && current.source !== 'stated' && !kept) {
 			later = earlier;
 			continue;
@@ -63,44 +68,26 @@ export function countBackOverCoveredDays(
 			counted.units - bookedBetween(through, counted.day),
 			...openingBalances(later, through, bookedBetween),
 		];
-		if (kept) {
-			const units = toUnits(kept.amount) + bookedBetween(kept.day, through);
-			const gap = uncoveredThrough;
-			if (gap)
-				stretches.push({
-					through: gap,
-					units: known.includes(units) ? units + bookedBetween(through, gap) : null,
-				});
-			counted = {day: through, units};
-			const until = through === current.day && current.source !== 'bank' ? addDays(through, -1) : through;
-			stretches.push({through: until, units: units - bookedBetween(until, through)});
-			later = earlier;
-			uncoveredThrough = null;
-			continue;
-		}
 		const stated = lastStatedBalances(earlier, bookedBetween).filter(
-			({followsItsRows, byBank}) => isBeforeGap || followsItsRows || (isNewest && byBank),
+			({followsItsRows, byBank}) => isBeforeGap || followsItsRows || byBank === 'keeps' || (isNewest && byBank),
 		);
 		if (stated.length === 0 && isBeforeGap) continue;
 		const restart = stated.find(({byBank}) => byBank !== 'confirms');
-		if (restart && !stated.some(({units}) => known.includes(units))) {
-			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
-			counted = {day: through, units: restart.units};
-			const until = holdsCurrent ? addDays(current.day, -1) : through;
-			stretches.push({through: until, units: restart.units - bookedBetween(until, through)});
+		const agrees = stated.some(({units}) => known.includes(units));
+		if (restart && (kept || !agrees)) {
+			const {units} = restart;
+			const inGap = uncoveredThrough && agrees ? units + bookedBetween(through, uncoveredThrough) : null;
+			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: inGap});
+			counted = {day: through, units};
+			const isCurrentDay = kept ? through === current.day && !isFromBank : holdsCurrent;
+			const until = isCurrentDay ? addDays(current.day, -1) : through;
+			if (until >= earlier.from) stretches.push({through: until, units: units - bookedBetween(until, through)});
 		}
 		later = earlier;
 		uncoveredThrough = null;
 	}
 	if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
 	return stretches;
-}
-
-function lastKeptBalance({parts}: CoveredBlock): CoveredPeriod['stated'] {
-	return parts.reduce<CoveredPeriod['stated']>(
-		(last, {stated}) => (stated?.byBank === 'keeps' && stated.day > (last?.day ?? '') ? stated : last),
-		null,
-	);
 }
 
 function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPeriod[] {
@@ -156,7 +143,8 @@ export function followsFromPayments(part: CoveredPeriod, bookedBetween: BookedBe
 }
 
 function lastStatedBalances({through, parts}: CoveredBlock, bookedBetween: BookedBetween): StatedBalance[] {
-	const stated = parts.flatMap((part) => {
+	const kept = parts.filter(({stated}) => stated?.byBank === 'keeps');
+	const stated = (kept.length > 0 ? kept : parts).flatMap((part) => {
 		const {stated: balance} = part;
 		if (!balance) return [];
 		const units = toUnits(balance.amount);

@@ -9,6 +9,7 @@ import {
 	type CoveredBlock,
 	type CurrentBalance,
 	NO_LAST_DAY,
+	balanceDays,
 	countBackOverCoveredDays,
 	followsFromPayments,
 	followsOn,
@@ -25,26 +26,25 @@ export type AccountHistory = {
 
 type Days = Pick<CoveredPeriod, 'from' | 'through'>;
 
-type OwnPeriod = Pick<RemovedBankPeriod, 'from' | 'through' | 'balance'>;
+type OwnPeriod = Omit<RemovedBankPeriod, 'firstBalance'>;
 
-type Uses = Map<CoveredPeriod, 'first balance' | 'last balance'>;
+type Kept = Map<CoveredPeriod, 'first balance' | 'last balance'>;
 
 type Connection = 'to the newest balance' | 'to a newer balance' | null;
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": days connected to a newer balance count back from it, all others from the balance stored for their period.
 export function accountStretches(history: AccountHistory, bookedBetween: BookedBetween): BalanceStretch[] {
-	const {current} = history;
-	if (current)
-		return countBackOverCoveredDays(
-			current,
-			joinCoveredDays(partsToCount(history, current, bookedBetween)),
-			bookedBetween,
-		);
-	const [newest] = history.removed.filter(({balance}) => balance !== null).sort(newestFirst);
-	if (!newest) return [];
-	const own = {day: newest.through, units: toUnits(newest.balance!), source: 'bank' as const};
-	const blocks = joinCoveredDays(partsToCount(history, own, bookedBetween));
-	return [{through: own.day, units: own.units}, ...countBackOverCoveredDays(own, blocks, bookedBetween)];
+	const current = history.current ?? newestLastBalance(history);
+	if (!current) return [];
+	const blocks = joinCoveredDays(partsToCount(history, current, bookedBetween));
+	const stretches = countBackOverCoveredDays(current, blocks, bookedBetween);
+	return history.current ? stretches : [{through: current.day, units: current.units}, ...stretches];
+}
+
+function newestLastBalance({removed}: AccountHistory): CurrentBalance | null {
+	const latestFirst = removed.toReversed();
+	const [newest] = latestFirst.filter(({lastBalance}) => lastBalance !== null).sort(newestFirst);
+	return newest ? {day: newest.through, units: toUnits(newest.lastBalance!), source: 'bank'} : null;
 }
 
 export function balanceOn(history: AccountHistory, day: string, bookedBetween: BookedBetween): bigint | null {
@@ -61,101 +61,102 @@ export function periodsOnceRemoved(
 	own: readonly OwnPeriod[],
 	bookedBetween: BookedBetween,
 ): RemovedBankPeriod[] {
-	const added = own.map(({from, through, balance}) => {
+	const added = own.map((period) => {
+		const {from, through, lastBalance} = period;
 		const units = history.current && balanceOn(history, through, bookedBetween);
 		const dayBefore = addDays(from, -1);
 		if (units === null) {
 			const movesDaysBefore = balanceOn(history, dayBefore, bookedBetween) !== null;
-			return {from, through, balance: movesDaysBefore ? null : balance};
+			return {...period, lastBalance: movesDaysBefore ? null : lastBalance};
 		}
 		const hadNoBalance = history.linked.some((days) => days.through === through && !days.stated);
 		if (hadNoBalance && history.removed.some((older) => older.through === dayBefore))
-			return {from, through, balance: null};
-		const untilNewer = formatUnits(units);
+			return {...period, lastBalance: null};
+		const firstBalance = formatUnits(units);
 		const isKnownInside = history.current!.day >= from;
-		return {from, through, balance: balance ?? (isKnownInside ? untilNewer : null), untilNewer};
+		return {...period, lastBalance: lastBalance ?? (isKnownInside ? firstBalance : null), firstBalance};
 	});
 	return [...settledPeriods(history.removed), ...added];
 }
 
-function removedDays({current, removed}: AccountHistory): Uses {
+function keptDays({current, removed}: AccountHistory): Kept {
 	const isNewest = current?.source === 'removed';
-	return new Map(
-		removed.map(({from, through, balance, untilNewer}, index) => {
-			if (isNewest && index === removed.length - 1) return [linkedDays(from), 'first balance'];
-			const isFirst = isNewest && untilNewer !== undefined;
-			const amount = isFirst ? untilNewer : balance;
-			const stated = amount === null ? null : {day: through, amount, byBank: 'keeps' as const};
-			const days = {from, through, firstPayment: from, opening: null, stated};
-			return [days, isFirst ? 'first balance' : 'last balance'];
-		}),
-	);
+	const kept = removed.map(({from, through, lastBalance, firstBalance, onlyBalance}, index) => {
+		const days = onlyBalance ? balanceDays(from) : linkedDays(from);
+		if (isNewest && index === removed.length - 1) return [days, 'first balance'] as const;
+		const isFirst = isNewest && firstBalance !== undefined;
+		const amount = isFirst ? firstBalance : lastBalance;
+		const stated = amount === null ? null : {day: through, amount, byBank: 'keeps' as const};
+		return [{...days, through, stated}, isFirst ? 'first balance' : 'last balance'] as const;
+	});
+	return new Map(kept.reverse());
 }
 
 function partsToCount(history: AccountHistory, current: CurrentBalance, bookedBetween: BookedBetween): CoveredPeriod[] {
 	const {linked, statements} = history;
 	if (history.removed.length === 0) return [...linked, ...statements];
 	const isProven = (days: CoveredPeriod) => followsFromPayments(days, bookedBetween);
-	const uses = removedDays(history);
-	const blocks = joinCoveredDays([...linked, ...statements.filter(isProven), ...uses.keys()]);
-	const leading = blocksLeadingToLast(blocks, uses);
+	const kept = keptDays(history);
+	const blocks = joinCoveredDays([...linked, ...statements.filter(isProven), ...kept.keys()]);
+	const withLast = blocksWithLastBalance(blocks, kept);
 	const counted: CoveredPeriod[] = [];
 	let unproven = statements.filter((days) => !isProven(days));
-	let newer: {from: string; connection: Connection} | null = null;
-	for (const block of blocks.reverse()) {
-		const connection = connectionOf(block, newer, current, uses);
-		const isLast = leading.has(block);
-		const isFirst = block.parts.some((part) => part.stated && uses.get(part) === 'first balance');
+	let newer: {block: CoveredBlock; connection: Connection} | null = null;
+	for (const block of blocks.toReversed()) {
+		const connection = connectionOf(block, newer, current, kept);
+		const hasLast = withLast.has(block);
+		const hasFirst = block.parts.some((part) => part.stated && kept.get(part) === 'first balance');
 		if (
-			isLast ||
-			(isFirst && !connection && isJoinedToNewest(block, [...blocks.flatMap(({parts}) => parts), ...unproven]))
+			hasLast ||
+			(hasFirst && !connection && isJoinedToNewest(block, [...blocks.flatMap(({parts}) => parts), ...unproven]))
 		)
 			unproven = unproven.flatMap((part) => separatedFrom(block, part));
-		counted.push(
-			...(isLast || connection === 'to the newest balance'
-				? withOneBalance(block, connection, uses)
-				: block.parts),
-		);
-		const isCounted = connection !== null || block.parts.some(({stated}) => stated);
-		newer = {from: block.from, connection: connection ?? (isCounted ? 'to a newer balance' : null)};
+		if (hasLast || connection === 'to the newest balance') counted.push(...withOneBalance(block, connection, kept));
+		else counted.push(...block.parts);
+		const ownConnection = block.parts.some(({stated}) => stated) ? 'to a newer balance' : null;
+		newer = {block, connection: connection ?? ownConnection};
 	}
 	return [...counted, ...unproven];
 }
 
-function blocksLeadingToLast(blocks: readonly CoveredBlock[], uses: Uses): Set<CoveredBlock> {
-	const leading = new Set<CoveredBlock>();
+function blocksWithLastBalance(blocks: readonly CoveredBlock[], kept: Kept): Set<CoveredBlock> {
+	const found = new Set<CoveredBlock>();
 	for (const [index, block] of blocks.entries()) {
 		const earlier = blocks[index - 1];
-		const followsOne = leading.has(earlier) && block.from <= addDays(earlier.through, 1);
-		if (followsOne || block.parts.some((part) => uses.get(part) === 'last balance')) leading.add(block);
+		const continuesOne = found.has(earlier) && continues(block, earlier);
+		if (continuesOne || block.parts.some((part) => kept.get(part) === 'last balance')) found.add(block);
 	}
-	return leading;
+	return found;
 }
 
 function connectionOf(
-	{through, parts}: CoveredBlock,
-	newer: {from: string; connection: Connection} | null,
-	current: CurrentBalance,
-	uses: Uses,
+	block: CoveredBlock,
+	newer: {block: CoveredBlock; connection: Connection} | null,
+	{source, day}: CurrentBalance,
+	kept: Kept,
 ): Connection {
-	const holdsNewest = parts.some(
+	const holdsNewest = block.parts.some(
 		(part) =>
 			part.through === NO_LAST_DAY ||
-			(current.source === 'file' && !uses.has(part) && part.from <= current.day && part.through >= current.day),
+			(source === 'file' && !kept.has(part) && part.from <= day && part.through >= day),
 	);
 	if (holdsNewest) return 'to the newest balance';
-	return newer && newer.from <= addDays(through, 1) ? newer.connection : null;
+	return newer && continues(newer.block, block) ? newer.connection : null;
 }
 
-function withOneBalance({parts}: CoveredBlock, connection: Connection, uses: Uses): CoveredPeriod[] {
-	const [last] = connection
-		? []
-		: parts
-				.filter(({stated}) => stated)
-				.sort((one, other) => newestFirst(one, other) || Number(uses.has(one)) - Number(uses.has(other)));
+function continues({from, parts}: CoveredBlock, earlier: CoveredBlock): boolean {
+	const hasPayments = parts.some((part) => part.from === from && (part.firstPayment ?? part.opening) !== null);
+	return hasPayments && from <= addDays(earlier.through, 1);
+}
+
+function withOneBalance({parts}: CoveredBlock, connection: Connection, kept: Kept): CoveredPeriod[] {
+	const latestRemovalFirst = [...kept.keys()].filter((part) => parts.includes(part));
+	const [newest] = [...parts.filter((part) => !kept.has(part)), ...latestRemovalFirst]
+		.filter(({stated}) => stated && !connection)
+		.sort(newestFirst);
 	return parts.map((part) => {
-		if (part === last && !last.stated!.byBank) return {...part, stated: {...last.stated!, byBank: 'keeps'}};
-		if (part === last || !uses.has(part) || !part.stated) return part;
+		if (part === newest && !kept.has(part)) return {...part, stated: {byBank: 'keeps', ...newest.stated!}};
+		if (part === newest || !kept.has(part) || !part.stated) return part;
 		return {...part, stated: connection ? {...part.stated, byBank: 'restarts'} : null};
 	});
 }

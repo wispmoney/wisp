@@ -1,6 +1,6 @@
 import {addDays, laterDate} from '@core/time/days';
 import {formatUnits, toUnits} from '@modules/banking/connections/file-account-balance';
-import {linkedDays} from '@modules/banking/reports/balances-across-gaps';
+import {balanceDays, linkedDays} from '@modules/banking/reports/balances-across-gaps';
 import {type AccountHistory, balanceOn, periodsOnceRemoved} from '@modules/banking/reports/removed-bank-balances';
 import type {CoveredPeriod} from '@modules/banking/transactions/imported-row-records';
 
@@ -14,6 +14,7 @@ export type SmallHistory = {
 	olderBank: SyncedBank | null;
 };
 type LaterState = {name: string; account: AccountHistory; payments: Payment[]};
+type SecondLink = LaterState & {second: SyncedBank; fetched: boolean; linked: AccountHistory; later: AccountHistory[]};
 
 const OPENING = toUnits('100');
 export const day = (index: number) => addDays('2025-06-01', index);
@@ -108,7 +109,7 @@ function broughtBefore({from, through, booked, shown, hasOtherKind}: BankDays): 
 const ownPeriod = ({from, through, booked, shown}: BankDays) => ({
 	from,
 	through,
-	balance: formatUnits(booked ?? shown),
+	lastBalance: formatUnits(booked ?? shown),
 });
 
 export function whileLinked({bank, olderBank, statements}: SmallHistory): AccountHistory {
@@ -215,6 +216,55 @@ export function unconnectedStates(history: SmallHistory): LaterState[] {
 	];
 }
 
+export function secondLinks(history: SmallHistory): SecondLink[] {
+	const {bank} = history;
+	const late: Payment = {day: bank.through, units: toUnits('20'), isStored: true};
+	const payments = [...history.payments, late, NOVEMBER_PAYMENT];
+	const held = (on: string) => OPENING + sum(payments, '', on);
+	const pending = bank.shown - (bank.booked ?? bank.shown);
+	const covering = (from: string, through: string, shownOn = through): SyncedBank => ({
+		from,
+		through,
+		booked: bank.booked && held(through),
+		shown: held(through) + pending,
+		before: null,
+		shownOn,
+	});
+	const links: Array<{name: string; second: SyncedBank; fetched?: false}> = [
+		{name: 'on the same day, over covered days', second: covering(day(20), bank.through)},
+		{name: 'on the same day, from that day', second: covering(bank.through, bank.through)},
+		{name: 'later, over covered days', second: covering(day(20), day(35))},
+		{name: 'after a gap', second: covering(day(30), day(35))},
+		{name: 'after a gap, with a balance of the last covered day', second: covering(day(30), day(35), bank.through)},
+		{name: 'on the same day, without payments', second: covering(bank.through, bank.through), fetched: false},
+		{name: 'after a gap, without payments', second: covering(day(35), day(35)), fetched: false},
+	];
+	return links.map(({name, second, fetched = true}) => {
+		const shownOn = second.shownOn!;
+		const linked: AccountHistory = {
+			...onceRemoved(history),
+			current: {day: shownOn, units: second.shown, source: 'bank'},
+			linked: [fetched ? linkedDays(second.from) : balanceDays(shownOn)],
+		};
+		const own = fetched
+			? ownPeriod(second)
+			: {from: shownOn, through: shownOn, lastBalance: null, onlyBalance: true as const};
+		const account: AccountHistory = {
+			...linked,
+			current: {...linked.current!, source: 'removed'},
+			linked: [],
+			removed: periodsOnceRemoved(linked, [own], bookedBetween(payments)),
+		};
+		const typed = {day: day(40), units: toUnits('700'), source: 'stated' as const};
+		const linkedLater: AccountHistory = {
+			...account,
+			current: {day: day(50), units: toUnits('1250'), source: 'bank'},
+			linked: [linkedDays(day(45))],
+		};
+		return {name, second, fetched, payments, linked, account, later: [{...account, current: typed}, linkedLater]};
+	});
+}
+
 export function connectedStates(history: SmallHistory): Array<{later: LaterState; asLinked: AccountHistory}> {
 	const linked = whileLinked(history);
 	const account = onceRemoved(history);
@@ -256,6 +306,26 @@ export function connectedStates(history: SmallHistory): Array<{later: LaterState
 			asLinked: {...linked, current},
 		})),
 	];
+}
+
+export function withStatementInsideBreak(history: SmallHistory): AccountHistory[] {
+	const {bank, payments} = history;
+	const {before} = bank;
+	if (!before || addDays(before.through, 1) >= bank.from) return [];
+	const account = onceRemoved(history);
+	const through = addDays(before.through, 1);
+	return [before.from, before.through].map((from) => {
+		const opening = OPENING + sum(payments, '', from);
+		const closing = opening + bookedBetween(payments)(from, through);
+		const statement: CoveredPeriod = {
+			from,
+			through,
+			firstPayment: null,
+			opening: formatUnits(opening),
+			stated: {day: through, amount: formatUnits(closing)},
+		};
+		return {...account, statements: [...account.statements, statement]};
+	});
 }
 
 export function withoutABank({statements}: SmallHistory): AccountHistory[] {

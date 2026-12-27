@@ -61,14 +61,14 @@ One statement ends on 31 December at €900. The next runs from 1 March at €2,
 
 ### What a removed bank leaves
 
-Removing a bank deletes its syncs and balances. Each kept account stores in `removedBankPeriods` the periods the bank covered, before and after its latest break, each with two balances of its last day, fixed at the removal: the one its days counted from while linked, and the bank's own last one (booked if it sent one, else available). Balances in another currency are left out.
+Removing a bank deletes its syncs and balances. Each kept account stores in `removedBankPeriods` the periods the bank covered, before and after its latest break, each with two balances of its last day, fixed at the removal: the first (`firstBalance`), which its days counted from while linked, and the last (`lastBalance`), the bank's own (booked if it sent one, else available). Balances in another currency are left out.
 
-The rule (`accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts`): days connected to a newer balance, covered without a gap by a bank or by statements that prove themselves, count back from it. All others, whatever unproven statements cover them, count from their period's stored balance: the first while the balance of the removal is the account's newest, the second once anything newer arrives (a typed balance, a file's, another bank's). So a removal changes no known balance, and later the days move at most once.
+The rule (`accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts`): days connected to a newer balance, covered without a gap by a bank or by statements that prove themselves, count back from it. All others, whatever unproven statements cover them, count from their period's stored balance: the first while the balance of the removal is the account's newest, the last once anything newer arrives (a typed balance, a file's, another bank's). Where two removals say something about the same day, the later one wins. So a removal changes no known balance, and later the days move at most once.
 
 - Uncovered days before the next covered one have no balance, unless that later balance, or its statement's opening one, leads back to the stored one.
 - Typing a balance or removing the next bank drops the first balance for good. Taking a file back returns to it.
 - A period without a balance while linked gets the bank's own at the removal, unless that would move the days just before it.
-- An account without a balance today counts in no total, so none jumps. It is listed on every day, with a balance on the stored ones. Joined to a bank that sent a balance but no payments, only that balance's day counts as covered.
+- An account without a balance today counts in no total, so none jumps. It is listed on every day, with a balance on the stored ones. A bank that sent a balance but no payments has a balance on that day only, linked or removed (`onlyBalance`), and covers no day.
 - A period starts at the bank's first payment or its first complete sync, whichever is earlier.
 - Joining adds them to the bank's account, undoing the join takes them off once. The bank's own sync coverage stays: by it a sync decides which imported payments it may remove.
 - An entry that can't be read counts as not stored. A bank removed before the column existed has none: its stated balance counts if its day is in the covered days.

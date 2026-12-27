@@ -11,7 +11,7 @@ import {balanceMoment, countsOnlyBookedPayments, selectPreferredBalance} from '.
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
-import type {RemovedBankPeriod} from './removed-bank-periods';
+import {type RemovedBankPeriod, periodsWithPayments} from './removed-bank-periods';
 
 type PeriodBalance = {amount: string; day: string; booked: boolean};
 
@@ -59,7 +59,7 @@ export class LastAccountSyncService {
 	): Promise<SyncedPeriod | null> {
 		if (!coveredFrom || !last) return null;
 		const {through} = last;
-		const keptThrough = removedBankPeriods
+		const keptThrough = periodsWithPayments(removedBankPeriods)
 			.filter(({from}) => from < coveredFrom)
 			.reduce<string | null>((day, period) => laterDate(day ?? period.through, period.through), null);
 		if (keptThrough && through <= keptThrough) return null;
