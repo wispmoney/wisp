@@ -2,6 +2,7 @@ import type {ComponentProps, ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import type {FailureInPlace} from '@/components/core/gives-way';
+import {WidestLabel} from '@/components/core/widest-label';
 import {CommitButton} from '@/components/shared/commit-button';
 
 import {SettingsFormActions} from './settings-form-actions';
@@ -42,7 +43,9 @@ export function FormButtons({
         {failure.text === undefined ? submit : 'Try again'}
       </CommitButton>
       <Button variant='text' className='self-center' locked={leaveLocked} onClick={onLeave}>
-        {leave}
+        <WidestLabel labels={['Cancel', 'Close']} className='justify-items-center'>
+          {leave}
+        </WidestLabel>
       </Button>
     </SettingsFormActions>
   );

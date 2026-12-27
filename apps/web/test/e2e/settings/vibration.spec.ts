@@ -71,7 +71,17 @@ test.describe('on a phone that can vibrate', () => {
     const pulses = await recordPulses(page);
     await bankData({
       accounts: [
-        {transactions: [{amount: '-12.40', bookingDate: '2026-08-24', leftOutOfTotals: true}]},
+        {
+          transactions: [
+            {
+              amount: '-12.40',
+              bookingDate: '2026-08-24',
+              description: 'Example Bookshop',
+              counterpartyName: 'Example Bookshop',
+              leftOutOfTotals: true,
+            },
+          ],
+        },
       ],
     });
     await page.goto('/settings/appearance');
