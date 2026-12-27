@@ -224,8 +224,8 @@ async function loadAllPayments(
   const detail = detailOf(page);
   await seriesRow(page, long).getByRole('button').first().click();
   await expect(detail).toContainText(long.name);
-  const end = detail.getByText(/^All \d+ payments$/);
-  await wheelDetailsTo(page, end, 1500);
+  const payments = detail.getByRole('list', {name: /^Payments (to|from) /}).getByRole('listitem');
+  await wheelDetailsTo(page, payments.last(), 1500);
   await expectLoaded(detail);
   await expectNoHorizontalOverflow(page);
   expect.soft(await offRows(page)).toEqual([]);

@@ -198,9 +198,14 @@ test.describe('First run', () => {
       await expect(addDataPage(page).root).toHaveCount(0);
     });
 
-  for (const {tab, path, answers} of [
-    {tab: 'Spending', path: '/trends', answers: ['period-spending', 'one-off-purchases']},
-    {tab: 'Cash flow', path: '/trends?tab=cash', answers: ['cash-flow', 'balance-trend']},
+  for (const {tab, path, answers, shapes} of [
+    {tab: 'Spending', path: '/trends', answers: ['period-spending'], shapes: 1},
+    {
+      tab: 'Cash flow',
+      path: '/trends?tab=cash',
+      answers: ['cash-flow', 'balance-trend'],
+      shapes: 2,
+    },
   ])
     test(`an empty Trends, on ${tab}, keeps one loading shape until its page stands`, async ({
       page,
@@ -221,7 +226,7 @@ test.describe('First run', () => {
         );
         await page.goto(path);
         await expect(main.getByRole('heading', {name: 'Trends', exact: true})).toBeVisible();
-        await expect.poll(async () => (await shape()).loading).toBeGreaterThan(1);
+        await expect.poll(async () => (await shape()).loading).toBeGreaterThanOrEqual(shapes);
         const before = await shape();
         reads();
         await answered;

@@ -54,11 +54,40 @@ ruleTester.run('copy/text', copy.rules.text, {
     {name: 'a regular expression source', code: 'const a = new RegExp(`^[a-z’]+${tail}`);'},
     {name: 'a raw regular expression part', code: 'const a = String.raw`\\d+[’]`;'},
     {
+      name: 'through with another meaning',
+      code: `const a = <p>Connected through Enable Banking, through {provider}. It went through 2 checks and may stop partway through.</p>; const b = \`through \${bankName}\`;`,
+    },
+    {
+      name: 'through before a name that only holds the letters of a date',
+      code: "const a = `through ${updates}, through ${candidateCount}, through ${UPDATED_COUNT} and through ${updatedProvider}, through ${format(amount, '0.00')}`; const b = `through ${nameOf(bank, today)}`;",
+    },
+    {
+      name: 'a last day',
+      code: 'const a = `So far, to ${dayLabel(today)}`; const b = "Up to and including 26 December";',
+    },
+    {
       name: 'an SQL query',
       code: 'rawQuery(manager, `SELECT 1 -- may pick another rate`); runner.query(`SELECT 1 -- pick`);',
     },
   ],
   invalid: [
+    ...[
+      `const a = 'Income through 18 June.';`,
+      `const a = 'Counted through December';`,
+      `const a = 'Counted through the 17th';`,
+      `const a = 'Everything through today';`,
+      'const a = `So far, through ${dayLabel(today)}`;',
+      "const a = `So far, through ${format(parseISO(day), 'd MMM yyyy')}`;",
+      'const a = `So far, through ${format(period.lastDay)}`;',
+      `const a = <p>Counted through {lastDay}</p>;`,
+      'const a = `Counted through ${LAST_DAY}`;',
+      'const a = `Counted through ${TODAY}`;',
+      "const a = `So far, through ${format(parseISO(to), 'd MMM yyyy')}`;",
+    ].map((code) => ({
+      name: `through before a date: ${code}`,
+      code,
+      errors: [{messageId: 'through'}],
+    })),
     {
       name: 'a curly apostrophe',
       code: `const a = 'Don’t show again';`,

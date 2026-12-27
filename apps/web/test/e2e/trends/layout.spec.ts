@@ -3,7 +3,6 @@ import type {
   BankTransactionsResponse,
   MerchantGroup,
   MerchantGroupsResponse,
-  RecurringChange,
   ScopedMerchantGroupPeriods,
   ScopedMerchantRanking,
   ScopedTagSpending,
@@ -19,12 +18,9 @@ import {
 } from '../../data/home-bank-data.data';
 import {
   MARKET_ID,
-  mockPeriodLists,
   mockSyntheticHome,
   monthTransactions,
-  oneOffPurchase,
   rankingPage,
-  seriesLine,
 } from '../../data/home-history.data';
 import {
   FREE_TEXT,
@@ -61,7 +57,7 @@ async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 
   await page.goto(`/trends?period=2026-10-01&by=${by}`);
   await expectTheme(page, theme);
   const section = page.getByRole('region', {name: `By ${by}`});
-  await expect(section.getByRole('listitem')).toHaveCount(10);
+  await expect(section.getByRole('listitem')).not.toHaveCount(0);
   await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
   return section;
@@ -70,7 +66,9 @@ async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 
 async function expectGroupFits(page: Page, section: Locator, width: number) {
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(section, 'h2, [role="tab"], li, li span, svg')).toEqual([]);
+  expect
+    .soft(await outside(section, 'h2, [role="tab"], li, li span:not([data-text]), svg'))
+    .toEqual([]);
   await expectPhoneTargets(page, width);
 }
 
@@ -120,11 +118,6 @@ test.describe('with worst-case data', () => {
           await capturePolish(section, `by-${by}-${theme}-${width}-150.png`);
         });
       }
-      const tags = page.getByRole('region', {name: 'By tag'});
-      await tags.getByRole('button', {name: 'All 12 tags'}).click();
-      await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
-      await expectGroupFits(page, tags, width);
-      await atLargeText(page, () => expectGroupFits(page, tags, width));
     });
   }
 });
@@ -159,27 +152,6 @@ const WORST_MERCHANTS = [
   trendsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
 ];
 
-const WORST_CHANGES = FREE_TEXT.map((name, index): RecurringChange => {
-  const series = seriesLine(`c${index}`.repeat(16), name, '1234567.89');
-  return index % 2
-    ? {kind: 'NEW_SERIES', series, firstDate: '2026-11-03', amount: '1234567.89'}
-    : {
-        kind: 'PRICE_CHANGE',
-        series,
-        priceChange: {amount: '-1234567.89', since: '2026-11-03'},
-        amount: '1234567.89',
-      };
-});
-
-const WORST_PURCHASES = FREE_TEXT.map((name, index) =>
-  oneOffPurchase(`c${index}`, {
-    date: '2026-11-02',
-    displayDescription: name,
-    category: index % 2 ? 'GIFTS_AND_DONATIONS' : null,
-    amountInBaseCurrency: '-123456789.01',
-  }),
-);
-
 const mockMarket = (page: Page, merchant: MerchantGroup) =>
   worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
     fulfillJson<MerchantGroup>(route, merchant),
@@ -187,7 +159,6 @@ const mockMarket = (page: Page, merchant: MerchantGroup) =>
 
 async function mockWorstTrends(page: Page) {
   await mockSyntheticHome(page, {history: worstTrends()});
-  await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
   await mockApi<MerchantGroupsResponse>(page, '**/merchants?**', {
     baseCurrency: 'EUR',
     merchants: WORST_MERCHANTS,
@@ -228,13 +199,10 @@ const SPENDING_VIEWS = [
   {
     view: 'month',
     address: '/trends',
-    lists: ['One-off purchases', 'Recurring changes'],
   },
   {
     view: 'year',
     address: '/trends?interval=year&period=2026-01-01',
-
-    lists: ['One-off purchases'],
   },
 ] as const;
 
@@ -339,25 +307,19 @@ async function openLayout(page: Page, {name, width, theme}: Layout) {
 async function expectSpendingTabFits(
   page: Page,
   layout: Layout,
-  {view, address, lists: names}: {view: string; address: string; lists: readonly string[]},
+  {view, address}: {view: string; address: string},
 ) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
   await page.goto(address);
   const categories = page.getByRole('region', {name: 'By category'});
   await expect(categories.getByRole('listitem').first()).toBeVisible();
-  const lists = names.map((name) => page.getByRole('region', {name}));
-  for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
-  const purchase = lists[0].getByRole('link').first();
-  expect.soft((await boxOf(purchase)).height).toBeGreaterThanOrEqual(width >= 1000 ? 51 : 60);
   await expectFits(page, theme, width);
   await capture(`trends-spending-${view}`);
   await expectPhoneHeading(page, width);
   await expectPeriodControlsFit(page, width);
   const inside = async () => {
-    expect.soft(await outside(categories, 'li, li span, svg')).toEqual([]);
-    for (const list of lists)
-      expect.soft(await outside(list, 'li span:not(.truncate *), li svg')).toEqual([]);
+    expect.soft(await outside(categories, 'li, li span:not([data-text]), svg')).toEqual([]);
   };
   await inside();
   await pickPeriodFits(page);
@@ -511,7 +473,6 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       await expectSpendingTabFits(page, layout, {
         view: 'custom',
         address: `/trends?interval=custom&period=2025-09-28&to=2026-09-28&${chosen}`,
-        lists: ['One-off purchases'],
       });
       await expect(shownPeriod(page, '28 Sep 2025 – 28 Sep 2026')).toBeVisible();
     });

@@ -1,7 +1,6 @@
-import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending} from '@wisp/contracts';
 import {type ReactNode, type SyntheticEvent, useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {ScrollArea} from '@/components/core/scroll-area';
@@ -10,12 +9,13 @@ import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import type {Against} from '@/features/banking/utils/against';
+import {type GrownRows, ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import type {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {Grouping, useGrouping} from '../hooks/use-grouping';
-import {type ShowsAll, TOP_ROWS} from '../hooks/use-show-all';
 import type {TrendsSearch} from '../types/trends-search';
 import {trendsRows} from '../utils/remembered-rows';
 import type {ShownPeriod} from '../utils/shown-period';
@@ -29,7 +29,7 @@ type BreakdownProps = {
   today: string;
   period: ShownPeriod;
   choice: ReportChoice;
-  comparison: SpendingComparison;
+  against: Against;
   grouping: ReturnType<typeof useGrouping>;
   spending: ScopedPeriodSpending | undefined;
   merchants: ReturnType<typeof useMerchants>['data'];
@@ -40,7 +40,7 @@ type BreakdownProps = {
   hasTotalFailed: boolean;
   isShown: boolean;
   search: TrendsSearch;
-  showsAll: ShowsAll;
+  grown: GrownRows;
   onGroup: (by: TrendsSearch['by']) => void;
 };
 
@@ -48,7 +48,7 @@ export function Breakdown({
   today,
   period,
   choice,
-  comparison,
+  against,
   grouping: {by, offersTags, isKnown, isByKnown, sectionName},
   spending,
   merchants,
@@ -59,7 +59,7 @@ export function Breakdown({
   hasTotalFailed,
   isShown,
   search,
-  showsAll,
+  grown,
   onGroup,
 }: BreakdownProps) {
   const wide = useWide();
@@ -70,19 +70,16 @@ export function Breakdown({
     const next = tab?.dataset.grouping;
     if (next === 'merchant' || next === 'tag') prefetch.grouping(choice, next);
   };
-  const shared = {period, comparison};
+  const shared = {period, against};
   const {accounts} = choice;
   const rows: Record<Grouping, ReactNode> = {
     category: spending && <CategoryRows answer={spending} accounts={accounts} {...shared} />,
     merchant: merchants && (
-      <MerchantRows answer={merchants} search={search} {...{spending, showsAll}} {...shared} />
+      <MerchantRows answer={merchants} search={search} {...{spending, grown}} {...shared} />
     ),
-    tag: tags && (
-      <TagRows answer={tags} accounts={accounts} {...{spending, showsAll}} {...shared} />
-    ),
+    tag: tags && <TagRows answer={tags} accounts={accounts} {...{spending, grown}} {...shared} />,
   };
   const count = remembered[COUNTS[shownBy]];
-  const hasMore = shownBy !== 'category' && count > TOP_ROWS;
   const content = () => {
     if (!isByKnown)
       return <LoadingRows label='Loading your spending' count={remembered.categories} />;
@@ -101,12 +98,10 @@ export function Breakdown({
             <WordBone className='w-48' />
           </BreakdownText>
         )}
-        <LoadingRows label={`Loading spending by ${shownBy}`} count={hasMore ? TOP_ROWS : count} />
-        {hasMore && (
-          <Button variant='text' disabled className='invisible'>
-            All {THINGS[shownBy]}
-          </Button>
-        )}
+        <LoadingRows
+          label={`Loading spending by ${shownBy}`}
+          count={Math.min(count, ROWS_AT_ONCE)}
+        />
       </>
     );
   };
