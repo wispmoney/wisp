@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {Button} from '@/components/core/button';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
-import {offlineReason} from '@/utils/offline-reason';
+import {type OfflineAction, offlineReason} from '@/utils/offline-reason';
 
 export function CommitButton({
   children,
@@ -13,17 +13,19 @@ export function CommitButton({
   disabled = false,
   status,
   failure,
+  negative = false,
   type,
   className,
   onClick,
 }: {
   children: ReactNode;
-  action?: 'save' | 'check' | 'send';
+  action?: OfflineAction;
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
   status?: string | null;
   failure: string | null;
+  negative?: boolean;
   type?: 'submit';
   className?: string;
   onClick?: () => void;
@@ -37,6 +39,7 @@ export function CommitButton({
     <div className={cn('@container relative w-full', className)}>
       <Button
         type={type}
+        variant={negative ? 'negative' : 'primary'}
         labelLook={offline ? 'why-off' : 'long'}
         busy={busy}
         busyLabel={busyLabel}

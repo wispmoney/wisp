@@ -1,17 +1,18 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {AUTH_ERROR_MESSAGES, type Account, INVALID_PASSWORD_CODE} from '@wisp/contracts';
+import type {Account} from '@wisp/contracts';
 import {useState} from 'react';
-import {Controller, useForm, useWatch} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
-import {CodeField, PasswordField, TextField} from '@/components/core/field';
+import {TextField} from '@/components/core/field';
 import {StepMovement} from '@/components/core/step-movement';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {REFUSED, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
@@ -104,38 +105,14 @@ export function EmailChangeForm({
           busy={isPending}
           failure={{text: errors.newEmail?.message}}
         />
-        <PasswordField
-          {...form.register('currentPassword')}
-          label='Current password'
-          autoComplete='current-password'
-          autoFocus={startsFilled}
+        <CurrentPasswordField
+          control={form.control}
+          name='currentPassword'
           busy={isPending}
-          failure={{
-            text: errors.currentPassword?.message,
-            room: [AUTH_ERROR_MESSAGES[INVALID_PASSWORD_CODE]],
-          }}
-          refused={errors.currentPassword?.type === REFUSED}
+          autoFocus={startsFilled}
         />
         {twoFactorEnabled && (
-          <Controller
-            control={form.control}
-            name='twoFactorCode'
-            render={({field: {value = '', onChange, ...field}}) => (
-              <CodeField
-                {...field}
-                value={value}
-                onValueChange={onChange}
-                label='Code from your authenticator app'
-                offersBackupCode
-                busy={isPending}
-                failure={{
-                  text: errors.twoFactorCode?.message,
-                  room: [AUTH_ERROR_MESSAGES.two_factor_invalid],
-                }}
-                refused={errors.twoFactorCode?.type === REFUSED}
-              />
-            )}
-          />
+          <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
         )}
         <FormButtons
           failure={failure.inPlace}

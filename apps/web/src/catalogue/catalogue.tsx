@@ -941,6 +941,11 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Destroys something'>
+            <Button data-sample='text-destroys' variant='text' tone='negative'>
+              Delete account
+            </Button>
+          </Specimen>
           <Specimen state='In ink'>
             <Button data-sample='text-ink' variant='text' tone='ink'>
               Select

@@ -1,7 +1,18 @@
+import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 import {format} from 'date-fns';
 
-import {expect, home, loginForm, securitySettings, settingsDialog, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  home,
+  loginForm,
+  securitySettings,
+  settingsDialog,
+  test,
+} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {logInOnOtherDevice} from '../../utils/other-device';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -16,11 +27,7 @@ test.describe('Account Settings: Password change', () => {
     const security = securitySettings(page);
     const changePasswordButton = security.changePassword;
     const lastChanged = `Last changed ${format(new Date(), 'd MMM yyyy')}`;
-    const passwordRow = settingsDialog(page)
-      .root.getByRole('definition')
-      .filter({has: page.getByRole('button', {name: 'Change password'})});
-    await expect(passwordRow).toContainText(lastChanged);
-    await expect(changePasswordButton).toHaveAccessibleName('Change password');
+    await expect(changePasswordButton).toHaveAccessibleName(`Password ${lastChanged}`);
     await changePasswordButton.click();
     const form = page.getByRole('dialog', {name: 'Change password', exact: true});
     await expect(form.getByLabel('Current password', {exact: true})).toBeFocused();
@@ -41,12 +48,12 @@ test.describe('Account Settings: Password change', () => {
     } finally {
       release();
     }
-    await expect(security.confirmPassword).toHaveText('Change password');
+    await expect(security.confirmPassword).toBeEnabled();
     await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(page.getByText('Password changed.')).toBeVisible();
     await expect(changePasswordButton).toBeFocused();
-    await expect(passwordRow).toContainText(lastChanged);
+    await expect(changePasswordButton).toHaveAccessibleName(`Password ${lastChanged}`);
 
     await settingsDialog(page).logOut();
     await expect(page).toHaveURL('/login');
@@ -76,13 +83,13 @@ test.describe('Account Settings: Password change', () => {
         name: 'empty current password',
         current: '',
         next: 'newSecurePassword123',
-        error: 'Required',
+        error: 'Please enter your current password.',
       },
       {
         name: 'empty new password',
         current: null,
         next: '',
-        error: 'Required',
+        error: 'Please enter your new password.',
       },
       {
         name: 'new password being too short',
@@ -100,6 +107,47 @@ test.describe('Account Settings: Password change', () => {
   });
 });
 
+test('says before it is done that it logs out other devices and ends access tokens, and does', async ({
+  page,
+  playwright,
+  freshAccount,
+}) => {
+  const device = await logInOnOtherDevice(playwright, freshAccount);
+  const created = await page.request.post(`${API_URL}/personal-access-tokens`, {
+    data: {
+      name: 'Example token',
+      password: freshAccount.password,
+    } satisfies PersonalAccessTokenCreateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  const {token} = (await created.json()) as CreatedPersonalAccessToken;
+  const client = await playwright.request.newContext({
+    baseURL: API_URL,
+    extraHTTPHeaders: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json, text/event-stream',
+    },
+  });
+  const listTools = () =>
+    client.post('/mcp', {data: {jsonrpc: '2.0', id: 1, method: 'tools/list', params: {}}});
+  expect((await listTools()).status()).toBe(200);
+
+  await page.goto('/settings/security');
+  const security = securitySettings(page);
+  await expect(security.devices).toHaveCount(2);
+  await security.changePassword.click();
+  await expect(security.passwordForm).toContainText(
+    'Changing your password logs out your other devices and ends your access tokens.',
+  );
+  await security.currentPassword.fill(freshAccount.password);
+  await security.newPassword.fill('another-example-password');
+  await security.confirmPassword.click();
+  await expect(page.getByText('Password changed.')).toBeVisible();
+  await expect(security.devices).toHaveCount(1);
+  expect((await device.get('/accounts/me')).status()).toBe(401);
+  expect((await listTools()).status()).toBe(401);
+});
+
 test.describe('a password change that fails', () => {
   test('is reported in the open form, or as a toast once it has closed', async ({
     page,
@@ -115,7 +163,7 @@ test.describe('a password change that fails', () => {
       'another-example-password',
     );
     const form = page.getByRole('dialog', {name: 'Change password', exact: true});
-    await expect(form.getByRole('alert')).toHaveText(message);
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(message);
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
 
     const release = await holdRequests(page, '**/auth/change-password');

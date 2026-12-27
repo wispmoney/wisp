@@ -1,2 +1,13 @@
-export const offlineReason = (action: 'save' | 'check' | 'undo' | 'add' | 'cancel' | 'send') =>
-  `Offline\u00a0· Connect to ${action}`;
+export type OfflineAction =
+  | 'save'
+  | 'check'
+  | 'undo'
+  | 'add'
+  | 'cancel'
+  | 'send'
+  | 'export'
+  | 'download'
+  | 'log out'
+  | 'delete';
+
+export const offlineReason = (action: OfflineAction) => `Offline\u00a0· Connect to ${action}`;

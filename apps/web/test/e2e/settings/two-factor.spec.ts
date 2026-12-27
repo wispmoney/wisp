@@ -2,7 +2,15 @@ import type {Locator, Page} from '@playwright/test';
 import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
-import {addDataPage, expect, home, loginForm, settingsDialog, test} from '../../fixtures';
+import {
+  addDataPage,
+  expect,
+  home,
+  loginForm,
+  securitySettings,
+  settingsDialog,
+  test,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
@@ -54,12 +62,7 @@ function securityParts(page: Page) {
   return {
     settings,
     setup: page.getByRole('dialog', {name: 'Two-factor setup', exact: true}),
-    state: settings.locator('#setting-two-factor'),
-    turnOn: settings.getByRole('button', {name: 'Turn on two-factor authentication', exact: true}),
-    turnOffButton: settings.getByRole('button', {
-      name: 'Turn off two-factor authentication',
-      exact: true,
-    }),
+    twoFactor: securitySettings(page).twoFactor,
   };
 }
 
@@ -73,7 +76,7 @@ async function startSetup(page: Page, password: string) {
     .getByRole('navigation', {name: 'Settings sections'})
     .getByRole('link', {name: /^Security/})
     .click();
-  await parts.turnOn.click();
+  await parts.twoFactor.click();
   await parts.setup.getByLabel('Current password', {exact: true}).fill(password);
   const started = page.waitForResponse(
     (response) => response.url().endsWith('/auth/two-factor/setup') && response.ok(),
@@ -92,18 +95,17 @@ test.describe('Settings: two-factor authentication', () => {
     await storeTheme(page, 'dark');
     await page.goto('/');
     await page.getByRole('link', {name: 'Settings', exact: true}).filter({visible: true}).click();
-    const {settings, setup, state, turnOn} = securityParts(page);
+    const {settings, setup, twoFactor} = securityParts(page);
     await settings
       .getByRole('navigation', {name: 'Settings sections'})
       .getByRole('link', {name: /^Security/})
       .click();
     await expect(page).toHaveURL(/\/settings\/security$/);
     await expectTheme(page, 'dark');
-    await expect(state).toContainText('Two-factorOffTurn on');
-    await expect(turnOn).toHaveText('Turn on');
+    await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
     await expectAccessible(page);
 
-    await turnOn.click();
+    await twoFactor.click();
     await expect(setup.getByLabel('Current password', {exact: true})).toBeFocused();
     const password = setup.getByLabel('Current password', {exact: true});
     await password.fill('example-wrong-password');
@@ -113,7 +115,7 @@ test.describe('Settings: two-factor authentication', () => {
     await errorReply(page, '**/auth/two-factor/setup');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     const setupFailure = "Couldn't start setting up two-factor authentication. Try again.";
-    await expect(setup.getByRole('alert')).toHaveText(setupFailure);
+    await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(setupFailure);
     expect(await countAfterToasts(page, page.getByText(setupFailure))).toBe(1);
     await page.unroute('**/auth/two-factor/setup');
     const releaseSetup = await holdRequests(page, '**/auth/two-factor/setup');
@@ -129,12 +131,12 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('button', {name: 'Show QR code', exact: true})).toBeVisible();
   });
 
-  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, both side by side at 1280px, and Escape asks for the password again', async ({
+  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, both side by side at 1280px, and Escape closes it, with no key left by Forward', async ({
     page,
     freshAccount,
   }) => {
     const copies = await recordCopies(page);
-    const {setup, secret} = await startSetup(page, freshAccount.password);
+    const {setup, secret, twoFactor} = await startSetup(page, freshAccount.password);
     const qrCode = setup.getByRole('img', {name: 'QR code for your authenticator app'});
     await expect(setup.getByRole('link', {name: 'Open authenticator app'})).toHaveAttribute(
       'href',
@@ -163,11 +165,11 @@ test.describe('Settings: two-factor authentication', () => {
     ).toHaveCount(0);
 
     await page.keyboard.press('Escape');
-    await expect(setup.getByLabel('Current password', {exact: true})).toBeFocused();
+    await expect(setup).toBeHidden();
+    await expect(twoFactor).toBeFocused();
+    await page.goForward();
     await expect(setup.getByLabel('Current password', {exact: true})).toHaveValue('');
     await expect(key).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(setup).toBeHidden();
   });
 
   test('a wrong code is refused, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
@@ -197,12 +199,12 @@ test.describe('Settings: two-factor authentication', () => {
       },
     });
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
-    await expect(setup.getByRole('alert')).toHaveText(
+    await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(
       'This setup expired. Start again to get a new QR code.',
     );
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const failure = "Couldn't turn on two-factor authentication. Try again.";
-    await expect(setup.getByRole('alert')).toHaveText(failure);
+    await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     await page.unroute('**/auth/two-factor/enable');
     const release = await holdRequests(page, '**/auth/two-factor/enable');
@@ -220,11 +222,11 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('region', {name: 'Save your backup codes'})).toBeVisible();
   });
 
-  test('turned on, it lists ten backup codes to download, and Done shows it on with Turn off focused', async ({
+  test('turned on, it lists ten backup codes to download, and Done shows it on with its row focused', async ({
     page,
     freshAccount,
   }) => {
-    const {setup, state, turnOffButton} = await startSetup(page, freshAccount.password);
+    const {setup, twoFactor} = await startSetup(page, freshAccount.password);
     await enterAuthenticatorCode(setup);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const saved = setup.getByRole('region', {name: 'Save your backup codes'});
@@ -240,9 +242,8 @@ test.describe('Settings: two-factor authentication', () => {
     expect(await readFile(await file.path(), 'utf8')).toBe(`${backupCodes.join('\n')}\n`);
     await saved.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(setup).toBeHidden();
-    await expect(turnOffButton).toHaveText('Turn off');
-    await expect(state).toContainText('Two-factorOnTurn off');
-    await expect(turnOffButton).toBeFocused();
+    await expect(twoFactor).toHaveAccessibleName('Two-factor On');
+    await expect(twoFactor).toBeFocused();
   });
 
   test('once it is on, login asks for a code from the app, refuses a wrong one and goes on to the page asked for', async ({
@@ -298,14 +299,11 @@ test.describe('Settings: two-factor authentication', () => {
     expect(await historyEntry()).toBe(entry);
   });
 
-  test('turning it off takes a backup code saved during setup in place of the app, refuses a wrong password, and shows it off', async ({
+  test('turning it off takes a backup code saved during setup in place of the app, refuses a wrong password, stays open while it runs, and shows it off', async ({
     page,
     freshAccount,
   }) => {
-    const {settings, setup, state, turnOn, turnOffButton} = await startSetup(
-      page,
-      freshAccount.password,
-    );
+    const {settings, setup, twoFactor} = await startSetup(page, freshAccount.password);
     await enterAuthenticatorCode(setup);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const codes = setup.getByRole('list', {name: 'Backup codes'}).getByRole('listitem');
@@ -313,7 +311,7 @@ test.describe('Settings: two-factor authentication', () => {
     const savedCode = await codes.first().innerText();
     await setup.getByRole('button', {name: 'Done', exact: true}).click();
     await page.setViewportSize({width: 390, height: 800});
-    await turnOffButton.click();
+    await twoFactor.click();
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
@@ -334,10 +332,20 @@ test.describe('Settings: two-factor authentication', () => {
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expectWrongPasswordOnce(turnOff);
     await turnOffPassword.fill(freshAccount.password);
+    const release = await holdRequests(page, '**/auth/two-factor/disable');
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
+    try {
+      await expect(turnOff.getByRole('button', {name: 'Turning off…'})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await page.goBack();
+      await expect(page).toHaveURL(/\?form=two-factor-off$/);
+      await expect(turnOff).toBeVisible();
+    } finally {
+      release();
+    }
     await expect(turnOff).toBeHidden();
     await expect(settings).toBeVisible();
-    await expect(state).toContainText('Two-factorOffTurn on');
-    await expect(turnOn).toBeFocused();
+    await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
+    await expect(twoFactor).toBeFocused();
   });
 });

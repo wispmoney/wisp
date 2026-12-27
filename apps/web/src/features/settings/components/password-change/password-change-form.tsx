@@ -1,17 +1,14 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm, useWatch} from 'react-hook-form';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Button} from '@/components/ui/button';
-import {Form, FormField} from '@/components/ui/form';
-import {PasswordInputField} from '@/components/ui/password-input-field';
+import {PasswordField} from '@/components/core/field';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
-import {SettingsFormActions} from '../settings-form-actions';
+import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
 import {useFormFailure} from '../use-form-failure';
 import {useSettingsForm} from '../use-settings-form';
 
@@ -22,9 +19,9 @@ export function PasswordChangeForm() {
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
     mode: 'onSubmit',
+    defaultValues: {currentPassword: '', newPassword: '', twoFactorCode: ''},
   });
   const failure = useFormFailure(PASSWORD_CHANGE_FAILED, useWatch({control: form.control}));
-
   const {changePassword, isPending} = useChangePassword();
   const twoFactorEnabled = useTwoFactorEnabled();
 
@@ -39,56 +36,35 @@ export function PasswordChangeForm() {
     }
   }
 
+  const {errors} = form.formState;
   return (
-    <Form {...form}>
-      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        <FormField
-          control={form.control}
-          name='currentPassword'
-          render={({field, fieldState}) => (
-            <PasswordInputField<PasswordChangeDto, 'currentPassword'>
-              field={field}
-              fieldState={fieldState}
-              label='Current password'
-              id='current-password'
-              autoComplete='current-password'
-              autoFocus
-              disabled={isPending}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name='newPassword'
-          render={({field, fieldState}) => (
-            <PasswordInputField<PasswordChangeDto, 'newPassword'>
-              field={field}
-              fieldState={fieldState}
-              label='New password'
-              description='Use at least 8 characters.'
-              id='new-password'
-              autoComplete='new-password'
-              disabled={isPending}
-            />
-          )}
-        />
-        {twoFactorEnabled && (
-          <TwoFactorCodeField<PasswordChangeDto>
-            control={form.control}
-            name='twoFactorCode'
-            id='password-change-two-factor-code'
-            disabled={isPending}
-          />
-        )}
-        <SettingsFormActions failure={failure.inPlace}>
-          <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
-            {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
-          </Button>
-          <Button variant='outline' type='button' onClick={close}>
-            Cancel
-          </Button>
-        </SettingsFormActions>
-      </form>
-    </Form>
+    <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <CurrentPasswordField
+        control={form.control}
+        name='currentPassword'
+        busy={isPending}
+        autoFocus
+      />
+      <PasswordField
+        {...form.register('newPassword')}
+        label='New password'
+        hint='Use at least 8 characters.'
+        autoComplete='new-password'
+        busy={isPending}
+        failure={{text: errors.newPassword?.message}}
+      />
+      {twoFactorEnabled && (
+        <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
+      )}
+      <FormButtons
+        failure={failure.inPlace}
+        line='Changing your password logs out your other devices and ends your access tokens.'
+        busy={isPending}
+        busyLabel='Changing password…'
+        submit='Change password'
+        leave={isPending ? 'Close' : 'Cancel'}
+        onLeave={close}
+      />
+    </form>
   );
 }

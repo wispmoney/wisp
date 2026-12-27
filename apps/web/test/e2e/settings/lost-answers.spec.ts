@@ -12,6 +12,7 @@ import {
   APP_ORIGIN_HEADERS,
   expect,
   profileSettings,
+  securitySettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -63,7 +64,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   freshAccount,
 }) => {
   await page.goto('/settings/security');
-  await button(page, 'Turn on two-factor authentication').click();
+  await securitySettings(page).twoFactor.click();
   const form = settingsDialog(page).form('Two-factor setup');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
@@ -74,12 +75,14 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
   await button(form, 'Turn on').click();
   await expect(reason(form)).toHaveText(isOn);
-  await page.keyboard.press('Escape');
+  await button(form, 'Cancel').click();
+  await expect(form).toBeHidden();
+  await securitySettings(page).twoFactor.click();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Cancel').click();
-  await expect(button(page, 'Turn off two-factor authentication')).toBeVisible();
+  await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
 });
 
 test('a name whose answer got lost shows, and the old name can be saved again', async ({

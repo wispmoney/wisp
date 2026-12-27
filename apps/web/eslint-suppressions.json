@@ -331,16 +331,6 @@
       "count": 1
     }
   },
-  "src/features/settings/api/use-data-export.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/settings/api/use-get-sessions.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/settings/api/use-personal-access-tokens.ts": {
     "queries/shared-options": {
       "count": 1
@@ -381,24 +371,9 @@
       "count": 6
     }
   },
-  "src/features/settings/components/data-export/data-export-settings.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
   "src/features/settings/components/detail-sheet.tsx": {
     "design/values": {
       "count": 2
-    }
-  },
-  "src/features/settings/components/session/session-card.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/settings/components/sign-in-settings.tsx": {
-    "design/values": {
-      "count": 1
     }
   },
   "src/features/settings/components/steps.tsx": {
@@ -409,11 +384,6 @@
   "src/features/settings/components/tag-settings.tsx": {
     "design/values": {
       "count": 23
-    }
-  },
-  "src/features/settings/components/two-factor/two-factor-setup-form.tsx": {
-    "design/values": {
-      "count": 10
     }
   },
   "src/features/transactions/api/use-bulk-category-preview.ts": {

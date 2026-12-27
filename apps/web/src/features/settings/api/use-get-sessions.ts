@@ -1,23 +1,13 @@
-import {useQuery} from '@tanstack/react-query';
+import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {Session} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
 
-export const useGetSessions = () => {
-  const {
-    data: sessions,
-    isError,
-    error,
-    isPending,
-    refetch,
-  } = useQuery<Session[]>({
-    queryKey: SESSIONS_QUERY_KEY,
-    queryFn: async () => {
-      return await api.get<Session[]>('/auth/sessions');
-    },
-  });
+const sessionsQuery = queryOptions({
+  queryKey: SESSIONS_QUERY_KEY,
+  queryFn: () => api.get<Session[]>('/auth/sessions'),
+});
 
-  return {sessions, isError, error, isPending, refetch};
-};
+export const useGetSessions = () => useQuery(sessionsQuery);

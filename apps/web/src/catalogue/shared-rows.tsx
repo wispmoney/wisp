@@ -163,6 +163,11 @@ function PropertyRows() {
           <NameRow />
         </PropertyGroup>
       </Specimen>
+      <Specimen state='Its heading stays in view while a long group scrolls'>
+        <PropertyGroup pinned title='Logged-in devices' data-sample='property-group-pinned'>
+          <PropertyRow label='Phone' value='Active now' />
+        </PropertyGroup>
+      </Specimen>
       <Specimen state='A fact that keeps the height of its longest value while it loads'>
         <PropertyGroup>
           <div data-sample='property-steady'>

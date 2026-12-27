@@ -31,6 +31,7 @@ type DialogProps = {
   busy?: boolean;
   busyLabel?: string;
   blocked?: boolean;
+  whyOff?: string;
   failure?: FailureInPlace;
   onConfirm: () => void;
   cancel?: string;
@@ -65,6 +66,7 @@ export function Dialog({
   busy = false,
   busyLabel,
   blocked = false,
+  whyOff,
   failure,
   onConfirm,
   cancel = 'Cancel',
@@ -76,6 +78,7 @@ export function Dialog({
 }: DialogProps) {
   const descriptionId = useId();
   const noteId = useId();
+  const isOff = blocked || whyOff !== undefined;
   const working = busy || other?.busy === true;
   const locked = staysWhileBusy && working;
   const change = (next: boolean) => {
@@ -104,7 +107,7 @@ export function Dialog({
           )}
         >
           <ScrollArea label={title} className='-mx-edge min-h-0 wide:-mx-6'>
-            <Question onConfirm={onConfirm} locked={working || blocked} keyboard={keyboard}>
+            <Question onConfirm={onConfirm} locked={working || isOff} keyboard={keyboard}>
               <BaseDialog.Title className='font-text text-sheet-title text-balance wrap-anywhere'>
                 {title}
               </BaseDialog.Title>
@@ -133,10 +136,11 @@ export function Dialog({
                   busy={busy}
                   busyLabel={busyLabel}
                   failed={hasFailed(failure)}
-                  disabled={blocked}
+                  labelLook={whyOff === undefined ? undefined : 'why-off'}
+                  disabled={isOff}
                   aria-disabled={working || undefined}
                 >
-                  {confirm}
+                  {whyOff ?? confirm}
                 </Button>
               </div>
               {other && (

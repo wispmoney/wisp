@@ -114,11 +114,11 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
-- A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes before its setup steps. The create action sits in the list's heading line, also when empty. Row buttons name their item (`Revoke <name>`).
-- A long list's heading and its action stay in view, except in a short window (`src/components/shared/scrolling-group.tsx`). A loading list keeps the row count it last had on this device (`src/components/shared/list-bones.tsx`).
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `ReauthForm` asks for password and code; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
+- A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out; Back then closes it. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A managed list comes before its setup steps. The create action sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
+- A long list's heading stays in view, except in a short window (`PropertyGroup pinned`). A loading list keeps its row count (`useKnownSize`).
 - The AI tool logos are Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
 ## Copy

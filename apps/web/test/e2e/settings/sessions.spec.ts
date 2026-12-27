@@ -13,10 +13,7 @@ import {
 } from '../../fixtures';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const confirmation = (page: Page) =>
-  page
-    .getByRole('dialog', {name: /^Log out /})
-    .or(page.getByRole('alertdialog', {name: /^Log out /}));
+const confirmation = (page: Page) => page.getByRole('alertdialog', {name: /^Log out /});
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
@@ -85,7 +82,9 @@ test.describe('Account Settings: Sessions', () => {
 
     const dialog = confirmation(page1);
     await security.logOutOthers.click();
-    await expect(dialog.getByText('Log out every device except this one?')).toBeVisible();
+    await expect(
+      dialog.getByText('Log out every device except this one? Access tokens keep working.'),
+    ).toBeVisible();
     await page1.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(settingsDialog(page1).root).toBeVisible();

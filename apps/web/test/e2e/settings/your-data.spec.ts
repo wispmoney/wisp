@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {BankTransactionReviewCounts} from '@wisp/contracts';
+import type {BankTransactionReviewCounts, LatestDataExportResponse} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
@@ -11,8 +11,9 @@ import {
   test,
   transactionsMenu,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {chooseByKeyboard} from '../../utils/keyboard';
+import {boxOf} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -94,7 +95,7 @@ test.describe('Your data', () => {
     }
   });
 
-  test('Export all data asks for the password, prepares the file and downloads it', async ({
+  test('Export all data asks for the password, says why it is off while the file is prepared, and downloads it', async ({
     page,
     freshAccount: {password},
   }) => {
@@ -102,29 +103,61 @@ test.describe('Your data', () => {
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/settings/data');
 
-    await page.getByRole('button', {name: /^Export all data/}).click();
+    const exported = page.getByRole('region', {name: 'Export', exact: true});
+    const start = exported.getByRole('button', {name: 'Export all data'});
+    await expect(exported.getByText('A copy of everything in your account')).toBeVisible();
+    const {height} = await boxOf(exported);
+    await start.click();
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
     await dialog.getByLabel('Current password').fill('example-wrong-password');
-    await dialog.getByRole('button', {name: 'Export'}).click();
-    await expect(
-      dialog.getByText('That password is wrong. Enter your current password.'),
-    ).toBeVisible();
+    await dialog.getByRole('button', {name: 'Export', exact: true}).click();
     await expectAskedAgain(
       dialog.getByLabel('Current password'),
       'That password is wrong. Enter your current password.',
     );
 
+    const release = await holdRequests(page, '**/data-exports/latest');
     await dialog.getByLabel('Current password').fill(password);
-    await dialog.getByRole('button', {name: 'Export'}).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByText('Your file is ready')).toBeVisible({timeout: 15_000});
+    await dialog.getByRole('button', {name: 'Export', exact: true}).click();
+    try {
+      await expect(dialog).toBeHidden();
+      await expect(start).toBeDisabled();
+      await expect(start).toHaveAccessibleDescription('Preparing your file…');
+      await expect(start).toBeFocused();
+      expect((await boxOf(exported)).height).toBe(height);
+    } finally {
+      release();
+    }
+    await expect(exported.getByText('Your file is ready')).toBeVisible({timeout: 15_000});
+    await expect(start).toBeEnabled();
+    expect((await boxOf(exported)).height).toBe(height);
     expect(await pageScrollsSideways(page)).toBe(false);
 
     const download = page.waitForEvent('download');
-    await page.getByRole('button', {name: 'Download'}).click();
+    await exported.getByRole('button', {name: 'Download'}).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^wisp-data-\d{4}-\d{2}-\d{2}\.zip$/);
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
+  });
+
+  test('an export that could not be prepared says so and can be started again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {
+      export: {
+        id: '00000000-0000-4000-8000-0000000000e1',
+        status: 'failed',
+        createdAt: '2026-10-05T10:00:00.000Z',
+        expiresAt: null,
+      },
+    });
+    await page.goto('/settings/data');
+    const exported = page.getByRole('region', {name: 'Export', exact: true});
+    await expect(exported.getByRole('status')).toHaveText(
+      "Couldn't prepare your fileExport your data again.",
+    );
+    await expect(exported.getByRole('button', {name: 'Export all data'})).toBeEnabled();
   });
 
   test('the AI categorization switch shows the AI allowance under it while on, turns off at once, and the choice stays after a reload', async ({
