@@ -28,6 +28,7 @@ import type {
 	EnableBankingTransaction,
 	EnableBankingTransactionFetchOptions,
 } from '../sync/enable-banking.types';
+import {readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {
 	FinalSyncDays,
 	extendSyncCoverage,
@@ -309,6 +310,11 @@ export class AccountHistoryWriterService {
 			connection.aspspName,
 			coverage,
 		);
+		const kept = readRemovedBankPeriods(imported.removedBankPeriods);
+		if (kept.length > 0)
+			await updateOwnedAccount(manager, ownerId, synced.id, {
+				removedBankPeriods: [...readRemovedBankPeriods(synced.removedBankPeriods), ...kept],
+			});
 		await records.moveAccount(manager, ownerId, imported.id, {
 			bankAccountId: synced.id,
 			connectionId: connection.id,
@@ -408,7 +414,12 @@ async function updateOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
-	values: Partial<Pick<BankAccount, 'syncCoveredFrom' | 'syncCoveredThrough' | 'transactionsFetchedThrough'>>,
+	values: Partial<
+		Pick<
+			BankAccount,
+			'removedBankPeriods' | 'syncCoveredFrom' | 'syncCoveredThrough' | 'transactionsFetchedThrough'
+		>
+	>,
 ): Promise<void> {
 	await manager
 		.createQueryBuilder()

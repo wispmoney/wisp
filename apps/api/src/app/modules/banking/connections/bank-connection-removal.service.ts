@@ -21,6 +21,7 @@ import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError, connectionNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankingConnectionLockService} from '../sync/banking-connection-lock.service';
+import {LastAccountSyncService} from '../sync/last-account-sync.service';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
@@ -56,6 +57,7 @@ export class BankConnectionRemovalService {
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+		private readonly lastAccountSync: LastAccountSyncService,
 	) {}
 
 	async removeConnection(
@@ -187,6 +189,11 @@ export class BankConnectionRemovalService {
 			const providerAccountId = fileId && !takenIds.has(fileId) ? fileId : account.providerAccountId;
 			takenIds.add(providerAccountId);
 			const reported = account.currentBalanceAmount !== null && account.balanceUpdatedAt !== null;
+			const periods = await this.lastAccountSync.findRemovedBankPeriods(manager, ownerId, {
+				...account,
+				coveredFrom: account.syncCoveredFrom,
+				coveredThrough: account.syncCoveredThrough,
+			});
 			await bankAccountRepository
 				.createQueryBuilder()
 				.update()
@@ -194,6 +201,7 @@ export class BankConnectionRemovalService {
 					bankConnection: {id: fileConnection.id},
 					providerAccountId,
 					...namedBank(connection.aspspName),
+					removedBankPeriods: periods.length > 0 ? periods : null,
 					statedBalanceAmount: reported ? account.currentBalanceAmount : null,
 					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
 				})

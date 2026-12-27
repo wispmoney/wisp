@@ -94,6 +94,7 @@ export function purchase(bookingDate: string, amount: string, shop: string): Tes
 
 export type BankDays = {
 	balance: string;
+	booked?: string;
 	covers: [from: string, through: string];
 	rows: Array<[day: string, amount: string, madeOn?: string]>;
 	reportedOn?: string;
@@ -104,7 +105,7 @@ export type BankDays = {
 export async function linkBank(
 	agent: TestAgent,
 	iban: string,
-	{balance, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
+	{balance, booked, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
 ) {
 	const {connectionId} = await addBankAccount(
 		agent,
@@ -124,6 +125,18 @@ export async function linkBank(
 		{bankAccountId: synced.id},
 		{createdAt: new Date(`${reportedOn}T12:00:00Z`)},
 	);
+	if (booked) {
+		const {balanceRows, syncRuns} = bankingRepositories();
+		const run = await syncRuns.findOneByOrFail({bankConnection: {id: connectionId}});
+		await balanceRows.insert({
+			bankAccountId: synced.id,
+			bankSyncRunId: run.id,
+			balanceType: 'CLBD',
+			amount: booked,
+			currency: 'EUR',
+			observedAt: new Date(`${reportedOn}T12:00:00Z`),
+		});
+	}
 	const [candidate] = await joinCandidates(agent);
 	if (candidate) {
 		const {importedAccountId, syncedAccountId} = candidate;

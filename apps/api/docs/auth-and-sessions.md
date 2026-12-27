@@ -23,7 +23,7 @@ What sign-up, its confirmation and the address checks rely on: `docs/sign-up.md`
 
 ## Exporting all data
 
-An export (`src/app/modules/data-export/`) holds an owner's whole history, so asking for one is a risky action with the re-ask. It is built in the background, and an email says when it is ready. Only its signed-in owner can download it, for `DATA_EXPORT_VALID_HOURS`; then it is deleted. The CSV imports again (`docs/file-import-tables.md`). The JSON holds what `src/app/modules/data-export/data-export-contents.ts` lists, not everything stored: access tokens, sessions, pairs of accounts kept apart, open questions about imported rows and AI usage are not in it.
+An export (`src/app/modules/data-export/`) holds an owner's whole history, so asking for one is a risky action with the re-ask. It is built in the background, and an email says when it is ready. Only its signed-in owner can download it, for `DATA_EXPORT_VALID_HOURS`; then it is deleted. The CSV imports again (`docs/file-import-tables.md`). The JSON holds what `src/app/modules/data-export/data-export-contents.ts` lists, not everything stored: access tokens, sessions, pairs of accounts kept apart, open questions about imported rows, AI usage and balance history (the days a bank covered, its earlier balances and those a removed bank left) are not in it.
 
 ## Origin checks
 

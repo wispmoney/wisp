@@ -11,6 +11,7 @@ import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {invalidRequest} from '@core/errors/wisp.error';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
@@ -353,7 +354,12 @@ function createSyncRun(
 	syncedAt: Date | null,
 	accounts: readonly TestBankAccountInput[],
 ) {
-	if (syncedAt) return fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
+	if (syncedAt)
+		return fixtures.createSyncRun(connection, {
+			startedAt: syncedAt,
+			finishedAt: syncedAt,
+			requestedTo: dateInAppTimeZone(syncedAt),
+		});
 	if (accounts.every(({balance}) => balance === undefined)) return null;
 	return fixtures.createSyncRun(connection, {status: BANK_SYNC_STATUSES.FAILED, finishedAt: new Date()});
 }

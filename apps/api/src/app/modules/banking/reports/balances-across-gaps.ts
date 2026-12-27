@@ -52,6 +52,7 @@ export function countBackOverCoveredDays(
 		const known = [
 			counted.units - bookedBetween(through, counted.day),
 			...openingBalances(later, through, bookedBetween),
+			...bankBalances(later, through, bookedBetween),
 		];
 		const restart = stated.find(({byBank}) => byBank !== 'confirms');
 		if (restart && !stated.some(({units}) => known.includes(units))) {
@@ -108,6 +109,13 @@ function openingBalances(block: CoveredBlock | null, day: string, bookedBetween:
 	if (!block) return [];
 	return block.parts.flatMap(({from, opening}) =>
 		from === block.from && opening !== null ? toUnits(opening) - bookedBetween(day, addDays(from, -1)) : [],
+	);
+}
+
+function bankBalances(block: CoveredBlock | null, day: string, bookedBetween: BookedBetween): bigint[] {
+	if (!block) return [];
+	return lastStatedBalances(block, bookedBetween).flatMap(({byBank, units}) =>
+		byBank ? [units - bookedBetween(day, block.through)] : [],
 	);
 }
 

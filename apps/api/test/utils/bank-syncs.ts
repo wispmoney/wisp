@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import type TestAgent from 'supertest/lib/agent';
 import {MoreThan} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
@@ -11,7 +12,7 @@ import {AccountHistoryWriterService} from '@modules/banking/transactions/account
 import {getApp} from '../setup/e2e.setup';
 import {storedBankAccount} from './account-history';
 import {bankingRepositories} from './banking-repositories';
-import {createOwner} from './owner';
+import {createOwner, storeBankData} from './owner';
 
 type Balance = {amount: string; from?: string; refersTo?: string; type?: string; currency?: string};
 
@@ -56,15 +57,13 @@ function fetchOptions(fetchedThrough: string | null, today: string) {
 }
 
 export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {timeZone?: string; iban?: string} = {}) {
-	const {
-		id: ownerId,
-		agent,
-		bankData,
-	} = await createOwner({
-		bankData: [{accounts: [{iban}]}],
-		signup: {timeZone},
-	});
-	const [{id: bankAccountId}] = bankData[0].bankAccounts;
+	const {id, agent} = await createOwner({signup: {timeZone}});
+	return {agent, ownerId: id, ...(await linkBankTo({id, agent}, iban))};
+}
+
+export async function linkBankTo({id: ownerId, agent}: {id: string; agent: TestAgent}, iban?: string) {
+	const {connectionId, bankAccounts} = await storeBankData(agent, {accounts: [{iban}]});
+	const [{id: bankAccountId}] = bankAccounts;
 	await bankingRepositories().accountRows.update(bankAccountId, {createdAt: new Date('2020-03-01T08:00:00Z')});
 
 	const failures = {
@@ -120,5 +119,6 @@ export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {time
 			{createdAt: observedAt},
 		);
 	}
-	return {agent, bankAccountId, sync};
+	const remove = () => agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true});
+	return {bankAccountId, sync, remove};
 }
