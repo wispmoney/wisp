@@ -108,7 +108,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line that fades where more follows, with Clear all beside it. Under 600 px high, wrapped ones scroll away.
+- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line that fades where more follows, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving. Similar transactions are a separate choice.

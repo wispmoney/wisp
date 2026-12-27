@@ -397,6 +397,14 @@ const isWhole = (chip: Locator) =>
     return box.left >= line.left - 1 && box.right <= line.right + 1;
   });
 
+const readsFromItsStart = (chip: Locator) =>
+  chip.evaluate((element) => {
+    const [box, line] = [element, element.closest('.chip-line')!].map((one) =>
+      one.getBoundingClientRect(),
+    );
+    return box.left >= line.left - 1 && box.left <= line.left + line.width / 2;
+  });
+
 for (const width of [390, 320])
   test(`on a phone the filters keep one line, where a new, a changed and a focused one come into view and Clear all stays at ${width}px`, async ({
     page,
@@ -431,10 +439,12 @@ for (const width of [390, 320])
     const layer = filterPanel(page);
     const amount = chips.filter({hasText: '€'});
     await layer.open('Amount');
-    await layer.root.getByRole('textbox', {name: 'At least'}).fill('2');
+    await layer.root.getByRole('textbox', {name: 'At least'}).fill('1250.50');
+    await layer.root.getByRole('textbox', {name: 'At most'}).fill('12500.50');
     await layer.close();
-    await expect(amount).toContainText('€2');
-    await expect.poll(() => isWhole(amount)).toBe(true);
+    await expect(amount).toContainText('€1,250.50 – €12,500.50');
+    expect(await textFits(amount.getByText('€'))).toBe(true);
+    await expect.poll(() => readsFromItsStart(amount)).toBe(true);
     await expectOneLine();
   });
 

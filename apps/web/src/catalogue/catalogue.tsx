@@ -115,7 +115,8 @@ const BAR = {
 
 const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
 
-const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, 'Over €100', 'Largest in first'];
+const LONG_AMOUNT = '€1,250.50 – €1,234,567.50';
+const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, LONG_AMOUNT, 'Largest in first'];
 const CHIP_SETTINGS = {};
 
 function ChipLineDemo() {
@@ -128,6 +129,7 @@ function ChipLineDemo() {
             key={label}
             label={label}
             name='filter'
+            isWhole={label === LONG_AMOUNT}
             onEdit={() => undefined}
             onRemove={() => undefined}
           />
@@ -1929,6 +1931,14 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                isWhole
+                data-sample='chip-whole'
+                label='Over €250'
+                name='amount'
+                onEdit={() => undefined}
+                onRemove={() => undefined}
+              />
               <ForcedWithin data-sample='chip-focus' force='focus' parts='button'>
                 <FilterChip
                   label='Over €100'

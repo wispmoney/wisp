@@ -7,6 +7,8 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {type Chip, NAMES} from '../utils/chips';
 import {FACETS, type Facet} from '../utils/facets';
 
+const NAMED: Chip['key'][] = ['merchantGroup', 'categories', 'bankAccountIds', 'tagIds'];
+
 const facetOf = (key: Chip['key']): Facet | undefined =>
   key in FACETS ? (key as Facet) : undefined;
 
@@ -62,13 +64,14 @@ export function FilterChips({
               spoken={chip.full}
               name={name}
               onEdit={edit && ((event) => edit(event.currentTarget))}
+              isWhole={!NAMED.includes(chip.key)}
               onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}
             />
           );
         })}
       </ChipLine>
       {chips.length > 1 && (
-        <div className='flex h-chip items-center'>
+        <div className='flex h-chip-text items-center text-chip'>
           <Button variant='text' onClick={onClear}>
             Clear all
           </Button>
