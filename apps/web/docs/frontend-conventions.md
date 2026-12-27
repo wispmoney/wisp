@@ -110,13 +110,13 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Settings
 
-- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link to them with a plain `<Link>`.
+- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link with a plain `<Link>`.
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
 - A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. The create action sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
 - A long list's heading stays in view, except in a short window (`PropertyGroup pinned`). A loading list keeps its row count (`useKnownSize`).
 - AI tool logos: Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
