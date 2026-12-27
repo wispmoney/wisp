@@ -269,6 +269,7 @@ function BarsPlot({
       </div>
       {bars.length > 0 && (
         <span
+          key={bars[shown]?.key}
           ref={pin}
           data-chart-pin=''
           className='absolute top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] flex min-h-6.5 -translate-x-1/2 -translate-y-1/2 items-center rounded-pin border border-rule bg-paper px-2.25 text-pin whitespace-nowrap text-ink shadow-pin'

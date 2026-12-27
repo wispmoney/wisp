@@ -27,7 +27,7 @@ const labelFaults = (page: Page) =>
         [...part.querySelectorAll<HTMLElement>(selector)]
           .filter((one) => getComputedStyle(one).visibility === 'visible')
           .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
-      const rows = visible('[data-chart-labels] > *, [data-chart-pin]').sort(
+      const rows = visible('[data-chart-labels] > *, [data-bars] [data-chart-pin]').sort(
         (one, other) => one.box.left - other.box.left,
       );
       const axis = visible('[data-chart-axis] > span');
@@ -517,8 +517,9 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
         if (!seen.has(row))
           seen.set(
             row,
-            [...row.children].filter((label) => getComputedStyle(label).visibility === 'visible')
-              .length,
+            [...row.children, ...row.parentElement!.querySelectorAll('[data-chart-pin]')].filter(
+              (label) => getComputedStyle(label).visibility === 'visible',
+            ).length,
           );
     }).observe(document, {childList: true, subtree: true});
   });
@@ -531,22 +532,25 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
   expect(drawn).not.toContain(false);
 });
 
-test('the mark of a period still running is whole on all four sides', async ({page}) => {
+test('a period still running is as wide as the others with its outline, and is seen when nearly zero', async ({
+  page,
+}) => {
   await openCatalogue(page, {sections: ['period-bars']});
-  const mark = bars(page, 'Every state').locator('[data-bar-mark="so-far"]').first();
-  const [whole, stroked] = await mark.evaluate((svg) => {
-    const path = svg.querySelector('path')!;
-    const {x, y, width, height} = path.getBBox();
-    const half = parseFloat(getComputedStyle(path).strokeWidth) / 2;
-    return [
-      [svg.clientWidth, svg.clientHeight],
-      [x - half, y - half, x + width + half, y + height + half],
-    ];
-  });
-  expect(stroked[0]).toBeGreaterThanOrEqual(0);
-  expect(stroked[1]).toBeGreaterThanOrEqual(0);
-  expect(stroked[2]).toBeLessThanOrEqual(whole[0]);
-  expect(stroked[3]).toBeLessThanOrEqual(whole[1]);
+  const outlined = (state: string) =>
+    bars(page, state)
+      .locator('[data-bar="so-far"] path')
+      .evaluate((path: SVGPathElement) => {
+        const {width, height} = path.getBBox();
+        const edge = parseFloat(getComputedStyle(path).strokeWidth);
+        return {width: width + edge, height, hollow: height - edge};
+      });
+  const finished = await boxOf(
+    bars(page, 'Every state').locator('[data-bar="complete"] path').last(),
+  );
+  expect((await outlined('Every state')).width).toBeCloseTo(finished.width, 0);
+  const small = await outlined('Sixty months in a category, the last one nearly zero');
+  expect(small.height).toBeLessThan(6);
+  expect(small.hollow).toBeGreaterThan(1);
 });
 
 test('bars take their room before they load, without periods and in every state', async ({

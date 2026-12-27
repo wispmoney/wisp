@@ -264,6 +264,12 @@ const BARS: {
     usual: {label: 'Average month', short: 'Average', cents: 214_000},
   },
   {
+    state: 'Sixty months in a category, the last one nearly zero',
+    bars: monthBars([...amounts(59, 31_000, 24_000), [400]]),
+    series: [{...OUT, colour: 'var(--color-category-groceries)'}],
+    usual: {label: 'Average month', short: 'Average', cents: 31_000},
+  },
+  {
     state: 'Payments, two in one month',
     bars: PAYMENTS,
     series: [{label: 'Paid', tone: 'out'}],

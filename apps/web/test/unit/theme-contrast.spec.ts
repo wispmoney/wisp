@@ -1,5 +1,7 @@
 import {expect, test} from 'vitest';
 
+import {type BarSeries, barShade} from '@/components/charts/period-bar';
+
 import {
   type Context,
   type Theme,
@@ -433,28 +435,36 @@ for (const context of CONTEXTS) {
 
 for (const context of CONTEXTS)
   test(`the tip or outline of every bar stands out on the page, and a chosen body does too: ${contextName(context)}`, () => {
-    const strength = (part: string) =>
-      (context.theme === 'dark' ? designBlocks.dark.get(`--bar-${part}`) : undefined) ??
-      designBlocks.values.get(`--bar-${part}`)!;
-    const tones = [
-      ...['spending', 'positive', 'ink-quiet'].map((name) => ({
-        name,
-        colour: designColour(name, context),
-      })),
+    const strength = (name: string) =>
+      (context.theme === 'dark' ? designBlocks.dark.get(name) : undefined) ??
+      designBlocks.values.get(name)!;
+    const colourOf = (variable: string) =>
+      variable.startsWith('color-category-')
+        ? utility(variable.replace('color-', ''), context.theme)
+        : designColour(variable.replace('color-', ''), context);
+    const series: BarSeries[] = [
+      ...(['out', 'in', 'count'] as const).map((tone) => ({label: tone, tone})),
       ...CATEGORIES.map((category) => ({
-        name: category,
-        colour: utility(`category-${category}`, context.theme),
+        label: category,
+        tone: 'out' as const,
+        colour: `var(--color-category-${category})`,
       })),
     ];
-    const failures = tones.flatMap(({name, colour}) =>
-      ['tip', 'chosen-tip', 'chosen-head'].flatMap((part) => {
-        const shown = mixed(
-          `color-mix(in srgb, var(--tone) ${strength(part)}, var(--color-paper))`,
-          context,
-          () => colour,
+    const failures = series.flatMap((one) =>
+      (
+        [
+          ['tip', false],
+          ['tip', true],
+          ['head', true],
+        ] as const
+      ).flatMap(([part, isChosen]) => {
+        const shade = barShade(one, part, isChosen).replace(/var\((--bar-[\w-]+)\)/, (_, name) =>
+          strength(name),
         );
-        const ratio = contrast(shown, designColour('paper', context));
-        return ratio < GRAPHIC ? [`${name}, ${part}: ${ratio.toFixed(2)}:1`] : [];
+        const ratio = contrast(mixed(shade, context, colourOf), designColour('paper', context));
+        return ratio < GRAPHIC
+          ? [`${one.label}, ${isChosen ? 'chosen ' : ''}${part}: ${ratio.toFixed(2)}:1`]
+          : [];
       }),
     );
     expect(failures).toEqual([]);
