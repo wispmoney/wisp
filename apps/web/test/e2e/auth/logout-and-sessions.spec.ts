@@ -321,6 +321,7 @@ test('an account save finishing after logout in another tab does not restore sav
     await expect(other).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
     await expect(profileSettings(page).name).toBeHidden();
+    await expect(page.locator('[data-layer]')).toHaveCount(0);
   } finally {
     save.release();
   }

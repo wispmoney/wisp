@@ -1730,6 +1730,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       darkWide: {color: '#849ddd'},
     },
     {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
+    {sample: 'choice-note', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: 'choice-note',
+      part: ':scope > span > span:last-child',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
     {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child',
@@ -3315,12 +3322,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'date-range',
       part: ':scope > div > div:last-child > div',
       both: {columnGap: 9, rowGap: 12},
-    },
-    {
-      sample: 'date-range-dates',
-      part: ':scope > div > div:first-child > button',
-      both: {height: 51},
-      wide: {height: 44},
     },
     {sample: 'date-range-wrong', part: ':scope > div > div:last-child', both: {rowGap: 12}},
     {

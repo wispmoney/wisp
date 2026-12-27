@@ -320,7 +320,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/auth/change-email/request`,
     method: 'POST',
     said: "Couldn't send a verification link. Try again.",
-    whyOff: OFFLINE,
+    whyOff: /^Offline\s· Connect to send$/,
   },
   {
     title: 'Change password',
