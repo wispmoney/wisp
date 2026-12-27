@@ -1,11 +1,14 @@
 import type {BankBalanceTrend, BankConnection, ScopedBankTransactionSummary} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
 
-import {EXAMPLE_IBAN, camt053, statementOf} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
+import {storedBankAccount} from '../../utils/account-history';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
+import {setBalance} from '../../utils/bank-import-data';
 import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
@@ -29,17 +32,20 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	const MARCH_PERIOD = {
 		from: '2020-02-03',
 		through: '2020-03-01',
-		balance: {amount: '500.00', day: '2020-03-01', booked: true},
+		balances: [
+			{amount: '500.00', day: '2020-03-01', booked: true},
+			{amount: '480.00', day: '2020-03-01', booked: false},
+		],
 	};
 
-	async function balancesOn(agent: TestAgent, days: string[]) {
+	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
 		const found: Record<string, string | null> = {};
 		for (const day of days) {
 			const {body} = await agent
 				.get(BALANCE_TREND)
-				.query({interval: 'day', from: day, to: day, asOf: '2026-10-18'})
+				.query({interval: 'day', from: day, to: day, asOf})
 				.expect(200);
-			found[day] = (body as BankBalanceTrend).periods[0].total;
+			found[day] = (body as BankBalanceTrend).periods[0]?.total ?? null;
 		}
 		return found;
 	}
@@ -54,10 +60,9 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 	async function periodsOf(bankAccountId: string) {
 		const {removedBankPeriods} = await bankingRepositories().accountRows.findOneByOrFail({id: bankAccountId});
-		return removedBankPeriods?.map(({from, through, balance}) => ({
-			from,
-			through,
-			balance: balance && {...balance, amount: Number(balance.amount).toFixed(2)},
+		return removedBankPeriods?.map(({balances, ...days}) => ({
+			...days,
+			balances: balances.map((balance) => ({...balance, amount: Number(balance.amount).toFixed(2)})),
 		}));
 	}
 
@@ -149,6 +154,120 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		});
 	});
 
+	it('leaves the days before to the bank’s booked balance when a balance is entered on the day of its last sync', async () => {
+		const today = dateInAppTimeZone(new Date());
+		const [first, second, dayBefore] = [-20, -10, -1].map((days) => addDays(today, days));
+		const {agent, bankAccountId, sync, remove} = await connectedBank();
+		await sync({
+			on: today,
+			payments: [
+				[first, '-5.00'],
+				[second, '-30.00'],
+			],
+			booked: '900.00',
+			available: '880.00',
+		});
+		await remove().expect(204);
+		const {bankConnection} = await storedBankAccount(bankAccountId);
+
+		await setBalance(agent, bankConnection.id, bankAccountId, '700.00').expect(200);
+
+		expect(await balancesOn(agent, [first, second, dayBefore, today], today)).toEqual({
+			[first]: '930.00',
+			[second]: '900.00',
+			[dayBefore]: '900.00',
+			[today]: '700.00',
+		});
+	});
+
+	it('keeps the days before a break and the blank ones inside it when only the balance shown after it is different', async () => {
+		const {agent, sync, remove} = await connectedBank();
+		await sync({...MARCH, booked: '500.00'});
+		await sync({...SEPTEMBER, booked: '520.00', available: '500.00'});
+		const days = ['2020-02-05', '2020-03-01', '2020-06-01', '2020-09-06', '2020-09-10'];
+		const before = await balancesOn(agent, days);
+
+		await remove().expect(204);
+
+		expect(before).toMatchObject({'2020-03-01': '500.00', '2020-06-01': null, '2020-09-06': '500.00'});
+		expect(await balancesOn(agent, days)).toEqual(before);
+	});
+
+	const NOVEMBER = statementOf({
+		opens: ['2020-11-01', '2000.00'],
+		closes: ['2020-11-30', '2010.00'],
+		rows: [['2020-11-10', '10.00']],
+	});
+
+	it.each<{name: string; syncs: Sync[]; expected: Record<string, string | null>}>([
+		{
+			name: 'a later sync without payments brought another kind of balance',
+			syncs: [
+				{...SEPTEMBER, available: '900.00'},
+				{on: '2020-10-05', available: {amount: '880.00', type: 'CLAV'}, brings: 'only balances'},
+			],
+			expected: {'2020-09-06': '900.00', '2020-09-10': '900.00', '2020-10-15': null, '2020-11-05': '2000.00'},
+		},
+		{
+			name: 'no sync brought both its balance and its payments',
+			syncs: [
+				{on: '2020-03-01', available: '500.00', brings: 'only balances'},
+				{on: '2020-03-03', payments: MARCH.payments},
+			],
+			expected: {'2020-02-05': '530.00', '2020-03-02': '500.00', '2020-06-01': null, '2020-11-05': '2000.00'},
+		},
+	])('keeps a balance for the days before a gap when $name', async ({syncs, expected}) => {
+		const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		for (const each of syncs) await sync(each);
+		await remove().expect(204);
+
+		await importFile(agent, Buffer.from(camt053([NOVEMBER])));
+
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it.each<{name: string; sync: Sync; expected: Record<string, string | null>}>([
+		{name: 'sends no balance', sync: SEPTEMBER, expected: {'2020-06-01': '80.00', '2020-09-10': '100.00'}},
+		{
+			name: 'sends a balance but no payments',
+			sync: {on: '2020-09-10', available: '800.00', brings: 'only balances'},
+			expected: {'2020-06-01': null, '2020-09-10': '900.00'},
+		},
+	])(
+		'keeps the balances of the removed bank, next to another bank’s, once joined to one that $name',
+		async ({sync, expected}) => {
+			const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
+			await first.sync({...MARCH, booked: '500.00'});
+			await first.remove().expect(204);
+			const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+			await second.sync(sync);
+			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+			await other.sync({...SEPTEMBER, booked: '100.00'});
+
+			expect((await joinOffered(agent)).status).toBe(204);
+
+			const days = {'2020-02-05': '530.00', '2020-03-01': '580.00', ...expected};
+			expect(await balancesOn(agent, Object.keys(days))).toEqual(days);
+		},
+	);
+
+	it('names no day missing that a bank linked again had synced without a payment', async () => {
+		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
+		await first.sync({...MARCH, booked: '500.00'});
+		await first.remove().expect(204);
+		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+		for (const on of Array.from({length: 30}, (_, index) => addDays('2020-06-01', index)))
+			await second.sync({on, booked: '500.00'});
+		await second.sync({...DECEMBER, booked: '1500.00'});
+
+		expect((await joinOffered(agent)).status).toBe(204);
+
+		expect(await missingIn2020(agent, '2020-12-12')).toEqual([
+			['2020-03-02', '2020-05-31'],
+			['2020-07-01', '2020-12-05'],
+		]);
+	});
+
 	it('carries the periods over each time the bank is removed, linked again and joined, and names the days missing between them', async () => {
 		const {agent, ownerId, second} = await joinedAfterABreak();
 		await joinOffered(agent);
@@ -159,7 +278,10 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			{
 				from: '2020-09-06',
 				through: '2020-09-10',
-				balance: {amount: '800.00', day: '2020-09-10', booked: true},
+				balances: [
+					{amount: '800.00', day: '2020-09-10', booked: true},
+					{amount: '800.00', day: '2020-09-10', booked: false},
+				],
 			},
 		]);
 		const third = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
@@ -251,7 +373,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		expect(await periodsOf(first.bankAccountId)).toEqual([MARCH_PERIOD]);
 	});
 
-	it('shows balances and missing days while a stored entry can’t be read', async () => {
+	it('shows balances and missing days next to stored entries that can’t be read', async () => {
 		const {agent, second} = await joinedAfterABreak();
 		await joinOffered(agent);
 		const read = async () => ({

@@ -11,17 +11,13 @@ import {balanceMoment, countsOnlyBookedPayments, selectPreferredBalance} from '.
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
-import {type PeriodBalance, type RemovedBankPeriod, readRemovedBankPeriods} from './removed-bank-periods';
+import type {PeriodBalance, RemovedBankPeriod} from './removed-bank-periods';
 
 type AccountSync = {through: string; balances: BankAccountBalance[]};
 
-type PeriodDays = {from: string; through: string};
-
-export type SyncedPeriod = PeriodDays & {balances: PeriodBalance[]};
-
 export type SyncedAccount = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'> & {
 	coveredFrom: string | null;
-	removedBankPeriods: unknown;
+	removedBankPeriods: RemovedBankPeriod[];
 	firstSynced?: string | null;
 };
 
@@ -54,104 +50,56 @@ export class LastAccountSyncService {
 	async findEarlierPeriods(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		{id: bankAccountId, currency, currentBalanceType, coveredFrom, removedBankPeriods, firstSynced}: SyncedAccount,
-	): Promise<SyncedPeriod[]> {
-		const kept = readRemovedBankPeriods(removedBankPeriods).map(({from, through, balance}) => ({
-			from,
-			through,
-			balances: balance ? [balance] : [],
-		}));
-		if (!coveredFrom) return kept;
-		const sync = await this.findBefore(manager, {ownerId, bankAccountId, day: coveredFrom});
-		if (!sync) return kept;
-		const days = await this.findDaysAfterKept(manager, ownerId, {
-			bankAccountId,
-			coveredFrom,
-			kept,
-			through: sync.through,
-			firstSynced,
-		});
-		return days ? [...kept, {...days, balances: periodBalances(sync, {currency, currentBalanceType})}] : kept;
-	}
-
-	// apps/api/docs/totals-and-reports.md, "Data coverage": the same periods, with the last synced day data coverage counts.
-	async findEarlierDays(
-		manager: EntityManager,
-		ownerId: Account['id'],
-		{id: bankAccountId, coveredFrom, removedBankPeriods}: Omit<SyncedAccount, 'currency' | 'currentBalanceType'>,
-		lastSyncedBefore: string | null,
-	): Promise<PeriodDays[]> {
-		const kept = readRemovedBankPeriods(removedBankPeriods).map(({from, through}) => ({from, through}));
-		if (!coveredFrom || !lastSyncedBefore) return kept;
-		const days = await this.findDaysAfterKept(manager, ownerId, {
-			bankAccountId,
-			coveredFrom,
-			kept,
-			through: lastSyncedBefore,
-		});
-		return days ? [...kept, days] : kept;
-	}
-
-	private async findDaysAfterKept(
-		manager: EntityManager,
-		ownerId: Account['id'],
-		{
-			bankAccountId,
-			coveredFrom,
-			kept,
-			through,
-			firstSynced,
-		}: {
-			bankAccountId: BankAccount['id'];
-			coveredFrom: string;
-			kept: readonly PeriodDays[];
-			through: string;
-			firstSynced?: string | null;
-		},
-	): Promise<PeriodDays | null> {
+		{id, currency, currentBalanceType, coveredFrom, removedBankPeriods: kept, firstSynced}: SyncedAccount,
+		last: AccountSync | null,
+	): Promise<RemovedBankPeriod[]> {
+		if (!coveredFrom || !last) return kept;
+		const {through} = last;
 		const keptThrough = kept
 			.filter(({from}) => from < coveredFrom)
-			.reduce<string | null>((last, period) => laterDate(last ?? period.through, period.through), null);
-		if (keptThrough && through <= keptThrough) return null;
-		const firstPayment =
+			.reduce<string | null>((day, period) => laterDate(day ?? period.through, period.through), null);
+		if (keptThrough && through <= keptThrough) return kept;
+		const first =
 			keptThrough === null && firstSynced !== undefined
 				? firstSynced
-				: await this.findFirstPayment(manager, {ownerId, bankAccountId, after: keptThrough});
-		return {from: earlierDate(firstPayment ?? through, through), through};
+				: await this.findFirstSyncedDay(manager, {ownerId, bankAccountId: id, after: keptThrough});
+		const from = earlierDate(first ?? through, through);
+		return [...kept, {from, through, balances: periodBalances(last, {currency, currentBalanceType})}];
 	}
 
 	async findRemovedBankPeriods(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		account: SyncedAccount & {coveredThrough: string | null},
+		account: SyncedAccount & {coveredThrough: string | null; shown: PeriodBalance | null},
 	): Promise<RemovedBankPeriod[]> {
-		const {coveredFrom: from, coveredThrough: through} = account;
-		const earlier = await this.findEarlierPeriods(manager, ownerId, account);
-		const periods = [...earlier];
-		if (from && through) {
-			const last = await this.findBefore(manager, {
-				ownerId,
-				bankAccountId: account.id,
-				day: addDays(through, 1),
-			});
-			periods.push({from, through, balances: last && last.through >= from ? periodBalances(last, account) : []});
-		}
-		return periods.map(({balances, ...days}) => ({...days, balance: balances[0] ?? null}));
+		const {id: bankAccountId, coveredFrom: from, coveredThrough: through, currency, shown} = account;
+		if (!from || !through) return account.removedBankPeriods;
+		const [before, last] = [
+			await this.findBefore(manager, {ownerId, bankAccountId, day: from}),
+			await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)}),
+		];
+		const preferred = last && selectPreferredBalance(last.balances.filter((each) => each.currency === currency));
+		const currentBalanceType = preferred?.balanceType ?? account.currentBalanceType;
+		const earlier = await this.findEarlierPeriods(manager, ownerId, {...account, currentBalanceType}, before);
+		const brought = last && last.through >= from ? periodBalances(last, {currency, currentBalanceType}) : [];
+		const isShownInside = shown !== null && shown.day >= from && shown.day <= through;
+		const balances = brought.length === 0 && isShownInside ? [shown] : brought;
+		return [...earlier, {from, through, balances}];
 	}
 
-	private async findFirstPayment(
+	private async findFirstSyncedDay(
 		manager: EntityManager,
 		{ownerId, bankAccountId, after}: Omit<AccountBefore, 'day'> & {after: string | null},
 	): Promise<string | null> {
-		const query = manager
-			.getRepository(BankTransaction)
-			.createQueryBuilder('t')
-			.select(`to_char(MIN(t.bookingDate), 'YYYY-MM-DD')`, 'day')
-			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
-			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
-			.andWhere('t.importId IS NULL');
-		if (after) query.andWhere('t.bookingDate > :after', {after});
-		return (await query.getRawOne<{day: string | null}>())?.day ?? null;
+		const row = await manager
+			.getRepository(BankAccount)
+			.createQueryBuilder('bank_account')
+			.select(firstSyncedDaySql('bank_account."id"', ':after::date'), 'day')
+			.where('bank_account.id = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
+			.setParameter('after', after ?? '-infinity')
+			.getRawOne<{day: string | null}>();
+		return row?.day ?? null;
 	}
 
 	async findLastDaysBeforeCoverage(manager: EntityManager, ownerId: Account['id']): Promise<Map<string, string>> {
@@ -209,15 +157,32 @@ function periodBalances(
 	);
 }
 
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": a bank synced from its first payment or its first complete sync, whichever is earlier.
+export function firstSyncedDaySql(bankAccountId: string, after: string): string {
+	return `to_char(LEAST(
+		(SELECT MIN(row."bookingDate") FROM "bank_transactions" row
+			WHERE row."bankAccountId" = ${bankAccountId} AND row."importId" IS NULL AND row."bookingDate" > ${after}),
+		(SELECT first_run."requestedTo" FROM "bank_account_balances" brought
+			JOIN "bank_sync_runs" first_run ON first_run."id" = brought."bankSyncRunId"
+			WHERE brought."bankAccountId" = ${bankAccountId} AND first_run."requestedTo" > ${after}
+				AND ${broughtPaymentsSql('first_run', bankAccountId)}
+			ORDER BY brought."observedAt" LIMIT 1)
+	), 'YYYY-MM-DD')`;
+}
+
+function broughtPaymentsSql(run: string, bankAccountId: string): string {
+	return `NOT (COALESCE(${run}."failures", '[]'::jsonb) @> jsonb_build_array(
+		jsonb_build_object('kind', 'transactions', 'bankAccountId', ${bankAccountId}::text)
+	))`;
+}
+
 function lastRunSql(bankAccountId: string, day: string): string {
 	return `(
 		SELECT last_run."id" FROM "bank_account_balances" brought
 		JOIN "bank_sync_runs" last_run ON last_run."id" = brought."bankSyncRunId"
 		WHERE brought."bankAccountId" = ${bankAccountId} AND last_run."requestedTo" < ${day}
 			AND brought."observedAt" < ${day} + 1
-			AND NOT (COALESCE(last_run."failures", '[]'::jsonb) @> jsonb_build_array(
-				jsonb_build_object('kind', 'transactions', 'bankAccountId', ${bankAccountId}::text)
-			))
+			AND ${broughtPaymentsSql('last_run', bankAccountId)}
 		ORDER BY brought."observedAt" DESC LIMIT 1
 	)`;
 }

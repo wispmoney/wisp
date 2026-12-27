@@ -17,11 +17,13 @@ import {
 	DESTRUCTIVE_CONNECTION_STATUSES,
 	UNFINISHED_AUTHORIZATION_STATUSES,
 } from '../banking-sync.constants';
+import {countsOnlyBookedPayments} from '../banking.utils';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError, connectionNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankingConnectionLockService} from '../sync/banking-connection-lock.service';
 import {LastAccountSyncService} from '../sync/last-account-sync.service';
+import {readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
@@ -188,9 +190,19 @@ export class BankConnectionRemovalService {
 			const fileId = iban ? fileAccountProviderId(iban, account.currency) : null;
 			const providerAccountId = fileId && !takenIds.has(fileId) ? fileId : account.providerAccountId;
 			takenIds.add(providerAccountId);
-			const reported = account.currentBalanceAmount !== null && account.balanceUpdatedAt !== null;
+			const {currentBalanceAmount: amount, currentBalanceType, balanceUpdatedAt} = account;
+			const shown =
+				amount !== null && balanceUpdatedAt !== null
+					? {
+							amount,
+							day: dateInTimeZone(balanceUpdatedAt, owner.timeZone),
+							booked: countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''}),
+						}
+					: null;
 			const periods = await this.lastAccountSync.findRemovedBankPeriods(manager, ownerId, {
 				...account,
+				removedBankPeriods: readRemovedBankPeriods(account.removedBankPeriods),
+				shown,
 				coveredFrom: account.syncCoveredFrom,
 				coveredThrough: account.syncCoveredThrough,
 			});
@@ -202,8 +214,8 @@ export class BankConnectionRemovalService {
 					providerAccountId,
 					...namedBank(connection.aspspName),
 					removedBankPeriods: periods.length > 0 ? periods : null,
-					statedBalanceAmount: reported ? account.currentBalanceAmount : null,
-					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
+					statedBalanceAmount: shown && shown.amount,
+					statedBalanceDate: shown && shown.day,
 				})
 				.where('"id" = :id', {id: account.id})
 				.andWhere('"bankConnectionId" = :connectionId', {connectionId: connection.id})

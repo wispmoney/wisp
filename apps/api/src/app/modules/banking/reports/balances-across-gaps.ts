@@ -5,6 +5,8 @@ import type {BankBalanceUse, CoveredPeriod} from '../transactions/imported-row-r
 
 export type DayBalance = {day: string; units: bigint};
 
+export type CurrentBalance = DayBalance & {source: 'bank' | 'stated' | 'file'};
+
 export type CoveredBlock = {from: string; through: string; parts: CoveredPeriod[]};
 
 type BookedBetween = (after: string, through: string) => bigint;
@@ -27,44 +29,50 @@ export function joinCoveredDays(parts: readonly CoveredPeriod[]): CoveredBlock[]
 
 // apps/api/docs/totals-and-reports.md, "Balances over time": a balance counts back over covered days, and only a proven older balance restarts the count, apart from the exceptions named there.
 export function countBackOverCoveredDays(
-	current: DayBalance,
+	current: CurrentBalance | null,
 	blocks: readonly CoveredBlock[],
 	bookedBetween: BookedBetween,
 ): BalanceStretch[] {
-	const stretches: BalanceStretch[] = [];
-	let counted = current;
+	const stretches = new Map<string, bigint | null>();
+	let counted: DayBalance | null = current;
 	let later: CoveredBlock | null = null;
 	let uncoveredThrough: string | null = null;
 
 	for (const earlier of [...blocks].reverse()) {
 		const {through} = earlier;
-		if (!later && through >= current.day) {
+		const isNewest = !later;
+		const holdsCurrent = isNewest && current !== null && through >= current.day;
+		if (holdsCurrent && current.source !== 'stated') {
 			later = earlier;
 			continue;
 		}
 		if (later && later.from > addDays(through, 1)) uncoveredThrough = addDays(later.from, -1);
 		const isBeforeGap = uncoveredThrough !== null;
-		const isNewest = !later;
 		const stated = lastStatedBalances(earlier, bookedBetween).filter(
-			({followsItsRows, byBank}) => isBeforeGap || followsItsRows || (isNewest && byBank),
+			({followsItsRows, byBank}) => isBeforeGap || !counted || followsItsRows || (isNewest && byBank),
 		);
-		if (stated.length === 0 && isBeforeGap) continue;
-		const known = [
-			counted.units - bookedBetween(through, counted.day),
-			...openingBalances(later, through, bookedBetween),
-			...bankBalances(later, through, bookedBetween),
-		];
-		const restart = stated.find(({byBank}) => byBank !== 'confirms');
-		if (restart && !stated.some(({units}) => known.includes(units))) {
-			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
+		if (stated.length === 0 && (isBeforeGap || !counted)) continue;
+		const agrees = (one: StatedBalance[], balances: bigint[]) => one.some(({units}) => balances.includes(units));
+		const proven = stated.filter(({byBank}) => byBank !== 'confirms');
+		const [restart] = proven;
+		const countsFromShown = counted === current && current?.source !== 'file';
+		const goesOn =
+			counted !== null &&
+			(agrees(countsFromShown ? stated : proven, [counted.units - bookedBetween(through, counted.day)]) ||
+				agrees(proven, openingBalances(later, through, bookedBetween)));
+		if (restart && !goesOn) {
+			const nothingMissing = !countsFromShown && agrees(stated, bankBalances(later, through, bookedBetween));
+			const lastDay = holdsCurrent ? addDays(current.day, -1) : through;
+			const until = nothingMissing && uncoveredThrough ? uncoveredThrough : lastDay;
+			if (uncoveredThrough) stretches.set(uncoveredThrough, null);
+			stretches.set(until, restart.units + bookedBetween(through, until) - bookedBetween(until, through));
 			counted = {day: through, units: restart.units};
-			stretches.push({through, units: restart.units});
 		}
 		later = earlier;
 		uncoveredThrough = null;
 	}
-	if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
-	return stretches;
+	if (uncoveredThrough) stretches.set(uncoveredThrough, null);
+	return [...stretches].map(([through, units]) => ({through, units}));
 }
 
 function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPeriod[] {

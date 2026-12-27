@@ -618,7 +618,7 @@ export class BankTransactionSummaryService {
 				JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 				JOIN "accounts" o ON o."id" = $1
 				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
-					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
+					AND (a."currentBalanceAmount" IS NOT NULL OR a."removedBankPeriods" IS NOT NULL) AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
 			), stretches AS (
 				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), native AS (
@@ -641,6 +641,7 @@ export class BankTransactionSummaryService {
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."end"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE
+				WHERE a."current" IS NOT NULL OR stretch."through" IS NOT NULL
 			)
 			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
 				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",

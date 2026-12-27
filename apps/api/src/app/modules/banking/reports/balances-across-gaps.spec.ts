@@ -1,6 +1,6 @@
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
-import {countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
+import {type CurrentBalance, countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
 
 type Statement = {from: string; through: string; opening?: string; closing?: string; firstPayment?: string | null};
 
@@ -21,9 +21,12 @@ const ROWS = [
 	{day: '2026-04-10', amount: '100.00'},
 ];
 
-function countBack(statements: Statement[], {current = NEWEST, rows = ROWS} = {}) {
+function countBack(
+	statements: Statement[],
+	{current = NEWEST, rows = ROWS, source = 'file' as CurrentBalance['source']} = {},
+) {
 	return countBackOverCoveredDays(
-		{day: current.day, units: toUnits(current.amount)},
+		{day: current.day, units: toUnits(current.amount), source},
 		joinCoveredDays(statements.map(covered)),
 		(after, through) =>
 			rows.reduce((sum, {day, amount}) => (day > after && day <= through ? sum + toUnits(amount) : sum), 0n),
@@ -138,8 +141,14 @@ describe('countBackOverCoveredDays', () => {
 			toUnits(after < '2026-03-05' && through >= '2026-03-05' ? '5.00' : '0.00') +
 			toUnits(after < '2026-04-10' && through >= '2026-04-10' ? '100.00' : '0.00');
 
-		expect(countBackOverCoveredDays({day: NEWEST.day, units: toUnits(NEWEST.amount)}, blocks, booked)).toEqual([
-			{through: '2026-03-31', units: toUnits('395.00')},
+		expect(
+			countBackOverCoveredDays({day: NEWEST.day, units: toUnits(NEWEST.amount), source: 'file'}, blocks, booked),
+		).toEqual([{through: '2026-03-31', units: toUnits('395.00')}]);
+	});
+
+	it('leaves the days before a balance entered on a statement’s last day to that statement', () => {
+		expect(countBack([APRIL], {current: {...NEWEST, amount: '700.00'}, source: 'stated'})).toEqual([
+			['2026-04-29', 500],
 		]);
 	});
 
