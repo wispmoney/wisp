@@ -2800,7 +2800,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'property-detail', both: {height: 62}},
     {sample: 'property-save', both: {marginLeft: 0, marginRight: -12}},
-    {sample: 'property-group-pinned', part: 'div > div', both: {position: 'sticky'}},
+    {sample: 'property-group-pinned', part: 'div:first-child', both: {position: 'sticky'}},
     {sample: 'property-group-unruled', part: 'div', both: {borderTopWidth: 0, paddingTop: 10}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},

@@ -1,10 +1,14 @@
 import type {ComponentProps} from 'react';
 
 import {Button} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
+import {RowBones} from '@/components/core/row-bones';
 
 import {useBankImports} from '../api/use-bank-imports';
-import {ImportsList} from './imports-list';
+import {ImportsList, NoImports} from './imports-list';
+
+const ROOM = [<NoImports key='none' />, <RowBones key='one' count={1} />];
 
 export function ImportsSettings({
   onImport,
@@ -26,7 +30,9 @@ export function ImportsSettings({
         </Button>
       }
     >
-      <ImportsList query={imports} onOpen={onOpen} />
+      <HoldRoom room={ROOM}>
+        <ImportsList query={imports} onOpen={onOpen} />
+      </HoldRoom>
     </PropertyGroup>
   );
 }
