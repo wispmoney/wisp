@@ -86,16 +86,15 @@ function Rows({
   rows,
   currency,
   comparedWith,
-  grown,
+  end,
 }: {
   rows: Row[];
   comparedWith: string;
   currency: string | null;
-  grown?: GrownRows;
+  end?: ReactNode;
 }) {
   const linkFrom = useOpenerLinks(PART);
-  const shown = rows.slice(0, grown?.count);
-  const longest = longestOf(shown.map(({cents}) => ({text: money(cents, currency)})));
+  const longest = longestOf(rows.map(({cents}) => ({text: money(cents, currency)})));
   const press = (row: Row, leave: (event: MouseEvent) => void) => (event: MouseEvent) => {
     if (!row.onOpen) return leave(event);
     if (opensNewTab(event)) return;
@@ -106,7 +105,7 @@ function Rows({
     <>
       <FigureRoom as='column' longest={longest}>
         <RowList>
-          {shown.map((row) => (
+          {rows.map((row) => (
             <li key={row.key} className='@container/rows min-h-row'>
               <RowLink
                 look='list'
@@ -129,7 +128,7 @@ function Rows({
           ))}
         </RowList>
       </FigureRoom>
-      {grown && <LoadedListEnd shown={grown.count} total={rows.length} onMore={grown.showMore} />}
+      {end}
     </>
   );
 }
@@ -215,8 +214,8 @@ export function MerchantRows({
     <Rows
       currency={baseCurrency}
       comparedWith={against.name}
-      grown={grown}
-      rows={merchants.map((merchant) => {
+      end={<LoadedListEnd shown={grown.count} total={merchants.length} onMore={grown.showMore} />}
+      rows={merchants.slice(0, grown.count).map((merchant) => {
         const cents = toCents(merchant.spending);
         const share = cents / toCents(total);
         const link = linkOptions({to: '/trends', search: {...search, merchant: merchant.id}});
@@ -272,8 +271,8 @@ export function TagRows({
       <Rows
         currency={baseCurrency}
         comparedWith={against.name}
-        grown={grown}
-        rows={tags.map((tag) => {
+        end={<LoadedListEnd shown={grown.count} total={count} onMore={grown.showMore} />}
+        rows={tags.slice(0, grown.count).map((tag) => {
           const cents = toCents(tag.spending);
           return {
             key: tag.id,
