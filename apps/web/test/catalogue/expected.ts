@@ -530,16 +530,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', PAPER),
     },
     {sample: 'mark-older', both: {width: 36, height: 36}},
-    {
-      sample: 'mark-tag',
-      part: ':scope > *',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
-    },
   ],
   'Primary button': [
     {
@@ -692,7 +682,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
     {sample: 'text-quiet', ...paint('color', INK_QUIET)},
-    {sample: 'text-destroys', ...paint('color', COLOURS.negative)},
+    {sample: 'text-negative', ...paint('color', COLOURS.negative)},
     {sample: 'text-ink', both: {opacity: '1'}, ...paint('color', INK)},
     {sample: 'text-ink-locked', both: {opacity: '0.5'}, ...paint('color', INK)},
     {
@@ -1426,6 +1416,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Loading: [
+    {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -1725,12 +1716,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'search-tags',
-      part: '[role="option"] > :first-child',
-      both: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
     },
     {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
     {sample: 'choice-note', both: {height: 51}, wide: {height: 44}},
@@ -3382,6 +3369,47 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '6px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
+    {
+      sample: 'tooltip-row',
+      both: {height: 64},
+      wide: {height: 51},
+    },
+  ],
+  'Tags, notes and signs': [
+    {sample: 'property-tags', both: {height: 89.86}, wide: {height: 89.2}},
+    {
+      sample: 'property-note',
+      part: '.line-clamp-3',
+      both: {fontWeight: '400', textDecorationLine: 'none'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'tag-row',
+      part: '[data-tag-label]',
+      both: {height: 17, fontSize: 11.5, fontFamily: GEIST, borderRadius: '4.14px'},
+      light: {backgroundColor: '#efeced'},
+      dark: {backgroundColor: '#272628'},
+      lightWide: {backgroundColor: '#f0eeee'},
+      darkWide: {backgroundColor: '#2c2a2c'},
+    },
+    {sample: 'tag-details', part: '[data-tag-label]', both: {height: 23, fontSize: 13}},
+    {
+      sample: 'tag-choice',
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'tag-long', part: '[data-tag-label]', both: {width: 160, height: 23}},
+    ...['none', 'pending', 'recurring', 'note', 'tag', 'all', 'all-long'].map((state) => ({
+      sample: `signs-${state}`,
+      both: {height: 64},
+      wide: {height: 51},
+    })),
+    {
+      sample: 'signs-pending',
+      part: '[data-sign=pending]',
+      ...paint('color', INK_QUIET),
+    },
   ],
   'Negative button': [
     {
@@ -3512,9 +3540,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {paddingTop: 0, paddingLeft: 20.01},
       wide: {height: 0, paddingTop: 0, paddingLeft: 64},
     },
-    {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-pending', part: '[data-pending] > :last-child', ...paint('color', INK_QUIET)},
-    {sample: 'row-pending-long', both: {height: 64}, wide: {height: 51}},
     ...['initials', 'logo', 'unnamed'].map((state) => ({
       sample: `bank-mark-${state}`,
       part: ':scope > span',

@@ -28,10 +28,18 @@ type LoadingRowsProps = {
   count: number;
   columns?: 1 | 2;
   height?: number;
+  marked?: boolean;
   still?: boolean;
 };
 
-export function LoadingRows({label, count, columns, height, still = false}: LoadingRowsProps) {
+export function LoadingRows({
+  label,
+  count,
+  columns,
+  height,
+  marked,
+  still = false,
+}: LoadingRowsProps) {
   return (
     <div
       aria-busy={!still || undefined}
@@ -39,7 +47,7 @@ export function LoadingRows({label, count, columns, height, still = false}: Load
       className='overflow-hidden'
     >
       {!still && <LoadingLabel>{label}</LoadingLabel>}
-      <RowBones count={count} columns={columns} still={still} />
+      <RowBones count={count} columns={columns} marked={marked} still={still} />
     </div>
   );
 }
@@ -66,10 +74,12 @@ export function LoadingTogether({
   label,
   counts,
   headings = [],
+  ends = [],
 }: {
   label: string;
   counts: number[];
   headings?: ReactNode[];
+  ends?: ReactNode[];
 }) {
   return (
     <div aria-busy>
@@ -79,6 +89,7 @@ export function LoadingTogether({
           <div key={index}>
             {headings[index] ?? <SectionHeading title={<WordBone className='w-40' />} />}
             <RowBones count={count} columns={2} />
+            {ends[index]}
           </div>
         ))}
       </div>

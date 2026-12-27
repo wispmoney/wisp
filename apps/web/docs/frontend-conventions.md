@@ -91,7 +91,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
-- A long list asks for more rows before its end shows, where a failed page offers another try. One loaded whole uses `LoadedListEnd` with `useGrownList`. A failed first page shows the list's error state. Older lists: `LoadMore`.
+- A long list asks for more rows before its end, where a failed page offers another try. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
 - Optional columns keep their grid track, so the next column's x never changes.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
@@ -103,8 +103,8 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Charts
 
-- New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a controlled reading: the screen holds it; null is latest. `onTable` makes the table a step.
-- Charts are Wisp's own SVG. Reading one adds no history entry and sends no request, except for Home's transactions once it rests.
+- New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a reading the screen holds; null is latest. `onPoint` gives the day under the mouse. `onTable` makes the table a step.
+- Charts are Wisp's own SVG. Reading adds no history entry or request, except for Home's transactions once it rests.
 - Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
 

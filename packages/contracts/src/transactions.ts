@@ -186,6 +186,8 @@ export type BankTransaction = {
 	note: string | null;
 	/** The owner's tags on the row, by name. */
 	tags: Tag[];
+	/** The row belongs to a recurring payment the owner did not hide, one that is ended or cancelled included. */
+	recurring: boolean;
 	categoryConfidence: string | null;
 	/**
 	 * For a row the AI could not place (`NEEDS_REVIEW`): the categories it most likely belongs to, most likely first, at most

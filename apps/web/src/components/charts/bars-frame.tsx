@@ -5,7 +5,9 @@ import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, LineBone} from '@/components/core/line-bone';
+import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {WidestLabel} from '@/components/core/widest-label';
+import {cn} from '@/utils/cn';
 
 import {barPath} from './bar-shapes';
 import {
@@ -19,7 +21,9 @@ import {
   edgeOf,
   figuresOf,
   isKnown,
+  longestFigures,
   nameOf,
+  namesByWidth,
 } from './period-bar';
 import {ChartRoom} from './plot-frame';
 
@@ -27,11 +31,11 @@ const LONGEST_NAME = '28 Sep – 4 Oct 2026';
 const LONGEST_WEEK = '28 Dec 2026 – 3 Jan 2027';
 const SWITCHED = [PERIODS.week.title, PERIODS.month.title, PERIODS.year.title];
 const LARGEST_ROOM = {cents: -99_999_999, counts: 99_999};
+const NONE: readonly PeriodBar[] = [];
 const MARK = {width: 8, height: 12};
 
 type BarsFrameProps = BarsLook & {
-  values?: readonly number[];
-  bar?: PeriodBar;
+  bars?: readonly PeriodBar[];
   at?: number;
   isLoading?: boolean;
   isGrey?: boolean;
@@ -48,8 +52,7 @@ export function BarsFrame({
   currency,
   linkLabel,
   by,
-  values = [],
-  bar,
+  bars = NONE,
   at = 0,
   isLoading = false,
   isGrey = false,
@@ -59,6 +62,7 @@ export function BarsFrame({
   children,
 }: BarsFrameProps) {
   const line = {series, currency, linkLabel};
+  const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
   const hasLegend = usual !== undefined || series.length + steps.length > 1;
   const roomFor = (known: readonly number[]) => {
@@ -86,7 +90,7 @@ export function BarsFrame({
         room={[
           <BarReading
             key='widest'
-            bar={widest}
+            bars={[widest]}
             beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
             at={0}
             {...line}
@@ -99,7 +103,7 @@ export function BarsFrame({
           </span>
         ) : (
           <div data-chart-reading=''>
-            <BarReading bar={bar} beside={beside} at={at} linkRef={linkRef} {...line} />
+            <BarReading bars={bars} beside={beside} at={at} linkRef={linkRef} {...line} />
           </div>
         )}
       </HoldRoom>
@@ -131,39 +135,67 @@ export function LoadingBars({count, ...look}: LoadingBarsProps) {
 }
 
 function BarReading({
-  bar,
+  bars,
   linkLabel,
   linkRef,
   ...shown
 }: FiguresOfBar & {
-  bar: PeriodBar | undefined;
+  bars: readonly PeriodBar[];
   linkLabel?: string;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
-  const known = bar && isKnown(bar) ? bar : undefined;
+  const bar = bars[shown.at];
+  const known = bars.filter(isKnown);
   const figures = figuresOf(bar, shown);
+  const link = bar && isKnown(bar) ? bar.link : undefined;
+  const chevron = <ChevronRight aria-hidden />;
   return (
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
-        {bar && <span>{nameOf(bar)}</span>}{' '}
-        {known ? (
-          figures.map(({label, words}) => (
-            <span key={label}>
-              {figures.length > 1 && `${label} `}
-              <b className='font-semibold text-ink'>
-                <MoneyWords size='control'>{words}</MoneyWords>
-              </b>
-            </span>
-          ))
-        ) : (
-          <span>No data</span>
-        )}
+        <WidestLabel labels={namesByWidth(bars)} holdsHeight className='items-start'>
+          {bar && nameOf(bar)}
+        </WidestLabel>{' '}
+        {longestFigures(known, shown).map(({label, longest}, i, {length}) => (
+          <span key={label} className='grid *:col-start-1 *:row-start-1'>
+            {longest.map((words) => (
+              <span
+                key={words}
+                aria-hidden
+                data-label={length > 1 ? `${label} ` : ''}
+                className='invisible before:content-[attr(data-label)]'
+              >
+                <span
+                  data-label={words}
+                  className='font-semibold after:content-[attr(data-label)]'
+                />
+              </span>
+            ))}
+            {figures[i] && (
+              <span>
+                {length > 1 && `${label} `}
+                <b className='font-semibold text-ink'>
+                  <MoneyWords size='control'>{figures[i].words}</MoneyWords>
+                </b>
+              </span>
+            )}
+            {!figures[i] && i === 0 && <span>No data</span>}
+          </span>
+        ))}
       </p>
-      {known?.link && (
-        <TextLink ref={linkRef} {...known.link}>
+      {link && (
+        <TextLink ref={linkRef} {...link}>
           {linkLabel}
-          <ChevronRight aria-hidden />
+          {chevron}
         </TextLink>
+      )}
+      {!link && known.some((one) => one.link) && (
+        <span
+          aria-hidden
+          className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
+        >
+          <span data-label={linkLabel} className='after:content-[attr(data-label)]' />
+          {chevron}
+        </span>
       )}
     </div>
   );

@@ -17,7 +17,7 @@ import {LoadingLabel} from '@/components/shared/loading';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
-import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import type {MainCurrency} from '@/features/banking/utils/transaction-lines';
 import {DatedRoom} from '@/features/transactions/components/dated-room';
 import {DatedRowBones, NextRowBones} from '@/features/transactions/components/dated-row-bones';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
@@ -63,39 +63,46 @@ export function LoadingCategoryTransactions({from, today}: {from: string; today:
 }
 
 export function CategoryTransactions({
+  period,
   category,
   filters,
   hasUncounted,
   uncounted,
   months,
+  main,
   today,
 }: {
+  period: string;
   category: BankTransactionCategoryFilterValue;
   filters: TransactionsSearch;
   hasUncounted: boolean;
   uncounted: Uncounted;
   months: ScopedBankTransactionBreakdown;
+  main: MainCurrency;
   today: string;
 }) {
   const wide = useWide();
   const linkFrom = useOpenerLinks(PART);
   const pages = useCategoryTransactions(
+    period,
     hasUncounted ? {...filters, baseAmount: 'PRESENT'} : filters,
   );
-  const failure = useHeldFailure(pages);
+  const areFromEarlierDay = pages.data !== undefined && pages.dataUpdatedAt === 0;
+  const failure = useHeldFailure(pages, {countsFailedRefresh: areFromEarlierDay});
   const {refetch} = pages;
-  const listedWith = useRef(months);
+  const asked = JSON.stringify([filters, hasUncounted]);
+  const listedWith = useRef({months, asked});
   useEffect(() => {
-    if (listedWith.current === months) return;
-    listedWith.current = months;
-    void refetch();
-  }, [months, refetch]);
+    const before = listedWith.current;
+    listedWith.current = {months, asked};
+    if (before.months !== months && before.asked === asked) void refetch();
+  }, [months, asked, refetch]);
   const transactions = [
     ...new Map(
       (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
     ).values(),
   ];
-  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
+  const {items, longest} = useListedAmounts(transactions, main);
   const thisYear = today.slice(0, 4);
   const withYear = isOtherYear(filters.date?.from, today);
 
@@ -119,6 +126,15 @@ export function CategoryTransactions({
       );
     return (
       <>
+        {failure && (
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't update transactions"
+            failure={failure}
+            className='mb-2'
+          />
+        )}
         <DatedRoom withYear={withYear} longest={longest}>
           <RowList>
             {items.map(({transaction, ...drawn}) => (
@@ -136,25 +152,27 @@ export function CategoryTransactions({
             ))}
           </RowList>
         </DatedRoom>
-        <ListEnd
-          pages={pages}
-          loaded={transactions.length}
-          noun='transactions'
-          bones={
-            <NextRowBones
-              withoutCategory
-              onSecondLine={!wide}
-              after={transactions}
-              byDay={false}
-              withYear={withYear}
-            />
-          }
-          failure={
-            pages.isFetchNextPageError && !wasToasted(pages.error)
-              ? "Couldn't load more transactions."
-              : null
-          }
-        />
+        {!failure && (
+          <ListEnd
+            pages={pages}
+            loaded={transactions.length}
+            noun='transactions'
+            bones={
+              <NextRowBones
+                withoutCategory
+                onSecondLine={!wide}
+                after={transactions}
+                byDay={false}
+                withYear={withYear}
+              />
+            }
+            failure={
+              pages.isFetchNextPageError && !wasToasted(pages.error)
+                ? "Couldn't load more transactions."
+                : null
+            }
+          />
+        )}
       </>
     );
   };

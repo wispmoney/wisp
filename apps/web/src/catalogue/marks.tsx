@@ -1,10 +1,9 @@
-import {type BankTransactionCategory, TAG_COLORS} from '@wisp/contracts';
+import type {BankTransactionCategory} from '@wisp/contracts';
 import {ShoppingBasket} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {LogoMark, Mark} from '@/components/core/mark';
 import {CategoryMark, MerchantMark, PaymentMark} from '@/features/banking/components/merchant-mark';
-import {TagMark} from '@/features/banking/components/tag-mark';
 import {PICKABLE_CATEGORIES} from '@/features/banking/utils/bank-transaction-category-meta';
 
 import {Chapter, Specimen, Specimens} from './parts';
@@ -117,16 +116,6 @@ export function MarkParts() {
           <Marks>
             {PICKABLE_CATEGORIES.map((category) => (
               <CategoryMark key={category} transaction={payment(category)} size='row' />
-            ))}
-          </Marks>
-        </Specimen>
-        <Specimen state='Tags'>
-          <Marks>
-            <span data-sample='mark-tag'>
-              <TagMark color='blue' size='row' />
-            </span>
-            {TAG_COLORS.map((color) => (
-              <TagMark key={color} color={color} />
             ))}
           </Marks>
         </Specimen>

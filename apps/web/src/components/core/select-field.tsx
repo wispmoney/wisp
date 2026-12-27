@@ -60,6 +60,7 @@ export function SelectField(props: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const chosen = options.find((option) => option.value === value);
+  const drawn = chosen && 'drawn' in chosen ? chosen.drawn : undefined;
   const current = shown ?? chosen?.label;
   const mark =
     look === 'text' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
@@ -75,7 +76,7 @@ export function SelectField(props: SelectFieldProps) {
   };
 
   const words = current ?? placeholder;
-  const said = saving ? 'Saving…' : words;
+  const said = saving ? 'Saving…' : (shown === undefined && drawn) || words;
   const shownValue =
     look === 'text' && props.saving !== undefined ? (
       <WidestLabel labels={[words, 'Saving…']} className='grid-cols-1 text-right *:truncate'>

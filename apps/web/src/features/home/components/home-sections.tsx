@@ -429,7 +429,6 @@ export function HomeSections({
               remembersAs={view}
               rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
               periodDays={inPeriod}
-              counted={counted}
               pickedDay={pickedDay}
               fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}

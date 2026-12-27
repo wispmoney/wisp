@@ -10,6 +10,7 @@ const FIRST = {
   sources: 4,
   accounts: 3,
   categoryMerchants: 6,
+  moreCategoryMerchants: 1,
 };
 
 export const trendsRows = () => readRowCounts(PAGE, FIRST);

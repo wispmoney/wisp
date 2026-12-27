@@ -31,6 +31,7 @@ export type LinePoint = {
 
 type LineChartProps = ReadingAreaProps & {
   points: LinePoint[];
+  pointed: number | null;
   roomFor?: LinePoint[];
   currency: string;
   zero?: ZeroLine;
@@ -52,6 +53,7 @@ const isKnown = ({value}: LinePoint) => value !== null;
 
 export function LineChart({
   points,
+  pointed,
   roomFor = [],
   currency,
   zero = 'always',
@@ -75,6 +77,7 @@ export function LineChart({
   const top = y(ticks[ticks.length - 1]);
   const bottom = y(ticks[0]);
   const carried = runsOf(points, ({carriedOn}) => carriedOn === true);
+  const shown = pointed ?? reading.at;
   const lastKnown = known.length > 0 ? known[known.length - 1].to : null;
   const unfinished =
     running && lastKnown !== null && !points[lastKnown].carriedOn ? lastKnown : null;
@@ -215,13 +218,7 @@ export function LineChart({
         >
           {plot}
           <PointLabels points={points} />
-          <Marker
-            points={points}
-            at={reading.at}
-            y={y}
-            base={base}
-            unfinished={reading.at === unfinished}
-          />
+          <Marker points={points} at={shown} y={y} base={base} unfinished={shown === unfinished} />
         </ReadingArea>
       )}
     </PlotFrame>

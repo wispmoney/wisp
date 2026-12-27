@@ -43,11 +43,11 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, isEmpty, at, picked, pick, change} = periods;
+  const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
   const release = () => pick(null);
-  usePinRelease(picked !== undefined, chart, release);
+  usePinRelease(isPicked, chart, release);
   const instead = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
@@ -84,8 +84,9 @@ export function MerchantOverTime({
               {...drawing}
               bars={bars}
               at={at}
-              isPicked={picked !== undefined}
+              isPicked={isPicked}
               onPick={pick}
+              onPoint={point}
               label={captionOf(periods)}
               onTable={onTable}
             />
