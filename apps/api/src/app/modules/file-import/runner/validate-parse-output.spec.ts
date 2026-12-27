@@ -231,6 +231,7 @@ describe('validateParseOutput', () => {
 });
 
 describe('validateSampleOutput', () => {
+	const EXAMPLE = {text: '05-03-2026', readAs: {'DD-MM-YYYY': '2026-03-05'}, isDayCount: false};
 	const sample = (masked: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) => ({
 		ok: true,
 		sample: {
@@ -246,6 +247,7 @@ describe('validateSampleOutput', () => {
 			continuationColumn: 2,
 			textSpills: true,
 			rowCount: 2,
+			examples: [EXAMPLE, {text: '-12,50', readAs: {}, isDayCount: false}, null],
 			...fields,
 			masked: {
 				header: ['Datum', 'Bedrag', 'Af Bij'],
@@ -270,6 +272,16 @@ describe('validateSampleOutput', () => {
 	it.each([
 		{name: 'no answer on its last line break', fields: {endsWithLineBreak: undefined}},
 		{name: 'no answer on a cut last row', fields: {endsInCutRow: undefined}},
+		{name: 'examples for fewer columns than the table', fields: {examples: [EXAMPLE]}},
+		{name: 'an example that is no text', fields: {examples: [EXAMPLE, {...EXAMPLE, text: -12.5}, null]}},
+		{
+			name: 'an example read in a format Wisp lacks',
+			fields: {examples: [EXAMPLE, {...EXAMPLE, readAs: {'DDD-YYYY': '2026-03-05'}}, null]},
+		},
+		{
+			name: 'an example read as no date',
+			fields: {examples: [EXAMPLE, {...EXAMPLE, readAs: {'DD-MM-YYYY': '2026-02-30'}}, null]},
+		},
 	])('refuses a sample with $name', ({fields}) => {
 		expect(() => validateSampleOutput(sample({}, fields))).toThrow(new ParseRefusal('parse_failed'));
 	});
@@ -311,13 +323,19 @@ describe('validateSampleOutput', () => {
 });
 
 describe('validatePreviewOutput', () => {
-	it('passes whether the last line ends in an amount, and refuses a preview that does not say', () => {
-		const layout = {id: 'proposed', bank: 'Proposed'} as CsvLayout;
-		const preview = {ok: true, statements: [], dateCheck: null, endsInAmount: true};
+	const layout = {id: 'proposed', bank: 'Proposed'} as CsvLayout;
+	const dateExample = {written: '05-03-2026', date: '2026-03-05'};
+	const preview = {ok: true, statements: [], dateExample, dateCheck: null, endsInAmount: true};
 
+	it('passes whether the last line ends in an amount and one date as written and as read', () => {
 		expect(validatePreviewOutput(preview, layout)).toEqual(preview);
-		expect(() => validatePreviewOutput({...preview, endsInAmount: undefined}, layout)).toThrow(
-			new ParseRefusal('parse_failed'),
-		);
+	});
+
+	it.each([
+		{name: 'no answer on its last amount', fields: {endsInAmount: undefined}},
+		{name: 'no date', fields: {dateExample: null}},
+		{name: 'a date it did not read', fields: {dateExample: {...dateExample, date: null}}},
+	])('refuses a preview with $name', ({fields}) => {
+		expect(() => validatePreviewOutput({...preview, ...fields}, layout)).toThrow(new ParseRefusal('parse_failed'));
 	});
 });

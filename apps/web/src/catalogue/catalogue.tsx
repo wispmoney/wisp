@@ -45,7 +45,7 @@ import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end
 import {Mark, MarkBone} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
-import {PreviewRow} from '@/components/core/preview-row';
+import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
@@ -1523,6 +1523,9 @@ export function Catalogue() {
               detail={UNBROKEN}
               value='−€1,234,567.89'
             />
+            <div data-sample='preview-row-bones'>
+              <PreviewRowBones count={2} />
+            </div>
           </Specimen>
           <Specimen state='Dated row'>
             <div className='@container/rows'>

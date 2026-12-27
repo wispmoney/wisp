@@ -1,16 +1,14 @@
 import {useQuery} from '@tanstack/react-query';
-import {LoaderCircle} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Button} from '@/components/ui/button';
+import {StepHint} from '@/components/core/step-page';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {possibleDuplicates} from '../utils/import-format';
 import {accountQuestionKey} from '../utils/refusal-copy';
+import {ChangeColumnsStep} from './change-columns-step';
 import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
-import {FileList} from './file-choice';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
@@ -21,6 +19,7 @@ import {QuestionStep} from './question-step';
 import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
 import {type FileImportController, buildingHome} from './use-file-import';
+import {WorkingOutStep} from './working-out-step';
 
 export function FileImportSteps({
   controller,
@@ -89,10 +88,22 @@ export function FileImportSteps({
       <PreviewStep
         key={answered.proposal.id}
         step={answered}
+        bankId={bankId}
         isReading={step.kind === 'reading'}
         onTyped={(typed) => controller.keepTyped({...answered, typed})}
+        onChangeColumns={() => controller.changeColumns(answered)}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
         onReject={() => controller.rejectProposal(answered)}
+      />
+    );
+  if (step.kind === 'change')
+    return (
+      <ChangeColumnsStep
+        key={step.proposal.id}
+        step={step}
+        bankId={bankId}
+        onDraft={(draft) => controller.keepTyped({...step, draft})}
+        onShow={(mapping) => controller.correctColumns(step, mapping)}
       />
     );
   if (step.kind === 'choose' || step.kind === 'reading')
@@ -118,16 +129,7 @@ export function FileImportSteps({
         description={<FileWords files={building.files} />}
         body={
           <>
-            <p
-              role='status'
-              className='mb-3.5 flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
-            >
-              <LoaderCircle
-                aria-hidden
-                className='mt-0.5 size-4 shrink-0 icon-stroke text-action motion-safe:animate-spin'
-              />
-              Saving your transactions and filling in Home…
-            </p>
+            <StepHint working>Saving your transactions and filling in Home…</StepHint>
             <ChosenFiles files={building.files} />
           </>
         }
@@ -146,21 +148,10 @@ export function FileImportSteps({
     );
   if (step.kind === 'proposing')
     return (
-      <ImportFrame
-        title='Import a file'
-        body={
-          <div className='grid grid-cols-1 gap-4'>
-            <p role='status' className='flex items-center font-text text-copy text-ink-soft'>
-              <PendingLabel>Working out the columns…</PendingLabel>
-            </p>
-            <FileList files={[step.files[step.file - 1]]} />
-          </div>
-        }
-        footer={
-          <Button variant='outline' onClick={controller.cancelProposal}>
-            Cancel
-          </Button>
-        }
+      <WorkingOutStep
+        file={step.files[step.file - 1]}
+        bankId={bankId}
+        onCancel={controller.cancelProposal}
       />
     );
   if (step.kind === 'summary')

@@ -1,6 +1,7 @@
 import {
   BANK_IMPORT_DROP_LIMITS,
   BANK_IMPORT_ERROR_CODES,
+  BANK_IMPORT_LAYOUT_ERROR_CODES,
   BANK_IMPORT_NOTHING_IMPORTED,
   type BankImportAccountQuestion,
   type BankImportError,
@@ -10,7 +11,7 @@ import {
 } from '@wisp/contracts';
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError, errorCode} from '@/utils/api';
 import {momentLabel} from '@/utils/day-labels';
 
 import {layoutBank} from './supported-files';
@@ -259,3 +260,12 @@ export function problemWords(
 
 export const failureMark = (failure: ShownFailure, code: string | null) =>
   failure.kind === 'failed' && code !== null && `${code} · ${momentLabel(failure.failedAt)}`;
+
+export function layoutRefusal(error: unknown) {
+  if (!(error instanceof HttpError)) return null;
+  if (isBankImportError(error.body)) {
+    const {title, description} = refusalCopy(error.body, false);
+    return `${title}. ${description}`;
+  }
+  return errorCode(error, BANK_IMPORT_LAYOUT_ERROR_CODES) ? error.message : null;
+}

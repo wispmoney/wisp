@@ -1,5 +1,8 @@
+import type {BankImportDateFormat} from '@wisp/contracts';
+
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {CURRENCY_CODE} from '../values/currency-codes';
+import {DATE_PATTERNS} from '../values/dates';
 import {BALANCE_LINE_TEXTS, PENDING_SUFFIXES, PENDING_TABLE_TITLES, PENDING_WORDS} from './bank-words';
 
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
@@ -22,7 +25,7 @@ type CsvLayoutColumns = {
 	endsWithLineBreak?: boolean;
 	decimalMark: ',' | '.';
 	amountStyle?: {thousandsSeparator: CsvThousandsSeparator | null};
-	dateFormat: CsvDateFormat;
+	dateFormat: BankImportDateFormat;
 	accountIban?: number;
 	accountIbanMayBeBlank?: true;
 	accountNameColumn?: number;
@@ -75,6 +78,15 @@ export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
 }
 
+export function mayBePending(cells: readonly string[]): boolean {
+	return cells.some((cell) => isPendingWord(cell) || endsInPending(cell));
+}
+
+function endsInPending(cell: string): boolean {
+	const text = cell.trim().toLowerCase();
+	return PENDING_SUFFIXES.some((suffix) => text.endsWith(suffix));
+}
+
 export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolean {
 	const cell = (column: number) => cells[column] ?? '';
 	const {bookedWords} = layout;
@@ -83,9 +95,7 @@ export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolea
 			(column) => column !== undefined && isPendingWord(cell(column)),
 		) ||
 		(bookedWords !== undefined && !bookedWords.words.includes(cell(bookedWords.column))) ||
-		layout.description.some((column) =>
-			PENDING_SUFFIXES.some((suffix) => cell(column).trim().toLowerCase().endsWith(suffix)),
-		)
+		layout.description.some((column) => endsInPending(cell(column)))
 	);
 }
 
@@ -147,25 +157,6 @@ type CsvHeaderRecognition = {
 
 type CsvHeaderlessRecognition = {columnCount: number; accountBankCodes?: string[]};
 
-export const CSV_DATE_FORMATS = [
-	'YYYY-MM-DD',
-	'YYYYMMDD',
-	'DD-MM-YYYY',
-	'DD/MM/YYYY',
-	'MM/DD/YYYY',
-	'DD.MM.YYYY',
-	'YYYY/MM/DD',
-	'DD-MM-YY',
-	'DD/MM/YY',
-	'MM/DD/YY',
-	'DD.MM.YY',
-	'DD MMM YYYY',
-	'DD MMM YY',
-	// apps/api/docs/file-import-tables.md, "Columns and cells": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
-	'YYYY.MM.DD',
-] as const;
-export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
-
 export type CsvAmount =
 	| {kind: 'signed'; column: number}
 	/** CSV: a card statement may write one signed column: a purchase positive, a refund or repayment negative. */
@@ -176,6 +167,7 @@ export type CsvAmount =
 export type CsvLayoutValidation = {ok: true; layout: CsvLayout} | {ok: false; error: string};
 
 const LAYOUT_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const DATE_FORMATS = Object.keys(DATE_PATTERNS) as BankImportDateFormat[];
 const MAX_LAYOUT_ID_LENGTH = 64;
 const BANK_CODE = /^[A-Z0-9]{4}$/;
 const MAX_TEXT = 200;
@@ -361,7 +353,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('endsWithLineBreak', endsWithLineBreak),
 		decimalMark,
 		...(amountStyleValue ? {amountStyle: {thousandsSeparator}} : {}),
-		dateFormat: oneOf(layout.dateFormat, CSV_DATE_FORMATS, 'dateFormat'),
+		dateFormat: oneOf(layout.dateFormat, DATE_FORMATS, 'dateFormat'),
 		...defined('accountIban', accountIban),
 		...(layout.accountIbanMayBeBlank ? {accountIbanMayBeBlank: true as const} : {}),
 		...defined('accountNameColumn', accountNameColumn),

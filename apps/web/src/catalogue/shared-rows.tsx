@@ -39,6 +39,7 @@ import {
 } from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
+import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
 import {StateLine} from '@/components/core/state-line';
 import {Switch} from '@/components/core/switch';
@@ -59,6 +60,35 @@ const OUT_OF_REACH = new NetworkError();
 const REFUSED = new HttpError(500, 'Internal Server Error');
 const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
 const OFFLINE = {error: null, retry: waits};
+
+const USES = [
+  {value: 'date', label: 'Date'},
+  {value: 'name', label: 'Name'},
+];
+
+function DetailedRows() {
+  const id = useId();
+  const [use, setUse] = useState<string | null>(null);
+  const choice = {value: use, options: USES, onValueChange: setUse};
+  return (
+    <>
+      <PropertyControl
+        data-sample='property-detail'
+        label='Booking date'
+        detail='02.03.2026'
+        controlId={id}
+        control={<Select id={id} label='Booking date' {...choice} />}
+      />
+      <PropertyControl
+        data-sample='property-detail-long'
+        label={LONG_NAME}
+        detail={UNBROKEN}
+        controlId={`${id}-long`}
+        control={<Select id={`${id}-long`} label={LONG_NAME} {...choice} />}
+      />
+    </>
+  );
+}
 
 function NameRow() {
   const [name, setName] = useState('Example Person');
@@ -142,6 +172,13 @@ function PropertyRows() {
             <SteadyPropertyRow loading label='How often' longest='About 3× a month' />
           </div>
         </PropertyGroup>
+      </Specimen>
+      <Specimen state='Label with a line under it; pressing either opens the choice'>
+        <div className='@container/rows'>
+          <PropertyGroup ruled={false} data-sample='property-group-unruled'>
+            <DetailedRows />
+          </PropertyGroup>
+        </div>
       </Specimen>
       <Specimen state='Hover, focus, pressed, waiting'>
         <PropertyGroup>
