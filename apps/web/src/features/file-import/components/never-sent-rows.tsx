@@ -1,20 +1,28 @@
-import type {
-  BankImportNeverSentKind,
-  BankImportNeverSentRow,
-  BankImportSummary,
+import {
+  BANK_IMPORT_REQUEST_ERROR_COPY,
+  type BankImportNeverSentKind,
+  type BankImportNeverSentRow,
+  type BankImportSummary,
 } from '@wisp/contracts';
-import {ChevronRight, FileX} from 'lucide-react';
-import {useId, useState} from 'react';
+import {useRef, useState} from 'react';
 
+import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {Fold} from '@/components/core/fold';
+import {type FailureInPlace, GivesWay} from '@/components/core/gives-way';
+import {KeepsRoom} from '@/components/core/keeps-room';
+import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
-import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {TileRowsSkeleton} from '@/components/shared/loading';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
+import {RowBones} from '@/components/core/row-bones';
+import {HOLDS_FOCUS} from '@/components/core/text-look';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
-import {HttpError, wasToasted} from '@/utils/api';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useGrownList} from '@/hooks/use-grown-list';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
+import {cn} from '@/utils/cn';
+import {formatCurrency} from '@/utils/format-currency';
+import {saveFailureTexts} from '@/utils/save-failure';
 
 import {
   useAddNeverSentRows,
@@ -22,284 +30,308 @@ import {
   useFindAddedNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
 import {formatCount, plural} from '../utils/import-format';
-import {IMPORT_TILE} from '../utils/import-tile';
 import {
   NEVER_SENT_COPY,
   type NeverSentGroup,
+  firstRowsOf,
   neverSentCount,
   neverSentGroups,
   neverSentRowTitle,
 } from '../utils/never-sent-rows';
 
-const GROUPS_PAGE = 50;
-const GROUP_ROWS = 5;
-
-export function NeverSentRows({
-  summary,
-  kind,
-  added,
-  onAdded,
-}: {
+type Kind = {
   summary: BankImportSummary;
   kind: BankImportNeverSentKind;
   added: ReadonlySet<string>;
   onAdded: (ids: readonly string[]) => void;
-}) {
+};
+
+function countLine(
+  count: number,
+  groups: number,
+  {noun, line}: (typeof NEVER_SENT_COPY)[Kind['kind']],
+) {
+  if (count === 0) return line(0);
+  const words = `${plural(count, noun)} in ${plural(groups, 'group')}`;
+  return groups > 1 ? `${words}, largest first` : words;
+}
+
+function failedRoom(
+  {failed}: (typeof NEVER_SENT_COPY)[Kind['kind']],
+  count: number,
+): FailureInPlace['room'] {
+  const room = saveFailureTexts(`${failed(count)}. Try again.`);
+  return count === 1 ? room : [...room, `${failed(1)}. Try again.`];
+}
+
+type Asked = {ids: readonly string[]; actionId: string};
+type FailedAdd = {actionId: string; text: string};
+
+export function NeverSentRows({onOpened, ...list}: Kind & {onOpened: () => void}) {
+  const {summary, kind} = list;
   const [open, setOpen] = useState(false);
-  const listId = useId();
+  const [wasOpened, setWasOpened] = useState(false);
   const count = neverSentCount(summary, kind);
-  if (count === 0 && !open) return null;
+  if (count === 0 && !wasOpened) return null;
+  const change = (next: boolean) => {
+    setOpen(next);
+    setWasOpened(true);
+    onOpened();
+  };
   return (
-    <section
-      aria-label={NEVER_SENT_COPY[kind].list}
-      className='grid grid-cols-1 overflow-hidden rounded-lg border'
-      data-testid={
-        kind === 'not_in_bank' ? 'bank-import-never-sent' : 'bank-import-removed-by-sync'
-      }
-    >
-      <button
-        type='button'
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen(!open)}
-        className='flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-      >
-        <ChevronRight
-          aria-hidden='true'
-          className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
-        />
-        {NEVER_SENT_COPY[kind].line(count)}
-      </button>
-      {open && (
-        <div id={listId} className='border-t'>
-          <NeverSentList summary={summary} kind={kind} added={added} onAdded={onAdded} />
-        </div>
-      )}
-    </section>
+    <Fold title={NEVER_SENT_COPY[kind].line(count)} shown={open} onShownChange={change}>
+      <NeverSentList {...list} />
+    </Fold>
   );
 }
 
-function NeverSentList({
-  summary,
-  kind,
-  added,
-  onAdded,
-}: {
-  summary: BankImportSummary;
-  kind: BankImportNeverSentKind;
-  added: ReadonlySet<string>;
-  onAdded: (ids: readonly string[]) => void;
-}) {
+function NeverSentList({summary, kind, added, onAdded}: Kind) {
   const copy = NEVER_SENT_COPY[kind];
-  const {
-    data: allRows,
-    error,
-    isPending,
-    isError,
-    refetch,
-  } = useBankImportNeverSentRows(summary.id, true);
+  const read = useBankImportNeverSentRows(summary.id);
+  const loadFailure = useHeldFailure(read);
   const {addNeverSentRows} = useAddNeverSentRows();
   const findAddedRows = useFindAddedNeverSentRows(summary.id);
-  const [adding, setAdding] = useState<readonly string[] | null>(null);
-  const [shown, setShown] = useState(GROUPS_PAGE);
+  const [adding, setAdding] = useState<Asked | null>(null);
+  const [askedLast, setAskedLast] = useState<string>();
+  const failure = useFailureInPlace(`${copy.failed(1)}. Try again.`);
+  const {text} = failure.inPlace;
+  const failed = askedLast && text ? {actionId: askedLast, text} : null;
+  const {count: shown, showMore} = useGrownList(`${kind} ${summary.id}`);
 
-  if (isPending)
+  if (loadFailure) return <FailedLoad title="Couldn't load these rows" failure={loadFailure} />;
+  if (!read.data)
     return (
-      <ul role='status' aria-label={copy.loading} className='grid grid-cols-1 px-1'>
-        <TileRowsSkeleton count={Math.min(neverSentCount(summary, kind), 4) || 1} />
-      </ul>
-    );
-  if (isError)
-    return (
-      <LoadErrorState
-        size='section'
-        className='px-4'
-        title="Couldn't load these rows"
-        error={error}
-        onRetry={refetch}
-      />
+      <div role='status'>
+        <span className='sr-only'>{copy.loading}</span>
+        <RowBones count={Math.min(neverSentCount(summary, kind), 4) || 1} />
+      </div>
     );
 
-  const add = async (ids: string[]) => {
-    setAdding(ids);
+  const add = async (asked: Asked) => {
+    setAdding(asked);
+    setAskedLast(asked.actionId);
+    const report = failure.attempt();
     const landed = new Set<string>();
     try {
       await addNeverSentRows({
         importId: summary.id,
-        rowIds: ids,
+        rowIds: [...asked.ids],
         onAdded: (chunk) => {
           for (const id of chunk) landed.add(id);
           onAdded(chunk);
         },
       });
-    } catch (failure) {
-      const notAdded = ids.length - landed.size;
-      if (!wasToasted(failure))
-        notice.failure(copy.failed(notAdded), {
-          description: 'Try again in a moment.',
-          id: `bank-import-add-failed-${summary.id}`,
-        });
-      if (!(failure instanceof HttpError && failure.status === 404))
-        void findAddedRows().then(onAdded);
+    } catch (error) {
+      if (errorCode(error, ['import_not_found'])) {
+        const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
+        notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
+        return;
+      }
+      if (error instanceof SessionChangedError) return;
+      const isGone = error instanceof HttpError && error.status === 404;
+      const addedElsewhere = isGone ? [] : await findAddedRows();
+      onAdded(addedElsewhere);
+      for (const id of addedElsewhere) landed.add(id);
+      const missed = asked.ids.filter((id) => !landed.has(id)).length;
+      if (missed > 0) report(error, {said: `${copy.failed(missed)}. Try again.`});
     } finally {
       setAdding(null);
     }
   };
 
-  const groups = neverSentGroups(allRows.filter((row) => row.kind === kind));
-  const more = Math.min(GROUPS_PAGE, groups.length - shown);
+  const rows = read.data.filter((row) => row.kind === kind);
+  const groups = neverSentGroups(rows);
+  const groupsLeft = groups.filter((group) => group.rows.some(({id}) => !added.has(id)));
+  // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
   return (
-    <div className='grid grid-cols-1'>
-      <p className='px-4 pt-3 pb-2 text-body-small text-muted-foreground'>{copy.intro}</p>
-      <ul aria-label={copy.list} className='flex flex-col divide-y border-t'>
-        {groups.slice(0, shown).map((group) => (
+    <div className='pb-3.5 font-text'>
+      <p className='pb-2 text-copy text-pretty text-ink-quiet'>{copy.intro}</p>
+      {groups.length > 1 && (
+        <p className='pb-2 text-detail text-ink-quiet tabular-nums'>
+          {countLine(neverSentCount(summary, kind), groupsLeft.length, copy)}
+        </p>
+      )}
+      <ul aria-label={copy.list} className='flex flex-col'>
+        {firstRowsOf(groups, shown).map(({group, rows: shownRows}) => (
           <Group
             key={group.key}
             kind={kind}
             group={group}
+            rows={shownRows}
             added={added}
             adding={adding}
-            onAdd={(ids) => void add(ids)}
+            failed={failed}
+            onAdd={(asked) => void add(asked)}
           />
         ))}
       </ul>
-      {more > 0 && (
-        <Button variant='row' onClick={() => setShown(shown + GROUPS_PAGE)}>
-          Show {formatCount(more)} more
-        </Button>
-      )}
+      <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
     </div>
   );
 }
 
+type Adding = {
+  adding: Asked | null;
+  failed: FailedAdd | null;
+  onAdd: (asked: Asked) => void;
+};
+
+function AddButton({
+  actionId,
+  ids,
+  words,
+  label,
+  adding,
+  failed,
+  onAdd,
+  kind,
+}: Adding & {
+  actionId: string;
+  ids: readonly string[];
+  words: string;
+  label: string;
+  kind: BankImportNeverSentKind;
+}) {
+  const isAdding = adding?.actionId === actionId;
+  const hasFailed = failed?.actionId === actionId;
+  const name = hasFailed ? `Try again: ${label}` : label;
+  return (
+    <Button
+      variant='text'
+      className='shrink-0'
+      busy={isAdding}
+      busyLabel={NEVER_SENT_COPY[kind].adding}
+      failed={hasFailed}
+      locked={adding !== null && !isAdding}
+      aria-label={isAdding ? undefined : name}
+      onClick={() => onAdd({ids, actionId})}
+    >
+      {words}
+    </Button>
+  );
+}
+
+const groupId = ({key}: NeverSentGroup) => `group:${key}`;
+
 function Group({
   kind,
   group,
+  rows,
   added,
-  adding,
-  onAdd,
-}: {
+  ...adds
+}: Adding & {
   kind: BankImportNeverSentKind;
   group: NeverSentGroup;
+  rows: readonly BankImportNeverSentRow[];
   added: ReadonlySet<string>;
-  adding: readonly string[] | null;
-  onAdd: (ids: string[]) => void;
 }) {
-  const [all, setAll] = useState(false);
-  const open = group.rows.filter(({id}) => !added.has(id)).map(({id}) => id);
-  const addingGroup =
-    adding !== null &&
-    adding.length > 1 &&
-    adding.every((id) => group.rows.some((row) => row.id === id));
-  const rows = all ? group.rows : group.rows.slice(0, GROUP_ROWS);
-  // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
+  const copy = NEVER_SENT_COPY[kind];
+  const label = useRef<HTMLSpanElement>(null);
+  const actionId = groupId(group);
+  const isAdding = adds.adding?.actionId === actionId;
+  const left = group.rows.filter(({id}) => !added.has(id)).map(({id}) => id);
+  const ids = isAdding ? adds.adding!.ids : left;
+  const words = `${copy.add} ${formatCount(ids.length)}`;
+  const failure =
+    left.length > 0 && adds.failed?.actionId === actionId ? adds.failed.text : undefined;
   return (
-    <li className='flex flex-col'>
-      <div className='grid min-h-15 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2'>
-        <span aria-hidden='true' className={IMPORT_TILE}>
-          <FileX strokeWidth={2} />
-        </span>
-        <span className='min-w-0'>
-          <span className='block text-body wrap-anywhere'>{group.label}</span>
-          <span className='block truncate text-body-small text-muted-foreground'>
-            {plural(group.rows.length, 'row')}
+    <li className='flex flex-col border-t border-rule pt-3 pb-1'>
+      <div className='flex items-center gap-3'>
+        <span className='min-w-0 flex-1'>
+          <span
+            ref={label}
+            tabIndex={-1}
+            className={cn(HOLDS_FOCUS, 'block text-nav-title wrap-anywhere text-ink')}
+          >
+            {group.label}
+          </span>
+          <span className='mt-0.5 block text-detail text-ink-quiet'>
+            <GivesWay failure={{text: failure, room: failedRoom(copy, group.rows.length)}}>
+              {plural(group.rows.length, copy.noun)}
+            </GivesWay>
           </span>
         </span>
-        {open.length > 1 || addingGroup ? (
-          <Button
-            variant='outline'
-            size='sm'
-            disabled={adding !== null}
-            aria-label={
-              addingGroup
-                ? undefined
-                : `${NEVER_SENT_COPY[kind].add} ${formatCount(open.length)} from ${group.label}`
-            }
-            onClick={() => onAdd(open)}
-            className='max-sm:h-11'
-          >
-            {addingGroup ? (
-              <PendingLabel>{NEVER_SENT_COPY[kind].adding}</PendingLabel>
-            ) : (
-              `${NEVER_SENT_COPY[kind].add} ${formatCount(open.length)}`
-            )}
-          </Button>
-        ) : (
-          <span />
+        {group.rows.length > 1 && (
+          <KeepsRoom gone={ids.length < 2 && !isAdding && !failure} returnTo={label}>
+            <AddButton
+              {...adds}
+              kind={kind}
+              actionId={actionId}
+              ids={ids}
+              words={words}
+              label={`${words} from ${group.label}`}
+            />
+          </KeepsRoom>
         )}
       </div>
-      <ul className='flex flex-col divide-y divide-border/60'>
+      <ul className='flex flex-col'>
         {rows.map((row) => (
-          <Row
+          <NeverSentRow
             key={row.id}
+            {...adds}
             kind={kind}
             row={row}
             groupLabel={group.label}
-            added={added.has(row.id)}
-            adding={adding?.length === 1 && adding[0] === row.id}
-            disabled={adding !== null}
-            onAdd={() => onAdd([row.id])}
+            isAdded={added.has(row.id)}
           />
         ))}
       </ul>
-      {!all && group.rows.length > GROUP_ROWS && (
-        <TextAction onClick={() => setAll(true)} className='mb-2 ml-14 max-sm:h-11'>
-          Show all {formatCount(group.rows.length)}
-        </TextAction>
-      )}
     </li>
   );
 }
 
-function Row({
+function NeverSentRow({
   kind,
   row,
   groupLabel,
-  added,
-  adding,
-  disabled,
-  onAdd,
-}: {
+  isAdded,
+  ...adds
+}: Adding & {
   kind: BankImportNeverSentKind;
   row: BankImportNeverSentRow;
   groupLabel: string;
-  added: boolean;
-  adding: boolean;
-  disabled: boolean;
-  onAdd: () => void;
+  isAdded: boolean;
 }) {
   const copy = NEVER_SENT_COPY[kind];
   const title = neverSentRowTitle(row);
   const date = formatBankTransactionCompactDate(row.row.bookingDate ?? row.row.valueDate);
-  const sameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
+  const isSameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
+  const failure = !isAdded && adds.failed?.actionId === row.id ? adds.failed.text : undefined;
+  const line = {text: failure, room: failedRoom(copy, 1)};
+  const payment = (
+    <span className='flex flex-wrap items-baseline justify-between gap-x-4'>
+      <span className='min-w-0 text-copy wrap-anywhere text-ink'>
+        {isSameAsGroup ? date : title}
+      </span>
+      <span className='text-copy whitespace-nowrap text-ink tabular-nums'>
+        {formatCurrency(Number(row.row.amount), row.row.currency)}
+      </span>
+    </span>
+  );
   return (
-    <li className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-3 py-1.5 pr-2 pl-16 max-sm:grid-cols-[minmax(0,1fr)_auto]'>
-      <span className='min-w-0'>
-        <span className='block text-body wrap-anywhere'>{sameAsGroup ? date : title}</span>
-        {!sameAsGroup && (
-          <span className='block truncate text-body-small text-muted-foreground'>{date}</span>
+    <li className='flex items-center gap-3 py-1.5'>
+      <span className='min-w-0 flex-1'>
+        {isSameAsGroup ? (
+          <GivesWay failure={line}>{payment}</GivesWay>
+        ) : (
+          <>
+            {payment}
+            <span className='block text-detail text-ink-quiet'>
+              <GivesWay failure={line}>{date}</GivesWay>
+            </span>
+          </>
         )}
       </span>
-      <span className='text-right text-body max-sm:row-start-2 max-sm:text-left'>
-        <CurrencyAmount amount={Number(row.row.amount)} currency={row.row.currency} />
-      </span>
-      {added ? (
-        <span
-          role='status'
-          className='pr-2 text-right text-body-small text-muted-foreground max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1'
-        >
-          {copy.added}
-        </span>
-      ) : (
-        <TextAction
-          disabled={disabled}
-          aria-label={adding ? undefined : `${copy.add} ${title} on ${date}`}
-          onClick={onAdd}
-          className='justify-self-end max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:h-11'
-        >
-          {adding ? <PendingLabel>{copy.adding}</PendingLabel> : copy.add}
-        </TextAction>
-      )}
+      <KeepsRoom gone={isAdded} instead={copy.added}>
+        <AddButton
+          {...adds}
+          kind={kind}
+          actionId={row.id}
+          ids={[row.id]}
+          words={copy.add}
+          label={`${copy.add} ${title} on ${date}`}
+        />
+      </KeepsRoom>
     </li>
   );
 }

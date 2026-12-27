@@ -36,6 +36,8 @@ const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
   "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+const DONT_SAVE_IN_EXCEL =
+  "If you open the file in Excel, don't save it. Excel can change the dates.";
 const NOT_IN_APPS =
   "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.";
 const LOGO =
@@ -123,11 +125,17 @@ test.describe('the bank picker in Add data', () => {
     ]);
     await expect(sheet.getByText(UNTESTED)).toBeVisible();
     await expect(sheet.getByText(NOT_IN_APPS)).toBeVisible();
+    await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toBeVisible();
 
     await back.click();
     await expect(heading(PICKER)).toBeFocused();
     await expect(bankSearch).toHaveValue('bourso');
     await expect(sheet.getByRole('button', {name: 'Country France'})).toBeVisible();
+
+    await bankSearch.fill('banque populaire');
+    await sheet.getByRole('option', {name: 'Banque Populaire'}).click();
+    await expect(sheet.getByText('Money (.ofx)')).toBeVisible();
+    await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toHaveCount(0);
   });
 
   test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({
@@ -299,7 +307,7 @@ test.describe('the bank picker in Add data', () => {
     ]);
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
-    await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     const form = {files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}};
     expect(sent.previews.map(sentForm)).toEqual([form]);
     expect(sent.uploads.map(sentForm)).toMatchObject([form]);

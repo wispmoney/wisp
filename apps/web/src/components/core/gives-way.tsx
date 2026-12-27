@@ -5,7 +5,7 @@ import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 
 export type FailureInPlace = {text: string | undefined; room: readonly [string, ...string[]]};
-export type GrowingFailure = Pick<FailureInPlace, 'text'> & Partial<FailureInPlace>;
+type GrowingInForm = {text: string | undefined; room?: undefined; growsInForm: true};
 
 const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
 
@@ -27,7 +27,7 @@ export const FailureWidth = ({text}: {text: string}) => (
 );
 
 type GivesWayProps = {
-  failure: GrowingFailure;
+  failure: FailureInPlace | GrowingInForm;
   id?: string;
   announced?: boolean;
   className?: string;

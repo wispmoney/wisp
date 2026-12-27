@@ -9,6 +9,7 @@ import {
   accountsPage,
   addDataPage,
   createVerifiedAccount,
+  duplicates,
   expect,
   home,
   loginForm,
@@ -95,7 +96,7 @@ async function openOldImport(page: Page) {
   await sidebar(page).addData.click();
   await root.getByRole('button', {name: 'Import history'}).click();
   await root.getByRole('button', {name: /3 new/}).click();
-  await expect(heading('Imported 1 file')).toBeFocused();
+  await expect(heading('Statement imported')).toBeFocused();
 }
 
 async function backToStart(page: Page) {
@@ -119,7 +120,7 @@ test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a statement dropped on Accounts while Add data loads is imported there, and Done leads back to Accounts', async ({
+  test('a statement dropped on Accounts while Add data loads is imported there, and its button leads back to Accounts', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -144,9 +145,9 @@ test.describe('Add data', () => {
     }
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
-    await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    await expect(files.fact('New transactions')).toContainText('3');
-    await sheet.getByRole('button', {name: 'Done'}).click();
+    await expect(sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
+    await expect(sheet.getByText(/^3 transactions/)).toBeVisible();
+    await sheet.getByRole('button', {name: 'Back to Accounts'}).click();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/\/accounts$/);
   });
@@ -222,7 +223,7 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
-    await expect(page.getByText('Imported 1 file')).toBeVisible();
+    await expect(page.getByText('Statement imported')).toBeVisible();
   });
 
   test('an old import opened from Import history leaves a file waiting to be checked as it was, typed name included', async ({
@@ -243,7 +244,7 @@ test.describe('Add data', () => {
     await expect(files.checkHeading).toBeFocused();
     await expect(name).toHaveValue('Example household account');
     await root.getByRole('button', {name: /^Import /}).click();
-    await expect(heading('Imported 2 files')).toBeFocused();
+    await expect(heading('Statements imported')).toBeFocused();
   });
 
   test('an old import opened from Import history stays open while the one uploading runs on, which says when it is done', async ({
@@ -264,20 +265,17 @@ test.describe('Add data', () => {
       await expect(goesOn).toHaveText('Continue: 2 filesImporting…');
       await page.goForward();
       await page.goForward();
-      await expect(heading('Imported 1 file')).toBeFocused();
+      await expect(heading('Statement imported')).toBeFocused();
     } finally {
       release();
     }
-    const said = toasts(page).filter({hasText: 'Imported 2 files'});
+    const said = toasts(page).filter({hasText: 'Statements imported'});
     await expect(said).toBeVisible();
-    await expect(heading('Imported 1 file')).toBeVisible();
+    await expect(heading('Statement imported')).toBeVisible();
     for (const size of PHONES) {
       await page.setViewportSize(size);
       await animationsSettled(root);
-      const [box, button] = await Promise.all([
-        boxOf(said),
-        boxOf(root.getByRole('button', {name: 'Done'})),
-      ]);
+      const [box, button] = await Promise.all([boxOf(said), boxOf(files.done)]);
       const gap = button.y - (box.y + box.height);
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(40);
@@ -305,7 +303,7 @@ test.describe('Add data', () => {
       await setBottomInset(page, HOME_INDICATOR);
       await atLargeText(page, async () => {
         release();
-        const said = toasts(page).filter({hasText: 'Imported 2 files'});
+        const said = toasts(page).filter({hasText: 'Statements imported'});
         await expect(said).toBeVisible();
         await animationsSettled(said);
         await expect(
@@ -381,8 +379,8 @@ test.describe('Add data', () => {
       const {root, heading} = addDataPage(page);
       await root.getByRole('button', {name: 'Import history'}).click();
       await root.getByRole('button', {name: /212 new/}).click();
-      await root.getByRole('button', {name: 'Review 1 possible duplicate'}).click();
-      await root.getByText("It's a new transaction").click();
+      await root.getByRole('button', {name: /^1 possible duplicates?/}).click();
+      await duplicates(page).separate.click();
       const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`);
       const answered = page.waitForResponse((response) => response.url().endsWith('/resolve'));
       const reply = async () => {
@@ -397,7 +395,7 @@ test.describe('Add data', () => {
         await expect(heading('Check before you import')).toBeVisible();
       };
       try {
-        await root.getByRole('button', {name: 'Save answer'}).click();
+        await duplicates(page).save.click();
         await expect.poll(() => release.held.length).toBe(1);
         await addDataPage(page).leave();
         await expect(page).toHaveURL(/\/accounts$/);

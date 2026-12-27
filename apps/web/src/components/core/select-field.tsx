@@ -7,7 +7,7 @@ import {cn} from '@/utils/cn';
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
-import {GivesWay} from './gives-way';
+import {type FailureInPlace, GivesWay} from './gives-way';
 import {Layer} from './layer';
 import {type SearchItem, SearchList} from './search-list';
 import {OptionsMenu, type ShortOption} from './select';
@@ -21,7 +21,7 @@ type LongList = {
   state?: {loading: string} | {failed: string; failure: Failure};
 };
 
-type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
+type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
   value: string | null;
   onValueChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
@@ -30,10 +30,10 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
   saving?: boolean;
   busy?: boolean;
   disabled?: boolean;
-  look?: 'field' | 'text';
   action?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-} & (
+} & ({look?: 'field'; failure?: FieldWords['failure']} | {look: 'text'; failure?: FailureInPlace}) &
+  (
     | {options: readonly ShortOption[]; search?: undefined}
     | {options: SearchItem[]; search: LongList}
   );
@@ -159,8 +159,8 @@ export function SelectField(props: SelectFieldProps) {
   );
   return (
     <div data-select className='font-text'>
-      {look === 'field' ? (
-        <FieldFrame {...{label, hint, failure, name, lineId}}>
+      {props.look !== 'text' ? (
+        <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
               <div className='min-w-0 flex-1'>{picker}</div>
@@ -178,8 +178,8 @@ export function SelectField(props: SelectFieldProps) {
               failed ? 'min-w-0' : 'min-w-min',
             )}
           >
-            {failure ? (
-              <GivesWay failure={failure} id={lineId}>
+            {props.failure ? (
+              <GivesWay failure={props.failure} id={lineId}>
                 {name(label)}
               </GivesWay>
             ) : (

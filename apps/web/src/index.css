@@ -759,6 +759,7 @@
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
+  --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
     var(--text-field-label--line-height) * var(--text-field-label) + --spacing(1.5)
   );
@@ -901,6 +902,7 @@
   --spacing-step-columns: 1056px;
   --spacing-drop-area: 190px;
   --spacing-step-column: 506px;
+  --spacing-question: 17.5rem;
   --spacing-step-start: clamp(92px, 13svh, 126px);
   --spacing-step-kicker: calc(var(--text-fold--line-height) * var(--text-fold) + --spacing(3));
   --spacing-step-weave: 74px;
@@ -1302,8 +1304,8 @@
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  margin-top: auto;
-  padding: 20px 0 10px;
+  margin: auto calc(var(--spacing-past-pinned) * -1) 0;
+  padding: 20px var(--spacing-past-pinned) 10px;
   background: linear-gradient(transparent, var(--color-paper) 16px);
   & > :is(button, a) {
     text-align: center;
@@ -1319,8 +1321,8 @@
   }
   @media (width >= 1000px) {
     position: static;
-    margin-top: 0;
-    padding-top: 22px;
+    margin: 0;
+    padding: 22px 0 10px;
     background: none;
     &::after {
       content: none;
@@ -1354,13 +1356,19 @@
 
 @utility step-holds-foot {
   @media (width >= 1000px) {
-    grid-template-rows: auto minmax(0, 1fr);
-    row-gap: 0;
-    & > .step-body {
-      grid-area: 1 / 2 / span 2;
+    & > :is(.step-lead, .step-foot) {
+      grid-area: 1 / 1;
     }
     & > .step-foot {
-      grid-area: 2 / 1;
+      position: static;
+      margin-top: var(--step-lead-height, 0);
+    }
+  }
+  @media (width >= 1000px) and (height >= 480px) {
+    & > .step-foot {
+      position: sticky;
+      top: calc(var(--spacing-chrome) + 84px + var(--step-lead-height, 0px));
+      bottom: auto;
     }
   }
 }

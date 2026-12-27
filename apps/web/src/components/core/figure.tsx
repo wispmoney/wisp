@@ -8,6 +8,7 @@ const LOOK = {
   'side-total': 'figure-display-even font-figure text-side-total fit-side-total tabular-nums',
   figure:
     'figure-display-even font-figure text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
+  'step-count': 'figure-display-even font-figure text-step-count fit-step-count tabular-nums',
   portfolio: 'font-text text-portfolio fit-portfolio tabular-nums',
   stat: 'font-text text-stat fit-stat leading-stat-line tabular-nums',
   amount: 'font-text text-amount fit-amount tabular-nums',

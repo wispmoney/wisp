@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
-import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -24,7 +24,7 @@ import {
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {refocus} from '../../utils/saved-data';
 import {camt053, statementFile} from '../../utils/statement-files';
-import {toasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import type {BankData} from '../../utils/trends';
 
 const STATEMENT = [
@@ -128,8 +128,18 @@ async function expectImportedRows(page: Page) {
   await expect(latest).toContainText('Example Cafe');
 }
 
-async function expectFilledHome(page: Page) {
-  await expect(page.getByText('Imported 1 file')).toBeVisible();
+async function expectResultThenFilledHome(page: Page) {
+  const {root, heading} = addDataPage(page);
+  await expect(heading('Statement imported')).toBeFocused();
+  await expect(root.getByText('3 transactions', {exact: true})).toBeVisible();
+  await expect(root.getByRole('form', {name: 'Balance today'})).toBeVisible();
+  await expect(
+    root.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+  ).toBeVisible();
+  await expect(root.getByRole('button', {name: 'Remove import'})).toBeVisible();
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  await root.getByRole('button', {name: 'Go to Home'}).click();
+  await expect(root).toBeHidden();
   const main = page.getByRole('main');
   const needs = main.getByRole('region', {name: 'Needs you', exact: true});
   await expect(needs.getByRole('listitem').nth(0)).toContainText(/^3 uncategorized transactions/);
@@ -354,7 +364,7 @@ test.describe('First run', () => {
     await expectAccessible(page);
   });
 
-  test("a file dropped after picking the bank goes through Check before you import, imports with the bank's id and fills Home", async ({
+  test("a file dropped after picking the bank goes through Check before you import, imports with the bank's id, shows its result and fills Home", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -375,8 +385,7 @@ test.describe('First run', () => {
       release();
     }
 
-    await expect(sheet).toBeHidden();
-    await expectFilledHome(page);
+    await expectResultThenFilledHome(page);
     await expectAccessible(page);
     expect(release.held).toHaveLength(1);
     expect(sentForm(release.held[0])).toMatchObject({
@@ -424,11 +433,10 @@ test.describe('First run', () => {
     const again = addData.root.getByRole('button', {name: 'Try again'});
     await expectInsideViewport(page, again);
     await again.click();
-    await expect(addData.root).toBeHidden();
-    await expect(page.getByText('Imported 12 files')).toBeVisible();
+    await expect(addData.heading('Statements imported')).toBeFocused();
   });
 
-  test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({
+  test('a first import that finishes while another step is open shows its result, and Go to Home leads to the filled Home', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -448,11 +456,11 @@ test.describe('First run', () => {
       release();
     }
     await toasts(page)
-      .filter({hasText: 'Imported 1 file'})
+      .filter({hasText: 'Statement imported'})
       .getByRole('button', {name: 'View'})
       .click();
-    await expect(addData.heading('Imported 1 file')).toBeVisible();
-    await addData.root.getByRole('button', {name: 'Done'}).click();
+    await expect(addData.heading('Statement imported')).toBeVisible();
+    await addData.root.getByRole('button', {name: 'Go to Home'}).click();
     await expect(addData.root).toBeHidden();
     await expectImportedRows(page);
   });
@@ -461,13 +469,12 @@ test.describe('First run', () => {
 test.describe('First run on an iPhone', () => {
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block', userAgent: IPHONE_SAFARI});
 
-  test('chooses the file from the bank’s website, fills Home the same way, then offers to install last', async ({
+  test('chooses the file from the bank’s website, sees the result and fills Home the same way, then offers to install last', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
-    sent();
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toHaveCount(0);
@@ -489,9 +496,20 @@ test.describe('First run on an iPhone', () => {
     await choose.click();
     await (await chooser).setFiles([FILE]);
 
-    await checkAndImport(sheet);
-    await expect(sheet).toBeHidden();
-    await expectFilledHome(page);
+    const {heading} = addDataPage(page);
+    const check = heading('Check before you import');
+    await expect(check).toBeVisible();
+    await animationsSettled(sheet);
+    const {y: titleAt} = await boxOf(check);
+    try {
+      await checkAndImport(sheet);
+      await expect(heading('Building your Home')).toBeVisible();
+      await animationsSettled(sheet);
+      expect((await boxOf(heading('Building your Home'))).y).toBeCloseTo(titleAt, 0);
+    } finally {
+      sent();
+    }
+    await expectResultThenFilledHome(page);
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
     await expect(
       page
@@ -572,7 +590,7 @@ test.describe('First run without bank sync', () => {
       expect(bankLists).toEqual([]);
     });
 
-  test('Import a statement file on Plan leads through Add data to a filled Home, and Back returns to Plan', async ({
+  test('Import a statement file on Plan leads through Add data to its result, back to Plan and to a filled Home', async ({
     page,
   }) => {
     await page.goto('/settings/plan');
@@ -588,7 +606,11 @@ test.describe('First run without bank sync', () => {
     await sheet.getByRole('button', {name: 'Choose files'}).click();
     await (await choosing).setFiles(FILE);
     await checkAndImport(sheet);
-    await expect(page.getByText('Imported 1 file')).toBeVisible();
+    await expect(addDataPage(page).heading('Statement imported')).toBeFocused();
+    await sheet.getByRole('button', {name: 'Back to Settings'}).click();
+    await expect(importFile).toBeVisible();
+    await sidebar(page).link('Home').click();
+    await expectImportedRows(page);
   });
 
   test('Plan offers no import while importing is off', async ({page}) => {

@@ -551,7 +551,7 @@ function AccountImports({
       {imports.length === 0 ? (
         <p className='mt-1 text-body-small text-muted-foreground'>No imports yet</p>
       ) : (
-        <ul className='-mx-4 mt-1 divide-y divide-border/60'>
+        <ul className='mt-1'>
           {shown.map((summary) => (
             <li key={summary.id}>
               <ImportRow

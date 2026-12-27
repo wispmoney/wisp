@@ -84,7 +84,7 @@ test.describe('imports whose reply is lost', () => {
     await expect(files.alert).toHaveText(failure);
     expect(layoutShifts(place, await boxOf(again))).toEqual([]);
     await again.click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     expect(sent.size).toBe(1);
   });
 
@@ -101,7 +101,7 @@ test.describe('imports whose reply is lost', () => {
       await files.foundAccounts.getByRole('textbox').fill('Example household account');
       const sent = await importWithLostReply(page, reply);
 
-      await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+      await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
       await expect(files.wentTo).toContainText('Example household account');
       expect(sent.map(importIdOf)).toEqual([importIdOf(sent[0]), importIdOf(sent[0])]);
       const saved = await page.request.get(`${API_URL}/bank-imports`);
@@ -135,7 +135,7 @@ test.describe('imports whose reply is lost', () => {
       await expect(files.checkHeading).toBeVisible();
       await expect(name).toHaveValue('Example household account');
       await files.sheet.getByRole('button', {name: 'Try again'}).click();
-      await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+      await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
       const saved = await page.request.get(url);
       expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
     });
