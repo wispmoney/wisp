@@ -66,6 +66,7 @@ import {
 	findFirstTransactionDate,
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
+import {BalanceStretchService} from './balance-stretch.service';
 import {
 	addTo,
 	formatCents,
@@ -140,6 +141,7 @@ export class BankTransactionSummaryService {
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly reportScopeService: ReportScopeService,
+		private readonly balanceStretchService: BalanceStretchService,
 	) {}
 
 	async getSpendingPace(
@@ -546,7 +548,7 @@ export class BankTransactionSummaryService {
 	}
 
 	async getBalanceTrend(
-		owner: ReportingOwner & ReportOwner,
+		owner: ReportingOwner & ReportOwner & Pick<Account, 'timeZone'>,
 		{scope, ...query}: PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>,
 	): Promise<ScopedBankBalanceTrend> {
 		const {interval, asOf} = query;
@@ -576,7 +578,7 @@ export class BankTransactionSummaryService {
 	}
 
 	private async buildBalanceTrend(
-		owner: ReportingOwner,
+		owner: ReportingOwner & Pick<Account, 'timeZone'>,
 		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
 		starts: readonly string[],
 		lastDay: string,
@@ -588,6 +590,8 @@ export class BankTransactionSummaryService {
 			const last = periodEnd(start, interval, calendar);
 			return {start, last, end: last < lastDay ? last : lastDay};
 		});
+		const {manager} = this.bankTransactionRepository;
+		const stretches = await this.balanceStretchService.find(manager, owner);
 
 		const {rows} = await rawQuery<{
 			id: string;
@@ -598,7 +602,7 @@ export class BankTransactionSummaryService {
 			hidden: boolean;
 			unknown: boolean;
 		}>(
-			this.bankTransactionRepository.manager,
+			manager,
 			`
 			WITH accounts AS (
 				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
@@ -615,9 +619,15 @@ export class BankTransactionSummaryService {
 				JOIN "accounts" o ON o."id" = $1
 				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
+			), stretches AS (
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
-					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN a."current" - COALESCE((
+					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
+					CASE WHEN ends."end" < (SELECT MIN("first") FROM accounts) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
+						SELECT SUM(t."amount") FROM "bank_transactions" t
+						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end" AND t."bookingDate" <= stretch."through"
+					), 0) ELSE a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
 							AND (a."reported" IS NULL OR t."bookingDate" <= a."reported" OR (
@@ -626,9 +636,14 @@ export class BankTransactionSummaryService {
 							))
 					), 0) END AS "amount"
 				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
+				LEFT JOIN LATERAL (
+					SELECT s."through", s."amount" FROM stretches s
+					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."end"
+					ORDER BY s."through" LIMIT 1
+				) stretch ON TRUE
 			)
 			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
-				NOT n."included" AND NOT n."hidden" AND ROUND(n."amount", 2) <> 0 AS "unknown",
+				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
 				CASE
 					WHEN NOT n."included" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
@@ -646,6 +661,7 @@ export class BankTransactionSummaryService {
 				asOf,
 				BANK_CONNECTION_PROVIDERS.FILE,
 				bankAccountIds ?? null,
+				JSON.stringify(stretches),
 			],
 		);
 

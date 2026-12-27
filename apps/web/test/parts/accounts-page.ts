@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 const startingWith = (name: string) =>
   new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
-const BALANCE_NOTE = /( since |^So far today|^On \d|^No data after )/;
+const BALANCE_NOTE = /( since |^So far today|^On \d|^No data after |^No balance known for )/;
 
 export function accountsPage(page: Page) {
   const main = page.getByRole('main');

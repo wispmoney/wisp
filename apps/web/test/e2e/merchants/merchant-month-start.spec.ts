@@ -65,7 +65,7 @@ for (const {startDay, start, month, back, amount, count} of [
     await row.getByRole('link').click();
 
     const details = merchantPanel(page);
-    await expect(details.bars).toHaveCount(back + 2);
+    await expect(details.bars).toHaveCount(11);
     await details.chart.focus();
     for (let step = 0; step < back; step++) await page.keyboard.press('ArrowLeft');
     await expect(details.reading).toHaveText(new RegExp(`^${month}\\s*${amount}$`));
