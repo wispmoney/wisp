@@ -326,6 +326,18 @@ for (const theme of ['light', 'dark'] as const) {
         await expectNoHorizontalOverflow(page);
         placeholder = Math.round((await boxOf(placeholders.first())).height);
         heading = await boxOf(loading.first());
+        await atLargeText(page, async () => {
+          const strayMarks = await placeholders.evaluateAll(
+            (rows) =>
+              rows.filter((row) => {
+                const [own, mark] = [row, row.querySelector('.size-mark')!].map((part) =>
+                  part.getBoundingClientRect(),
+                );
+                return mark.top < own.top || mark.bottom > own.bottom;
+              }).length,
+          );
+          expect(strayMarks).toBe(0);
+        });
       } finally {
         releaseList();
       }

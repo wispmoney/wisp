@@ -253,7 +253,7 @@ for (const {accounts, width} of [
     } finally {
       staggered.release();
     }
-    await expect(home(page).balance.getByRole('listitem')).toHaveCount(accounts);
+    await expect(home(page).balance.getByRole('listitem')).toHaveCount(Math.min(accounts, 5));
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
