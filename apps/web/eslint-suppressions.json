@@ -374,16 +374,6 @@
       "count": 16
     }
   },
-  "src/features/merchants/components/merchant-detail.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
-  "src/features/merchants/components/merchant-panel.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
   "src/features/notifications/api/use-notifications.ts": {
     "queries/shared-options": {
       "count": 2
