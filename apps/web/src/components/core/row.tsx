@@ -162,11 +162,11 @@ function drawList({
   return {
     className: cn(
       LINE,
-      hasSecondLine || cells
+      hasSecondLine || cells || lead !== undefined
         ? [
             'grid',
             cells ? cellColumns : plain,
-            cells && CELLS_ROW,
+            (cells || lead !== undefined) && CELLS_ROW,
             hasSecondLine && [NARROW.row, leading && NARROW.besideMark],
           ]
         : ONE_LINE,
@@ -194,9 +194,7 @@ function drawList({
             className={cn(
               'min-w-0',
               hasSecondLine && ['flex-1', NARROW.text],
-              cells &&
-                signs &&
-                'wide:flex wide:flex-wrap wide:items-center wide:gap-x-2.5 wide:gap-y-0.75',
+              signs && 'wide:flex wide:flex-wrap wide:items-center wide:gap-x-2.5 wide:gap-y-0.75',
             )}
           >
             <span
@@ -208,7 +206,7 @@ function drawList({
             >
               {title}
             </span>
-            {cells && signs && (
+            {signs && (
               <span className={cn('hidden max-w-full min-w-0 wide:flex', SECOND_LINE)}>
                 {signs}
               </span>
@@ -222,7 +220,7 @@ function drawList({
                   NARROW.detail,
                   !wholeSecondValue && NARROW.detailTakesRoom,
                   lead !== undefined && NARROW.afterLead,
-                  cells && 'wide:hidden',
+                  (cells || signs) && 'wide:hidden',
                 )}
               >
                 {detail}

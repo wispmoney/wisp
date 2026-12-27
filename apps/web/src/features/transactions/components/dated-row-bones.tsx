@@ -16,11 +16,19 @@ const PAYMENTS = [
 const ACCOUNT = 'Example account';
 const AMOUNT = '-€100.00';
 
-export type DatedRows = {count: number; withYear?: boolean; still?: boolean};
+export type DatedRows = {
+  count: number;
+  withYear?: boolean;
+  withoutCategory?: boolean;
+  onSecondLine?: boolean;
+  still?: boolean;
+};
 
 export function DatedRowBones({
   count,
   withYear = false,
+  withoutCategory = false,
+  onSecondLine = false,
   still,
   longest,
 }: DatedRows & {longest?: FigureText}) {
@@ -30,13 +38,22 @@ export function DatedRowBones({
       <RowBones
         count={count}
         still={still}
-        rows={PAYMENTS.map(({title, category}) => ({
-          lead: withYear ? '30 Sep 2026' : '30 Sep',
-          title,
-          detail: showsAccounts ? `${category} · ${ACCOUNT}` : category,
-          value: AMOUNT,
-          cells: [category, showsAccounts ? ACCOUNT : undefined],
-        }))}
+        rows={PAYMENTS.map(({title, category}) => {
+          const date = withYear ? '30 Sep 2026' : '30 Sep';
+          const labels = [!withoutCategory && category, showsAccounts && ACCOUNT].filter(
+            (words) => words !== false,
+          );
+          if (onSecondLine) return {title, detail: [date, ...labels].join(' · '), value: AMOUNT};
+          const [first, second] = labels;
+          return {
+            lead: date,
+            title,
+            detail: first && labels.join(' · '),
+            value: AMOUNT,
+            cells: first ? [first, second] : undefined,
+            hasCellMark: !withoutCategory,
+          };
+        })}
       />
     </DatedRoom>
   );
@@ -46,13 +63,18 @@ export function NextRowBones({
   after,
   byDay,
   withYear,
+  withoutCategory,
+  onSecondLine,
 }: {
   after: BankTransaction[];
   byDay: boolean;
   withYear: boolean;
+  withoutCategory?: boolean;
+  onSecondLine?: boolean;
 }) {
   const {longest} = useListedAmounts(after, useKnownCurrency());
-  if (!byDay) return <DatedRowBones count={2} withYear={withYear} longest={longest} />;
+  if (!byDay)
+    return <DatedRowBones count={2} {...{withYear, withoutCategory, onSecondLine, longest}} />;
   return (
     <FigureRoom as='column' longest={longest}>
       <RowBones count={2} cells />

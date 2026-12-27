@@ -99,7 +99,9 @@ export function SpendingBreakdown({
   const shared = {period, against};
   const {accounts} = choice;
   const rows: Record<Grouping, ReactNode> = {
-    category: spending && <CategoryRows answer={spending} accounts={accounts} {...shared} />,
+    category: spending && (
+      <CategoryRows answer={spending} accounts={accounts} compare={search.compare} {...shared} />
+    ),
     merchant: merchants && (
       <MerchantRows answer={merchants} search={search} {...{spending, grown}} {...shared} />
     ),

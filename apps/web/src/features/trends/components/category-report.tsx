@@ -1,0 +1,275 @@
+import {useRouter} from '@tanstack/react-router';
+import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
+import {type ReactNode, useEffect, useState} from 'react';
+
+import {FailedLoad} from '@/components/core/failed-load';
+import {PageColumns, UnderTitleRow} from '@/components/core/page-columns';
+import {SidePlace} from '@/components/core/side-place';
+import {TabStrip, TabsBone} from '@/components/core/tabs';
+import {useWide} from '@/components/core/use-wide';
+import {BandMessage} from '@/components/shared/band-message';
+import {LoadingTogether} from '@/components/shared/list-section';
+import {usePageContent} from '@/components/shared/page-status';
+import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
+import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {SpendingNotes} from '@/features/banking/components/spending-notes';
+import {categoryDrill} from '@/features/banking/utils/drill-links';
+import {noData, noPaceData} from '@/features/banking/utils/no-data';
+import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
+import {chosenAccounts} from '@/features/banking/utils/spending-days';
+import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
+import {
+  reportingCurrencyKnown,
+  useReportingCurrency,
+} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsInTime} from '@/hooks/use-is-in-time';
+import {useFocusOpener} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
+import {holdPageScroll} from '@/utils/page-scroller';
+
+import {useCategoryHistory, useCategoryMerchants} from '../api/report-reads';
+import {useUncountedInCategory} from '../api/use-category-transactions';
+import {useFiguresAccepted} from '../api/use-figures-accepted';
+import type {CategorySearch} from '../types/trends-search';
+import {categoryFigures} from '../utils/category-figures';
+import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
+import {merchantRow} from '../utils/merchant-row';
+import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
+import {CategoryMerchants} from './category-merchants';
+import {CategorySpending, LoadingCategorySpending} from './category-spending';
+import {
+  CategoryTransactions,
+  LoadingCategoryTransactions,
+  TransactionsHeadingBone,
+} from './category-transactions';
+import {PART} from './report-frame';
+
+const TRANSACTION_BONES = 8;
+
+export function CategoryReport({
+  title,
+  category,
+  search,
+  calendar,
+  onChange,
+}: {
+  title: ReactNode;
+  category: BankTransactionCategoryFilterValue;
+  search: CategorySearch;
+  calendar: Calendar;
+  onChange: (next: Partial<CategorySearch>, options?: {replace: boolean}) => void;
+}) {
+  const {today} = calendar;
+  const {accounts, merchant} = search;
+  const period = categoryPeriod(search, calendar);
+  const choice: ReportChoice = {
+    accounts,
+    period: (period.opened ?? shownPeriod({}, calendar)).query,
+  };
+  const round = JSON.stringify([category, choice, period.start, period.end, today]);
+  const wide = useWide();
+  const router = useRouter();
+  const shown = useShownEntry();
+  const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
+  useFocusOpener();
+
+  const reporting = useReportingCurrency();
+  const accepted = useFiguresAccepted();
+  const connections = useGetAllBankConnections();
+  const isVisitInTime = useIsInTime('visit');
+  const [remembered] = useState(trendsRows);
+  const reading = useSpendingReading(today, choice);
+  const all = useSpendingReading(today, {...choice, accounts: undefined});
+  const {
+    coverage,
+    pace,
+    shown: counted,
+    hasNotes,
+    reachable,
+    isRoomKnown,
+    names,
+  } = useSpendingNotes({
+    today,
+    scope: choice,
+    periodEnd: period.end,
+    reading,
+    all,
+    isCurrencyKnown: reportingCurrencyKnown(reporting),
+    isAccepted: ({lastCoveredDay, baseCurrency}) =>
+      accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
+    hadNotes: remembered.hasNotes > 0,
+    areNamesRead: connections.fetchStatus !== 'fetching',
+    isInTime: isVisitInTime,
+  });
+  useEffect(() => {
+    if (hasNotes !== undefined) rememberTrendsRows({hasNotes: Number(hasNotes)});
+  }, [hasNotes]);
+
+  const history = useCategoryHistory(today, accounts, period);
+  const months = pace && history.data;
+  const failure = useHeldFailure(history.read, {
+    scope: round,
+    section: {missing: !months, reads: [reading, reporting, all, coverage]},
+  });
+  const paceFailure = useHeldFailure(reading, {
+    scope: round,
+    section: {missing: !pace, reads: [history.read, reporting, all, coverage]},
+  });
+  const failed = months ? undefined : (failure ?? paceFailure);
+  const through = months?.scope.through;
+  const figures = months && categoryFigures(months, category, period, calendar);
+  const range = figures && through ? {from: figures.from, to: through} : undefined;
+  const merchants = useCategoryMerchants(today, accounts, category, range);
+  const merchantsFailure = useHeldFailure(merchants.read, {
+    scope: round,
+    section: {missing: range !== undefined && !merchants.data, reads: [reporting]},
+  });
+  usePageContent(months !== undefined);
+
+  const missingIn = (): ReturnType<typeof noData> => {
+    if (!pace || !months) return null;
+    if (period.opened) return noPaceData(pace, period.opened);
+    return noData({...pace, through: months.scope.through}, period);
+  };
+  const missing = missingIn();
+  const [waitsForNotes] = useState(!isRoomKnown);
+  const isTogether = waitsForNotes && isVisitInTime && !(months ?? failed);
+
+  const closeMerchant = () => {
+    if (!shown.merchantOpened) return onChange({merchant: undefined}, {replace: true});
+    holdPageScroll();
+    router.history.back();
+  };
+
+  const allFailure = useHeldFailure(all);
+  const [knownStart, setKnownStart] = useState<string>();
+  const {data: every} = all;
+  const isBelieved =
+    every && accepted({hasData: every.lastCoveredDay !== null, currency: every.baseCurrency});
+  const dataStart = isBelieved ? (every.firstDate ?? today) : knownStart;
+  if (dataStart !== knownStart) setKnownStart(dataStart);
+  const firstDate = dataStart ?? (allFailure && today);
+  const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
+  const drill = range && {
+    ...categoryDrill(category, range.from, range.to),
+    ...chosenAccounts(months!, accounts),
+  };
+  const hasUncounted = figures?.isPartUncounted ?? false;
+  const uncounted = useUncountedInCategory(drill ?? {}, hasUncounted);
+  const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
+
+  const strip = (
+    <div className='pb-2'>
+      <p className='min-h-link content-center font-text text-delta text-ink-quiet tabular-nums'>
+        {figures && through && !missing && datesShown(figures.from, through, period, today)}
+      </p>
+      {choices ? (
+        <TabStrip
+          label='Period'
+          value={period.key}
+          onValueChange={(next) => onChange(choices.find(({key}) => key === next)!.search)}
+          items={choices.map(({key, label}) => ({value: key, label}))}
+        />
+      ) : (
+        <TabsBone />
+      )}
+    </div>
+  );
+  const top = (
+    <CategoryMerchants
+      answer={merchants.data}
+      failure={merchantsFailure}
+      search={search}
+      count={remembered.categoryMerchants}
+    />
+  );
+
+  const lists = () => {
+    if (!drill && wide) return <LoadingCategoryTransactions from={period.start} today={today} />;
+    if (!drill || (!wide && !areMerchantsSettled))
+      return (
+        <LoadingTogether
+          label='Loading merchants and transactions'
+          counts={[remembered.categoryMerchants, TRANSACTION_BONES]}
+          headings={[undefined, <TransactionsHeadingBone key='transactions' />]}
+        />
+      );
+    return (
+      <>
+        {!wide && top}
+        <CategoryTransactions
+          key={round}
+          category={category}
+          filters={drill}
+          hasUncounted={hasUncounted}
+          uncounted={uncounted}
+          months={months!}
+          today={today}
+        />
+      </>
+    );
+  };
+
+  const currency = reporting.data?.currency ?? 'EUR';
+  const content = () => {
+    if (isTogether) return <LoadingCategorySpending {...{period, currency}} isRoomKnown={false} />;
+    if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
+    if (failed)
+      return <FailedLoad showsCode title="Couldn't load this category" failure={failed} />;
+    if (!figures || !drill) return <LoadingCategorySpending {...{period, currency}} />;
+    return (
+      <CategorySpending
+        key={round}
+        {...{category, search, figures, calendar, period, names}}
+        months={months}
+        uncounted={uncounted.count ?? 0}
+        drill={drill}
+      />
+    );
+  };
+
+  const hasSide = !missing && !failed;
+  const isOpen = merchant !== undefined;
+  return (
+    <>
+      <PageColumns
+        main={
+          <UnderTitleRow title={title}>
+            {strip}
+            <div className='flex flex-col gap-8'>
+              <section aria-label='Spending' data-opener-part={PART} className='@container'>
+                {!isTogether && (
+                  <SpendingNotes
+                    part={PART}
+                    counted={failed ? undefined : counted}
+                    reachable={failed ? [] : reachable}
+                    chosen={accounts}
+                    names={names}
+                  />
+                )}
+                {content()}
+              </section>
+              {hasSide && lists()}
+            </div>
+          </UnderTitleRow>
+        }
+        side={
+          wide &&
+          (hasSide || isOpen) && (
+            <SidePlace list={hasSide && top} panel={{ref: setMerchantPlace, isOpen}} />
+          )
+        }
+        sideLabel={hasSide ? 'Top merchants' : undefined}
+      />
+      <MerchantLayer
+        id={merchant}
+        panel={merchantPlace}
+        openerOf={merchantRow}
+        onClose={closeMerchant}
+      />
+    </>
+  );
+}

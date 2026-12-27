@@ -14,6 +14,8 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'scoped-balance-trend', interval, ...choiceKey(asOf, choice)] as const,
   scopedSources: (interval: string, asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-sources', interval, ...choiceKey(asOf, choice)] as const,
+  categoryHistory: (asOf: string, choice: ReportChoice, range: {from: string; to: string}) =>
+    ['bank-dashboard', 'category-history', ...choiceKey(asOf, choice), range] as const,
   scopedSummary: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-summary', ...choiceKey(asOf, choice)] as const,
   breakdown: (interval: string, by: string, from: string, to: string, asOf: string) =>
@@ -38,6 +40,8 @@ export const dashboardQueryKeys = {
   categoryTransactionsRoot: ['bank-dashboard', 'category-transactions'] as const,
   categoryTransactions: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'category-transactions', filters] as const,
+  uncountedInCategory: (filters: BankTransactionFilterParams) =>
+    ['bank-dashboard', 'uncounted-in-category', filters] as const,
   tagSpending: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'tag-spending', ...choiceKey(asOf, choice)] as const,
 };

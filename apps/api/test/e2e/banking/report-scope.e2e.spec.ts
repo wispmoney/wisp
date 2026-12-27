@@ -6,6 +6,7 @@ import type {
 	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedMerchantGroupsResponse,
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
@@ -27,6 +28,7 @@ import {
 	BREAKDOWN,
 	CASH_FLOW,
 	LIST,
+	MERCHANTS,
 	NO_TOTALS,
 	ONE_OFFS,
 	PACE,
@@ -307,6 +309,37 @@ describe('Report scope', () => {
 		const late = await get<ScopedMerchantRanking>(RANKING, october('late'));
 		expect(late).toMatchObject({spending: '12.00', unspentMerchants: []});
 		expect(late.merchants).toEqual([expect.objectContaining({name: 'Example Market', isNew: true})]);
+	});
+
+	it('lists the chosen accounts’ merchants through the late bank’s day, in one category and by name', async () => {
+		const merchants = (query: object, ...names: AccountName[]) =>
+			get<ScopedMerchantGroupsResponse>(MERCHANTS, {asOf: AS_OF, ...scopeOf(...names), ...query});
+		const month = {from: '2026-10-01', to: '2026-10-31'};
+		const summary = await getSummary(RANKED);
+		const list = await listAll(RANKED, month);
+
+		const all = await merchants(month, ...RANKED);
+		expect(all).toEqual({
+			baseCurrency: 'EUR',
+			total: 2,
+			merchants: [
+				expect.objectContaining({name: 'Example Market', spent: '42.00', count: 2, lastDate: '2026-10-10'}),
+				expect.objectContaining({name: 'Example Shop', spent: '40.00', count: 1}),
+			],
+			scope: list.scope,
+		});
+		expect(all.scope.through).toBe(summary.scope.through);
+		const late = [expect.objectContaining({name: 'Example Market', spent: '12.00', count: 1})];
+		expect(await merchants({...month, category: 'GROCERIES'}, ...RANKED)).toMatchObject({
+			total: 1,
+			merchants: late,
+		});
+		expect((await merchants({...month, search: 'market'}, 'late')).merchants).toEqual(late);
+		expect(await merchants({from: '2026-10-15'}, ...RANKED)).toMatchObject({
+			total: 0,
+			merchants: [],
+			scope: {from: '2026-10-15', through: null, heldBackBy: summary.scope.heldBackBy},
+		});
 	});
 
 	it('adds up the chosen accounts’ tagged spending through the late bank’s day, with the tags used only before', async () => {

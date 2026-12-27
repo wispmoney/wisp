@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUp,
   CalendarDays,
@@ -44,7 +45,13 @@ import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
-import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
+import {
+  PageColumns,
+  PageFrame,
+  SideColumn,
+  TitleRow,
+  UnderTitleRow,
+} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
@@ -592,6 +599,18 @@ export function Catalogue() {
                 action={
                   <Button variant='text' trailingIcon={<ChevronRight />}>
                     See all
+                  </Button>
+                }
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Section heading whose action takes a line of its own'>
+            <div data-sample='section-heading-action-below' className='max-w-52'>
+              <SectionHeading
+                title='Transactions'
+                action={
+                  <Button variant='text' trailingIcon={<ChevronRight />}>
+                    Open in Transactions
                   </Button>
                 }
               />
@@ -1153,6 +1172,15 @@ export function Catalogue() {
                 />
               ))}
             </div>
+          </Specimen>
+          <Specimen state='Link, on its own fill'>
+            <IconLink
+              data-sample='icon-link-soft'
+              variant='soft'
+              to='/'
+              label='Back to Trends'
+              icon={<ArrowLeft />}
+            />
           </Specimen>
           <Specimen state='Link, with a mark'>
             <IconLink
@@ -1801,6 +1829,11 @@ export function Catalogue() {
                 <TitleRow>
                   <GroupHeading title='Title' />
                 </TitleRow>
+              </div>
+              <div data-sample='under-title-row'>
+                <UnderTitleRow title={<GroupHeading title='Title' />}>
+                  <GroupHeading title='Under the title' />
+                </UnderTitleRow>
               </div>
               <div data-sample='page-title-row-stuck' className='*:first:fixed *:first:-top-4'>
                 <TitleRow>

@@ -93,20 +93,6 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
 }
 
-export async function expectSubPageHeader(page: Page, title: string) {
-  const header = page.getByTestId('app-phone-header');
-  const heading = header.getByRole('heading', {level: 1});
-  await expect(heading).toHaveText(title);
-  const text = await heading.evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const rect = range.getBoundingClientRect();
-    return {centre: (rect.left + rect.right) / 2, screen: document.documentElement.clientWidth / 2};
-  });
-  expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
-  await expect(header.getByRole('link', {name: /^Back to /})).toBeVisible();
-}
-
 export async function expectLoaded(scope: Page | Locator) {
   if (!('goto' in scope)) {
     await expect(scope).toBeVisible();

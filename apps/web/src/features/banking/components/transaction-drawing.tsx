@@ -1,5 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
-import type {ReactNode} from 'react';
+import {Fragment, type ReactNode} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {WordsBone} from '@/components/core/line-bone';
@@ -7,22 +7,23 @@ import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
 
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
-import {spokenSigns} from '../utils/spoken-signs';
+import {hasSigns, spokenSigns} from '../utils/spoken-signs';
 import {type SecondAmount, categoryOf} from '../utils/transaction-lines';
 import {RowSigns, SignedTitle} from './row-signs';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
-export function shownCategoryOf(transaction: BankTransaction) {
+export function shownCategoryOf(transaction: BankTransaction, withoutCategory = false) {
   if (transaction.leftOutOfTotals || transaction.bankAccountHidden)
     return leftOutLabel(!transaction.leftOutOfTotals);
-  return categoryOf(transaction).label;
+  return withoutCategory ? null : categoryOf(transaction).label;
 }
 
 export function drawTransaction({
   transaction,
   account,
   isAccountAwaited,
+  withoutCategory,
   second,
   dateBefore,
   dateInDetail,
@@ -33,6 +34,7 @@ export function drawTransaction({
   name?: string;
   account: string | null;
   isAccountAwaited: boolean;
+  withoutCategory?: boolean;
   second: SecondAmount | undefined;
   dateBefore?: string | null;
   dateInDetail?: ReactNode;
@@ -44,6 +46,7 @@ export function drawTransaction({
   const incoming = amount > 0 && transaction.cashFlowTreatment !== 'INTERNAL';
   const signed = withoutRecurring ? {...transaction, recurring: false} : transaction;
   const spoken = spokenSigns(signed);
+  const labels = [dateInDetail, shownCategoryOf(transaction, withoutCategory)].filter(Boolean);
 
   return {
     title: (
@@ -53,18 +56,24 @@ export function drawTransaction({
         {spoken && <span className='sr-only'>{spoken}</span>}
       </>
     ),
-    detail: (
+    detail: (labels.length > 0 || account || hasSigns(signed)) && (
       <span data-testid='ledger-row-meta'>
         <RowSigns transaction={signed} tagsAs='count'>
-          <span className='min-w-0 truncate'>
-            {dateInDetail && <>{dateInDetail} · </>}
-            {shownCategoryOf(transaction)}
-          </span>
+          {labels.length > 0 && (
+            <span className='min-w-0 truncate'>
+              {labels.map((label, index) => (
+                <Fragment key={index}>
+                  {index > 0 && ' · '}
+                  {label}
+                </Fragment>
+              ))}
+            </span>
+          )}
           {account && (
             <span className='flex h-lh min-w-0 gives-way flex-wrap overflow-hidden'>
               <span className='w-px' />
               <span className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'>
-                {' · '}
+                {labels.length > 0 && ' · '}
                 {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
               </span>
             </span>
