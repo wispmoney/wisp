@@ -438,6 +438,25 @@ test('details open on a wide screen become a sheet on a phone that a finger scro
   await expect(sheet).toBeVisible();
 });
 
+test('details that become a sheet before the browser announces its new width list every payment', async ({
+  page,
+  bankData,
+}) => {
+  await page.addInitScript(() => {
+    MediaQueryList.prototype.addEventListener = () => undefined;
+  });
+  await openLongHistory(page, bankData);
+  const listed = listedPayments(page, longHistory);
+  await expect(listed.first()).toBeVisible();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.getByRole('dialog', {name: 'Recurring payment'})).toContainText(longHistory);
+  await page.mouse.move(195, 500);
+  await expect(async () => {
+    await page.mouse.wheel(0, 1500);
+    await expect(listed.filter({hasText: '3 Dec 2023'})).toBeInViewport({timeout: 100});
+  }).toPass({timeout: 8000, intervals: [100]});
+});
+
 test('the wheel scrolls the sheet to its oldest payment', async ({page, bankData}) => {
   await page.setViewportSize({width: 390, height: 844});
   await openLongHistory(page, bankData);
