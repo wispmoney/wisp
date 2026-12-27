@@ -45,10 +45,10 @@ export function ListBones({
   );
 }
 
-export function RowBone({action}: {action?: string}) {
+export function RowBone({action, marked = true}: {action?: string; marked?: boolean}) {
   return (
     <div className='flex min-h-14 items-center gap-3 border-b border-border/60 py-2'>
-      <Bone className='size-9 shrink-0 rounded-full' />
+      {marked && <Bone className='size-9 shrink-0 rounded-full' />}
       <span className='min-w-0 flex-1'>
         <span className='block text-body'>
           <TextBone className='w-[9em]' />

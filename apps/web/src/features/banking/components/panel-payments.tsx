@@ -25,6 +25,7 @@ export function PanelPayments({
   main,
   payments: {query, listed, more, failure},
   currentId,
+  withoutRecurring,
   linkToAll,
   linkTo,
   onPress,
@@ -36,6 +37,7 @@ export function PanelPayments({
   main: MainCurrency;
   payments: PanelPaymentsRead;
   currentId?: string;
+  withoutRecurring?: boolean;
   linkToAll: PageLink;
   linkTo: (id: string) => PageLink;
   onPress?: (id: string, event: MouseEvent) => void;
@@ -82,6 +84,7 @@ export function PanelPayments({
                       isAccountAwaited: false,
                       second,
                       dateInDetail: dateOf(transaction),
+                      withoutRecurring,
                     })}
                   />
                 </li>

@@ -48,8 +48,7 @@ export const NARROW = {
   ),
   text: 'folded-row:contents',
   mark: 'folded-row:*:first:absolute folded-row:*:first:top-1/2 folded-row:*:first:left-0 folded-row:*:first:grid folded-row:*:first:-translate-y-1/2',
-  title:
-    'folded-row:flex-1 folded-row:basis-title-room folded-row:has-data-pending:basis-title-room-pending',
+  title: 'folded-row:flex-1 folded-row:basis-title-room',
   value: 'folded-row:order-1 folded-row:ml-auto',
   values: 'folded-row:contents',
   secondValue: 'folded-row:order-5 folded-row:mt-0 folded-row:ml-auto',

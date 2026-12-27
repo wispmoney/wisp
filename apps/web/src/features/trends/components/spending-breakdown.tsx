@@ -127,6 +127,7 @@ export function SpendingBreakdown({
         <LoadingRows
           label={`Loading spending by ${shownBy}`}
           count={Math.min(count, ROWS_AT_ONCE)}
+          marked={shownBy !== 'tag'}
         />
       </>
     );

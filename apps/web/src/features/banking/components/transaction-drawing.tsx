@@ -1,14 +1,15 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {StickyNote} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Figure} from '@/components/core/figure';
 import {WordsBone} from '@/components/core/line-bone';
-import {PendingTitle} from '@/components/core/row';
 import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
 
-import {isPendingBankTransaction, resolveBankTransactionDisplayTitle} from '../utils/formatters';
+import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
+import {spokenSigns} from '../utils/spoken-signs';
 import {type SecondAmount, categoryOf} from '../utils/transaction-lines';
+import {RowSigns, SignedTitle} from './row-signs';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
@@ -25,53 +26,49 @@ export function drawTransaction({
   second,
   dateBefore,
   dateInDetail,
+  withoutRecurring = false,
 }: {
   transaction: BankTransaction;
   account: string | null;
   isAccountAwaited: boolean;
   second: SecondAmount | undefined;
   dateBefore?: string | null;
-  dateInDetail?: string;
+  dateInDetail?: ReactNode;
+  withoutRecurring?: boolean;
 }) {
   const name = resolveBankTransactionDisplayTitle(transaction);
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
   const amount = Number(transaction.amount);
   const shownAmount = signedAmount(amount, transaction.currency);
   const incoming = amount > 0 && transaction.cashFlowTreatment !== 'INTERNAL';
-  const notes = [
-    transaction.note ? 'with a note' : null,
-    transaction.tags.length > 0
-      ? `tagged ${transaction.tags.map(({name}) => name).join(', ')}`
-      : null,
-  ].filter(Boolean);
-  const detail = [dateInDetail, shownCategoryOf(transaction)].filter(Boolean).join(' · ');
-  const tags = transaction.tags.map(({name}) => ` · ${name}`).join('');
+  const signed = withoutRecurring ? {...transaction, recurring: false} : transaction;
+  const spoken = spokenSigns(signed);
 
   return {
     title: (
       <>
-        {isPendingBankTransaction(transaction) ? <PendingTitle>{name}</PendingTitle> : name}
+        <SignedTitle name={name} transaction={signed} />
         {dateBefore && <span className='sr-only'>, {dateBefore}</span>}
-        {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
+        {spoken && <span className='sr-only'>{spoken}</span>}
       </>
     ),
     detail: (
       <span data-testid='ledger-row-meta'>
-        {transaction.note && (
-          <StickyNote
-            aria-hidden
-            data-testid='ledger-row-note'
-            className='mr-1 inline size-3 icon-stroke align-[-0.1em]'
-          />
-        )}
-        {detail}
-        {account && (
-          <>
-            {' · '}
-            {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-          </>
-        )}
-        {tags && <span aria-hidden>{tags}</span>}
+        <RowSigns transaction={signed} tagsAs='count'>
+          <span className='min-w-0 truncate'>
+            {dateInDetail && <>{dateInDetail} · </>}
+            {shownCategoryOf(transaction)}
+          </span>
+          {account && (
+            <span className='flex h-lh min-w-0 gives-way flex-wrap overflow-hidden'>
+              <span className='w-px' />
+              <span className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'>
+                {' · '}
+                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+              </span>
+            </span>
+          )}
+        </RowSigns>
       </span>
     ),
     value: (

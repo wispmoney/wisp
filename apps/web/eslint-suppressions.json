@@ -306,11 +306,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/tag-pill.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/features/banking/components/transaction-list-row.tsx": {
     "design/values": {
       "count": 7

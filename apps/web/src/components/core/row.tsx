@@ -1,5 +1,5 @@
 import {Link, type LinkComponentProps} from '@tanstack/react-router';
-import {ChevronRight, Clock} from 'lucide-react';
+import {ChevronRight} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -17,6 +17,7 @@ type Drawing = {
   incoming?: boolean;
   leading?: ReactNode;
   detail?: ReactNode;
+  signs?: ReactNode;
   keepsDetail?: boolean;
   lead?: ReactNode;
   cells?: [ReactNode, ReactNode];
@@ -38,7 +39,7 @@ export type RowDetail =
   | {detail?: ReactNode; wholeDetail?: undefined; wrappingDetail?: undefined}
   | {detail?: undefined; wholeDetail: FittingTexts; wrappingDetail?: undefined}
   | {detail?: undefined; wholeDetail?: undefined; wrappingDetail: FittingTexts};
-type FreeLook = Omit<Given, 'lead' | 'cells' | 'secondValue'>;
+type FreeLook = Omit<Given, 'lead' | 'cells' | 'signs' | 'secondValue'>;
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
     | ({look?: 'list'} & ListLook & RowDetail)
@@ -67,25 +68,6 @@ const ICON_TONES = {
 
 const SECOND_LINE =
   'text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft';
-
-export function PendingTitle({children}: {children: ReactNode}) {
-  return (
-    <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
-      <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate clip-room'>
-        {children}
-      </span>{' '}
-      <span
-        className={cn(
-          'flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden',
-          SECOND_LINE,
-        )}
-      >
-        Pending
-        <Clock aria-hidden className='size-3 icon-stroke' />
-      </span>
-    </span>
-  );
-}
 
 const LINE = cn(
   'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums',
@@ -148,6 +130,7 @@ type Drawn = {className: string; children: ReactNode};
 function drawList({
   leading,
   title,
+  signs,
   detail,
   value,
   secondValue,
@@ -199,7 +182,15 @@ function drawList({
           )}
         >
           {leading}
-          <span className={cn('min-w-0', hasSecondLine && ['flex-1', NARROW.text])}>
+          <span
+            className={cn(
+              'min-w-0',
+              hasSecondLine && ['flex-1', NARROW.text],
+              cells &&
+                signs &&
+                'wide:flex wide:flex-wrap wide:items-center wide:gap-x-2.5 wide:gap-y-0.75',
+            )}
+          >
             <span
               ref={titleRef}
               className={cn(
@@ -209,6 +200,11 @@ function drawList({
             >
               {title}
             </span>
+            {cells && signs && (
+              <span className={cn('hidden max-w-full min-w-0 wide:flex', SECOND_LINE)}>
+                {signs}
+              </span>
+            )}
             {detail && (
               <span
                 className={cn(
@@ -355,6 +351,7 @@ function draw<Rest>({
   look,
   leading,
   title,
+  signs,
   detail,
   value,
   secondValue,
@@ -374,6 +371,7 @@ function draw<Rest>({
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
   const parts = {
     title,
+    signs,
     value,
     secondValue,
     wholeSecondValue,

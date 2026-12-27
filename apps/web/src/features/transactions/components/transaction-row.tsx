@@ -5,8 +5,10 @@ import {Fragment, type KeyboardEvent, type MouseEvent, type ReactNode} from 'rea
 import {WordsBone} from '@/components/core/line-bone';
 import {Row, RowLink} from '@/components/core/row';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
+import {RowSigns} from '@/features/banking/components/row-signs';
 import {drawTransaction, shownCategoryOf} from '@/features/banking/components/transaction-drawing';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {hasSigns} from '@/features/banking/utils/spoken-signs';
 import {type SecondAmount} from '@/features/banking/utils/transaction-lines';
 import {useLongPress} from '@/hooks/use-long-press';
 import type {OpenerLink} from '@/hooks/use-opener';
@@ -59,16 +61,16 @@ export function TransactionRow({
   const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
   const shownCategory = shownCategoryOf(transaction);
 
+  const shownDate = dated && (
+    <span className={cn(dated.standsOut && 'font-medium text-ink')}>{date}</span>
+  );
   const drawn = drawTransaction({
     transaction,
     account,
     isAccountAwaited,
     second,
-    dateBefore: dated && !dated.onSecondLine ? date : undefined,
+    ...(dated && (dated.onSecondLine ? {dateInDetail: shownDate} : {dateBefore: date})),
   });
-  const shownDate = dated && (
-    <span className={cn(dated.standsOut && 'font-medium text-ink')}>{date}</span>
-  );
   const drawing = {
     ...drawn,
     leading: (
@@ -84,28 +86,21 @@ export function TransactionRow({
         <PaymentMark transaction={transaction} />
       </span>
     ),
-    ...(dated && dated.onSecondLine
-      ? {
-          detail: (
-            <>
-              {shownDate} · {drawn.detail}
-            </>
-          ),
-        }
-      : {
-          lead: shownDate ? <span aria-hidden>{shownDate}</span> : undefined,
-          cells: [
-            <Fragment key='category'>
-              <CategoryMark transaction={transaction} size='cell' />
-              <span data-testid='ledger-row-category'>{shownCategory}</span>
-            </Fragment>,
-            account ? (
-              <span key='account' data-testid='ledger-row-account'>
-                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-              </span>
-            ) : null,
-          ] as [ReactNode, ReactNode],
-        }),
+    ...(!(dated && dated.onSecondLine) && {
+      signs: hasSigns(transaction) && <RowSigns transaction={transaction} tagsAs='label' />,
+      lead: shownDate ? <span aria-hidden>{shownDate}</span> : undefined,
+      cells: [
+        <Fragment key='category'>
+          <CategoryMark transaction={transaction} size='cell' />
+          <span data-testid='ledger-row-category'>{shownCategory}</span>
+        </Fragment>,
+        account ? (
+          <span key='account' data-testid='ledger-row-account'>
+            {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+          </span>
+        ) : null,
+      ] as [ReactNode, ReactNode],
+    }),
   };
 
   const click = (event: MouseEvent<HTMLButtonElement>) => {

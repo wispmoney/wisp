@@ -35,6 +35,7 @@ export const dashboardQueryKeys = {
   coverageRoot: ['bank-dashboard', 'coverage'] as const,
   coverage: (asOf: string) => ['bank-dashboard', 'coverage', asOf] as const,
   recentTransactions: ['bank-dashboard', 'recent-transactions'] as const,
+  categoryTransactionsRoot: ['bank-dashboard', 'category-transactions'] as const,
   categoryTransactions: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'category-transactions', filters] as const,
   tagSpending: (asOf: string, choice: ReportChoice) =>

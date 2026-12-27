@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import {TAG_COLORS} from '@wisp/contracts';
 import type {
   Account,
   BankImportList,
@@ -24,7 +25,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -467,8 +468,8 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
     expect(await rowsOffTheirList(page)).toEqual([]);
     await expect(remainder.root).toContainText('€0.00');
     await expect(remainder.root).not.toContainText('-€0.00');
-    await expect(pending.getByText(/Pending/).filter({visible: true})).toHaveCount(1);
-    await expect(expense.root.getByText(/Pending/)).toHaveCount(0);
+    await expect(rowParts(pending).pending).toHaveCount(1);
+    await expect(expense.pending).toHaveCount(0);
     expect(await clippedAmounts(page)).toEqual([]);
     await expectNoHorizontalOverflow(page);
     for (const row of [expense, refund]) {
@@ -502,76 +503,106 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
   expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(detailsBox.x + detailsBox.width);
 });
 
-const pendingMarks = (of: Locator) =>
-  of.evaluateAll((rows) =>
-    rows.map((row) => {
-      const mark = [...row.querySelectorAll('button span')].find(
-        (span) => span.firstChild?.nodeType === Node.TEXT_NODE && span.textContent === 'Pending',
-      )!;
-      const text = document.createRange();
-      text.selectNodeContents(mark);
-      const [word, name, line, amount] = [
-        text,
-        mark.previousElementSibling!,
-        mark.parentElement!.parentElement!,
-        row.querySelector('.figure')!,
-      ].map((of) => of.getBoundingClientRect());
-      const covers =
-        word.right > amount.left && word.bottom > amount.top + 1 && word.top < amount.bottom - 1;
-      return {
-        besideTheName: word.left >= name.right && word.top < name.bottom - 4,
-        clearOfTheName: word.left >= name.right || word.top >= name.bottom - 1,
-        nameIsReadable: name.width >= 50,
-        whole: word.right <= line.right + 0.5 && word.left >= line.left,
-        clearOfTheAmount: !covers,
-      };
-    }),
-  );
+const placesOfSigns = (row: Locator, category: string) =>
+  row.evaluate((root, category) => {
+    const isShown = (element: Element) => element.getClientRects().length > 0;
+    const word = [...root.querySelectorAll('span')].find(
+      (span) => span.childElementCount === 0 && span.textContent === category && isShown(span),
+    )!;
+    const clock = root.querySelector('[data-sign=pending]')?.getBoundingClientRect();
+    const name = root.querySelector('[data-title-text]')!.getBoundingClientRect();
+    const amount = root.querySelector('.figure')!.getBoundingClientRect();
+    const {top, left} = root.getBoundingClientRect();
+    const at = word.getBoundingClientRect();
+    return {
+      row: {
+        height: root.getBoundingClientRect().height,
+        categoryTop: at.top - top,
+        categoryLeft: at.left - left,
+        isCategoryWhole: word.scrollWidth <= word.clientWidth,
+      },
+      clock: clock && {
+        isRightAfterTheName: clock.left >= name.right && clock.left - name.right < 12,
+        isOnItsLine: clock.top >= name.top - 2 && clock.bottom <= name.bottom + 2,
+        isClearOfTheAmount:
+          clock.right <= amount.left ||
+          clock.top >= amount.bottom - 1 ||
+          clock.bottom <= amount.top + 1,
+        isNameReadable: name.width >= 24,
+      },
+    };
+  }, category);
 
-test('a pending payment says so once, beside a name that is cut before the word, or under it where a long amount or large text leaves no room', async ({
+test('a payment with a note, nine tags, a long name and a second amount that is pending and recurring keeps the height and the category of a payment without any', async ({
   page,
   bankData,
 }) => {
   test.setTimeout(60_000);
-  const pending = (amount: string, currency: string): TestBankTransactionInput => ({
-    amount,
-    currency,
-    bookingDate: null,
+  const payment = (name: string, extra: Partial<TestBankTransactionInput>) => ({
+    amount: '-1234567',
+    currency: 'HUF',
+    bookingDate: '2026-08-22',
     transactionDate: '2026-08-22',
-    pending: true,
-    description: `Example ${currency} ${LONG_REFERENCE}`,
-    category: 'HOUSING_AND_UTILITIES',
-    categoryStatus: 'COMPLETED',
-    tags: [{name: 'ExampleUnbreakableTagWithoutSpaces', color: 'blue'}],
+    description: `${name} ${LONG_REFERENCE}`,
+    category: 'GROCERIES' as const,
+    categoryStatus: 'COMPLETED' as const,
+    ...extra,
   });
   await bankData({
     accounts: ['Example Household Account', 'Example Savings Account'].map((alias, index) => ({
       alias,
       transactions: index
-        ? [pending('-250.00', 'EUR')]
-        : [pending('-1234567', 'HUF'), pending('-12345.90', 'GBP')],
+        ? [payment('Example Plain', {})]
+        : [
+            payment('Example Signed', {
+              bookingDate: null,
+              pending: true,
+              note: 'Split with the neighbours',
+              tags: Array.from({length: 9}, (_, tag) => ({
+                name: `Example tag number ${tag + 1}`,
+                color: TAG_COLORS[tag % TAG_COLORS.length],
+              })),
+            }),
+          ],
     })),
   });
-  const whole = {clearOfTheName: true, nameIsReadable: true, whole: true, clearOfTheAmount: true};
+  await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
+    const response = await route.fetch();
+    const reply = (await response.json()) as BankTransactionsResponse;
+    const transactions = reply.transactions.map((transaction) => ({
+      ...transaction,
+      recurring: transaction.note !== null,
+    }));
+    await fulfillJson<BankTransactionsResponse>(route, {...reply, transactions}, response);
+  });
   for (const width of [1440, 1000, 390, 320]) {
     await page.setViewportSize({width, height: 900});
-    for (const {path, everydayAmount} of [
-      {path: '/transactions', everydayAmount: {besideTheName: true}},
-      {path: '/transactions?search=Example', everydayAmount: whole},
-    ]) {
+    for (const path of ['/transactions', '/transactions?search=Example']) {
       await page.goto(path);
-      await expect(transactionList(page).rows).toHaveCount(3);
-      const row = rowParts(transactionList(page).rows.filter({hasText: '-€250.00'}));
-      await expect(row.pending).toHaveCount(1);
-      await expect(row.open).toHaveAccessibleName(/^Example EUR \S+ Pending\b(?!.*Pending)/);
-      await expect(row.line).toHaveText(/^Housing and utilities/);
-      expect(await pendingMarks(row.root), `${width}px`).toMatchObject([everydayAmount]);
+      const {rows} = transactionList(page);
+      await expect(rows).toHaveCount(2);
+      const signed = rows.filter({hasText: 'Example Signed'});
+      const plain = rows.filter({hasText: 'Example Plain'});
+      await expect(rowParts(signed).open).toHaveAccessibleName(
+        /, pending, recurring payment, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
+      );
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
-          expect(
-            await pendingMarks(transactionList(page).rows),
-            `${path} at ${width}px`,
-          ).toMatchObject([whole, whole, whole]);
+          const expected = (await placesOfSigns(plain, 'Groceries')).row;
+          expect(await placesOfSigns(signed, 'Groceries'), `${path} at ${width}px`).toEqual({
+            row: {
+              ...expected,
+              height: expect.closeTo(expected.height, 0),
+              categoryTop: expect.closeTo(expected.categoryTop, 0),
+              categoryLeft: expect.closeTo(expected.categoryLeft, 0),
+            },
+            clock: {
+              isRightAfterTheName: true,
+              isOnItsLine: true,
+              isClearOfTheAmount: true,
+              isNameReadable: true,
+            },
+          });
           await expectNoHorizontalOverflow(page);
         });
     }
@@ -636,7 +667,7 @@ for (const {width, at, text} of [
   {width: 275, at: atUsualText, text: 'usual'},
   {width: 320, at: atLargeText, text: '150%'},
 ])
-  test(`at ${text} text and ${width} px, every value in the details lies whole inside its row, whatever the category, and the note ends in an ellipsis`, async ({
+  test(`at ${text} text and ${width} px, every value in the details lies whole inside its row, whatever the category`, async ({
     page,
     bankData,
   }) => {
@@ -670,10 +701,8 @@ for (const {width, at, text} of [
       await openBankDetails(page);
       await at(page, async () => {
         expect(await outsideDetails(page)).toEqual([]);
-        for (const property of [details.category, details.tags, details.inTotals])
+        for (const property of [details.category, details.tags, details.note, details.inTotals])
           expect(await textOutside(property)).toEqual([]);
-        const note = details.note.locator('> span > span');
-        await expect(note).toHaveCSS('text-overflow', 'ellipsis');
         await expectNoHorizontalOverflow(page);
       });
     }

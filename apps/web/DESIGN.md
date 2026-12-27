@@ -82,14 +82,15 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
+- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note keep their own look, without the underline. Facts are plain ink.
 
 ## Marks
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
 - **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize.
-- **A category or a tag by itself** (`CategoryMark`, `TagMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle. A tag is a dot only inside a small label or beside running text.
+- **A category by itself** (`CategoryMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle.
+- **A tag** is never a round mark. It is a small neutral label with a dot in the tag's colour before its name, the same in rows, details, pickers, Trends and Settings (`TagLabel`). Without room for a name, a tag icon in the first tag's colour stands for it, with the number of tags from two on.
 - **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions
@@ -97,6 +98,9 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
+- A row's signs are small and quiet, and never add a line or push the category away (`RowSigns`). A clock right after the name means pending; the name is cut before it. Then come the note, the tags and, last, the sign of a recurring payment, which goes first when there is no room; after that the account gives way. With columns they stand beside the name, or under a long one, with the first tag by name and "+2" for the rest; elsewhere they follow the category.
+- A row stays one button or link: nothing in it can be pressed by itself. A sign says what it is under the pointer, all of them together on keyboard focus, and the row's name says them to a screen reader. On a phone the details say them in words.
+- An own transfer or currency exchange has one row, Type, in its details. In totals appears beside it only when it says more: left out, or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.

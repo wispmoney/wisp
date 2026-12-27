@@ -240,7 +240,7 @@ test("on a desktop, a payment's tag picker keeps its size and place while the ta
     release();
   }
   await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
-  await expect(option('Example trip').locator('.mark-tag')).toBeVisible();
+  await expect(option('Example trip').locator('[data-tag-label]')).toBeVisible();
   await expect(save).toBeDisabled();
   for (const name of ['Example holiday with friends', 'Example work']) {
     await option(name).click();

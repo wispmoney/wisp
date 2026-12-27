@@ -25,17 +25,23 @@ function WholeAmounts({children}: {children: ReactNode}) {
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
+const PRESSED_VALUE = {
+  text: cn(VALUE, 'text-action underline decoration-action/25 underline-offset-4'),
+  labels: 'ml-auto flex max-w-full min-w-0 flex-wrap gap-1',
+  note: 'ml-auto flex max-w-full min-w-0 items-start gap-1.5 text-left text-property-value font-normal text-action',
+} as const;
+
 type Data = {[data: `data-${string}`]: string | undefined};
 
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
-  oneLine?: boolean;
 } & (
     | {
         loading: true;
         value?: undefined;
         onClick?: undefined;
+        look?: undefined;
         busy?: undefined;
         action?: undefined;
         top?: undefined;
@@ -44,6 +50,7 @@ type PropertyRowProps = Data & {
         loading?: false;
         value: ReactNode;
         onClick: () => void;
+        look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
         action?: undefined;
         top?: undefined;
@@ -52,6 +59,7 @@ type PropertyRowProps = Data & {
         loading?: false;
         value: ReactNode;
         onClick?: undefined;
+        look?: undefined;
         busy?: undefined;
         action?: ReactNode;
         top?: boolean;
@@ -82,9 +90,9 @@ export function PropertyRow({
   label,
   value,
   mark,
-  oneLine = false,
   loading = false,
   onClick,
+  look = 'text',
   busy = false,
   action,
   top = false,
@@ -95,9 +103,18 @@ export function PropertyRow({
   ) : (
     <>
       {mark}
-      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>
-        <WholeAmounts>{value}</WholeAmounts>
-      </span>
+      {look === 'labels' ? (
+        value
+      ) : (
+        <span
+          className={cn(
+            'min-w-0',
+            look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
+          )}
+        >
+          <WholeAmounts>{value}</WholeAmounts>
+        </span>
+      )}
     </>
   );
   if (onClick)
@@ -107,15 +124,11 @@ export function PropertyRow({
         aria-disabled={busy || undefined}
         data-property
         onClick={busy ? undefined : onClick}
-        className={cn('row-surface', ROW)}
+        className={cn('row-surface', ROW, look !== 'text' && 'gap-y-1.5')}
         {...data}
       >
         <span className={LABEL}>{label}</span>
-        <span
-          className={cn(VALUE, 'text-action underline decoration-action/25 underline-offset-4')}
-        >
-          {shown}
-        </span>
+        <span className={PRESSED_VALUE[look]}>{shown}</span>
       </button>
     );
   return (

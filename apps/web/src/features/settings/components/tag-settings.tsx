@@ -11,7 +11,7 @@ import {type ReactNode, useCallback, useEffect, useId, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
-import {ListBones} from '@/components/shared/list-bones';
+import {ListBones, RowBone} from '@/components/shared/list-bones';
 import {TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
@@ -35,8 +35,7 @@ import {
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
 import {useTagOptions} from '@/features/banking/api/use-tag-options';
-import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
-import {TagDot} from '@/features/banking/components/tag-pill';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -72,7 +71,15 @@ export function TagSettings() {
           onRetry={refetch}
         />
       );
-    if (!tags) return <ListBones label='Loading tags' size={size} empty={NO_TAGS} />;
+    if (!tags)
+      return (
+        <ListBones
+          label='Loading tags'
+          size={size}
+          empty={NO_TAGS}
+          row={<RowBone marked={false} />}
+        />
+      );
     if (tags.length === 0)
       return <p className='py-3 text-body-small text-muted-foreground'>{NO_TAGS}</p>;
     return (
@@ -109,11 +116,10 @@ function TagRow({tag}: {tag: TagWithCount}) {
       onClick={(event) => openForm({form: 'edit-tag', tag: tag.id}, event.currentTarget)}
       className='flex min-h-14 w-full touch-manipulation items-center gap-3 border-b border-border/60 py-2 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
-      <span aria-hidden='true' className={ACCOUNT_TILE}>
-        <TagDot color={tag.color} className='size-2.5' />
-      </span>
       <span className='min-w-0 flex-1'>
-        <span className='block text-body wrap-anywhere'>{tag.name}</span>
+        <span className='mb-0.5 flex'>
+          <TagLabel tag={tag} size='choice' />
+        </span>
         <span className='block text-body-small text-muted-foreground'>
           {transactionCount(tag.transactionCount)}
         </span>
@@ -511,10 +517,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
 function TagWithTransactions({tag, children}: {tag: TagWithCount; children: ReactNode}) {
   return (
     <span className={cn(LIKE_FIELD, 'flex min-w-0 flex-wrap items-center gap-x-3')}>
-      <span className='flex max-w-full min-w-0 items-center gap-2'>
-        <TagDot color={tag.color} className='size-2.5' />
-        <span className='min-w-0 wrap-anywhere'>{tag.name}</span>
-      </span>
+      <TagLabel tag={tag} />
       <span className='ml-auto min-w-0 text-right numeric text-body-small text-muted-foreground'>
         {children}
       </span>

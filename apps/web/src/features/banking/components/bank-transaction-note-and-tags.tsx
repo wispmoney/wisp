@@ -13,7 +13,7 @@ import {cn} from '@/utils/cn';
 
 import {useUpdateNote, useUpdateTransactionTags} from '../api/use-notes-and-tags';
 import {noticeUnsaved} from '../utils/unsaved-draft';
-import {TagPill} from './tag-pill';
+import {TagLabel} from './tag-label';
 import {SaveDraft, TagsDraft, type TagsEdit} from './transaction-draft';
 
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
@@ -163,17 +163,16 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
       <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap items-center gap-2'>
         {transaction.tags.map((tag) => (
-          <li key={tag.id} className='min-w-0'>
-            <TagPill tag={tag} size='field'>
-              <button
-                type='button'
-                aria-label={`Remove tag ${tag.name}`}
-                onClick={() => void remove(tag.id)}
-                className='relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2 hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-ring'
-              >
-                <X aria-hidden='true' className='size-3.5' />
-              </button>
-            </TagPill>
+          <li key={tag.id} className='flex max-w-full min-w-0 items-center pl-2.5'>
+            <TagLabel tag={tag} />
+            <button
+              type='button'
+              aria-label={`Remove tag ${tag.name}`}
+              onClick={() => void remove(tag.id)}
+              className='relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2 hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-ring'
+            >
+              <X aria-hidden='true' className='size-3.5' />
+            </button>
           </li>
         ))}
         <li>

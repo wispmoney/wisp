@@ -14,8 +14,8 @@ export const PART = 'breakdown';
 
 export type ReportRow = {
   key: string;
-  label: string;
-  mark: ReactNode;
+  label: ReactNode;
+  mark?: ReactNode;
   share?: string;
   detail?: string;
   amount: string;

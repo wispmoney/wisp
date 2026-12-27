@@ -529,16 +529,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', PAPER),
     },
     {sample: 'mark-older', both: {width: 36, height: 36}},
-    {
-      sample: 'mark-tag',
-      part: ':scope > *',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
-    },
   ],
   'Primary button': [
     {
@@ -1415,6 +1405,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Loading: [
+    {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -2683,7 +2674,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
-    {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-tags', both: {height: 90}, wide: {height: 39}},
+    {
+      sample: 'property-note',
+      part: '.line-clamp-3',
+      both: {fontWeight: '400', textDecorationLine: 'none'},
+      ...paint('color', ACTION),
+    },
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
     {
@@ -3267,6 +3264,38 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '6px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
+    {
+      sample: 'tooltip-row',
+      both: {height: 64},
+      wide: {height: 51},
+    },
+  ],
+  'Tags, notes and signs': [
+    {
+      sample: 'tag-row',
+      part: '[data-tag-label]',
+      both: {height: 17, fontSize: 11.5, fontFamily: GEIST, borderRadius: '4.14px'},
+      light: {backgroundColor: '#efeced'},
+      dark: {backgroundColor: '#272628'},
+    },
+    {sample: 'tag-details', part: '[data-tag-label]', both: {height: 23, fontSize: 13}},
+    {
+      sample: 'tag-choice',
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'tag-long', part: '[data-tag-label]', both: {width: 160, height: 23}},
+    ...['none', 'pending', 'recurring', 'note', 'tag', 'all', 'all-long'].map((state) => ({
+      sample: `signs-${state}`,
+      both: {height: 64},
+      wide: {height: 51},
+    })),
+    {
+      sample: 'signs-pending',
+      part: '[data-sign=pending]',
+      ...paint('color', INK_QUIET),
+    },
   ],
   'Negative button': [
     {
@@ -3390,9 +3419,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {paddingTop: 0, paddingLeft: 20.01},
       wide: {height: 0, paddingTop: 0, paddingLeft: 64},
     },
-    {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-pending', part: '[data-pending] > :last-child', ...paint('color', INK_QUIET)},
-    {sample: 'row-pending-long', both: {height: 64}, wide: {height: 51}},
     ...['initials', 'logo', 'unnamed'].map((state) => ({
       sample: `bank-mark-${state}`,
       part: ':scope > span',
