@@ -18,7 +18,7 @@ import {cn} from '@/utils/cn';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
-import {FailureWidth, FailureWords, GivesWay, type GrowingFailure} from './gives-way';
+import {type FailureInPlace, FailureWidth, FailureWords, GivesWay} from './gives-way';
 import {IconButton} from './icon-button';
 import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
@@ -46,7 +46,7 @@ export type FieldWords = {
   labelAction?: ReactNode;
   hint?: ReactNode;
   hintBeside?: string;
-  failure?: GrowingFailure;
+  failure?: FailureInPlace | {text: string | undefined; room?: undefined};
 };
 
 type FieldFrameProps = FieldWords & {
@@ -105,6 +105,7 @@ export function FieldFrame({
 }: FieldFrameProps) {
   const text = failure?.text;
   const failed = text !== undefined;
+  const line = failure?.room ? failure : {text, growsInForm: true as const};
   const beside = labelAction ?? hintBeside;
   const {row, fits} = useFitsBeside({label, beside, text});
   const hint = hintBelow ?? (fits.beside ? undefined : hintBeside);
@@ -124,7 +125,7 @@ export function FieldFrame({
   const shownLabel =
     failure && hint === undefined ? (
       <GivesWay
-        failure={isUnder ? {text: undefined} : failure}
+        failure={isUnder ? {text: undefined, growsInForm: true} : line}
         id={failed && !isUnder ? lineId : undefined}
         className='items-end'
       >
@@ -174,7 +175,7 @@ export function FieldFrame({
       {hint !== undefined && (
         <span className={UNDER}>
           {failure ? (
-            <GivesWay failure={failure} id={failed ? lineId : undefined}>
+            <GivesWay failure={line} id={failed ? lineId : undefined}>
               <span id={hintId} aria-hidden={failed || undefined}>
                 {hint}
               </span>

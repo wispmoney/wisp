@@ -6,6 +6,7 @@ import {
   type BankImportSummary,
 } from '@wisp/contracts';
 
+import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {api} from '@/utils/api';
 
 import {
@@ -14,8 +15,8 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
-const readNeverSentRows = (importId: string, options?: {failsInPlace: boolean}) =>
-  api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`, options);
+const readNeverSentRows = (importId: string) =>
+  api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);
 
 const neverSentRowsQueryOptions = (importId: string) =>
   queryOptions({
@@ -31,6 +32,7 @@ export function useBankImportNeverSentRows(importId: string, {enabled = true} = 
 
 export function useFindAddedNeverSentRows(importId: string) {
   const queryClient = useQueryClient();
+  const read = useAwaitedRead(readNeverSentRows);
   return async (): Promise<string[]> => {
     const listedBeforeRead = (
       queryClient.getQueryData<BankImportNeverSentRow[]>(
@@ -39,7 +41,7 @@ export function useFindAddedNeverSentRows(importId: string) {
     ).map(({id}) => id);
     let fresh: BankImportNeverSentRow[];
     try {
-      fresh = await readNeverSentRows(importId, {failsInPlace: true});
+      fresh = await read(importId);
     } catch {
       return [];
     }

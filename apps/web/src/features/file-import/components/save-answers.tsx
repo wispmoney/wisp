@@ -20,6 +20,7 @@ import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
   type DuplicateAnswers,
   amountOf,
+  answerRoom,
   answerTo,
   answerWords,
   fileRowDate,
@@ -156,10 +157,12 @@ export function SaveAnswers({
     return answerWords(row, answer);
   };
 
-  const roomOf = (row: BankImportDoubtfulRow) => {
-    const answer = answerTo(row, answers);
-    return answer ? [answerWords(row, answer), 'Saved', 'Not saved', ALREADY_ANSWERED] : [];
-  };
+  const roomOf = (row: BankImportDoubtfulRow) => [
+    ...answerRoom(row),
+    'Saved',
+    'Not saved',
+    ALREADY_ANSWERED,
+  ];
 
   const buttonWords = () => {
     if (finished) return 'Back to the import';

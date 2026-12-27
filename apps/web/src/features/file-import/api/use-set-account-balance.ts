@@ -15,7 +15,7 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
         connections?.find(({bankAccounts}) => bankAccounts.some(({id}) => id === accountId))?.id;
       const connectionId =
         connectionOf(queryClient.getQueryData(bankQueryKeys.connections)) ??
-        connectionOf(await readBankConnections({failsInPlace}));
+        connectionOf(await readBankConnections());
       if (!connectionId) throw new AccountGoneError();
       return api.put<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}/balance`,

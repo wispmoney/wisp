@@ -9,17 +9,20 @@ import {useRef, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
-import {GivesWay} from '@/components/core/gives-way';
+import {type FailureInPlace, GivesWay} from '@/components/core/gives-way';
 import {KeepsRoom} from '@/components/core/keeps-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {RowBones} from '@/components/core/row-bones';
+import {HOLDS_FOCUS} from '@/components/core/text-look';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {saveFailureTexts} from '@/utils/save-failure';
 
 import {
   useAddNeverSentRows,
@@ -51,6 +54,14 @@ function countLine(
   if (count === 0) return line(0);
   const words = `${plural(count, noun)} in ${plural(groups, 'group')}`;
   return groups > 1 ? `${words}, largest first` : words;
+}
+
+function failedRoom(
+  {failed}: (typeof NEVER_SENT_COPY)[Kind['kind']],
+  count: number,
+): FailureInPlace['room'] {
+  const room = saveFailureTexts(`${failed(count)}. Try again.`);
+  return count === 1 ? room : [...room, `${failed(1)}. Try again.`];
 }
 
 type Asked = {ids: readonly string[]; actionId: string};
@@ -230,12 +241,14 @@ function Group({
           <span
             ref={label}
             tabIndex={-1}
-            className='block rounded-focus text-nav-title wrap-anywhere text-ink focus-ring'
+            className={cn(HOLDS_FOCUS, 'block text-nav-title wrap-anywhere text-ink')}
           >
             {group.label}
           </span>
           <span className='mt-0.5 block text-detail text-ink-quiet'>
-            <GivesWay failure={{text: failure}}>{plural(group.rows.length, copy.noun)}</GivesWay>
+            <GivesWay failure={{text: failure, room: failedRoom(copy, group.rows.length)}}>
+              {plural(group.rows.length, copy.noun)}
+            </GivesWay>
           </span>
         </span>
         {group.rows.length > 1 && (
@@ -284,21 +297,29 @@ function NeverSentRow({
   const date = formatBankTransactionCompactDate(row.row.bookingDate ?? row.row.valueDate);
   const isSameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
   const failure = !isAdded && adds.failed?.actionId === row.id ? adds.failed.text : undefined;
+  const line = {text: failure, room: failedRoom(copy, 1)};
+  const payment = (
+    <span className='flex flex-wrap items-baseline justify-between gap-x-4'>
+      <span className='min-w-0 text-copy wrap-anywhere text-ink'>
+        {isSameAsGroup ? date : title}
+      </span>
+      <span className='text-copy whitespace-nowrap text-ink tabular-nums'>
+        {formatCurrency(Number(row.row.amount), row.row.currency)}
+      </span>
+    </span>
+  );
   return (
     <li className='flex items-center gap-3 py-1.5'>
       <span className='min-w-0 flex-1'>
-        <span className='flex flex-wrap items-baseline justify-between gap-x-4'>
-          <span className='min-w-0 text-copy wrap-anywhere text-ink'>
-            {isSameAsGroup ? date : title}
-          </span>
-          <span className='text-copy whitespace-nowrap text-ink tabular-nums'>
-            {formatCurrency(Number(row.row.amount), row.row.currency)}
-          </span>
-        </span>
-        {(!isSameAsGroup || failure) && (
-          <span className='block text-detail text-ink-quiet'>
-            <GivesWay failure={{text: failure}}>{!isSameAsGroup && date}</GivesWay>
-          </span>
+        {isSameAsGroup ? (
+          <GivesWay failure={line}>{payment}</GivesWay>
+        ) : (
+          <>
+            {payment}
+            <span className='block text-detail text-ink-quiet'>
+              <GivesWay failure={line}>{date}</GivesWay>
+            </span>
+          </>
         )}
       </span>
       <KeepsRoom gone={isAdded} instead={copy.added}>

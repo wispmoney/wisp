@@ -8,7 +8,7 @@ import {selectionHaptic} from '@/utils/haptics';
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
-import {GivesWay} from './gives-way';
+import {type FailureInPlace, GivesWay} from './gives-way';
 import {Layer} from './layer';
 import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 import {type SearchItem, SearchList} from './search-list';
@@ -24,7 +24,8 @@ type LongList = {
   state?: {loading: string} | {failed: string; failure: Failure};
 };
 
-type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
+type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
+  failure?: FailureInPlace;
   value: string | null;
   onValueChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;

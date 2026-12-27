@@ -61,6 +61,15 @@ export function answerWords(row: BankImportDoubtfulRow, answer: DuplicateAnswer 
   return row.importedTransactionId ? 'Kept both' : 'Added separately';
 }
 
+const ANSWERS: readonly (DuplicateAnswer | undefined)[] = [
+  undefined,
+  {decision: 'new'},
+  {decision: 'duplicate', transactionId: ''},
+];
+
+export const answerRoom = (row: BankImportDoubtfulRow) =>
+  ANSWERS.map((answer) => answerWords(row, answer));
+
 export function decidedWords({decision, transaction}: BankImportDecidedRow) {
   if (decision === 'new')
     return transaction

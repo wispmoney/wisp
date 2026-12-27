@@ -18,8 +18,15 @@ import {
 import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
+import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  isReportedElsewhere,
+  wasToasted,
+} from '@/utils/api';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -256,6 +263,7 @@ export function useFileImport(place: ImportPlace) {
   const {importFiles} = useImportFiles();
   const {previewFiles} = usePreviewFiles();
   const {updateBankAccount} = useUpdateBankAccount();
+  const readConnections = useAwaitedRead(readBankConnections);
   const {proposeLayout} = useProposeLayout();
   const {confirmLayout} = useConfirmLayout();
   const {rejectLayout} = useRejectLayout();
@@ -407,9 +415,9 @@ export function useFileImport(place: ImportPlace) {
       if (renames.length === 0) return;
       let connections: BankConnection[] = [];
       try {
-        connections = await readBankConnections();
+        connections = await readConnections();
       } catch (error) {
-        if (error instanceof SessionChangedError || wasToasted(error)) return;
+        if (isReportedElsewhere(error)) return;
       }
       const known = accountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
       await Promise.all(
@@ -431,7 +439,7 @@ export function useFileImport(place: ImportPlace) {
         }),
       );
     },
-    [updateBankAccount],
+    [readConnections, updateBankAccount],
   );
 
   const importFound = useCallback(

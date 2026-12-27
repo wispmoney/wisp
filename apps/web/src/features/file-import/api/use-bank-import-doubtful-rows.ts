@@ -13,6 +13,7 @@ import type {
 } from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
+import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {api, errorCode} from '@/utils/api';
 
 import {
@@ -21,8 +22,8 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
-const readDoubtfulRows = (importId: string, options?: {failsInPlace: boolean}) =>
-  api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`, options);
+const readDoubtfulRows = (importId: string) =>
+  api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`);
 
 const doubtfulRowsQueryOptions = (importId: string) =>
   queryOptions({
@@ -71,10 +72,11 @@ export function useDropRefusedMatches(importId: string) {
 
 export function useRereadDoubtfulRows(importId: string) {
   const queryClient = useQueryClient();
+  const read = useAwaitedRead(readDoubtfulRows);
   return async (kept: ReadonlySet<string>) => {
     let fresh: BankImportDoubtfulRow[];
     try {
-      fresh = await readDoubtfulRows(importId, {failsInPlace: true});
+      fresh = await read(importId);
     } catch {
       return;
     }

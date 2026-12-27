@@ -26,8 +26,7 @@ export function hasSyncAdvanced(
   });
 }
 
-export const readBankConnections = (options?: {failsInPlace: boolean}) =>
-  api.get<BankConnection[]>('/bank-connections', options);
+export const readBankConnections = () => api.get<BankConnection[]>('/bank-connections');
 
 export const bankConnectionsQueryOptions = queryOptions({
   queryKey: bankQueryKeys.connections,

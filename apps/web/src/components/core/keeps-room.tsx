@@ -2,6 +2,8 @@ import {type ReactNode, type RefObject, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {HOLDS_FOCUS} from './text-look';
+
 export function KeepsRoom({
   gone,
   instead,
@@ -35,7 +37,10 @@ export function KeepsRoom({
           ref={words}
           role='status'
           tabIndex={-1}
-          className='absolute inset-y-0 right-0 flex items-center rounded-focus font-text text-detail whitespace-nowrap text-ink-quiet focus-ring'
+          className={cn(
+            HOLDS_FOCUS,
+            'absolute inset-y-0 right-0 flex items-center font-text text-detail whitespace-nowrap text-ink-quiet',
+          )}
         >
           {instead}
         </span>

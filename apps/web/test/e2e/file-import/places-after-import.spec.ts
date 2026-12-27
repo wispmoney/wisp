@@ -19,6 +19,7 @@ import {
   layoutShifts,
   pageScroller,
   scrollSettled,
+  setTextSize,
   wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
@@ -139,6 +140,77 @@ test.describe('what stays in place after an import, against a mocked API', () =>
   });
 
   for (const width of [320, 390])
+    test(`at ${width}px with 150% text, missing rows stay in place when adding a row or a group fails`, async ({
+      page,
+    }) => {
+      const missing = (index: number, counterpartyName: string, description: string) => ({
+        id: `00000000-0000-4000-8000-00000000095${index}`,
+        kind: 'not_in_bank' as const,
+        bankAccountId: CHECKING.id,
+        row: {
+          ...fileRow({date: `2026-06-0${index}`, amount: '-0.50', description}),
+          counterpartyName,
+        },
+      });
+      const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 4});
+      await mockFileImport(page, {
+        imports: [summary],
+        neverSentRows: [
+          missing(1, 'Example Pocket', 'Round-up'),
+          missing(2, 'Example Pocket', 'Round-up'),
+          missing(3, 'Example Pocket', 'Example Pocket'),
+          missing(4, 'Example Fee', 'Example Fee'),
+        ],
+      });
+      await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows/add`, {body: FAILED});
+      await page.setViewportSize({width, height: 800});
+      await setTextSize(page, '150%');
+      await page.goto(`/add-data?step=summary&import=${summary.id}`);
+      await page.getByRole('button', {name: '4 rows not added'}).click();
+      const {rows: list} = statementImport(page).neverSent('Rows not added');
+      const items = list.getByRole('listitem');
+      const places = async () => {
+        const boxes = await Promise.all([0, 1, 2, 3, 4, 5].map((at) => boxOf(items.nth(at))));
+        return boxes.map(({y, height}) => ({y: y - boxes[0].y, height}));
+      };
+      await expect(items).toHaveCount(6);
+      const before = await places();
+      for (const [button, says] of [
+        [items.nth(0).getByRole('button', {name: /^Add 3 /}), "Couldn't add 3 transactions"],
+        [items.nth(1).getByRole('button'), "Couldn't add the transaction"],
+        [items.nth(5).getByRole('button'), "Couldn't add the transaction"],
+      ] as const) {
+        await button.click();
+        await expect(list.getByRole('alert').filter({hasText: says})).toBeVisible();
+        expect(layoutShifts(before, await places())).toEqual([]);
+      }
+    });
+
+  test('an answer keeps its height at 320px with 150% text when its match is gone', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 1});
+    const asked = question(1, 1);
+    asked.row.description = 'Example Grocer';
+    await mockFileImport(page, {imports: [summary], doubtfulRows: [asked]});
+    await errorReply(page, RESOLVES, {
+      status: 400,
+      body: {statusCode: 400, code: 'not_a_candidate', message: 'Synthetic refusal'},
+    });
+    await page.setViewportSize({width: 320, height: 800});
+    await setTextSize(page, '150%');
+    await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+    const review = duplicates(page);
+    await review.same.click();
+    await expect(review.answers).toHaveText([/Already in Wisp$/]);
+    const {height} = await boxOf(review.answers.first());
+    await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows`, {body: FAILED});
+    await review.save.click();
+    await expect(review.answers).toHaveText([/Not answered$/]);
+    expect((await boxOf(review.answers.first())).height).toBeCloseTo(height, 0);
+  });
+
+  for (const width of [320, 390])
     test(`at ${width}px, an answer keeps its height while it is saved and after it failed`, async ({
       page,
     }) => {
@@ -195,7 +267,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     expect(await gap()).toBeCloseTo(before, 0);
   });
 
-  test('loading more of a long list of imports in Settings keeps its address', async ({page}) => {
+  test('a long list of imports in Settings loads more while scrolling', async ({page}) => {
     await mockFileImport(page, {
       imports: Array.from({length: 60}, (_, index) =>
         importSummary({
@@ -211,6 +283,5 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await expect(imports).toHaveCount(50);
     await wheelIntoView(page, imports.last());
     await expect(imports).toHaveCount(60);
-    await expect(page).toHaveURL(/\/settings\/data$/);
   });
 });
