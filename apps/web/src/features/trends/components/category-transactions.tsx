@@ -85,7 +85,8 @@ export function CategoryTransactions({
     period,
     hasUncounted ? {...filters, baseAmount: 'PRESENT'} : filters,
   );
-  const failure = useHeldFailure(pages);
+  const areFromEarlierDay = pages.data !== undefined && pages.dataUpdatedAt === 0;
+  const failure = useHeldFailure(pages, {countsFailedRefresh: areFromEarlierDay});
   const {refetch} = pages;
   const asked = JSON.stringify([filters, hasUncounted]);
   const listedWith = useRef({months, asked});
@@ -123,6 +124,15 @@ export function CategoryTransactions({
       );
     return (
       <>
+        {failure && (
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't update transactions"
+            failure={failure}
+            className='mb-2'
+          />
+        )}
         <DatedRoom withYear={withYear} longest={longest}>
           <RowList>
             {items.map(({transaction, ...drawn}) => (
@@ -140,25 +150,27 @@ export function CategoryTransactions({
             ))}
           </RowList>
         </DatedRoom>
-        <ListEnd
-          pages={pages}
-          loaded={transactions.length}
-          noun='transactions'
-          bones={
-            <NextRowBones
-              withoutCategory
-              onSecondLine={!wide}
-              after={transactions}
-              byDay={false}
-              withYear={withYear}
-            />
-          }
-          failure={
-            pages.isFetchNextPageError && !wasToasted(pages.error)
-              ? "Couldn't load more transactions."
-              : null
-          }
-        />
+        {!failure && (
+          <ListEnd
+            pages={pages}
+            loaded={transactions.length}
+            noun='transactions'
+            bones={
+              <NextRowBones
+                withoutCategory
+                onSecondLine={!wide}
+                after={transactions}
+                byDay={false}
+                withYear={withYear}
+              />
+            }
+            failure={
+              pages.isFetchNextPageError && !wasToasted(pages.error)
+                ? "Couldn't load more transactions."
+                : null
+            }
+          />
+        )}
       </>
     );
   };

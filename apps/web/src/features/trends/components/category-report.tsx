@@ -126,7 +126,7 @@ export function CategoryReport({
   const through = months?.scope.through;
   const figures = months && categoryFigures(months, category, period, calendar);
   const range = figures && through ? {from: figures.from, to: through} : undefined;
-  const listedPeriod = JSON.stringify([round, reporting.data?.currency]);
+  const listedPeriod = JSON.stringify([round, months?.baseCurrency]);
   const merchantsRead: CategoryMerchantsRead = {
     period: listedPeriod,
     asOf: today,

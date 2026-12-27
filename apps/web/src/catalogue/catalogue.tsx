@@ -174,6 +174,7 @@ const COLOURS = [
 
 const NEXT_PAGES: NextPages = {
   hasNextPage: true,
+  fetchStatus: 'idle',
   isFetchingNextPage: false,
   isFetchNextPageError: false,
   fetchNextPage: () => Promise.resolve(),
