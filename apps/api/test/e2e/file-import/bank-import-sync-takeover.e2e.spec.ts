@@ -20,6 +20,7 @@ import {undoPath} from '../../utils/correction-undo-utils';
 import {importFiles} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
+import {LIST} from '../../utils/report-utils';
 import {holdRow, lockWaits, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
@@ -171,6 +172,17 @@ describe('Bank sync over imported rows', () => {
 			categorySource: 'MANUAL',
 		});
 		expect(adopted.stableIdentityKey).not.toBe(twin.stableIdentityKey);
+		const ownRows = (
+			await agent
+				.get(LIST)
+				.query({filter: {bankImportId: imported.body.id}})
+				.expect(200)
+		).body;
+		const stillImported = await importTables().transactions.findBy({importId: imported.body.id});
+		expect(ownRows.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
+			stillImported.map(({id}) => id).sort(),
+		);
+		expect(ownRows.total).toBeLessThan((await listedImport(agent, imported.body.id)).rowsAdded);
 		const synced = (providerTransactionId: string) =>
 			importTables().transactions.findOneByOrFail({bankAccountId: account.id, providerTransactionId});
 		expect(

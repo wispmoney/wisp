@@ -7,6 +7,7 @@ export const IMPORT_ADDRESS_STEPS = [
   'tell',
   'told',
   'check',
+  'rows',
   'account',
   'columns',
   'change',
@@ -37,6 +38,7 @@ const STEP_OF = {
   change: 'change',
   importing: 'importing',
   summary: 'summary',
+  listed: 'rows',
   review: 'duplicates',
   remove: 'remove',
 } as const satisfies Record<Exclude<ImportStep['kind'], 'opening'>, ImportAddressStep>;

@@ -1,4 +1,4 @@
-import type {BankImportPreviewAccount, BankImportSummary} from '@wisp/contracts';
+import type {BankImportPreview, BankImportPreviewAccount, BankImportSummary} from '@wisp/contracts';
 
 import {accountName} from '@/features/banking/utils/bank-account-name';
 
@@ -41,3 +41,11 @@ function sameNamed(
     )?.id ?? null
   );
 }
+
+export const namesIn = ({
+  names,
+  preview,
+}: {
+  names?: readonly string[];
+  preview: Pick<BankImportPreview, 'accounts'>;
+}) => names ?? preview.accounts.map((account) => accountName(account));
