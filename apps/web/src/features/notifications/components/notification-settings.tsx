@@ -8,7 +8,6 @@ import {SwitchRow} from '@/components/shared/switch-row';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallWay} from '@/features/install/use-install';
-import {PinnedSettings} from '@/features/settings/components/pinned-settings';
 import {useBankSync} from '@/hooks/use-current-account';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '@/utils/push-device';
 
@@ -132,22 +131,19 @@ export function NotificationSettings() {
 
   return (
     <>
-      {bankSync && (
-        <PinnedSettings>
-          {isError ? (
-            <LoadErrorState
-              size='section'
-              title="Couldn't load notification settings"
-              error={error}
-              onRetry={refetch}
-            />
-          ) : (
-            <PropertyGroup title='Notifications on this device'>
-              <BankAlerts settings={settings} />
-            </PropertyGroup>
-          )}
-        </PinnedSettings>
-      )}
+      {bankSync &&
+        (isError ? (
+          <LoadErrorState
+            size='section'
+            title="Couldn't load notification settings"
+            error={error}
+            onRetry={refetch}
+          />
+        ) : (
+          <PropertyGroup title='Notifications on this device'>
+            <BankAlerts settings={settings} />
+          </PropertyGroup>
+        ))}
       {importShown && <ImportReminders />}
     </>
   );

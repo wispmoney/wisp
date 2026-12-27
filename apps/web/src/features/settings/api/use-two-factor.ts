@@ -11,15 +11,18 @@ import {
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
 
-const useSetTwoFactorEnabled = () => {
+const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
   const queryClient = useQueryClient();
-  return (twoFactorEnabled: boolean) =>
-    queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
-      account ? {...account, twoFactorEnabled} : account,
-    );
+  return useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}], {
+    stores: () =>
+      queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
+        account ? {...account, twoFactorEnabled} : account,
+      ),
+  });
 };
 
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
@@ -28,30 +31,32 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
           expectUnauthorized: INVALID_PASSWORD_CODE,
+          failsInPlace: true,
         }),
       onStarted,
     ),
   });
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
-  const setTwoFactorEnabled = useSetTwoFactorEnabled();
-  return useMutation<void, HttpError, TwoFactorEnableRequest>({
+  const writes = useStoreTwoFactor(true);
+  return useMutation({
+    ...writes,
     mutationFn: handOverOutsideCache(
-      (dto: TwoFactorEnableRequest) => api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto),
+      (dto: TwoFactorEnableRequest) =>
+        api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto, {failsInPlace: true}),
       ({backupCodes}) => onEnabled(backupCodes),
     ),
-    onSuccess: () => setTwoFactorEnabled(true),
   });
 };
 
 export const useDisableTwoFactor = () => {
-  const setTwoFactorEnabled = useSetTwoFactorEnabled();
-  return useMutation<void, HttpError, TwoFactorDisableRequest>({
-    mutationFn: async (dto) => {
+  const writes = useStoreTwoFactor(false);
+  return useMutation({
+    ...writes,
+    mutationFn: async (dto: TwoFactorDisableRequest) => {
       await api.post('/auth/two-factor/disable', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
       });
     },
-    onSuccess: () => setTwoFactorEnabled(false),
   });
 };

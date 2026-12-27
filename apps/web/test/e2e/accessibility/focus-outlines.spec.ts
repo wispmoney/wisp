@@ -102,18 +102,18 @@ const RINGS_AT_AN_EDGE: Record<string, {width: number; open: (page: Page) => Pro
   },
 };
 
-const HEADER_OF_SETTINGS: Record<string, string> = {
-  'Back to Settings': '/settings/data',
-  'Close Settings': '/settings/categories',
+const BACK_OF_SETTINGS: Record<string, string> = {
+  Settings: '/settings/data',
+  Home: '/settings',
 };
 
 const A_CSS_PIXEL = 2;
 const WHOLE_EDGE = 2 * A_CSS_PIXEL * A_CSS_PIXEL;
 
-async function ringThickness(page: Page, control: Locator, colour = 'action') {
+async function ringThickness(page: Page, control: Locator) {
   const field = control.locator('xpath=ancestor::*[@data-field][1]');
   const {x, y, width, height} = await boxOf((await field.count()) > 0 ? field : control);
-  const ring = await tokenOf(page, colour);
+  const ring = await tokenOf(page, 'action');
   const drawnFrom = async (top: number) =>
     (
       await coloursIn(page, {
@@ -149,9 +149,12 @@ test.describe('where a scroll area begins', () => {
         expect(Math.abs(top - bottom)).toBeLessThan(A_CSS_PIXEL);
       });
 
-  for (const [name, path] of Object.entries(HEADER_OF_SETTINGS))
+  for (const [name, path] of Object.entries(BACK_OF_SETTINGS))
     for (const theme of ['light', 'dark'] as const)
-      test(`${name} on a phone shows its whole outline in ${theme}`, async ({page, bankData}) => {
+      test(`Back to ${name} from ${path} on a phone shows its whole outline in ${theme}`, async ({
+        page,
+        bankData,
+      }) => {
         await storeTheme(page, theme);
         await page.setViewportSize({width: 390, height: 844});
         await page.clock.setFixedTime(OCTOBER_NOW);
@@ -163,8 +166,10 @@ test.describe('where a scroll area begins', () => {
         await page.keyboard.press('Shift');
         await control.focus();
         await animationsSettled(page.locator('body'));
-        const {top, bottom} = await ringThickness(page, control, 'ring');
-        expect({top, bottom}).toEqual({top: WHOLE_EDGE, bottom: WHOLE_EDGE});
+        const {top, bottom} = await ringThickness(page, control);
+        // Chromium: draws a 2.5 px outline 2 px thick.
+        expect(top).toBeGreaterThanOrEqual(WHOLE_EDGE);
+        expect(bottom).toBe(top);
       });
 });
 

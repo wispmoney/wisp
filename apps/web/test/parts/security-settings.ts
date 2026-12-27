@@ -1,19 +1,22 @@
 import type {Locator, Page} from '@playwright/test';
 
 export function securitySettings(page: Page) {
-  const dialog = page.getByRole('dialog', {name: 'Settings'});
-  const devices = dialog.getByRole('region', {name: 'Logged-in devices'}).getByRole('listitem');
+  const settings = page.getByRole('region', {name: 'Settings', exact: true});
+  const devices = settings.getByRole('region', {name: 'Logged-in devices'}).getByRole('listitem');
   const thisDevice = devices.filter({hasText: 'This device'});
-  const passwordForm = dialog.getByRole('region', {name: 'Change password'});
-  const changePassword = dialog.getByRole('button', {name: 'Change password'}).first();
+  const passwordForm = page.getByRole('dialog', {name: 'Change password', exact: true});
+  const changePassword = settings.getByRole('button', {name: 'Change password'}).first();
   const confirmPassword = passwordForm.getByRole('button', {name: 'Change password'});
   const confirm = (name: string) =>
-    page.getByRole('dialog', {name: /^Log out /}).getByRole('button', {name, exact: true});
+    page
+      .getByRole('dialog', {name: /^Log out /})
+      .or(page.getByRole('alertdialog', {name: /^Log out /}))
+      .getByRole('button', {name, exact: true});
   return {
     devices,
     thisDevice,
     otherDevices: devices.filter({hasNotText: 'This device'}),
-    logOutOthers: dialog.getByRole('button', {name: 'Log out other devices'}),
+    logOutOthers: settings.getByRole('button', {name: 'Log out other devices'}),
     confirmLogOutOthers: confirm('Log out others'),
     passwordForm,
     changePassword,

@@ -4,6 +4,7 @@ import type {MouseEvent} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {supportedBanksQueryOptions} from '@/features/banking/api/use-get-supported-banks';
+import {useBankSync} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 
 const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}};
@@ -18,6 +19,8 @@ export function ConnectBankButton({
   className?: string;
 }) {
   const queryClient = useQueryClient();
+  const bankSync = useBankSync();
+  const prefetch = () => bankSync && void queryClient.prefetchQuery(prefetchedBanks);
   return (
     <Button
       className={cn(
@@ -26,8 +29,8 @@ export function ConnectBankButton({
       )}
       disabled={isStarting}
       onClick={onClick}
-      onPointerEnter={() => void queryClient.prefetchQuery(prefetchedBanks)}
-      onFocus={() => void queryClient.prefetchQuery(prefetchedBanks)}
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
       data-testid='connect-bank-button'
     >
       {isStarting ? <Loader className='animate-slow-spin' /> : <Plus />}

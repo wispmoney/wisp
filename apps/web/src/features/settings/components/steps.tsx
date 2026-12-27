@@ -1,4 +1,4 @@
-import type {ComponentProps, ReactNode, Ref} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -14,12 +14,10 @@ export function Steps({className, ...props}: ComponentProps<'ol'>) {
 export function Step({
   number,
   title,
-  titleRef,
   children,
 }: {
   number: number;
   title: string;
-  titleRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   return (
@@ -31,13 +29,7 @@ export function Step({
         {number}
       </span>
       <div className='min-w-0 text-body-small text-muted-foreground'>
-        <h3
-          ref={titleRef}
-          tabIndex={titleRef ? -1 : undefined}
-          className='mb-1 text-body font-medium text-foreground outline-none'
-        >
-          {title}
-        </h3>
+        <h3 className='mb-1 text-body font-medium text-foreground outline-none'>{title}</h3>
         {children}
       </div>
     </li>

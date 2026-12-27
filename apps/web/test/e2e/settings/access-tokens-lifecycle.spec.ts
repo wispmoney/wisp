@@ -15,7 +15,7 @@ test('a signed-in account creates a one-time token with read-only access that is
   const tokens = settings.getByRole('region', {name: 'Access tokens', exact: true});
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
   await settings.getByRole('button', {name: 'New token', exact: true}).click();
-  const dialog = settings.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
   await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   const createdResponse = page.waitForResponse(

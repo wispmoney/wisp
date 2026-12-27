@@ -2,6 +2,7 @@ import type {DataExport} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {useState} from 'react';
 
+import {LoadingShape} from '@/components/shared/list-bones';
 import {Bone, SentenceBone, TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyGroup} from '@/components/shared/property-list';
@@ -12,7 +13,6 @@ import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
-import {LoadingShape} from '../list-bones';
 import {DataExportDialog} from './data-export-dialog';
 
 const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');

@@ -33,7 +33,6 @@ import {
   storeTheme,
   visibleText,
 } from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {saveNote} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
@@ -351,7 +350,7 @@ test.describe('notes and tags', () => {
     const tagSettings = async (page: Page) => {
       await page.goto('/settings/tags');
       const settings = settingsDialog(page).root;
-      const edit = settings.getByRole('region', {name: 'Edit tag'});
+      const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
       return {settings, edit, colour: (label: string) => edit.getByRole('radio', {name: label})};
     };
 
@@ -412,7 +411,7 @@ test.describe('notes and tags', () => {
         const release = await holdRequests(page, '**/tags/*', {method: 'PATCH'});
         try {
           await edit.getByRole('button', {name: 'Save'}).click();
-          await edit.getByRole('button', {name: 'Close'}).click();
+          await settingsDialog(page).closeForm.click();
           await expect(edit).toBeHidden();
           await tag.click();
           await expect(edit.getByRole('button', {name: 'Saving…'})).toBeDisabled();
@@ -480,14 +479,14 @@ test.describe('notes and tags', () => {
       const tags = await tagSettings(page);
       await tags.settings.getByRole('button', {name: /^Rome 2026/}).click();
       await tags.edit.getByRole('button', {name: 'Merge into another tag'}).click();
-      const dialog = tags.settings.getByRole('region', {name: 'Merge tag'});
+      const dialog = page.getByRole('dialog', {name: 'Merge tag', exact: true});
       return {
         ...tags,
         dialog,
         confirm: dialog.getByRole('button', {name: 'Merge tag', exact: true}),
         result: propertyRow(dialog, 'Result'),
         chooseItaly: async () => {
-          await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+          await dialog.getByRole('button', {name: /^Merge into /}).click();
           await page.getByRole('option', {name: 'Italy'}).click();
         },
       };
@@ -508,16 +507,16 @@ test.describe('notes and tags', () => {
       }) => {
         const {dialog, confirm} = await openMerge(page);
         await confirm.click();
-        await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
+        await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveText('Choose a tag.');
         expect(await countAfterToasts(page, page.getByText('Choose a tag.'))).toBe(1);
-        await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+        await dialog.getByRole('button', {name: /^Merge into /}).click();
         await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
         await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
       });
 
       test('offers to count the result again when counting it fails', async ({page}) => {
         const {dialog, confirm, result} = await openMerge(page);
-        await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+        await dialog.getByRole('button', {name: /^Merge into /}).click();
         await errorReply(page, '**/bank-transactions/totals*');
         await page.clock.install();
         await page.getByRole('option', {name: 'Italy'}).click();
@@ -548,7 +547,9 @@ test.describe('notes and tags', () => {
         await expect(result).toContainText('4 transactions');
         await errorReply(page, '**/tags/*/merge');
         await confirm.click();
-        await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
+        await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveText(
+          "Couldn't merge the tags. Try again.",
+        );
         expect(
           await countAfterToasts(page, page.getByText("Couldn't merge the tags. Try again.")),
         ).toBe(1);
@@ -556,7 +557,7 @@ test.describe('notes and tags', () => {
         const releaseMerge = await holdRequests(page, '**/tags/*/merge');
         try {
           await confirm.click();
-          await settings.getByRole('button', {name: 'Back to Tags'}).click();
+          await settingsDialog(page).closeForm.click();
           await expect(dialog).toBeHidden();
           await settings.getByRole('button', {name: /^Rome 2026/}).click();
           await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toBeDisabled();
@@ -592,7 +593,7 @@ test.describe('notes and tags', () => {
       const {settings, edit} = await tagSettings(page);
       await settings.getByRole('button', {name: /^Italy/}).click();
       await edit.getByRole('button', {name: 'Delete tag'}).click();
-      const confirmation = overSettings(page);
+      const confirmation = page.getByRole('alertdialog');
       await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
       await expect(confirmation).toContainText(
         'Delete Italy? It will be removed from 4 transactions.',
@@ -624,14 +625,14 @@ test.describe('notes and tags', () => {
       settings.getByText('No tags yet. Create one here or from a transaction.'),
     ).toBeVisible();
     const newTag = settings.getByRole('button', {name: 'New tag', exact: true});
-    const form = settings.getByRole('region', {name: 'New tag', exact: true});
+    const form = page.getByRole('dialog', {name: 'New tag', exact: true});
     const name = form.getByRole('textbox', {name: 'Name'});
     const create = form.getByRole('button', {name: 'Create tag', exact: true});
     await newTag.click();
     await expect(name).toBeFocused();
     await expect(form.getByRole('radio', {name: 'Blue'})).toBeChecked();
     await create.click();
-    await expect(form.getByRole('alert')).toHaveText('Enter a name.');
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText('Enter a name.');
     expect(await countAfterToasts(page, page.getByText('Enter a name.'))).toBe(1);
     await expectAccessible(page);
 
@@ -660,17 +661,21 @@ test.describe('notes and tags', () => {
     const tag = settings.getByRole('button', {name: /^Example trip/});
     await expect(tag).toContainText('0 transactions');
     await tag.click();
-    const edit = settings.getByRole('region', {name: 'Edit tag'});
+    const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
     await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
     await edit.getByRole('button', {name: 'Delete tag'}).click();
-    await expect(overSettings(page)).toContainText('Delete Example trip? No transactions have it.');
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation).toContainText('Delete Example trip? No transactions have it.');
+    await expect(confirmation.getByRole('button', {name: 'Cancel'})).toBeFocused();
     await page.keyboard.press('Escape');
     await edit.getByRole('button', {name: 'Cancel'}).click();
 
     await newTag.click();
     await name.fill('example TRIP');
     await create.click();
-    await expect(form.getByRole('alert')).toHaveText('You already have a tag with this name.');
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(
+      'You already have a tag with this name.',
+    );
     expect(
       await countAfterToasts(page, page.getByText('You already have a tag with this name.')),
     ).toBe(1);

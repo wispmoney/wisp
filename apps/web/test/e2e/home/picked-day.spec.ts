@@ -2,10 +2,17 @@ import type {Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, paid, toCategorize} from '../../data/home-bank-data.data';
-import {expect, home, settingsDialog, test} from '../../fixtures';
+import {expect, home, settingsDialog, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScrollSettled,
+  pageScroller,
+  setTextSize,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {recordQueries} from '../../utils/requests';
 import {categoryRows, chooseDays, choosePeriod} from '../../utils/trends';
@@ -176,6 +183,28 @@ test('the transactions are those of the period alone, and All and each payment o
   expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-09', '2026-10-09')}`);
 });
 
+test("on a phone, Back from a payment's details returns to Home where it was left, on its picked day", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 700});
+  await bankData(HISTORY);
+  await page.goto('/?period=2026-10-01&day=2026-10-12');
+  const {latest} = home(page);
+  const payment = latest.getByRole('listitem').getByRole('link').last();
+  await expect(payment).toBeVisible();
+  await expectLoaded(page.getByRole('main'));
+  await pageScroller(page).evaluate((element) => (element.scrollTop = element.scrollHeight));
+  await pageScrollSettled(page);
+  const before = await boxOf(payment);
+  await payment.press('Enter');
+  await expect(transactionDetails(page).root).toBeVisible();
+  await page.goBack();
+  await expect(latest).toHaveAccessibleName('Up to 12 Oct');
+  await expect(payment).toBeFocused();
+  await expect.poll(async () => layoutShifts(before, await boxOf(payment))).toEqual([]);
+});
+
 test('after days without payments, Latest transactions keeps its place while other days load and after a reload', async ({
   page,
   bankData,
@@ -287,16 +316,15 @@ test("a day picked in Home's own month asks for nothing new, stays with its mont
   await expect(periodButton).toHaveAccessibleName('Period, November 2026');
 });
 
-test('a Settings address opened afresh on a wide screen shows Home behind it', async ({
+test('a Settings address opened afresh on a wide screen shows its section, and leaving it leads to Home with its figures', async ({
   page,
   bankData,
 }) => {
   await bankData(HISTORY);
   await page.goto('/settings/profile');
-  const {root} = settingsDialog(page);
-  await expect(root).toBeVisible();
-  await expect(page.locator('main')).toContainText('€11.00');
-  await root.getByRole('button', {name: 'Close Settings'}).click();
+  const settings = settingsDialog(page);
+  await expect(settings.title('Profile')).toBeVisible();
+  await settings.close.click();
   await expect(home(page).figure).toHaveText('€11.00');
 });
 

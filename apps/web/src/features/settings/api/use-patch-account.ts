@@ -5,25 +5,35 @@ import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api, wasToasted} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const NAME_KEY = ['account', 'name'];
 const TIME_ZONE_KEY = ['account', 'time-zone'];
 
 const useAccountMutation = ({
   mutationKey,
+  failsInPlace,
   onError,
-}: {mutationKey?: string[]; onError?: (error: HttpError) => void} = {}) => {
+}: {
+  mutationKey?: string[];
+  failsInPlace?: boolean;
+  onError?: (error: HttpError) => void;
+} = {}) => {
   const queryClient = useQueryClient();
+  const writes = useWritesTo<Account>([{queryKey: CURRENT_ACCOUNT_KEY}], {
+    stores: (updatedAccount) => queryClient.setQueryData(CURRENT_ACCOUNT_KEY, updatedAccount),
+  });
 
-  return useMutation<Account, HttpError, AccountUpdateRequest>({
+  return useMutation({
+    ...writes,
     mutationKey,
-    mutationFn: async (dto) => {
-      return await api.patch<Account>('/accounts/me', dto);
+    mutationFn: async (dto: AccountUpdateRequest) => {
+      return await api.patch<Account>('/accounts/me', dto, {failsInPlace});
     },
-    onSuccess: (updatedAccount) => {
-      queryClient.setQueryData(CURRENT_ACCOUNT_KEY, updatedAccount);
+    onError: (error: HttpError, sent, before) => {
+      writes.onError(error, sent, before);
+      onError?.(error);
     },
-    onError,
   });
 };
 
@@ -31,7 +41,7 @@ export const NAME_SAVE_FAILED = "Couldn't save your name. Try again.";
 export const TIME_ZONE_SAVE_FAILED = "Couldn't save your time zone. Try again.";
 
 export const usePatchAccount = () => {
-  const {mutateAsync} = useAccountMutation({mutationKey: NAME_KEY});
+  const {mutateAsync} = useAccountMutation({mutationKey: NAME_KEY, failsInPlace: true});
   const isPending = useIsMutating({mutationKey: NAME_KEY}) > 0;
 
   const patchAccount = (dto: AccountUpdateRequest) => {
