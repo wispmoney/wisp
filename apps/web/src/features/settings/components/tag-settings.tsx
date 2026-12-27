@@ -43,7 +43,6 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
-import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
 import {SettingsFormActions} from './settings-form-actions';
@@ -387,7 +386,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
   const failure = useFormFailure(MERGE_FAILED, target?.id);
-  const {mergeTag, tagsReads} = useMergeTag();
+  const {mergeTag, unconfirmed} = useMergeTag();
   const isMerging = useTagChanging(tag.id, 'merge');
   const busy = useTagChanging(tag.id);
   const overlap = useTransactionsWithBoth(
@@ -403,10 +402,9 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     },
     [close, tag.name],
   );
-  const [unconfirmed, setUnconfirmed] = useState<{into: TagWithCount; reads?: number}>();
   const isGone = tags !== undefined && !tags.some(({id}) => id === tag.id);
   useEffect(() => {
-    if (isGone && !isMerging && unconfirmed && isLive()) finish(unconfirmed.into);
+    if (isGone && !isMerging && unconfirmed && isLive()) finish(unconfirmed);
   }, [finish, isGone, isLive, isMerging, unconfirmed]);
 
   const merge = async () => {
@@ -416,12 +414,8 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     }
     const reportFailure = failure.attempt();
     try {
-      await mergeTag({id: tag.id, intoTagId: target.id});
-      finish(target);
+      finish(await mergeTag({id: tag.id, into: target}));
     } catch (error) {
-      const reads = tagsReads();
-      if (isUnconfirmed(error))
-        setUnconfirmed((first) => (first && first.reads === reads ? first : {into: target, reads}));
       reportFailure(error);
     }
   };

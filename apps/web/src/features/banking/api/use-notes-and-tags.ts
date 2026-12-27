@@ -18,9 +18,10 @@ import {
   type TagUpdateRequest,
   type TagWithCount,
 } from '@wisp/contracts';
+import {useState} from 'react';
 
 import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
-import {useWritesTo} from '@/utils/unconfirmed-write';
+import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
@@ -194,24 +195,38 @@ export const useUpdateTag = () => {
 
 export const useMergeTag = () => {
   const queryClient = useQueryClient();
-  const writes = useWritesTo<TagWithCount, TagMergeRequest & {id: Tag['id']}>(TAGGED, {
+  const [unconfirmed, setUnconfirmed] = useState<TagWithCount>();
+  const writes = useWritesTo<TagWithCount, {id: Tag['id']; into: TagWithCount}>(TAGGED, {
     waits: true,
   });
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: MERGE_TAG_KEY,
-    mutationFn: ({id, intoTagId}: TagMergeRequest & {id: Tag['id']}) =>
-      writeTransactions(queryClient, {
-        kind: 'tags',
-        ids: 'any',
-        send: () =>
-          api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest, {
-            failsInPlace: true,
-          }),
-      }),
+    mutationFn: async ({id, into}: {id: Tag['id']; into: TagWithCount}) => {
+      if (unconfirmed) {
+        const tags = await queryClient.fetchQuery({...tagsQueryOptions, staleTime: 0});
+        if (!tags.some((tag) => tag.id === id)) return unconfirmed;
+        setUnconfirmed(undefined);
+      }
+      try {
+        await writeTransactions(queryClient, {
+          kind: 'tags',
+          ids: 'any',
+          send: () =>
+            api.post<TagWithCount>(
+              `/tags/${id}/merge`,
+              {intoTagId: into.id} satisfies TagMergeRequest,
+              {failsInPlace: true},
+            ),
+        });
+      } catch (error) {
+        if (isUnconfirmed(error)) setUnconfirmed(into);
+        throw error;
+      }
+      return into;
+    },
   });
-  const tagsReads = () => queryClient.getQueryState(tagQueryKeys.all)?.dataUpdateCount;
-  return {mergeTag: mutateAsync, tagsReads};
+  return {mergeTag: mutateAsync, unconfirmed};
 };
 
 export const useDeleteTag = () => {

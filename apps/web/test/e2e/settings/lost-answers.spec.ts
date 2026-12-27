@@ -224,23 +224,36 @@ test('a new tag whose answer got lost is in the list', async ({page, freshAccoun
   await expect(page.getByRole('button', {name: /^Example tag/})).toBeVisible();
 });
 
-test('a merge whose answer got lost, then sent again for another tag, ends as merged into the first once the tag is gone', async ({
-  page,
-  freshAccount: _account,
-}) => {
+async function chooseMerge(page: Page) {
   await openTags(page, ['Example one', 'Example two', 'Example three']);
   await page.getByRole('button', {name: /^Example one/}).click();
   await button(page, 'Merge into another tag').click();
   const form = settingsDialog(page).form('Merge tag');
   const into = form.getByRole('button', {name: /^Merge into /});
+  const choose = async (name: string) => {
+    await into.click();
+    await page.getByRole('option', {name}).click();
+    await expect(into).toContainText(name);
+  };
+  await choose('Example two');
+  return {form, choose};
+}
+
+test('a merge whose answer got lost, then sent again for another tag, ends as merged into the first without a second merge', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {form, choose} = await chooseMerge(page);
   const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
+  const merges: string[] = [];
+  page.on('request', (request) => {
+    if (/\/tags\/[^/]+\/merge$/.test(request.url())) merges.push(request.url());
+  });
   try {
-    for (const name of ['Example two', 'Example three']) {
-      await into.click();
-      await page.getByRole('option', {name}).click();
-      await expect(into).toContainText(name);
-      await sendAndLose(page, form, 'Merge tag', `${API_URL}/tags/*/merge`, 'POST');
-    }
+    await sendAndLose(page, form, 'Merge tag', `${API_URL}/tags/*/merge`, 'POST');
+    await choose('Example three');
+    await button(form, 'Merge tag').click();
+    await expect(button(form, 'Merging…')).toBeVisible();
   } finally {
     release();
   }
@@ -248,6 +261,29 @@ test('a merge whose answer got lost, then sent again for another tag, ends as me
   await expect(toasts(page)).toHaveText('Merged Example one into Example two');
   await expect(page.getByRole('button', {name: /^Example two/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Example one/})).toHaveCount(0);
+  expect(merges).toHaveLength(1);
+});
+
+test('a merge that failed unsaved, then sent for another tag whose answer got lost, ends as merged into the second', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const url = `${API_URL}/tags/*/merge`;
+  const {form, choose} = await chooseMerge(page);
+  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
+  try {
+    await errorReply(page, url, {method: 'POST'});
+    await button(form, 'Merge tag').click();
+    await expect(reason(form)).toBeVisible();
+    await page.unroute(url);
+    await choose('Example three');
+    await loseReplies(page, url, {method: 'POST'});
+    await button(form, 'Merge tag').click();
+  } finally {
+    release();
+  }
+  await expect(form).toBeHidden();
+  await expect(toasts(page)).toHaveText('Merged Example one into Example three');
 });
 
 for (const {title, path, open, field, url, submit, choose} of [

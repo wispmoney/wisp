@@ -1,8 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
+import type {Tag, TestBankDataRequest} from '@wisp/contracts';
 
 import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {
+  API_URL,
   accountDeletion,
   accountsPage,
   expect,
@@ -93,6 +94,23 @@ async function scrollPage(page: Page, top: number) {
   await expect.poll(() => scrollTop(page)).toBe(top);
 }
 
+async function recordEmptyPaper(page: Page) {
+  const most = await pageScroller(page).evaluateHandle((scroller) => {
+    const record = {most: 0};
+    const content = scroller.firstElementChild!.lastElementChild!;
+    const measure = () => {
+      const {bottom} = scroller.getBoundingClientRect();
+      const padding = parseFloat(getComputedStyle(scroller.firstElementChild!).paddingBottom);
+      const empty = bottom - content.getBoundingClientRect().bottom - padding;
+      if (scroller.scrollTop > 0) record.most = Math.max(record.most, empty);
+      requestAnimationFrame(measure);
+    };
+    requestAnimationFrame(measure);
+    return record;
+  });
+  return () => most.evaluate((record) => record.most);
+}
+
 test.describe('Settings over a page', () => {
   test.beforeEach(async ({page, bankData}) => {
     await bankData(twoYears());
@@ -171,6 +189,47 @@ test.describe('Settings over a page', () => {
     await expect(gear).toBeFocused();
     await expect.poll(() => scrollTop(page)).toBe(top);
   });
+
+  for (const {stays, isBusy} of [
+    {stays: '', isBusy: false},
+    {stays: ', also while a part of it stays busy', isBusy: true},
+  ])
+    test(`a list that became empty while Settings was open shows no empty paper after Back${stays}`, async ({
+      page,
+      bankData,
+    }) => {
+      const {accounts} = twoYears();
+      const tags = [{name: 'Example tag', color: 'blue' as const}];
+      await bankData({
+        accounts: accounts.map((account) => ({
+          ...account,
+          transactions: account.transactions?.map((one) => ({...one, tags})),
+        })),
+      });
+      await page.setViewportSize(DESKTOP);
+      const [tag] = (await (await page.request.get(`${API_URL}/tags`)).json()) as Tag[];
+      await page.goto(`/transactions?tagIds=${encodeURIComponent(JSON.stringify([tag.id]))}`);
+      await expect(transactionList(page).rows.nth(20)).toBeVisible();
+      await scrollPage(page, 1200);
+      await sidebar(page).settings.click();
+      const settings = settingsDialog(page);
+      await settings.section('Tags').click();
+      await page.getByRole('button', {name: /^Example tag/}).click();
+      await settings.form('Edit tag').getByRole('button', {name: 'Delete tag'}).click();
+      await page.getByRole('alertdialog').getByRole('button', {name: 'Delete tag'}).click();
+      await expect(settings.form('Edit tag')).toBeHidden();
+      await expect(page.getByText('No tags yet.', {exact: false})).toBeVisible();
+
+      await pageScroller(page).evaluate(
+        (scroller, busy) => scroller.firstElementChild!.setAttribute('aria-busy', `${busy}`),
+        isBusy,
+      );
+      const emptyPaper = await recordEmptyPaper(page);
+      await page.goBack();
+      await expect(page.getByText('No matches', {exact: true})).toBeInViewport();
+      await expect.poll(() => scrollTop(page)).toBe(0);
+      expect(await emptyPaper()).toBeLessThanOrEqual(1);
+    });
 
   test('a search typed but not yet applied is there after Settings', async ({page}) => {
     await page.setViewportSize(DESKTOP);

@@ -71,21 +71,27 @@ function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
 
 let releaseRoom: (() => void) | null = null;
 
-function returnTo(top: number) {
+function openAt(top: number) {
   const scroller = pageScroller();
   const content = scroller?.firstElementChild;
   if (!scroller || !(content instanceof HTMLElement)) return;
-  // WebKit: lays out a new size container empty at first, so without this room the page is too short for its place.
-  content.style.minHeight = `${top + scroller.clientHeight}px`;
-  scroller.scrollTop = top;
-  const timer = window.setInterval(() => {
-    if (!scroller.querySelector('[aria-busy=true]')) releaseRoom?.();
-  }, 1000);
-  releaseRoom = () => {
-    window.clearInterval(timer);
+  const needed = top + scroller.clientHeight;
+  const release = () => {
+    sizes.disconnect();
     content.style.minHeight = '';
     releaseRoom = null;
   };
+  // WebKit: lays out a new size container empty at first, so without this room the page loses its place.
+  const keepRoomWhileFilled = () => {
+    content.style.minHeight = '';
+    if (scroller.scrollHeight < needed - 1) release();
+    else content.style.minHeight = `${needed}px`;
+  };
+  const sizes = new ResizeObserver(keepRoomWhileFilled);
+  for (const part of content.children) sizes.observe(part);
+  releaseRoom = release;
+  keepRoomWhileFilled();
+  scroller.scrollTop = top;
 }
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
@@ -119,7 +125,8 @@ export function keepPageScrollForBack(router: {
     traversed = false;
     heldTops = undefined;
     releaseRoom?.();
-    if (tops?.page !== undefined) returnTo(tops.page);
+    if (pathChanged && tops?.page !== undefined) openAt(tops.page);
+    else scrollTo(pageScroller(), tops?.page);
     scrollTo(sideScroller(), tops?.side);
   });
 }
