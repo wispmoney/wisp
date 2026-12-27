@@ -998,7 +998,7 @@ function ListDemos() {
               size='line'
               title="Couldn't load your tags"
               failure={{
-                error: new HttpError(500, 'Internal Server Error'),
+                error: new HttpError(500, 'Unavailable'),
                 retry: () => new Promise((resolve) => setTimeout(resolve, 1000)),
               }}
             />

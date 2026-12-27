@@ -4,6 +4,8 @@ import {CloudOff, WifiOff} from 'lucide-react';
 import {DEVICE_OFFLINE} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError} from '@/utils/api';
 
+const REFUSED = 'Something went wrong while loading.';
+
 const isDeviceOffline = (error: unknown) => !navigator.onLine || error === DEVICE_OFFLINE;
 
 export function rateLimitDescription(error: unknown) {
@@ -30,7 +32,7 @@ export function describeFailure(error: unknown) {
     return {
       offline: false,
       icon: CloudOff,
-      description: "The server can't be reached right now.",
+      description: "Can't reach Wisp right now.",
     } as const;
   if (error instanceof HttpError)
     return {
@@ -38,13 +40,13 @@ export function describeFailure(error: unknown) {
       icon: CloudOff,
       description:
         error.status >= 500
-          ? 'The server had an error.'
-          : (rateLimitDescription(error) ?? 'The server refused the request.'),
+          ? 'Something went wrong on our side.'
+          : (rateLimitDescription(error) ?? REFUSED),
     } as const;
   return {
     offline: false,
     icon: CloudOff,
-    description: 'Something went wrong while loading.',
+    description: REFUSED,
     code: null,
   } as const;
 }

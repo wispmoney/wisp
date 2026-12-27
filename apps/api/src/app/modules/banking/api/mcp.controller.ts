@@ -34,7 +34,7 @@ export class McpController {
 			if (!response.headersSent) {
 				response
 					.status(500)
-					.json({jsonrpc: '2.0', error: {code: -32603, message: 'Internal server error'}, id: null});
+					.json({jsonrpc: '2.0', error: {code: -32603, message: 'Internal error'}, id: null});
 			} else if (!response.writableEnded) {
 				response.end();
 			}

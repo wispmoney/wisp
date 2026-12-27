@@ -143,7 +143,7 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/notifications/',
     visit: withHistory('/settings/notifications', (page) => [
-      page.getByText("This server isn't set up to send notifications."),
+      page.getByText("Notifications aren't available yet."),
       page.getByRole('heading', {name: 'Emails'}),
     ]),
   },

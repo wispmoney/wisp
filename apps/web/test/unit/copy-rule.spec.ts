@@ -44,6 +44,15 @@ ruleTester.run('copy/text', copy.rules.text, {
       options: [{namesWisp: true}],
     },
     {
+      name: 'an MCP server and its address',
+      code: `const a = 'Add Wisp as an MCP server'; const b = <p>If it lists MCP servers, add this Server URL.</p>;`,
+    },
+    {
+      name: 'the server on a page that says where data is kept',
+      code: `const a = <p>Backups are kept outside the server.</p>;`,
+      options: [{namesServer: true}],
+    },
+    {
       name: 'a log line',
       code: 'this.logger.warn(`Bank synchronization${run ? ` run ${run.id}` : ""} failed`);',
     },
@@ -106,6 +115,11 @@ ruleTester.run('copy/text', copy.rules.text, {
       name: 'three dots',
       code: `const a = <input placeholder='Search...' />;`,
       errors: [{messageId: 'ellipsis'}],
+    },
+    {
+      name: 'a server in a failure',
+      code: `const a = 'The server had an error.'; const b = <p>Servers are busy.</p>;`,
+      errors: [{messageId: 'server'}, {messageId: 'server'}],
     },
     {
       name: 'please try again',

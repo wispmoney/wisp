@@ -38,12 +38,11 @@ import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from '.
 
 const nothing = () => undefined;
 const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
-const serverError = new HttpError(500, 'Internal Server Error');
+const serverError = new HttpError(500, 'Unavailable');
 
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
 const WRONG_CODE = "That code didn't work. Enter a new one.";
 const WRONG_LIFETIME = 'Choose 30 days or 90 days.';
-const AMOUNTS_HINT = 'In EUR, for money in or out. Both limits are included.';
 const WRONG_AMOUNTS = 'The lowest amount is above the highest.';
 const NO_ANSWER = 'Choose what happens to the history.';
 const refusal = (text: string, refused: boolean): FailureInPlace => ({
@@ -390,9 +389,9 @@ function FieldParts() {
           />
         </div>
       </Specimen>
-      <Specimen state='Two amounts, with a line under them'>
+      <Specimen state='Two amounts'>
         <div data-sample='amounts'>
-          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>
+          <FieldPair holds='amounts' failure={refusal(WRONG_AMOUNTS, false)}>
             {() => (
               <>
                 <TextField label='At least' placeholder='Any' />
@@ -404,7 +403,7 @@ function FieldParts() {
       </Specimen>
       <Specimen state='Two amounts, wrong'>
         <div data-sample='amounts-error'>
-          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, true)}>
+          <FieldPair holds='amounts' failure={refusal(WRONG_AMOUNTS, true)}>
             {(wrongField) => (
               <>
                 <TextField label='At least' defaultValue='300' />
@@ -428,7 +427,7 @@ function FieldParts() {
       </Specimen>
       <Specimen state='One amount in the same place'>
         <div data-sample='amounts-one'>
-          <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>
+          <FieldPair holds='amounts' failure={refusal(WRONG_AMOUNTS, false)}>
             {() => <TextField label='Amount' defaultValue='25' />}
           </FieldPair>
         </div>

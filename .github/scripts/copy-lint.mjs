@@ -79,6 +79,7 @@ const PLEASE_RETRY = /\bplease,? try again\b/i;
 const UNABLE = /\bunable to\b/i;
 const WISP_FAILED =
   /\bWisp\s+(?:couldn't|can't|didn't|doesn't|hasn't|isn't|won't)\b/;
+const SERVER = /(?<!\bMCP )\bservers?\b(?! URL)/i;
 const MONTH =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const THROUGH_DATE = new RegExp(
@@ -89,8 +90,7 @@ const THROUGH_EXPRESSION = /\bthrough\s+\{\{([^}]*)\}\}/gi;
 const DATE_WORD = /^(?:day|date|month|today|yesterday)$/i;
 const FORMAT_WORD = /^(?:format|parse)$/i;
 const DATE_PATTERN = /\b(?:do|d{1,2}|M{1,4}|L{1,4}|y{2,4}|E{1,4}|P{1,4})\b/;
-const BETWEEN_WORDS =
-  /[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
+const BETWEEN_WORDS = /[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
 
 const hasWord = (name = "", word) =>
   name.split(BETWEEN_WORDS).some((part) => word.test(part));
@@ -115,13 +115,15 @@ const saysThroughDate = (value) =>
     hasWord(inside, DATE_WORD),
   );
 
-function copyProblems(value, { namesWisp = false } = {}) {
+function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
   const problems = [];
   if (CURLY.test(value)) problems.push({ messageId: "curly" });
   if (THREE_DOTS.test(value)) problems.push({ messageId: "ellipsis" });
   if (PLEASE_RETRY.test(value)) problems.push({ messageId: "please" });
   if (UNABLE.test(value)) problems.push({ messageId: "unable" });
   if (saysThroughDate(value)) problems.push({ messageId: "through" });
+  if (!namesServer && SERVER.test(value))
+    problems.push({ messageId: "server" });
   const wispFailed = !namesWisp && value.match(WISP_FAILED);
   if (wispFailed)
     problems.push({
@@ -147,7 +149,10 @@ const text = {
     schema: [
       {
         type: "object",
-        properties: { namesWisp: { type: "boolean" } },
+        properties: {
+          namesWisp: { type: "boolean" },
+          namesServer: { type: "boolean" },
+        },
         additionalProperties: false,
       },
     ],
@@ -158,6 +163,8 @@ const text = {
       unable: 'A failure reads "Couldn\'t …", not "Unable to".',
       through:
         'Before a date, a label says "to 26 Dec" and a sentence "up to and including 26 December", not "through" (docs/wording.md).',
+      server:
+        'No "server" in a text a person reads: say what happened, such as "Something went wrong on our side." (docs/wording.md).',
       wispFailed:
         '"{{found}}": leave Wisp out and start with what failed, such as "Couldn\'t …" or "Can\'t …" (docs/wording.md).',
       term: '"{{found}}": the UI calls this "{{use}}" (docs/wording.md).',

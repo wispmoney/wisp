@@ -663,7 +663,7 @@ for (const width of [320, 390, 1440])
     await expect(
       details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
     ).toBeVisible();
-    await expect(details.root).toContainText('The server had an error.');
+    await expect(details.root).toContainText('Something went wrong on our side.');
     await expect(details.close).toBeVisible();
     await atLargeText(page, () => expect(details.button('Try again')).toBeInViewport({ratio: 1}));
     failing = false;

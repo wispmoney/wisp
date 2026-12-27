@@ -23,6 +23,6 @@ export class McpExceptionFilter extends WispExceptionFilter {
 		) {
 			status = Number(exception.status);
 		}
-		this.reply(host, {statusCode: status, message: STATUS_CODES[status] ?? 'Internal Server Error'}, status);
+		this.reply(host, {statusCode: status, message: STATUS_CODES[status] ?? STATUS_CODES[500]!}, status);
 	}
 }
