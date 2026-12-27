@@ -7,12 +7,13 @@ import {Row} from '@/components/core/row';
 
 import {useBankImportNeverSentRows} from '../api/use-bank-import-never-sent-rows';
 import {balanceToAsk} from '../utils/balance-copy';
-import {possibleDuplicates} from '../utils/import-format';
+import {IMPORTED_ROWS_TITLE, possibleDuplicates} from '../utils/import-format';
 import {BalanceQuestion} from './balance-question';
 import {DecidedMatches} from './decided-matches';
 import {ImportAccounts} from './import-accounts';
 import {MonthlyReminder} from './import-reminder';
 import {NeverSentRows} from './never-sent-rows';
+import {RowsWay} from './rows-page';
 import {StatementGaps} from './statement-gaps';
 import type {SummaryReads} from './use-summary-reads';
 
@@ -26,10 +27,14 @@ export function ImportSummaryBody({
   reminderAccountIds,
   hasReminder,
   keepsRoom,
+  leftList,
+  onRows,
   onReview,
   onImport,
 }: {
   summary: BankImportSummary;
+  leftList: boolean;
+  onRows: () => void;
   onReview: () => void;
   onImport: () => void;
 } & Omit<SummaryReads, 'isWaiting'>) {
@@ -71,6 +76,16 @@ export function ImportSummaryBody({
         {hasReminder && <MonthlyReminder reminders={reminders} accountIds={reminderAccountIds} />}
         {summary.accounts.length > 0 && (
           <ImportAccounts accounts={summary.accounts} known={known} />
+        )}
+        {summary.rowsAdded > 0 && (
+          <div>
+            <RowsWay
+              look='wrapped'
+              title={IMPORTED_ROWS_TITLE}
+              wasLeft={leftList}
+              onOpen={onRows}
+            />
+          </div>
         )}
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />

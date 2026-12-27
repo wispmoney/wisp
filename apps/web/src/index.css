@@ -1264,6 +1264,13 @@
     & > .step-foot:first-child {
       padding-top: var(--spacing-label-row);
     }
+    @media (height >= 480px) {
+      &:has(.list-room:not([data-fills-page])) > .step-foot {
+        position: sticky;
+        bottom: 0;
+        background: linear-gradient(transparent, var(--color-paper) 16px);
+      }
+    }
     & > :first-child > [data-form-message]:first-child {
       margin-top: calc(var(--spacing-label-row) - --spacing(8));
     }

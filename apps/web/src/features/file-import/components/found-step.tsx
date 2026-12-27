@@ -1,22 +1,23 @@
 import {Info} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
-import {accountName} from '@/features/banking/utils/bank-account-name';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 
-import {formatCount, formatDateRange, plural} from '../utils/import-format';
+import {namesIn} from '../utils/found-accounts';
+import {fileRowsTitle, formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
 import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
 import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
+import {ImportButton} from './import-button';
 import {ImportFrame} from './import-frame';
+import {RowsWay} from './rows-page';
 import {FOUND_TITLE, type ImportStep} from './use-file-import';
 
 const TRUST = 'No transactions are saved until you import.';
@@ -32,16 +33,20 @@ function useLastFailure(failure: ShownFailure | undefined, names: readonly strin
 export function FoundStep({
   step,
   isImporting,
+  leftList,
   onNames,
+  onRows,
   onImport,
 }: {
   step: Extract<ImportStep, {kind: 'found'}>;
   isImporting: boolean;
+  leftList: boolean;
   onNames: (names: readonly string[]) => void;
+  onRows: () => void;
   onImport: (names: readonly string[]) => void;
 }) {
   const {preview, files, failure} = step;
-  const names = step.names ?? preview.accounts.map((account) => accountName(account));
+  const names = namesIn(step);
   const counts = countsIn(preview);
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
   const fails = failure !== undefined && !isImporting;
@@ -54,11 +59,6 @@ export function FoundStep({
   useEffect(() => {
     if (opensFailed.current) bringIntoView(reason.current!);
   }, []);
-  const importWords = () => {
-    if (failure) return 'Try again';
-    if (preview.rowsAdded > 0) return `Import ${plural(preview.rowsAdded, 'transaction')}`;
-    return files.length === 1 ? 'Import this file' : 'Import these files';
-  };
   return (
     <ImportFrame
       title={FOUND_TITLE}
@@ -100,19 +100,13 @@ export function FoundStep({
               You can add {preview.rowsNotInBank === 1 ? 'it' : 'them'} after importing.
             </StepHint>
           )}
+          <RowsWay look='way' title={fileRowsTitle(files)} wasLeft={leftList} onOpen={onRows} />
           <ChosenFiles files={files} />
         </>
       }
       foot={
         <>
-          <Button
-            busy={isImporting}
-            busyLabel='Importing…'
-            failed={failure !== undefined}
-            onClick={() => onImport(names)}
-          >
-            {importWords()}
-          </Button>
+          <ImportButton step={step} isImporting={isImporting} onImport={() => onImport(names)} />
           <div
             ref={reason}
             className='w-full pt-1 text-center font-text text-detail text-balance text-ink-quiet'

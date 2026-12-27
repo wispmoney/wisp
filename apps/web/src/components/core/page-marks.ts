@@ -42,15 +42,16 @@ const followLayers = (listener: () => void) => {
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
 
-const pageFeet = new Map<HTMLElement, {isInView: boolean}>();
+const pageFeet = new Map<HTMLElement, {shownPart: number}>();
+const EVERY_TWENTIETH = Array.from({length: 21}, (_, step) => step / 20);
 let footViews: IntersectionObserver | undefined;
 let footSizes: ResizeObserver | undefined;
 
 function measureFeet() {
   const root = document.documentElement;
-  const shown = [...pageFeet].flatMap(([foot, {isInView}]) => (isInView ? [foot] : []));
-  const height = shown.reduce((sum, foot) => sum + foot.offsetHeight, 0);
-  const bottoms = shown.map((foot) => parseFloat(getComputedStyle(foot).bottom) || 0);
+  const shown = [...pageFeet].filter(([, {shownPart}]) => shownPart > 0);
+  const height = shown.reduce((sum, [foot, {shownPart}]) => sum + foot.offsetHeight * shownPart, 0);
+  const bottoms = shown.map(([foot]) => parseFloat(getComputedStyle(foot).bottom) || 0);
   const below = bottoms.length > 0 ? Math.min(...bottoms) : 0;
   root.toggleAttribute('data-page-foot', pageFeet.size > 0);
   root.style.setProperty('--page-foot', `${height + below}px`);
@@ -59,15 +60,15 @@ function measureFeet() {
 function followViews(changes: IntersectionObserverEntry[]) {
   for (const {target, intersectionRatio} of changes)
     if (pageFeet.has(target as HTMLElement))
-      pageFeet.set(target as HTMLElement, {isInView: intersectionRatio > 0});
+      pageFeet.set(target as HTMLElement, {shownPart: intersectionRatio});
   measureFeet();
 }
 
 export function marksPageFoot(foot: HTMLElement | null) {
   if (!foot) return;
   footSizes ??= new ResizeObserver(measureFeet);
-  footViews ??= new IntersectionObserver(followViews, {threshold: [0, 0.01]});
-  pageFeet.set(foot, {isInView: true});
+  footViews ??= new IntersectionObserver(followViews, {threshold: EVERY_TWENTIETH});
+  pageFeet.set(foot, {shownPart: 1});
   footSizes.observe(foot);
   footViews.observe(foot);
   measureFeet();
