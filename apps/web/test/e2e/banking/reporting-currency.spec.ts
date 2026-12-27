@@ -575,7 +575,7 @@ test.describe('choosing the main currency', () => {
       '£12.99',
     );
     const {balance, latest} = home(page);
-    await expect(latest.getByRole('listitem')).toHaveCount(6);
+    await expect(latest.getByRole('listitem')).toHaveCount(10);
 
     const account = await balance
       .getByRole('listitem')

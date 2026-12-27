@@ -140,6 +140,37 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     await expect(link).toHaveAttribute('href', href);
 });
 
+test('Total balance lists up to five accounts, then four and a row that adds up the others and opens Accounts, without an amount while one of them has no balance', async ({
+  page,
+  bankData,
+}) => {
+  const imported = (name: string, balance?: string) =>
+    bankData({statementFiles: true, accounts: [{name, bankName: 'Sample Savings', balance}]});
+  await bankData(homeBankData());
+  for (const name of ['Second', 'Third', 'Fourth', 'Fifth']) await imported(name, '100.00');
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  const {balance} = home(page);
+  const rows = balance.getByRole('listitem');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last()).toContainText(/Fifth.*€100\.00$/);
+
+  await imported('Sixth', '-30.50');
+  await page.reload();
+  await expect(rows.last()).toHaveText('2 more€69.50');
+  await expect(rows).toHaveCount(5);
+  await expect(balance).toContainText('€24,669.50');
+
+  await imported('Seventh');
+  await page.reload();
+  await expect(rows.last()).toHaveText('3 more—');
+  await expect(balance).toContainText('€24,669.50');
+  await rows.last().getByRole('link').click();
+  await expect(page).toHaveURL('/accounts');
+  await page.goBack();
+  await expect(rows.last().getByRole('link')).toBeFocused();
+});
+
 test.describe('with the bank logos mocked', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
@@ -319,7 +350,7 @@ test('a category below its usual reads so, and a month with nothing unusual has 
   await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveText([
     'Groceries is €300 below usual€100 so far · usually €400 by 24 Nov',
   ]);
-  await expect(latest).toHaveCount(6);
+  await expect(latest).toHaveCount(7);
 
   await bankData({
     syncedAt: '2026-11-24T11:00:00.000Z',
@@ -335,7 +366,7 @@ test('a category below its usual reads so, and a month with nothing unusual has 
     ],
   });
   await page.reload();
-  await expect(latest).toHaveCount(6);
+  await expect(latest).toHaveCount(10);
   await expect(home(page).section('Stands out this month')).toHaveCount(0);
 });
 
@@ -360,7 +391,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
     'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
   await expect(latest).toHaveAccessibleName('Up to 31 Oct');
-  await expect(latest.getByRole('listitem')).toHaveCount(6);
+  await expect(latest.getByRole('listitem')).toHaveCount(12);
   await expect(latest.getByRole('listitem').first()).toContainText('27 Oct');
 
   await bankData({

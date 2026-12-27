@@ -24,7 +24,7 @@ export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
   return useQuery({...standsOutQueryOptions(asOf), enabled, ...FRESHNESS});
 }
 
-const LATEST_TRANSACTIONS = 10;
+const LATEST_TRANSACTIONS = 20;
 
 type LatestChoice = {days: DayRange; accounts: string[] | undefined};
 
