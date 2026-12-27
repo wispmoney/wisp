@@ -3,8 +3,11 @@ import {ChevronDown} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
-
-import {type ShownPeriod, comparisonLabel, comparisonsOf} from '../utils/shown-period';
+import {
+  type ShownPeriod,
+  comparisonLabel,
+  comparisonsOf,
+} from '@/features/banking/utils/shown-period';
 
 const LOOK = {variant: 'text', trailingIcon: <ChevronDown aria-hidden />} as const;
 

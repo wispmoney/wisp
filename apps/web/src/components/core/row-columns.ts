@@ -22,11 +22,19 @@ export const COLUMNS = {
   ),
 };
 
+const DATED =
+  'wide:dated-columns wide:[--amount-room:var(--spacing-amount-narrow)] roomy:[--amount-room:var(--spacing-amount)]';
+
 export const LEAD_COLUMNS = {
   plain: LEAD_PLAIN,
+  cell: cn(
+    LEAD_PLAIN,
+    DATED,
+    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(var(--category-column),1fr)_var(--amount-column)]',
+  ),
   cells: cn(
     LEAD_PLAIN,
-    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
-    'roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
+    DATED,
+    'wide:grid-cols-[max-content_minmax(0,1.32fr)_minmax(var(--category-column),1.1fr)_var(--account-column)_var(--amount-column)]',
   ),
 };

@@ -175,7 +175,10 @@ function drawList({
   hidesSecondValue = false,
   secondValueUnder = lead !== undefined,
 }: Drawing): Drawn {
-  const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const {plain} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const hasSecondCell = lead === undefined || Boolean(cells?.[1]);
+  const cellColumns =
+    lead === undefined ? COLUMNS.cells : LEAD_COLUMNS[hasSecondCell ? 'cells' : 'cell'];
   const hasSecondLine = Boolean(detail ?? wholeSecondValue);
   const amount = value !== undefined && (
     <span
@@ -241,14 +244,17 @@ function drawList({
         {cells && (
           <>
             <span className={cn(CELL, '[&>span]:truncate [&>span]:clip-room')}>{cells[0]}</span>
-            <span
-              className={cn(
-                CELL,
-                'wide:hidden roomy:flex [&>span]:line-clamp-2 [&>span]:clip-room [&>span]:wrap-anywhere',
-              )}
-            >
-              {cells[1]}
-            </span>
+            {hasSecondCell && (
+              <span
+                className={cn(
+                  CELL,
+                  '[&>span]:line-clamp-2 [&>span]:clip-room [&>span]:wrap-anywhere',
+                  lead === undefined ? 'wide:hidden roomy:flex' : 'overflow-hidden',
+                )}
+              >
+                {cells[1]}
+              </span>
+            )}
           </>
         )}
         {secondValue ? (
@@ -488,6 +494,11 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
       {children}
     </Link>
   );
+}
+
+export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | 'wrapped'}) {
+  const {className, children} = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
+  return <div className={cn('**:text-transparent', className)}>{children}</div>;
 }
 
 export function RuledRowBones() {

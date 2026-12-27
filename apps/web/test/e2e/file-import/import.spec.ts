@@ -26,10 +26,12 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {expectHomeOpensInPlace} from '../../utils/grey-rows';
+import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   camt053,
+  daysAgo,
   importStatements,
   statementFile,
   watchImportPosts,
@@ -339,6 +341,31 @@ test.describe('importing statement files', () => {
     const row = page.getByRole('region', {name: 'Imports'}).getByRole('button').first();
     await expect(row).toContainText('3 files · 3 new');
     await expect(row).toContainText('Today · Example everyday account · 1 possible duplicate');
+  });
+
+  test('after a first import in francs, Home opened without a reload keeps the columns its grey rows had', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await setTextSize(page, '150%');
+    await page.setViewportSize({width: 1000, height: 900});
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'statement-francs.xml',
+        camt053({
+          currency: 'CHF',
+          entries: [{amount: '-1234.00', day: daysAgo(0), info: 'Example Market'}],
+        }),
+      ),
+    ]);
+    await files.confirm();
+    await files.done.click();
+    await expect(files.sheet).toBeHidden();
+
+    await expectHomeOpensInPlace(page);
   });
 
   test('says when everything in the files was already there', async ({

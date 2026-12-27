@@ -1,43 +1,51 @@
 import {Link, useNavigate} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
-import {ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronDown} from 'lucide-react';
+import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
-import {useWide} from '@/components/core/use-wide';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {NewAccounts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
+import {againstOf} from '@/features/banking/utils/against';
 import {flowDrill} from '@/features/banking/utils/drill-links';
-import {
-  longestRange,
-  monthName,
-  ownerMonthStart,
-  ownerMonthStarts,
-} from '@/features/banking/utils/owner-months';
+import type {MissingData} from '@/features/banking/utils/no-data';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
+import {type ShownPeriod, comparisonOf, periodSearch} from '@/features/banking/utils/shown-period';
 import {chosenAccounts, comparedCents, ninesOver} from '@/features/banking/utils/spending-days';
 import type {Failure} from '@/hooks/use-held-failure';
-import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
+import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
-import {rangeLabel} from '@/utils/day-labels';
 import {type FigureText, longestOf} from '@/utils/figure-text';
-import {centsMoney, toCents} from '@/utils/money';
+import {centsMoney} from '@/utils/money';
 
+import {usePrefetchSpending} from '../api/use-home-reads';
+import type {CountedDays, PeriodDays} from '../utils/counted-days';
 import type {HomeSearch} from '../utils/home-search';
+import type {RoomKey} from '../utils/section-counts';
+import {RememberedRoom} from './remembered-room';
 
 type SpendingPanelProps = {
   today: string;
+  startDay: number;
+  period: ShownPeriod;
   search: HomeSearch;
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
+  firstDate: string | undefined;
+  missing: MissingData | undefined;
+  remembersAs: {notes: RoomKey; delta: RoomKey};
+  rooms: {notes?: number; delta?: number};
   room: ScopedSpendingPace[];
   unscoped: ScopedSpendingPace | undefined;
+  periodDays: PeriodDays | undefined;
+  counted: CountedDays | undefined;
+  pickedDay: PickedDay;
   isRoomKnown: boolean;
   reachable: ScopeNotes[];
   startedAccounts: NewAccounts;
@@ -48,11 +56,20 @@ type SpendingPanelProps = {
 
 export function SpendingPanel({
   today,
+  startDay,
+  period,
   search,
   pace,
   shown,
+  firstDate,
+  missing,
+  remembersAs,
+  rooms,
   room,
   unscoped,
+  periodDays,
+  counted,
+  pickedDay,
   isRoomKnown,
   reachable,
   startedAccounts,
@@ -61,6 +78,9 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
+  const isRemembered = isRoomKnown && pace !== undefined;
+  const navigate = useNavigate({from: '/'});
+  const prefetch = usePrefetchSpending(today);
   return (
     <section
       aria-label='Spending'
@@ -68,16 +88,35 @@ export function SpendingPanel({
       data-testid='spending'
       className='@container'
     >
-      <TitleRow today={today} pace={pace} />
-      <SpendingNotes
-        part='spending'
-        counted={failed ? undefined : shown}
-        reachable={failed ? [] : reachable}
-        chosen={search.accounts}
-        names={names}
-      />
+      <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
+        <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
+        <div className='-mr-1.5 ml-auto flex items-center'>
+          <PeriodStepper
+            period={period}
+            today={today}
+            startDay={startDay}
+            firstDate={firstDate}
+            onPeriod={(next) =>
+              void navigate({
+                resetScroll: false,
+                search: ({accounts}) => ({accounts, ...periodSearch(next)}),
+              })
+            }
+            onAboutToOpen={({query}) => prefetch({accounts: search.accounts, period: query})}
+          />
+        </div>
+      </div>
+      <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
+        <SpendingNotes
+          part='spending'
+          counted={failed ? undefined : shown}
+          reachable={failed ? [] : reachable}
+          chosen={search.accounts}
+          names={names}
+        />
+      </RememberedRoom>
       <SpendingReading
-        key={JSON.stringify([search.accounts, search.period])}
+        key={JSON.stringify([search.accounts, period.query])}
         part='spending'
         today={today}
         pace={pace}
@@ -87,71 +126,29 @@ export function SpendingPanel({
         fallbackCurrency={fallbackCurrency}
         names={names}
         chosen={search.accounts}
-        openDay={search.day}
+        pickedDay={pickedDay}
         isRoomKnown={isRoomKnown}
-        failed={
-          failed && <FailedLoad title="Couldn't load this month's spending" failure={failed} />
-        }
-        noData={pace ? `No data for ${monthName(pace.start, pace.end)} yet` : ''}
+        deltaRoom={(delta) => (
+          <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
+            {delta}
+          </RememberedRoom>
+        )}
+        against={againstOf(period, comparisonOf(undefined, period), {today, startDay})}
+        failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
+        noData={missing?.title ?? `No data for ${period.name} yet`}
       >
         <Stats
-          today={today}
           pace={pace}
-          period={search.period}
+          period={period}
+          periodDays={periodDays}
+          counted={counted}
           chosen={search.accounts}
           room={room}
           fallbackCurrency={fallbackCurrency}
+          isRoomKnown={isRoomKnown}
         />
       </SpendingReading>
     </section>
-  );
-}
-
-function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | undefined}) {
-  const wide = useWide();
-  const navigate = useNavigate({from: '/'});
-  const startDay = useMonthStartDay();
-  const starts = ownerMonthStarts(today, startDay);
-  const label = pace ? rangeLabel(pace.start, pace.scope.through ?? pace.end) : 'This month';
-  const button = {
-    variant: 'soft',
-    icon: wide ? <CalendarDays aria-hidden /> : undefined,
-    trailingIcon: <ChevronDown aria-hidden />,
-  } as const;
-  return (
-    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
-      <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
-      <HoldRoom
-        align='end'
-        room={[
-          <Button key='longest' {...button} disabled>
-            {longestRange(starts)}
-          </Button>,
-        ]}
-      >
-        <Menu
-          title='Month'
-          trigger={
-            <Button {...button} aria-label={`Month, ${label}`} data-testid='month-button'>
-              {label}
-            </Button>
-          }
-        >
-          <MenuRadioGroup
-            value={pace?.start ?? ''}
-            onValueChange={(period) =>
-              void navigate({search: (previous) => ({accounts: previous.accounts, period})})
-            }
-          >
-            {starts.map((start) => (
-              <MenuRadioItem key={start} value={start}>
-                {monthName(start, today)}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
-        </Menu>
-      </HoldRoom>
-    </div>
   );
 }
 
@@ -160,23 +157,33 @@ type StatProps = {
   widestLabel?: string;
   icon: ReactNode;
   value: string | null;
+  isLoading: boolean;
+  isLabelKnown: boolean;
   longest: FigureText;
   widest: FigureText;
   link: OpenerLink | undefined;
 };
 
 const STAT =
-  'flex h-full min-h-stat flex-col justify-end rounded-focus font-text wide:flex-row wide:flex-wrap wide:content-end wide:items-center wide:justify-start wide:gap-x-3.5 wide:pb-stat-slack';
+  'flex h-full min-h-stat flex-col justify-end rounded-focus font-text @stat:flex-row @stat:items-center @stat:justify-start @stat:gap-x-3.5 @stat:[--figure-beside:--spacing(37)]';
 
-function Stat({label, widestLabel = label, icon, value, longest, widest, link}: StatProps) {
-  const content = (label: string, value: string | null, longest: FigureText) => (
+function Stat({
+  label,
+  widestLabel = label,
+  icon,
+  value,
+  isLoading,
+  isLabelKnown,
+  longest,
+  widest,
+  link,
+}: StatProps) {
+  const empty = isLoading ? <WordBone className='w-[4em]' /> : <span className='invisible'>0</span>;
+  const content = (label: ReactNode, value: string | null, longest: FigureText) => (
     <>
-      <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
-        {icon}
-        {label}
-      </span>
-      <Figure size='stat' longest={longest} className='mt-1.5 text-ink wide:mt-0'>
-        {value ?? <span className='invisible'>0</span>}
+      <span className='inline-flex text-control text-ink-quiet'>{label}</span>
+      <Figure size='stat' longest={longest} className='mt-1.5 text-ink @stat:mt-0'>
+        {value ?? empty}
       </Figure>
     </>
   );
@@ -185,61 +192,86 @@ function Stat({label, widestLabel = label, icon, value, longest, widest, link}: 
       <HoldRoom
         room={[widest, {text: '0'}].map((figure) => (
           <span key={figure.text} className={STAT}>
-            {content(widestLabel, figure.text, figure)}
+            {content(<StatLabel icon={icon}>{widestLabel}</StatLabel>, figure.text, figure)}
           </span>
         ))}
       >
         {link && value !== null ? (
           <Link {...link} className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}>
-            {content(label, value, longest)}
+            {content(<StatLabel icon={icon}>{label}</StatLabel>, value, longest)}
           </Link>
         ) : (
-          <span className={STAT}>{content(label, value, longest)}</span>
+          <span className={STAT}>
+            {content(
+              isLabelKnown ? (
+                <StatLabel icon={icon}>{label}</StatLabel>
+              ) : (
+                <BoneOver>
+                  <StatLabel icon={icon}>{label}</StatLabel>
+                </BoneOver>
+              ),
+              value,
+              longest,
+            )}
+          </span>
         )}
       </HoldRoom>
     </div>
   );
 }
 
-const LEFT_SO_FAR = 'Left over so far';
+const StatLabel = ({icon, children}: {icon: ReactNode; children: string}) => (
+  <span className='inline-flex items-center gap-1.5'>
+    {icon}
+    {children}
+  </span>
+);
 
-function flowsOf({income, spending}: ScopedSpendingPace) {
-  if (income === null || spending === null) return [];
-  const received = toCents(income);
-  return [received, received - toCents(spending)];
+const LEFT_BY_THEN = 'Left over by then';
+
+function leftLabel(counted: CountedDays | undefined, {isRunning}: ShownPeriod) {
+  if (counted?.isPicked) return LEFT_BY_THEN;
+  return isRunning ? 'Left over so far' : 'Left over';
 }
 
+const ends = (cents: number[]) => [Math.min(0, ...cents), Math.max(0, ...cents)];
+
 function Stats({
-  today,
   pace,
   period,
+  periodDays,
+  counted,
   chosen,
   room,
   fallbackCurrency,
+  isRoomKnown,
 }: {
-  today: string;
   pace: ScopedSpendingPace | undefined;
-  period: string | undefined;
+  period: ShownPeriod;
+  periodDays: PeriodDays | undefined;
+  counted: CountedDays | undefined;
   chosen: string[] | undefined;
   room: ScopedSpendingPace[];
   fallbackCurrency: string;
+  isRoomKnown: boolean;
 }) {
   const linkFrom = useOpenerLinks('spending');
   const currency = pace?.baseCurrency;
-  const through = pace?.scope.through;
-  const known = pace && currency && through;
-  const startDay = useMonthStartDay();
-  const isRunning = pace
-    ? today <= pace.end
-    : !period || period >= ownerMonthStart(today, startDay);
-  const [income = null, left = null] = known ? flowsOf(pace) : [];
-  const flow = income !== null &&
-    pace &&
-    through && {...flowDrill('INCOME', pace.start, through), ...chosenAccounts(pace, chosen)};
-  const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
-  const longest = longestOf([income, left].map((cents) => ({text: money(cents) ?? ''})));
-  const nines = ninesOver([...comparedCents(room), ...room.flatMap(flowsOf)]);
+  const known = currency ? counted : undefined;
+  const flow = known &&
+    pace && {
+      ...flowDrill('INCOME', pace.start, known.through.date),
+      ...chosenAccounts(pace, chosen),
+    };
+  const money = (cents: number | null | undefined) =>
+    cents == null || !currency ? null : centsMoney(cents, currency);
+  const income = periodDays?.income ?? [];
+  const leftOver = income.map((cents, index) => cents - (periodDays!.days[index].through ?? 0));
+  const flows = currency ? [...ends(income), ...ends(leftOver)] : [];
+  const longest = longestOf(flows.map((cents) => ({text: money(cents)!})));
+  const nines = ninesOver([...comparedCents(room), ...flows]);
   const widest = longestOf([longest, {text: centsMoney(-nines, currency ?? fallbackCurrency)}]);
+  const loading = {isLoading: !pace, isLabelKnown: isRoomKnown};
   return (
     <FigureRoom
       as='pair'
@@ -248,19 +280,21 @@ function Stats({
       data-testid='spending-stats'
     >
       <Stat
+        {...loading}
         label='Income'
-        widestLabel={LEFT_SO_FAR}
+        widestLabel={LEFT_BY_THEN}
         icon={<ArrowDownLeft aria-hidden className='size-4 shrink-0 icon-stroke text-positive' />}
-        value={money(income)}
+        value={money(known?.income)}
         longest={longest}
         widest={widest}
         link={flow ? linkFrom('income', {to: '/transactions', search: flow}) : undefined}
       />
       <Stat
-        label={isRunning ? LEFT_SO_FAR : 'Left over'}
-        widestLabel={LEFT_SO_FAR}
+        {...loading}
+        label={leftLabel(known, period)}
+        widestLabel={LEFT_BY_THEN}
         icon={<ArrowUpRight aria-hidden className='size-4 shrink-0 icon-stroke' />}
-        value={money(left)}
+        value={money(known?.leftOver)}
         longest={longest}
         widest={widest}
         link={

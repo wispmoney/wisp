@@ -2,6 +2,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
 
 import {bankQueryKeys} from './query-keys';
@@ -28,6 +29,7 @@ export const useDeleteBankConnection = () => {
         queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
         queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root}),
         queryClient.invalidateQueries({queryKey: bankQueryKeys.reportingCurrency}),
+        queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
       ]);
     },
   });

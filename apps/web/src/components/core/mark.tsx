@@ -61,10 +61,7 @@ export function MarkBone({size}: {size: MarkSize}) {
   return (
     <span
       aria-hidden
-      className={cn(
-        'block shrink-0 rounded-full bg-surface motion-safe:animate-breathe',
-        SIZES[size],
-      )}
+      className={cn('block shrink-0 rounded-full bg-bone motion-safe:animate-breathe', SIZES[size])}
     />
   );
 }
