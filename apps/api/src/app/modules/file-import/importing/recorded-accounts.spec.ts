@@ -4,6 +4,7 @@ const group = (fields: Partial<GroupAccount> & Pick<GroupAccount, 'bankAccountId
 	created: false,
 	isLinked: false,
 	closingBalances: [],
+	fileDays: [],
 	lastDay: null,
 	...fields,
 });
@@ -17,24 +18,27 @@ const closing = (date: string, amount: string) => ({
 });
 
 describe('recordedAccounts', () => {
-	it('records an account two groups of a drop reach once, with every closing balance either states and the last day', () => {
+	it('records an account two groups of a drop reach once, with every closing balance either states, the days of each file and the last day', () => {
 		expect(
 			recordedAccounts([
 				group({
 					bankAccountId: 'file-a',
 					created: true,
 					closingBalances: [closing('2026-03-04', '10.00')],
+					fileDays: [{from: '2026-03-20', to: '2026-03-30'}],
 					lastDay: '2026-03-30',
 				}),
 				group({
 					bankAccountId: 'synced-b',
 					isLinked: true,
 					closingBalances: [closing('2026-03-09', '7.00')],
+					fileDays: [{from: '2026-03-09', to: '2026-03-09'}],
 					lastDay: '2026-03-09',
 				}),
 				group({
 					bankAccountId: 'file-a',
 					closingBalances: [closing('2026-03-31', '25.50')],
+					fileDays: [{from: '2026-03-01', to: '2026-03-12'}],
 					lastDay: '2026-03-12',
 				}),
 				group({bankAccountId: 'file-c', closingBalances: [closing('2026-03-31', '1.00')]}),
@@ -53,8 +57,15 @@ describe('recordedAccounts', () => {
 				{bankAccountId: 'file-a', ...closing('2026-03-04', '10.00')},
 			],
 			accountLastDays: [
-				{bankAccountId: 'file-a', date: '2026-03-30'},
-				{bankAccountId: 'synced-b', date: '2026-03-09'},
+				{
+					bankAccountId: 'file-a',
+					date: '2026-03-30',
+					files: [
+						{from: '2026-03-20', to: '2026-03-30'},
+						{from: '2026-03-01', to: '2026-03-12'},
+					],
+				},
+				{bankAccountId: 'synced-b', date: '2026-03-09', files: [{from: '2026-03-09', to: '2026-03-09'}]},
 			],
 		});
 	});

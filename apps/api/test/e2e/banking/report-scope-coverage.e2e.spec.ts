@@ -338,7 +338,7 @@ describe('Report scope over partly covered months', () => {
 
 	it.each([
 		['its existence', 'AS "found"'],
-		['the accounts’ coverage', '"lastSyncedBeforeCoverage"'],
+		['the accounts’ coverage', '"fetchedThrough"'],
 	])(
 		'totals a merchant’s history from one reading when its only payment is deleted right after %s is read',
 		async (_read, sqlPart) => {
