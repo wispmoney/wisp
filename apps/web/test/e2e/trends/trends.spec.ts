@@ -1,8 +1,8 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
-import {boxOf, swipeDrawerDown} from '../../utils/layout';
+import {boxOf} from '../../utils/layout';
 import {leftOverFigure, showTab, shownPeriod, spent} from '../../utils/trends';
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
@@ -139,38 +139,6 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
   await expect(shownPeriod(page, '2026')).toBeVisible();
 });
-
-const closeByButton = (_page: Page, panel: Locator) =>
-  panel.getByRole('button', {name: 'Close merchant'}).click();
-async function closeBySwipe(page: Page, panel: Locator) {
-  // Vaul: a drawer takes drags once it has been open half a second.
-  await page.clock.setFixedTime(new Date(NOW.getTime() + 1000));
-  await swipeDrawerDown(page, panel);
-}
-
-for (const {width, details, close} of [
-  {width: 1440, details: 'complementary', close: closeByButton},
-  {width: 900, details: 'dialog', close: closeByButton},
-  {width: 390, details: 'dialog', close: closeBySwipe},
-] as const)
-  test(`at ${width}px a merchant opens over the period from a category, and closes back to it`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 844});
-    await page.goto('/trends/categories/UNCATEGORIZED?period=2026');
-    await page
-      .getByRole('region', {name: 'Top merchants'})
-      .getByRole('button', {name: new RegExp(`^${LONG_MERCHANT}`)})
-      .click();
-    const panel = page.getByRole(details, {name: 'Merchant', exact: true});
-    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await expect(page).toHaveURL(/\/trends\?interval=year&period=2026-01-01&merchant=k_[0-9a-f]+$/);
-    await page.reload();
-    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await close(page, panel);
-    await expect(panel).toHaveCount(0);
-    await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
-  });
 
 for (const how of ['keyboard', 'mouse', 'touch'] as const)
   test.describe(`by ${how}`, () => {

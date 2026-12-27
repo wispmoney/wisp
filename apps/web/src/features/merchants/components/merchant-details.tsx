@@ -1,8 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
-import type {LinkProps} from '@tanstack/react-router';
 import {MERCHANT_ERROR_COPY, type MerchantGroup} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
-import type {MouseEvent} from 'react';
+import type {ComponentProps, MouseEvent} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
@@ -22,6 +21,7 @@ import {
   useKnownCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import type {PageLink} from '@/hooks/use-opener';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -34,7 +34,7 @@ import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
 import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
 import {countLabel} from '../utils/merchant-format';
 import type {MerchantInterval} from '../utils/merchant-periods';
-import {MerchantOverTime, MerchantPeriodsTable} from './merchant-over-time';
+import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
 
 export type MerchantDetailsProps = {
   id: string;
@@ -62,12 +62,20 @@ export function MerchantDetails({
   const {root, leave} = useLeaveMerchant(
     {id, listed: Math.max(FIRST_PANEL_ROWS, payments.listed.length), interval: periods.interval},
     place,
-    merchant !== undefined && payments.listed.length > 0 && (!periods.isShown || !!periods.bars),
+    merchant !== undefined &&
+      (payments.listed.length > 0 || payments.failure !== undefined) &&
+      (!periods.isShown || periods.bars !== undefined || periods.failure !== undefined),
   );
 
   if (failure) return <MerchantUnavailable failure={failure} />;
-  if (!merchant) return <MerchantBones />;
-  const linkTo = (transactionId?: string): Pick<LinkProps, 'to' | 'search'> => ({
+  if (!merchant)
+    return (
+      <MerchantBones
+        interval={periods.interval}
+        currency={(main !== 'loading' && main?.currency) || 'EUR'}
+      />
+    );
+  const linkTo = (transactionId?: string): PageLink => ({
     to: '/transactions',
     search: {merchantGroup: id, transactionId},
   });
@@ -147,6 +155,7 @@ function MerchantTotal({
     <SteadyIdentity
       mark={<MerchantMark merchant={merchant} size='identity' />}
       title={merchant.name}
+      wholeTitle
       amount={
         <Figure size='figure' longest={longest} className={isIncome ? 'text-positive' : 'text-ink'}>
           {text}
@@ -208,7 +217,7 @@ function MerchantUnavailable({failure}: {failure: Failure}) {
   );
 }
 
-function MerchantBones() {
+function MerchantBones(chart: ComponentProps<typeof OverTimeBones>) {
   return (
     <div role='status' aria-label='Loading merchant'>
       <div aria-hidden>
@@ -223,6 +232,7 @@ function MerchantBones() {
             />
           ))}
         </PropertyGroup>
+        <OverTimeBones {...chart} />
         <PropertyGroup title={<WordBone className='w-24' />}>
           <RowBones count={FIRST_PANEL_ROWS} />
         </PropertyGroup>

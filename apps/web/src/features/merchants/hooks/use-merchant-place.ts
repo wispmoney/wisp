@@ -1,7 +1,8 @@
 import {useRouter} from '@tanstack/react-router';
-import {type MouseEvent, useLayoutEffect, useRef} from 'react';
+import {type MouseEvent, useEffect, useLayoutEffect, useRef} from 'react';
 
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
+import {onReaderInput} from '@/utils/on-reader-input';
 import {opensNewTab} from '@/utils/opens-new-tab';
 import {scrollerOf} from '@/utils/scroller-of';
 
@@ -35,6 +36,7 @@ export function useLeaveMerchant(
   const keep = useKeepInEntry();
   const root = useRef<HTMLDivElement>(null);
   const waits = useRef(returned);
+  useEffect(() => onReaderInput(() => (waits.current = undefined)), []);
   useLayoutEffect(() => {
     const wanted = waits.current;
     if (!wanted || !isReady || !root.current) return;

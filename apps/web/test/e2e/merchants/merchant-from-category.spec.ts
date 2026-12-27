@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {
   BURGER,
@@ -11,6 +11,7 @@ import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   layoutShifts,
   swipeDrawerDown,
@@ -42,6 +43,29 @@ const merchantRow = (page: Page) =>
   page
     .getByRole('region', {name: 'Top merchants'})
     .getByRole('link', {name: new RegExp(`^${BURGER}`)});
+
+const wordsOutsideCells = (table: Locator) =>
+  table.evaluate((root) => {
+    const room = root.getBoundingClientRect();
+    const words = [...root.querySelectorAll('th, td')].map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return {row: cell.parentElement, text: cell.textContent, box: range.getBoundingClientRect()};
+    });
+    const isOver = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right - 0.5 &&
+      b.left < a.right - 0.5 &&
+      a.top < b.bottom - 0.5 &&
+      b.top < a.bottom - 0.5;
+    return words
+      .filter(
+        ({row, box}, index) =>
+          box.left < room.left - 0.5 ||
+          box.right > room.right + 0.5 ||
+          words.some((other, at) => at > index && other.row === row && isOver(box, other.box)),
+      )
+      .map(({text}) => text);
+  });
 
 async function openRow(page: Page) {
   await page.goto(CATEGORY);
@@ -142,7 +166,37 @@ test('a merchant opened by its link is there at once, and closing it stays on th
   await expect(details.root).toHaveCount(0);
   await expect(page).toHaveURL(CATEGORY);
   await expect(merchantRow(page)).toBeFocused();
+
+  await merchantRow(page).click();
+  await expect(details.name(BURGER)).toBeVisible();
+  await page.reload();
+  await expect(details.name(BURGER)).toBeVisible();
+  await details.close.click();
+  await expect(details.root).toHaveCount(0);
+  await expect(page).toHaveURL(CATEGORY);
 });
+
+for (const width of [390, 1280]) {
+  test(`at ${width}px a merchant’s link opens it over a period without data, and over a category that failed to load`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    const merchant = await merchantIdOf(page, BURGER);
+    const details = merchantPanel(page);
+    await page.goto(`/trends/categories/EATING_OUT?period=2026-07&merchant=${merchant}`);
+    await expect(details.name(BURGER)).toBeVisible();
+    await expect(page.getByText('No data for July 2026')).toBeAttached();
+    await rateLimited(page, /\/bank-transactions\/breakdown\?/, {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+    });
+    await page.goto(`${CATEGORY}&merchant=${merchant}`);
+    await expect(details.name(BURGER)).toBeVisible();
+    await expect(page.getByText("Couldn't load this category")).toBeAttached();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page.getByText("Couldn't load this category")).toBeVisible();
+  });
+}
 
 for (const width of [320, 390, 1000]) {
   test(`at ${width}px with 150% text nothing in the merchant moves while its parts load`, async ({
@@ -164,8 +218,11 @@ for (const width of [320, 390, 1000]) {
         await expect(details.root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
         await animationsSettled(details.root);
         const waiting = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const firstRow = details.root.locator('[data-bone-row]').first();
+        const rowAwaited = await boxOf(firstRow);
         releaseMerchant();
         await expect(details.name(BURGER)).toBeVisible();
+        expect(layoutShifts(rowAwaited, await boxOf(firstRow))).toEqual([]);
         const shown = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
         expect(layoutShifts(waiting, shown)).toEqual([]);
 
@@ -220,3 +277,75 @@ test('the chart and the list of a merchant fail apart, each with its own Try aga
   await details.overTime.getByRole('button', {name: 'Try again'}).click();
   await expect(details.chart).toBeVisible();
 });
+
+test('Back returns to a transaction’s row when the chart fails, and a chart that loads later leaves the reader’s place', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 700});
+  let failing = true;
+  await rateLimited(page, /\/merchants\/[^/]+\/periods/, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  const {details} = await openRow(page);
+  const again = details.overTime.getByRole('button', {name: 'Try again'});
+  await expect(again).toBeVisible();
+  await wheelTo(details.root, details.rows.nth(19), 300);
+  await animationsSettled(details.root);
+  const opened = details.rows.nth(17);
+  await opened.click();
+  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await page.goBack();
+  await expect(opened).toBeFocused();
+  await expect(opened).toBeInViewport();
+  await wheelTo(details.root, again, -300);
+  failing = false;
+  const place = await boxOf(details.overTime);
+  await again.click();
+  await expect(details.chart).toBeVisible();
+  expect(layoutShifts(place, await boxOf(details.overTime))).toEqual([]);
+});
+
+for (const [width, size, atSize] of [
+  [390, 'usual', atUsualText],
+  [390, '150%', atLargeText],
+  [320, '150%', atLargeText],
+] as const) {
+  for (const received of [[], ['2026-07-03', '2026-08-03', '2026-09-03']])
+    test(`at ${width}px with ${size} text the chart of a merchant ${received.length > 0 ? 'with' : 'without'} income keeps its room by week, month and year, and its table fits`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(
+        fetchedToday(
+          received.map((date) => burgerPayment(date, '2150.00', BURGER, {category: 'INCOME'})),
+        ),
+      );
+      await page.setViewportSize({width, height: 844});
+      const {details} = await openRow(page);
+      await atSize(page, async () => {
+        const places = async () => ({
+          chart: await boxOf(details.chart),
+          list: await boxOf(details.transactions),
+        });
+        await expect(details.chart).toBeVisible();
+        await animationsSettled(details.root);
+        await wheelTo(details.root, details.interval('Week'), 200);
+        const byMonth = await places();
+        for (const interval of ['Week', 'Year', 'Month'] as const) {
+          await details.interval(interval).click();
+          await expect(details.interval(interval)).toHaveAttribute('aria-selected', 'true');
+          await expect(details.chart).toBeVisible();
+          expect(layoutShifts(byMonth, await places())).toEqual([]);
+        }
+        await details.openTable.click();
+        await expect(details.table.getByRole('columnheader')).toHaveText([
+          'Month',
+          'Spent',
+          ...(received.length > 0 ? ['Received'] : []),
+          'Transactions',
+        ]);
+        expect(await wordsOutsideCells(details.table)).toEqual([]);
+      });
+    });
+}

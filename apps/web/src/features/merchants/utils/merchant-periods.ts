@@ -11,10 +11,13 @@ import {receivesOnly} from './merchant-format';
 
 export type MerchantInterval = Exclude<CashFlowInterval, 'quarter'>;
 
-export const PERIODS_SHOWN = {week: 26, month: 12, year: 10} as const;
-export const WEEKS_ON_PHONES = 13;
+const PERIODS_SHOWN = {week: 26, month: 12, year: 10} as const;
+const WEEKS_ON_PHONES = 13;
 
-const SPENT = {label: 'Spent', tone: 'out'} as const satisfies BarSeries;
+export const periodsShown = (interval: MerchantInterval, wide: boolean) =>
+  interval === 'week' && !wide ? WEEKS_ON_PHONES : PERIODS_SHOWN[interval];
+
+export const SPENT = {label: 'Spent', tone: 'out'} as const satisfies BarSeries;
 const RECEIVED = {label: 'Received', tone: 'in'} as const satisfies BarSeries;
 
 export function periodSeries(merchant: MerchantGroup): [BarSeries] | [BarSeries, BarSeries] {

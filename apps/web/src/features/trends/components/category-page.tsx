@@ -1,4 +1,4 @@
-import {Link, type LinkProps, useNavigate, useRouter} from '@tanstack/react-router';
+import {Link, useNavigate, useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
@@ -6,6 +6,7 @@ import {type ReactNode, useState} from 'react';
 import {Figure as CoreFigure} from '@/components/core/figure';
 import {PageColumns} from '@/components/core/page-columns';
 import {RowLink} from '@/components/core/row';
+import {RowBones} from '@/components/core/row-bones';
 import {SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
@@ -31,6 +32,7 @@ import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
+import type {PageLink} from '@/hooks/use-opener';
 import {wholeCents} from '@/utils/format';
 import {formatMoney, toCents} from '@/utils/money';
 import {monthDates} from '@/utils/month';
@@ -210,10 +212,20 @@ function CategoryReport({
   const span = waiting ? null : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
 
-  if (read.isError || counted.isError || (!categories && read.categoriesError))
-    return (
-      <>
-        <CategoryTitle category={category} search={search} span={span} />
+  const hasFailed = read.isError || counted.isError || (!categories && read.categoriesError);
+  const missing =
+    calendar &&
+    counted.spending &&
+    noData(
+      counted.spending,
+      spendingPeriod(calendar.interval === 'year' ? Number(period) : from, today),
+    );
+  const isOpen = search.merchant !== undefined;
+  const list = hasFailed || missing ? undefined : merchants;
+  const hasSide = wide && (list !== undefined || isOpen);
+  const content = () => {
+    if (hasFailed)
+      return (
         <LoadErrorState
           title="Couldn't load this category"
           error={shownFailure([
@@ -229,75 +241,53 @@ function CategoryReport({
             ])
           }
         />
-      </>
-    );
-
-  const missing =
-    calendar &&
-    counted.spending &&
-    noData(
-      counted.spending,
-      spendingPeriod(calendar.interval === 'year' ? Number(period) : from, today),
-    );
-  const header = (
-    <div className='grid gap-3'>
-      <CategoryTitle category={category} search={search} span={span} />
-      <PeriodPicker options={options} value={period} onChange={setPeriod} />
-    </div>
-  );
-  if (missing)
+      );
+    if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
     return (
-      <div className='grid gap-4'>
-        {header}
-        <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+      <div className='grid min-w-0 gap-3'>
+        <Card
+          role='region'
+          aria-label='Spending'
+          aria-busy={!figures || undefined}
+          className='grid min-w-0 gap-4 p-4'
+        >
+          <h2 className='text-card-title'>Spending</h2>
+          <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
+            <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
+            {(figures ? figures.average !== null : !oneMonth) && (
+              <Figure label='Average month'>
+                {figures?.average != null && wholeCents(figures.average, currency)}
+              </Figure>
+            )}
+          </dl>
+          {figures
+            ? figures.bars.length > 1 && (
+                <CategoryBars
+                  bars={figures.bars}
+                  average={figures.unit === 'month' ? figures.average : null}
+                  currency={currency}
+                  onOpen={open}
+                />
+              )
+            : !oneMonth && <CategoryBarsLoading />}
+        </Card>
+        <CategoryTransactions category={category} range={range} />
+        {!wide && merchants}
       </div>
     );
+  };
 
   return (
-    <div className='grid gap-4'>
-      {header}
+    <div className={hasFailed ? undefined : 'grid gap-4'}>
+      <div className='grid gap-3'>
+        <CategoryTitle category={category} search={search} span={span} />
+        {!hasFailed && <PeriodPicker options={options} value={period} onChange={setPeriod} />}
+      </div>
       <PageColumns
-        main={
-          <div className='grid min-w-0 gap-3'>
-            <Card
-              role='region'
-              aria-label='Spending'
-              aria-busy={!figures || undefined}
-              className='grid min-w-0 gap-4 p-4'
-            >
-              <h2 className='text-card-title'>Spending</h2>
-              <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
-                <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
-                {(figures ? figures.average !== null : !oneMonth) && (
-                  <Figure label='Average month'>
-                    {figures?.average != null && wholeCents(figures.average, currency)}
-                  </Figure>
-                )}
-              </dl>
-              {figures
-                ? figures.bars.length > 1 && (
-                    <CategoryBars
-                      bars={figures.bars}
-                      average={figures.unit === 'month' ? figures.average : null}
-                      currency={currency}
-                      onOpen={open}
-                    />
-                  )
-                : !oneMonth && <CategoryBarsLoading />}
-            </Card>
-            <CategoryTransactions category={category} range={range} />
-            {!wide && merchants}
-          </div>
-        }
-        side={
-          wide && (
-            <SidePlace
-              list={merchants}
-              panel={{ref: setHost, isOpen: search.merchant !== undefined}}
-            />
-          )
-        }
-        sideLabel='Category details'
+        className={hasSide ? undefined : 'wide:grid-cols-1'}
+        main={content()}
+        side={hasSide && <SidePlace list={list} panel={{ref: setHost, isOpen}} />}
+        sideLabel={list && 'Category details'}
       />
       <MerchantLayer
         id={search.merchant}
@@ -329,7 +319,7 @@ function CategoryMerchants({
   category: BankTransactionCategoryFilterValue;
   range: {from: string; to: string} | null;
   opened: string | undefined;
-  linkTo: (merchantId: string) => Pick<LinkProps, 'to' | 'params' | 'search'>;
+  linkTo: (merchantId: string) => PageLink;
 }) {
   const {data, isPending, isPlaceholderData, error, refetch} = useGetMerchants(
     '',
@@ -354,9 +344,7 @@ function CategoryMerchants({
       return (
         <div aria-busy='true'>
           <LoadingLabel>Loading merchants</LoadingLabel>
-          <ul aria-hidden='true' className='-mx-4 -mb-2 divide-y divide-border/60'>
-            <TileRowsSkeleton count={TOP} />
-          </ul>
+          <RowBones count={TOP} />
         </div>
       );
     }

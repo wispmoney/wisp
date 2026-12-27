@@ -4,7 +4,7 @@ import type {MouseEventHandler, ReactNode, RefObject} from 'react';
 import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {LineBone} from '@/components/core/line-bone';
+import {BoneOver, LineBone} from '@/components/core/line-bone';
 
 import {barPath} from './bar-shapes';
 import {
@@ -32,6 +32,7 @@ type BarsFrameProps = BarsLook & {
   bar?: PeriodBar;
   at?: number;
   isLoading?: boolean;
+  isGrey?: boolean;
   soFar?: boolean;
   linkRef?: RefObject<HTMLAnchorElement | null>;
   onTable?: MouseEventHandler<HTMLButtonElement>;
@@ -49,6 +50,7 @@ export function BarsFrame({
   bar,
   at = 0,
   isLoading = false,
+  isGrey = false,
   soFar = false,
   linkRef,
   onTable,
@@ -63,11 +65,16 @@ export function BarsFrame({
   const widest: PeriodBar = {
     key: 'widest',
     tick: '',
-    name: by === 'week' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
+    name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
     link: linkLabel ? {to: '/'} : undefined,
   };
+  const openTable = (
+    <Button variant='text' disabled={!onTable} onClick={onTable}>
+      {PERIODS[by].title}
+    </Button>
+  );
   return (
     <div className='@container font-text'>
       <HoldRoom
@@ -98,15 +105,15 @@ export function BarsFrame({
         >
           <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
         </HoldRoom>
-        <Button variant='text' disabled={!onTable} onClick={onTable}>
-          {PERIODS[by].title}
-        </Button>
+        {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
       </div>
     </div>
   );
 }
 
-export function LoadingBars({count, ...look}: BarsLook & {count: number}) {
+type LoadingBarsProps = BarsLook & {count: number; isGrey?: boolean};
+
+export function LoadingBars({count, ...look}: LoadingBarsProps) {
   return (
     <BarsFrame isLoading {...look}>
       <ChartRoom loadingIn={look.currency} bars={count} />

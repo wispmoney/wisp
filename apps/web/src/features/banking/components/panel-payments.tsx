@@ -1,4 +1,3 @@
-import type {LinkProps} from '@tanstack/react-router';
 import type {MouseEvent} from 'react';
 
 import {TextLink} from '@/components/core/button';
@@ -9,6 +8,7 @@ import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
+import type {PageLink} from '@/hooks/use-opener';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '../api/use-panel-payments';
@@ -16,8 +16,6 @@ import {formatBankTransactionCompactDate} from '../utils/formatters';
 import type {MainCurrency} from '../utils/transaction-lines';
 import {PaymentMark} from './merchant-mark';
 import {drawTransaction} from './transaction-drawing';
-
-type PageLink = Pick<LinkProps, 'to' | 'search'>;
 
 export function PanelPayments({
   title,

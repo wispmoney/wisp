@@ -1,5 +1,7 @@
 import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-router';
 
+import {onReaderInput} from './on-reader-input';
+
 export const PAGE_SCROLLER = '[data-page-scroller]';
 
 export function pageScroller(): HTMLElement | null {
@@ -28,21 +30,16 @@ export function keepInPlace(row: HTMLElement) {
     const moved = row.getBoundingClientRect().top - top;
     if (row.isConnected && Math.abs(moved) > 1) pageScroller()?.scrollBy(0, moved);
   });
-  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-  const startedAt = performance.now();
-  const onInput = (event: Event) => {
-    if (event.timeStamp > startedAt) stop();
-  };
   const stop = () => {
     window.clearTimeout(timer);
     observer.disconnect();
-    for (const event of events) window.removeEventListener(event, onInput);
+    stopListening();
     stopKeeping = null;
   };
+  const stopListening = onReaderInput(stop);
   const timer = window.setTimeout(stop, 1000);
   stopKeeping = stop;
   observer.observe(pageScroller()?.firstElementChild ?? document.body);
-  for (const event of events) window.addEventListener(event, onInput, {passive: true});
 }
 
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {

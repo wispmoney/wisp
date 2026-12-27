@@ -10,10 +10,9 @@ import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {hasPeriods} from '../utils/merchant-facts';
 import {
   type MerchantInterval,
-  PERIODS_SHOWN,
-  WEEKS_ON_PHONES,
   periodBars,
   periodTotal,
+  periodsShown,
 } from '../utils/merchant-periods';
 
 export function useMerchantPeriods(
@@ -29,7 +28,7 @@ export function useMerchantPeriods(
   const isShown = merchant !== undefined && hasPeriods(merchant);
   const query = useGetMerchantPeriods(id, interval, today, isShown);
   const failure = useHeldFailure(query, {scope: interval});
-  const count = interval === 'week' && !wide ? WEEKS_ON_PHONES : PERIODS_SHOWN[interval];
+  const count = periodsShown(interval, wide);
   const periods =
     query.data && accepted(query.data.baseCurrency) ? query.data.periods.slice(-count) : undefined;
   const picked = periods?.find(({start}) => start === pickedStart);

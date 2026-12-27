@@ -5,12 +5,14 @@ import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
 import {FailedLoad} from '@/components/core/failed-load';
+import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
-import {Tabs} from '@/components/core/tabs';
+import {Tabs, TabsBone} from '@/components/core/tabs';
+import {useWide} from '@/components/core/use-wide';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
-import {type MerchantInterval, periodSeries} from '../utils/merchant-periods';
+import {type MerchantInterval, SPENT, periodSeries, periodsShown} from '../utils/merchant-periods';
 
 const INTERVALS = [
   {value: 'week', label: 'Week'},
@@ -18,11 +20,13 @@ const INTERVALS = [
   {value: 'year', label: 'Year'},
 ];
 
+const LINK_LABEL = 'Show transactions';
+
 const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => ({
   by: interval,
   series: periodSeries(merchant),
   currency: merchant.baseCurrency,
-  linkLabel: 'Show transactions',
+  linkLabel: LINK_LABEL,
 });
 
 const captionOf = ({interval, bars = []}: MerchantPeriodsRead) =>
@@ -55,7 +59,7 @@ export function MerchantOverTime({
     );
   };
   return (
-    <PropertyGroup title='Over time' data-over-time=''>
+    <PropertyGroup title='Over time'>
       <div className='pb-2.5'>
         <Tabs
           label='Group by'
@@ -88,6 +92,31 @@ export function MerchantOverTime({
           )}
         </ChartStage>
       </div>
+    </PropertyGroup>
+  );
+}
+
+export function OverTimeBones({
+  interval,
+  currency,
+}: {
+  interval: MerchantInterval;
+  currency: string;
+}) {
+  const wide = useWide();
+  return (
+    <PropertyGroup title={<WordBone className='w-20' />}>
+      <div className='pb-2.5'>
+        <TabsBone />
+      </div>
+      <LoadingBars
+        isGrey
+        by={interval}
+        count={periodsShown(interval, wide)}
+        series={[SPENT]}
+        currency={currency}
+        linkLabel={LINK_LABEL}
+      />
     </PropertyGroup>
   );
 }
