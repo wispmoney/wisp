@@ -463,9 +463,10 @@ test('a payment on a category’s page shows its note and tags at the height of 
   page,
   bankData,
 }) => {
+  const DELI = 'Example Deli and Bakery by the Old Harbour';
   await bankData(
     withRows(cashFlowBankData(), paid('2026-09-15', '-8.00', 'Example Bakery', 'GROCERIES'), {
-      ...paid('2026-09-15', '-9.00', 'Example Deli', 'GROCERIES'),
+      ...paid('2026-09-15', '-9.00', DELI, 'GROCERIES'),
       note: 'Shared dinner',
       tags: [
         {name: 'Garden party', color: 'blue'},
@@ -475,7 +476,7 @@ test('a payment on a category’s page shows its note and tags at the height of 
   );
   await page.clock.setFixedTime(HOME_NOW);
   const rows = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
-  const signed = rows.filter({hasText: 'Example Deli'}).first();
+  const signed = rows.filter({hasText: DELI}).first();
   const plain = rows.filter({hasText: 'Example Bakery'}).first();
   for (const [width, tags] of [
     [1440, 'Garden party+1'],
@@ -486,7 +487,7 @@ test('a payment on a category’s page shows its note and tags at the height of 
     await page.setViewportSize({width, height: 900});
     await page.goto(GROCERIES);
     await expect(signed.getByRole('link')).toHaveAccessibleName(
-      /^Example Deli.*, note: Shared dinner, tagged Garden party, Shared /,
+      /^Example Deli and Bakery by the Old Harbour.*, note: Shared dinner, tagged Garden party, Shared /,
     );
     for (const at of [atUsualText, atLargeText])
       await at(page, async () => {
