@@ -266,6 +266,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	async function joinedNextToAnotherBank(sync: Sync) {
 		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
 		await first.sync({...MARCH, booked: '500.00'});
+		await first.sync({on: '2020-07-10', payments: [['2020-07-05', '20.00']], booked: '700.00'});
 		await first.remove().expect(204);
 		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
 		await second.sync(sync);
@@ -284,10 +285,10 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		});
 
 		expect(alone).toMatchObject([{total: '500.00'}]);
-		expect(await balancesOn(agent, ['2020-02-05', '2020-03-01', '2020-06-01', '2020-09-10'])).toEqual({
+		expect(await balancesOn(agent, ['2020-02-05', '2020-03-01', '2020-08-01', '2020-09-10'])).toEqual({
 			'2020-02-05': '530.00',
 			'2020-03-01': '580.00',
-			'2020-06-01': null,
+			'2020-08-01': null,
 			'2020-09-10': '900.00',
 		});
 	});
@@ -302,7 +303,8 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		expect(alone).toMatchObject([{total: null, unknownBalances: 0, accounts: [{ownBalance: '500.00'}]}]);
 		expect(await on('2020-02-05')).toEqual([null, 0, '530.00']);
 		expect(await on('2020-03-01')).toEqual(['80.00', 0, '500.00']);
-		expect(await on('2020-06-01')).toEqual(['80.00', 0, undefined]);
+		expect(await on('2020-04-01')).toEqual(['80.00', 0, null]);
+		expect(await on('2020-08-01')).toEqual(['80.00', 0, undefined]);
 		expect(await on('2020-09-10')).toEqual(['100.00', 0, undefined]);
 	});
 
