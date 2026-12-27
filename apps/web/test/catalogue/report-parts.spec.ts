@@ -57,6 +57,25 @@ const placesIn = (part: Locator) =>
     }),
   );
 
+const readingPlaces = (part: Locator) =>
+  part.locator('[data-chart-reading]').evaluate(async (reading) => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const startOf = (element: Element) => {
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const words = document.createRange();
+      words.selectNodeContents(texts.nextNode()!);
+      const {x, y} = words.getClientRects()[0];
+      return `${Math.round(x)}, ${Math.round(y)}`;
+    };
+    const {x, y, width, height} = reading.getBoundingClientRect();
+    return [
+      `reading ${[x, y, width, height].map(Math.round).join()}`,
+      `name ${startOf(reading.querySelector('p > span')!)}`,
+      ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
+      ...[...reading.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
+    ];
+  });
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
@@ -205,6 +224,37 @@ test.describe('reading a chart', () => {
       await expect(reading).not.toContainText(before);
       await page.mouse.wheel(0, 40);
       await expect(reading).toContainText(before);
+    });
+
+  for (const [text, atText] of [
+    ['usual text', atUsualText],
+    ['150% text', atLargeText],
+  ] as const)
+    test(`pointing along the bars moves no name, amount or link above them, at ${text}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1000, height: 722});
+      await openCatalogue(page, {sections: ['period-bars']});
+      await atText(page, async () => {
+        for (const [state, figures, widths] of [
+          ['Every state', 1, [300, 480]],
+          ['Twelve months, money out and in', 2, [480]],
+          ['Twenty-six weeks', 1, [480]],
+        ] as const)
+          for (const width of widths) {
+            const part = bars(page, state);
+            await part.evaluate((element, px) => (element.style.width = `${px}px`), width);
+            const chart = slider(part);
+            const at = await inside(chart);
+            const count = Number(await chart.getAttribute('aria-valuemax'));
+            const places = new Set<string>();
+            for (let bar = 0; bar < count; bar++) {
+              await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
+              for (const place of await readingPlaces(part)) places.add(place);
+            }
+            expect([...places].sort(), `${state}, ${width} px`).toHaveLength(figures + 3);
+          }
+      });
     });
 
   test('a pen held over a chart reads nothing until it touches it', async ({page}) => {

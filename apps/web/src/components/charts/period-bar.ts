@@ -65,6 +65,24 @@ export function figuresOf(
   ].map(({label, value}) => ({label, words: wordsOf(value, currency)}));
 }
 
+export const namesByWidth = (bars: readonly PeriodBar[]) => [
+  ...new Set(bars.map((bar) => nameOf(bar).replace(/\d/g, '0'))),
+];
+
+export const longestFigures = (
+  bars: readonly Known[],
+  {series, beside, currency}: Omit<FiguresOfBar, 'at'>,
+) =>
+  [
+    ...series.map(({label}, i) => ({label, values: bars.map(({values}) => values[i])})),
+    ...beside,
+  ].map(({label, values}) => ({
+    label,
+    longest: [...new Set([Math.min(...values), Math.max(...values)].filter(Number.isFinite))].map(
+      (value) => wordsOf(value, currency),
+    ),
+  }));
+
 export const edgeOf = (state: BarState) => (state === 'complete' ? 0 : BAR_EDGE);
 
 export function barLook(state: BarState, tone: BarSeries['tone'], ids: string) {
