@@ -1,4 +1,4 @@
-import type {BankImportPreview, BankImportSummary} from '@wisp/contracts';
+import type {BankImportPreview, BankImportPreviewOutcome, BankImportSummary} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {In} from 'typeorm';
 
@@ -21,6 +21,27 @@ describe('Bank import preview', () => {
 
 	const previewFiles = (agent: TestAgent, files: Buffer[], fields: Record<string, string> = {}) =>
 		sendFiles(agent, '/bank-imports/preview', files, fields);
+
+	const COUNT_OF = {
+		add: 'rowsAdded',
+		already_present: 'rowsAlreadyPresent',
+		doubtful: 'rowsDoubtful',
+		not_in_bank: 'rowsNotInBank',
+	} as const satisfies Record<BankImportPreviewOutcome, keyof BankImportPreview>;
+
+	function expectRowsAsCounted({accounts, rows}: BankImportPreview) {
+		for (const [index, account] of accounts.entries()) {
+			const own = rows.filter((row) => row.account === index);
+			for (const [outcome, count] of Object.entries(COUNT_OF)) {
+				expect([outcome, own.filter((row) => row.outcome === outcome).length]).toEqual([
+					outcome,
+					account[count],
+				]);
+			}
+		}
+		const days = rows.map(({date}) => date);
+		expect(days).toEqual([...days].sort().reverse());
+	}
 
 	async function written(ownerId: string) {
 		const {connections, bankAccounts, imports, doubtfulRows, misses} = importTables();
@@ -82,13 +103,24 @@ describe('Bank import preview', () => {
 					imported: true,
 				}),
 			],
+			rows: expect.any(Array),
 		});
-		const {rowCount, rowsAdded, accounts: found} = preview.body as BankImportPreview;
+		const {rowCount, rowsAdded, accounts: found, rows} = preview.body as BankImportPreview;
+		expectRowsAsCounted(preview.body);
 		expect(rowCount).toBe(found.reduce((total, account) => total + account.rowCount, 0));
 		expect(rowsAdded).toBe(rowCount);
 		expect(await written(ownerId)).toEqual(nothing);
 
 		const imported = await importFiles(agent, [ARCHIVE], {bankId: 'abn-amro'}).expect(201);
+		const added = await ownerRows(ownerId);
+		const shown = (row: {date: string | null; name: string; amount: string}) =>
+			`${row.date} ${row.name} ${Number(row.amount)}`;
+		expect(
+			rows
+				.filter((row) => row.account === 0)
+				.map(shown)
+				.sort(),
+		).toEqual(added.map((row) => shown({...row, name: row.displayDescription})).sort());
 		const [account] = (imported.body as BankImportSummary).accounts;
 		expect(account).toMatchObject({name: 'NL91 ABNA 0417 1643 00', created: true});
 		await agent
@@ -127,6 +159,7 @@ describe('Bank import preview', () => {
 					dateTo: '2026-03-04',
 				},
 			],
+			rows: rows.filter((row) => row.account === 0).map((row) => ({...row, outcome: 'already_present'})),
 		} satisfies BankImportPreview);
 		expect(await written(ownerId)).toEqual(after);
 	});
@@ -181,6 +214,16 @@ describe('Bank import preview', () => {
 		expect(preview.accounts).toEqual([
 			expect.objectContaining({id: synced.id, bankName: 'Example Bank', imported: false, ...counts}),
 		]);
+		expectRowsAsCounted(preview);
+		expect(preview.rows.map(({date, amount, outcome}) => [date, Number(amount), outcome])).toEqual(
+			expect.arrayContaining([
+				['2026-12-05', -6, 'add'],
+				['2026-12-04', -30, 'doubtful'],
+				['2026-10-06', -20, 'already_present'],
+				['2026-10-05', -8, 'not_in_bank'],
+			]),
+		);
+		expect(preview.rows).toHaveLength(7);
 		expect(await written(ownerId)).toEqual(nothing);
 
 		const summary = (await importFiles(agent, [file, repeat]).expect(201)).body as BankImportSummary;
@@ -229,6 +272,7 @@ describe('Bank import preview', () => {
 		expect(preview.rowCount).toBe(8);
 		expect(preview.accounts).toHaveLength(1);
 		expect(preview.accounts[0]).toMatchObject({id: null, rowCount: 8, rowsAdded: 8, rowsAlreadyPresent: 16});
+		expectRowsAsCounted(preview);
 
 		const summary = (await importFiles(agent, drop).expect(201)).body as BankImportSummary;
 		expect(summary).toMatchObject({rowsParsed: 24, rowsAdded: 8, rowsAlreadyPresent: 16});
@@ -241,6 +285,7 @@ describe('Bank import preview', () => {
 		expect(summary.accounts).toHaveLength(1);
 		const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
 		expect(preview.accounts[0]).toMatchObject({rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank});
+		expectRowsAsCounted(preview);
 		return {account: preview.accounts[0], summary};
 	}
 

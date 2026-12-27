@@ -145,7 +145,7 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
   // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
   return (
     <div className='pb-3.5 font-text'>
-      <p className='pb-2 text-copy text-pretty text-ink-quiet'>{copy.intro}</p>
+      <p className='pb-2 text-copy text-balance text-ink-quiet'>{copy.intro}</p>
       {groups.length > 1 && (
         <p className='pb-2 text-detail text-ink-quiet tabular-nums'>
           {countLine(neverSentCount(summary, kind), groupsLeft.length, copy)}

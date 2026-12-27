@@ -208,12 +208,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     return (
       <>
         <UpcomingFrame panel={side}>
-          <FailedLoad
-            size='page'
-            showsCode
-            title="Couldn't load recurring payments"
-            failure={failure}
-          />
+          <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
         </UpcomingFrame>
         {panel}
       </>

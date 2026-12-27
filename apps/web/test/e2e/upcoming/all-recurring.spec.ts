@@ -117,12 +117,17 @@ for (const width of [390, 1440])
       }
     });
 
-    test('a bill hidden here leaves Home at once, and Undo there brings it back', async ({
+    test('a bill hidden here leaves Home and its rows there at once, and Undo there brings it back', async ({
       page,
     }) => {
       await page.goto('/');
       const standsOut = section(page, STANDS_OUT);
       await expect(standsOut).toContainText(STREAMING);
+      const paid = section(page, 'Latest transactions')
+        .getByRole('link', {name: new RegExp(`^${STREAMING}`)})
+        .first();
+      await page.reload();
+      await expect(paid).toHaveAccessibleName(/, recurring payment/);
       await page.getByRole('link', {name: 'Upcoming', exact: true}).click();
       await showAllRecurring(page);
       await openListedSeries(page, STREAMING);
@@ -134,7 +139,9 @@ for (const width of [390, 1440])
         await page.getByRole('link', {name: 'Home', exact: true}).click();
         await expect(section(page, 'Latest transactions')).toBeVisible();
         await expect(standsOut.getByText(STREAMING)).toHaveCount(0);
+        await expect(paid).not.toHaveAccessibleName(/, recurring payment/);
         await notice(page).undo.click();
+        await expect(paid).toHaveAccessibleName(/, recurring payment/);
         await expect(standsOut).toContainText(STREAMING);
         await expect(notice(page).root).toContainText('Counted as recurring again.');
         expect(release.held.length).toBeGreaterThan(0);

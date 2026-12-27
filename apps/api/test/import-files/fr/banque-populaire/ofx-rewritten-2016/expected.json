@@ -12,6 +12,7 @@
 				"date": "2016-02-24",
 				"amount": "88384.50"
 			},
+			"periodThrough": "2015-12-05",
 			"rows": [
 				{
 					"bookingDate": "2015-12-04",

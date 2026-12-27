@@ -10,6 +10,7 @@
 			"entriesSkipped": 0,
 			"openingBalance": null,
 			"closingBalance": null,
+			"periodThrough": "2026-03-06",
 			"rows": [
 				{
 					"bookingDate": "2026-03-09",
@@ -56,6 +57,7 @@
 			"entriesSkipped": 0,
 			"openingBalance": null,
 			"closingBalance": null,
+			"periodThrough": "2026-03-31",
 			"rows": [
 				{
 					"bookingDate": "2026-03-31",

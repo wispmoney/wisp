@@ -26,6 +26,7 @@ export function PreviewRow({
           'relative grid min-h-preview-row items-center gap-x-row-gap py-1 font-text text-preview text-ink',
           COLUMNS.plain,
           NARROW.row,
+          NARROW.besideMark,
         )}
       >
         <span className={cn('flex min-w-0 items-center gap-row-gap', NARROW.text, NARROW.mark)}>
@@ -35,7 +36,7 @@ export function PreviewRow({
             <span
               data-detail
               className={cn(
-                'mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet',
+                'mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet',
                 NARROW.detail,
                 NARROW.detailTakesRoom,
               )}

@@ -113,6 +113,7 @@ function LineSpecimen({
   running?: boolean;
 }) {
   const [read, setRead] = useState<number | null>(null);
+  const [pointed, setPointed] = useState<number | null>(null);
   const at = read ?? rest;
   const point = points[at];
   const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
@@ -121,6 +122,8 @@ function LineSpecimen({
     <LineChart
       points={points}
       at={at}
+      pointed={pointed}
+      onPoint={setPointed}
       isPicked={read !== null}
       currency='EUR'
       pageStep={7}

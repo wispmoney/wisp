@@ -84,12 +84,13 @@ export function CategoryTransactions({
   );
   const failure = useHeldFailure(pages);
   const {refetch} = pages;
-  const listedWith = useRef(months);
+  const asked = JSON.stringify([filters, hasUncounted]);
+  const listedWith = useRef({months, asked});
   useEffect(() => {
-    if (listedWith.current === months) return;
-    listedWith.current = months;
-    void refetch();
-  }, [months, refetch]);
+    const before = listedWith.current;
+    listedWith.current = {months, asked};
+    if (before.months !== months && before.asked === asked) void refetch();
+  }, [months, asked, refetch]);
   const transactions = [
     ...new Map(
       (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
@@ -102,7 +103,7 @@ export function CategoryTransactions({
   const rows = () => {
     const isUnsure = transactions.length === 0 && uncounted.count === undefined;
     const unread = pages.data ? isUnsure && uncounted.failure : failure;
-    if (unread) return <FailedLoad showsCode title="Couldn't load transactions" failure={unread} />;
+    if (unread) return <FailedLoad title="Couldn't load transactions" failure={unread} />;
     if (!pages.data || isUnsure)
       return (
         <div aria-busy>

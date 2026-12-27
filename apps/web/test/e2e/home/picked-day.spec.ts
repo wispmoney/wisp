@@ -130,6 +130,46 @@ for (const [way, pick] of Object.entries(WAYS))
     await expect(home(page).latest).toHaveAccessibleName('Up to 31 Oct');
   });
 
+test("pointing at a day reads it with everything in the chart's section, and only a press takes the sections below and the address to it", async ({
+  page,
+  bankData,
+}) => {
+  await bankData(HISTORY);
+  await recordPlaces(page);
+  await page.goto('/?period=2026-10-01');
+  const {chart, countedDays, dayPin, figure, flow, latest, onlyDay, reset, spending} = home(page);
+  await expect(figure).toHaveText('€1,126.00');
+  await expectLoaded(page.getByRole('main'));
+  const asked = recordQueries(page, /./).all;
+  await page.evaluate(() => window.__placed.clear());
+
+  await page.mouse.move(...(await across(page, 8)));
+  await expect(figure).toHaveText('€1,097.00');
+  await expect(dayPin).toHaveText('8 Oct');
+  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+  await expect(flow('Income')).toHaveText('Income€0.00');
+  await expect(flow('Left over')).toHaveText('Left over by then-€1,097.00');
+  await nextFrames(page);
+  await expect(countedDays).toHaveText('1 – 31 Oct');
+  await expect(latest).toHaveAccessibleName('Up to 31 Oct');
+  await expect(chart).toHaveAttribute('aria-valuetext', /^31 October/);
+  await expect(reset).toHaveCount(0);
+  await spending.getByRole('heading').hover();
+  await expect(figure).toHaveText('€1,126.00');
+  await expect(flow('Income')).toHaveText('Income€2,500.00');
+  await expect(page).toHaveURL('/?period=2026-10-01');
+  expect(await movedPlaces(page)).toEqual([]);
+  expect(asked).toEqual([]);
+
+  await page.mouse.click(...(await across(page, 8)));
+  await expect(countedDays).toHaveText('1 – 8 Oct');
+  await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
+  await page.mouse.move(...(await across(page, 12)));
+  await expect(flow('Income')).toHaveText('Income€2,500.00');
+  await onlyDay.hover();
+  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+});
+
 test("the transactions follow the picked day: that day's first, with their dates standing out, and a day without any says so", async ({
   page,
   bankData,

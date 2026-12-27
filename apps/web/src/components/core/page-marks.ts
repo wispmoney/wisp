@@ -42,15 +42,55 @@ const followLayers = (listener: () => void) => {
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
 
-const pageFeet = new Map<HTMLElement, {isInView: boolean}>();
+const marksFootCovers = (covers: boolean) =>
+  document.documentElement.toggleAttribute('data-foot-covers', covers);
+
+function overlaps(content: Element, foot: HTMLElement) {
+  const [under, over] = [content, foot].map((element) => element.getBoundingClientRect());
+  return under.bottom > over.top + 1 && under.right > over.left && under.left < over.right;
+}
+
+export function marksWhatFootCovers(foot: HTMLElement | null) {
+  if (!foot) return;
+  const scroller = foot.closest<HTMLElement>('[data-page-scroller]')!;
+  const mark = () => {
+    const covers = [...foot.parentElement!.children].some(
+      (part) => part !== foot && overlaps(part, foot),
+    );
+    foot.toggleAttribute('data-covers', covers);
+    marksFootCovers(covers);
+  };
+  const followScroll = () => {
+    foot.toggleAttribute('data-scrolled', true);
+    mark();
+  };
+  mark();
+  const sizes = new ResizeObserver(mark);
+  for (const part of [foot, foot.parentElement!, scroller]) sizes.observe(part);
+  scroller.addEventListener('scroll', followScroll, {passive: true});
+  return () => {
+    sizes.disconnect();
+    scroller.removeEventListener('scroll', followScroll);
+    marksFootCovers(false);
+  };
+}
+
+const pageFeet = new Map<HTMLElement, {shownPart: number}>();
+
+export const isInPinnedFoot = (element: Element) =>
+  [...pageFeet.keys()].some(
+    (foot) => foot.contains(element) && getComputedStyle(foot).position === 'sticky',
+  );
+
+const EVERY_TWENTIETH = Array.from({length: 21}, (_, step) => step / 20);
 let footViews: IntersectionObserver | undefined;
 let footSizes: ResizeObserver | undefined;
 
 function measureFeet() {
   const root = document.documentElement;
-  const shown = [...pageFeet].flatMap(([foot, {isInView}]) => (isInView ? [foot] : []));
-  const height = shown.reduce((sum, foot) => sum + foot.offsetHeight, 0);
-  const bottoms = shown.map((foot) => parseFloat(getComputedStyle(foot).bottom) || 0);
+  const shown = [...pageFeet].filter(([, {shownPart}]) => shownPart > 0);
+  const height = shown.reduce((sum, [foot, {shownPart}]) => sum + foot.offsetHeight * shownPart, 0);
+  const bottoms = shown.map(([foot]) => parseFloat(getComputedStyle(foot).bottom) || 0);
   const below = bottoms.length > 0 ? Math.min(...bottoms) : 0;
   root.toggleAttribute('data-page-foot', pageFeet.size > 0);
   root.style.setProperty('--page-foot', `${height + below}px`);
@@ -59,15 +99,15 @@ function measureFeet() {
 function followViews(changes: IntersectionObserverEntry[]) {
   for (const {target, intersectionRatio} of changes)
     if (pageFeet.has(target as HTMLElement))
-      pageFeet.set(target as HTMLElement, {isInView: intersectionRatio > 0});
+      pageFeet.set(target as HTMLElement, {shownPart: intersectionRatio});
   measureFeet();
 }
 
 export function marksPageFoot(foot: HTMLElement | null) {
   if (!foot) return;
   footSizes ??= new ResizeObserver(measureFeet);
-  footViews ??= new IntersectionObserver(followViews, {threshold: [0, 0.01]});
-  pageFeet.set(foot, {isInView: true});
+  footViews ??= new IntersectionObserver(followViews, {threshold: EVERY_TWENTIETH});
+  pageFeet.set(foot, {shownPart: 1});
   footSizes.observe(foot);
   footViews.observe(foot);
   measureFeet();

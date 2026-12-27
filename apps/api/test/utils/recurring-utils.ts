@@ -1,5 +1,6 @@
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {
+	BankTransaction,
 	BankTransactionRecurring,
 	RecurringExpectedPayments,
 	RecurringSeries,
@@ -72,6 +73,16 @@ export function recurringOf(agent: TestAgent) {
 		if (body.total !== ids.length) throw new Error(`The series lists ${ids.length} of its ${body.total} payments.`);
 		return ids.sort();
 	};
+	const recurringRows = async (pageSize = 50) => {
+		const {body} = await agent
+			.get('/bank-transactions')
+			.query({pagination: {pageIndex: 0, pageSize}})
+			.expect(200);
+		return (body.transactions as BankTransaction[])
+			.filter(({recurring}) => recurring)
+			.map(({id}) => id)
+			.sort();
+	};
 	const expenses = async (asOf?: string) => (await lists(asOf)).expenses;
 	return {
 		lists,
@@ -84,6 +95,7 @@ export function recurringOf(agent: TestAgent) {
 			agent.patch(`/recurring-series/${key}/cancelled`).send({cancelledOn, answered}),
 		link: (key: string, linked: boolean) => agent.patch(`/recurring-series/${key}/continuation`).send({linked}),
 		drill,
+		recurringRows,
 		detail: async (transactionId: string, asOf = AS_OF) =>
 			(
 				await agent

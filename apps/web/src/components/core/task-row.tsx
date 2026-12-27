@@ -19,9 +19,11 @@ export function TaskRow({icon, urgent = false, title, detail, action, onClose}: 
       <Mark icon={icon} tone={urgent ? 'var(--color-attention)' : undefined} />
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5'>
         <div className='min-w-0 flex-[1_1_9rem]'>
-          <p className='text-pretty wrap-anywhere'>{title}</p>
+          <p className='text-balance wrap-anywhere'>{title}</p>
           {detail && (
-            <p className='mt-0.75 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
+            <p className='mt-0.75 text-detail text-balance wrap-anywhere text-ink-quiet'>
+              {detail}
+            </p>
           )}
         </div>
         {(action ?? onClose) && (

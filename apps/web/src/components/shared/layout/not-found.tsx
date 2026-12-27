@@ -12,7 +12,7 @@ export function NotFound() {
       icon={<Compass />}
       title="This page doesn't exist"
       detail='The link may be old or mistyped.'
-      note={`404 · ${pathname}`}
+      note={pathname}
       action={
         <ButtonLink to='/' width='content'>
           Back to Home

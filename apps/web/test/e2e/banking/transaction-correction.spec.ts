@@ -599,7 +599,7 @@ function recordMerchantPages(page: Page) {
   return pages;
 }
 
-test('merchant history lists every transaction at the merchant, loads more under a finger, and opens one', async ({
+test('merchant history lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
   page,
   bankData,
   browserName,
@@ -607,12 +607,16 @@ test('merchant history lists every transaction at the merchant, loads more under
   const {bankAccounts} = await bankData({
     accounts: [
       {
-        transactions: Array.from({length: 45}, (_, index) =>
-          payment(
+        transactions: Array.from({length: 45}, (_, index) => ({
+          ...payment(
             new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10),
             `-${index + 1}.00`,
           ),
-        ),
+          ...(index === 0 && {
+            note: 'Half each',
+            tags: [{name: 'Example trip', color: 'blue' as const}],
+          }),
+        })),
       },
     ],
   });
@@ -635,7 +639,12 @@ test('merchant history lists every transaction at the merchant, loads more under
   expect(listed).toHaveLength(45);
   expect(new Set(listed)).toEqual(new Set(ids));
 
-  await details.history.filter({hasText: '-€1.00'}).getByRole('button').click();
+  const first = details.history.filter({hasText: '-€1.00'}).getByRole('button');
+  await expect(first).toHaveAccessibleName(/^1 Oct 2026 , note: Half each, tagged Example trip /);
+  await expect(
+    first.locator('[data-sign=note], [data-sign=tags]').filter({visible: true}),
+  ).toHaveCount(2);
+  await first.click();
   await expect(details.step).toHaveText('Transaction');
   await expect(details.amount).toHaveText('-€1.00');
 });

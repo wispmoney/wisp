@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
-import {FileQuestion} from 'lucide-react';
+import {Clock, FileQuestion} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
@@ -16,13 +16,17 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
+import {NoteSign} from '@/features/banking/components/row-signs';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
+  isPendingBankTransaction,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
@@ -40,6 +44,8 @@ import {
   inTotalsLabel,
   isMovement,
   messageText,
+  movementLabel,
+  saysMoreInTotals,
 } from '../../utils/details';
 import type {Step} from './transaction-details';
 
@@ -110,13 +116,19 @@ export function DetailsStep({
   onOpenTransaction: (id: string) => void;
 }) {
   const movement = isMovement(transaction);
-  const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
   const account = useActiveBankAccounts().accountNameOf(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
   const message = detailsMessage({...correction, online: useIsOnline(), hint});
+  const canChoose =
+    transaction.financialEventType !== 'CURRENCY_EXCHANGE' && !transaction.bankAccountHidden;
+  const totals = {
+    'data-testid': 'transaction-in-totals',
+    'data-opens': 'totals',
+    ...(canChoose && {onClick: () => onStep('totals')}),
+  };
   const undoing = correction.undo.kind === 'undoing';
   return (
     <>
@@ -138,9 +150,23 @@ export function DetailsStep({
             </span>
           }
           title={title}
-          caption={[formatBankTransactionDate(transaction.date), account]
-            .filter(Boolean)
-            .join(' · ')}
+          caption={
+            <>
+              {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
+              {isPendingBankTransaction(transaction) && (
+                <>
+                  {' · '}
+                  <span className='whitespace-nowrap'>
+                    <Clock
+                      aria-hidden
+                      className='mr-1 inline size-sign icon-stroke align-[-0.15em]'
+                    />
+                    {PENDING_SIGN}
+                  </span>
+                </>
+              )}
+            </>
+          }
           amount={
             <Figure
               size='figure'
@@ -155,7 +181,12 @@ export function DetailsStep({
         <PropertyGroup>
           {movement ? (
             <>
-              <PropertyRow label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
+              <PropertyRow
+                label='Type'
+                mark={<CategoryMark transaction={transaction} size='cell' />}
+                value={movementLabel(transaction)}
+                {...(!saysMoreInTotals(transaction) && totals)}
+              />
               <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
             </>
           ) : (
@@ -173,24 +204,30 @@ export function DetailsStep({
             label='Tags'
             data-testid='transaction-tags'
             data-opens='tags'
-            value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
+            {...(transaction.tags.length > 0
+              ? {
+                  look: 'labels' as const,
+                  value: transaction.tags.map((tag) => <TagLabel key={tag.id} tag={tag} />),
+                }
+              : {value: 'Add tag'})}
             onClick={() => onStep('tags')}
           />
           <PropertyRow
             label='Note'
             data-testid='transaction-note'
             data-opens='note'
-            value={transaction.note || 'Add note'}
-            oneLine
+            {...(transaction.note
+              ? {
+                  look: 'note' as const,
+                  mark: <NoteSign />,
+                  value: transaction.note,
+                }
+              : {value: 'Add note'})}
             onClick={() => onStep('note')}
           />
-          <PropertyRow
-            label='In totals'
-            data-testid='transaction-in-totals'
-            data-opens='totals'
-            value={inTotalsLabel(transaction)}
-            onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
-          />
+          {saysMoreInTotals(transaction) && (
+            <PropertyRow label='In totals' value={inTotalsLabel(transaction)} {...totals} />
+          )}
         </PropertyGroup>
         {!movement && <RecurringRow transaction={transaction} />}
         {!movement && transaction.merchantGroupId && (
@@ -343,7 +380,6 @@ export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
       <FailedLoad
         size='page'
         titleAs='h3'
-        showsCode
         title="Couldn't load this transaction"
         failure={failure}
       />

@@ -83,6 +83,8 @@ export type NormalizedStatement = {
 	openingBalance: StatementBalance | null;
 	/** CAMT.053: `CLBD`; MT940: `:62F:`/`:62M:`; OFX: `LEDGERBAL` dated on or after every entry. */
 	closingBalance: StatementBalance | null;
+	/** OFX: `DTEND`, or an earlier `DTASOF`. Only OFX dates its balance apart from its period. */
+	periodThrough?: string | null;
 	rows: NormalizedRow[];
 };
 

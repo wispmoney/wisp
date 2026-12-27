@@ -36,7 +36,7 @@ export function ChosenCategory({
         <span className='block font-display text-target text-ink'>
           {formatBankTransactionCategory(category)}
         </span>
-        <span className='mt-0.5 block text-detail text-pretty wrap-anywhere text-ink-quiet'>
+        <span className='mt-0.5 block text-detail text-balance wrap-anywhere text-ink-quiet'>
           {children}
         </span>
       </span>

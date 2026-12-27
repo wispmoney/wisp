@@ -530,16 +530,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', PAPER),
     },
     {sample: 'mark-older', both: {width: 36, height: 36}},
-    {
-      sample: 'mark-tag',
-      part: ':scope > *',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
-    },
   ],
   'Primary button': [
     {
@@ -1425,6 +1415,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Loading: [
+    {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -1724,12 +1715,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'search-tags',
-      part: '[role="option"] > :first-child',
-      both: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
     },
     {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
     {sample: 'choice-note', both: {height: 51}, wide: {height: 44}},
@@ -3365,6 +3352,47 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '6px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
+    {
+      sample: 'tooltip-row',
+      both: {height: 64},
+      wide: {height: 51},
+    },
+  ],
+  'Tags, notes and signs': [
+    {sample: 'property-tags', both: {height: 89.86}, wide: {height: 89.2}},
+    {
+      sample: 'property-note',
+      part: '.line-clamp-3',
+      both: {fontWeight: '400', textDecorationLine: 'none'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'tag-row',
+      part: '[data-tag-label]',
+      both: {height: 17, fontSize: 11.5, fontFamily: GEIST, borderRadius: '4.14px'},
+      light: {backgroundColor: '#efeced'},
+      dark: {backgroundColor: '#272628'},
+      lightWide: {backgroundColor: '#f0eeee'},
+      darkWide: {backgroundColor: '#2c2a2c'},
+    },
+    {sample: 'tag-details', part: '[data-tag-label]', both: {height: 23, fontSize: 13}},
+    {
+      sample: 'tag-choice',
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'tag-long', part: '[data-tag-label]', both: {width: 160, height: 23}},
+    ...['none', 'pending', 'recurring', 'note', 'tag', 'all', 'all-long'].map((state) => ({
+      sample: `signs-${state}`,
+      both: {height: 64},
+      wide: {height: 51},
+    })),
+    {
+      sample: 'signs-pending',
+      part: '[data-sign=pending]',
+      ...paint('color', INK_QUIET),
+    },
   ],
   'Negative button': [
     {
@@ -3495,9 +3523,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {paddingTop: 0, paddingLeft: 20.01},
       wide: {height: 0, paddingTop: 0, paddingLeft: 64},
     },
-    {sample: 'row-pending', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-pending', part: '[data-pending] > :last-child', ...paint('color', INK_QUIET)},
-    {sample: 'row-pending-long', both: {height: 64}, wide: {height: 51}},
     ...['initials', 'logo', 'unnamed'].map((state) => ({
       sample: `bank-mark-${state}`,
       part: ':scope > span',
@@ -3624,7 +3649,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
-    {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {
+      sample: 'step-hint',
+      part: 'p',
+      both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'balance'},
+    },
     {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
     {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
     {sample: 'step-hint-plain', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
@@ -3690,6 +3719,37 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'h1',
       both: {height: 310.38},
       wide: {height: 342.78},
+    },
+    {
+      sample: 'step-page-scrolls',
+      opener: 'step-page-scrolls-open',
+      part: '.step-foot',
+      both: {position: 'sticky', height: 110.27},
+      wide: {height: 104.27},
+    },
+    {
+      sample: 'step-page-scrolls',
+      opener: 'step-page-scrolls-open',
+      part: '.step-foot::before',
+      both: {opacity: '1'},
+    },
+    {
+      sample: 'step-page-busy',
+      opener: 'step-page-busy-open',
+      part: '.step-foot::before',
+      both: {opacity: '0'},
+    },
+    {
+      sample: 'step-page-scrolls',
+      opener: 'step-page-scrolls-open',
+      part: '.step-lead h1 + div',
+      both: {textWrapStyle: 'balance'},
+    },
+    {
+      sample: 'step-page-scrolls',
+      opener: 'step-page-scrolls-open',
+      part: '.step-body p',
+      both: {textWrapStyle: 'balance'},
     },
     {
       sample: 'step-page-side',

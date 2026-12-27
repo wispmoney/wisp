@@ -14,8 +14,8 @@ export const PART = 'breakdown';
 
 export type ReportRow = {
   key: string;
-  label: string;
-  mark: ReactNode;
+  label: ReactNode;
+  mark?: ReactNode;
   share?: string;
   detail?: string;
   amount: string;
@@ -34,7 +34,9 @@ type ReportRowsProps<Item> = {
 
 export function BreakdownText({children}: {children: ReactNode}) {
   return (
-    <p className='py-3 font-text text-detail text-pretty text-ink-quiet tabular-nums'>{children}</p>
+    <p className='py-3 font-text text-detail text-balance text-ink-quiet tabular-nums'>
+      {children}
+    </p>
   );
 }
 

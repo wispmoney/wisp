@@ -1,29 +1,10 @@
 import {tooManyRequestsMessage} from '@wisp/contracts';
 import {CloudOff, WifiOff} from 'lucide-react';
-import {useState} from 'react';
 
 import {DEVICE_OFFLINE} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError} from '@/utils/api';
-import {momentLabel} from '@/utils/day-labels';
 
 const isDeviceOffline = (error: unknown) => !navigator.onLine || error === DEVICE_OFFLINE;
-
-export function FailedAt() {
-  const [failedAt] = useState(() => Date.now());
-  return momentLabel(failedAt);
-}
-
-const failureKeys = new WeakMap<object, number>();
-let lastFailureKey = 0;
-export function failureKey(error: unknown) {
-  if (typeof error !== 'object' || error === null) return String(error);
-  let key = failureKeys.get(error);
-  if (key === undefined) {
-    key = ++lastFailureKey;
-    failureKeys.set(error, key);
-  }
-  return key;
-}
 
 export function rateLimitDescription(error: unknown) {
   if (!(error instanceof HttpError) || error.status !== 429) return undefined;
@@ -44,14 +25,12 @@ export function describeFailure(error: unknown) {
       offline: true,
       icon: WifiOff,
       description: 'This loads once the device is back online.',
-      code: null,
     } as const;
   if (error instanceof NetworkError || error == null)
     return {
       offline: false,
       icon: CloudOff,
       description: "The server can't be reached right now.",
-      code: 'No response',
     } as const;
   if (error instanceof HttpError)
     return {
@@ -61,7 +40,6 @@ export function describeFailure(error: unknown) {
         error.status >= 500
           ? 'The server had an error.'
           : (rateLimitDescription(error) ?? 'The server refused the request.'),
-      code: String(error.status),
     } as const;
   return {
     offline: false,

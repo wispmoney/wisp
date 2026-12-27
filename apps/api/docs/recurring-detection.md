@@ -105,13 +105,15 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 ## When the next payment is due
 
-Weekly and four-weekly payments are due a cycle after the last one. The others are due on the series' usual day of the month, the median of its payment days (`addCycles`, `calendarAnchorDay`):
+Weekly and four-weekly payments are due a cycle after the last one, others on the median of their payment days in the month (`addCycles`, `calendarAnchorDay`):
 
 - A short month moves the day only for that month: the 31st gives 28 February, then 31 March.
-- A payment a few days early still belongs to the month it was due in. Paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
-- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half. Until then the old day holds.
+- An early payment belongs to the month it was due: paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
+- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half.
 
-After its due date a series is late, and after `GRACE_DAYS` more it has ended (`atDate`). A later payment makes it active again and is stored as a restart, which also brings back a series the owner had hidden.
+After its due date a series is late, and `GRACE_DAYS` later it has ended (`atDate`). A later payment is a restart: active again, also when hidden.
+
+None is due in the account's missing days; one not ended before them moves past them (`outsideMissingDays`): it may be paid. A stopped bill stays listed one cycle longer at most.
 
 ## When two names are one merchant
 
@@ -141,8 +143,9 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 ## When the stored result is reused
 
-- Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; reads and the daily recompute fold notes without changing the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification adds a note in the same transaction when it changes a merchant's kind. `TRUNCATE` writes no note.
-- Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader reserves it while loading but computes and stores only after releasing its read connection.
+- Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; folding notes keeps the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification notes a changed kind in the same transaction. `TRUNCATE` writes no note.
+- Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader computes and stores only after releasing its read connection.
+- Lists mark recurring rows (`findRecurringAmong`) from the stored result, even outdated: detecting would delay the page.
 
 ## When the owner cancelled a bill
 

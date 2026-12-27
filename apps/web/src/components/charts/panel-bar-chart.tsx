@@ -165,7 +165,7 @@ export function PanelBarChart({
       {measurer}
       <div className='absolute inset-x-0 top-0 h-0 overflow-hidden'>{xMeasurer}</div>
       <ChartContainer
-        className={cn('aspect-auto w-full cursor-crosshair', PANEL_CHART_HEIGHTS[size])}
+        className={cn('aspect-auto w-full cursor-default', PANEL_CHART_HEIGHTS[size])}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
         role='img'
         aria-label={label}
