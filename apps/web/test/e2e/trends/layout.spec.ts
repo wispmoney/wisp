@@ -35,6 +35,7 @@ import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, merchantPanel, test} from '../../fixtures';
 import {fulfillJson, mockApi, mockBankConnections, worstCaseReply} from '../../utils/api-mocks';
+import {brokenWords} from '../../utils/broken-words';
 import {
   animationsSettled,
   atLargeText,
@@ -48,7 +49,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
+import {categorySpent, chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -303,18 +304,10 @@ async function pickPeriodFits(page: Page) {
 
 const panelBox = (page: Page) => page.getByRole('group', {name: 'Merchant', exact: true});
 
-async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
-  if (width > 320) await expectNoHorizontalOverflow(page);
-}
-
-async function expectCategoryDetailsPlaced(page: Page, spending: Locator, width: number) {
-  const main = await boxOf(spending);
-  const side = page.getByRole('complementary', {name: 'Category details'});
-  const merchants = page.getByRole('region', {name: 'Top merchants'});
-  await expect(side).toHaveCount(width >= 1000 ? 1 : 0);
-  const {x, y} = await boxOf(merchants);
-  if (width >= 1000) expect(x).toBeGreaterThan(main.x + main.width);
-  else expect(y).toBeGreaterThan(main.y + main.height);
+async function expectMerchantsPlaced(merchants: Locator, transactions: Locator, width: number) {
+  const [top, list] = [await boxOf(merchants), await boxOf(transactions)];
+  if (width >= 1000) expect(top.x).toBeGreaterThan(list.x + list.width);
+  else expect(list.y).toBeGreaterThan(top.y + top.height);
 }
 
 type Layout = {name: string; width: number; theme: 'light' | 'dark'};
@@ -417,13 +410,13 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   const {errors, capture} = await openLayout(page, layout);
   for (const address of [
     '/trends/categories/HOUSING_AND_UTILITIES',
-    '/trends/categories/HOUSING_AND_UTILITIES?period=all',
+    '/trends/categories/HOUSING_AND_UTILITIES?span=all',
   ]) {
     await page.goto(address);
     const spending = page.getByRole('region', {name: 'Spending'});
     const merchants = page.getByRole('region', {name: 'Top merchants'});
     const transactions = page.getByRole('region', {name: 'Transactions'});
-    await expect(spending.getByRole('list', {name: /^Spent per/})).toBeVisible();
+    await expect(categorySpent(page).bars).toBeVisible();
     await expect(merchants.getByRole('link', {name: /Example/}).first()).toBeVisible();
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
@@ -431,21 +424,32 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenAmounts(page)).toEqual([]);
     await expectPhoneTargets(page, width);
-    expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+    const inside = async () => {
+      expect.soft(await outside(spending, 'p, a span, button span, [role=slider]')).toEqual([]);
+      expect.soft(await outside(merchants, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await outside(transactions, 'li, li svg')).toEqual([]);
+    };
+    await inside();
+    const titleRow = page.getByTestId('page-title-row').filter({visible: true});
+    const main = await boxOf(spending);
+    const title = await boxOf(titleRow);
+    expect
+      .soft(title.x + title.width)
+      .toBeLessThanOrEqual(width < 1000 ? width : main.x + main.width);
     await atLargeText(page, async () => {
-      await expectFitsAtLargeTextUnlessNarrowest(page, width);
-      expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await inside();
+      expect.soft(await brokenWords(page.getByRole('heading'))).toEqual([]);
     });
-    expect.soft(await outside(merchants, 'a, a span:not([data-text])')).toEqual([]);
     const rowHeights = await transactions
       .getByRole('listitem')
       .evaluateAll((rows) => rows.map((row) => row.clientHeight));
-    expect.soft([...new Set(rowHeights)]).toEqual([60]);
+    expect.soft([...new Set(rowHeights)]).toEqual([width < 1000 ? 64 : 51]);
     const tiles = await transactions
       .getByTestId('merchant-logo-tile')
       .evaluateAll((all) => all.map((tile) => (tile as HTMLElement).offsetHeight));
-    expect.soft([...new Set(tiles)]).toEqual([36]);
-    await expectCategoryDetailsPlaced(page, spending, width);
+    expect.soft([...new Set(tiles)]).toEqual([width < 1000 ? 39 : 32]);
+    await expectMerchantsPlaced(merchants, transactions, width);
   }
   expect(errors).toEqual([]);
 }
@@ -473,6 +477,7 @@ const demoTrends = () =>
 
 for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
+    test.use({hasTouch: width < 640});
     const layout: Layout = {name: 'demo', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
@@ -517,7 +522,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
   });
 
   test.describe(`Trends fits worst-case data at ${width}px in ${theme}`, () => {
-    test.use(MOCKED);
+    test.use({...MOCKED, hasTouch: width < 640});
     const layout: Layout = {name: 'worst-case', width, theme};
 
     test.beforeEach(({page}) => mockWorstTrends(page));
@@ -570,19 +575,6 @@ for (const width of [1440, 320]) {
     await atLargeText(page, fits);
   });
 }
-
-const brokenWords = (text: Locator) =>
-  text.evaluate((element) => {
-    const node = element.firstChild!;
-    return [...node.textContent!.matchAll(/\p{L}+/gu)]
-      .filter(({0: word, index}) => {
-        const range = document.createRange();
-        range.setStart(node, index);
-        range.setEnd(node, index + word.length);
-        return range.getClientRects().length > 1;
-      })
-      .map(([word]) => word);
-  });
 
 const HUGE = '123456789.01';
 const LAST_DATE = '2026-10-28';
