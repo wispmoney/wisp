@@ -120,6 +120,33 @@ export const standingOutHome = () => {
   return data;
 };
 
+export const FULL_MONTH_NOW = new Date('2026-11-26T12:00:00.000Z');
+
+export const fullMonthHome = () => {
+  const through = '2026-11-26';
+  const data = standingOutHome();
+  const [main] = data.accounts;
+  main.transactionsFetchedThrough = through;
+  main.transactions = [
+    ...main.transactions!.filter(({category}) => category !== 'NEEDS_REVIEW'),
+    ...usualMonth('2026-11', 23).filter(
+      ({bookingDate}) => bookingDate! > '2026-11-03' && bookingDate! <= through,
+    ),
+    paid('2026-11-14', '-15.00', 'Example Mobile', 'SERVICES'),
+    ...['10', '17', '24'].map((day) => paid(`2026-11-${day}`, '-20.50', 'Example Gym', 'HEALTH')),
+  ];
+  data.syncedAt = `${through}T11:00:00.000Z`;
+  data.accounts.push(
+    ...['Second', 'Third', 'Fourth', 'Fifth'].map((name) => ({
+      name,
+      balance: '100.00',
+      transactionsFetchedThrough: through,
+      transactions: [paid('2024-12-01', '1.00', 'Example Interest', 'INCOME')],
+    })),
+  );
+  return data;
+};
+
 export const waitingToCategorize = (): TestBankDataRequest[] =>
   Array.from({length: 4}, (_, part) => ({
     syncedAt: '2026-11-05T11:00:00.000Z',
