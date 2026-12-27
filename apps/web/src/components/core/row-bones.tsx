@@ -22,7 +22,7 @@ export function BoneGrid({count, columns = 1, still = false, children}: BoneGrid
           <div
             key={index}
             data-bone-row
-            className='@container/rows flex min-h-row flex-col justify-center'
+            className='@container/rows relative flex min-h-row flex-col justify-center'
           >
             {children(index)}
           </div>

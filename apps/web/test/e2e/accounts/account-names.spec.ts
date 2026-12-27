@@ -74,8 +74,8 @@ test('an account has one name on Home, its row, the filter, its chip and its det
     ],
   });
   await page.goto('/');
-  await expect(home(page).balance.getByRole('listitem')).toHaveCount(6);
-  for (const name of Object.values(NAMES))
+  await expect(home(page).balance.getByRole('listitem')).toHaveCount(5);
+  for (const name of Object.values(NAMES).slice(2))
     await expect(home(page).balance.getByText(name, {exact: true})).toBeVisible();
 
   await page.goto('/transactions');

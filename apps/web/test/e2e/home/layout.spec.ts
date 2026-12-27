@@ -8,7 +8,13 @@ import type {
 } from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {HOME_NOW, homeBankData, standingOutHome} from '../../data/home-bank-data.data';
+import {
+  FULL_MONTH_NOW,
+  HOME_NOW,
+  fullMonthHome,
+  homeBankData,
+  standingOutHome,
+} from '../../data/home-bank-data.data';
 import {
   HOME_CONNECTION,
   HOME_REVIEW_COUNTS,
@@ -200,6 +206,34 @@ for (const {width, theme} of layouts) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const [width, height] of [
+  [1440, 900],
+  [1480, 687],
+])
+  test(`in a window of ${width} x ${height}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    await bankData(fullMonthHome());
+    await page.clock.setFixedTime(FULL_MONTH_NOW);
+    await page.goto('/');
+    const {balance, latest, section} = home(page);
+    const coming = section('Coming up');
+    await expect(latest.getByRole('listitem').first()).toContainText('Example Employer');
+    await expectLoaded(page);
+    await expect(section('Needs you')).toHaveCount(0);
+    for (const [part, rows] of [
+      [balance, 5],
+      [section('By category'), 6],
+      [section('Stands out this month'), 3],
+      [coming, 3],
+    ] as const)
+      await expect(part.getByRole('listitem')).toHaveCount(rows);
+    const [main, side] = [await boxOf(latest), await boxOf(coming)];
+    expect(main.y + main.height).toBeGreaterThan(side.y + side.height);
+  });
 
 test.describe('with worst-case data', () => {
   worstCaseData();
