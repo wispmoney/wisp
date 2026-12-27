@@ -346,7 +346,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
   });
 
-  test('the bank, its typed name and the currency of a column check survive leaving, and are what is saved', async ({
+  test('the typed bank name and the currency of a column check survive leaving, and are what is saved', async ({
     page,
   }) => {
     const api = await mockFileImport(page, {
@@ -355,16 +355,16 @@ test.describe('working out the columns of an unknown file, against a mocked colu
         refused({code: 'layout_unknown', file: 1}),
         created(importSummary({filesCount: 1, format: 'csv'})),
       ],
-      proposals: [proposed(layoutProposal({currencyNeeded: true}))],
+      proposals: [
+        proposed(layoutProposal({bankName: 'Example Regional Bank', currencyNeeded: true})),
+      ],
     });
-    await page.goto('/add-data?step=file');
-    const dialog = addDataPage(page).root;
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     const preview = dialog.getByRole('group', {name: 'Preview'});
     const bank = preview.getByLabel('Bank', {exact: true});
-    await bank.click();
-    await page.getByRole('option', {name: 'Other'}).click();
     await preview.getByLabel('Bank name').fill('Example Savings Bank');
     await preview.getByLabel('Currency').click();
     await page
@@ -420,7 +420,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
   });
 
-  test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked', async ({
+  test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked, which survives leaving', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -451,6 +451,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(banks.getByRole('radio', {name: 'ING'})).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(banks).toHaveCount(0);
+    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
+    await addDataPage(page).leave();
+    await reopenImport(page);
     await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);

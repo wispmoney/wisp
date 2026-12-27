@@ -36,7 +36,9 @@ export function DropArea({
       ) : (
         <FileUp aria-hidden className='size-6 icon-stroke text-action' />
       )}
-      <span className={cn('max-w-full text-nav-title', busy ? 'text-ink' : 'text-action')}>
+      <span
+        className={cn('max-w-full text-nav-title wrap-anywhere', busy ? 'text-ink' : 'text-action')}
+      >
         {title}
       </span>
       {hint && <span className='text-detail text-ink-quiet'>{hint}</span>}
