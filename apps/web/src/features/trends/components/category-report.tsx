@@ -40,7 +40,11 @@ import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants} from './category-merchants';
 import {CategorySpending, LoadingCategorySpending} from './category-spending';
-import {CategoryTransactions, LoadingCategoryTransactions} from './category-transactions';
+import {
+  CategoryTransactions,
+  LoadingCategoryTransactions,
+  TransactionsHeadingBone,
+} from './category-transactions';
 import {PART} from './report-frame';
 
 const TRANSACTION_BONES = 8;
@@ -187,6 +191,7 @@ export function CategoryReport({
         <LoadingTogether
           label='Loading merchants and transactions'
           counts={[remembered.categoryMerchants, TRANSACTION_BONES]}
+          headings={[undefined, <TransactionsHeadingBone key='transactions' />]}
         />
       );
     return (

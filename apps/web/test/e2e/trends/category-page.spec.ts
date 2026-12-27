@@ -442,7 +442,9 @@ test('with months from the 25th the years start with the first payment, and the 
 
 for (const [width, text] of [
   [320, '150%'],
+  [360, '125%'],
   [390, '100%'],
+  [390, '150%'],
 ] as const)
   test(`at ${width}px and ${text} text, with one account, grey transactions stand where the loaded ones come, also for the next page`, async ({
     page,
@@ -454,24 +456,41 @@ for (const [width, text] of [
     await page.clock.setFixedTime(HOME_NOW);
     const list = page.getByRole('region', {name: 'Transactions'});
     const bones = list.locator('[data-bone-row]');
+    const headingRoom = (section: Locator, rows: string) =>
+      section.evaluate(
+        (part, first) =>
+          part.querySelector(first)!.getBoundingClientRect().y - part.getBoundingClientRect().y,
+        rows,
+      );
     const inRow = async (row: Locator) => {
       const [room, mark] = [await boxOf(row), await boxOf(row.locator('.size-mark'))];
       return {mark: mark.x - room.x, markTop: mark.y - room.y, height: room.height};
     };
+    const merchants = await holdRequests(page, '**/merchants?**');
     const next = await holdRequests(page, /bank-transactions\?.*pageIndex%5D=1(&|$)/);
     const first = await holdRequests(page, /bank-transactions\?.*pageIndex%5D=0(&|$)/);
     try {
       await page.goto(GROCERIES);
+      const together = page
+        .getByRole('main')
+        .locator('[aria-busy] > [aria-hidden] > div')
+        .filter({has: page.locator('[data-bone-row]')});
+      await expect(together).toHaveCount(2);
+      const grey = together.last();
+      const underHeading = await headingRoom(grey, '[data-bone-row]');
+      merchants();
       await expect(bones.first()).toBeVisible();
       const waiting = await inRow(bones.first());
       first();
       const row = list.getByRole('listitem').first();
       await expect(row).toBeVisible();
       expect(layoutShifts(waiting, await inRow(row))).toEqual([]);
+      expect(layoutShifts(underHeading, await headingRoom(list, 'li'))).toEqual([]);
       await wheelIntoView(page, list.locator('[data-list-end]'));
       await expect(bones.first()).toBeVisible();
       expect(layoutShifts(waiting, await inRow(bones.first()))).toEqual([]);
     } finally {
+      merchants();
       first();
       next();
     }

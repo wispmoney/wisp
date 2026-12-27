@@ -27,26 +27,31 @@ import {UncountedLink} from './uncounted-note';
 
 const PART = 'transactions';
 const BONES = 8;
+const TITLE = 'Transactions';
 const OPEN = 'Open in Transactions';
 
 const isOtherYear = (from: string | undefined, today: string) =>
   from?.slice(0, 4) !== today.slice(0, 4);
+
+export const TransactionsHeadingBone = () => (
+  <SectionHeading
+    title={<WordBone words={TITLE} />}
+    action={
+      <BoneOver>
+        <Button variant='text' trailingIcon={<ChevronRight />}>
+          {OPEN}
+        </Button>
+      </BoneOver>
+    }
+  />
+);
 
 export function LoadingCategoryTransactions({from, today}: {from: string; today: string}) {
   return (
     <div aria-busy>
       <LoadingLabel>Loading transactions</LoadingLabel>
       <div aria-hidden>
-        <SectionHeading
-          title={<WordBone className='w-40' />}
-          action={
-            <BoneOver>
-              <Button variant='text' trailingIcon={<ChevronRight />}>
-                {OPEN}
-              </Button>
-            </BoneOver>
-          }
-        />
+        <TransactionsHeadingBone />
         <DatedRowBones withoutCategory count={BONES} withYear={isOtherYear(from, today)} />
       </div>
     </div>
@@ -142,7 +147,7 @@ export function CategoryTransactions({
   };
   return (
     <ListSection
-      title='Transactions'
+      title={TITLE}
       part={PART}
       action={
         <TextLink {...linkFrom('all', {to: '/transactions', search: filters})}>
