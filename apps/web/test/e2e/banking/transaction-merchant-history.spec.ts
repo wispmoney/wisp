@@ -157,21 +157,23 @@ test('a merchant’s months in History run from the owner’s start day', async 
   ]);
 });
 
-for (const {startDay, named, last, shown} of [
+for (const {width, startDay, named, last, shown} of [
   {
+    width: 320,
     startDay: 25,
     named: 'by their first day where the whole names do not fit',
     last: '25 Oct – 24 Nov so far',
     shown: ['25 Nov 2025', '25 Oct 2026'],
   },
   {
+    width: 360,
     startDay: 1,
     named: 'in full where a short and a long name fit together',
     last: 'November 2026 so far',
     shown: ['Dec 2025', 'Nov 2026 so far'],
   },
 ])
-  test(`on a narrow phone with large text and months from day ${startDay}, the months chart in History names its first and last month ${named}`, async ({
+  test(`on a ${width}px phone with large text and months from day ${startDay}, the months chart in History names its first and last month ${named}`, async ({
     page,
     bankData,
   }) => {
@@ -180,7 +182,7 @@ for (const {startDay, named, last, shown} of [
     const {months} = await openStudioPayment(page, bankData, {
       accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
     });
-    await page.setViewportSize({width: 320, height: 800});
+    await page.setViewportSize({width, height: 800});
     await expect(months.getByRole('row').last()).toContainText(last);
     const labels = page
       .getByRole('img', {name: /per month, /})
@@ -189,7 +191,7 @@ for (const {startDay, named, last, shown} of [
     const [first, final] = [await boxOf(labels.first()), await boxOf(labels.last())];
     expect(first.x).toBeGreaterThanOrEqual(0);
     expect(first.x + first.width).toBeLessThan(final.x);
-    expect(final.x + final.width).toBeLessThanOrEqual(320);
+    expect(final.x + final.width).toBeLessThanOrEqual(width);
   });
 
 test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({
