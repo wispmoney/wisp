@@ -265,7 +265,8 @@ for (const scenario of scenarios) {
       const {region, merchant} = await openMerchant(details, scenario);
       const heading = region.getByRole('heading', {level: 2});
       for (const leave of [() => merchant.back.press('Enter'), () => holdEscape(page)]) {
-        await merchant.openTable.press('Enter');
+        await merchant.openTable.evaluate((button) => button.focus({preventScroll: true}));
+        await page.keyboard.press('Enter');
         await expect(merchant.table).toBeVisible();
         await expect(heading).toHaveText('Month by month');
         await expect(heading).toBeFocused();

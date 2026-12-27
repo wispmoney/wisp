@@ -47,7 +47,7 @@ export function useLeaveMerchant(
     const scroller = scrollerOf(root.current);
     const link = root.current.querySelector<HTMLElement>(`a[href='${CSS.escape(wanted.link)}']`);
     if (!scroller || !link) return;
-    scroller.scrollTop += placeIn(scroller, link) - wanted.top;
+    scroller.scrollTop = Math.round(scroller.scrollTop + placeIn(scroller, link) - wanted.top);
     link.focus({preventScroll: true});
   }, [isReady]);
   const leave = (event: MouseEvent) => {

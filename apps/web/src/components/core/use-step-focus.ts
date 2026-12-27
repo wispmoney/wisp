@@ -1,8 +1,16 @@
 import {type RefObject, useEffect, useRef} from 'react';
 
+import {scrollerOf} from '@/utils/scroller-of';
+
 const STEP_OPENER = 'button, a, input, [role="option"]';
 
 const topOf = (element: HTMLElement) => element.getBoundingClientRect().top;
+
+function isInSight(element: HTMLElement) {
+  const area = scrollerOf(element)?.getBoundingClientRect();
+  const {top, bottom} = element.getBoundingClientRect();
+  return !area || (bottom > area.top && top < area.bottom);
+}
 
 export function useStepFocus(
   open: boolean,
@@ -61,7 +69,10 @@ export function useStepFocus(
     place?.focus({preventScroll: true});
     const showPlace = () => {
       const standsWherePressed =
-        target && pressedAt !== undefined && Math.abs(topOf(target) - pressedAt) < 1;
+        target &&
+        pressedAt !== undefined &&
+        Math.abs(topOf(target) - pressedAt) < 1 &&
+        isInSight(target);
       if (!standsWherePressed) place?.scrollIntoView({block: 'nearest'});
     };
     showPlace();

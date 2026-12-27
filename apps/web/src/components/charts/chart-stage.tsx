@@ -10,16 +10,22 @@ type ChartStageProps = {
 };
 
 export function ChartStage({loading, loadingLabel, instead, children}: ChartStageProps) {
-  if (children && !instead) return children;
   return (
-    <div className='grid font-text *:col-start-1 *:row-start-1'>
-      <div aria-hidden={!instead} className={cn(instead && 'invisible')}>
-        {loading}
-      </div>
-      {instead ?? (
-        <p role='status' className='sr-only'>
-          {loadingLabel}
-        </p>
+    // Safari: scrolls the page on by the height of what is swapped here, though the room stays the same.
+    <div className='font-text [overflow-anchor:none]'>
+      {children && !instead ? (
+        children
+      ) : (
+        <div className='grid *:col-start-1 *:row-start-1'>
+          <div aria-hidden={!instead} className={cn(instead && 'invisible')}>
+            {loading}
+          </div>
+          {instead ?? (
+            <p role='status' className='sr-only'>
+              {loadingLabel}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

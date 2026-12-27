@@ -118,8 +118,8 @@ for (const width of [390, 999, 1280]) {
     await page.setViewportSize({width, height: 700});
     const {details} = await openRow(page);
     await details.interval('Year').click();
-    const opened = details.rows.nth(17);
-    await wheelTo(details.root, details.rows.nth(19), 600);
+    const opened = details.rows.nth(8);
+    await wheelTo(details.root, opened, 600);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
     await openAndGoBack(page, opened);
@@ -133,7 +133,7 @@ for (const width of [390, 999, 1280]) {
 }
 
 for (const width of [390, 1280]) {
-  test(`at ${width}px Back puts a transaction where it was pressed, with the statement names folded again`, async ({
+  test(`at ${width}px Back puts a transaction of a grown list where it was pressed, with the statement names folded again`, async ({
     page,
     bankData,
   }) => {
@@ -147,7 +147,8 @@ for (const width of [390, 1280]) {
       ),
     );
     await page.setViewportSize({width, height: 700});
-    const {details} = await openRow(page);
+    await page.goto(`${CATEGORY}&merchant=${await merchantIdOf(page, BURGER)}`);
+    const details = merchantPanel(page);
     await details.foldNames.click();
     await expect(details.names).toHaveCount(4);
     const opened = details.rows.nth(17);
@@ -330,7 +331,7 @@ test('Back returns to a transaction’s row when the chart fails, and a chart th
   const opened = details.rows.nth(17);
   await openAndGoBack(page, opened);
   await expect(opened).toBeInViewport();
-  await wheelTo(details.root, again, -300);
+  await wheelTo(details.root, again, -600);
   failing = false;
   const place = await boxOf(details.overTime);
   await again.click();
