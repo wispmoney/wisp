@@ -16,7 +16,7 @@ const paramsOf = (filters: BankTransactionFilterParams) =>
 
 export const useCategoryTransactions = (period: string, filters: BankTransactionFilterParams) =>
   useTransactionPages(dashboardQueryKeys.categoryTransactions(period, filters), paramsOf(filters), {
-    startsFrom: dashboardQueryKeys.inCategoryPeriod('transactions', period),
+    startsFrom: dashboardQueryKeys.categoryTransactionsIn(period),
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     staleTime: HOME_REFRESH_INTERVAL_MS,
     pageSize: ROWS_AT_ONCE,
@@ -37,10 +37,7 @@ const uncountedQuery = (
       return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
     },
     initialData: () =>
-      lastRead<BankTransactionsResponse>(
-        client,
-        dashboardQueryKeys.inCategoryPeriod('uncounted', period),
-      ),
+      lastRead<BankTransactionsResponse>(client, dashboardQueryKeys.uncountedIn(period)),
     initialDataUpdatedAt: 0,
     ...FRESHNESS,
   });

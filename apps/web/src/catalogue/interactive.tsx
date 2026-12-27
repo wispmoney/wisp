@@ -48,9 +48,9 @@ import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
 import {Switch} from '@/components/core/switch';
 import {TabPanel, TabStrip, Tabs, TabsBone} from '@/components/core/tabs';
-import {Tooltip} from '@/components/core/tooltip';
+import {RowTooltip, Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
-import {TagMark} from '@/features/banking/components/tag-mark';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {HttpError} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
@@ -596,7 +596,11 @@ const TAG_CHOICES: SearchItem[] = (
     ['Shared', 'blue'],
     ['Work', 'orange'],
   ] as const
-).map(([label, color]) => ({value: label, label, mark: <TagMark color={color} />}));
+).map(([label, color]) => ({
+  value: label,
+  label,
+  drawn: <TagLabel tag={{name: label, color}} size='choice' />,
+}));
 
 function MenuDemo() {
   const {depth, push, pop} = useHistorySteps('menu');
@@ -1832,6 +1836,21 @@ export function Interactive() {
         <Tooltip label='Copy reference'>
           <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
         </Tooltip>
+        <div className='@container/rows pt-4'>
+          <Row
+            data-sample='tooltip-row'
+            leading={<Mark icon={<Copy />} />}
+            title={
+              <span>
+                Example Shop
+                <RowTooltip label='Pending' />
+              </span>
+            }
+            detail='Groceries'
+            value='−€11.71'
+            onClick={() => undefined}
+          />
+        </div>
       </Chapter>
 
       <Chapter id='notices' title='Notices'>

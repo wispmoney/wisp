@@ -173,7 +173,7 @@ const secondWeek = async (page: Page) => {
 const reading = (page: Page) => page.locator('[data-chart-reading]');
 const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11Activated 6Activated so far 15';
 
-test('a pressed week is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
+test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -181,6 +181,10 @@ test('a pressed week is read above the chart, keys walk the weeks, and Week by w
   const chart = weekly(page);
   await expect(chart).toHaveAttribute('aria-valuetext', /^Week of 12 Oct/);
   const {x, y} = await secondWeek(page);
+  await page.mouse.move(x, y);
+  await expect(reading(page)).toHaveText(SECOND_WEEK);
+  await page.getByRole('button', {name: 'Week by week'}).hover();
+  await expect(reading(page)).toContainText('Week of 12 Oct, so far');
   await page.mouse.click(x, y);
   await expect(reading(page)).toHaveText(SECOND_WEEK);
   await chart.press('Home');

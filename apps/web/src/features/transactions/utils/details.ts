@@ -11,11 +11,15 @@ import {formatOwnTransferEvidence} from '@/features/banking/utils/formatters';
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
 
+export const movementLabel = ({financialEventType}: BankTransaction) =>
+  financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
+
+export const saysMoreInTotals = (transaction: BankTransaction) =>
+  !isMovement(transaction) || transaction.bankAccountHidden || transaction.leftOutOfTotals;
+
 export function inTotalsLabel(transaction: BankTransaction) {
   if (transaction.bankAccountHidden) return 'Hidden account';
   if (transaction.leftOutOfTotals) return 'Left out';
-  if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
-  if (transaction.ownTransfer) return 'Own transfer';
   return countedLabel(transaction);
 }
 

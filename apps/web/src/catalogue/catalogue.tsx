@@ -54,7 +54,7 @@ import {
 } from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
-import {PendingTitle, Row, RowLine} from '@/components/core/row';
+import {Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
@@ -90,6 +90,7 @@ import {PictureChoices} from './picture-choices';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
+import {SignParts} from './sign-parts';
 import {StepParts} from './step-parts';
 
 const DATED_BONES: RowWords[] = [
@@ -1863,28 +1864,6 @@ export function Catalogue() {
               </PhoneFrameProvider>
             </div>
           </Specimen>
-          <Specimen state='Pending'>
-            <div className='@container/rows'>
-              <Row
-                data-sample='row-pending'
-                leading={<Mark icon={<ShoppingBasket />} />}
-                title={<PendingTitle>Example Shop</PendingTitle>}
-                detail='Groceries'
-                value='−€11.71'
-              />
-            </div>
-          </Specimen>
-          <Specimen state='Pending, long text'>
-            <div className='@container/rows'>
-              <Row
-                data-sample='row-pending-long'
-                leading={<Mark icon={<ShoppingBasket />} />}
-                title={<PendingTitle>{LONG_NAME}</PendingTitle>}
-                detail={UNBROKEN}
-                value='−€1,234,567.89'
-              />
-            </div>
-          </Specimen>
           <Specimen state='Mark of a bank: initials, a logo, no name'>
             <div className='flex gap-3'>
               <span data-sample='bank-mark-initials'>
@@ -2118,6 +2097,11 @@ export function Catalogue() {
             <RowBones count={2} cells />
           </div>
         </Specimen>
+        <Specimen state='Of rows without a mark'>
+          <div data-sample='bones-unmarked'>
+            <RowBones count={2} marked={false} />
+          </div>
+        </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
             <RowBones count={2} rows={DATED_BONES} />
@@ -2208,6 +2192,7 @@ export function Catalogue() {
       <RecurringParts />
 
       <SharedRows />
+      <SignParts />
 
       <StepParts />
 

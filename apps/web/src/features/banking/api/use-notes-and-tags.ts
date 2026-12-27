@@ -26,6 +26,8 @@ import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {bankQueryKeys} from './query-keys';
+import {recurringQueryKeys} from './recurring-query-keys';
+import {SIGNED_LISTS} from './signed-lists';
 import {writeTransactions} from './transaction-writes';
 import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
 
@@ -71,12 +73,19 @@ function refreshFiltered(
   ]);
 }
 
+const SIGNED: readonly QueryFilters[] = [...SIGNED_LISTS, recurringQueryKeys.allPayments()].map(
+  (queryKey) => ({queryKey}),
+);
+const refreshSigned = (queryClient: QueryClient) =>
+  Promise.all(SIGNED.map((filters) => queryClient.invalidateQueries(filters)));
+
 const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) => queryKey[1] === 'tag-spending';
 
 const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
 const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;
 
 const TAGGED: readonly QueryFilters[] = [
+  ...SIGNED,
   {queryKey: tagQueryKeys.all},
   {queryKey: bankQueryKeys.transactionsRoot},
   {queryKey: bankQueryKeys.transactionRoot},
@@ -107,7 +116,8 @@ export const useUpdateNote = () => {
             note,
           } satisfies BankTransactionNoteUpdate),
         stored: (updated) => updated,
-        refresh: () => refreshFiltered(queryClient, searches),
+        refresh: () =>
+          Promise.all([refreshFiltered(queryClient, searches), refreshSigned(queryClient)]),
       }),
   });
   return {updateNote: mutateAsync, isPending};
@@ -138,6 +148,7 @@ export const useUpdateTransactionTags = () => {
               predicate: tagTotals,
             }),
             refreshFiltered(queryClient, filtersByTag),
+            refreshSigned(queryClient),
           ]),
       }),
   });

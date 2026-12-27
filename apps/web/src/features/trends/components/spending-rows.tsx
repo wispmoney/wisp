@@ -9,7 +9,7 @@ import {type ReactNode, useEffect} from 'react';
 import {FittingText} from '@/components/core/fitting-text';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {SpendingCategoryMark} from '@/features/banking/components/spending-row';
-import {TagMark} from '@/features/banking/components/tag-mark';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import type {Against} from '@/features/banking/utils/against';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {categoryLink} from '@/features/banking/utils/category-link';
@@ -180,9 +180,8 @@ export function TagRows({
           const cents = toCents(tag.spending);
           return {
             key: tag.id,
-            label: tag.name,
+            label: <TagLabel tag={tag} />,
             amount: money(cents, baseCurrency),
-            mark: <TagMark color={tag.color} size='row' />,
             share: shareText(cents / total),
             ...(spending &&
               drawChange(rowChange(tag, spending, against.value), baseCurrency, against.name)),

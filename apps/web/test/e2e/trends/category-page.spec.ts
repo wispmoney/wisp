@@ -11,8 +11,11 @@ import {
 import {manyMarkets, withRows} from '../../data/spending-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
-import {skipClock} from '../../utils/clock';
+import {nextFrames} from '../../utils/bank-refresh';
+import {requestsAnswered, skipClock} from '../../utils/clock';
 import {
+  atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   layoutShifts,
@@ -21,6 +24,8 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {recordQueries} from '../../utils/requests';
 import {
   categoryPeriods,
   categoryRows,
@@ -293,6 +298,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   await expect(page.getByText('No Shopping transactions counted in this period.')).toBeVisible();
+  await expect(page.getByText('No merchants counted in this period.')).toBeVisible();
   const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
@@ -341,7 +347,7 @@ test('a month whose only payment has no exchange rate never says it has none whi
   await expect(transactions.getByRole('alert')).toHaveCount(0);
 });
 
-test('a payment that leaves the category elsewhere leaves a list of two pages together with its amount, and the reader keeps their place', async ({
+test('a payment that leaves the category elsewhere leaves a list of two pages together with its amount, the reader keeps their place, and a list up to another day is asked for once', async ({
   page,
   bankData,
 }) => {
@@ -371,6 +377,26 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await expect(moved).toHaveCount(0);
   await expect(rows).toHaveCount(100);
   await expect(page.locator(':focus')).toBeInViewport();
+
+  const inNewList = (query: URLSearchParams) => query.get('filter[date][to]') === '2026-11-03';
+  const asked = recordQueries(page, /\/bank-transactions$/, inNewList).all;
+  await bankData({
+    syncedAt: '2026-11-03T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-03',
+        transactions: [paid('2026-10-02', '-3.00', 'Example Kiosk', 'GROCERIES')],
+      },
+    ],
+  });
+  await skipClock(page, 31_000);
+  await expect(amount).toHaveText('€12,254.00');
+  await expect(rows.filter({hasText: 'Example Kiosk'})).toHaveCount(1);
+  await nextFrames(page);
+  await requestsAnswered(page);
+  const pages = asked.map((query) => query.get('pagination[pageIndex]'));
+  expect(['0', '0,1']).toContain(pages.join());
+  await expect(rows).toHaveCount(50 * pages.length);
 });
 
 test('when a later day is counted, the payment being read keeps its place and its focus in a list of two pages, while the new ones load and once they are there', async ({
@@ -411,6 +437,37 @@ test('when a later day is counted, the payment being read keeps its place and it
   await expect(rows).toHaveCount(100);
   await expect(read).toBeFocused();
   await expect.poll(async () => (await boxOf(read)).y).toBeCloseTo(place.y, 0);
+});
+
+test('after a later day is counted, a main currency chosen elsewhere shows no transactions until those with its amounts are there', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(manyMarkets());
+  await page.clock.install({time: HOME_NOW});
+  const counted = await countedThrough(page, '2026-11-04');
+  await page.goto(GROCERIES);
+  const {amount} = categorySpent(page);
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  const rows = transactions.getByRole('listitem');
+  await expect(rows).toHaveCount(50);
+  const later = page.waitForResponse(/\/bank-transactions\?.*2026-11-05/);
+  counted.through = '2026-11-05';
+  await skipClock(page, 31_000);
+  await later;
+  await expect(amount).toContainText('€');
+
+  const next = await holdRequests(page, '**/bank-transactions?**');
+  try {
+    expect((await chooseCurrencyElsewhere(page, 'USD')).status()).toBe(200);
+    await skipClock(page, 5 * 60_000 + 1_000);
+    await expect(amount).toContainText('$', {timeout: 15_000});
+    await expect(transactions.getByText('Loading transactions')).toBeVisible();
+    await expect(rows).toHaveCount(0);
+  } finally {
+    next();
+  }
+  await expect(rows).toHaveCount(50);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
@@ -483,6 +540,46 @@ test('on a phone, merchants that load after all leave the transactions where the
   await merchants.getByRole('button', {name: 'Try again'}).click();
   await expect(merchants.getByRole('listitem')).toHaveCount(6);
   expect(await roomAbove()).toBeCloseTo(before, 0);
+});
+
+test('a payment on a category’s page shows its note and tags at the height of one without, with one account too', async ({
+  page,
+  bankData,
+}) => {
+  const DELI = 'Example Deli and Bakery by the Old Harbour';
+  await bankData(
+    withRows(cashFlowBankData(), paid('2026-09-15', '-8.00', 'Example Bakery', 'GROCERIES'), {
+      ...paid('2026-09-15', '-9.00', DELI, 'GROCERIES'),
+      note: 'Shared dinner',
+      tags: [
+        {name: 'Garden party', color: 'blue'},
+        {name: 'Shared', color: 'orange'},
+      ],
+    }),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  const rows = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+  const signed = rows.filter({hasText: DELI}).first();
+  const plain = rows.filter({hasText: 'Example Bakery'}).first();
+  for (const [width, tags] of [
+    [1440, /^Garden party\+1/],
+    [1000, /^Garden party\+1/],
+    [390, '2'],
+    [320, '2'],
+  ] as const) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(GROCERIES);
+    await expect(signed.getByRole('link')).toHaveAccessibleName(
+      /^Example Deli and Bakery by the Old Harbour.*, note: Shared dinner, tagged Garden party, Shared /,
+    );
+    for (const at of [atUsualText, atLargeText])
+      await at(page, async () => {
+        const shown = signed.locator('[data-sign]').filter({visible: true});
+        await expect(shown).toHaveText(['', tags]);
+        const {height} = await boxOf(plain);
+        expect((await boxOf(signed)).height, `${width}px`).toBeCloseTo(height, 1);
+      });
+  }
 });
 
 test('with months from the 25th a period reads the same here and on Trends, and a day chosen elsewhere reaches the next period with its months', async ({

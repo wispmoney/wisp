@@ -52,7 +52,6 @@ const rowStates = (theme: Theme): Ground[] =>
 const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page}));
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
-const tagWash = (theme: Theme) => percent(lookup('--tagColor-wash-strength', theme));
 
 test('row states wash the text colour at each theme’s strengths', () => {
   for (const state of STATES) {
@@ -204,12 +203,6 @@ const pairs = (theme: Theme): Pair[] => {
       job: 'category icon beside its name',
     })),
     ...TAGS.flatMap((tag): Pair[] => [
-      {
-        fg: 'foreground',
-        on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card', oklab: true}],
-        min: TEXT,
-        job: 'tag name on its pill',
-      },
       {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
     ]),
   ];
@@ -346,6 +339,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     job: 'second lines, captions and a disabled text button',
   },
   {fg: 'ink-faint', on: ['paper'], min: TEXT, job: 'a calendar’s days outside its period'},
+  {fg: 'ink-soft', on: ['label-ground'], min: TEXT, job: 'a tag’s name'},
   {fg: 'action', on: GROUNDS, min: TEXT, job: 'text buttons, badges and editable values'},
   {fg: 'positive', on: GROUNDS, min: TEXT, job: 'money in'},
   {fg: 'negative', on: GROUNDS, min: TEXT, job: 'more than usual'},
@@ -398,17 +392,31 @@ for (const context of CONTEXTS) {
   });
 }
 
+test('no colour shares its name with a text size, because both would claim the same text-* class', () => {
+  const names = (group: string) =>
+    [...css.matchAll(new RegExp(`^\\s*--${group}-([a-z0-9]+(?:-[a-z0-9]+)*):`, 'gm'))].map(
+      ([, name]) => name,
+    );
+  const sizes = new Set(names('text'));
+  expect(sizes.size).toBeGreaterThan(0);
+  expect(names('color').filter((name) => sizes.has(name))).toEqual([]);
+});
+
 for (const context of CONTEXTS) {
-  test(`every tag's icon stands out on its own pale circle: ${contextName(context)}`, () => {
-    const [circle, icon] = [
-      utilityRule('mark-tone').get('background-color')!,
-      utilityRule('mark-tag').get('color')!,
-    ];
-    const failures = TAGS.flatMap((tag) => {
-      const tone = () => utility(`tag-${tag}`, context.theme);
-      const ratio = contrast(mixed(icon, context, tone), mixed(circle, context, tone));
-      return ratio < GRAPHIC ? [`${tag}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
-    });
+  test(`every tag's colour stands out on its label, the page and every tinted row: ${contextName(context)}`, () => {
+    const failures = TAGS.flatMap((tag) =>
+      ['label-ground', 'paper', 'row-hover', 'row-selected', 'row-selected-hover'].flatMap(
+        (ground) => {
+          const ratio = contrast(
+            utility(`tag-${tag}`, context.theme),
+            designColour(ground, context),
+          );
+          return ratio < GRAPHIC
+            ? [`${tag} on ${ground}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`]
+            : [];
+        },
+      ),
+    );
     expect(failures).toEqual([]);
   });
 

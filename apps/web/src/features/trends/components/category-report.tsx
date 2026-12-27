@@ -126,8 +126,9 @@ export function CategoryReport({
   const through = months?.scope.through;
   const figures = months && categoryFigures(months, category, period, calendar);
   const range = figures && through ? {from: figures.from, to: through} : undefined;
+  const listedPeriod = JSON.stringify([round, reporting.data?.currency]);
   const merchantsRead: CategoryMerchantsRead = {
-    period: round,
+    period: listedPeriod,
     asOf: today,
     accounts,
     category,
@@ -169,7 +170,7 @@ export function CategoryReport({
     ...chosenAccounts(months!, accounts),
   };
   const hasUncounted = figures?.isPartUncounted ?? false;
-  const uncounted = useUncountedInCategory(round, drill ?? {}, hasUncounted);
+  const uncounted = useUncountedInCategory(listedPeriod, drill ?? {}, hasUncounted);
   const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
 
   const strip = (
@@ -198,6 +199,7 @@ export function CategoryReport({
       search={search}
       count={remembered.categoryMerchants}
       hadMore={remembered.moreCategoryMerchants > 0}
+      mayHaveUncounted={uncounted.count !== 0}
     />
   );
 
@@ -217,7 +219,7 @@ export function CategoryReport({
         {!wide && top}
         <CategoryTransactions
           key={round}
-          period={round}
+          period={listedPeriod}
           category={category}
           filters={drill}
           hasUncounted={hasUncounted}
