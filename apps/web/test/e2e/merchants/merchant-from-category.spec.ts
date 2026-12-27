@@ -115,6 +115,7 @@ for (const width of [390, 999, 1280]) {
     const place = await boxOf(opened);
     await opened.click();
     await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+    await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
     await page.goBack();
     await expect(opened).toBeFocused();
     await animationsSettled(details.root);
@@ -295,6 +296,7 @@ test('Back returns to a transaction’s row when the chart fails, and a chart th
   const opened = details.rows.nth(17);
   await opened.click();
   await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
   await page.goBack();
   await expect(opened).toBeFocused();
   await expect(opened).toBeInViewport();
@@ -346,6 +348,11 @@ for (const [width, size, atSize] of [
           'Transactions',
         ]);
         expect(await wordsOutsideCells(details.table)).toEqual([]);
+        const [table, count] = await Promise.all([
+          boxOf(details.table),
+          boxOf(details.table.getByRole('columnheader', {name: 'Transactions'})),
+        ]);
+        expect(count.x + count.width).toBeCloseTo(table.x + table.width, 0);
       });
     });
 }

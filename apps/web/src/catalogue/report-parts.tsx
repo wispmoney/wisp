@@ -291,7 +291,7 @@ const CHART_STAGES = [
   {
     state: "A message in the chart's place",
     sample: 'chart-stage-message',
-    instead: <p className='text-detail text-ink-quiet'>Nothing in the last 12 months.</p>,
+    instead: <p className='font-text text-detail text-ink-quiet'>Nothing in the last 12 months.</p>,
   },
 ];
 

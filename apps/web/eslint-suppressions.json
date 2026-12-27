@@ -550,7 +550,7 @@
   },
   "src/features/trends/components/category-page.tsx": {
     "design/values": {
-      "count": 16
+      "count": 15
     }
   },
   "src/features/trends/components/left-over-bars.tsx": {

@@ -26,7 +26,7 @@ type ReportTableProps = {
 };
 
 const ROW =
-  'figure relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(var(--figure-need),var(--head-need))),1fr))] items-baseline gap-x-1.5 border-b border-rule py-(--day-space) [--day-space:--spacing(2)]';
+  'figure relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(var(--figure-need),var(--head-need),var(--column-share))),1fr))] items-baseline gap-x-(--column-gap) [--column-gap:--spacing(1.5)] border-b border-rule py-(--day-space) [--day-space:--spacing(2)] [&>:last-child]:-col-end-1';
 const PRESSED_ROW =
   'pointer-coarse:gap-y-press-gap pointer-coarse:[--day-space:calc(var(--spacing-press-gap)/2)]';
 const NAME = 'absolute top-(--day-space) left-0 text-left font-normal';
@@ -62,7 +62,11 @@ export function ReportTable({
   const headLetters = Math.max(...columns.map((column) => column.length));
   const row = {
     role: 'row',
-    style: {...measured(longest), '--head-need': `${headLetters * HEAD_LETTER}em`},
+    style: {
+      ...measured(longest),
+      '--head-need': `${headLetters * HEAD_LETTER}em`,
+      '--column-share': `calc((100% - ${columns.length - 1} * var(--column-gap)) / ${columns.length} - 0.5px)`,
+    },
   };
   const name = cn(NAME, nameWidth, above && above.name);
   return (
