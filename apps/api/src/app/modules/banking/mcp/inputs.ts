@@ -21,7 +21,9 @@ export const filtersSchema = bankTransactionFilterSchema
 		date: bankTransactionFilterSchema.shape.date.unwrap().strict().optional(),
 		search: bankTransactionFilterSchema.shape.search
 			.unwrap()
-			.describe(`Search text of at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters.`)
+			.describe(
+				`Search text of at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters. Finds text in the description, counterparty, payment text and note, an exact amount (12.50) and a day (26-12-2025, 26 Dec).`,
+			)
 			.optional(),
 	})
 	.strict();

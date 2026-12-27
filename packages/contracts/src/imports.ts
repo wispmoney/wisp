@@ -272,6 +272,19 @@ export type BankImportPreviewAccount = BankImportPreviewCounts & {
 	dateTo: string | null;
 };
 
+export type BankImportPreviewOutcome = 'add' | 'already_present' | 'doubtful' | 'not_in_bank';
+
+/** A row of a previewed drop, with the day and name its transaction shows once imported. Never stored. */
+export type BankImportPreviewRow = {
+	date: string | null;
+	name: string;
+	amount: string;
+	currency: string;
+	/** Its account's place in `BankImportPreview.accounts`. */
+	account: number;
+	outcome: BankImportPreviewOutcome;
+};
+
 /**
  * `POST /bank-imports/preview` (200): the drop of `POST /bank-imports`, with the same fields, limits and refusals
  * (account questions included), read and routed without writing anything. A refused drop counts as a layout miss
@@ -283,6 +296,8 @@ export type BankImportPreview = BankImportPreviewCounts & {
 	dateTo: string | null;
 	/** One per account, in the order the import's summary lists them. */
 	accounts: BankImportPreviewAccount[];
+	/** Every row of the files, newest first, rows stated twice included: as many per outcome as the counts say. */
+	rows: BankImportPreviewRow[];
 };
 
 /** A row as the statement file states it. Amounts are signed decimal strings; dates are `YYYY-MM-DD`. */

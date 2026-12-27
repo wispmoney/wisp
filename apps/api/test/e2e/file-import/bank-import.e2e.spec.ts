@@ -1,4 +1,4 @@
-import type {BankImportList, BankImportSummary} from '@wisp/contracts';
+import type {BankImportList, BankImportSummary, BankTransactionsResponse} from '@wisp/contracts';
 import {createHash, randomUUID} from 'node:crypto';
 import {deflateRawSync} from 'node:zlib';
 import {DataSource, EntitySubscriberInterface} from 'typeorm';
@@ -42,6 +42,7 @@ import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
+import {LIST, TOTALS} from '../../utils/report-utils';
 
 enableFileImportE2e();
 
@@ -230,7 +231,7 @@ describe('Bank imports', () => {
 		}
 	});
 
-	it('says which accounts removing an import leaves empty, then removes exactly the rows it inserted and those accounts, keeping the rows of another and every other account', async () => {
+	it('says which accounts removing an import leaves empty and lists its rows, then removes exactly those rows and accounts, keeping the rows of another and every other account', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const emptyAccount = await addBankAccount(agent, {name: 'Example savings', balance: '120.00'});
 		await agent.delete(`/bank-connections/${emptyAccount.connectionId}`).send({keepAccounts: true}).expect(204);
@@ -270,8 +271,36 @@ describe('Bank imports', () => {
 			expect.objectContaining({id: archiveAccount.id, removedWithImport: false}),
 		]);
 
+		const ownRows = {filter: {bankImportId: overlapping.body.id as string}};
+		await agent
+			.patch(`/bank-connections/${(await fileConnection(ownerId))!.id}/accounts/${otherAccount.id}`)
+			.set('Origin', ORIGIN)
+			.send({hidden: true})
+			.expect(200);
+		const stored = await importTables().transactions.find({
+			where: {importId: overlapping.body.id},
+			order: {date: 'DESC', createdAt: 'DESC', id: 'DESC'},
+		});
+		const listed = (await agent.get(LIST).query(ownRows).expect(200)).body as BankTransactionsResponse;
+		expect(listed.total).toBe(3);
+		expect(listed.transactions.map(({id}) => id)).toEqual(stored.map(({id}) => id));
+		expect(new Set(listed.transactions.map(({bankAccountId}) => bankAccountId))).toEqual(
+			new Set([archiveAccount.id, otherAccount.id]),
+		);
+		const secondPage = {...ownRows, pagination: {pageIndex: 1, pageSize: 10}};
+		expect((await agent.get(LIST).query(secondPage).expect(200)).body).toEqual({transactions: [], total: 3});
+		const searched = {filter: {...ownRows.filter, search: 'cafe'}};
+		expect((await agent.get(LIST).query(searched).expect(200)).body).toMatchObject({
+			total: 1,
+			transactions: [{counterpartyName: null, bankAccountId: otherAccount.id}],
+		});
+		expect((await agent.get(TOTALS).query(ownRows).expect(200)).body).toMatchObject({count: 3});
+		const exported = await agent.get(`${LIST}/export`).query(ownRows).expect(200);
+		expect(exported.text.trim().split('\r\n')).toHaveLength(1 + 3);
+
 		await removeImport(agent, overlapping.body.id);
 
+		expect((await agent.get(LIST).query(ownRows).expect(200)).body).toEqual({transactions: [], total: 0});
 		const rows = await ownerRows(ownerId);
 		expect(rows.map(({entryReference}) => entryReference)).toEqual(
 			ARCHIVE_ROWS.map(({entryReference}) => entryReference),
@@ -369,6 +398,10 @@ describe('Bank imports', () => {
 			.delete(`/bank-imports/${imported.body.id}`)
 			.set('Origin', ORIGIN)
 			.expect(404, refusal(404, 'import_not_found'));
+		const ownRows = {filter: {bankImportId: imported.body.id as string}};
+		expect((await other.agent.get(LIST).query(ownRows).expect(200)).body).toEqual({transactions: [], total: 0});
+		expect((await other.agent.get(TOTALS).query(ownRows).expect(200)).body).toMatchObject({count: 0});
+		expect((await agent.get(LIST).query(ownRows).expect(200)).body).toMatchObject({total: 7});
 
 		expect(await ownerRows(ownerId)).toHaveLength(7);
 		expect(await fileConnection(other.id)).toBeNull();

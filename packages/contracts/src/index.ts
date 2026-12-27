@@ -16,6 +16,7 @@ export * from './query.js';
 export * from './recurring.js';
 export * from './reporting-currency.js';
 export * from './request-fields.js';
+export * from './searched-day.js';
 export * from './stands-out.js';
 export * from './support.js';
 export * from './tags.js';

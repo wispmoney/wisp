@@ -80,6 +80,7 @@ export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
 
 export const bankTransactionLinkFilterSchema = bankTransactionFilterSchema.omit({
   bookingDate: true,
+  bankImportId: true,
   financialEventTypes: true,
 });
 

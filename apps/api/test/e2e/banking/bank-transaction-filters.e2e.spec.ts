@@ -42,7 +42,7 @@ const sorted = (...ids: string[]) => [...ids].sort();
 describe('Bank transaction filters', () => {
 	afterEach(() => jest.restoreAllMocks());
 
-	it('applies date, account, and search filters, where search matches text or an exact amount', async () => {
+	it('applies date, account, and search filters, where search matches text, an exact amount or the day shown', async () => {
 		const {agent, bankData} = await createOwner({
 			bankData: [{accounts: [{transactions: [COFFEE, GROCERIES, SALARY]}, {transactions: [COFFEE, TRANSFER]}]}],
 		});
@@ -78,6 +78,34 @@ describe('Bank transaction filters', () => {
 			['11.48', 'Example foreign shop'],
 		])
 			expect(descriptions(await list(traveller, {filter: {search}}))).toEqual([description]);
+
+		const named = (description: string) => bankRow('2026-08-20', '-1.00', {description});
+		const {agent: reader} = await ownerWith(
+			COFFEE,
+			bankRow('2025-08-24', '-12.50', {description: 'Example Bakery'}),
+			named('Example 24 Aug club'),
+			named('Example 12.50 menu'),
+			named('Example 24-08 sale'),
+			named('Example 2026-08-24 ticket'),
+		);
+		for (const [search, found] of [
+			['24-08-2026', ['Coffee shop']],
+			['24/8/2026', ['Coffee shop']],
+			['24.08.2026', ['Coffee shop']],
+			['2026-08-24', ['Coffee shop', 'Example 2026-08-24 ticket']],
+			['August 24, 2026', ['Coffee shop']],
+			['24 Aug', ['Coffee shop', 'Example 24 Aug club', 'Example Bakery']],
+			['26-08-2026', []],
+			['31-02-2026', []],
+			['12.50', ['Example 12.50 menu', 'Example Bakery']],
+			['24-08', ['Example 24-08 sale']],
+		] as const) {
+			const {transactions} = await list(reader, {filter: {search}});
+			expect([search, transactions.map(({description}) => description).sort()]).toEqual([
+				search,
+				[...found].sort(),
+			]);
+		}
 	});
 
 	it('filters by the day each transaction shows and names only the dates the bank sent', async () => {
