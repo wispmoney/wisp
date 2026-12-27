@@ -6,6 +6,7 @@ import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';
 import {provesNothingSaved} from '../utils/refusal-copy';
+import {startWithoutAnswers} from './use-bank-import-doubtful-rows';
 import {invalidateAfterImportChange, storeImportSummary} from './use-bank-imports';
 
 export type ImportFilesRequest = {
@@ -64,6 +65,7 @@ export function useImportFiles() {
     mutationFn: sendImport,
     onSuccess: (summary) => {
       storeImportSummary(queryClient, summary);
+      startWithoutAnswers(queryClient, summary.id);
       void invalidateAfterImportChange(queryClient);
     },
   });

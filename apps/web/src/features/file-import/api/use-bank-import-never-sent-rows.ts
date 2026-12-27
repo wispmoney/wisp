@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
@@ -6,6 +6,7 @@ import {
   type BankImportSummary,
 } from '@wisp/contracts';
 
+import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {api} from '@/utils/api';
 
 import {
@@ -17,18 +18,21 @@ import {
 const readNeverSentRows = (importId: string) =>
   api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);
 
-export function useBankImportNeverSentRows(importId: string, enabled: boolean) {
-  return useQuery({
+const neverSentRowsQueryOptions = (importId: string) =>
+  queryOptions({
     queryKey: bankImportQueryKeys.neverSentRows(importId),
     queryFn: () => readNeverSentRows(importId),
-    enabled,
     staleTime: Infinity,
     gcTime: 0,
   });
+
+export function useBankImportNeverSentRows(importId: string, {enabled = true} = {}) {
+  return useQuery({...neverSentRowsQueryOptions(importId), enabled});
 }
 
 export function useFindAddedNeverSentRows(importId: string) {
   const queryClient = useQueryClient();
+  const read = useAwaitedRead(readNeverSentRows);
   return async (): Promise<string[]> => {
     const listedBeforeRead = (
       queryClient.getQueryData<BankImportNeverSentRow[]>(
@@ -37,13 +41,7 @@ export function useFindAddedNeverSentRows(importId: string) {
     ).map(({id}) => id);
     let fresh: BankImportNeverSentRow[];
     try {
-      fresh = await queryClient.fetchQuery({
-        queryKey: [...bankImportQueryKeys.neverSentRows(importId), 'reread'],
-        queryFn: () => readNeverSentRows(importId),
-        staleTime: 0,
-        gcTime: 0,
-        retry: false,
-      });
+      fresh = await read(importId);
     } catch {
       return [];
     }
@@ -77,6 +75,7 @@ export function useAddNeverSentRows() {
         summary = await api.post<BankImportSummary>(
           `/bank-imports/${importId}/never-sent-rows/add`,
           {rowIds: chunk} satisfies AddBankImportNeverSentRowsRequest,
+          {failsInPlace: true},
         );
         storeImportSummary(queryClient, summary);
         onAdded(chunk);

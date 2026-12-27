@@ -4,14 +4,15 @@ import {useEffect, useRef} from 'react';
 import {StepHint} from '@/components/core/step-page';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {possibleDuplicates} from '../utils/import-format';
+import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChangeColumnsStep} from './change-columns-step';
 import {ChooseStep} from './choose-step';
-import {DoubtfulRowsReview} from './doubtful-rows-review';
+import {DuplicatesStep} from './duplicates-step';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
+import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
@@ -24,9 +25,11 @@ import {WorkingOutStep} from './working-out-step';
 export function FileImportSteps({
   controller,
   followsBanks,
+  originName,
 }: {
   controller: FileImportController;
   followsBanks: boolean;
+  originName: string;
 }) {
   const {
     step,
@@ -59,7 +62,11 @@ export function FileImportSteps({
 
   if (step.kind === 'opening')
     return (
-      <OpeningImport error={step.error} onRetry={() => void openImported(step.to, step.importId)} />
+      <OpeningImport
+        isSummary={step.to === 'summary'}
+        error={step.error}
+        onRetry={() => void openImported(step.to, step.importId, step.question)}
+      />
     );
   if (step.kind === 'bank')
     return (
@@ -126,6 +133,7 @@ export function FileImportSteps({
     return (
       <ImportFrame
         title='Building your Home'
+        art={<ImportBankMark large bank={pickedBank(building.found.bankId)} />}
         description={<FileWords files={building.files} />}
         body={
           <>
@@ -157,7 +165,9 @@ export function FileImportSteps({
   if (step.kind === 'summary')
     return (
       <SummaryStep
+        key={shown!.id}
         summary={shown!}
+        originName={originName}
         onStep={setStep}
         onImport={() => importAnother(shown!)}
         onClose={() => close()}
@@ -165,15 +175,12 @@ export function FileImportSteps({
     );
   if (step.kind === 'review')
     return (
-      <ImportFrame
-        title={`Review ${possibleDuplicates(step.count)}`}
-        body={
-          <DoubtfulRowsReview
-            summary={shown!}
-            onSummary={(summary) => setStep({...step, summary})}
-            onDone={(summary) => setStep({kind: 'summary', summary})}
-          />
-        }
+      <DuplicatesStep
+        summary={shown!}
+        at={step.at}
+        answers={step.answers}
+        onMove={(at, answers) => setStep({...step, at, answers})}
+        onDone={(summary, said) => setStep({kind: 'summary', summary, said})}
       />
     );
   return (

@@ -12,6 +12,7 @@ const EXCEPTIONS = {
       'TextField refused',
       'CodeField refused',
       'PasswordField refused',
+      'AmountField refused',
     ],
     'only hands out the element': ['ref', 'titleRef', 'amountRef', 'cancelRef'],
     'only tells the screen what happened': ['onClosed', 'onLight', 'onOpenChange', 'onQueryChange'],

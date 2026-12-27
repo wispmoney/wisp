@@ -12,6 +12,7 @@ export const NEVER_SENT_COPY: Record<
   BankImportNeverSentKind,
   {
     line: (count: number) => string;
+    noun: string;
     intro: string;
     loading: string;
     list: string;
@@ -23,6 +24,7 @@ export const NEVER_SENT_COPY: Record<
 > = {
   not_in_bank: {
     line: (count) => (count === 0 ? 'Added every row' : `${plural(count, 'row')} not added`),
+    noun: 'row',
     intro:
       "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
     loading: 'Loading the rows not added',
@@ -38,6 +40,7 @@ export const NEVER_SENT_COPY: Record<
       count === 0
         ? 'Added back every removed transaction'
         : `${plural(count, 'transaction')} removed`,
+    noun: 'transaction',
     intro:
       "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
     loading: 'Loading the removed transactions',
@@ -83,4 +86,14 @@ export function neverSentGroups(rows: readonly BankImportNeverSentRow[]): NeverS
   return [...groups.values()].sort(
     (left, right) => right.rows.length - left.rows.length || left.label.localeCompare(right.label),
   );
+}
+
+export function firstRowsOf(groups: readonly NeverSentGroup[], count: number) {
+  let left = count;
+  return groups.flatMap((group) => {
+    if (left <= 0) return [];
+    const rows = group.rows.slice(0, left);
+    left -= rows.length;
+    return [{group, rows}];
+  });
 }

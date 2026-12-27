@@ -67,7 +67,7 @@ export function AccountQuestions({
   onAnswer: (key: string, value: string) => void;
 }) {
   const artwork = useAccountBankArtwork();
-  const known = useKnownAccounts();
+  const {known} = useKnownAccounts();
   const nameOf = (candidate: BankImportAccountCandidate) =>
     known.get(candidate.bankAccountId)?.name ?? accountName(candidate);
   return questions.map((question) => {

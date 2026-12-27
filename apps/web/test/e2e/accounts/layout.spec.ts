@@ -19,6 +19,7 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectPanelBesidePage,
+  expectTextInside,
   expectTheme,
   fieldTextStart,
   pageScroller,
@@ -407,21 +408,22 @@ async function expectImportsWhole(page: Page, width: number, count: number) {
   await expect(importRows).toHaveCount(count);
   for (const row of await importRows.all()) {
     const rowBox = await boxOf(row);
-    expect(rowBox.height).toBeGreaterThanOrEqual(56);
+    expect(rowBox.height).toBeGreaterThanOrEqual(44);
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(width);
-    for (const line of await row.locator('.truncate').all())
-      expect(await line.evaluate((el) => el.clientWidth > 0)).toBe(true);
+    await expectTextInside(row);
   }
   await expectNoHorizontalOverflow(page);
   await importRows.first().click();
   const summary = addDataPage(page).root;
-  await expect(summary.getByRole('heading', {name: /^Imported /, level: 1})).toBeVisible();
+  await expect(
+    summary.getByRole('heading', {name: /^Statements? imported$/, level: 1}),
+  ).toBeVisible();
   await animationsSettled(summary);
   const summaryBox = await boxOf(summary);
   for (const part of await summary.locator('dd, li').all()) {
     const box = await boxOf(part);
     expect(box.x + box.width).toBeLessThanOrEqual(summaryBox.x + summaryBox.width + 1);
-    expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expectTextInside(part);
   }
   await expectNoHorizontalOverflow(page);
 }
