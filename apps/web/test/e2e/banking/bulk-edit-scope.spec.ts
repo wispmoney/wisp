@@ -23,6 +23,7 @@ test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const TRIP = {name: 'Example trip', color: 'blue'} as const;
 const REFUSED = "Couldn't save · Try again";
+const TAX = {name: 'Tax', color: 'blue'} as const;
 const WORK = {name: 'Example work', color: 'teal'} as const;
 
 const payments = (
@@ -406,7 +407,7 @@ for (const width of [320, 390, 1000, 1440])
       await page.setViewportSize({width, height: 844});
       await withTransactions(
         bankData,
-        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TRIP] : [WORK]})),
+        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TAX] : [WORK]})),
       );
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
@@ -425,7 +426,7 @@ for (const width of [320, 390, 1000, 1440])
         const choosing = await places();
         const release = await holdRequests(page, /\/bank-transactions\/totals\?.*tagIds/);
         try {
-          await bulk.option(TRIP.name).click();
+          await bulk.option(TAX.name).click();
           await expect(bulk.sheet).toContainText('Some may already have this tag');
           expect(layoutShifts(choosing, await places())).toEqual([]);
         } finally {

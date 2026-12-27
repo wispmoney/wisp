@@ -180,7 +180,7 @@ export function SearchList(props: SearchListProps) {
         )}
         {saves && <ChoiceEnd checked={checked} saving={saves.saving && isSaved} />}
         {multiple && <Tick checked={checked} />}
-        {!saves && !multiple && checked && <ChosenCheck />}
+        {!saves && !multiple && (checked || item.noteRoom) && <ChosenCheck shown={checked} />}
       </Combobox.Item>
     );
   };
