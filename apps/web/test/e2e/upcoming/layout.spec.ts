@@ -484,7 +484,7 @@ test.describe('with worst-case data', () => {
       await expectUpdatingInPlace(page, {
         known: [bill],
         updating: [{...bill, ...UNREAD}],
-        settled: headings,
+        settled: page.getByRole('button', {name: 'All recurring', disabled: false}),
         stays: [headings],
       });
     });
