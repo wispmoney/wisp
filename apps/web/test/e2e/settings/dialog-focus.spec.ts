@@ -17,7 +17,14 @@ import {
   test,
 } from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectOnCard,
+  expectOnPaper,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -38,6 +45,7 @@ const drawers: {
   path: string;
   trigger: (page: Page) => Locator;
   dialog: string;
+  onPaper?: boolean;
 }[] = [
   {
     name: 'Delete account',
@@ -62,6 +70,7 @@ const drawers: {
     path: '/settings/security',
     trigger: (page) => securitySettings(page).logOutOthers,
     dialog: 'Log out other devices',
+    onPaper: true,
   },
   {
     name: 'Log out this device',
@@ -98,7 +107,7 @@ const confirmation = (page: Page, name: string) =>
 
 for (const drawer of drawers) {
   for (const {dismissal, theme, dismiss} of dismissals) {
-    test(`${drawer.name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the page in place, and refocuses its trigger`, async ({
+    test(`${drawer.name} sits on its own surface in ${theme}, closes on ${dismissal}, keeping the page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await storeTheme(page, theme);
@@ -120,7 +129,7 @@ for (const drawer of drawers) {
       expect(await readPlacement()).toEqual(before);
       await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveCount(0);
       await animationsSettled(dialog);
-      await expectOnCard(dialog);
+      await (drawer.onPaper ? expectOnPaper : expectOnCard)(dialog);
 
       await dismiss(dialog);
       expect(await readPlacement()).toEqual(before);
@@ -277,10 +286,10 @@ for (const {name, viewport} of [
     await list.hover();
     await page.mouse.wheel(0, 3000);
     await expect(last).toBeInViewport({ratio: 1});
-    expect((await boxOf(dialog)).y).toBe(formTop);
 
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
+    expect((await boxOf(dialog)).y).toBe(formTop);
     await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

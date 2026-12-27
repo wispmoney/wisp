@@ -105,9 +105,10 @@ test('a pending name save keeps running when its form is left, and the form open
   } finally {
     release();
   }
-  await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
+  await expect(profile.saveName).toBeEnabled();
   await expect(profile.nameInput).toHaveValue('Another Example');
   await settingsDialog(page).closeForm.tap();
+  await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
   await expect(profile.name).toContainText('Another Example');
   await expect(profile.changeName).toBeFocused();
 });

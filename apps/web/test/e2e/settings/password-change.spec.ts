@@ -41,10 +41,10 @@ test.describe('Account Settings: Password change', () => {
     } finally {
       release();
     }
-    await expect(page.getByText('Password changed.')).toBeVisible();
     await expect(security.confirmPassword).toHaveText('Change password');
     await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
+    await expect(page.getByText('Password changed.')).toBeVisible();
     await expect(changePasswordButton).toBeFocused();
     await expect(passwordRow).toContainText(lastChanged);
 

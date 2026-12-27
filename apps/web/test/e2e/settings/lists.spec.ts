@@ -48,7 +48,7 @@ for (const {width, height} of [
     await expect(tagRow(page, 30)).toBeInViewport({ratio: 1});
     await expect(newTag(page)).toBeInViewport({ratio: 1});
 
-    await page.setViewportSize({width, height: 300});
+    await page.setViewportSize({width, height: 290});
     await page.mouse.move(width / 2, 200);
     await page.mouse.wheel(0, -5000);
     await expect(newTag(page)).toBeInViewport({ratio: 1});
