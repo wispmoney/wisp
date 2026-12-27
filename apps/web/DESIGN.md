@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
-- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
+- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -60,19 +60,21 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon; there a bank list fills the height left and scrolls alone, unless under five rows fit. On a phone a bank's mark stands above the title.
+- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
+- **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
-- From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Centred text of several lines is balanced; a link's words stay together.
+- From 1000 px a button without a field above starts level with the title.
+- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing. A sheet never opens another.
+- **A searchable list** marks the row Enter would take only once the keyboard is used.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
-- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
+- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one until it is over. A swipe left, right or down dismisses it. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps its side of the button; a second press closes it. Its close button is as far from the top as from the side.
-- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it. The Merchant list starts loading as Filters opens.
+- A popover keeps its side of the button; a second press closes it.
+- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls

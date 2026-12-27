@@ -65,7 +65,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
             </span>
           </div>
           {offersImport && canDrop && (
-            <p className='mt-2.5 text-detail text-pretty text-ink-quiet'>
+            <p className='mt-2.5 text-detail text-balance text-ink-quiet'>
               Already have the file? Drop it anywhere on this page.
             </p>
           )}

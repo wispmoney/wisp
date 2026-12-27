@@ -11,7 +11,7 @@ const REGISTER_LINK = {
 
 export function BankConnectionLine() {
   return (
-    <p className='text-detail text-pretty text-ink-quiet'>
+    <p className='text-detail text-balance text-ink-quiet'>
       Bank connection by <InlineAnchor href={REGISTER_ENTRY} {...REGISTER_LINK} />, an account
       information service provider registered with the Finnish Financial Supervisory Authority. Wisp
       can only read your accounts. It can&apos;t move money.

@@ -12,7 +12,7 @@ export function BandMessage({title, children, after}: BandMessageProps) {
   return (
     <section aria-label={title} className='font-text text-copy text-ink'>
       <MessageHeading title={title} />
-      <p className='mt-1.5 max-w-[62ch] text-pretty wrap-anywhere text-ink-quiet'>{children}</p>
+      <p className='mt-1.5 max-w-[62ch] text-balance wrap-anywhere text-ink-quiet'>{children}</p>
       {after}
     </section>
   );

@@ -20,6 +20,7 @@ import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
+import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
   value: string;
@@ -30,9 +31,6 @@ export type SearchItem = {
   onlyFound?: boolean;
   note?: string;
 };
-
-const PINNED =
-  'pinned-paper top-[calc(var(--above-search,0px)-var(--under-lid))] -mt-(--under-lid) pt-(--under-lid) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))]';
 
 type Folded = {
   label: string;
@@ -112,6 +110,7 @@ export function SearchList(props: SearchListProps) {
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
+  const [marksRow, setMarksRow] = useState(false);
   const list = useKeptPlace(query, saves !== undefined && folded?.open !== false);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
@@ -196,7 +195,7 @@ export function SearchList(props: SearchListProps) {
     );
   if (folded && !folded.open)
     return (
-      <div className={PINNED}>
+      <div className={PINNED_SEARCH}>
         <button
           type='button'
           data-folded
@@ -230,6 +229,7 @@ export function SearchList(props: SearchListProps) {
       inputValue={query}
       onInputValueChange={(next) => {
         setQuery(next);
+        setMarksRow(true);
         onQueryChange?.(next);
       }}
       filter={onQueryChange ? null : undefined}
@@ -246,12 +246,22 @@ export function SearchList(props: SearchListProps) {
       highlightItemOnHover={false}
       onItemHighlighted={showHighlighted}
     >
-      <div ref={list} data-search-list data-fills={fills || undefined} className='flow-root'>
-        <div className={cn(PINNED, 'pb-1.5')}>
+      <div
+        ref={list}
+        data-search-list
+        data-fills={fills || undefined}
+        data-marks-row={marksRow || undefined}
+        className='flow-root'
+        onPointerDownCapture={() => setMarksRow(false)}
+        onKeyDownCapture={({key}) => {
+          if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
+        }}
+      >
+        <div className={cn(PINNED_SEARCH, 'pb-1.5')}>
           {line && (
             <div
               ref={keepsLineRoom}
-              className='pb-2 font-text text-detail text-pretty text-ink-quiet'
+              className='pb-2 font-text text-detail text-balance text-ink-quiet'
             >
               {line}
             </div>

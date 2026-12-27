@@ -27,7 +27,7 @@ const STEPS: ReactNode[] = [
 export function HomeScreenSteps() {
   return (
     <div className='flex flex-col gap-4 font-text text-copy text-ink'>
-      <p className='text-pretty text-ink-quiet'>
+      <p className='text-balance text-ink-quiet'>
         It opens from its own icon, without the browser&apos;s address bar.
       </p>
       {/* Safari: a list without markers loses its list role unless the role is set. */}
@@ -46,7 +46,7 @@ export function HomeScreenSteps() {
       </ol>
       {/* iOS: before 16.4 only Safari adds to the Home Screen; from 16.4 every browser's Share menu does. */}
       {(iosVersion() ?? Infinity) < 1604 && (
-        <p className='text-pretty text-ink-quiet'>
+        <p className='text-balance text-ink-quiet'>
           On this iOS version, only Safari can do this. If you use another browser, open this page
           in Safari.
         </p>

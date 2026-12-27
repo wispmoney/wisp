@@ -95,7 +95,7 @@ export function FailedList({
 }: Omit<SectionProps, 'action'> & {failedTitle: string; failure: Failure}) {
   return (
     <ListSection title={title} part={part}>
-      <FailedLoad showsCode title={failedTitle} failure={failure} />
+      <FailedLoad title={failedTitle} failure={failure} />
     </ListSection>
   );
 }

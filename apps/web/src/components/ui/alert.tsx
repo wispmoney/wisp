@@ -30,7 +30,7 @@ function AlertTitle({className, ...props}: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot='alert-title'
-      className={cn('col-start-2 leading-snug font-medium text-pretty wrap-anywhere', className)}
+      className={cn('col-start-2 leading-snug font-medium text-balance wrap-anywhere', className)}
       {...props}
     />
   );
@@ -41,7 +41,7 @@ function AlertDescription({className, ...props}: React.ComponentProps<'div'>) {
     <div
       data-slot='alert-description'
       className={cn(
-        'col-start-2 max-w-[60ch] text-body-small text-pretty wrap-anywhere text-muted-foreground',
+        'col-start-2 max-w-[60ch] text-body-small text-balance wrap-anywhere text-muted-foreground',
         className,
       )}
       {...props}

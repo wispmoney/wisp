@@ -38,6 +38,7 @@ const catalogueUrl = `http://localhost:${Number(previewPort) + 1000}`;
 const catalogueSpecs = 'catalogue/**/*.spec.ts';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 const phoneDockSpec = 'e2e/navigation/phone-dock.spec.ts';
+const stepButtonsSpec = 'e2e/add-data/step-buttons.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
 const mainFlowSpecs = [
   'e2e/auth/signup.spec.ts',
@@ -103,7 +104,7 @@ export default defineConfig({
     {
       name: 'firefox',
       // Playwright: its Firefox build keeps every page out of the back-forward cache.
-      testMatch: [backForwardCacheSpec, phoneDockSpec, ...mainFlowSpecs],
+      testMatch: [backForwardCacheSpec, phoneDockSpec, stepButtonsSpec, ...mainFlowSpecs],
       use: {...devices['Desktop Firefox']},
     },
     {

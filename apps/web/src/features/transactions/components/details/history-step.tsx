@@ -63,7 +63,6 @@ export function HistoryStep({
       {pages.isPending && !failure && <RowBones count={3} />}
       {failure && (
         <FailedLoad
-          showsCode
           titleAs='h3'
           title="Couldn't load this merchant's transactions"
           failure={failure}

@@ -7,6 +7,9 @@ import {
 	type BankTransactionCategoryStatusFilterValue,
 	type BankTransactionFilter,
 	type CashFlowInterval,
+	type SearchedDay,
+	searchedAmount,
+	searchedDay,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
 
@@ -155,6 +158,9 @@ export function applyBankTransactionFilters(
 			bankAccountIds: filter.bankAccountIds,
 		});
 	}
+	if (filter?.bankImportId) {
+		query.andWhere('transaction.importId = :bankImportId', {bankImportId: filter.bankImportId});
+	}
 	const categoryFilters = filter?.categories;
 	if (categoryFilters && categoryFilters.length > 0) {
 		const categories = categoryFilters.filter((category) => category !== BANK_TRANSACTION_UNCATEGORIZED);
@@ -233,15 +239,20 @@ export function applyBankTransactionFilters(
 						.orWhere(`ABS(transaction.amount) = :searchAmount::numeric`, {searchAmount: amount})
 						.orWhere(`ABS(${SQL_BASE_AMOUNT}) = :searchAmount::numeric`, {searchAmount: amount});
 				}
+				const named = searchedDay(search);
+				if (named) searchQuery.orWhere(...sqlOnDay(named));
 			}),
 		);
 	}
 }
 
-const SEARCHED_AMOUNT = /^[+\-\u2212]?\p{Sc}?\s*(\d{1,12})(?:[.,](\d{1,2}))?\s*\p{Sc}?$/u;
-
-function searchedAmount(search: string): string | null {
-	const match = SEARCHED_AMOUNT.exec(search.trim());
-	if (!match) return null;
-	return match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
+function sqlOnDay({day, month, year}: SearchedDay): [condition: string, parameters: ObjectLiteral] {
+	if (year !== null) {
+		const searchDate = [String(year).padStart(4, '0'), month, day].map((part) => String(part).padStart(2, '0'));
+		return ['transaction.date = :searchDate::date', {searchDate: searchDate.join('-')}];
+	}
+	return [
+		'(EXTRACT(MONTH FROM transaction.date) = :searchMonth AND EXTRACT(DAY FROM transaction.date) = :searchDay)',
+		{searchMonth: month, searchDay: day},
+	];
 }

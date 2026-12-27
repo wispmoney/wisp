@@ -376,7 +376,7 @@ function Ledger({searchParams}: PageProps) {
         title={NO_MATCHES}
         detail={
           filters.search?.trim()
-            ? 'Try a merchant, note or exact amount.'
+            ? 'Try a merchant, note, date or exact amount.'
             : 'Try a different period or remove a filter.'
         }
         action={

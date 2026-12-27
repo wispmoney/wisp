@@ -614,7 +614,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       const scrolled = () => scroller.evaluate((element) => Math.round(element.scrollTop));
       const button = dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/});
       await wheelIntoView(page, statementImport(page).chosenFiles.last());
-      await wheelIntoView(page, button);
+      await page.mouse.wheel(0, 5000);
       await scrollSettled(scroller);
       const before = await scrolled();
       expect(before).toBeGreaterThan(200);
