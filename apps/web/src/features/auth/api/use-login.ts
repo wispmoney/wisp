@@ -32,10 +32,8 @@ export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
       }
       if (redirectTo) return navigate({href: redirectTo, replace: true});
       if (!returnPage) return navigate({to: '/', replace: true});
-      const {href, shownAs} = returnPage;
       return navigate({
-        href,
-        mask: shownAs ? {to: shownAs} : undefined,
+        href: returnPage.href,
         state: {transactionOpenedAt: OPENED_BY_ADDRESS},
         replace: true,
       });

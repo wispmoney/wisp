@@ -8,15 +8,15 @@ export function SessionRevokeAllDialog() {
 
   return (
     <ConfirmActionDialog
-      trigger={
-        <TextAction data-testid='revoke-all-sessions-button'>Log out other devices</TextAction>
-      }
+      trigger={(open) => (
+        <TextAction onClick={open} data-testid='revoke-all-sessions-button'>
+          Log out other devices
+        </TextAction>
+      )}
       title='Log out other devices'
       description='Log out every device except this one?'
       confirmLabel='Log out others'
       pendingLabel='Logging out…'
-      confirmVariant='destructive'
-      confirmTestId='revoke-all-sessions-button-confirm'
       isPending={isPending}
       onConfirm={revokeAllSessions}
       failureMessage="Couldn't log out the other devices. Try again."

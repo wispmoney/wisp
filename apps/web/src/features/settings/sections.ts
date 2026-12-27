@@ -11,24 +11,25 @@ import {
   UserRound,
 } from 'lucide-react';
 
-import type {SettingsSectionKey} from '@/hooks/use-settings-view';
+export type SettingsSectionKey =
+  | 'profile'
+  | 'security'
+  | 'data'
+  | 'plan'
+  | 'appearance'
+  | 'notifications'
+  | 'categories'
+  | 'tags'
+  | 'integrations';
 
 export type SettingsSection = {
   key: SettingsSectionKey;
-  to:
-    | '/settings/profile'
-    | '/settings/security'
-    | '/settings/notifications'
-    | '/settings/categories'
-    | '/settings/tags'
-    | '/settings/data'
-    | '/settings/appearance'
-    | '/settings/integrations';
+  to: `/settings/${SettingsSectionKey}`;
   label: string;
   icon: LucideIcon;
 };
 
-const profile: SettingsSection = {
+export const PROFILE_SECTION: SettingsSection = {
   key: 'profile',
   to: '/settings/profile',
   label: 'Profile',
@@ -72,25 +73,19 @@ const data: SettingsSection = {
   icon: Database,
 };
 
-export type UpcomingSettingsSection = {label: string; icon: LucideIcon; upcoming: true};
-
-export type SettingsGroup = {
-  label: string;
-  sections: readonly (SettingsSection | UpcomingSettingsSection)[];
+const plan: SettingsSection = {
+  key: 'plan',
+  to: '/settings/plan',
+  label: 'Plan',
+  icon: CreditCard,
 };
 
-export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
-  {
-    label: 'Account',
-    sections: [profile, security, data, {label: 'Billing', icon: CreditCard, upcoming: true}],
-  },
+export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
+  {label: 'Account', sections: [security, data, plan]},
   {label: 'App', sections: [appearance, notifications, categories, tags, integrations]},
 ];
 
-export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_GROUPS.flatMap((group) =>
-  group.sections.filter((section): section is SettingsSection => !('upcoming' in section)),
-);
+const SECTIONS = [PROFILE_SECTION, ...SETTINGS_GROUPS.flatMap(({sections}) => sections)];
 
-export function settingsSection(key: SettingsSectionKey) {
-  return SETTINGS_SECTIONS.find((section) => section.key === key)!;
-}
+export const sectionAt = (pathname: string) =>
+  SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);

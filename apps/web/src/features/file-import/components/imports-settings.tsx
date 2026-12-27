@@ -1,10 +1,10 @@
 import type {ComponentProps} from 'react';
 
+import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {TextAction} from '@/components/shared/text-action';
-import {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {ImportsList} from '@/features/file-import/components/imports-list';
 
-import {ScrollingGroup} from './pinned-settings';
+import {useBankImports} from '../api/use-bank-imports';
+import {ImportsList} from './imports-list';
 
 export function ImportsSettings({
   onImport,

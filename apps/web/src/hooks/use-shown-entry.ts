@@ -18,13 +18,10 @@ export function useIsNextLoading() {
 export function useKeepInEntry() {
   const navigate = useNavigate();
   const isNextLoading = useIsNextLoading();
-  const router = useRouter();
   return async ({search, state}: Kept) => {
     if (isNextLoading()) return;
-    const {maskedLocation} = router.latestLocation;
     await navigate({
       to: '.',
-      mask: maskedLocation && {to: maskedLocation.href},
       search: (previous) => ({...previous, ...search}),
       state: (previous) => ({...withoutOpener(previous), ...state}),
       replace: true,

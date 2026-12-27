@@ -253,9 +253,6 @@ test.describe('Add data', () => {
         await expect(heading(title)).toBeVisible();
         await expectWhole(page);
       }
-      await page.goto('/add-data?step=unavailable');
-      await expect(root.getByRole('heading', {level: 1})).toBeVisible();
-      await expectWhole(page);
       await keepConnectingBank(page, LONG_BANK);
       await page.goto('/add-data');
       await expect(start).toBeVisible();

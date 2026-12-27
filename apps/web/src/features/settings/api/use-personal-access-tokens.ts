@@ -7,11 +7,12 @@ import {
 } from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
+import {TOKENS_QUERY_KEY} from './query-keys';
 
-const TOKENS_QUERY_KEY = ['personal-access-tokens'] as const;
 const RESOURCE = '/personal-access-tokens';
 
 export function usePersonalAccessTokens() {
@@ -22,32 +23,36 @@ export function usePersonalAccessTokens() {
 }
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
-  const queryClient = useQueryClient();
-  return useMutation<void, HttpError, PersonalAccessTokenCreateRequest>({
+  const writes = useWritesTo<void, PersonalAccessTokenCreateRequest>([
+    {queryKey: TOKENS_QUERY_KEY},
+  ]);
+  return useMutation({
+    ...writes,
     mutationFn: handOverOutsideCache(
       (dto: PersonalAccessTokenCreateRequest) =>
         api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
           expectUnauthorized: INVALID_PASSWORD_CODE,
+          failsInPlace: true,
         }),
       (created) => onCreated(created.token),
     ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
-    },
   });
 }
 
 export function useRevokePersonalAccessToken() {
   const queryClient = useQueryClient();
-  return useMutation<void, HttpError, string>({
-    mutationFn: async (id) => {
-      await api.delete(`${RESOURCE}/${id}`);
-    },
-    onSuccess: (_data, id) => {
+  const writes = useWritesTo<void, string>([{queryKey: TOKENS_QUERY_KEY}], {
+    stores: (_answer, id) => {
       notice('Access token revoked.');
       queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
         tokens?.filter((token) => token.id !== id),
       );
+    },
+  });
+  return useMutation({
+    ...writes,
+    mutationFn: async (id: string) => {
+      await api.delete(`${RESOURCE}/${id}`);
     },
   });
 }

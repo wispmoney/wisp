@@ -4,7 +4,7 @@ export function accountDeletion(page: Page) {
   const dialog = page.getByRole('dialog', {name: 'Delete account'});
   return {
     open: page
-      .getByRole('dialog', {name: 'Settings'})
+      .getByRole('region', {name: 'Settings', exact: true})
       .getByRole('button', {name: 'Delete account'}),
     dialog,
     password: dialog.getByRole('textbox', {name: 'Current password'}),

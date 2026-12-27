@@ -81,8 +81,8 @@ for (const {device, width, minTouchHeight} of [
     );
     const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
     await firstForClaude.click();
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('1 year');
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(firstForClaude).toBeFocused();
@@ -198,11 +198,11 @@ for (const {device, width, minTouchHeight} of [
     const {connect, tools} = await openSteps(page);
     await tools.getByRole('radio', {name: 'Other'}).click();
     await expect(tools.getByRole('radio', {name: 'Other'})).toHaveAttribute('aria-checked', 'true');
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     await tools.getByRole('radio', {name: 'Claude app'}).click();
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
     await createInSteps.click();
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('1 year');
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSteps).toBeFocused();

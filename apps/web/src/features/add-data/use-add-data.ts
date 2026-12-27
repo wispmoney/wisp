@@ -1,13 +1,12 @@
 import {createContext, useContext} from 'react';
 
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {Opener} from '@/hooks/use-return-focus';
 import type {Connecting} from '@/utils/connecting-bank';
 
 export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
 
 export type ConnectResult = 'connected' | ReturnedResult;
-
-export type Opener = {currentTarget: EventTarget | null};
 
 export type AddDataAsk =
   | {kind: 'menu'}

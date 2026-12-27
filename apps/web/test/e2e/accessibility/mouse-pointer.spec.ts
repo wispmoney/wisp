@@ -31,7 +31,7 @@ const detailsOf = async (page: Page) => {
 const newToken = async (page: Page) => {
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).click();
-  return page.getByRole('combobox', {name: 'Expiration'});
+  return page.getByRole('button', {name: /^Expiration/});
 };
 
 const LAYERS: Record<string, (page: Page) => Promise<void>> = {
@@ -72,7 +72,7 @@ const LAYERS: Record<string, (page: Page) => Promise<void>> = {
   },
   'a select in Settings': async (page) => {
     await (await newToken(page)).click();
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(page.getByRole('menuitemradio').first()).toBeVisible();
   },
   'adding data': async (page) => {
     await page.goto('/accounts');

@@ -7,6 +7,7 @@ import {WayBone} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {Opener} from '@/hooks/use-return-focus';
 
 import {leftImport} from '../utils/left-import';
 
@@ -17,7 +18,7 @@ type StartPageProps = {
   leftBank: string | null;
   onContinue: () => void;
   onResume: () => void;
-  onConnect: () => void;
+  onConnect: (event: Opener) => void;
   onImport: () => void;
   onHistory: () => void;
 };

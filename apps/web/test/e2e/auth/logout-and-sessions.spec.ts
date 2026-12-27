@@ -35,8 +35,10 @@ const PAST_OFFLINE_LIMIT = '25:00:00';
 
 async function openWithWaitingMessage(page: Page) {
   await page.clock.install();
+  const lastOfHome = page.waitForResponse(`${API_URL}/import-reminders`);
   await page.goto('/verify-email');
   await expect(sidebar(page).navigation).toBeVisible();
+  await (await lastOfHome).finished();
   const message = toasts(page).filter({hasText: 'Your email has already been verified.'});
   await expect(message).toBeVisible();
   await setToastsPaused(page, true);
@@ -343,7 +345,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
     await profileSettings(page).saveName.click();
     await expect.poll(save.held).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(settingsDialog(page).root).toBeHidden();
+    await expect(profileSettings(page).nameForm).toBeHidden();
     await settingsDialog(page).logOut();
     await loginForm(page).email.fill(next.email);
     await loginForm(page).password.fill(next.password);
@@ -488,12 +490,12 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
   await profileSettings(page).nameInput.fill('Offline example');
   await profileSettings(page).saveName.click();
-  await expect(
-    page.getByText("Can't save changes while Wisp is unreachable.", {exact: true}),
-  ).toBeVisible();
+  await expect(profileSettings(page).nameForm.getByRole('alert')).toHaveText(
+    "Can't reach Wisp. Try again later.",
+  );
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(settingsDialog(page).root).toBeHidden();
+  await expect(profileSettings(page).nameForm).toBeHidden();
   await context.setOffline(false);
   await expect(offlineStatus(page)).toBeHidden({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);

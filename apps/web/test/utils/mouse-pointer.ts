@@ -1,5 +1,7 @@
 import {type Page, expect} from '@playwright/test';
 
+import {animationsSettled} from './layout';
+
 const pointers = (page: Page) =>
   page.evaluate(() => {
     const ACTS = [
@@ -59,6 +61,7 @@ const pointers = (page: Page) =>
   });
 
 export async function expectPointers(page: Page, {working = 1, off = 0} = {}) {
+  await animationsSettled(page.locator('body'));
   const found = await pointers(page);
   expect(found.faults).toEqual([]);
   expect(found.working).toBeGreaterThanOrEqual(working);

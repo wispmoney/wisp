@@ -349,7 +349,7 @@ test.describe('refreshing banks while the app is used', () => {
       await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(profileSettings(page).email).toContainText(nextAccount.email);
       await expect.poll(() => requests).toEqual([first.connectionId, next.connectionId]);
-      await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
+      await settingsDialog(page).close.click();
       await sidebar(page).link('Accounts').click();
       await expect(accountsPage(page).account('Example Next Checking')).toBeVisible();
     } finally {
@@ -500,7 +500,7 @@ test.describe('refreshing banks while the app is used', () => {
       window.dispatchEvent(new Event('visibilitychange'));
     });
     await sidebar(page).settings.click();
-    await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
+    await settingsDialog(page).close.click();
     await sidebar(page).link('Accounts').click();
     await expect(card).toBeVisible();
     expect(requests).toBe(1);
