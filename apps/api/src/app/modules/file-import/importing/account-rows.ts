@@ -1,8 +1,12 @@
+import type {DateRange} from '@wisp/contracts';
+
+import {addDays} from '@core/time/days';
 import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-identity';
+import {withoutGaps} from '@modules/banking/reports/date-ranges';
 
 import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, StatementFormat} from '../parsers/parse-result';
 import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
-import {ClosingBalance, RepeatedRows, StatementGap, joinStatements, sum} from './statement-chain';
+import {ClosingBalance, RepeatedRow, StatementGap, joinStatements} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};
 
@@ -21,9 +25,10 @@ export type AccountRows = {
 		newestFirst: NormalizedRow[];
 		byStatement: NormalizedRow[][];
 	}[];
-	repeated: RepeatedRows;
+	repeated: RepeatedRow[];
 	gaps: StatementGap[];
 	closingBalances: ClosingBalance[];
+	fileDays: DateRange[];
 };
 
 // apps/api/docs/file-import.md, "Matching": each format's rows meet the rows earlier formats added, so a payment
@@ -52,7 +57,7 @@ export function groupByAccount(
 	const ordered = [...statements].sort(compareStatements);
 	const groups = new Map<
 		string,
-		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalances'> & {
+		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalances' | 'fileDays'> & {
 			parts: {
 				format: StatementFormat;
 				layout: string | null;
@@ -108,15 +113,37 @@ export function groupByAccount(
 				newestFirst: joined[index].newestFirst,
 				byStatement: parts[index].statements.map((statement) => statement.rows),
 			})),
-			repeated: {
-				reference: sum(joined.map(({repeated}) => repeated.reference)),
-				balance: sum(joined.map(({repeated}) => repeated.balance)),
-				date: sum(joined.map(({repeated}) => repeated.date)),
-			},
+			repeated: joined.flatMap(({repeated}) => repeated),
 			gaps: joined.flatMap(({gaps}) => gaps),
 			// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
 			closingBalances: [...joined].reverse().flatMap(({closingBalances}) => closingBalances),
+			fileDays: parts.flatMap(({statements: partStatements}, index) =>
+				daysOfFiles(partStatements, joined[index].gaps, evidenceFiles),
+			),
 		};
+	});
+}
+
+// apps/api/docs/file-import.md, "Final days and writing": each file covers its own first to last day, without the days its statements leave out.
+function daysOfFiles(
+	statements: readonly NormalizedStatement[],
+	gaps: readonly StatementGap[],
+	files: ReadonlyMap<NormalizedStatement, number>,
+): DateRange[] {
+	const leftOut = gaps.map(({from, to}) => ({from: addDays(from, 1), to: addDays(to, -1)}));
+	return [...new Set(statements.map((statement) => files.get(statement)))].flatMap((file) => {
+		const own = statements.filter((statement) => files.get(statement) === file);
+		const days = own
+			.flatMap(({rows, openingBalance, closingBalance}) => [
+				...rows.map(({bookingDate}) => bookingDate),
+				openingBalance?.date,
+				closingBalance?.date,
+			])
+			.filter((day) => day != null)
+			.sort();
+		const [from] = days;
+		if (!from) return [];
+		return withoutGaps([{from, to: days.at(-1)!}], own.some(({closingBalance}) => closingBalance) ? leftOut : []);
 	});
 }
 

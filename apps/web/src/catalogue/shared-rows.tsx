@@ -1051,7 +1051,7 @@ function PageStates() {
           <StateBlock
             icon={<Search />}
             title='No matches'
-            detail='Try a merchant, note or exact amount.'
+            detail='Try a merchant, note, date or exact amount.'
             action={<Button variant='text'>Clear search and filters</Button>}
           />
         </div>

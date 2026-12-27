@@ -1,5 +1,5 @@
 import type {BankImportLayoutPreview, BankImportLayoutPreviewRow} from '@wisp/contracts';
-import {useId} from 'react';
+import {type ComponentProps, useId} from 'react';
 
 import {PreviewRow} from '@/components/core/preview-row';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
@@ -51,19 +51,10 @@ export function PreviewList({
 }
 
 function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency: string}) {
-  const amount = Number(row.amount);
   return (
-    <PreviewRow
-      leading={
-        <PaymentMark
-          transaction={{
-            merchantLogoUrl: null,
-            category: null,
-            cashFlowTreatment: amount < 0 ? 'EXPENSE' : 'INCOME',
-          }}
-          size='preview'
-        />
-      }
+    <PaymentPreview
+      amount={row.amount}
+      currency={currency}
       title={previewRowTitle(row)}
       detail={[
         formatBankTransactionCompactDate(row.date),
@@ -72,6 +63,34 @@ function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency
       ]
         .filter(Boolean)
         .join(' · ')}
+    />
+  );
+}
+
+export function PaymentPreview({
+  payment,
+  title,
+  detail,
+  amount: text,
+  currency,
+}: {
+  payment?: ComponentProps<typeof PaymentMark>['transaction'];
+  title: string;
+  detail: string;
+  amount: string;
+  currency: string;
+}) {
+  const amount = Number(text);
+  const unknown = {
+    merchantLogoUrl: null,
+    category: null,
+    cashFlowTreatment: amount < 0 ? 'EXPENSE' : 'INCOME',
+  } as const;
+  return (
+    <PreviewRow
+      leading={<PaymentMark transaction={payment ?? unknown} size='preview' />}
+      title={title}
+      detail={detail}
       value={
         <>
           {signedAmount(amount, currency)}

@@ -4,11 +4,17 @@ import {RowBones} from '@/components/core/row-bones';
 
 import {ImportFrame} from './import-frame';
 
+const FIRST_BONES = 4;
+const PHONE_BONES = 12;
+
 export function LoadingImport() {
   return (
     <div role='status'>
       <span className='sr-only'>Loading your import…</span>
-      <RowBones count={4} />
+      <RowBones count={FIRST_BONES} />
+      <div className='wide:hidden'>
+        <RowBones count={PHONE_BONES - FIRST_BONES} />
+      </div>
     </div>
   );
 }

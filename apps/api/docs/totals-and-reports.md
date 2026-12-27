@@ -60,14 +60,14 @@ Details:
 - The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement that fails that check or has no opening one, or a bank balance not known to be booked. The cost: a payment the statement lacks, or a pending payment or overdraft in that balance, shifts earlier days. Beside a stored booked balance, an available one only confirms.
 - Without one before uncovered days, no earlier day has a balance.
 - A gap's amount is never subtracted: its statement would count it twice.
-- A typed balance covers none.
+- A typed balance covers no days.
 
 ### What a removed bank leaves
 
 Removing a bank deletes its syncs and balances. When its accounts are kept, each stores in `removedBankPeriods` the covered days, the period before their latest break, and for each the balance of its last sync: the booked one, else the available one, marked as not booked.
 
 - For past days these periods replace the stated balance, so a typed one changes nothing up to the last stored day. Later days count from it.
-- Joining adds the periods to the bank's account, and undoing the join takes them off once. Balances and data coverage then know every break between them. Its own sync coverage stays: by it a sync decides which imported payments it may remove.
+- Joining adds the periods to the bank's account, and undoing the join takes them off once. Balances and data coverage then know all missing days between them. Its own sync coverage stays: by it a sync decides which imported payments it may remove.
 - A bank's balances of two periods are compared, so an overdraft in the shown balance is no gap.
 - An entry that can't be read counts as not stored. A bank removed before the column existed has none: its stated balance counts if its day is in the covered days.
 
@@ -85,4 +85,4 @@ Limits are in `src/app/modules/banking/reports/stands-out.ts`. What a line can s
 `src/app/modules/banking/reports/data-coverage.service.ts`:
 
 - A hidden account covers nothing. An account covers from its first transaction, or the earlier day its sync coverage starts, through the newer of its last successful transactions fetch and its imports' newest booking day, never after `asOf`.
-- Only these gaps are left out: between two imported statements whose balances do not follow on, and between sync coverage and the last sync before (`bank-sync-and-alerts.md`, "The last sync of an account"), and between the periods of removed banks ("What a removed bank leaves"). An import fills that break between its first and last payments, a statement between its own days. A statement gap's ends are the statements' own days and not missing; an end the importer cut where sync coverage starts or stops is missing itself. Days in sync coverage always count.
+- Only these missing days are left out: between two imported statements whose balances do not follow on, between sync coverage and the last sync before (`bank-sync-and-alerts.md`, "The last sync of an account"), and between the periods of removed banks ("What a removed bank leaves"). What any file covers isn't missing (`file-import.md`, "Final days and writing"). A statement gap's ends are the statements' own days and not missing; an end the importer cut where sync coverage starts or stops is missing itself. Days in sync coverage always count.

@@ -68,9 +68,9 @@ import {
 	type UndatedRecurringSeries,
 	atDate,
 	detectUndatedRecurringSeries,
-	dueOutsideGaps,
 	expectedDatesBetween,
 	expectedDatesThrough,
+	outsideMissingDays,
 	paymentMonth,
 	seriesFrom,
 } from './recurring-series-detection';
@@ -350,12 +350,12 @@ export class RecurringSeriesService {
 	private async countedThrough(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
-		{through, gaps}: Pick<CountedThrough, 'through' | 'gaps'>,
+		{through, missingDays}: Pick<CountedThrough, 'through' | 'missingDays'>,
 	): Promise<UndatedRecurringSeries[]> {
 		return countWithin(detected, await this.countedRows(accountId, detected, through)).map((entry) =>
-			dueOutsideGaps(
+			outsideMissingDays(
 				entry,
-				gaps.filter(({bankAccountId}) => bankAccountId === entry.bankAccountId),
+				missingDays.filter(({bankAccountId}) => bankAccountId === entry.bankAccountId),
 			),
 		);
 	}
@@ -411,14 +411,13 @@ export class RecurringSeriesService {
 
 	async findBills(
 		accountId: Account['id'],
-		judged: Pick<CountedThrough, 'through' | 'gaps'>,
-		bankAccountIds?: Report['bankAccountIds'],
+		judged: Pick<CountedThrough, 'through' | 'missingDays'> & Partial<Pick<CountedThrough, 'bankAccountIds'>>,
 	): Promise<RecurringBills> {
 		const {detected, hidesBySeries, cancellationsBySeries} = await this.readState(accountId);
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
 		const counted = await this.countedThrough(accountId, bills, judged);
 		const dated = counted.map((entry) => atDate(entry, judged.through, cancellationsBySeries.has(entry.key)));
-		const chosenKeys = new Set(paidLatestFrom(bills, bankAccountIds).map(({key}) => key));
+		const chosenKeys = new Set(paidLatestFrom(bills, judged.bankAccountIds).map(({key}) => key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
 			due: dated
@@ -897,11 +896,11 @@ function listFor(
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
-type CountedThrough = Pick<Report, 'bankAccountIds' | 'gaps'> & {through: string};
+type CountedThrough = Pick<Report, 'bankAccountIds' | 'missingDays'> & {through: string};
 
 export function countedBy(report: Report, asOf: string): CountedThrough {
-	const {bankAccountIds, gaps} = report;
-	return {bankAccountIds, gaps, through: report.count({start: null, end: asOf}).through ?? asOf};
+	const {bankAccountIds, missingDays} = report;
+	return {bankAccountIds, missingDays, through: report.count({start: null, end: asOf}).through ?? asOf};
 }
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {

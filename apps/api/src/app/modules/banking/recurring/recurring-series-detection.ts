@@ -64,6 +64,7 @@ export type UndatedRecurringSeries = {
 	category: BankTransactionCategory | null;
 	calendarTransactionIds?: string[];
 	priceTransactionIds?: string[];
+	missingDays?: readonly DateRange[];
 };
 
 export type PriceRun = RecurringPriceRun & {firstAmount: string};
@@ -190,14 +191,18 @@ export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled
 	};
 }
 
-// apps/api/docs/recurring-detection.md, "When the next payment is due": a due date in days that are missing is passed over, since nothing shows whether it was paid.
-export function dueOutsideGaps(entry: UndatedRecurringSeries, gaps: readonly DateRange[]): UndatedRecurringSeries {
+// apps/api/docs/recurring-detection.md, "When the next payment is due": no payment is expected in missing days, and one still awaited when they begin moves past them.
+export function outsideMissingDays(
+	entry: UndatedRecurringSeries,
+	missingDays: readonly DateRange[],
+): UndatedRecurringSeries {
 	const cycleDays = Math.ceil(cadenceRule(entry.cadence).nominalDays);
-	const nextExpectedDate = gaps.reduce((due, {from, to}) => {
-		if (due < from || due > to) return due;
+	const nextExpectedDate = missingDays.reduce((due, {from, to}) => {
+		const endedBefore = addDays(due, GRACE_DAYS) < addDays(from, -1);
+		if (endedBefore || due > to) return due;
 		return expectedDatesBetween(entry, addDays(to, 1), addDays(to, 2 * cycleDays))[0] ?? due;
 	}, entry.nextExpectedDate);
-	return {...entry, nextExpectedDate};
+	return {...entry, nextExpectedDate, missingDays};
 }
 
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
@@ -212,6 +217,8 @@ export function expectedDatesThrough(entry: UndatedRecurringSeries, until: strin
 export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, until: string): string[] {
 	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
 	const rule = cadenceRule(entry.cadence);
+	const isMissing = (date: string) =>
+		(entry.missingDays ?? []).some((missing) => missing.from <= date && date <= missing.to);
 	const dates: string[] = [];
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);
 	const [fromYear, fromMonth] = from.split('-').map(Number);
@@ -226,7 +233,7 @@ export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string
 				: addDays(entry.nextExpectedDate, rule.nominalDays * cycles);
 		// JavaScript: `toISOString` writes a year past 9999 as `+010000`, which sorts before every four-digit year.
 		if (date > until || date.startsWith('+')) return dates;
-		if (date >= from) dates.push(date);
+		if (date >= from && !isMissing(date)) dates.push(date);
 	}
 }
 

@@ -53,7 +53,7 @@ export class OneOffPurchaseService {
 		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, ...query}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
 	): Promise<ScopedOneOffPurchases> {
 		const period = await this.reportScopeService.askedPeriod(owner, query);
-		const {interval, start, end, bankAccountIds, gaps} = period;
+		const {interval, start, end, bankAccountIds, missingDays} = period;
 		const baseCurrency = totalsCurrency(owner);
 		const through = await period.lastCountedDay();
 		const purchases =
@@ -61,7 +61,7 @@ export class OneOffPurchaseService {
 				? []
 				: await this.findBiggest(
 						owner.id,
-						await this.recurringSeriesService.findBills(owner.id, {through, gaps}),
+						await this.recurringSeriesService.findBills(owner.id, {through, missingDays}),
 						{
 							from: start,
 							through,
