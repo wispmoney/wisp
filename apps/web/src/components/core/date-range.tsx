@@ -3,7 +3,7 @@ import {DateField} from './field';
 import {FieldPair} from './field-pair';
 import type {FailureInPlace} from './gives-way';
 
-export type DatePreset = {value: string; label: string; from: string; to: string};
+export type DatePreset = {value: string; label: string; note?: string; from: string; to: string};
 export type DateRangeValue = {preset: string | null; from: string; to: string};
 
 type DateRangeProps = {
@@ -22,6 +22,7 @@ export function DateRange({presets, value, onChange, failure, wrong = 'to'}: Dat
           <Choice
             key={preset.value}
             checked={value.preset === preset.value}
+            note={preset.note}
             onClick={() => onChange({preset: preset.value, from: preset.from, to: preset.to})}
           >
             {preset.label}

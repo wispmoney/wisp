@@ -1,8 +1,7 @@
 import {Check, ChevronRight, LoaderCircle} from 'lucide-react';
-import {type ComponentProps, type ReactNode, useRef} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {LineBone} from './line-bone';
@@ -184,6 +183,7 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &
   ChoiceLines & {
     checked: boolean;
     mark?: ReactNode;
+    note?: string;
     many?: boolean;
     isPartOfAbove?: boolean;
     locked?: 'saving' | 'off';
@@ -196,6 +196,7 @@ export function Choice({
   mark,
   many = false,
   isPartOfAbove = false,
+  note,
   detail,
   outcome,
   locked,
@@ -203,11 +204,8 @@ export function Choice({
   className,
   children,
   onClick,
-  onPointerDown,
-  onKeyDown,
   ...props
 }: ChoiceProps) {
-  const pointerType = useRef('');
   return (
     <button
       type='button'
@@ -220,22 +218,10 @@ export function Choice({
         locked === 'off' && 'opacity-50',
         className,
       )}
-      onPointerDown={(event) => {
-        pointerType.current = event.pointerType;
-        onPointerDown?.(event);
-      }}
-      onKeyDown={(event) => {
-        pointerType.current = '';
-        onKeyDown?.(event);
-      }}
-      onClick={(event) => {
-        if (locked) return;
-        selectionHaptic(pointerType.current);
-        onClick?.(event);
-      }}
+      onClick={locked ? undefined : onClick}
       {...props}
     >
-      <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure}>
+      <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure} note={note}>
         {detail ? (
           <>
             <span className='block'>{children}</span>
@@ -247,7 +233,7 @@ export function Choice({
       </ChoiceLabel>
       {saves && <ChoiceEnd checked={checked} saving={saves.saving} hint={saves.hint} />}
       {many && <Tick checked={checked} />}
-      {!saves && !many && checked && <ChosenCheck />}
+      {!saves && !many && (checked || note !== undefined) && <ChosenCheck shown={checked} />}
     </button>
   );
 }

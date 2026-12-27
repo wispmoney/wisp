@@ -1,4 +1,4 @@
-import {type ComponentProps, Fragment, useRef, useState} from 'react';
+import {type ComponentProps, Fragment, useState} from 'react';
 
 import {PickOneList} from '@/components/shared/pick-one-list';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
@@ -16,7 +16,6 @@ import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 import {focusChosen} from '@/utils/focus-chosen';
-import {selectionHaptic} from '@/utils/haptics';
 
 type ResponsiveSelectProps = Omit<
   ComponentProps<typeof SelectTrigger>,
@@ -47,7 +46,6 @@ export function ResponsiveSelect({
 }: ResponsiveSelectProps) {
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile();
-  const pointerType = useRef('');
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
 
   if (!isMobile)
@@ -104,15 +102,7 @@ export function ResponsiveSelect({
         description={description}
         onOpenAutoFocus={focusChosen}
       >
-        <div
-          className='min-h-0 overflow-y-auto overscroll-contain p-2'
-          onPointerDownCapture={(event) => {
-            pointerType.current = event.pointerType;
-          }}
-          onKeyDownCapture={() => {
-            pointerType.current = '';
-          }}
-        >
+        <div className='min-h-0 overflow-y-auto overscroll-contain p-2'>
           <PickOneList
             label={title}
             options={options.map((option) => ({
@@ -122,7 +112,6 @@ export function ResponsiveSelect({
               onChoose: () => {
                 setOpen(false);
                 if (option.value === value) return;
-                selectionHaptic(pointerType.current);
                 onValueChange(option.value);
               },
             }))}

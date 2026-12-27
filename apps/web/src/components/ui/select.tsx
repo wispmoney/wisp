@@ -3,34 +3,8 @@ import {Check, ChevronDown, ChevronUp} from 'lucide-react';
 import * as React from 'react';
 
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
-const SelectTouchSource = React.createContext<React.RefObject<string> | null>(null);
-
-function Select({
-  onValueChange,
-  onOpenChange,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  const sourceRef = React.useRef('');
-  return (
-    <SelectTouchSource.Provider value={sourceRef}>
-      <SelectPrimitive.Root
-        {...props}
-        onValueChange={(value) => {
-          const pointerType = sourceRef.current;
-          sourceRef.current = '';
-          selectionHaptic(pointerType);
-          onValueChange?.(value);
-        }}
-        onOpenChange={(open) => {
-          sourceRef.current = '';
-          onOpenChange?.(open);
-        }}
-      />
-    </SelectTouchSource.Provider>
-  );
-}
+const Select = SelectPrimitive.Root;
 
 const SelectGroup = SelectPrimitive.Group;
 
@@ -131,48 +105,26 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName;
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(
-  (
-    {className, children, onPointerDownCapture, onPointerCancelCapture, onKeyDownCapture, ...props},
-    ref,
-  ) => {
-    const sourceRef = React.useContext(SelectTouchSource);
-    return (
-      <SelectPrimitive.Item
-        ref={ref}
-        className={cn(
-          'relative flex w-full touch-manipulation items-center rounded-sm py-1.5 pr-2 pl-8 text-body select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11',
-          className,
-        )}
-        {...props}
-        onPointerDownCapture={(event) => {
-          onPointerDownCapture?.(event);
-          if (sourceRef)
-            sourceRef.current =
-              !props.disabled && !event.defaultPrevented && event.isPrimary
-                ? event.pointerType
-                : '';
-        }}
-        onPointerCancelCapture={(event) => {
-          if (sourceRef) sourceRef.current = '';
-          onPointerCancelCapture?.(event);
-        }}
-        onKeyDownCapture={(event) => {
-          if (sourceRef) sourceRef.current = '';
-          onKeyDownCapture?.(event);
-        }}
-      >
-        <span className='absolute left-2 flex h-3.5 w-3.5 items-center justify-center'>
-          <SelectPrimitive.ItemIndicator>
-            <Check className='h-4 w-4' />
-          </SelectPrimitive.ItemIndicator>
-        </span>
+>(({className, children, ...props}, ref) => {
+  return (
+    <SelectPrimitive.Item
+      ref={ref}
+      className={cn(
+        'relative flex w-full touch-manipulation items-center rounded-sm py-1.5 pr-2 pl-8 text-body select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11',
+        className,
+      )}
+      {...props}
+    >
+      <span className='absolute left-2 flex h-3.5 w-3.5 items-center justify-center'>
+        <SelectPrimitive.ItemIndicator>
+          <Check className='h-4 w-4' />
+        </SelectPrimitive.ItemIndicator>
+      </span>
 
-        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      </SelectPrimitive.Item>
-    );
-  },
-);
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    </SelectPrimitive.Item>
+  );
+});
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator = React.forwardRef<

@@ -9,6 +9,7 @@ import {JOIN_CANDIDATES_KEY} from './use-join-candidates';
 export function useJoinAccounts() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, BankAccountJoinRequest>({
+    meta: {savesChange: true},
     mutationFn: (body) =>
       api.post<void>('/bank-connections/join', body satisfies BankAccountJoinRequest),
     onSuccess: () =>

@@ -337,7 +337,7 @@ export function useFileImport(place: ImportPlace) {
   }, []);
   const {importFiles} = useImportFiles();
   const {previewFiles} = usePreviewFiles();
-  const {updateBankAccount} = useUpdateBankAccount();
+  const {updateBankAccount} = useUpdateBankAccount({savesChange: false});
   const readConnections = useAwaitedRead(readBankConnections);
   const {proposeLayout} = useProposeLayout();
   const {correctLayout} = useCorrectLayout();

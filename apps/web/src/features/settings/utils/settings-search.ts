@@ -5,6 +5,7 @@ import type {SettingsSectionKey} from '../sections';
 const FORM_SECTIONS = {
   'change-name': 'profile',
   'change-email': 'profile',
+  'change-month-start': 'profile',
   'change-password': 'security',
   'two-factor': 'security',
   'new-tag': 'tags',

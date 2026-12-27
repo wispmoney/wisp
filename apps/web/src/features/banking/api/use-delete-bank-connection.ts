@@ -18,6 +18,7 @@ export const useDeleteBankConnection = () => {
     {connectionId: string} & BankConnectionRemoveRequest
   >({
     mutationKey: DELETE_BANK_CONNECTION_KEY,
+    meta: {savesChange: true},
     mutationFn: async ({connectionId, ...body}) => {
       await api.delete<void>(
         `/bank-connections/${connectionId}`,
