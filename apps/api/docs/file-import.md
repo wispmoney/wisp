@@ -1,6 +1,6 @@
 # Statement file import
 
-How `src/app/modules/file-import/` brings a bank's export files into the same tables bank sync writes. The rules imported and synced rows share are in `bank-transactions.md`.
+How `src/app/modules/file-import/` brings a bank's files into the tables bank sync writes. Rules shared with synced rows are in `bank-transactions.md`.
 
 ## Switches
 
@@ -25,8 +25,8 @@ parsers/         reading files
 `src/app/modules/file-import/parsers/` is sorted the same way:
 
 ```text
-values/        dates, decimals, currencies, running balances, description fields
-containers/    CSV, workbook (Excel, web page table), ZIP and XML reading
+values/        single values
+containers/    CSV, workbook, ZIP and XML reading
 banks/         code for one bank, in a file named after it
 formats/       the standard formats
 tables/        CSV and Excel tables read by layout
@@ -34,14 +34,13 @@ tables/        CSV and Excel tables read by layout
 ```
 
 - A parser folder imports only from those above it, and formats and tables never from each other; lint refuses the rest. A standard format may ask a bank's file about that bank. What two folders need goes in the earlier one.
-- `src/app/modules/file-import/parsers/containers/workbook.ts` picks the reader that opens a workbook, by content.
-- A file is matched against the built-in layouts in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` lists the countries in a fixed order.
+- The built-in layouts are tried in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` fixes it.
 - Words banks write (pending, debit, balance lines, date headings) go under their language in `src/app/modules/file-import/parsers/tables/bank-words.ts`.
-- A rule any saved layout uses stays in the layout reader, even when it was first seen at one bank.
+- A rule any saved layout uses stays in the layout reader, even when first seen at one bank.
 
 ## Upload and parsing
 
-- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, never stored, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
+- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
 - Files are parsed in a short-lived child process (`src/app/modules/file-import/runner/`), not a sandbox: it starts with an empty environment and piped stdio under V8 old-space and time limits, and keeps the API user's filesystem and network access. A slow parse holds an upload slot until it ends or times out, delaying other users' uploads. The child loads only the parsers and their limits; the parent validates its whole answer first. Names, payment texts and descriptions get single spaces before being cut to length; references keep theirs, since matching compares them exactly.
 - Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/values/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
 - Each account's statements per format are joined in sequence-number then date order, as if dropped in turn (`src/app/modules/file-import/importing/statement-chain.ts`). One that opens at the previous closing balance is taken whole; otherwise its rows the matching ladder pairs with earlier statements' rows of the same day count as already present. A statement that neither follows on nor repeats a row is a gap: imported, with its days and amount in `statementGaps`; on a synced account only days outside sync coverage count, which may split it in two.
@@ -52,7 +51,7 @@ tables/        CSV and Excel tables read by layout
 
 A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits, including one without an IBAN whose bank is known: the user's, else the first import's that named one. Wisp's own export names an account without an IBAN in its Account column, so each such account imports as its own; its formula-guard apostrophes are taken off as it is read.
 
-An account guessed by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read must look like the statement (`isConfirmed`): once enough rows of a format fall within the days the account stores, the ladder must match at least half of them, else `target_account_unconfirmed`. The ladder is the plain one, except for a statement known by bank code and account number, which gets the reference fallback ("Matching" below). On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. This check reads without the sync lock: the ladder runs again under it. Two fitting synced accounts are `ambiguous_target_account`. A built-in reader's or layout's IBAN and the user's choice are trusted unchecked. Choosing a new account picks the imported-files account of that bank and currency, so later drops find it again.
+An account guessed by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read must look like the statement (`isConfirmed`): once enough rows of a format fall within the days the account stores, the ladder must match at least half of them, else `target_account_unconfirmed`. The ladder is the plain one, except for a statement known by bank code and account number, which gets the reference fallback ("Matching" below). On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. This check reads without the sync lock: the ladder runs again under it. Two fitting synced accounts are `ambiguous_target_account`. A built-in reader's or layout's IBAN and the user's choice are trusted unchecked. Choosing a new account picks the imported-files account of that bank and currency, so later drops find it.
 
 ## Matching
 
@@ -67,8 +66,8 @@ The ladder is in `src/app/modules/banking/transactions/bank-transaction-matcher.
 
 - On a day bank sync is final for (`finalSyncDays`), a row the ladder did not match, new or doubtful, is a payment sync never sent: it is neither added nor asked about (`src/app/modules/file-import/importing/never-sent-rows.ts`). It is kept on the import as a `not_in_bank` row, which the user can add, alone or grouped (all or none per request).
 - New rows get `importId` and are written through `addFileRows` (account-history writer). The sender may choose the import's id (`importId`): sent again, that import is saved once and answered with its summary, after another derived-data refresh, since the first request may still be in its own or have stopped before it. The import record, its rows and its doubtful and never-sent rows share one all-or-nothing transaction, under its synced connections' leases or the imported-files connection's lock. After the commit the derived-data refresh runs over all history (`derived-data-writes.md`, "Refresh after a write").
-- Each file covers, per account, its own first to last day (`files` in `accountLastDays`): a statement's own days, else its first through last payment, without the days between statements that do not follow on. A day that any file or sync covers isn't missing.
-- An older import has no `files` and counts as one file: from its `dateFrom`, or with several accounts from the first payment it added, through the account's `date`. Without any `accountLastDays` it covers every account through its `dateTo`; with some, an account without a day gets none.
+- Each file covers, per account, its own first to last day (`files` in `accountLastDays`): a statement's own days, else first through last payment, without the days between statements that do not follow on. A day that any file or sync covers isn't missing.
+- An older import, without `files`, counts as one: from its `dateFrom`, or with several accounts the first payment it added, through the account's `date` (without any `accountLastDays`, its `dateTo`).
 
 **Preview** (`POST /bank-imports/preview`) runs the upload's checks, refusals and account choice, writing nothing but a refusal's layout miss. Per account it runs the import's own ladder twice (`previewMatches`): as if the account were empty, and against its stored rows and final days. Neither takes the import's locks, so a sync in between can change the import's counts. It answers every row with its outcome, repeated ones included; the rows are never stored or logged.
 
