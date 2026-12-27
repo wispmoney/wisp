@@ -95,6 +95,8 @@ test('the total says what it is, and a merchant outside every total says how man
   });
   expect(labels(uncounted)).toEqual([]);
   expect(hasPeriods(uncounted)).toBe(false);
+  const excluded = {missingBaseAmount: 0, leftOutOrHidden: 0};
+  expect([2, 3].map((count) => hasPeriods(merchant({count, excluded})))).toEqual([false, true]);
 });
 
 test('statement names come most used first, without an amount where none counts', () => {
